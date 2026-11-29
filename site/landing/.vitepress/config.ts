@@ -1,24 +1,29 @@
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig } from 'vitepress';
 import type { HeadConfig } from 'vitepress';
-import { brandStyles, dropEmptyIcons, CANONICAL, fontPreloads, GITHUB, manifest, NPM, REPOSITORY, themeColor, viteShared } from '../../theme/brand.ts';
-import { cardHead } from '../../theme/card.mjs';
+import { brandStyles, dropEmptyIcons, CANONICAL, fontPreloads, GITHUB, manifest, NPM, themeColor, viteShared } from '../../theme/brand.ts';
+import { CARD, cardHead, twitterHead } from '../../theme/card.mjs';
 import { writeChapterFiles } from '../../theme/film.ts';
-import { copyOf, head, pageUrl } from '../facts.ts';
+import { AUTHOR, copyIcons, iconHead, SOFTWARE_ID } from '../../theme/seo.mjs';
+import { copyOf, head, llms, pageUrl } from '../facts.ts';
 
 const page = head();
 const notFound = copyOf().notFound;
+const WEBSITE_ID = `${CANONICAL.landing}#website`;
 
 const structured = {
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'WebSite', name: 'Lawcheck', url: CANONICAL.landing, description: page.description },
+    { '@type': 'WebSite', '@id': WEBSITE_ID, name: 'Lawcheck', url: CANONICAL.landing, description: page.description },
     {
       '@type': 'SoftwareApplication',
+      '@id': SOFTWARE_ID,
+      isPartOf: { '@id': WEBSITE_ID },
       name: 'Lawcheck',
       description: page.description,
       url: CANONICAL.landing,
+      image: CARD.url,
       applicationCategory: 'DeveloperApplication',
       operatingSystem: page.systems.replace(' and ', ', '),
       softwareVersion: manifest.version,
@@ -26,7 +31,7 @@ const structured = {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       downloadUrl: NPM,
       sameAs: [GITHUB, NPM],
-      author: { '@type': 'Person', name: manifest.author, url: 'https://chrisdudek.com' },
+      author: AUTHOR,
     },
   ],
 };
@@ -60,7 +65,7 @@ export default defineConfig({
   srcExclude: ['hero/**'],
   appearance: false,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' }],
+    ...iconHead(),
     ['meta', { name: 'theme-color', content: themeColor }],
   ],
   vite: { ...viteShared, plugins: [brandStyles()] },
@@ -75,14 +80,16 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: page.description }],
       ['meta', { property: 'og:url', content: CANONICAL.landing }],
       ...cardHead(),
+      ...twitterHead(page.title, page.description),
       ['script', { type: 'application/ld+json' }, JSON.stringify(structured)],
     ];
   },
   async buildEnd(site) {
     await writeChapterFiles(join(site.outDir, 'film'));
     writeFileSync(join(site.outDir, '404.html'), pageNotFound(readFileSync(join(site.outDir, 'index.html'), 'utf8')));
-    copyFileSync(join(REPOSITORY, 'brand', 'icon.svg'), join(site.outDir, 'icon.svg'));
+    copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
+    writeFileSync(join(site.outDir, 'llms.txt'), llms());
     writeFileSync(join(site.outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.landing}sitemap.xml\n`);
     writeFileSync(
       join(site.outDir, 'sitemap.xml'),

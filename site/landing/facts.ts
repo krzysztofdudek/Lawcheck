@@ -4,6 +4,7 @@ import topics from '../../docs/topics.json' with { type: 'json' };
 import { GITHUB, LINK, manifest, NPM, REPOSITORY } from '../theme/brand.ts';
 import { chapters } from '../theme/film.ts';
 import { plain } from '../theme/describe.ts';
+import { AUTHOR } from '../theme/seo.mjs';
 import { Fragments, inline, isAhead } from './fragments.ts';
 
 type Link = { text: string; page: string };
@@ -118,6 +119,12 @@ function listItem(file: string, heading: string, start: string): string {
   return found[0]!;
 }
 
+export function byline(text: string) {
+  const at = text.indexOf(AUTHOR.name);
+  if (at === -1) throw new Error(`site/landing: footer.author of index.md does not name ${AUTHOR.name}, the author of package.json, so the name cannot link to ${AUTHOR.url}`);
+  return { before: text.slice(0, at), name: AUTHOR.name, href: AUTHOR.url, after: text.slice(at + AUTHOR.name.length) };
+}
+
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 export function facts() {
@@ -212,11 +219,37 @@ export function facts() {
       docs: link(copy.footer.docs),
       github: copy.footer.github,
       npm: copy.footer.npm,
-      author: copy.footer.author,
+      author: byline(copy.footer.author),
     },
   };
 }
 
 export type Facts = ReturnType<typeof facts>;
+
+export function llms(shown: Facts = facts()): string {
+  const copy = copyOf();
+  const block = (commands: string[]): string[] => ['```', ...commands, '```'];
+  return [
+    '# Lawcheck',
+    '',
+    `> ${shown.head.description}`,
+    '',
+    ...copy.facts.map((fact) => `- ${fact.label}: ${plain(fact.text)}`),
+    '',
+    `## ${shown.tryIt.install.label}`,
+    '',
+    ...block(shown.tryIt.install.commands),
+    '',
+    `## ${shown.tryIt.plugin}`,
+    '',
+    ...shown.tryIt.agents.flatMap((agent) => [`### ${agent.label}`, '', plain(copy.try.notes[agent.id]), '', ...block(agent.commands), '']),
+    '## Links',
+    '',
+    `- [${shown.footer.docs.text}](${shown.footer.docs.href})`,
+    `- [${shown.footer.github}](${shown.links.github})`,
+    `- [${shown.footer.npm}](${shown.links.npm})`,
+    '',
+  ].join('\n');
+}
 
 export const watched = ['README.md', 'CHANGELOG.md', 'package.json', 'docs/*.md', 'docs/topics.json', 'site/landing/index.md', 'film/published.json'].map((path) => join(REPOSITORY, path));
