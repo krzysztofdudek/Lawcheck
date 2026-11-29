@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { cardProblems, pngProblems } from './theme/card.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cardProblems, metaOf, pngProblems, twitterProblems } from './theme/card.mjs';
+import { authorProblems, iconFileProblems, iconLinkProblems, jsonLdOf, personProblems, SOFTWARE_ID } from './theme/seo.mjs';
 
 export function problems(dir, card) {
   const out = pngProblems(readFileSync(card));
@@ -13,14 +14,62 @@ export function problems(dir, card) {
   return out;
 }
 
+const SUFFIX = ' | Lawcheck docs';
+
+export function articleProblems(html, page) {
+  const { nodes, problems: out } = jsonLdOf(html, page);
+  if (out.length > 0) return out;
+  const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
+  const site = url === undefined ? undefined : `${new URL(url).origin}/#website`;
+  const website = nodes.find((node) => node['@type'] === 'WebSite');
+  const article = nodes.find((node) => node['@type'] === 'TechArticle');
+  if (website === undefined || website['@id'] !== site) out.push(`${page}: the WebSite of the JSON-LD has the @id ${JSON.stringify(website?.['@id'])}, not ${site}`);
+  if (article === undefined) return [...out, `${page}: the JSON-LD has no TechArticle`];
+  const expected = {
+    headline: (metaOf(html, 'property', 'og:title')[0] ?? '').replace(SUFFIX, ''),
+    description: metaOf(html, 'name', 'description')[0],
+    url,
+    inLanguage: /<html lang="([^"]*)"/.exec(html)?.[1],
+  };
+  for (const [key, value] of Object.entries(expected)) if (!value || article[key] !== value) out.push(`${page}: the TechArticle's ${key} is ${JSON.stringify(article[key])}, not ${JSON.stringify(value)}`);
+  if (article.isPartOf?.['@id'] !== site) out.push(`${page}: the TechArticle is not part of the WebSite`);
+  if (article.about?.['@id'] !== SOFTWARE_ID) out.push(`${page}: the TechArticle is not about ${SOFTWARE_ID}`);
+  out.push(...personProblems(article.author, `${page}: the TechArticle`));
+  return out;
+}
+
+export function llmsProblems(text, pages) {
+  if (text === null) return ['llms.txt is missing'];
+  const lines = text.split('\n');
+  return pages.filter((page) => !lines.includes(`- [${page.title}](${page.url}): ${page.description}`)).map((page) => `llms.txt does not list ${page.file} with its title, address and description`);
+}
+
+export function siteProblems(dir, topics) {
+  const out = [...iconFileProblems(dir)];
+  const pages = [];
+  for (const topic of topics) {
+    const file = topic.id === 'index' ? 'index.html' : `${topic.id}.html`;
+    if (!existsSync(join(dir, file))) {
+      out.push(`${file} is missing, and docs/topics.json lists the page ${topic.id}`);
+      continue;
+    }
+    const html = readFileSync(join(dir, file), 'utf8');
+    out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file), ...authorProblems(html, file), ...articleProblems(html, file));
+    pages.push({ file, title: topic.title, url: /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1], description: metaOf(html, 'name', 'description')[0] });
+  }
+  out.push(...llmsProblems(existsSync(join(dir, 'llms.txt')) ? readFileSync(join(dir, 'llms.txt'), 'utf8') : null, pages));
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [dir, card] = process.argv.slice(2);
   if (!existsSync(dir) || !existsSync(card)) throw new Error(`usage: node site/check-docs-card.mjs <built docs folder> <og.png>`);
-  const found = problems(dir, card);
+  const topics = JSON.parse(readFileSync(fileURLToPath(new URL('../docs/topics.json', import.meta.url)), 'utf8'));
+  const found = [...problems(dir, card), ...siteProblems(dir, topics)];
   if (found.length > 0) {
     console.log(`docs card: FAIL  ${found.length} problems in ${dir}`);
     for (const problem of found) console.log(`  ${problem}`);
     process.exit(1);
   }
-  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card`);
+  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article and the author's link in the footer, and llms.txt lists it`);
 }

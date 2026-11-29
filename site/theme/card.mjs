@@ -15,6 +15,13 @@ export const cardHead = () => [
   ['meta', { property: 'og:image:height', content: String(CARD.height) }],
   ['meta', { property: 'og:image:alt', content: CARD.alt }],
   ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+  ['meta', { name: 'twitter:image', content: CARD.url }],
+  ['meta', { name: 'twitter:image:alt', content: CARD.alt }],
+];
+
+export const twitterHead = (title, description) => [
+  ['meta', { name: 'twitter:title', content: title }],
+  ['meta', { name: 'twitter:description', content: description }],
 ];
 
 const SIGNATURE = '89504e470d0a1a0a';
@@ -29,7 +36,7 @@ export function pngProblems(bytes) {
 }
 
 const decode = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const metaOf = (html, attribute, name) => [...html.matchAll(new RegExp(`<meta ${attribute}="${name}" content="([^"]*)"`, 'g'))].map((match) => decode(match[1]));
+export const metaOf = (html, attribute, name) => [...html.matchAll(new RegExp(`<meta ${attribute}="${name}" content="([^"]*)"`, 'g'))].map((match) => decode(match[1]));
 
 export function cardProblems(html, page) {
   const out = [];
@@ -40,5 +47,15 @@ export function cardProblems(html, page) {
   }
   const card = metaOf(html, 'name', 'twitter:card');
   if (card.length !== 1 || card[0] !== 'summary_large_image') out.push(`${page}: twitter:card is ${JSON.stringify(card)}, not summary_large_image once`);
+  return out;
+}
+
+export function twitterProblems(html, page) {
+  const out = [];
+  for (const field of ['title', 'description', 'image', 'image:alt']) {
+    const card = metaOf(html, 'name', `twitter:${field}`);
+    const graph = metaOf(html, 'property', `og:${field}`);
+    if (graph.length !== 1 || card.length !== 1 || card[0] !== graph[0]) out.push(`${page}: twitter:${field} is ${JSON.stringify(card)}, not once the og:${field} ${JSON.stringify(graph)}`);
+  }
   return out;
 }

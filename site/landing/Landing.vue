@@ -216,7 +216,7 @@ onBeforeUnmount(() => watcher?.disconnect());
   </main>
 
   <footer class="foot">
-    <p>Lawcheck <span class="version">{{ data.head.version }}</span> · {{ data.footer.license }} · <a :href="data.footer.docs.href">{{ data.footer.docs.text }}</a> · <a :href="data.links.github">{{ data.footer.github }}</a> · <a :href="data.links.npm">{{ data.footer.npm }}</a> · {{ data.footer.author }}</p>
+    <p>Lawcheck <span class="version">{{ data.head.version }}</span> · {{ data.footer.license }} · <a :href="data.footer.docs.href">{{ data.footer.docs.text }}</a> · <a :href="data.links.github">{{ data.footer.github }}</a> · <a :href="data.links.npm">{{ data.footer.npm }}</a> · {{ data.footer.author.before }}<a :href="data.footer.author.href">{{ data.footer.author.name }}</a>{{ data.footer.author.after }}</p>
     <p v-if="data.head.ahead">{{ data.footer.ahead }}</p>
   </footer>
 </template>

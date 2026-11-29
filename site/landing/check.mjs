@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cardProblems, pngProblems } from '../theme/card.mjs';
+import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
+import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems, jsonLdOf, personProblems, SOFTWARE_ID } from '../theme/seo.mjs';
 
 const CANONICAL = 'https://lawcheck.dev/';
 
@@ -104,6 +105,40 @@ export function problems(dir, version, chapters = []) {
   return out;
 }
 
+// The articles of the documentation point at #software, and chrisdudek.com publishes the Person the author's @id names.
+export function graphProblems(index) {
+  const { nodes, problems: out } = jsonLdOf(index, 'index.html');
+  if (out.length > 0) return out;
+  const website = nodes.find((node) => node['@type'] === 'WebSite');
+  const application = nodes.find((node) => node['@type'] === 'SoftwareApplication');
+  if (website?.['@id'] !== `${CANONICAL}#website`) out.push(`the WebSite of the JSON-LD has the @id ${JSON.stringify(website?.['@id'])}, not ${CANONICAL}#website`);
+  if (application?.['@id'] !== SOFTWARE_ID) out.push(`the SoftwareApplication of the JSON-LD has the @id ${JSON.stringify(application?.['@id'])}, not ${SOFTWARE_ID}`);
+  if (application?.isPartOf?.['@id'] !== `${CANONICAL}#website`) out.push('the SoftwareApplication of the JSON-LD is not part of the WebSite');
+  if (typeof application?.image !== 'string' || application.image === '') out.push('the SoftwareApplication of the JSON-LD has no image');
+  out.push(...personProblems(application?.author, 'the SoftwareApplication of the JSON-LD'));
+  return out;
+}
+
+export function llmsProblems(text, facts) {
+  if (text === null) return ['llms.txt is missing'];
+  const out = [];
+  const lines = text.split('\n');
+  if (lines[0] !== '# Lawcheck') out.push('llms.txt does not open with the heading # Lawcheck');
+  if (!lines.includes(`> ${facts.head.description}`)) out.push('llms.txt does not say what Lawcheck is in the description of the page');
+  const hasBlock = (commands) => text.includes(['```', ...commands, '```'].join('\n'));
+  if (!hasBlock(facts.tryIt.install.commands)) out.push(`llms.txt does not give the install command ${facts.tryIt.install.commands.join('; ')}`);
+  for (const agent of facts.tryIt.agents) if (!lines.includes(`### ${agent.label}`) || !hasBlock(agent.commands)) out.push(`llms.txt does not name the agent ${agent.label} with its commands`);
+  for (const [name, href] of [[facts.footer.docs.text, facts.footer.docs.href], [facts.footer.github, facts.links.github], [facts.footer.npm, facts.links.npm]]) if (!lines.includes(`- [${name}](${href})`)) out.push(`llms.txt does not link ${name} at ${href}`);
+  return out;
+}
+
+export function siteProblems(dir, facts) {
+  const index = existsSync(join(dir, 'index.html')) ? readFileSync(join(dir, 'index.html'), 'utf8') : null;
+  if (index === null) return ['index.html is missing'];
+  const llms = existsSync(join(dir, 'llms.txt')) ? readFileSync(join(dir, 'llms.txt'), 'utf8') : null;
+  return [...iconLinkProblems(index, 'index.html'), ...iconFileProblems(dir), ...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index), ...llmsProblems(llms, facts)];
+}
+
 export const PHONE_WIDTHS = [320, 360, 390];
 
 function ruleList(css) {
@@ -174,11 +209,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { version } = JSON.parse(readFileSync(manifest, 'utf8'));
   const listed = process.env.LAWCHECK_FILM_DIR ? join(process.env.LAWCHECK_FILM_DIR, 'chapters.json') : fileURLToPath(new URL('../../film/published.json', import.meta.url));
   const { chapters } = JSON.parse(readFileSync(listed, 'utf8'));
-  const found = [...problems(dir, version, chapters), ...phoneProblems(dir)];
+  const { facts } = await import('./facts.ts');
+  const found = [...problems(dir, version, chapters), ...phoneProblems(dir), ...siteProblems(dir, facts())];
   if (found.length > 0) {
     console.log(`landing: FAIL  ${found.length} problems in ${dir}`);
     for (const problem of found) console.log(`  ${problem}`);
     process.exit(1);
   }
-  console.log(`landing: PASS  ${dir} has one h1, its title, description, canonical address, Open Graph and its card, JSON-LD for ${version}, a 404 page, robots.txt, sitemap.xml and vercel.json, ${chapters.length === 0 ? 'no tutorial section, since no chapter is listed' : `the section #tutorial with its ${chapters.length} chapters`}, the animation in the hero with no font from Google, and, at ${PHONE_WIDTHS.join(', ')} px, no grid of more than one column`);
+  console.log(`landing: PASS  ${dir} has one h1, its title, description, canonical address, Open Graph and its card, JSON-LD for ${version} with the ids of the site, the tool and ${AUTHOR.name}, the icons drawn from brand/icon.svg, the X card fields, the author's link in the footer, llms.txt, a 404 page, robots.txt, sitemap.xml and vercel.json, ${chapters.length === 0 ? 'no tutorial section, since no chapter is listed' : `the section #tutorial with its ${chapters.length} chapters`}, the animation in the hero with no font from Google, and, at ${PHONE_WIDTHS.join(', ')} px, no grid of more than one column`);
 }

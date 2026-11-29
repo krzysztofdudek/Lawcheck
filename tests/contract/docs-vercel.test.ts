@@ -65,3 +65,11 @@ test('test 1053: the workflow that deploys the documentation to Vercel holds the
   assert.equal(deploy.steps[2]!.if, "github.event_name == 'workflow_run' || inputs.production");
   assert.equal(deploy.steps[3]!.if, "github.event_name == 'workflow_dispatch' && !inputs.production");
 });
+
+test('test 1516: the documentation host serves the hashed files of /assets for a year as immutable, and no other path with a cache header of its own (control)', () => {
+  const config = vercelConfig(topics) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
+  assert.deepEqual(config.headers.filter((rule) => rule.source === '/assets/(.*)'), [{ source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }]);
+  assert.ok(config.headers.filter((rule) => rule.source !== '/assets/(.*)').every((rule) => rule.headers.every((header) => header.key !== 'Cache-Control')));
+  const landing = JSON.parse(read('site/landing/public/vercel.json')) as typeof config;
+  assert.deepEqual(config.headers.find((rule) => rule.source === '/assets/(.*)'), landing.headers.find((rule) => rule.source === '/assets/(.*)'), 'the two hosts cache the assets alike');
+});

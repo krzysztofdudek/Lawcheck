@@ -1,13 +1,14 @@
 import { createRequire } from 'node:module';
-import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type MarkdownOptions } from 'vitepress';
 import type { Plugin } from 'vite';
 import topics from '../../docs/topics.json' with { type: 'json' };
 import { brandStyles, dropEmptyIcons, CANONICAL, codeThemeOfBrand, fontPreloads, GITHUB, LINK, manifest, REPOSITORY, themeColor, viteShared } from '../theme/brand.ts';
-import { cardHead } from '../theme/card.mjs';
+import { cardHead, twitterHead } from '../theme/card.mjs';
 import { describe } from '../theme/describe.ts';
 import { chapterOf } from '../theme/film.ts';
+import { AUTHOR, copyIcons, iconHead, SOFTWARE_ID } from '../theme/seo.mjs';
 
 const HOME_TITLE = 'Lawcheck documentation';
 const HOME_DESCRIPTION = 'The documentation of Lawcheck: install, quick start, guides for Claude Code, other agents and CI, every command, and what each code in the output means.';
@@ -61,7 +62,28 @@ const collectOutline: NonNullable<MarkdownOptions['config']> = (md) => {
   });
 };
 
-const heads = new Map<string, { title: string; description: string }>();
+const heads = new Map<string, { name: string; title: string; description: string }>();
+const WEBSITE_ID = `${CANONICAL.docs}#website`;
+
+function structured(head: { name: string; description: string }, url: string): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', '@id': WEBSITE_ID, name: HOME_TITLE, url: CANONICAL.docs, description: HOME_DESCRIPTION },
+      { '@type': 'TechArticle', headline: head.name, description: head.description, url, inLanguage: 'en', isPartOf: { '@id': WEBSITE_ID }, about: { '@id': SOFTWARE_ID }, author: AUTHOR },
+    ],
+  });
+}
+
+function llms(): string {
+  const lines = [`# ${HOME_TITLE}`, '', `> ${HOME_DESCRIPTION}`, ''];
+  for (const section of new Set(topics.map((t) => t.section))) {
+    lines.push(`## ${section}`, '');
+    for (const topic of topics.filter((t) => t.section === section)) lines.push(`- [${topic.title}](${canonicalOf(topic.id)}): ${heads.get(topic.id)!.description}`);
+    lines.push('');
+  }
+  return lines.join('\n');
+}
 
 export default defineConfig({
   srcDir: '../docs',
@@ -74,7 +96,7 @@ export default defineConfig({
   sitemap: { hostname: CANONICAL.docs },
   markdown: { theme: codeThemeOfBrand, config: collectOutline },
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' }],
+    ...iconHead(),
     ['meta', { name: 'theme-color', content: themeColor }],
   ],
   vite: {
@@ -90,7 +112,7 @@ export default defineConfig({
     const home = id === 'index';
     const title = home ? HOME_TITLE : topic.title;
     const description = home ? HOME_DESCRIPTION : describe(readFileSync(join(REPOSITORY, 'docs', pageData.relativePath), 'utf8'), PROMISE);
-    heads.set(id, { title: home ? title : `${title} | Lawcheck docs`, description });
+    heads.set(id, { name: title, title: home ? title : `${title} | Lawcheck docs`, description });
     pageData.headers = (outlines.get(id) ?? []).map(({ title, link }) => ({ level: 2, title, slug: link.slice(1), link, children: [] }));
     pageData.title = title;
     pageData.description = description;
@@ -112,6 +134,8 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: head.description }],
       ['meta', { property: 'og:url', content: url }],
       ...cardHead(),
+      ...twitterHead(head.title, head.description),
+      ['script', { type: 'application/ld+json' }, structured(head, url)],
       ...fonts,
     ];
   },
@@ -137,8 +161,9 @@ export default defineConfig({
       for (const tag of ['main', 'footer']) if ((html.match(new RegExp(`<${tag}[\\s>]`, 'g')) ?? []).length !== 1) problems.push(`${name}: the page has not exactly one ${tag}`);
     }
     if (problems.length > 0) throw new Error(`docs site: the head of a page is wrong\n${problems.join('\n')}`);
-    copyFileSync(join(REPOSITORY, 'brand', 'icon.svg'), join(site.outDir, 'icon.svg'));
+    copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
+    writeFileSync(join(site.outDir, 'llms.txt'), llms());
     writeFileSync(join(site.outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.docs}sitemap.xml\n`);
   },
   themeConfig: {
@@ -148,7 +173,7 @@ export default defineConfig({
       { text: 'GitHub', link: GITHUB },
     ],
     search: { provider: 'local' },
-    footer: { message: 'Lawcheck is released under the MIT license.', copyright: 'Copyright © 2026 Krzysztof Dudek' },
+    footer: { message: 'Lawcheck is released under the MIT license.', copyright: `Copyright © 2026 <a href="${AUTHOR.url}">${AUTHOR.name}</a>` },
     docFooter: { prev: false, next: false },
     notFound: { title: 'This page is not in the documentation', quote: '', linkLabel: 'Documentation home', linkText: 'Documentation home' },
     sidebar: [...new Set(topics.map((t) => t.section))].map((section) => ({
