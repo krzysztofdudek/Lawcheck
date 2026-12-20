@@ -19,7 +19,6 @@ function sarifOf(report: Report, { cwd, tools: { git, hide }, version }: Command
   return safeJson(sarifLog(findings, CODES, { version: version(), pathBytes }));
 }
 
-// sarif is the file the findings also go to as SARIF, or null.
 export function printedReport(report: Report, sarif: string | null, context: CommandContext): Result {
   const { cwd, json, tools: { record, hide } } = context;
   if (sarif !== null) {

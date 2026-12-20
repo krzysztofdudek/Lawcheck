@@ -17,7 +17,6 @@ function unsetRow(count: number, asked: boolean): Row {
   return fail(`${plural(count, 'reviewer rule')} and no reviewer set, so their files stay not-reviewed`, stepTo(`${SET_REVIEWER}, then run lawcheck doctor`));
 }
 
-// Where the provider's program is, as the text ends with it, or why it cannot be called.
 async function probed(provider: Provider): Promise<{ at: string } | { problem: string; fix: string }> {
   const problem = provider.ready();
   if (problem !== null) return { problem, fix: provider.fix() };

@@ -16,7 +16,6 @@ import type { CheckStep, Found, Inputs, Row } from './rows.js';
 
 interface Listed {
   id: string;
-  // What has to hold first: other checks, or that a law file is there.
   needs: string[];
   step: CheckStep;
 }
