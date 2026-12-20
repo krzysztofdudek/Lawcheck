@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { parse } from 'yaml';
+import { join, posix } from 'node:path';
+import { parse, stringify } from 'yaml';
 import { git, GIT_ENV, inTemp, lawcheck, read, ROOT, write } from './helpers.ts';
 import { judge, loadConfig, render } from '../guard/guard.ts';
+import { matchesAny } from '../guard/glob.ts';
 
 const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 // The suite guard reads every test file of both trees with one git process each, which is most of this test's time on a slow runner. The tests are left out before the commits it judges, so no test changes between them and the verdict on the law file depends on none of them; the clone keeps the guard, which judges by the base's own copy, the harness, and the ledgers the guard reads on every run.
@@ -85,11 +86,9 @@ test('question 160: the files of src that the law leaves without a type are only
   seeRepository();
   const law = git(ROOT, 'show', 'HEAD:.lawcheck/law.yaml');
   assert.deepEqual(exempted(law).filter((name) => !UNSORTED.has(name)), []);
-  assert.ok(law.includes('"!src/{args,'));
-  assert.ok(law.includes('"!src/providers/{anthropic,'));
-  assert.equal(law.split('}.ts"]').length, 2);
-  const widened = law.replace('"!src/{args,', '"!src/{args,law-set,').replace('{anthropic,', '{anthropic,sneak,').replace('}.ts"]', '}.ts", "!src/steps/**"]');
-  assert.deepEqual(exempted(widened).filter((name) => !UNSORTED.has(name)), ['src/law-set.ts', 'src/providers/sneak.ts', 'src/steps/**']);
+  const widened = parse(law) as { types: { source: { paths: string[] } } };
+  widened.types.source.paths.push('!src/{law-set}.ts', '!src/providers/{sneak}.ts', '!src/steps/**');
+  assert.deepEqual(exempted(stringify(widened)).filter((name) => !UNSORTED.has(name)), ['src/law-set.ts', 'src/providers/sneak.ts', 'src/steps/**']);
 });
 
 test('question 160: a committed break of each script rule and a forbidden use are found by the same check', async () => {
@@ -121,51 +120,82 @@ test('question 160: a committed break of each script rule and a forbidden use ar
   });
 });
 
-const LAYERING = [
-  'lawcheck: 0.1.0',
-  '',
-  'types:',
-  '  commands:',
-  '    paths: ["src/{check,docs,doctor,explain,init,prime,try}.ts"]',
-  '    may_use: [review, providers, rule-runs, provider-contract, rest]',
-  '  review:',
-  '    paths: ["src/review.ts"]',
-  '    may_use: [rule-runs, provider-contract, rest]',
-  '  providers:',
-  '    paths: ["src/providers/**"]',
-  '    may_use: [providers, provider-contract, rest]',
-  '  rule-runs:',
-  '    paths: ["src/rules.ts"]',
-  '  provider-contract:',
-  '    paths: ["src/provider.ts"]',
-  '  rest:',
-  '    paths: ["**", "!src/{check,docs,doctor,explain,init,prime,provider,review,rules,try}.ts", "!src/providers/**"]',
-  '',
-].join('\n');
+const COMMANDS = ['check', 'docs', 'doctor', 'explain', 'init', 'prime', 'try'];
+
+// Each entry names where the code lies before and after its move into the folder of its layer, so a move changes nothing here. One type per command: a command may import its own folder and no other command.
+function layering(commands: string[]): string {
+  const calls = ['src/review.ts', 'src/steps/running/review*.ts', 'src/steps/running/review*/**'];
+  const providers = ['src/providers/**', 'src/adapters/providers/**'];
+  const runs = ['src/rules.ts', 'src/steps/running/script*.ts', 'src/steps/running/companion*.ts', 'src/adapters/rule-host/**'];
+  const contract = ['src/provider.ts'];
+  const rest = ['**', ...[...calls, ...providers, ...runs, ...contract, `src/{${commands.join(',')}}.ts`, 'src/commands/**'].map((path) => `!${path}`)];
+  const types = Object.fromEntries(commands.map((name) => [`command-${name}`, { paths: [`src/${name}.ts`, `src/commands/${name}.ts`, `src/commands/${name}/**`], may_use: [`command-${name}`, 'review', 'providers', 'rule-runs', 'provider-contract', 'rest'] }]));
+  return stringify({
+    lawcheck: '0.1.0',
+    types: {
+      ...types,
+      review: { paths: calls, may_use: ['review', 'rule-runs', 'provider-contract', 'rest'] },
+      providers: { paths: providers, may_use: ['providers', 'provider-contract', 'rest'] },
+      'rule-runs': { paths: runs },
+      'provider-contract': { paths: contract },
+      rest: { paths: rest },
+    },
+  });
+}
+
+async function forbidden(repo: string, law: string, message: string): Promise<string[]> {
+  rmSync(join(repo, '.lawcheck/rules'), { recursive: true, force: true });
+  write(repo, '.lawcheck/law.yaml', law);
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', message);
+  const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--json']);
+  assert.equal(run.stderr, '');
+  assert.equal(run.code, 0, run.stdout);
+  const report = JSON.parse(run.stdout) as Report;
+  return report.findings.filter((f) => f.code === 'forbidden-use').map((f) => `${f.file}:${f.line ?? ''} ${f.message}`).sort();
+}
 
 test('R-5: no command imports another, the call loop of the reviewer takes the contract of a provider and no provider, and no provider uses the runs of script rules', async () => {
   await inTemp(async (dir) => {
+    assert.deepEqual(await forbidden(cloneOfHead(dir), layering(COMMANDS), 'the layers of R-5'), []);
+  });
+});
+
+test('R-5: control, the same layers find a command that imports a command with either or both in src/commands/, and a use planted in the folders of the call loop and the providers', async () => {
+  await inTemp(async (dir) => {
     const repo = cloneOfHead(dir);
-    rmSync(join(repo, '.lawcheck/rules'), { recursive: true, force: true });
-    write(repo, '.lawcheck/law.yaml', LAYERING);
-    git(repo, 'add', '-A');
-    git(repo, 'commit', '-q', '-m', 'the layers of R-5');
-    const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--json']);
-    assert.equal(run.stderr, '');
-    assert.equal(run.code, 0, run.stdout);
-    const report = JSON.parse(run.stdout) as Report;
-    const found = report.findings.filter((f) => f.code === 'forbidden-use').map((f) => `${f.file}:${f.line ?? ''} ${f.message}`).sort();
-    assert.deepEqual(found, []);
+    write(repo, 'src/r5old.ts', "import './commands/r5new/own.js';\n");
+    write(repo, 'src/commands/r5new/own.ts', 'export const own = 1;\n');
+    write(repo, 'src/commands/r5new/beside.ts', "import './own.js';\n");
+    write(repo, 'src/commands/r5late/takes-old.ts', "import '../../r5old.js';\n");
+    write(repo, 'src/commands/r5late/takes-new.ts', "import '../r5new/own.js';\n");
+    write(repo, 'src/adapters/rule-host/r5runs.ts', 'export const runs = 1;\n');
+    write(repo, 'src/adapters/providers/r5provider.ts', "import '../rule-host/r5runs.js';\n");
+    write(repo, 'src/steps/running/review-r5.ts', "import '../../adapters/providers/r5provider.js';\n");
+    const found = await forbidden(repo, layering([...COMMANDS, 'r5old', 'r5new', 'r5late']), 'the layers of R-5 and the uses they forbid');
+    assert.deepEqual(found.map((line) => line.split(' ')[0]), [
+      'src/adapters/providers/r5provider.ts:1',
+      'src/commands/r5late/takes-new.ts:1',
+      'src/commands/r5late/takes-old.ts:1',
+      'src/r5old.ts:1',
+      'src/steps/running/review-r5.ts:1',
+    ], found.join('\n'));
   });
 });
 
 test('R-81: src/runner.ts has the type rule-runner, so the runner of script rules using a module of Lawcheck is a forbidden-use', async () => {
   await inTemp(async (dir) => {
     const repo = cloneOfHead(dir);
-    write(repo, 'src/runner.ts', `import { count } from './limits.js';\n${read(repo, 'src/runner.ts')}`);
-    git(repo, 'commit', '-q', '-a', '-m', 'the runner uses the limits');
+    const law = parse(read(repo, '.lawcheck/law.yaml')) as { types: { source: { types: { 'rule-runner': { paths: string[] } } } } };
+    const runner = git(repo, 'ls-files', 'src').split('\n').find((path) => matchesAny(path, law.types.source.types['rule-runner'].paths));
+    assert.ok(runner !== undefined, 'no file of src/ has the type rule-runner');
+    const used = posix.relative(posix.dirname(runner), 'src/core/r81.js');
+    write(repo, 'src/core/r81.ts', 'export const count = 1;\n');
+    write(repo, runner, `import { count } from '${used.startsWith('.') ? used : `./${used}`}';\n${read(repo, runner)}`);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'the runner uses a module of Lawcheck');
     const { found } = await blocking(repo);
-    assert.deepEqual(found.filter((line) => line.includes('[forbidden-use]')), ['src/runner.ts:1 warning[forbidden-use] rule-runner may not use src/limits.ts, which has no type; its may_use is [rule-runner]']);
+    assert.deepEqual(found.filter((line) => line.includes('[forbidden-use]')), [`${runner}:1 warning[forbidden-use] rule-runner may not use core (src/core/r81.ts); its may_use is [rule-runner]`]);
   });
 });
 
