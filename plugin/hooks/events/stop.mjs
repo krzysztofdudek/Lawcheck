@@ -42,7 +42,6 @@ function changedIn({ state, root }, deadline) {
   return changedInTurn(root, before, now, deadline);
 }
 
-// The message about the waivers and the law of the turn stands under the output of the check.
 function withTurn(output, { turn, changed, deadline }) {
   const text = turn.state === null ? null : turnMessage(turnChanges(turn.root, turn.state, changed, deadline));
   if (text === null) return output;

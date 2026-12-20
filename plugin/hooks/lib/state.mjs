@@ -63,7 +63,8 @@ export function writeState(file, state) {
 }
 
 export function blank(root, promptId) {
-  return { root, prompt_id: promptId, open: false, started: 0, head: null, files: {}, blocks: 0, last: null, last_error: null, told: false };
+  const turn = { open: false, started: 0, head: null, files: {}, blocks: 0, last: null };
+  return { root, prompt_id: promptId, ...turn, last_error: null, told: false };
 }
 
 export function hashOf(lines) {

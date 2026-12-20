@@ -7,7 +7,7 @@ class NoSnapshot extends Error {}
 
 export const OWN = '.lawcheck/.local/';
 
-// git is looked for once in a repository, at the first command that still has time to run.
+// git is looked for at the first command and not here, so a deadline that has passed is named before a git that is missing.
 function repositoryAt(root, deadline) {
   return { root, deadline, program: null };
 }
