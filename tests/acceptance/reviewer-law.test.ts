@@ -27,8 +27,8 @@ import {
   withR,
   write,
 } from './helpers.ts';
-import { badConfig, badLaw, companionThrows, eachBeforeTheNext, inMain, linkOutside, noGit, noLaw, noRuleFile, overlap, tooLargeToType, withBrokenRunner, withSlowRule, withUnsupportedPath } from './two-faults.ts';
-import type { Fault } from './two-faults.ts';
+import { badConfig, badLaw, companionAlone, companionThrows, eachBeforeTheNext, inMain, linkOutside, noGit, noLaw, noRuleFile, overlap, tooLargeToType, withBrokenRunner, withSlowRule, withUnsupportedPath } from './two-faults.ts';
+import type { Fault, Setting } from './two-faults.ts';
 
 function errorsOf(stdout: string): string[] {
   return stdout.split('\n').filter((line) => /(^|  )error\[[a-z0-9-]+\]  /.test(line));
@@ -1099,19 +1099,32 @@ test('test 1517: of two faults of neighbouring steps check by the law of another
   const overlapOfMain = inMain(overlap(CHECK), overlap(CHECK).says);
   await eachBeforeTheNext([noGit(CHECK), noCommit, brought, packages, ruleOfMain, tooLargeToType(CHECK), overlapOfMain, noCopy, noBase], byMain);
   await eachBeforeTheNext([lawOfMain, configOfMain, brought], byMain);
+  // The law of main has no script rule, so the copy of its rules is made for the companion.
+  const aloneOnMain: Setting = { law: companionAlone.law, main: companionAlone.plant as (r: string) => void };
+  await eachBeforeTheNext([overlapOfMain, noCopy, noBase, linkOutside(CHECK)], byMain, aloneOnMain);
 });
 
-test('test 1517: check reports a root the runner cannot guard and a runner that does not start each after the fault of the step before and before the fault of the next', async () => {
+test('test 1517: check reports a root the runner cannot guard and a runner that does not start each after the fault of the step before and before the fault of the next, for script rules and for a companion alone', async () => {
   const move = "next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck check; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root";
   await Promise.all([
-    withUnsupportedPath(move, (unsupported) => eachBeforeTheNext([noBase, unsupported, linkOutside(CHECK)], reviewing)),
-    withBrokenRunner(CHECK, (broken) => eachBeforeTheNext([linkOutside(CHECK), broken, usesUnread], reviewing)),
+    ...[{}, companionAlone].flatMap((setting) => [
+      withUnsupportedPath(move, (unsupported) => eachBeforeTheNext([noBase, unsupported, linkOutside(CHECK)], reviewing, setting)),
+      withBrokenRunner(CHECK, (broken) => eachBeforeTheNext([linkOutside(CHECK), broken, usesUnread], reviewing, setting)),
+    ]),
   ]);
 });
 
 test('test 1517: check reports a rule past the time of the rules after a link that leads outside and before a rule that returns too many findings', async () => {
   const spins = "export function check() {\n  while (true) {}\n}\n";
-  await withSlowRule(CHECK, 'no-todo', spins, F_PATH, (slow) => eachBeforeTheNext([linkOutside(CHECK), slow, ruleReturnsTooMany], reviewing));
+  await withSlowRule(CHECK, '.lawcheck/rules/no-todo.mjs', spins, F_PATH, (slow) => eachBeforeTheNext([linkOutside(CHECK), slow, ruleReturnsTooMany], reviewing));
+});
+
+test('test 1517: where only a companion needs the runner, check reports the fault of the earlier step, from the types to reading the uses', async () => {
+  const spins = "export function companion() {\n  while (true) {}\n}\n";
+  await Promise.all([
+    eachBeforeTheNext([overlap(CHECK), noBase, linkOutside(CHECK), companionThrows(CHECK), usesUnread], reviewing, companionAlone),
+    withSlowRule(CHECK, PAIR, spins, F_PATH, (slow) => eachBeforeTheNext([linkOutside(CHECK), slow, usesUnread], reviewing, companionAlone)),
+  ]);
 });
 
 test('test 1517: a full verdicts file is told only after the companions its count needs have run, and a missing signing key is told with the calls past their limit', async () => {
@@ -1136,6 +1149,31 @@ test('test 1517: a full verdicts file is told only after the companions its coun
   };
   await eachBeforeTheNext([companionThrowsElsewhere, tooLargeToRead], reviewing);
   await eachBeforeTheNext([companionThrowsElsewhere, noRoomToWrite, nowhereToWrite], reviewing);
+  // The file fills up while the reviewer answers, so the pass of this run is the one that finds no room.
+  const noRoomAtTheWrite: Fault = {
+    name: 'verdicts that fill up during the run',
+    answer: (_request, _fake, r) => {
+      write(r, '.lawcheck/verdicts', Array.from({ length: 364_722 }, (_, i) => `${i.toString(16).padStart(32, '0')} clear-errors\n`).join(''));
+      return openai('{"verdict":"pass","findings":[]}');
+    },
+    says: [
+      'lawcheck: ERROR  1 error',
+      `.lawcheck/verdicts  error[file-unwritable]  cannot be written (with the passes of this run it would hold more than 16 MiB, the most a run reads of it), so the answers of the reviewer calls this run made are lost; ${room.replace('of its 0 passes', 'of its 364,722 passes')}`,
+      ask,
+    ],
+    calls: 1,
+  };
+  await eachBeforeTheNext([{ ...companionThrowsElsewhere, calls: 1 }, noRoomAtTheWrite], reviewing);
+  // No rule judges the changed file, so the runner is guarded for the first time when the passes of a full file are counted.
+  const countedForTax: Setting = {
+    law: (text) => companionAlone.law!(text).replace('        rules: [clear-errors]\n', '        types:\n          tax:\n            paths: ["src/core/tax.ts"]\n            rules: [clear-errors]\n'),
+    plant: async (r, env) => {
+      await companionAlone.plant!(r, env);
+      await tooLargeToRead.plant!(r, env);
+    },
+  };
+  const tooLargeForOne: Fault = { ...tooLargeToRead, says: tooLargeToRead.says.map((line) => (line as string).replace('3 reviewer calls', '1 reviewer call')) };
+  await eachBeforeTheNext([linkOutside(CHECK), companionThrowsElsewhere, tooLargeForOne], reviewing, countedForTax);
   const both: Fault = {
     ...noCallsAllowed,
     name: 'no signing key and more calls than the run may send',

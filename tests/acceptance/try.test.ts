@@ -5,7 +5,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultAnswer, FAILED_MESSAGE, withFake } from './fake-reviewer.ts';
 import { MiB, sparse, textHead } from '../limits/support.ts';
-import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap, tooLargeToType, withBrokenRunner, withSlowRule, withUnsupportedPath } from './two-faults.ts';
+import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap, PAIR, tooLargeToType, withBrokenRunner, withCompanion, withSlowRule, withUnsupportedPath } from './two-faults.ts';
 import type { Fault } from './two-faults.ts';
 import { plural } from '../../dist/output.js';
 import { D, D_PATH, F, F_PATH, F_PRIME, git, lawcheck, LAW, PROMPT_F, REVIEWER_CONFIG, setRule, withR, withSample, write } from './helpers.ts';
@@ -398,6 +398,11 @@ const contextUnread: Fault = {
   plant: (r) => sparse(r, 'docs/errors.md', textHead('# Errors\n'), 16 * MiB + 1),
   says: ['lawcheck: ERROR  1 error', 'docs/errors.md  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: leave docs/errors.md out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run lawcheck try again'],
 };
+const tooLarge: Fault = {
+  name: 'a prompt past its limit',
+  plant: (r) => write(r, '.lawcheck/config.yaml', `${REVIEWER_CONFIG}  max_chars: 100\n`),
+  says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file; raising reviewer.max_chars is the user's decision"],
+};
 const tooMany: Fault = {
   name: 'a rule that returns too many findings',
   plant: (r) => setRule(r, 'no-console', TOO_MANY),
@@ -407,6 +412,7 @@ const tooMany: Fault = {
     'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck try again',
   ],
 };
+const MOVE = 'next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again';
 const noTimes = usage('--times 0', ['--times', '0'], 'the flag --times takes a number of at least 1');
 
 test('test 1518: of two faults of neighbouring steps try of a script rule reports the earlier one, with its text', async () => {
@@ -426,24 +432,19 @@ test('test 1518: of two faults of neighbouring steps try of a script rule report
   const noRule = usage('no rule', [NO_RULE], 'try takes the id of a rule: lawcheck try <rule> [<path or pattern>...]');
   await eachBeforeTheNext([noRule, noTimes, noLaw(AGAIN), noGit(AGAIN), badLaw(AGAIN), unknown, badConfig(AGAIN), noRuleFile(AGAIN), contextUnread, flags, noTarget, tooLargeToType(AGAIN), overlap(AGAIN), unbound, linkOutside(AGAIN), throws, tooMany], tryingScript);
   await Promise.all([
-    withUnsupportedPath('next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again', (unsupported) => eachBeforeTheNext([unbound, unsupported, linkOutside(AGAIN)], tryingScript)),
+    withUnsupportedPath(MOVE, (unsupported) => eachBeforeTheNext([unbound, unsupported, linkOutside(AGAIN)], tryingScript)),
     withBrokenRunner(AGAIN, (broken) => eachBeforeTheNext([linkOutside(AGAIN), broken], tryingScript)),
   ]);
 });
 
 test('test 1518: try reports a rule past the time of the rules after a link that leads outside, and before the too many findings it returned', async () => {
   const spins = TOO_MANY.replace('  return ', "  if (files[0].path === 'src/core/tax.ts') while (true) {}\n  return ");
-  await withSlowRule(AGAIN, 'no-console', spins, 'src/core/tax.ts', (slow) => eachBeforeTheNext([linkOutside(AGAIN), slow, tooMany], tryingScript));
+  await withSlowRule(AGAIN, '.lawcheck/rules/no-console.mjs', spins, 'src/core/tax.ts', (slow) => eachBeforeTheNext([linkOutside(AGAIN), slow, tooMany], tryingScript));
 });
 
 test('test 1518: of two faults of neighbouring steps try of a reviewer rule reports the earlier one, with its text and the calls it made', async () => {
   const flags = usage('--max-calls with --dry-run', ['--dry-run', '--max-calls', '3'], '--max-calls does not go with --dry-run, which makes no call');
   const pattern = usage('a pattern', ['src/core/*.ts'], "a reviewer rule takes files one by one, and 'src/core/*.ts' is a pattern");
-  const tooLarge: Fault = {
-    name: 'a prompt past its limit',
-    plant: (r) => write(r, '.lawcheck/config.yaml', `${REVIEWER_CONFIG}  max_chars: 100\n`),
-    says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file; raising reviewer.max_chars is the user's decision"],
-  };
   const noCallsAllowed: Fault = {
     name: 'more calls than the run may send',
     args: ['--max-calls', '0'],
@@ -460,8 +461,18 @@ test('test 1518: of two faults of neighbouring steps try of a reviewer rule repo
     calls: 1,
   };
   const noFile = usage('a reviewer rule with no file', [NO_FILE], 'a reviewer rule is tried on the files you name, one call each: lawcheck try clear-errors <file>...');
-  await eachBeforeTheNext([noRuleFile(AGAIN), flags, pattern, noTarget, overlap(AGAIN), linkOutside(AGAIN), companionThrows(AGAIN), tooLarge, noCallsAllowed, callFails], tryingReviewer);
+  await eachBeforeTheNext([noRuleFile(AGAIN), contextUnread, flags, pattern, noTarget, tooLargeToType(AGAIN), overlap(AGAIN), tooLarge, noCallsAllowed, callFails], tryingReviewer);
   await eachBeforeTheNext([flags, noFile, overlap(AGAIN)], tryingReviewer);
+});
+
+test('test 1518: try of a reviewer rule with a companion reports the fault of the earlier step, from the types to the size of the prompt', async () => {
+  const spins = 'export function companion() {\n  while (true) {}\n}\n';
+  await Promise.all([
+    eachBeforeTheNext([tooLargeToType(AGAIN), overlap(AGAIN), linkOutside(AGAIN), companionThrows(AGAIN), tooLarge], tryingReviewer, withCompanion),
+    withUnsupportedPath(MOVE, (unsupported) => eachBeforeTheNext([overlap(AGAIN), unsupported, linkOutside(AGAIN)], tryingReviewer, withCompanion)),
+    withBrokenRunner(AGAIN, (broken) => eachBeforeTheNext([linkOutside(AGAIN), broken, tooLarge], tryingReviewer, withCompanion)),
+    withSlowRule(AGAIN, PAIR, spins, F_PATH, (slow) => eachBeforeTheNext([linkOutside(AGAIN), slow, tooLarge], tryingReviewer, withCompanion)),
+  ]);
 });
 
 test('test 1518: try tells a missing reviewer together with the calls past their limit, and a dry run ends before a prompt past its limit stops a try', async () => {

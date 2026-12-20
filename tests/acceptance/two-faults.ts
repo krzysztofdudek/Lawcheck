@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
 import type { Fake, Recorded, Reply } from './fake-reviewer.ts';
-import { atOnce, CLI, F, F_PATH, git, lawcheckAt, REVIEWER_LAW, setRule, withCopy, withR, write } from './helpers.ts';
+import { atOnce, CLI, F, F_PATH, git, lawcheckAt, REVIEWER_LAW, withCopy, withR, write } from './helpers.ts';
 import { MiB, sparse, textHead } from '../limits/support.ts';
 
 // A fault of one step of a command, and what the command prints when this fault is the one it reports.
@@ -23,15 +23,18 @@ export interface Fault {
   calls?: number;
 }
 
+// What stands under every pair of a chain, such as a companion that works. A fault may need it to be one: without a companion, try of a reviewer rule never looks at the links.
+export type Setting = Pick<Fault, 'law' | 'plant' | 'main'>;
+
 // The file of the reviewer sample that breaks clear-errors, without its waiver.
 const PLAIN = F.replace('  // lawcheck-waive clear-errors -- the payment provider matches this exact text\n', '');
 
-async function report(faults: Fault[], argv: (args: string[]) => string[]): Promise<void> {
+async function report(faults: Fault[], argv: (args: string[]) => string[], setting: Setting): Promise<void> {
   const [winner] = faults;
   // The fault of the earlier step is planted last, so it stands whatever the later one wrote.
-  const planted = [...faults].reverse();
+  const planted: Setting[] = [setting, ...[...faults].reverse()];
   const plantLaw = (r: string) => write(r, '.lawcheck/law.yaml', planted.reduce((text, fault) => fault.law?.(text) ?? text, REVIEWER_LAW));
-  const onMain = !faults.some((fault) => fault.main !== undefined) ? undefined : (r: string) => {
+  const onMain = !planted.some((part) => part.main !== undefined) ? undefined : (r: string) => {
     plantLaw(r);
     write(r, 'docs/main.md', '# Main\n');
     for (const fault of planted) fault.main?.(r);
@@ -54,7 +57,7 @@ async function report(faults: Fault[], argv: (args: string[]) => string[]): Prom
       };
       const cli = faults.find((fault) => fault.cli !== undefined)?.cli ?? CLI;
       const stderr = winner!.stderr;
-      const result = await lawcheckAt(cli, r, argv(faults.flatMap((fault) => fault.args ?? [])), env, { writes: [/^\.lawcheck\/\.local(\/|$)/], ...(stderr === undefined ? {} : { stderr }) });
+      const result = await lawcheckAt(cli, r, argv(faults.flatMap((fault) => fault.args ?? [])), env, { writes: [/^\.lawcheck\/\.local(\/|$)/, '.lawcheck/verdicts'], ...(stderr === undefined ? {} : { stderr }) });
       const says = winner!.says.map((line) => (typeof line === 'string' ? line.replace('<fake>', fake.url).replace('<dir>', dir) : line));
       const printed = result.stdout.split('\n').filter((line) => line !== '' && !line.startsWith('  why:  '));
       const lines = printed.map((line, at) => {
@@ -66,10 +69,10 @@ async function report(faults: Fault[], argv: (args: string[]) => string[]): Prom
   });
 }
 
-// Plants each fault together with the one of the next step, and the last alone. The earlier fault must be reported, and because each fault is the earlier one of the pair after, none stands here as a fault that would never have been reported.
-export async function eachBeforeTheNext(faults: Fault[], argv: (args: string[]) => string[]): Promise<void> {
+// Plants each fault together with the one of the next step, and the last alone. The earlier fault must be reported, and because each fault is the earlier one of the pair after, in the same setting, none stands here as a fault that would never have been reported.
+export async function eachBeforeTheNext(faults: Fault[], argv: (args: string[]) => string[], setting: Setting = {}): Promise<void> {
   const pairs = faults.map((fault, at) => (at + 1 < faults.length ? [fault, faults[at + 1]!] : [fault]));
-  await atOnce(pairs, 4, (pair) => pair.map((fault) => fault.name).join(' + '), (pair) => report(pair, argv));
+  await atOnce(pairs, 4, (pair) => pair.map((fault) => fault.name).join(' + '), (pair) => report(pair, argv, setting));
 }
 
 export const PAIR = '.lawcheck/rules/lib/spec-of.mjs';
@@ -137,9 +140,23 @@ export const linkOutside = (run: string): Fault => ({
   ],
 });
 
+const paired = (text: string) => (text.includes('    companion: ') ? text : text.replace('    context: ["docs/errors.md"]\n', `    context: ["docs/errors.md"]\n    companion: ${PAIR}\n`));
+const writePair = (r: string) => write(r, PAIR, 'export function companion() {\n  return [];\n}\n');
+
+export const withCompanion: Setting = { law: paired, plant: writePair };
+
+// The law has no script rule, so only the companion needs the runner.
+export const companionAlone: Setting = {
+  law: (text) => paired(text).replace(/  no-console:\n(?:    .*\n)+  no-todo:\n(?:    .*\n)+/, '').replaceAll('    rules: [no-todo]\n', '').replace('[no-console, clear-errors]', '[clear-errors]'),
+  plant: (r) => {
+    for (const rule of ['no-console', 'no-todo']) rmSync(join(r, `.lawcheck/rules/${rule}.mjs`));
+    writePair(r);
+  },
+};
+
 export const companionThrows = (run: string): Fault => ({
   name: 'a companion that throws',
-  law: (text) => text.replace('    context: ["docs/errors.md"]\n', `    context: ["docs/errors.md"]\n    companion: ${PAIR}\n`),
+  law: paired,
   plant: (r) => write(r, PAIR, "export function companion() {\n  throw new Error('no pair');\n}\n"),
   says: ['lawcheck: ERROR  1 error', `${PAIR}  error[rule-crashed]  throws on ${F_PATH}: no pair`, `next: fix ${PAIR}, then run ${run}`],
 });
@@ -191,12 +208,12 @@ export const withBrokenRunner = (run: string, body: (fault: Fault) => Promise<vo
   );
 
 // The rules of a run may take ten minutes together; in the copy they may take eight seconds, and the rule never ends.
-export const withSlowRule = (run: string, rule: string, source: string, spinsOn: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
+export const withSlowRule = (run: string, module: string, source: string, spinsOn: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
   withChanged('limits.js', 'RULES_RUN_MS = 600_000', 'RULES_RUN_MS = 8_000', (cli) =>
     body({
       name: 'a rule still running when the time of the rules is over',
       cli,
-      plant: (r) => setRule(r, rule, source),
-      says: ['lawcheck: ERROR  1 error', `.lawcheck/rules/${rule}.mjs  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the slow rules faster, or narrow the types that list them, then run ${run}`],
+      plant: (r) => write(r, module, source),
+      says: ['lawcheck: ERROR  1 error', `${module}  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the slow rules faster, or narrow the types that list them, then run ${run}`],
     }),
   );
