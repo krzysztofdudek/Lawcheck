@@ -409,7 +409,7 @@ A type's `paths` match a generated file, a bundle or a data dump.
 
 **Fix**
 
-Make the file smaller. For a law or a config over 1 MiB, shorten that file. A file that has to stay this large can be left out of the type: add a pattern that starts with `!` to the type's `paths`, such as `"!src/core/edge.ts"`. Leaving a file out is the user's decision.
+Make the file smaller. For a law or a config over 1 MiB, shorten that file. A file that has to stay this large can be left out of the type: add a pattern that starts with `!` to the type's `paths`, such as `"!src/core/edge.ts"`. The user decides whether to leave a file out.
 
 **Example**
 
@@ -435,7 +435,7 @@ The types match large files whose text adds up to more than 128 MiB, such as a f
 
 **Fix**
 
-Make the files that the types match smaller, so that together they hold at most 128 MiB of text. You can add `!` patterns to the `paths` of the types instead. Leaving files out is the user's decision.
+Make the files that the types match smaller, so that together they hold at most 128 MiB of text. You can add `!` patterns to the `paths` of the types instead. The user decides whether to leave files out.
 
 **Example**
 
@@ -761,7 +761,7 @@ A rule reports every line of a file, or a type that matches generated code lists
 
 **Fix**
 
-Edit the rule so it returns one finding for each line that breaks it. You can narrow the `paths` of the types that list it instead. Narrowing a type is the user's decision.
+Edit the rule so it returns one finding for each line that breaks it. You can narrow the `paths` of the types that list it instead. The user decides whether to narrow a type.
 
 **Example**
 
@@ -789,7 +789,7 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 **Fix**
 
-Edit the rules the error names so each file takes less time. You can narrow the `paths` of the types that list them instead. Narrowing a type is the user's decision.
+Edit the rules the error names so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type.
 
 **Example**
 
