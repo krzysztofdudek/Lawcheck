@@ -1096,3 +1096,59 @@ test('test 1421: a run in a container whose page cache fills most of its limit, 
   assert.equal(availableToSize('win32', 416 * MiB, warm, 28 * GiB), 416 * MiB);
   assert.equal(availableToSize('darwin', 416 * MiB, warm, 28 * GiB), null);
 });
+
+test('test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary', async () => {
+  const large = `class Big { }\n${' '.repeat(512 * 1024)}`;
+  const files = { ...GROUP_FILES, 'j/gen/Big.java': large, 'j/gen/blob.java': 'class Blob { }\u0000' };
+  const reference = await uncached(GROUP_FILES);
+  const declared = Object.keys(GROUP_FILES).filter((path) => !path.endsWith('.toml') && !JUDGED.includes(path));
+  await withRoot(async (root) => {
+    for (const [cache, parsed] of [['cold', [...JUDGED, ...declared].sort()], ['warm', JUDGED]] as const) {
+      const read = counted();
+      const outcome = await readGroups(root, files, read.runes);
+      assert.deepEqual(outcome, { uses: reference.uses, skipped: [{ path: 'j/gen/Big.java', bytes: large.length, uses: false }] }, cache);
+      assert.deepEqual(read.parsed, parsed, cache);
+    }
+  });
+});
+
+test('test 1519: a configuration that cannot be read ends a read with its error and leaves the cache warm, and a read whose files fail alone loses the file that needs it and keeps every other one, with a cold and with a warm cache', async () => {
+  const files: Record<string, string> = { ...GROUP_FILES, 'ts/app/b.ts': 'export const b = 1;\n', 'ts/domain/a.ts': "import { b } from '../app/b';\n" };
+  const paths = Object.keys(files).sort();
+  const judged = [...JUDGED, 'ts/domain/a.ts'];
+  const read = (root: string, runes: any, unreadable: string | null, ownFailures: boolean) =>
+    readUses(
+      {
+        root,
+        files: paths,
+        bytes: (path: string) => {
+          if (path === unreadable) throw new Unreadable(path, 'EACCES');
+          return enc.encode(files[path]!);
+        },
+        ownerOf: ownerOfGroup(files),
+        read: judged.map((path) => ({ path, view: (readerOf(path, files[path]!, siblingsOf(paths)) as any).view })),
+        ownFailures,
+      },
+      runes,
+    );
+  const reference = await withRoot((root) => read(root, counted().runes, null, false), false);
+  assert.ok('uses' in reference);
+  assert.deepEqual(reference.uses.get('ts/domain/a.ts'), [{ line: 1, answer: { kind: 'file', file: 'ts/app/b.ts' } }]);
+  const declared = Object.keys(GROUP_FILES).filter((path) => !path.endsWith('.toml') && !JUDGED.includes(path));
+  for (const ownFailures of [false, true]) {
+    await withRoot(async (root) => {
+      for (const [cache, parsed] of [['cold', [...judged, ...declared].sort()], ['warm', judged]] as const) {
+        const failing = counted();
+        const outcome = await read(root, failing.runes, 'rs/Cargo.toml', ownFailures);
+        if (ownFailures) {
+          assert.ok('uses' in outcome, cache);
+          assert.deepEqual([...outcome.uses], [...reference.uses].filter(([path]) => path !== 'rs/src/domain.rs'), cache);
+        } else assert.deepEqual(outcome, { error: { code: 'file-unreadable', file: 'rs/Cargo.toml', line: null, message: 'the file cannot be read (EACCES)' } }, cache);
+        assert.deepEqual(failing.parsed, parsed, cache);
+      }
+      const after = counted();
+      assert.deepEqual(await read(root, after.runes, null, ownFailures), reference);
+      assert.deepEqual(after.parsed, judged);
+    });
+  }
+});
