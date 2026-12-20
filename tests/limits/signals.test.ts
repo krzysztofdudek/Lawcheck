@@ -132,7 +132,7 @@ test('test 257: the main thread loads only what answers a signal, and the comman
     const result = await run(s, ['check', '--base', 'main'], { env: { LAWCHECK_TEST_LOADS: loads }, node: ['--import', pathToFileURL(hook).href], outside: ['loads.txt'] });
     assert.equal(result.stdout, 'lawcheck: PASS  nothing changed against main\n');
     assert.equal(result.code, 0);
-    assert.deepEqual([...new Set(readFileSync(loads, 'utf8').split('\n').filter(Boolean))].sort(), ['args.js', 'capacity.js', 'channel.js', 'cli.js', 'codes.js', 'command-thread.js', 'errors.js', 'escapes.js', 'find-program.js', 'git-requests.js', 'guard-lines.js', 'guard-process.js', 'keys.js', 'limits.js', 'lines.js', 'masking.js', 'memory-error.js', 'next-steps.js', 'next.js', 'numbers.js', 'order.js', 'package.js', 'progress-layout.js', 'run-ending.js', 'run-program.js', 'safe.js', 'sorting.js', 'start-program.js', 'step-record.js', 'watches.js']);
+    assert.deepEqual([...new Set(readFileSync(loads, 'utf8').split('\n').filter(Boolean))].sort(), ['args.js', 'capacity.js', 'channel.js', 'cli.js', 'codes.js', 'command-thread.js', 'errors.js', 'escapes.js', 'find-program.js', 'git-requests.js', 'guard-lines.js', 'guard-process.js', 'keys.js', 'limits.js', 'lines.js', 'masking.js', 'memory-error.js', 'next-steps.js', 'next.js', 'numbers.js', 'order.js', 'package.js', 'paths.js', 'progress-layout.js', 'run-ending.js', 'run-program.js', 'safe.js', 'sorting.js', 'start-program.js', 'step-record.js', 'watches.js']);
   });
 });
 
