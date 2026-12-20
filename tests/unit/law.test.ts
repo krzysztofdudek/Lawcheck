@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseLaw, nearestKey, patternFor } from '../../dist/law.js';
+import { patternFor } from '../../dist/core/law/law.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { nearestKey } from '../../dist/core/text/near.js';
 
 const SAMPLE = readFileSync(new URL('../sample/.lawcheck/law.yaml', import.meta.url), 'utf8');
 

@@ -8,15 +8,16 @@ import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { git, inTemp, newRepository, ROOT, write } from '../acceptance/helpers.ts';
 import * as config from '../../dist/config.js';
 import * as files from '../../dist/files.js';
-import { firstLine as toolFirstLine } from '../../dist/law.js';
-import * as limits from '../../dist/limits.js';
-import * as names from '../../dist/names.js';
+import * as limits from '../../dist/core/report/limits.js';
+import { CONFIG, LAW, LOCAL, RULES_DIR, touchesLaw } from '../../dist/core/report/paths.js';
+import { plain } from '../../dist/core/text/escapes.js';
+import { firstLine as toolFirstLine, splitLines } from '../../dist/core/text/lines.js';
+import * as names from '../../dist/core/text/names.js';
+import { comparePaths } from '../../dist/core/text/order.js';
 import * as output from '../../dist/output.js';
 import { NO_REVIEWER } from '../../dist/prime.js';
 import * as programs from '../../dist/programs.js';
 import * as setup from '../../dist/setup.js';
-import { splitLines } from '../../dist/types.js';
-import { LOCAL } from '../../dist/verdicts.js';
 import { addedWaivers, MARKER, parseWaivers } from '../../dist/waivers.js';
 import { Deadline } from '../../plugin/hooks/lib/deadline.mjs';
 import * as hookLawcheck from '../../plugin/hooks/lib/lawcheck.mjs';
@@ -79,7 +80,7 @@ const COPIES: Copy[] = [
   {
     piece: 'plainText',
     hook: plainText,
-    tool: output.plain,
+    tool: plain,
     equal: TEXTS.map((text) => [text]),
     differs: [{ why: 'the hook gives it one line at a time, so it leaves a line break as it is', given: ['a\nb'], hook: 'a\nb', tool: 'a\\nb' }],
   },
@@ -117,10 +118,10 @@ const COPIES: Copy[] = [
   { piece: 'MARKER', hook: () => hookTurn.MARKER, tool: () => MARKER, equal: ONCE },
   { piece: 'LARGEST', hook: () => hookTurn.LARGEST, tool: () => limits.FILE_TEXT_BYTES, equal: ONCE },
   { piece: 'OWN', hook: () => hookSnapshot.OWN, tool: () => `${LOCAL}/`, equal: ONCE },
-  { piece: 'isLaw', hook: hookTurn.isLaw, tool: setup.touchesLaw, equal: [[setup.LAW], [config.CONFIG], [`${setup.RULES_DIR}a.mjs`], [`${setup.RULES_DIR}lib/a.mjs`], ['.lawcheck/rules'], ['.lawcheck/config.local.yaml'], ['.lawcheck/verdicts'], ['.lawcheck/.local/a'], ['a/.lawcheck/law.yaml'], ['src/a.ts']] },
+  { piece: 'isLaw', hook: hookTurn.isLaw, tool: touchesLaw, equal: [[LAW], [CONFIG], [`${RULES_DIR}a.mjs`], [`${RULES_DIR}lib/a.mjs`], ['.lawcheck/rules'], ['.lawcheck/config.local.yaml'], ['.lawcheck/verdicts'], ['.lawcheck/.local/a'], ['a/.lawcheck/law.yaml'], ['src/a.ts']] },
   { piece: 'SHOWN', hook: () => shownOf(hookTurn.turnMessage({ waivers: SEVEN, law: [], gone: [] })), tool: () => shownOf(output.addedWaiversLine(SEVEN as never)!), equal: ONCE },
   { piece: 'splitZ', hook: hookSnapshot.splitZ, tool: files.splitZ, equal: [...BYTES, Buffer.concat(BYTES.flatMap((bytes) => [bytes, Buffer.from([0])])), Buffer.from('a\0\0b\0c')].map((bytes) => [bytes]) },
-  { piece: 'comparePaths', hook: () => hookSnapshot.changedInTurn('', null, { files: Object.fromEntries(PATHS.map((path) => [path, '-'])) }, DEADLINE), tool: () => [...PATHS].sort(files.comparePaths), equal: ONCE },
+  { piece: 'comparePaths', hook: () => hookSnapshot.changedInTurn('', null, { files: Object.fromEntries(PATHS.map((path) => [path, '-'])) }, DEADLINE), tool: () => [...PATHS].sort(comparePaths), equal: ONCE },
   // The hook knows the line by its start alone.
   { piece: 'PRIME_NO_REVIEWER', hook: () => PRIME_NO_REVIEWER, tool: () => NO_REVIEWER.slice(0, PRIME_NO_REVIEWER.length), equal: ONCE },
   {

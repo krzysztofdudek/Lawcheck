@@ -3,12 +3,14 @@ import { resolve } from 'node:path';
 import { step } from './progress.js';
 import { check } from './check.js';
 import type { CheckOptions, CheckOutcome } from './check.js';
-import { firstLine } from './law.js';
-import { blocking, CODES, renderErrors, renderReport, safeJson, safeText } from './output.js';
-import type { Report } from './output.js';
+import { CODES } from './core/report/codes.js';
+import type { ErrorItem, Report } from './core/report/shapes.js';
+import { safeJson, safeText } from './core/text/escapes.js';
+import { firstLine } from './core/text/lines.js';
+import { bytesOfName } from './core/text/names.js';
+import { blocking, renderErrors, renderReport } from './output.js';
 import { sarifLog } from './output/sarif.js';
 import { showPrefix } from './files.js';
-import { bytesOfName } from './names.js';
 import { locate } from './setup.js';
 import { hiddenJson, hide, useKeys } from './keys.js';
 import { COMMANDS, errorResult, number, PROGRAM_USAGE, readArguments, text, usageError, USAGE, version } from './args.js';
@@ -23,7 +25,6 @@ import { tryRule } from './try.js';
 import { docs } from './docs.js';
 import { doctor } from './doctor.js';
 import { environmentRefusal, gitNow, runtimeNow } from './environment.js';
-import type { ErrorItem } from './output.js';
 
 
 export type Command = (options: CheckOptions, context: CheckContext) => Promise<CheckOutcome>;

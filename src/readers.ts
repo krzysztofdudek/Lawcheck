@@ -3,7 +3,13 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync }
 import { dirname, extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { version as lawcheckVersion } from './args.js';
-import { LOCAL } from './verdicts.js';
+import type { TypedFile } from './core/law/typing.js';
+import { readError } from './core/report/errors.js';
+import { PARSE_THREAD_BYTES, USES_FILE_BYTES, treeMemoryBound } from './core/report/limits.js';
+import { LOCAL } from './core/report/paths.js';
+import type { ErrorItem } from './core/report/shapes.js';
+import { decode, firstLine, isBinary } from './core/text/lines.js';
+import { comparePaths } from './core/text/order.js';
 import { getLanguageForExtension, primaryExtensionForLanguage, relationLanguageForPath } from '@chrisdudek/runes/grammars';
 import {
   assembleCsharpCandidates,
@@ -19,18 +25,13 @@ import {
   version as runesVersion,
 } from '@chrisdudek/runes/relations';
 import type { Classification, CsharpExtract, DetectedDep, FileView, ParsedFile, TargetHint } from '@chrisdudek/runes/relations';
-import { comparePaths } from './files.js';
-import { firstLine } from './law.js';
-import type { ErrorItem } from './output.js';
-import { decode, isBinary } from './types.js';
 import { alive, holding, step } from './progress.js';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import * as TreeSitter from 'web-tree-sitter';
 import { createParserHost, fileSha256 } from '@chrisdudek/runes/ast';
-import { cores, memoryTotal, PARSE_THREAD_BYTES, readError, spare, treeMemoryBound, USES_FILE_BYTES } from './limits.js';
+import { cores, memoryTotal, spare } from './limits.js';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import type { TypedFile } from './types.js';
 
 export type Reason = 'unfollowed' | 'unowned';
 
@@ -93,7 +94,7 @@ export class Unreadable extends Error {
     readonly path: string,
     cause: string | ErrorItem,
   ) {
-    const item = typeof cause === 'string' ? { code: 'file-unreadable', file: path, line: null, message: `the file cannot be read (${cause})` } : cause;
+    const item: ErrorItem = typeof cause === 'string' ? { code: 'file-unreadable', file: path, line: null, message: `the file cannot be read (${cause})` } : cause;
     super(`${path}: ${item.message}`);
     this.item = item;
   }

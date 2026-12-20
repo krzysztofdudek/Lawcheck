@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
-import { isBinary, splitLines } from '../../dist/types.js';
+import { isBinary, splitLines } from '../../dist/core/text/lines.js';
 import { parseWaivers } from '../../dist/waivers.js';
 import { check, LAW, makeSample, makeU, temp, U_LAW, write } from '../acceptance/helpers.ts';
 import { PURE_CALL_BUDGET_MS } from '../numbers.ts';

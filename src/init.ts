@@ -3,8 +3,10 @@ import { join, relative, resolve } from 'node:path';
 import { documentOf, errorResult, noWords, usageError, version } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
 import { ignoresPath, listFiles, showPrefix, workTreeProblem } from './files.js';
-import { findRoot, LAW, stopped, WRITE_BY_HAND } from './setup.js';
-import { noGit, Stop } from './setup.js';
+import { Stop } from './core/report/errors.js';
+import { LAW } from './core/report/paths.js';
+import { findRoot, stopped, WRITE_BY_HAND } from './setup.js';
+import { noGit } from './setup.js';
 
 export function lawText(packageVersion: string): string {
   const release = packageVersion.match(/^\d+\.\d+\.\d+/)?.[0] ?? packageVersion;

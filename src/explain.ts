@@ -1,14 +1,24 @@
 import { lstatSync } from 'node:fs';
-import { cannotExist, onDisk } from './names.js';
+import { compilePattern } from './core/law/glob.js';
+import { patternFor, takesWaivers, walk } from './core/law/law.js';
+import type { Law, TypeDef } from './core/law/law.js';
+import { listInForce, mayUsePart } from './core/law/may-use.js';
+import { ruleKind } from './core/law/rule-files.js';
+import type { Kinds } from './core/law/rule-files.js';
+import { filesOfTypes, walkPath } from './core/law/typing.js';
+import type { Read } from './core/law/typing.js';
+import { Stop, readError, usage } from './core/report/errors.js';
+import { USES_FILE_BYTES } from './core/report/limits.js';
+import { RULES_DIR, WRITTEN } from './core/report/paths.js';
+import { decode, isBinary, splitLines } from './core/text/lines.js';
+import { cannotExist, onDisk } from './core/text/names.js';
+import { nearPart } from './core/text/near.js';
+import { plural } from './core/text/numbers.js';
 import { documentOf, errorResult, text as flagText, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
 import type { ReviewerConfig, Sources } from './config.js';
 import { ignoresPath, listedPaths, listFiles, nestedReason, repositoryHolding } from './files.js';
-import { compilePattern } from './glob.js';
-import { patternFor, takesWaivers, walk } from './law.js';
-import type { Law, TypeDef } from './law.js';
-import { plural, shown } from './output.js';
-import { readError, USES_FILE_BYTES } from './limits.js';
+import { shown } from './output.js';
 import { step } from './progress.js';
 import { NODE_INTS, ownersOf, readerOf, ruleReads, siblingsOf } from './readers.js';
 import type { Absent, FlatTree, TreeAnswer } from './readers.js';
@@ -16,10 +26,7 @@ import { reviewOf } from './review.js';
 import type { ReviewState } from './review.js';
 import { guardRunner, resolveCompanions } from './rules.js';
 import type { Companions, RuleFile } from './rules.js';
-import { loadConfigured, reviewerInForce, loadLaw, loadRuleFiles, locate, fromCwd, nearPart, onceReader, requireGit, ruleKind, RULES_DIR, stopped, typeAll, typingErrors, Stop, usage, WRITTEN } from './setup.js';
-import type { Kinds, Read } from './setup.js';
-import { decode, filesOfTypes, isBinary, splitLines, walkPath } from './types.js';
-import { listInForce, mayUsePart } from './uses.js';
+import { loadConfigured, reviewerInForce, loadLaw, loadRuleFiles, locate, fromCwd, onceReader, requireGit, stopped, typeAll, typingErrors } from './setup.js';
 import { readPasses } from './verdicts.js';
 import { waivable, waiversIn } from './waivers.js';
 import type { Waiver } from './waivers.js';
@@ -529,7 +536,7 @@ function tooLong(word: string): Stop {
 
 function givenPath(root: string, cwd: string, word: string): string {
   const given = fromCwd(root, cwd, word);
-  if (cannotExist(root, given)) throw tooLong(word);
+  if (cannotExist(root, given, process.platform)) throw tooLong(word);
   return given;
 }
 

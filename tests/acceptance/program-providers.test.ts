@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { plural } from '../../dist/output.js';
+import { plural } from '../../dist/core/text/numbers.js';
 import { counted, gitAlone, whyOf, writeFakeProgram } from './fake-reviewer.ts';
 import { alive, F, F_PATH, lawcheck, pathWith, PROMPT_F, run, SECOND, startLawcheck, withR, write } from './helpers.ts';
 import { fakeWrites, platformSkip, waitUntil } from '../harness/tool.ts';

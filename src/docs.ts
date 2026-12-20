@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { documentOf, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
-import { nearestKey } from './law.js';
+import { nearestKey } from './core/text/near.js';
 import { renderErrors } from './output.js';
 
 export interface Topic {

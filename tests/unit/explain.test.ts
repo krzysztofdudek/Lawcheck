@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLaw } from '../../dist/law.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { walkPath } from '../../dist/core/law/typing.js';
 import { alternatives, fileText, names } from '../../dist/explain.js';
-import { walkPath } from '../../dist/types.js';
 
 const law = parseLaw(`lawcheck: 0.1.0
 types:

@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COMMANDS, readArguments } from '../../dist/args.js';
-import { CONFIG, PROVIDERS, RUNNERS } from '../../dist/config.js';
-import { CODES } from '../../dist/output.js';
-import { LAW, RULES_DIR } from '../../dist/setup.js';
-import { ATTRIBUTES, LOCAL, VERDICTS } from '../../dist/verdicts.js';
+import { PROVIDERS, RUNNERS } from '../../dist/config.js';
+import { CODES } from '../../dist/core/report/codes.js';
+import { ATTRIBUTES, CONFIG, LAW, LOCAL, RULES_DIR, VERDICTS } from '../../dist/core/report/paths.js';
 import { SIGN_IN_VARIABLES } from '../../dist/providers/program.js';
 import { LANGUAGES } from '../../dist/readers.js';
 import { DOCS_NOT_COVERED } from '../numbers.ts';
@@ -100,7 +99,7 @@ function itemsOf(read: Read): Item[] {
   const sources = sourceFiles().map((path) => source(read, path)).join('\n');
   const programsFile = declaring(read, 'SIGN_IN_VARIABLES');
   const programs = block(source(read, programsFile), /const SIGN_IN_VARIABLES[^=]*=\s*\{([\s\S]*?)\};/, programsFile);
-  const whyFile = declaring(read, 'WHY');
+  const codesFile = declaring(read, 'CODE_TABLE');
   const schemas = readdirSync(join(ROOT, 'tests/harness/schemas')).filter((file) => file.endsWith('.json')).sort();
   const groups: Record<string, string[]> = {
     command: [...arrayOf(read, argsFile, 'COMMANDS'), ...[...sources.matchAll(/argv\[0\] === '(--[a-z-]+)'/g)].map((m) => m[1]!)],
@@ -116,7 +115,7 @@ function itemsOf(read: Read): Item[] {
     ],
     provider: arrayOf(read, declaring(read, 'PROVIDERS'), 'PROVIDERS'),
     language: arrayOf(read, declaring(read, 'LANGUAGES'), 'LANGUAGES'),
-    code: [...block(source(read, whyFile), /const WHY[^=]*=\s*\{([\s\S]*?)\n\};/, whyFile).matchAll(/^\s+'?([a-z][a-z-]*)'?:/gm)].map((m) => m[1]!),
+    code: [...block(source(read, codesFile), /const CODE_TABLE[^=]*=\s*\{([\s\S]*?)\n\}/, codesFile).matchAll(/^\s+'?([a-z][a-z-]*)'?:/gm)].map((m) => m[1]!),
     'JSON document': schemas.map((file) => file.replace(/-(\d+)\.json$/, '/$1')),
     'JSON field': schemas.flatMap((file) => {
       const schema = JSON.parse(source(read, `tests/harness/schemas/${file}`)) as Schema;
@@ -197,7 +196,7 @@ test('question 95: what the rail reads from the source text is what the built co
 test('question 95: a flag planted in the argument parser and a code planted in the codes registry, held by no page, are named (control)', () => {
   const planted: Read = (path) => readRepo(path)
     ?.replace("check: { '--full': 'switch',", "check: { '--planted-flag': 'switch', '--full': 'switch',")
-    .replace("  usage: 'the tool", "  'planted-code': 'a planted code',\n  usage: 'the tool") ?? null;
+    .replace("  usage: {", "  'planted-code': { kind: 'exit 2', why: 'a planted code', next: report },\n  usage: {") ?? null;
   const items = itemsOf(planted);
   assert.ok(items.some((i) => i.kind === 'flag' && i.name === '--planted-flag'));
   assert.ok(items.some((i) => i.kind === 'code' && i.name === 'planted-code'));

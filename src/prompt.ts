@@ -1,4 +1,4 @@
-import { splitLines } from './types.js';
+import { splitLines } from './core/text/lines.js';
 
 export const FRAME = [
   'You judge whether one file keeps one rule of a repository\'s law.',

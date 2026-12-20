@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { selectTargets, Stop } from '../../dist/setup.js';
+import { selectTargets } from '../../dist/setup.js';
+import { Stop } from '../../dist/core/report/errors.js';
 
 const FILES = ['README.md', 'src/cli/main.ts', 'src/core/blob.bin', 'src/core/price.ts', 'src/core/tax.ts'];
 const binary = (path: string) => path.endsWith('.bin');

@@ -7,7 +7,7 @@ import { defaultAnswer, FAILED_MESSAGE, withFake } from './fake-reviewer.ts';
 import { MiB, sparse, textHead } from '../limits/support.ts';
 import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap, PAIR, tooLargeToType, withBrokenRunner, withCompanion, withSlowRule, withUnsupportedPath } from './two-faults.ts';
 import type { Fault } from './two-faults.ts';
-import { plural } from '../../dist/output.js';
+import { plural } from '../../dist/core/text/numbers.js';
 import { D, D_PATH, F, F_PATH, F_PRIME, git, lawcheck, LAW, PROMPT_F, REVIEWER_CONFIG, setRule, withR, withSample, write } from './helpers.ts';
 
 

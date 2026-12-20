@@ -209,7 +209,7 @@ export const withBrokenRunner = (run: string, body: (fault: Fault) => Promise<vo
 
 // The rules of a run may take ten minutes together; in the copy they may take eight seconds, and the rule never ends.
 export const withSlowRule = (run: string, module: string, source: string, spinsOn: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
-  withChanged('limits.js', 'RULES_RUN_MS = 600_000', 'RULES_RUN_MS = 8_000', (cli) =>
+  withChanged('core/report/limits.js', 'RULES_RUN_MS = 600_000', 'RULES_RUN_MS = 8_000', (cli) =>
     body({
       name: 'a rule still running when the time of the rules is over',
       cli,

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { plural } from '../../dist/output.js';
+import { plural } from '../../dist/core/text/numbers.js';
 import { defaultAnswer, FAILED_MESSAGE, openai, withFake } from './fake-reviewer.ts';
 import {
   append,

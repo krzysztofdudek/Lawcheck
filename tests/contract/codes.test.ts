@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { openai, startFake, type Fake } from '../acceptance/fake-reviewer.ts';
-import { platformSkip } from '../harness/tool.ts';
+import { platformSkip, ROOT } from '../harness/tool.ts';
 import {
   atOnce,
   copySample,
@@ -34,7 +35,8 @@ import {
   write,
 } from '../acceptance/helpers.ts';
 import { MiB, sparse, textHead } from '../limits/support.ts';
-import { CODES, WHY } from '../../dist/output.js';
+import { CODES, entryOf, WHY } from '../../dist/core/report/codes.js';
+import type { Code } from '../../dist/core/report/codes.js';
 import { main } from '../../dist/cli.js';
 import { codesPage, exampleOf, partsProblems, shownRun } from './codes-page.ts';
 
@@ -965,6 +967,45 @@ test('R-55: every pending next line names its case, code, exact command and the 
 
 test('test 580: every code has its heading on docs/codes.md, with Meaning, Typical cause, Fix and Example in that order, and the Example a block that opens with its command', () => {
   assert.deepEqual(partsProblems(codesPage(), CODES), []);
+});
+
+test('question 160: the table of the codes gives every code the kind that docs/codes.md gives it', () => {
+  const page = Object.fromEntries([...codesPage().matchAll(/^\| `([a-z-]+)` \| ([^|]+) \|/gm)].map((m) => [m[1]!, m[2]!]));
+  assert.deepEqual(Object.fromEntries([...CODES].map((code) => [code, entryOf(code as Code).kind])), page);
+});
+
+// The folders of src/core/ that the table needs, each copy with one code planted in it and one error that names a code.
+const PLANTED: Record<string, { entry: string; error: string; refused: RegExp | null }> = {
+  whole: { entry: "kind: 'exit 2', why: 'w', next: () => 'n'", error: 'planted', refused: null },
+  'no-kind': { entry: "why: 'w', next: () => 'n'", error: 'usage', refused: /codes\.ts.*'kind' is missing/ },
+  'no-why': { entry: "kind: 'exit 2', next: () => 'n'", error: 'usage', refused: /codes\.ts.*'why' is missing/ },
+  'no-next': { entry: "kind: 'exit 2', why: 'w'", error: 'usage', refused: /codes\.ts.*'next' is missing/ },
+  'finding-as-error': { entry: "kind: 'finding', why: 'w', next: () => 'n'", error: 'planted', refused: /planted\.ts.*'"planted"' is not assignable/ },
+};
+
+test('question 160: a code without its kind, its why or its next step does not compile, nor does an error with the code of a finding, and a whole entry compiles (control)', async () => {
+  await inTemp(async (dir) => {
+    for (const [name, { entry, error }] of Object.entries(PLANTED)) {
+      for (const layer of ['report', 'text']) cpSync(join(ROOT, 'src/core', layer), join(dir, name, layer), { recursive: true });
+      const path = join(dir, name, 'report/codes.ts');
+      const table = readFileSync(path, 'utf8');
+      const open = 'const CODE_TABLE = {\n';
+      assert.equal(table.split(open).length, 2);
+      writeFileSync(path, table.replace(open, () => `${open}  planted: { ${entry} },\n`));
+      writeFileSync(join(dir, name, 'report/planted.ts'), `import type { ErrorItem } from './shapes.js';\n\nexport const error: ErrorItem = { code: '${error}', file: null, line: null, message: 'm' };\n`);
+    }
+    const { compilerOptions } = JSON.parse(readFileSync(join(ROOT, 'tsconfig.json'), 'utf8')) as { compilerOptions: object };
+    const options = { ...compilerOptions, rootDir: '.', noEmit: true, typeRoots: [join(ROOT, 'node_modules/@types')] };
+    writeFileSync(join(dir, 'package.json'), '{ "type": "module" }\n');
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: options, include: ['**/*.ts'] }));
+    const tsc = spawnSync(process.execPath, [join(ROOT, 'node_modules/typescript/bin/tsc'), '-p', dir, '--pretty', 'false'], { cwd: dir, encoding: 'utf8' });
+    const errors = tsc.stdout.split('\n').filter((line) => /^\S.*: error TS/.test(line));
+    for (const [name, { refused }] of Object.entries(PLANTED)) {
+      const own = errors.filter((line) => line.startsWith(`${name}/`));
+      if (refused === null) assert.deepEqual(own, [], name);
+      else assert.ok(own.some((line) => refused.test(line)), `${name}: ${tsc.stdout}`);
+    }
+  });
 });
 
 test('test 581: the rail of test 580 names a code whose Fix is taken out, and a code whose Example has no block (control)', () => {

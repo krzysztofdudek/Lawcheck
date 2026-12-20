@@ -2,18 +2,19 @@ import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verif
 import type { KeyObject } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FILE_TEXT_BYTES, mib, readFailure as failureOfRead, readWhole } from './limits.js';
+import { readWhole } from './limits.js';
+import { KEY_TEXT } from './core/law/keys.js';
+import { readFailure as failureOfRead } from './core/report/errors.js';
+import { FILE_TEXT_BYTES } from './core/report/limits.js';
+import { ATTRIBUTES, LOCAL, VERDICTS } from './core/report/paths.js';
+import { splitLines } from './core/text/lines.js';
+import { mib } from './core/text/numbers.js';
 import { checkFindings } from './prompt.js';
-import { splitLines } from './types.js';
 import { parseWaivers, waivedLines } from './waivers.js';
 import { hide } from './keys.js';
-import { KEY_TEXT } from './law.js';
 import type { AnswerFinding } from './prompt.js';
 
 export const VERDICT_FORMAT = 'lawcheck-verdict/2';
-export const VERDICTS = '.lawcheck/verdicts';
-export const ATTRIBUTES = '.lawcheck/.gitattributes';
-export const LOCAL = '.lawcheck/.local';
 const UNION = 'verdicts merge=union';
 // A signature is 64 bytes in base64url without padding: the last of its 86 characters carries 2 bits and four zero bits, so one spelling per signature.
 const LINE = /^([0-9a-f]{32} [a-z0-9]+(?:-[a-z0-9]+)*)(?: ([a-z0-9]+(?:-[a-z0-9]+)*) ([A-Za-z0-9_-]{85}[AQgw]))?$/;

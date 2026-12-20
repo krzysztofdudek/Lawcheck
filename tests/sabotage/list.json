@@ -82,7 +82,7 @@
   {
     "id": "glob-problem-text",
     "promise": "R-40",
-    "file": "src/glob.ts",
+    "file": "src/core/law/glob.ts",
     "find": "return 'nests a brace';",
     "replace": "return 'nests braces';",
     "killedBy": "R-40: patternProblem says in its own words what is wrong, for each fault"
@@ -90,7 +90,7 @@
   {
     "id": "glob-reaches-match",
     "promise": "R-40",
-    "file": "src/glob.ts",
+    "file": "src/core/law/glob.ts",
     "find": "(kind === MATCH ? [state] : [])",
     "replace": "(kind !== MATCH ? [state] : [])",
     "killedBy": "R-40: reaches says whether some path that starts with the prefix matches, the matching path itself included"
@@ -98,7 +98,7 @@
   {
     "id": "glob-last-any-state",
     "promise": "R-40",
-    "file": "src/glob.ts",
+    "file": "src/core/law/glob.ts",
     "find": "const ANY = 3;",
     "replace": "const ANY = 4;",
     "killedBy": "R-40: a ** that is the last segment does not match the directory, with or without its slash"
@@ -154,7 +154,7 @@
   {
     "id": "types-ignored-file",
     "promise": "R-44",
-    "file": "src/types.ts",
+    "file": "src/core/law/typing.ts",
     "find": "if (law.ignored.matches(path)) continue;",
     "replace": "if (law.ignored.matches(path) && false) continue;",
     "killedBy": "R-44: a file the law ignores is never read or typed, and a binary file is neither typed nor untyped"
@@ -162,7 +162,7 @@
   {
     "id": "types-overlap-untyped",
     "promise": "R-44",
-    "file": "src/types.ts",
+    "file": "src/core/law/typing.ts",
     "find": "if (required && !overlapped) untyped.push(path);",
     "replace": "if (required) untyped.push(path);",
     "killedBy": "R-44: a file that matches two types of one level is an overlap, named with its types, and is neither typed nor untyped"
@@ -170,7 +170,7 @@
   {
     "id": "types-text-limit-stops",
     "promise": "R-44",
-    "file": "src/types.ts",
+    "file": "src/core/law/typing.ts",
     "find": "if (error instanceof TextTooLarge) break;",
     "replace": "if (error instanceof TextTooLarge) continue;",
     "killedBy": "R-44: files that cannot be read are listed in the order given, and a run past its text limit stops there"
@@ -210,7 +210,7 @@
   {
     "id": "setup-rule-without-file",
     "promise": "R-43",
-    "file": "src/setup.ts",
+    "file": "src/core/law/rule-files.ts",
     "find": "has neither ${script} nor ${prose}` });",
     "replace": "has no file` });",
     "killedBy": "R-43: the files of the rules are sorted into scripts and reviewer rules, and each fault of a rule has its code, place and words"
@@ -306,7 +306,7 @@
   {
     "id": "limit-step-memory",
     "promise": "test 276",
-    "file": "src/limits.ts",
+    "file": "src/core/report/limits.ts",
     "find": "export const STEP_MEMORY_BYTES = 384 * MiB;",
     "replace": "export const STEP_MEMORY_BYTES = 385 * MiB;",
     "killedBy": "test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
@@ -314,7 +314,7 @@
   {
     "id": "limit-memory-reserve",
     "promise": "test 276",
-    "file": "src/limits.ts",
+    "file": "src/core/report/limits.ts",
     "find": "read.available < MEMORY_RESERVE_BYTES) return 'system';",
     "replace": "read.available <= MEMORY_RESERVE_BYTES) return 'system';",
     "killedBy": "test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
@@ -402,7 +402,7 @@
   {
     "id": "law-change-rest",
     "promise": "S7-3",
-    "file": "src/lawchange.ts",
+    "file": "src/core/law/difference.ts",
     "find": "const rest = items.length - LINE_ITEMS;",
     "replace": "const rest = items.length - LINE_ITEMS - 1;",
     "killedBy": "S7-3: the line holds five items and counts the rest"
@@ -450,7 +450,7 @@
   {
     "id": "uses-subtype",
     "promise": "dependency-slice §3.5",
-    "file": "src/uses.ts",
+    "file": "src/core/law/may-use.ts",
     "find": "at = at.parent) if (list.includes(at.id)) return true;",
     "replace": "at = null) if (list.includes(at.id)) return true;",
     "killedBy": "dependency-slice §3.5: naming a type allows its subtypes, never its parent"
@@ -458,7 +458,7 @@
   {
     "id": "law-nearest-key",
     "promise": "test 1361",
-    "file": "src/law.ts",
+    "file": "src/core/text/near.ts",
     "find": "let bestDistance = 3;",
     "replace": "let bestDistance = 4;",
     "killedBy": "test 1361: a key two edits from a known key names it, and a key three edits away names none"
@@ -466,7 +466,7 @@
   {
     "id": "law-nearest-key-two",
     "promise": "test 1361",
-    "file": "src/law.ts",
+    "file": "src/core/text/near.ts",
     "find": "let bestDistance = 3;",
     "replace": "let bestDistance = 2;",
     "killedBy": "test 1361: a key two edits from a known key names it, and a key three edits away names none"
@@ -482,7 +482,7 @@
   {
     "id": "names-surrogate",
     "promise": "S1-2",
-    "file": "src/names.ts",
+    "file": "src/core/text/names.ts",
     "find": "continued(1, 0x80, 0x9f) && continued(2) ? 3 : 0;",
     "replace": "continued(1, 0x80, 0xbf) && continued(2) ? 3 : 0;",
     "killedBy": "S1-2: a surrogate half is written as section 2 says, and maps back"
@@ -698,7 +698,7 @@
   {
     "id": "law-type-twice",
     "promise": "check-slice §2",
-    "file": "src/law.ts",
+    "file": "src/core/law/read-types.ts",
     "find": "else if (this.byId.has(id)) this.problem(line, `the type id '${id}' appears twice in the law`);",
     "replace": "else if (this.byId.has(id)) void line;",
     "killedBy": "check-slice §2: ids"
@@ -714,7 +714,7 @@
   {
     "id": "law-change-status",
     "promise": "S7-3",
-    "file": "src/lawchange.ts",
+    "file": "src/core/law/difference.ts",
     "find": "if (old !== undefined && old.status !== now.status)",
     "replace": "if (old !== undefined && old.why !== now.why)",
     "killedBy": "test 302: S7-3, the changes are told in a fixed order, and a law that only gains a note says that"

@@ -1,9 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseLaw } from '../../dist/law.js';
-import { decode, filesOfTypes, isBinary, splitLines, typeFiles } from '../../dist/types.js';
-import { TextTooLarge } from '../../dist/limits.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { filesOfTypes, typeFiles as typeFilesFrom } from '../../dist/core/law/typing.js';
+import type { Read } from '../../dist/core/law/typing.js';
+import type { Law } from '../../dist/core/law/law.js';
+import { TextTooLarge } from '../../dist/core/report/errors.js';
+import { decode, isBinary, splitLines } from '../../dist/core/text/lines.js';
+
+const typeFiles = (_root: string, paths: string[], law: Law, read: Read, binaryAt: (path: string) => boolean = () => false) => typeFilesFrom(paths, law, { read, binaryAt, step: () => {} });
 
 const SAMPLE = readFileSync(new URL('../sample/.lawcheck/law.yaml', import.meta.url), 'utf8');
 

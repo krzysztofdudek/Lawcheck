@@ -1,8 +1,8 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { git } from './files.js';
+import type { ErrorItem } from './core/report/shapes.js';
 import { findProgram } from './programs.js';
-import type { ErrorItem } from './output.js';
 
 export const OLDEST_NODE = 24;
 export const OLDEST_GIT: readonly [number, number] = [2, 34];

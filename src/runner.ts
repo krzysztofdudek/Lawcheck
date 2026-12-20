@@ -266,7 +266,7 @@ function refused(error: unknown): string | null {
 
 const NO_STRING_FORM = 'a value with no string form';
 
-// MESSAGE_CHARS of src/limits.ts, the limit of a finding's message, holds what a rule throws too, so a line of megabytes never crosses the channel.
+// MESSAGE_CHARS of src/core/report/limits.ts, the limit of a finding's message, holds what a rule throws too, so a line of megabytes never crosses the channel.
 const SHOWN_CHARS = 4096;
 
 function firstLine(message: string): string {
@@ -357,7 +357,7 @@ async function load(file: string, rule: string, filesOf: Map<string, string[]>, 
   send({ kind: 'loaded' });
 }
 
-// The count of points in src/limits.ts, since a message's limit counts code points and the runner imports nothing of Lawcheck beyond src/runner-trace.ts.
+// The count of points in src/core/text/numbers.ts, since a message's limit counts code points and the runner imports nothing of Lawcheck beyond src/runner-trace.ts.
 function points(text: string): number {
   let count = text.length;
   for (let i = 1; i < text.length; i++) {

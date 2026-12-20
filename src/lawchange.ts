@@ -1,23 +1,28 @@
 import { lstatSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { CONFIG, LOCAL_CONFIG } from './config.js';
+import { lawDifference } from './core/law/difference.js';
+import type { Law } from './core/law/law.js';
+import { parseLaw } from './core/law/parse-law.js';
+import { ruleKinds } from './core/law/rule-files.js';
+import type { Kinds } from './core/law/rule-files.js';
+import type { Read } from './core/law/typing.js';
+import { Stop } from './core/report/errors.js';
+import { CONFIG_BYTES, LAW_BYTES } from './core/report/limits.js';
+import { CONFIG, LAW, LOCAL, LOCAL_CONFIG, RULES_DIR, touchesLaw } from './core/report/paths.js';
+import type { ErrorItem } from './core/report/shapes.js';
+import { named } from './core/text/escapes.js';
+import { decode } from './core/text/lines.js';
+import { bytesOfName } from './core/text/names.js';
+import { count, mib } from './core/text/numbers.js';
+import { comparePaths } from './core/text/order.js';
 import type { ReviewerConfig } from './config.js';
-import { comparePaths, git, mergeBase, resolveCommit, splitZ } from './files.js';
+import { git, mergeBase, resolveCommit, splitZ } from './files.js';
 import { keyEnvironment } from './keys.js';
-import { CONFIG_BYTES, count, LAW_BYTES, mib } from './limits.js';
-import { bytesOfName } from './names.js';
-import { parseLaw, takesWaivers } from './law.js';
-import type { Law, TypeDef } from './law.js';
-import type { ErrorItem } from './output.js';
+import { step } from './progress.js';
 import { guardedFolder, releaseFolder } from './programs.js';
 import { createProvider } from './providers/index.js';
-import { configErrors, LAW, RULES_DIR, ruleKinds, Stop, touchesLaw } from './setup.js';
-import type { Kinds, Read } from './setup.js';
-import { decode } from './types.js';
-import { allows, listInForce } from './uses.js';
-import { LOCAL, Unwritable } from './verdicts.js';
-
-export const LINE_ITEMS = 5;
+import { configErrors } from './setup.js';
+import { Unwritable } from './verdicts.js';
 
 function parseEntries(output: Buffer): Map<string, string> {
   const found = new Map<string, string>();
@@ -51,17 +56,6 @@ function blobById(root: string, id: string): Buffer | null {
   return result.status === 0 ? result.stdout : null;
 }
 
-const UNSAFE = /[\\\p{Cc}\p{Cf}\u2028\u2029]/gu;
-
-export function named(path: string): string {
-  return path.replace(UNSAFE, (c) => {
-    if (c === '\\') return '\\\\';
-    const code = c.codePointAt(0)!;
-    if (code === 0x200c || code === 0x200d) return c;
-    return code > 0xffff ? `\\u{${code.toString(16)}}` : `\\u${code.toString(16).padStart(4, '0')}`;
-  });
-}
-
 function fileNow(root: string, path: string): Buffer | null {
   try {
     return readFileSync(join(root, path));
@@ -71,85 +65,8 @@ function fileNow(root: string, path: string): Buffer | null {
 }
 
 function lawOf(bytes: Buffer): Law | null {
+  step('reading the law');
   return parseLaw(bytes.toString('utf8')).law;
-}
-
-function flat(law: Law): Map<string, TypeDef> {
-  return new Map(law.byId);
-}
-
-function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function ofLaw(before: Law, after: Law): string[] {
-  const items: string[] = [];
-  const was = flat(before);
-  const is = flat(after);
-  const sorted = (ids: Iterable<string>) => [...ids].sort();
-  items.push(...ofFolders('required', before.required.patterns, after.required.patterns));
-  items.push(...ofFolders('ignored', before.ignored.patterns, after.ignored.patterns));
-  items.push(...ofSigners(before.signers ?? new Map(), after.signers ?? new Map()));
-  for (const id of sorted(was.keys())) if (!is.has(id)) items.push(`removes the type ${id}`);
-  for (const id of sorted(is.keys())) if (!was.has(id)) items.push(`adds the type ${id}`);
-  for (const id of sorted(before.rules.keys())) if (!after.rules.has(id)) items.push(`removes the rule ${id}`);
-  for (const id of sorted(after.rules.keys())) if (!before.rules.has(id)) items.push(`adds the rule ${id}`);
-  for (const id of sorted(after.rules.keys())) {
-    const old = before.rules.get(id);
-    const now = after.rules.get(id)!;
-    if (old !== undefined && old.status !== now.status) items.push(`makes the rule ${id} ${now.status}`);
-  }
-  for (const id of sorted(after.rules.keys())) {
-    const old = before.rules.get(id);
-    const now = after.rules.get(id)!;
-    if (old === undefined) continue;
-    if (old.why !== now.why) items.push(`changes the why of the rule ${id}`);
-    if (!same(old.context?.map((c) => c.path), now.context?.map((c) => c.path))) items.push(`changes the context of the rule ${id}`);
-    if (old.companion?.path !== now.companion?.path) items.push(`changes the companion of the rule ${id}`);
-  }
-  for (const id of sorted(is.keys())) {
-    const old = was.get(id);
-    const now = is.get(id)!;
-    if (old === undefined) continue;
-    const from = old.parent?.id ?? null;
-    const to = now.parent?.id ?? null;
-    if (from !== to) items.push(`moves the type ${id} from ${from ?? 'the top of types'} to ${to ?? 'the top of types'}`);
-    for (const rule of old.rules) if (!now.rules.includes(rule) && after.rules.has(rule)) items.push(`takes the rule ${rule} off the type ${id}`);
-    for (const rule of now.rules) if (!old.rules.includes(rule) && before.rules.has(rule)) items.push(`puts the rule ${rule} on the type ${id}`);
-    if (!same(old.paths, now.paths)) items.push(`changes the paths of the type ${id}`);
-    if (old.content?.source !== now.content?.source) items.push(`changes the content of the type ${id}`);
-    if (!same(old.mayUse, now.mayUse)) items.push(widened(old, now, was, is) ?? `changes may_use of the type ${id}`);
-    if (old.about !== now.about) items.push(`changes the about of the type ${id}`);
-    if (old.waivers !== now.waivers) items.push(!takesWaivers(old) && takesWaivers(now) ? `reads waivers in the type ${id}` : `changes the waivers of the type ${id}`);
-  }
-  return items;
-}
-
-// The lists in force are compared, so a type that drops its own list is read by the list it then takes from above. A type that the old list reached through a type above it, in either law, is not new: when it moved in the same change, its own item names the move.
-function widened(old: TypeDef, now: TypeDef, before: Map<string, TypeDef>, after: Map<string, TypeDef>): string | null {
-  const was = listInForce(old)?.list;
-  const is = listInForce(now)?.list;
-  if (was === undefined) return null;
-  if (is === undefined) return `widens may_use of the type ${now.id} to any file`;
-  const reached = (target: TypeDef | undefined) => target !== undefined && allows(was, target);
-  const more = is.filter((id) => !reached(before.get(id)) && !reached(after.get(id)));
-  return more.length > 0 ? `widens may_use of the type ${now.id} by ${more.join(', ')}` : null;
-}
-
-function ofSigners(before: Map<string, string>, after: Map<string, string>): string[] {
-  const names = [...new Set([...before.keys(), ...after.keys()])].sort();
-  return names.flatMap((name) => {
-    const was = before.get(name);
-    const is = after.get(name);
-    if (was === undefined) return [`adds the signer ${name}`];
-    if (is === undefined) return [`removes the signer ${name}`];
-    return was === is ? [] : [`changes the key of the signer ${name}`];
-  });
-}
-
-function ofFolders(key: string, before: string[], after: string[]): string[] {
-  const items = [...after.filter((pattern) => !before.includes(pattern)).map((pattern) => `adds ${named(pattern)} to ${key}`), ...before.filter((pattern) => !after.includes(pattern)).map((pattern) => `takes ${named(pattern)} off ${key}`)];
-  return items.length === 0 && !same(before, after) ? [`changes ${key}`] : items;
 }
 
 function ofFile(path: string, before: Buffer | null, after: Buffer | null): string | null {
@@ -170,7 +87,7 @@ export function lawChanges(root: string, base: string, files: string[], changed:
   const lawsBefore = lawBefore === null ? null : lawOf(lawBefore);
   const lawsAfter = lawAfter === null ? null : lawOf(lawAfter);
   if (lawBefore !== null && lawAfter !== null && !lawBefore.equals(lawAfter)) {
-    const told = lawsBefore !== null && lawsAfter !== null ? ofLaw(lawsBefore, lawsAfter) : [];
+    const told = lawsBefore !== null && lawsAfter !== null ? lawDifference(lawsBefore, lawsAfter) : [];
     items.push(...(told.length > 0 ? told : [lawsBefore !== null && lawsAfter !== null ? `edits ${LAW} without changing a rule or a type` : `changes ${LAW}`]));
   } else {
     const item = ofFile(LAW, lawBefore, lawAfter);
@@ -234,25 +151,6 @@ export function atBase(root: string, base: string): ((paths: string[]) => Map<st
   return fork === null ? null : (paths) => blobsAt(root, fork, paths);
 }
 
-const SAYS_LOOSENS = /^(?:removes the (?:rule|type|signer) |widens may_use of the type |reads waivers in the type |adds the signer |changes the key of the signer |makes the rule \S+ advisory$|takes the rule \S+ off the type |adds (?!!).* to ignored$|adds !.* to required$|takes (?!!).* off required$|takes !.* off ignored$)/;
-const MAY_LOOSEN = /^(?:changes the (?:paths|content) of the type |moves the type |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/;
-// A type added under another may carry a may_use or waivers of its own, which its files take in place of the parent's.
-const ADDED_TYPE = /^adds the type /;
-const LOOSENS = [SAYS_LOOSENS, MAY_LOOSEN, ADDED_TYPE];
-
-function rank(item: string): number {
-  const at = LOOSENS.findIndex((pattern) => pattern.test(item));
-  return at < 0 ? LOOSENS.length : at;
-}
-
-// The line shows five items, so past five they go in the order of LOOSENS. An item whose words name no direction may loosen the law, and it goes after those whose words do, so that it never pushes one of them into the count.
-export function lawChangeLine(items: string[], lead = 'this change edits the law that judges it'): string {
-  const ordered = items.length > LINE_ITEMS ? [...items].sort((a, b) => rank(a) - rank(b)) : items;
-  const shown = ordered.slice(0, LINE_ITEMS).join('; ');
-  const rest = items.length - LINE_ITEMS;
-  return `note: ${lead}: ${shown}${rest > 0 ? `; and ${rest} more` : ''}`;
-}
-
 export interface LawAt {
   ref: string;
   law: Law;
@@ -294,6 +192,7 @@ export function lawAt(root: string, ref: string): LawAt {
   const blobs = blobsAt(root, commit, regular);
   const lawBytes = blobs.get(LAW) ?? Buffer.alloc(0);
   if (lawBytes.length > LAW_BYTES) throw new Stop([{ code: 'file-too-large', file: LAW, line: 1, message: `the law holds ${count(lawBytes.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold${said}` }]);
+  step('reading the law');
   const parsed = parseLaw(decode(lawBytes));
   if (parsed.law === null) throw new Stop(parsed.problems.map((p): ErrorItem => ({ code: p.tooLarge ? 'file-too-large' : 'law-invalid', file: LAW, line: p.line, message: `${p.message}${said}` })));
   const configBytes = blobs.get(CONFIG);
@@ -419,4 +318,3 @@ export function writeRules(root: string, at: LawAt): { folder: string; release()
     }
   }
 }
-

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GITIGNORE, lawText, writeNew } from '../../dist/init.js';
-import { parseLaw } from '../../dist/law.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { inTemp, lawcheck, makeSample, newRepository } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
 

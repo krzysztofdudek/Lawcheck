@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { renderErrors } from './output.js';
-import type { ErrorItem } from './output.js';
+import type { ErrorItem } from './core/report/shapes.js';
 import type { Runtime } from './environment.js';
 
 export interface Result {

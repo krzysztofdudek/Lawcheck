@@ -1,34 +1,30 @@
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { changedPaths, comparePaths, defaultBase, fetchCommand, git, GitFailed, gitNext, hasHead, fetchesEveryBranch, isShallow, lawLeftOut, listedPaths, listFiles, mergeBase, nestedReason, NoGit, remoteNames, repositoryHolding, resolveCommit, workTreeProblem } from './files.js';
-import { CONFIG, ConfigTooLarge, LOCAL_CONFIG, readSettings } from './config.js';
-import { canonicalName, onDisk } from './names.js';
+import { changedPaths, defaultBase, fetchCommand, git, GitFailed, gitNext, hasHead, fetchesEveryBranch, isShallow, lawLeftOut, listedPaths, listFiles, mergeBase, nestedReason, NoGit, remoteNames, repositoryHolding, resolveCommit, workTreeProblem } from './files.js';
+import { compileList, patternProblem } from './core/law/glob.js';
+import type { Law } from './core/law/law.js';
+import { parseLaw } from './core/law/parse-law.js';
+import { ruleKinds } from './core/law/rule-files.js';
+import type { Kinds } from './core/law/rule-files.js';
+import { typeFiles } from './core/law/typing.js';
+import type { Read, TypedFile } from './core/law/typing.js';
+import { Internal, Stop, TextTooLarge, readError, readFailure, usage } from './core/report/errors.js';
+import { CONFIG_BYTES, LAW_BYTES, RUN_TEXT_BYTES } from './core/report/limits.js';
+import { CONFIG, LAW, LOCAL_CONFIG, VERDICTS, WRITTEN } from './core/report/paths.js';
+import type { ErrorItem } from './core/report/shapes.js';
+import { decode } from './core/text/lines.js';
+import { canonicalName, onDisk } from './core/text/names.js';
+import { count, mib } from './core/text/numbers.js';
+import { comparePaths } from './core/text/order.js';
+import { ConfigTooLarge, readSettings } from './config.js';
 import type { ReviewerConfig, Sources } from './config.js';
-import { compileList, patternProblem } from './glob.js';
-import { nearestKey, parseLaw } from './law.js';
-import type { Law } from './law.js';
-import type { ErrorItem } from './output.js';
-import { decode, isBinary, typeFiles } from './types.js';
-import type { TypedFile } from './types.js';
-import { ATTRIBUTES, FULL_NEXT, Unwritable, VERDICTS, VerdictsUnreadable } from './verdicts.js';
+import { FULL_NEXT, Unwritable, VerdictsUnreadable } from './verdicts.js';
 import { keyEnvironment } from './keys.js';
+import { readBounded, readWhole, startsBinary } from './limits.js';
+import { step } from './progress.js';
 import { createProvider } from './providers/index.js';
 
-export const WRITTEN = new Set([VERDICTS, ATTRIBUTES]);
-import { CONFIG_BYTES, count, LAW_BYTES, mib, readBounded, readError, readFailure, readWhole, RUN_TEXT_BYTES, TextTooLarge } from './limits.js';
-
 const GIT_FATAL = 128;
-
-export const LAW = '.lawcheck/law.yaml';
-export const RULES_DIR = '.lawcheck/rules/';
-
-export class Internal extends Error {}
-
-export class Stop extends Error {
-  constructor(readonly errors: ErrorItem[], readonly calls = 0) {
-    super(errors[0]?.message ?? 'stopped');
-  }
-}
 
 // A folder or a link to nothing at the law's place is a law that cannot be read, which the run then says; taking it for no law sends init and doctor to each other.
 function holdsLaw(path: string): boolean {
@@ -49,8 +45,6 @@ export function findRoot(cwd: string): string | null {
     dir = parent;
   }
 }
-
-export type Read = (path: string) => Uint8Array;
 
 const BINARY = Uint8Array.of(0);
 
@@ -81,10 +75,6 @@ export function onceReader(root: string): Read {
   };
 }
 
-export function unreadable(path: string, error: unknown): ErrorItem {
-  return readError(path, error);
-}
-
 // The laws git lists below a folder that has none, as at the top of a monorepo whose law lives in one package.
 export function lawsBelow(cwd: string): string[] {
   try {
@@ -108,15 +98,6 @@ export function notInitialized(cwd?: string): ErrorItem {
   if (left !== null) return { code: 'not-initialized', file: null, line: null, message: `${message}, though git's index lists ${left.path}: the sparse checkout leaves it out of the work tree`, next: left.next, command: left.command };
   if (below.length === 0) return { code: 'not-initialized', file: null, line: null, message };
   return { code: 'not-initialized', file: null, line: null, message: message + belowPart(below), next: `cd ${below[0]}, where a law is, then run lawcheck check` };
-}
-
-export function usage(message: string): Stop {
-  return new Stop([{ code: 'usage', file: null, line: null, message }]);
-}
-
-export function nearPart(word: string, known: string[]): string {
-  const near = nearestKey(word, known);
-  return near === null ? '' : ` (did you mean '${near}'?)`;
 }
 
 export function repoPath(root: string, path: string): string {
@@ -160,6 +141,7 @@ export function lawErrors(root: string): { law: Law } | { errors: ErrorItem[] } 
   if (source.length > LAW_BYTES) {
     return { errors: [lawTooLarge(1, `the law holds ${count(source.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold`)] };
   }
+  step('reading the law');
   const { law, problems } = parseLaw(decode(source));
   if (law === null) {
     if (linked(root, LAW)) return { errors: [{ code: 'law-invalid', file: LAW, line: null, message: LINKED(LAW) }] };
@@ -290,10 +272,9 @@ export function loadRuleFiles(root: string, law: Law, withContext = true): RuleF
 
 export function typingErrors(root: string, law: Law, files: string[], read: Read, extra: ErrorItem[] = []): { typed: TypedFile[]; untyped: string[]; errors: ErrorItem[] } {
   const { typed, untyped, unreadable: unreadableFiles, overlaps } = typeFiles(
-    root,
     files.filter((path) => !WRITTEN.has(path)),
     law,
-    read,
+    { read, binaryAt: (path) => startsBinary(onDisk(root, path)), step: (path) => step(`typing ${path}`) },
   );
   const cannotRead = [...unreadableFiles];
   for (const item of extra) if (!cannotRead.some((known) => known.file === item.file)) cannotRead.push(item);
@@ -409,10 +390,6 @@ function fetchNext(root: string, base: string, shallow: boolean): [string, strin
   return [`fetch ${shallow ? 'the history' : 'the branch'}: ${fetch} (${FETCH_ALL}), then run lawcheck check`, fetch];
 }
 
-export function touchesLaw(path: string): boolean {
-  return path === LAW || path === CONFIG || path.startsWith(RULES_DIR);
-}
-
 // git's own exit for a repository it cannot read, as with a corrupt index; any other exit of git is a call Lawcheck got wrong.
 export function damagedRepository(error: GitFailed): ErrorItem | null {
   if (error.status !== GIT_FATAL) return null;
@@ -438,119 +415,6 @@ export async function stopped<T>(body: () => Promise<T> | T): Promise<T | { erro
     }
     throw error;
   }
-}
-
-export interface ReviewerRule {
-  text: string;
-  context: { path: string; text: string }[];
-  companion: { path: string; text: string } | null;
-}
-
-export const RULES_LIB = `${RULES_DIR}lib/`;
-
-export interface Kinds {
-  errors: ErrorItem[];
-  unreadable: ErrorItem[];
-  scripts: Set<string>;
-  reviewers: Map<string, ReviewerRule>;
-}
-
-export function ruleKinds(law: Law, files: string[], read: Read, isLink: (path: string) => boolean = () => false): Kinds {
-  const present = new Set(files);
-  const expected = new Set<string>();
-  const out: Kinds = { errors: [], unreadable: [], scripts: new Set(), reviewers: new Map() };
-  const invalid = (line: number, message: string) => out.errors.push({ code: 'law-invalid', file: LAW, line, message });
-  for (const rule of law.rules.values()) {
-    const script = `${RULES_DIR}${rule.id}.mjs`;
-    const prose = `${RULES_DIR}${rule.id}.md`;
-    expected.add(script);
-    expected.add(prose);
-    const hasScript = present.has(script);
-    const hasProse = present.has(prose);
-    if (!hasScript && !hasProse) {
-      const link = [script, prose].find(isLink);
-      if (link === undefined) out.errors.push({ code: 'rule-missing-file', file: LAW, line: rule.line, message: `the rule '${rule.id}' has neither ${script} nor ${prose}` });
-      else {
-        out.errors.push({
-          code: 'rule-missing-file',
-          file: LAW,
-          line: rule.line,
-          message: `the rule '${rule.id}' has neither ${script} nor ${prose} as a file: ${link} is a symbolic link, and Lawcheck reads no rule through one`,
-          next: `ask the user to replace the symbolic link ${link} with the rule file itself, then run lawcheck check`,
-        });
-      }
-      continue;
-    }
-    if (hasScript && hasProse) {
-      out.errors.push({
-        code: 'rule-file-without-entry',
-        file: prose,
-        line: null,
-        message: `the rule '${rule.id}' already has its script ${script}`,
-        next: `keep one of ${script} and ${prose}, then run lawcheck check`,
-      });
-      continue;
-    }
-    if (hasScript) {
-      out.scripts.add(rule.id);
-      if (rule.context !== null) invalid(rule.contextLine!, `the script rule '${rule.id}' takes no 'context'; only a reviewer rule does`);
-      if (rule.companion !== null) invalid(rule.companion.line, `the script rule '${rule.id}' takes no 'companion'; only a reviewer rule does`);
-      continue;
-    }
-    let text: string | null = null;
-    try {
-      const bytes = read(prose);
-      if (isBinary(bytes)) invalid(rule.line, `the file ${prose} of the rule '${rule.id}' is binary`);
-      else text = decode(bytes);
-    } catch (error) {
-      out.errors.push(unreadable(prose, error));
-    }
-    if (text !== null && text.trim() === '') {
-      out.errors.push({ code: 'rule-missing-file', file: LAW, line: rule.line, message: `the file ${prose} of the rule '${rule.id}' holds only whitespace` });
-    }
-    const context: { path: string; text: string }[] = [];
-    for (const item of rule.context ?? []) {
-      if (!present.has(item.path)) {
-        invalid(item.line, `'context' of rule '${rule.id}' names '${item.path}', which is no file git lists here`);
-        continue;
-      }
-      let bytes: Uint8Array;
-      try {
-        bytes = read(item.path);
-      } catch (error) {
-        if (!out.unreadable.some((known) => known.file === item.path)) out.unreadable.push(unreadable(item.path, error));
-        continue;
-      }
-      if (isBinary(bytes)) invalid(item.line, `'context' of rule '${rule.id}' names '${item.path}', which is binary`);
-      else context.push({ path: item.path, text: decode(bytes) });
-    }
-    let companion: ReviewerRule['companion'] = null;
-    if (rule.companion !== null) {
-      const { path, line } = rule.companion;
-      const named = `'companion' of rule '${rule.id}' names '${path}'`;
-      if (!path.startsWith(RULES_LIB) || !path.endsWith('.mjs')) invalid(line, `${named}, which is no .mjs file in ${RULES_LIB}`);
-      else if (!present.has(path)) invalid(line, `${named}, which is no file git lists here`);
-      else {
-        try {
-          const bytes = read(path);
-          if (isBinary(bytes)) invalid(line, `${named}, which is binary`);
-          else companion = { path, text: decode(bytes) };
-        } catch (error) {
-          out.errors.push(unreadable(path, error));
-        }
-      }
-    }
-    if (text !== null) out.reviewers.set(rule.id, { text, context, companion });
-  }
-  for (const file of files) {
-    if (!file.startsWith(RULES_DIR) || file.startsWith(`${RULES_DIR}lib/`) || expected.has(file)) continue;
-    out.errors.push({ code: 'rule-file-without-entry', file, line: null, message: 'the file is no rule of the law and lies outside .lawcheck/rules/lib/' });
-  }
-  return out;
-}
-
-export function ruleKind(kinds: Kinds, id: string): 'script' | 'reviewer' {
-  return kinds.scripts.has(id) ? 'script' : 'reviewer';
 }
 
 export function isPattern(word: string): boolean {

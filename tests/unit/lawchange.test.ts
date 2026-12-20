@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lawChangeLine, named } from '../../dist/lawchange.js';
+import { lawChangeLine } from '../../dist/core/law/difference.js';
+import { named } from '../../dist/core/text/escapes.js';
 
 test('S7-3: a path is shown with control, format and separator characters as escapes, except the joiners', () => {
   assert.equal(named('.lawcheck/rules/lib/a\u001b[2Kb\u0085c\u2028d\u202ee\u007f.mjs'), '.lawcheck/rules/lib/a\\u001b[2Kb\\u0085c\\u2028d\\u202ee\\u007f.mjs');

@@ -1,24 +1,9 @@
-import type { TypeDef } from './law.js';
-import { plural } from './output.js';
-import type { Unresolved } from './output.js';
+import type { TypeDef } from './core/law/law.js';
+import { allows, listInForce } from './core/law/may-use.js';
+import type { InForce } from './core/law/may-use.js';
+import type { Unresolved } from './core/report/shapes.js';
+import { plural } from './core/text/numbers.js';
 import type { Use } from './readers.js';
-
-export interface InForce {
-  list: string[];
-  from: TypeDef;
-}
-
-export function listInForce(type: TypeDef): InForce | null {
-  for (let at: TypeDef | null = type; at !== null; at = at.parent) {
-    if (at.mayUse !== null) return { list: at.mayUse, from: at };
-  }
-  return null;
-}
-
-export function allows(list: string[], target: TypeDef): boolean {
-  for (let at: TypeDef | null = target; at !== null; at = at.parent) if (list.includes(at.id)) return true;
-  return false;
-}
 
 function listPart(type: TypeDef, inForce: InForce): string {
   const list = `[${inForce.list.join(', ')}]`;
@@ -125,11 +110,4 @@ export function notRead(unread: { path: string; type: TypeDef; debt: boolean }[]
     group.paths.push(path);
   }
   return [...groups.values()].map(({ type, debt, paths }) => ({ type, debt, message: notReadMessage(type.id, paths) }));
-}
-
-export function mayUsePart(type: TypeDef, gap = ' '): string | null {
-  const inForce = listInForce(type);
-  if (inForce === null) return null;
-  const list = inForce.list.length === 0 ? 'nothing' : inForce.list.join(', ');
-  return inForce.from === type ? list : `${list}${gap}(from ${inForce.from.id})`;
 }

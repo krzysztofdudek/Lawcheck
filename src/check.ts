@@ -1,34 +1,44 @@
 import { join } from 'node:path';
-import { comparePaths, nestedReason, nestedRepositories, repositoryHolding } from './files.js';
-import { compilePattern } from './glob.js';
+import { nestedReason, nestedRepositories, repositoryHolding } from './files.js';
+import { lawChangeLine } from './core/law/difference.js';
+import { compilePattern } from './core/law/glob.js';
+import { patternFor } from './core/law/law.js';
+import type { Law } from './core/law/law.js';
+import { listInForce } from './core/law/may-use.js';
+import type { Kinds } from './core/law/rule-files.js';
+import { filesOfTypes } from './core/law/typing.js';
+import type { Read, TypedFile } from './core/law/typing.js';
+import { WHY } from './core/report/codes.js';
+import type { FindingCode } from './core/report/codes.js';
+import { Stop } from './core/report/errors.js';
+import { RUN_FINDINGS, RUN_MESSAGE_CHARS, USES_FILE_BYTES } from './core/report/limits.js';
+import { LAW, RULES_DIR, VERDICTS, touchesLaw } from './core/report/paths.js';
+import type { ErrorItem, Finding, Next, Report, Unresolved, WaiverEntry } from './core/report/shapes.js';
+import { sortFindings } from './core/report/sorting.js';
+import { decode, isBinary, splitLines } from './core/text/lines.js';
+import { count, mib, plural, points } from './core/text/numbers.js';
+import { comparePaths } from './core/text/order.js';
 import { hide, SIGNING_KEY } from './keys.js';
 import type { ReviewerConfig } from './config.js';
-import { patternFor } from './law.js';
-import type { Law } from './law.js';
-import { addedWaiversLine, blocking, fixNext, plural, sortFindings, WHY } from './output.js';
-import type { ErrorItem, Finding, Next, Report, Unresolved, WaiverEntry } from './output.js';
+import { addedWaiversLine, blocking, fixNext } from './output.js';
 import { cleanMessage } from './prompt.js';
 import type { AnswerFinding } from './prompt.js';
 import { createProvider } from './providers/index.js';
 import { ownersOf, readerOf, readUses, ruleReads, siblingsOf } from './readers.js';
 import type { ScriptView } from './readers.js';
-import { atBase, kindsAt, lawAt, lawChangeLine, lawChanges, localConfigOfChange, packagesOfChange, writeRules } from './lawchange.js';
+import { atBase, kindsAt, lawAt, lawChanges, localConfigOfChange, packagesOfChange, writeRules } from './lawchange.js';
 import type { LawAt } from './lawchange.js';
 import { call, preflight, reviewOf } from './review.js';
 import type { Ask, ReviewRun } from './review.js';
 import { FindingBudget, guardRunner, outcomeError, resolveCompanions, rulesDeadline, runRules, slowMessage, tooManyFindings } from './rules.js';
 import type { Companions, CompanionRun, CopyOfRules, RawFinding } from './rules.js';
-import { decode, filesOfTypes, isBinary, splitLines } from './types.js';
-import { bytesOf, fromCwd, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, RULES_DIR, LAW, selectTargets, Stop, stopped, theChange, touchesLaw, typingErrors, workFiles } from './setup.js';
-import type { Kinds, Read } from './setup.js';
-import { judgeUses, listInForce, notRead } from './uses.js';
+import { bytesOf, fromCwd, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, selectTargets, stopped, theChange, typingErrors, workFiles } from './setup.js';
+import { judgeUses, notRead } from './uses.js';
 import type { Forbidden, NotRead, Target } from './uses.js';
-import type { TypedFile } from './types.js';
 import type { CheckContext } from './args.js';
-import { countPasses, FULL_NEXT, readPasses, signingKey, Unwritable, VERDICTS, VerdictsFull, VerdictsUnreadable, VerdictWriter } from './verdicts.js';
+import { countPasses, FULL_NEXT, readPasses, signingKey, Unwritable, VerdictsFull, VerdictsUnreadable, VerdictWriter } from './verdicts.js';
 import type { Passes, Signer } from './verdicts.js';
 import { addedWaivers, parseWaivers, waivable, waive, waiversIn } from './waivers.js';
-import { count, mib, points, RUN_FINDINGS, RUN_MESSAGE_CHARS, USES_FILE_BYTES } from './limits.js';
 import { step } from './progress.js';
 import type { Waiver } from './waivers.js';
 
@@ -476,8 +486,7 @@ interface FoundIn {
   added: Set<Waiver> | null;
 }
 
-interface Placed {
-  code: string;
+interface PlacedAt {
   rule: string | null;
   file: string;
   line?: number;
@@ -487,8 +496,10 @@ interface Placed {
   // What a finding says when it does not follow from its file and its code.
   type?: string;
   debt?: boolean;
-  why?: string;
 }
+
+// A built-in code has its why in the table of codes; the finding of a rule brings its own.
+type Placed = PlacedAt & ({ code: FindingCode; why?: undefined } | { code: string; why: string });
 
 function judge(run: Judged, found: FoundIn): Report {
   const { law, changed, strict, mode } = run;
@@ -498,7 +509,9 @@ function judge(run: Judged, found: FoundIn): Report {
   const isDebt = (file: string) => !changed.has(file);
   const change: Finding[] = [];
   const debts: Finding[] = [];
-  const place = ({ code, rule, file, line, message, stops, type = typeOf.get(file)!, debt = isDebt(file), why = WHY[code]! }: Placed): void => {
+  const place = (placed: Placed): void => {
+    const { code, rule, file, line, message, stops, type = typeOf.get(file)!, debt = isDebt(file) } = placed;
+    const why = placed.why === undefined ? WHY[placed.code] : placed.why;
     const severity = stops && (!debt || strict) ? 'error' : 'warning';
     (debt ? debts : change).push({ code, rule, severity, debt, file, ...(line === undefined ? {} : { line }), type, message, why });
   };

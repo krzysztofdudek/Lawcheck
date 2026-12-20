@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plural, renderErrors, renderReport } from '../../dist/output.js';
+import { renderErrors, renderReport } from '../../dist/output.js';
+import { plural } from '../../dist/core/text/numbers.js';
 
 function finding(file: string, line: number | undefined, debt = false) {
   const f: Record<string, unknown> = { code: 'r', rule: 'r', severity: debt ? 'warning' : 'error', debt, file, type: 't', message: 'm', why: 'w' };

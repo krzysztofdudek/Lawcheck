@@ -1,5 +1,5 @@
-import { takesWaivers } from './law.js';
-import type { Law, TypeDef } from './law.js';
+import { takesWaivers } from './core/law/law.js';
+import type { Law, TypeDef } from './core/law/law.js';
 
 export const MARKER = 'lawcheck-waive';
 

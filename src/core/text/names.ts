@@ -8,18 +8,30 @@ function hex(byte: number): string {
   return `\\x${HEX[byte >> 4]}${HEX[byte & 15]}`;
 }
 
+type Continued = (index: number, low?: number, high?: number) => boolean;
+
+function threeBytes(lead: number, continued: Continued): number {
+  if (lead === 0xe0) return continued(1, 0xa0) && continued(2) ? 3 : 0;
+  if (lead === 0xed) return continued(1, 0x80, 0x9f) && continued(2) ? 3 : 0;
+  return continued(1) && continued(2) ? 3 : 0;
+}
+
+function fourBytes(lead: number, continued: Continued): number {
+  if (lead > 0xf4 || !continued(2) || !continued(3)) return 0;
+  if (lead === 0xf0) return continued(1, 0x90) ? 4 : 0;
+  if (lead === 0xf4) return continued(1, 0x80, 0x8f) ? 4 : 0;
+  return continued(1) ? 4 : 0;
+}
+
 function sequence(bytes: Uint8Array, at: number): number {
   const lead = bytes[at]!;
   if (lead < 0x80) return 1;
-  const continued = (i: number, low = 0x80, high = 0xbf) => at + i < bytes.length && bytes[at + i]! >= low && bytes[at + i]! <= high;
-  if (lead >= 0xc2 && lead <= 0xdf) return continued(1) ? 2 : 0;
-  if (lead === 0xe0) return continued(1, 0xa0) && continued(2) ? 3 : 0;
-  if (lead === 0xed) return continued(1, 0x80, 0x9f) && continued(2) ? 3 : 0;
-  if (lead >= 0xe1 && lead <= 0xef) return continued(1) && continued(2) ? 3 : 0;
-  if (lead === 0xf0) return continued(1, 0x90) && continued(2) && continued(3) ? 4 : 0;
-  if (lead === 0xf4) return continued(1, 0x80, 0x8f) && continued(2) && continued(3) ? 4 : 0;
-  if (lead >= 0xf1 && lead <= 0xf3) return continued(1) && continued(2) && continued(3) ? 4 : 0;
-  return 0;
+  const continued: Continued = (index, low = 0x80, high = 0xbf) => {
+    const byte = bytes[at + index];
+    return byte !== undefined && byte >= low && byte <= high;
+  };
+  if (lead < 0xe0) return lead >= 0xc2 && continued(1) ? 2 : 0;
+  return lead < 0xf0 ? threeBytes(lead, continued) : fourBytes(lead, continued);
 }
 
 // Decision 80 of design/decisions.md: a path's bytes read as UTF-8, with a backslash, a line feed, a carriage return and every byte outside valid UTF-8 written as an escape, so the name holds no line break and maps back to the bytes on disk.
@@ -28,7 +40,7 @@ export function nameOf(bytes: Uint8Array): string {
     const text = strict.decode(bytes);
     if (PLAIN.test(text)) return text;
   } catch {
-    // Not valid UTF-8: the bytes are escaped one sequence at a time below.
+    // Linux takes any bytes in a name, so one outside UTF-8 is no error.
   }
   let out = '';
   for (let at = 0; at < bytes.length; ) {
@@ -89,7 +101,7 @@ export function canonicalName(word: string): string {
 }
 
 // A name that exists on one system is never refused as one that cannot. Windows answers that a name or path that is too long is missing, so the refusal is made here. Linux and macOS cap a name at 255 bytes and a path at 4,095; Windows caps a name at 255 UTF-16 units, so 86 CJK characters (258 bytes) exist there, and a path at 32,767. An escaped name is measured by the bytes it stands for.
-export function cannotExist(root: string, given: string, platform: NodeJS.Platform = process.platform): boolean {
+export function cannotExist(root: string, given: string, platform: NodeJS.Platform): boolean {
   const windows = platform === 'win32';
   const units = (bytes: Uint8Array) => (windows ? Buffer.from(bytes).toString('utf8').length : bytes.length);
   if (given.split('/').some((part) => units(bytesOfName(part)) > 255)) return true;

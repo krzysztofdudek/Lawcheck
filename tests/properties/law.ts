@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import fc from 'fast-check';
 import { stringify } from 'yaml';
 import { readConfig } from '../../dist/config.js';
-import { parseLaw } from '../../dist/law.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { lawcheck, makeSample, temp, write } from '../acceptance/helpers.ts';
 import { LAW_PARSE_BUDGET_MS, PURE_CALL_BUDGET_MS } from '../numbers.ts';
 import { pure, tool, within } from './support.ts';

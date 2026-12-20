@@ -1,0 +1,115 @@
+import { mib } from '../text/numbers.js';
+import { FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
+
+// What a next step may name: the place and the message of what was found, and the command that ran, or null when the program was started without one.
+export interface Found {
+  file: string | null;
+  line?: number | null;
+  message: string;
+  command: string | null;
+}
+
+// The kinds of the table in docs/codes.md: a code ends the run with exit 2, or names a finding of its report.
+export type Kind = 'exit 2' | 'finding';
+
+export interface CodeEntry {
+  kind: Kind;
+  why: string;
+  // The step for an error or a finding that brings none of its own.
+  next: (found: Found) => string;
+}
+
+const ASK_THE_REST = 'run the same command again; what was answered is kept, so it asks only the rest';
+
+function nameOfCommand({ command }: Found): string {
+  return command ?? 'check';
+}
+
+function report(found: Found): string {
+  return `run lawcheck ${nameOfCommand(found)} again, and report the error if it stays`;
+}
+
+export function fixPlace({ file, line }: Pick<Found, 'file' | 'line'>): string {
+  return `fix ${placeOf(file, line)}`;
+}
+
+function usageNext({ command }: Found): string {
+  return command === null
+    ? 'run lawcheck as its usage line says: lawcheck --help'
+    : `run lawcheck ${command} as its usage line says: lawcheck ${command} --help`;
+}
+
+function reviewerNext({ message }: Found): string {
+  if (!/\bHTTP 40[13]\b/.test(message)) return ASK_THE_REST;
+  return 'check the reviewer key in the environment, then run the same command again; what was answered is kept, so it asks only the rest';
+}
+
+export function placeOf(file: string | null, line: number | null | undefined): string | null {
+  if (file === null) return null;
+  return line === null || line === undefined ? file : `${file}:${line}`;
+}
+
+const CODE_TABLE = {
+  'waiver-unknown-rule': { kind: 'finding', why: 'a waiver that names no rule of the law waives nothing', next: fixPlace },
+  'waiver-without-reason': { kind: 'finding', why: 'a waiver without a reason cannot be weighed later', next: fixPlace },
+  'waiver-unused': { kind: 'finding', why: 'a waiver that drops nothing would hide the next finding on its line', next: fixPlace },
+  usage: { kind: 'exit 2', why: 'the tool does only what its usage line says', next: usageNext },
+  'unsupported-environment': { kind: 'exit 2', why: 'Lawcheck answers only where its rules and readers are known to run', next: report },
+  'not-initialized': { kind: 'exit 2', why: 'without a law there is nothing to check the code against', next: () => 'write .lawcheck/law.yaml at the root of the code to check, then run lawcheck check' },
+  'no-git': { kind: 'exit 2', why: 'the files and the change come from git', next: (at) => `run lawcheck ${nameOfCommand(at)} inside a git work tree, with git on the PATH` },
+  'law-invalid': { kind: 'exit 2', why: 'a misspelled key changes the law without a word', next: () => 'fix .lawcheck/law.yaml, then run lawcheck check' },
+  'rule-missing-file': { kind: 'exit 2', why: 'a rule without its file would never be checked', next: () => 'ask the user to write the rule files the law names or to take their rules out of the law, then run lawcheck check' },
+  'rule-file-without-entry': { kind: 'exit 2', why: 'a rule file that the law does not name never runs', next: ({ file }) => `add a rule for ${file} to the law, or move the file to .lawcheck/rules/lib/, then run lawcheck check` },
+  'file-unreadable': { kind: 'exit 2', why: 'a file that cannot be read cannot be typed or judged', next: ({ file }) => `make ${file} readable, then run lawcheck check` },
+  'type-overlap': { kind: 'exit 2', why: 'a file has one type, so the rules that bind it are never in doubt', next: () => 'narrow the paths or content of the types that overlap in .lawcheck/law.yaml, then run lawcheck check' },
+  'base-unreachable': { kind: 'exit 2', why: 'without its base a change cannot be told from debt', next: () => 'pass --base with a branch or a commit that exists here' },
+  'law-from-unreachable': { kind: 'exit 2', why: 'a change judged by the law of a commit needs that law', next: report },
+  'law-from-packages': { kind: 'exit 2', why: 'a change judged by the law of a commit cannot supply the code that law runs', next: report },
+  'runner-failed': { kind: 'exit 2', why: 'a runner that does not start says nothing about the rules', next: () => 'reinstall Lawcheck, then run lawcheck check' },
+  'rule-crashed': { kind: 'exit 2', why: 'a broken rule says nothing about the code', next: ({ file }) => `fix ${file}, then run lawcheck check` },
+  'link-outside-root': { kind: 'exit 2', why: 'a script rule reads nothing outside the work tree, and a link that leads out of it would let it', next: ({ file }) => `remove the link ${file}, or let it lead inside the work tree, then run lawcheck check` },
+  'path-unsupported': { kind: 'exit 2', why: 'a script rule reads nothing outside the root and Lawcheck\'s folder, and the runner can keep that only on such a path', next: () => 'move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck check; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root' },
+  internal: { kind: 'exit 2', why: 'a fault of Lawcheck says nothing about the code', next: report },
+  'not-reviewed': { kind: 'finding', why: 'a reviewer rule says nothing about content it has not judged', next: fixPlace },
+  'too-large-to-review': { kind: 'finding', why: 'the reviewer is never sent more than reviewer.max_chars characters', next: fixPlace },
+  'config-invalid': { kind: 'exit 2', why: 'a misspelled setting changes the reviewer without a word', next: () => 'ask the user to fix .lawcheck/config.yaml, then run lawcheck check' },
+  'reviewer-not-configured': { kind: 'exit 2', why: 'reviewer rules need a reviewer to judge them', next: report },
+  'too-many-reviews': { kind: 'exit 2', why: 'reviewer.max_calls bounds what one run spends', next: report },
+  'reviewer-unreachable': { kind: 'exit 2', why: "without the reviewer's answer a reviewer rule says nothing", next: reviewerNext },
+  'reviewer-bad-answer': { kind: 'exit 2', why: 'an answer that is no verdict cannot be recorded', next: () => ASK_THE_REST },
+  'not-a-signer': { kind: 'exit 2', why: 'a pass counts only with the signature of a signer the law names', next: report },
+  'forbidden-use': { kind: 'finding', why: "a type's may_use names every type its files may use", next: fixPlace },
+  'uses-not-read': { kind: 'finding', why: 'a restriction that cannot be checked is not shown as kept', next: fixPlace },
+  'untyped-file': { kind: 'finding', why: 'a file that no type takes is judged by no rule, so a folder under required may hold none', next: ({ file }) => `give ${file} a type: move it where a type's paths take it, or add a type for it to .lawcheck/law.yaml` },
+  'parser-failed': { kind: 'exit 2', why: 'a file whose uses were not read is not taken to use nothing', next: report },
+  'already-initialized': { kind: 'exit 2', why: 'a second law would split one repository\'s rules between two files', next: report },
+  'file-too-large': { kind: 'exit 2', why: 'a run holds every file it reads as text in memory, so one file may hold only so much', next: ({ file }) => `leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than ${mib(FILE_TEXT_BYTES)}, then run lawcheck check` },
+  'text-too-large': { kind: 'exit 2', why: 'a run holds the text it reads in memory, so all of it may hold only so much', next: () => `narrow the paths of the types in .lawcheck/law.yaml, so that the files they match hold at most ${mib(RUN_TEXT_BYTES)} of text, then run lawcheck check` },
+  'too-many-findings': { kind: 'exit 2', why: 'a run holds every finding in memory, so it may hold only so many', next: () => `make the rules return fewer findings, or narrow the types that list them, then run lawcheck check` },
+  'rules-too-slow': { kind: 'exit 2', why: 'a run that never ends gives no answer', next: () => `make the slow rules faster, or narrow the types that list them, then run lawcheck check` },
+  'file-unwritable': { kind: 'exit 2', why: 'what Lawcheck cannot write is lost, so the run cannot say it is done', next: (at) => `make ${at.file ?? 'the place named'} writable, then run lawcheck ${nameOfCommand(at)} again` },
+  stopped: { kind: 'exit 2', why: 'a run stopped before its end says nothing about the code', next: (at) => `run lawcheck ${nameOfCommand(at)} again and let it end` },
+  'memory-too-large': { kind: 'exit 2', why: 'a run past its memory would be ended by the system', next: report },
+  'step-too-slow': { kind: 'exit 2', why: 'a step that never ends gives no answer, so one step of a run has a limit of time', next: (at) => `make the step named faster, such as a type's content pattern that backtracks, then run lawcheck ${nameOfCommand(at)} again` },
+} as const satisfies Record<string, CodeEntry>;
+
+export type Code = keyof typeof CODE_TABLE;
+
+type OfKind<K extends Kind> = { [C in Code]: (typeof CODE_TABLE)[C]['kind'] extends K ? C : never }[Code];
+
+export type FindingCode = OfKind<'finding'>;
+
+// Under try, which reports no findings of its own, a prompt that is too large ends the run.
+export type ErrorCode = OfKind<'exit 2'> | 'too-large-to-review';
+
+export const CODES: ReadonlySet<string> = new Set(Object.keys(CODE_TABLE));
+
+export const WHY = Object.fromEntries(Object.entries(CODE_TABLE).map(([code, { why }]) => [code, why])) as Record<Code, string>;
+
+export function isCode(code: string): code is Code {
+  return CODES.has(code);
+}
+
+export function entryOf(code: Code): CodeEntry {
+  return CODE_TABLE[code];
+}

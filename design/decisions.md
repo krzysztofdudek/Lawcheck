@@ -24,7 +24,7 @@ By file path, then by line.
 
 ## 18. Fixed texts of the reviewer calls
 
-These texts are fixed in `src/review.ts` and `src/output.ts`:
+These texts are fixed in `src/review.ts` and `src/core/report/codes.ts`:
 
 - before the first call, on standard error: `lawcheck: <n> reviewer calls to <provider>`;
 - the `next:` of `too-many-reviews`: `<n> reviewer calls are needed and the limit is <m>; raising reviewer.max_calls or --max-calls is the user's decision`;

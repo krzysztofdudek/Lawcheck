@@ -223,6 +223,178 @@
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts"
   ],
+  "src/core/law/difference.ts": [
+    "tests/acceptance/law-change.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/unit/lawchange.test.ts"
+  ],
+  "src/core/law/glob.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/properties/glob.test.ts",
+    "tests/unit/glob.test.ts"
+  ],
+  "src/core/law/keys.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/law-nodes.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/law.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/may-use.ts": [
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/unit/uses.test.ts"
+  ],
+  "src/core/law/nodes.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/config.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/parse-law.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/read-rules.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/read-types.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law.test.ts",
+    "tests/acceptance/prime.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/law.test.ts"
+  ],
+  "src/core/law/rule-files.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/law-change.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/core/law/typing.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/contents.test.ts",
+    "tests/unit/types.test.ts"
+  ],
+  "src/core/report/codes.ts": [
+    "tests/contract/codes.test.ts",
+    "tests/contract/docs-inventory.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/core/report/errors.ts": [
+    "tests/limits/internals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/setup.test.ts",
+    "tests/unit/types.test.ts"
+  ],
+  "src/core/report/limits.ts": [
+    "tests/limits/findings.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/memory.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/limits/sizes.test.ts"
+  ],
+  "src/core/report/paths.ts": [
+    "tests/contract/docs-inventory.test.ts",
+    "tests/unit/config.test.ts",
+    "tests/unit/setup.test.ts",
+    "tests/unit/verdicts.test.ts"
+  ],
+  "src/core/report/shapes.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/core/report/sorting.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/core/text/escapes.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/unit/lawchange.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/core/text/lines.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/contents.test.ts",
+    "tests/unit/types.test.ts"
+  ],
+  "src/core/text/names.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts",
+    "tests/unit/law.test.ts",
+    "tests/unit/names.test.ts"
+  ],
+  "src/core/text/near.ts": [
+    "tests/acceptance/law.test.ts",
+    "tests/unit/config.test.ts",
+    "tests/unit/law.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/core/text/numbers.ts": [
+    "tests/limits/internals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/core/text/order.ts": [
+    "tests/acceptance/paths.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
   "src/docs.ts": [
     "tests/acceptance/ci-docs.test.ts",
     "tests/acceptance/docs.test.ts",
@@ -265,13 +437,6 @@
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
   ],
-  "src/glob.ts": [
-    "tests/acceptance/hostile.test.ts",
-    "tests/acceptance/law.test.ts",
-    "tests/acceptance/paths.test.ts",
-    "tests/properties/glob.test.ts",
-    "tests/unit/glob.test.ts"
-  ],
   "src/guard.ts": [
     "tests/acceptance/providers.test.ts",
     "tests/acceptance/rules.test.ts",
@@ -288,16 +453,6 @@
     "tests/security/key-everywhere.test.ts",
     "tests/security/key-forms.test.ts",
     "tests/security/secrets.test.ts"
-  ],
-  "src/law.ts": [
-    "tests/acceptance/doctor.test.ts",
-    "tests/acceptance/explain.test.ts",
-    "tests/acceptance/law.test.ts",
-    "tests/acceptance/prime.test.ts",
-    "tests/acceptance/reviewer-law.test.ts",
-    "tests/acceptance/waiver-key.test.ts",
-    "tests/properties/law.test.ts",
-    "tests/unit/law.test.ts"
   ],
   "src/lawchange.ts": [
     "tests/acceptance/law-change.test.ts",
@@ -316,14 +471,6 @@
     "tests/acceptance/sarif.test.ts",
     "tests/limits/signals.test.ts",
     "tests/unit/cli.test.ts"
-  ],
-  "src/names.ts": [
-    "tests/acceptance/hostile.test.ts",
-    "tests/limits/sizes.test.ts",
-    "tests/properties/names.test.ts",
-    "tests/unit/files.test.ts",
-    "tests/unit/law.test.ts",
-    "tests/unit/names.test.ts"
   ],
   "src/output.ts": [
     "tests/acceptance/cli.test.ts",
@@ -496,13 +643,6 @@
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/try.test.ts"
-  ],
-  "src/types.ts": [
-    "tests/acceptance/changes.test.ts",
-    "tests/acceptance/paths.test.ts",
-    "tests/limits/sizes.test.ts",
-    "tests/properties/contents.test.ts",
-    "tests/unit/types.test.ts"
   ],
   "src/uses.ts": [
     "tests/acceptance/explain.test.ts",
