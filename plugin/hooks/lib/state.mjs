@@ -79,7 +79,6 @@ export function nextPrompt(old, root, promptId) {
   return { ...blank(root, promptId), told: old?.told === true, reviewer_told: old?.reviewer_told === true };
 }
 
-// A prompt given while the turn is open keeps what the turn began with; only a prompt with the same id keeps the returns it has used.
 export function continued(old, next) {
   const state = { ...next, open: true, started: old.started, head: old.head, files: old.files, marks: old.marks };
   if (!samePrompt(old.prompt_id, next.prompt_id)) return state;

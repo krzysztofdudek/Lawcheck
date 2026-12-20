@@ -85,7 +85,6 @@ function pathsIn(repository, head) {
   ];
 }
 
-// The id of each file's content, or - for a path that is no regular file.
 function idsOf(repository, paths) {
   const files = {};
   for (const path of paths) files[path] = '-';

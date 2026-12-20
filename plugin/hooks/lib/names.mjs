@@ -26,7 +26,7 @@ function sequence(bytes, at) {
   return whole ? row.more + 1 : 0;
 }
 
-// The names of decision 80 of design/decisions.md, as src/names.ts writes them; the hooks ship without the tool, so they hold their own copy, and a property test holds the two equal.
+// A name is the text of its bytes, with a backslash, a line break and each byte that is no UTF-8 written as an escape, so that every name maps back to its bytes (design/decisions.md, 80). The hooks ship without the tool and hold their own copy of src/names.ts, which a property test holds equal.
 export function nameOf(bytes) {
   try {
     const text = strict.decode(bytes);

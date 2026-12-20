@@ -57,7 +57,6 @@ function marksNow(root, paths) {
   return now;
 }
 
-// The waivers a file held when the turn began, or null when that is not known.
 function keysBefore(state, path, committed) {
   if (!Object.hasOwn(state.files, path)) {
     return 'problem' in committed ? null : marksOf(committed.blobs.get(path) ?? null).map((mark) => mark.key);
