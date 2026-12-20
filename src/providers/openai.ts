@@ -1,6 +1,6 @@
 import type { ReviewerConfig } from '../config.js';
-import { ownKey } from './index.js';
-import type { Env } from './index.js';
+import { ownKey } from './env.js';
+import type { Env } from './env.js';
 import type { Provider } from '../provider.js';
 import { chatCompletion } from './openai-compatible.js';
 

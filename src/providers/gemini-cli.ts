@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { ReviewerConfig } from '../config.js';
-import type { Env } from './index.js';
+import type { Env } from './env.js';
 import type { Provider } from '../provider.js';
 import { plainOutput, programProvider } from './program.js';
 

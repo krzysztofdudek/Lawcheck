@@ -1,11 +1,76 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { ReviewerConfig } from './config.js';
+import type { Law } from './law.js';
 import type { ErrorItem } from './output.js';
-import { checkAnswer } from './prompt.js';
+import { buildPrompt, checkAnswer, FRAME, size } from './prompt.js';
 import { step } from './progress.js';
 import type { AnswerFinding } from './prompt.js';
 import { hide } from './keys.js';
 import type { Provider } from './provider.js';
+import { contextOf } from './rules.js';
+import type { Companions } from './rules.js';
+import type { ReviewerRule } from './setup.js';
+import { splitLines } from './types.js';
+import { readFailure, reviewKey } from './verdicts.js';
+import type { Passes } from './verdicts.js';
+import { waivedLines } from './waivers.js';
+import type { Waiver } from './waivers.js';
+
+// What the reviews of one run share.
+export interface ReviewRun {
+  root: string;
+  law: Law;
+  config: ReviewerConfig;
+  reviewers: Map<string, ReviewerRule>;
+  companions: Companions;
+}
+
+export interface ReviewedFile {
+  path: string;
+  text: string;
+  waivers: Waiver[];
+}
+
+export type ReviewState =
+  | { state: 'reviewed' }
+  | { state: 'failed'; findings: AnswerFinding[] }
+  | { state: 'too-large'; characters: number }
+  | { state: 'not-reviewed'; ask: Ask };
+
+export interface Review {
+  // The key and the rule, as a line of the verdicts file holds them.
+  pair: string;
+  // Sends nothing and reads no verdict.
+  asked(): { ask: Ask; characters: number };
+  // With again, a failure kept from an earlier run does not count.
+  state(passes: Passes, again?: boolean): ReviewState;
+}
+
+// The one place that puts together what the reviewer judges: the same parts make the key of a verdict and the prompt, so no command can hold a file reviewed that another holds not reviewed.
+export function reviewOf(run: ReviewRun, file: ReviewedFile, rule: string): Review {
+  const reviewer = run.reviewers.get(rule)!;
+  const { config } = run;
+  const parts = { why: run.law.rules.get(rule)!.why, ruleText: reviewer.text, context: contextOf(reviewer, run.companions, rule, file.path), filePath: file.path, fileText: file.text, waived: waivedLines(file.waivers, rule) };
+  const key = reviewKey({ ...parts, frame: FRAME, ruleId: rule, companion: reviewer.companion });
+  const pair = `${key} ${rule}`;
+  const asked = () => {
+    const prompt = buildPrompt(parts);
+    const ask: Ask = { file: file.path, rule, key, prompt, lineCount: splitLines(file.text).length, waived: new Set(parts.waived) };
+    return { ask, characters: size(prompt) };
+  };
+  const state = (passes: Passes, again = false): ReviewState => {
+    if (passes.has(pair)) return { state: 'reviewed' };
+    const findings = again ? null : readFailure(run.root, key, rule, splitLines(file.text).length);
+    if (findings !== null) return { state: 'failed', findings };
+    const { ask, characters } = asked();
+    if (characters > config.maxChars) {
+      return { state: 'too-large', characters };
+    }
+    return { state: 'not-reviewed', ask };
+  };
+  return { pair, asked, state };
+}
+
 export interface Recorder {
   pass(key: string, rule: string): Promise<void>;
   failure(key: string, rule: string, findings: AnswerFinding[]): Promise<void>;

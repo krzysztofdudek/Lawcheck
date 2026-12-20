@@ -1,3 +1,6 @@
+import { takesWaivers } from './law.js';
+import type { Law, TypeDef } from './law.js';
+
 export const MARKER = 'lawcheck-waive';
 
 export interface Waiver {
@@ -71,6 +74,15 @@ export function parseWaivers(lines: string[], rules: Set<string>): { waivers: Wa
     waivers.push({ line, rule, reason, covers, waived: 0 });
   });
   return { waivers, problems };
+}
+
+// The rules a waiver may name: those of the law, and the one built-in finding that a waiver drops.
+export function waivable(law: Law): Set<string> {
+  return new Set([...law.rules.keys(), 'forbidden-use']);
+}
+
+export function waiversIn(file: { type: TypeDef | null; lines: string[] }, rules: Set<string>): ReturnType<typeof parseWaivers> {
+  return takesWaivers(file.type) ? parseWaivers(file.lines, rules) : { waivers: [], problems: [] };
 }
 
 export function waivedLines(waivers: Waiver[], rule: string): number[] {

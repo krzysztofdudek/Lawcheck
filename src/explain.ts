@@ -10,19 +10,21 @@ import type { Law, TypeDef } from './law.js';
 import { plural, shown } from './output.js';
 import { readError, USES_FILE_BYTES } from './limits.js';
 import { step } from './progress.js';
-import { buildPrompt, FRAME, size } from './prompt.js';
 import { NODE_INTS, ownersOf, readerOf, ruleReads, siblingsOf } from './readers.js';
 import type { Absent, FlatTree, TreeAnswer } from './readers.js';
-import { contextOf, resolveCompanions, runnerErrors } from './rules.js';
+import { reviewOf } from './review.js';
+import type { ReviewState } from './review.js';
+import { guardRunner, resolveCompanions } from './rules.js';
 import type { Companions, RuleFile } from './rules.js';
 import { loadConfigured, reviewerInForce, loadLaw, loadRuleFiles, locate, fromCwd, nearPart, onceReader, requireGit, ruleKind, RULES_DIR, stopped, typeAll, typingErrors, Stop, usage, WRITTEN } from './setup.js';
 import type { Kinds, Read } from './setup.js';
-import { decode, filesOfTypes, isBinary, splitLines } from './types.js';
+import { decode, filesOfTypes, isBinary, splitLines, walkPath } from './types.js';
 import { listInForce, mayUsePart } from './uses.js';
-import { readFailure, readPasses, reviewKey } from './verdicts.js';
-import { parseWaivers, waivedLines } from './waivers.js';
+import { readPasses } from './verdicts.js';
+import { waivable, waiversIn } from './waivers.js';
+import type { Waiver } from './waivers.js';
 
-type Review = 'reviewed' | 'failed' | 'too-large' | 'not-reviewed';
+type Review = ReviewState['state'];
 
 const REVIEW_TEXT: Record<Review, string> = {
   reviewed: 'reviewed',
@@ -116,29 +118,16 @@ function usesOf(ctx: Ctx, type: TypeDef, path: string, text: string): FileAnswer
 async function companionsFor(ctx: Ctx, rules: string[], files: RuleFile[]): Promise<Companions> {
   const paired = rules.filter((rule) => ctx.kinds.reviewers.get(rule)?.companion != null);
   if (paired.length === 0 || files.length === 0) return new Map();
-  const errors = runnerErrors(ctx.root);
-  if (errors.length > 0) throw new Stop(errors);
+  guardRunner(ctx.root);
   const typed = typeAll(ctx.root, ctx.law, ctx.files, ctx.read);
   const run = { root: ctx.root, files: ctx.files, read: ctx.read, filesOf: filesOfTypes(typed, ctx.law), serve: ruleReads({ root: ctx.root, files: ctx.files, ...ownersOf(ctx.files, ctx.read, typed) }) };
-  const resolved = await resolveCompanions(run, ctx.kinds.reviewers, paired.map((rule) => ({ rule, files })));
-  if ('errors' in resolved) throw new Stop(resolved.errors);
-  return resolved.companions;
+  return resolveCompanions(run, ctx.kinds.reviewers, paired.map((rule) => ({ rule, files })));
 }
 
-function reviewState(ctx: Ctx, path: string, text: string, waivers: ReturnType<typeof parseWaivers>['waivers'], companions: Companions): (rule: string) => Review {
-  const verdicts = readPasses(ctx.root, ctx.law.signers);
-  const lineCount = splitLines(text).length;
-  return (id) => {
-    const reviewer = ctx.kinds.reviewers.get(id)!;
-    const why = ctx.law.rules.get(id)!.why;
-    const waived = waivedLines(waivers, id);
-    const context = contextOf(reviewer, companions, id, path);
-    const key = reviewKey({ frame: FRAME, ruleId: id, why, ruleText: reviewer.text, context, filePath: path, fileText: text, waived, companion: reviewer.companion });
-    if (verdicts.has(`${key} ${id}`)) return 'reviewed';
-    if (readFailure(ctx.root, key, id, lineCount) !== null) return 'failed';
-    const prompt = buildPrompt({ why, ruleText: reviewer.text, context, filePath: path, fileText: text, waived });
-    return size(prompt) > ctx.config.maxChars ? 'too-large' : 'not-reviewed';
-  };
+function reviewState(ctx: Ctx, file: { path: string; text: string; waivers: Waiver[] }, companions: Companions): (rule: string) => Review {
+  const passes = readPasses(ctx.root, ctx.law.signers);
+  const run = { ...ctx, reviewers: ctx.kinds.reviewers, companions };
+  return (id) => reviewOf(run, file, id).state(passes).state;
 }
 
 const BEHIND = 'it lies behind a symbolic link, which has no type';
@@ -188,27 +177,15 @@ async function existing(ctx: Ctx, path: string, symlink: boolean): Promise<FileA
   }
   if (isBinary(bytes)) return untyped(path, true, 'it is binary, which has no type');
   const text = decode(bytes);
-  const chain: TypeDef[] = [];
-  let notMatched: TypeDef[] = [];
-  let level = ctx.law.types;
-  for (;;) {
-    const byPath = level.filter((type) => type.matches(path));
-    const hits = byPath.filter((type) => type.content === null || type.content.test(text));
-    if (hits.length > 1) {
-      return untyped(path, true, `it matches ${names(hits.map((t) => t.id))} at one level (type-overlap); check stops with exit 2 until a ! pattern in one of them leaves it out`);
-    }
-    if (hits.length === 0) {
-      if (chain.length === 0) return guarded(ctx, untyped(path, true, `it matches the paths of ${names(byPath.map((t) => t.id))} but not their content, so no rule judges it`));
-      notMatched = byPath;
-      break;
-    }
-    chain.push(hits[0]!);
-    level = hits[0]!.types;
+  const { chain, stop, byPath } = walkPath(ctx.law.types, path, text);
+  if (stop.length > 1) {
+    return untyped(path, true, `it matches ${names(stop.map((t) => t.id))} at one level (type-overlap); check stops with exit 2 until a ! pattern in one of them leaves it out`);
   }
+  if (chain.length === 0) return guarded(ctx, untyped(path, true, `it matches the paths of ${names(byPath.map((t) => t.id))} but not their content, so no rule judges it`));
   const type = chain[chain.length - 1]!;
-  const ruleIds = new Set([...ctx.law.rules.keys(), 'forbidden-use']);
-  const { waivers } = takesWaivers(type) ? parseWaivers(splitLines(text), ruleIds) : { waivers: [] };
-  const companions = await companionsFor(ctx, [...new Set(chain.flatMap((t) => t.rules))], [{ path, type, text, lines: splitLines(text) }]);
+  const file: RuleFile = { path, type, text, lines: splitLines(text) };
+  const { waivers } = waiversIn(file, waivable(ctx.law));
+  const companions = await companionsFor(ctx, [...new Set(chain.flatMap((t) => t.rules))], [file]);
   return {
     path,
     exists: true,
@@ -216,10 +193,10 @@ async function existing(ctx: Ctx, path: string, symlink: boolean): Promise<FileA
     chain,
     none: null,
     matched: chain.map((t) => ({ type: t.id, pattern: firstPlain(t, path), content: t.expression })),
-    notMatched: notMatched.map((t) => ({ type: t.id, content: t.expression! })),
+    notMatched: byPath.map((t) => ({ type: t.id, content: t.expression! })),
     then: null,
     uses: usesOf(ctx, type, path, text),
-    rules: rulesOf(ctx, chain, reviewState(ctx, path, text, waivers, companions)),
+    rules: rulesOf(ctx, chain, reviewState(ctx, { path, text, waivers }, companions)),
     waivers: waivers.map((w) => ({ line: w.line, rule: w.rule, reason: w.reason })),
   };
 }
@@ -235,20 +212,6 @@ export function alternatives(hits: TypeDef[], deepest: TypeDef | null): { then: 
   }
   const parts = withContent.map((t) => `${t.id} if its text matches "${t.expression}"`);
   return { then: `${parts.join('; ')}; otherwise ${deepest?.id ?? 'none'}`, overlap: false };
-}
-
-export function walkPath(types: TypeDef[], path: string): { chain: TypeDef[]; stop: TypeDef[] } {
-  const chain: TypeDef[] = [];
-  let level = types;
-  for (;;) {
-    const hits = level.filter((type) => type.matches(path));
-    if (hits.length === 1 && hits[0]!.content === null) {
-      chain.push(hits[0]!);
-      level = hits[0]!.types;
-      continue;
-    }
-    return { chain, stop: hits };
-  }
 }
 
 function absent(ctx: Ctx, path: string): FileAnswer {
@@ -407,15 +370,11 @@ async function ruleAnswer(ctx: Ctx, id: string, json: boolean): Promise<string> 
   const files = bound.map((file) => file.path);
   let reviewed: number | null = null;
   if (kind === 'reviewer') {
-    const verdicts = readPasses(ctx.root, ctx.law.signers);
-    const reviewer = ctx.kinds.reviewers.get(id)!;
-    const ruleIds = new Set([...ctx.law.rules.keys(), 'forbidden-use']);
+    const passes = readPasses(ctx.root, ctx.law.signers);
+    const rules = waivable(ctx.law);
     const companions = await companionsFor(ctx, [id], bound);
-    reviewed = bound.filter((file) => {
-      const waived = waivedLines(takesWaivers(file.type) ? parseWaivers(file.lines, ruleIds).waivers : [], id);
-      const context = contextOf(reviewer, companions, id, file.path);
-      return verdicts.has(`${reviewKey({ frame: FRAME, ruleId: id, why: rule.why, ruleText: reviewer.text, context, filePath: file.path, fileText: file.text, waived, companion: reviewer.companion })} ${id}`);
-    }).length;
+    const run = { ...ctx, reviewers: ctx.kinds.reviewers, companions };
+    reviewed = bound.filter((file) => passes.has(reviewOf(run, { path: file.path, text: file.text, waivers: waiversIn(file, rules).waivers }, id).pair)).length;
   }
   const file = `${RULES_DIR}${id}.${kind === 'script' ? 'mjs' : 'md'}`;
   const context = rule.context === null ? null : rule.context.map((item) => item.path);

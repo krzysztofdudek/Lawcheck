@@ -11,7 +11,7 @@ import type { Readable } from 'node:stream';
 import { count, MESSAGE_CHARS, points, runnerLimit, readError, RULES_RUN_MS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from './limits.js';
 import type { Reads, Serve } from './readers.js';
 import type { ErrorItem } from './output.js';
-import { RULES_DIR, RULES_LIB } from './setup.js';
+import { RULES_DIR, RULES_LIB, Stop } from './setup.js';
 import type { Read, ReviewerRule } from './setup.js';
 import { trackedLinks, workTreeTop } from './files.js';
 import { decode, isBinary } from './types.js';
@@ -102,7 +102,9 @@ export interface MissingImport {
 
 export type Crash = { crash: string; missing?: MissingImport };
 
-export type RuleOutcome = { findings: RawFinding[]; paths?: Map<string, string[]> } | Crash | { broken: string } | { slow: string };
+export type RuleFailure = Crash | { broken: string } | { slow: string };
+
+export type RuleOutcome = { findings: RawFinding[]; paths?: Map<string, string[]> } | RuleFailure;
 
 export function rulesDeadline(): { signal: AbortSignal; clear(): void } {
   const controller = new AbortController();
@@ -628,7 +630,7 @@ export interface CopyOfRules {
 }
 
 // Under --law-from a rule loads from a copy of the commit's rules that the run then removes, so a crash names its files as the commit holds them, and its fix belongs to that commit: the work tree's rule may load well.
-export function crashError(file: string, outcome: Crash, copy?: CopyOfRules): ErrorItem {
+function crashError(file: string, outcome: Crash, copy?: CopyOfRules): ErrorItem {
   if (copy === undefined) {
     const next = crashNext(outcome.crash);
     return { code: 'rule-crashed', file, line: null, message: outcome.crash, ...(next === undefined ? {} : { next }) };
@@ -648,6 +650,13 @@ export function crashError(file: string, outcome: Crash, copy?: CopyOfRules): Er
   }
   const message = outsideCopy(outcome.crash, tops);
   return { code: 'rule-crashed', file, line: null, message, next: crashNext(message, copy.again) ?? `fix ${file} on '${copy.ref}', then run ${copy.again}` };
+}
+
+// A runner that did not start says nothing about the rule it was to run, so it ends the run as its only error.
+export function outcomeError(file: string, outcome: RuleFailure, copy?: CopyOfRules): ErrorItem {
+  if ('broken' in outcome) throw new Stop([{ code: 'runner-failed', file: null, line: null, message: outcome.broken }]);
+  if ('slow' in outcome) return { code: 'rules-too-slow', file, line: null, message: outcome.slow };
+  return crashError(file, outcome, copy);
 }
 
 // Node names a module by its real path, which differs from the copy's path when the root lies below a link, as the temporary folders of macOS do.
@@ -732,10 +741,10 @@ function filesFor(run: CompanionRun, reviewer: ReviewerRule, file: RuleFile, pat
   return out;
 }
 
-// The caller first makes sure the runner can keep its limits (runnerProblem, linksOut). The module of each rule runs once over the files the rule judges, in a runner of its own as a script rule does, and gives each file the files that go into its prompt after the rule's context.
-export async function resolveCompanions(run: CompanionRun, reviewers: Map<string, ReviewerRule>, bound: { rule: string; files: RuleFile[] }[]): Promise<{ companions: Companions } | { errors: ErrorItem[] }> {
+// The caller first makes sure the runner can keep its limits (guardRunner). The module of each rule runs once over the files the rule judges, in a runner of its own as a script rule does, and gives each file the files that go into its prompt after the rule's context.
+export async function resolveCompanions(run: CompanionRun, reviewers: Map<string, ReviewerRule>, bound: { rule: string; files: RuleFile[] }[]): Promise<Companions> {
   const wanted = bound.filter(({ rule, files }) => files.length > 0 && reviewers.get(rule)?.companion != null);
-  if (wanted.length === 0) return { companions: new Map() };
+  if (wanted.length === 0) return new Map();
   const own = run.signal === undefined ? rulesDeadline() : null;
   const signal = run.signal ?? own!.signal;
   const ran = await runRules(
@@ -752,13 +761,8 @@ export async function resolveCompanions(run: CompanionRun, reviewers: Map<string
   for (const { rule, files, outcome } of outcomes) {
     const reviewer = reviewers.get(rule)!;
     const module = reviewer.companion!.path;
-    if ('broken' in outcome) return { errors: [{ code: 'runner-failed', file: null, line: null, message: outcome.broken }] };
-    if ('crash' in outcome) {
-      errors.push(crashError(module, outcome, run.copy));
-      continue;
-    }
-    if ('slow' in outcome) {
-      errors.push({ code: 'rules-too-slow', file: module, line: null, message: outcome.slow });
+    if (!('findings' in outcome)) {
+      errors.push(outcomeError(module, outcome, run.copy));
       continue;
     }
     const byFile = new Map<string, ContextFile[]>();
@@ -772,7 +776,8 @@ export async function resolveCompanions(run: CompanionRun, reviewers: Map<string
     }
     companions.set(rule, byFile);
   }
-  return errors.length > 0 ? { errors } : { companions };
+  if (errors.length > 0) throw new Stop(errors);
+  return companions;
 }
 
 export function contextOf(reviewer: ReviewerRule, companions: Companions, rule: string, path: string): ContextFile[] {
@@ -784,10 +789,11 @@ function linkError(link: { path: string; target: string }): ErrorItem {
   return { code: 'link-outside-root', file: link.path, line: null, message: `the link leads to ${link.target}, outside the git work tree and Lawcheck's folder, and a script rule could read through it` };
 }
 
-export function runnerErrors(root: string): ErrorItem[] {
+export function guardRunner(root: string): void {
   const unsupported = runnerProblem(root);
-  if (unsupported !== null) return [{ code: 'path-unsupported', file: null, line: null, message: unsupported }];
-  return linksOut(root, workTreeTop(root), trackedLinks(root)).map(linkError);
+  if (unsupported !== null) throw new Stop([{ code: 'path-unsupported', file: null, line: null, message: unsupported }]);
+  const out = linksOut(root, workTreeTop(root), trackedLinks(root));
+  if (out.length > 0) throw new Stop(out.map(linkError));
 }
 
 export function tooManyFindings(budget: FindingBudget): ErrorItem[] {

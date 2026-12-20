@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findProgram, guardedFolder, killGroup, programEnded, releaseFolder, releaseGroup, startListing, startProgram, watchGroup } from '../programs.js';
 import { MAX_REPLY_BYTES } from './http.js';
-import { variable } from './index.js';
-import type { Env } from './index.js';
+import { variable } from './env.js';
+import type { Env } from './env.js';
 import type { Asked, Provider } from '../provider.js';
 import { hide, SIGNING_KEY } from '../keys.js';
 

@@ -178,7 +178,7 @@
   {
     "id": "providers-fragment-alone",
     "promise": "R-45",
-    "file": "src/providers/index.ts",
+    "file": "src/providers/env.ts",
     "find": "parsed.hash !== '' || /[?#]/.test(value)",
     "replace": "parsed.hash !== '' && /[?#]/.test(value)",
     "killedBy": "R-45: the endpoint says in its own words what is wrong with it, and a trailing # or ? is a fragment or a query"
@@ -346,7 +346,7 @@
   {
     "id": "check-max-chars",
     "promise": "test 62",
-    "file": "src/check.ts",
+    "file": "src/review.ts",
     "find": "if (characters > config.maxChars) {",
     "replace": "if (characters >= config.maxChars) {",
     "killedBy": "test 62: a prompt larger than reviewer.max_chars is never sent"
@@ -418,7 +418,7 @@
   {
     "id": "endpoint-slashes",
     "promise": "test 64",
-    "file": "src/providers/index.ts",
+    "file": "src/providers/env.ts",
     "find": "value.replace(/\\/+$/, '')",
     "replace": "value.replace(/\\/$/, '')",
     "killedBy": "test 64: the endpoint: http or https, trailing slashes removed, empty counts as absent"

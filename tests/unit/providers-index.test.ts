@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../dist/config.js';
-import { createProvider, endpointOf, ownKey, variable } from '../../dist/providers/index.js';
+import { endpointOf, ownKey, variable } from '../../dist/providers/env.js';
+import { createProvider } from '../../dist/providers/index.js';
 import { hide, useKeys } from '../../dist/keys.js';
 
 test('test 64: the endpoint: http or https, trailing slashes removed, empty counts as absent', () => {

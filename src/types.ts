@@ -52,6 +52,27 @@ function names(types: TypeDef[]): string {
   return quoted.length === 2 ? `${quoted[0]} and ${quoted[1]}` : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
 }
 
+export interface Walked {
+  chain: TypeDef[];
+  // The types of the level the walk ended at: those that take the file, and those whose paths match it, whatever their content says.
+  stop: TypeDef[];
+  byPath: TypeDef[];
+}
+
+// A file that does not exist has no text, so the walk stops at the first level where the content of a type would decide.
+export function walkPath(types: TypeDef[], path: string, text: string | null = null): Walked {
+  const chain: TypeDef[] = [];
+  let level = types;
+  for (;;) {
+    const byPath = level.filter((type) => type.matches(path));
+    const stop = text === null ? byPath : byPath.filter((type) => type.content === null || type.content.test(text));
+    const [only] = stop;
+    if (only === undefined || stop.length > 1 || (text === null && only.content !== null)) return { chain, stop, byPath };
+    chain.push(only);
+    level = only.types;
+  }
+}
+
 export function typeFiles(
   root: string,
   paths: string[],
@@ -81,22 +102,10 @@ export function typeFiles(
     }
     if (isBinary(bytes)) continue;
     const text = decode(bytes);
-    const chain: TypeDef[] = [];
-    let overlapped = false;
-    let level = law.types;
-    for (;;) {
-      const hits = level.filter((type) => type.matches(path) && (type.content === null || type.content.test(text)));
-      if (hits.length > 1) {
-        overlaps.push({ code: 'type-overlap', file: path, line: null, message: `the file matches the types ${names(hits)} of one level` });
-        chain.length = 0;
-        overlapped = true;
-        break;
-      }
-      if (hits.length === 0) break;
-      chain.push(hits[0]!);
-      level = hits[0]!.types;
-    }
-    if (chain.length === 0) {
+    const { chain, stop } = walkPath(law.types, path, text);
+    const overlapped = stop.length > 1;
+    if (overlapped) overlaps.push({ code: 'type-overlap', file: path, line: null, message: `the file matches the types ${names(stop)} of one level` });
+    if (chain.length === 0 || overlapped) {
       if (required && !overlapped) untyped.push(path);
       continue;
     }
