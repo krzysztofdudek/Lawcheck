@@ -4,7 +4,19 @@ import { dirname, join } from 'node:path';
 import { defineConfig, type MarkdownOptions } from 'vitepress';
 import type { Plugin } from 'vite';
 import topics from '../../docs/topics.json' with { type: 'json' };
-import { brandStyles, dropEmptyIcons, CANONICAL, codeThemeOfBrand, fontPreloads, GITHUB, LINK, manifest, REPOSITORY, themeColor, viteShared } from '../theme/brand.ts';
+import {
+  brandStyles,
+  dropEmptyIcons,
+  CANONICAL,
+  codeThemeOfBrand,
+  fontPreloads,
+  GITHUB,
+  LINK,
+  manifest,
+  REPOSITORY,
+  themeColor,
+  viteShared,
+} from '../theme/brand.ts';
 import { cardHead, twitterHead } from '../theme/card.mjs';
 import { describe } from '../theme/describe.ts';
 import { chapterOf } from '../theme/film.ts';
@@ -54,7 +66,8 @@ const collectOutline: NonNullable<MarkdownOptions['config']> = (md) => {
     state.tokens.forEach((token, index) => {
       const id = token.attrGet('id');
       if (token.type !== 'heading_open' || token.tag !== 'h2' || !id) return;
-      const title = (state.tokens[index + 1]?.children ?? []).filter((t) => t.type === 'text' || t.type === 'code_inline').map((t) => t.content).join('').trim();
+      const words = (state.tokens[index + 1]?.children ?? []).filter((t) => t.type === 'text' || t.type === 'code_inline');
+      const title = words.map((t) => t.content).join('').trim();
       found.push({ title, link: `#${id}` });
     });
     outlines.set(pageId(state.env.relativePath), found);
@@ -66,11 +79,12 @@ const heads = new Map<string, { name: string; title: string; description: string
 const WEBSITE_ID = `${CANONICAL.docs}#website`;
 
 function structured(head: { name: string; description: string }, url: string): string {
+  const site = { isPartOf: { '@id': WEBSITE_ID }, about: { '@id': SOFTWARE_ID }, author: AUTHOR };
   return JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', '@id': WEBSITE_ID, name: HOME_TITLE, url: CANONICAL.docs, description: HOME_DESCRIPTION },
-      { '@type': 'TechArticle', headline: head.name, description: head.description, url, inLanguage: 'en', isPartOf: { '@id': WEBSITE_ID }, about: { '@id': SOFTWARE_ID }, author: AUTHOR },
+      { '@type': 'TechArticle', headline: head.name, description: head.description, url, inLanguage: 'en', ...site },
     ],
   });
 }
@@ -79,7 +93,8 @@ function llms(): string {
   const lines = [`# ${HOME_TITLE}`, '', `> ${HOME_DESCRIPTION}`, ''];
   for (const section of new Set(topics.map((t) => t.section))) {
     lines.push(`## ${section}`, '');
-    for (const topic of topics.filter((t) => t.section === section)) lines.push(`- [${topic.title}](${canonicalOf(topic.id)}): ${heads.get(topic.id)!.description}`);
+    const entry = (topic: (typeof topics)[number]) => `- [${topic.title}](${canonicalOf(topic.id)}): ${heads.get(topic.id)!.description}`;
+    for (const topic of topics.filter((t) => t.section === section)) lines.push(entry(topic));
     lines.push('');
   }
   return lines.join('\n');

@@ -9,6 +9,7 @@ import { Fragments, inline, isAhead } from './fragments.ts';
 
 type Link = { text: string; page: string };
 type Cell = { pro: string } | { con: string };
+type Pane = { title: string; file: string };
 export interface Copy {
   title: string;
   summary: string;
@@ -16,7 +17,7 @@ export interface Copy {
   heroNote: string;
   facts: Array<{ label: string; text: string }>;
   why: { heading: string; head: string[]; rows: Array<{ label: string; cells: Cell[] }>; note: string; link: Link };
-  law: { heading: string; law: { title: string; file: string }; rule: { title: string; file: string }; finding: { title: string; file: string }; hint: string };
+  law: { heading: string; law: Pane; rule: Pane; finding: Pane; hint: string };
   try: {
     heading: string;
     install: string;
@@ -65,7 +66,14 @@ export const support = (): string => fragments.sentence('docs/support.md', 'Supp
 
 export function head() {
   const copy = copyOf();
-  return { title: copy.title, description: plain(copy.summary), version: manifest.version, date: releaseDate(manifest.version), ahead: isAhead(fragments.read('CHANGELOG.md')), systems: /, on (.+)\.$/.exec(support())![1]! };
+  return {
+    title: copy.title,
+    description: plain(copy.summary),
+    version: manifest.version,
+    date: releaseDate(manifest.version),
+    ahead: isAhead(fragments.read('CHANGELOG.md')),
+    systems: /, on (.+)\.$/.exec(support())![1]!,
+  };
 }
 
 const escape = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -100,7 +108,8 @@ export function panes(law: string[], rule: string[], finding: string[]) {
     else {
       const entry = linesWhere(law, `${code}:`, (line) => line.trim() === `${code}:`);
       const used = linesWhere(law, `that lists ${code}`, (line) => new RegExp(`^\\s+rules:.*\\b${code}\\b`).test(line));
-      links[code] = { law: [entry[0]!, entry[0]! + 1, ...used], rule: linesWhere(rule, 'that finds', (line) => /\.test\(|findings\.push\(/.test(line)) };
+      const finds = linesWhere(rule, 'that finds', (line) => /\.test\(|findings\.push\(/.test(line));
+      links[code] = { law: [entry[0]!, entry[0]! + 1, ...used], rule: finds };
     }
   }
   const owner = new Map(findings.flatMap(({ code, lines }) => lines.map((at) => [at, code] as const)));
@@ -125,23 +134,137 @@ export function byline(text: string) {
   return { before: text.slice(0, at), name: AUTHOR.name, href: AUTHOR.url, after: text.slice(at + AUTHOR.name.length) };
 }
 
+const md = (file: string) => (text: string) => inline(text, file, LINK.docs, GITHUB);
+const readme = md('README.md');
+const own = md('site/landing/index.md');
+const link = (target: Link) => ({ text: target.text, href: pageUrl(target.page) });
+
+function withLink(text: string, target: Link): string {
+  const html = own(text);
+  if (!html.includes('{link}')) throw new Error(`site/landing: index.md has no {link} in "${text}"`);
+  return html.replace('{link}', `<a href="${pageUrl(target.page)}">${escape(target.text)}</a>`);
+}
+
+const lines = (heading: string, start: string) => fragments.code('README.md', heading, start).code.split('\n');
+const command = (file: string, heading: string, start: string) =>
+  fragments.code(file, heading, start).code.split('\n').map((line) => line.replace(/^\$ /, ''));
+const kickerOf = (heading: string) => readme(fragments.heading('README.md', heading));
+
+function comparison(copy: Copy) {
+  const cellOf = (cell: Cell) => ('pro' in cell ? { pro: true, html: own(cell.pro) } : { pro: false, html: own(cell.con) });
+  return {
+    kicker: kickerOf('Why not `CLAUDE.md` or your linter'),
+    heading: copy.why.heading,
+    head: copy.why.head.map(own),
+    rows: copy.why.rows.map((row) => ({ label: row.label, cells: row.cells.map(cellOf) })),
+    note: withLink(copy.why.note, copy.why.link),
+  };
+}
+
+function lawSection(copy: Copy) {
+  return {
+    kicker: kickerOf('A law, a rule and a finding'),
+    heading: copy.law.heading,
+    titles: { law: copy.law.law, rule: copy.law.rule, finding: copy.law.finding },
+    panes: panes(
+      lines('A law, a rule and a finding', 'lawcheck: '),
+      lines('A law, a rule and a finding', 'export function check'),
+      lines('A law, a rule and a finding', '$ lawcheck check'),
+    ),
+    hint: copy.law.hint,
+  };
+}
+
+function agentCommands(id: Agent): string[] {
+  if (id === 'claude') return command('docs/plugin.md', 'The Claude Code plugin', 'claude plugin');
+  if (id === 'codex') return command('docs/codex-cli.md', '2. Add the plugin', 'codex plugin');
+  if (id === 'copilot') return command('docs/copilot-cli.md', '2. Add the plugin', 'copilot plugin');
+  return command('docs/other-agents.md', '1. Add one line to the instructions file', 'Run `lawcheck prime`').map((line) => line.replace(/`/g, ''));
+}
+
+function trySteps(copy: Copy) {
+  const agentOf = (id: Agent) => ({ id, label: copy.try.agents[id], note: own(copy.try.notes[id]), commands: agentCommands(id) });
+  return {
+    kicker: kickerOf('Try it'),
+    heading: copy.try.heading,
+    install: { label: copy.try.install, commands: command('docs/install.md', 'Install globally', '$ npm install') },
+    plugin: copy.try.plugin,
+    agents: (['claude', 'codex', 'copilot', 'other'] as const).map(agentOf),
+    law: { label: copy.try.law, commands: copy.try.lawCommands, note: own(copy.try.lawNote) },
+    check: { label: copy.try.check, commands: [copy.try.checkCommand], note: own(copy.try.checkNote) },
+    needs: readme(fragments.paragraph('README.md', 'Try it', 'Lawcheck needs')),
+    hooks: own(copy.try.hooks),
+  };
+}
+
+function ciSection(copy: Copy) {
+  return {
+    kicker: kickerOf('In CI'),
+    heading: copy.ci.heading,
+    command: copy.ci.command,
+    note: withLink(copy.ci.note, copy.ci.link),
+    check: copy.ci.check,
+    output: copy.ci.output.map(findingLine),
+  };
+}
+
+function holdsSection(copy: Copy) {
+  const cardOf = (card: Copy['holds']['cards'][number]) => ({ title: card.title, text: own(card.text), href: pageUrl(card.page) });
+  return { kicker: copy.holds.kicker, heading: copy.holds.heading, cards: copy.holds.cards.map(cardOf) };
+}
+
+function measuredSection(copy: Copy) {
+  const measured = 'How I work';
+  return {
+    kicker: kickerOf(measured),
+    why: readme(fragments.paragraph('README.md', measured, 'I build software')),
+    before: own(copy.measured.before),
+    count: copy.measured.count,
+    after: own(copy.measured.after),
+  };
+}
+
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
-export function facts() {
-  const md = (file: string) => (text: string) => inline(text, file, LINK.docs, GITHUB);
-  const readme = md('README.md');
-  const own = md('site/landing/index.md');
-  const copy = copyOf();
-  const link = (target: Link) => ({ text: target.text, href: pageUrl(target.page) });
-  const withLink = (text: string, target: Link) => {
-    const html = own(text);
-    if (!html.includes('{link}')) throw new Error(`site/landing: index.md has no {link} in "${text}"`);
-    return html.replace('{link}', `<a href="${pageUrl(target.page)}">${escape(target.text)}</a>`);
-  };
-  const lines = (heading: string, start: string) => fragments.code('README.md', heading, start).code.split('\n');
-  const command = (file: string, heading: string, start: string) => fragments.code(file, heading, start).code.split('\n').map((line) => line.replace(/^\$ /, ''));
+function tutorialSection(copy: Copy) {
   const shown = chapters().toSorted((a, b) => a.number - b.number);
-  const measured = 'How I work';
+  const chapterCard = (chapter: (typeof shown)[number]) => {
+    const title = copy.tutorial.titles[chapter.page];
+    if (title === undefined) {
+      throw new Error(`site/landing: index.md has no title under tutorial.titles for the chapter ${chapter.page}, which film/published.json lists`);
+    }
+    const label = copy.tutorial.chapter.replace('{n}', String(chapter.number));
+    return { page: chapter.page, title, label, docs: pageUrl(chapter.page), poster: `/film/${chapter.files.jpg.name}` };
+  };
+  return {
+    kicker: copy.tutorial.kicker,
+    heading: copy.tutorial.heading.replace('{count}', NUMBERS[shown.length] ?? String(shown.length)),
+    chapters: shown.map(chapterCard),
+  };
+}
+
+function limitsSection(copy: Copy) {
+  const itemOf = (item: string) => (item.includes('{link}') ? withLink(item, copy.limits.link) : own(item));
+  return {
+    kicker: kickerOf('Limits'),
+    heading: copy.limits.heading,
+    items: [readme(listItem('README.md', 'Limits', 'After three returns')), ...copy.limits.items.map(itemOf)],
+  };
+}
+
+function footerSection(copy: Copy) {
+  return {
+    license: copy.footer.license,
+    ahead: copy.footer.ahead.replace('{version}', manifest.version),
+    docs: link(copy.footer.docs),
+    github: copy.footer.github,
+    npm: copy.footer.npm,
+    author: byline(copy.footer.author),
+  };
+}
+
+export function facts() {
+  const copy = copyOf();
 
   return {
     copy: { skip: copy.skip, copy: copy.copy, copied: copy.copied, heroNote: copy.heroNote },
@@ -149,78 +272,15 @@ export function facts() {
     head: head(),
     lead: readme(fragments.sentence('README.md', 'Lawcheck', 'Write your architecture rules')),
     facts: copy.facts.map((fact) => ({ label: fact.label, text: own(fact.text) })),
-    why: {
-      kicker: readme(fragments.heading('README.md', 'Why not `CLAUDE.md` or your linter')),
-      heading: copy.why.heading,
-      head: copy.why.head.map(own),
-      rows: copy.why.rows.map((row) => ({ label: row.label, cells: row.cells.map((cell) => ('pro' in cell ? { pro: true, html: own(cell.pro) } : { pro: false, html: own(cell.con) })) })),
-      note: withLink(copy.why.note, copy.why.link),
-    },
-    law: {
-      kicker: readme(fragments.heading('README.md', 'A law, a rule and a finding')),
-      heading: copy.law.heading,
-      titles: { law: copy.law.law, rule: copy.law.rule, finding: copy.law.finding },
-      panes: panes(lines('A law, a rule and a finding', 'lawcheck: '), lines('A law, a rule and a finding', 'export function check'), lines('A law, a rule and a finding', '$ lawcheck check')),
-      hint: copy.law.hint,
-    },
-    tryIt: {
-      kicker: readme(fragments.heading('README.md', 'Try it')),
-      heading: copy.try.heading,
-      install: { label: copy.try.install, commands: command('docs/install.md', 'Install globally', '$ npm install') },
-      plugin: copy.try.plugin,
-      agents: (['claude', 'codex', 'copilot', 'other'] as const).map((id) => ({
-        id,
-        label: copy.try.agents[id],
-        note: own(copy.try.notes[id]),
-        commands:
-          id === 'claude' ? command('docs/plugin.md', 'The Claude Code plugin', 'claude plugin')
-          : id === 'codex' ? command('docs/codex-cli.md', '2. Add the plugin', 'codex plugin')
-          : id === 'copilot' ? command('docs/copilot-cli.md', '2. Add the plugin', 'copilot plugin')
-          : command('docs/other-agents.md', '1. Add one line to the instructions file', 'Run `lawcheck prime`').map((line) => line.replace(/`/g, '')),
-      })),
-      law: { label: copy.try.law, commands: copy.try.lawCommands, note: own(copy.try.lawNote) },
-      check: { label: copy.try.check, commands: [copy.try.checkCommand], note: own(copy.try.checkNote) },
-      needs: readme(fragments.paragraph('README.md', 'Try it', 'Lawcheck needs')),
-      hooks: own(copy.try.hooks),
-    },
-    ci: {
-      kicker: readme(fragments.heading('README.md', 'In CI')),
-      heading: copy.ci.heading,
-      command: copy.ci.command,
-      note: withLink(copy.ci.note, copy.ci.link),
-      check: copy.ci.check,
-      output: copy.ci.output.map(findingLine),
-    },
-    holds: { kicker: copy.holds.kicker, heading: copy.holds.heading, cards: copy.holds.cards.map((card) => ({ title: card.title, text: own(card.text), href: pageUrl(card.page) })) },
-    measured: {
-      kicker: readme(fragments.heading('README.md', measured)),
-      why: readme(fragments.paragraph('README.md', measured, 'I build software')),
-      before: own(copy.measured.before),
-      count: copy.measured.count,
-      after: own(copy.measured.after),
-    },
-    tutorial: {
-      kicker: copy.tutorial.kicker,
-      heading: copy.tutorial.heading.replace('{count}', NUMBERS[shown.length] ?? String(shown.length)),
-      chapters: shown.map((chapter) => {
-        const title = copy.tutorial.titles[chapter.page];
-        if (title === undefined) throw new Error(`site/landing: index.md has no title under tutorial.titles for the chapter ${chapter.page}, which film/published.json lists`);
-        return { page: chapter.page, title, label: copy.tutorial.chapter.replace('{n}', String(chapter.number)), docs: pageUrl(chapter.page), poster: `/film/${chapter.files.jpg.name}` };
-      }),
-    },
-    limits: {
-      kicker: readme(fragments.heading('README.md', 'Limits')),
-      heading: copy.limits.heading,
-      items: [readme(listItem('README.md', 'Limits', 'After three returns')), ...copy.limits.items.map((item) => (item.includes('{link}') ? withLink(item, copy.limits.link) : own(item)))],
-    },
-    footer: {
-      license: copy.footer.license,
-      ahead: copy.footer.ahead.replace('{version}', manifest.version),
-      docs: link(copy.footer.docs),
-      github: copy.footer.github,
-      npm: copy.footer.npm,
-      author: byline(copy.footer.author),
-    },
+    why: comparison(copy),
+    law: lawSection(copy),
+    tryIt: trySteps(copy),
+    ci: ciSection(copy),
+    holds: holdsSection(copy),
+    measured: measuredSection(copy),
+    tutorial: tutorialSection(copy),
+    limits: limitsSection(copy),
+    footer: footerSection(copy),
   };
 }
 
