@@ -18,13 +18,10 @@ const WORKFLOWS = join(ROOT, '.github', 'workflows');
 const read = (name: string): Workflow => parse(readFileSync(join(WORKFLOWS, name), 'utf8')) as Workflow;
 
 function named(workflow: Workflow): string[] {
-  const out: string[] = [];
-  for (const job of Object.values(workflow.jobs)) {
-    const groups = new Set<string>();
-    for (const step of job.steps ?? []) for (const m of (step.run ?? '').matchAll(/--group (\$\{\{[^}]*\}\}|[a-z]+)/g)) if (!m[1]!.startsWith('$')) groups.add(m[1]!);
-    out.push(...groups);
-  }
-  return out;
+  return Object.values(workflow.jobs).flatMap((job) => {
+    const runs = (job.steps ?? []).flatMap((step) => [...(step.run ?? '').matchAll(/--group (\$\{\{[^}]*\}\}|[a-z]+)/g)]);
+    return [...new Set(runs.map((m) => m[1]!).filter((group) => !group.startsWith('$')))];
+  });
 }
 
 function commitProblems(ci: Workflow, groups: string[]): string[] {
@@ -155,7 +152,8 @@ test('R-70: a system removed from the job of the shipped deadlines, or the job r
 // The parts of nightly files that PLATFORM_SKIPS skips on Windows or macOS, where no job of the nightly and weekly workflows runs the file's group on that system, so the entry never applies.
 function unreadNightlySkips(workflows: Workflow[]): string[] {
   const systems = new Map<string, Set<string>>();
-  for (const workflow of workflows) for (const job of Object.values(workflow.jobs)) for (const group of named({ jobs: { job } })) for (const system of jobSystems(job)) systems.set(group, (systems.get(group) ?? new Set()).add(system));
+  const jobs = workflows.flatMap((workflow) => Object.values(workflow.jobs));
+  for (const job of jobs) for (const group of named({ jobs: { job } })) jobSystems(job).forEach((system) => systems.set(group, (systems.get(group) ?? new Set()).add(system)));
   const unread: string[] = [];
   for (const skip of PLATFORM_SKIPS) {
     if (!nightly(skip.file) || (skip.platform !== 'win32' && skip.platform !== 'darwin')) continue;
@@ -180,12 +178,11 @@ test('question 95: a nightly file skipped in part on Windows whose group runs on
 const GRAMMAR_INPUTS = ['package-lock.json', 'scripts/grammars.ts', 'scripts/grammar-licenses.txt'];
 
 function grammarKeys(workflows: Record<string, Workflow>): string[] {
-  const problems: string[] = [];
-  for (const [file, workflow] of Object.entries(workflows)) for (const [name, job] of Object.entries(workflow.jobs)) for (const step of (job.steps ?? []) as { uses?: string; with?: { path?: string; key?: string } }[]) {
-    if (!step.uses?.startsWith('actions/cache') || step.with?.path !== '.grammars') continue;
-    if (step.with.key !== `grammars-\${{ hashFiles(${GRAMMAR_INPUTS.map((f) => `'${f}'`).join(', ')}) }}`) problems.push(`${file} ${name}: the grammar cache is keyed by ${step.with.key}`);
-  }
-  return problems;
+  const key = `grammars-\${{ hashFiles(${GRAMMAR_INPUTS.map((f) => `'${f}'`).join(', ')}) }}`;
+  const steps = Object.entries(workflows).flatMap(([file, workflow]) => Object.entries(workflow.jobs).flatMap(([name, job]) => ((job.steps ?? []) as { uses?: string; with?: { path?: string; key?: string } }[]).map((step) => ({ where: `${file} ${name}`, step }))));
+  return steps
+    .filter(({ step }) => step.uses?.startsWith('actions/cache') && step.with?.path === '.grammars' && step.with.key !== key)
+    .map(({ where, step }) => `${where}: the grammar cache is keyed by ${step.with!.key}`);
 }
 
 test('question 95: every grammar cache is keyed by every file that decides the bytes of .grammars', () => {

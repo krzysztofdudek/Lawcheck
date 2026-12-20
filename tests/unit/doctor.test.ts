@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { findProgram } from '../../dist/adapters/processes/find-program.js';
 import { runChecks as checksOf } from '../../dist/commands/doctor/doctor.js';
 import { doctorText as made } from '../../dist/output/doctor.js';
-import { openai, ollama, withFake } from '../acceptance/fake-reviewer.ts';
+import { openai, ollama, withFake, type Fake } from '../acceptance/fake-reviewer.ts';
 import { append, inTemp, lawcheck, makeR, makeSample, newRepository, write } from '../acceptance/helpers.ts';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { runtimeNow } from '../../dist/runtime.js';
@@ -267,7 +267,7 @@ test('R-39: the readers check counts the files it cannot read by extension and t
   });
 });
 
-test('R-39: the reviewer check says why it cannot call a reviewer, and what a call answered', async () => {
+async function reviewerNotSet(): Promise<void> {
   const noProvider = { id: 'reviewer', state: 'fail', next: { command: null } };
   await inTemp(async (dir) => {
     const files = { '.lawcheck/law.yaml': OWN_LAW, '.lawcheck/rules/r1.mjs': SCRIPT_RULE, 'src/a.ts': 'x\n' };
@@ -285,57 +285,69 @@ test('R-39: the reviewer check says why it cannot call a reviewer, and what a ca
       next: { command: null, text: 'ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run lawcheck doctor' },
     });
   });
+}
+
+async function ollamaReviewer(fake: Fake): Promise<void> {
+  await inTemp(async (dir) => {
+    const files = { '.lawcheck/law.yaml': OWN_LAW, '.lawcheck/rules/r1.mjs': SCRIPT_RULE, 'src/a.ts': 'x\n', '.lawcheck/config.yaml': 'reviewer:\n  provider: ollama\n  model: llama\n' };
+    const quiet = newRepository(join(dir, 'quiet'), files);
+    const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
+    fake.respond = () => ({ status: 200, body: '{"version":"0.1"}' });
+    assert.deepEqual(check(await plain(quiet, { env }), 'reviewer'), { id: 'reviewer', state: 'ok', message: 'no reviewer rule, so no reviewer is needed', next: null });
+    assert.deepEqual(check(await plain(quiet, { env, reviewer: true }), 'reviewer'), {
+      id: 'reviewer',
+      state: 'fail',
+      message: '0 reviewer rules; ollama answered with no verdict: ',
+      next: { command: null, text: 'ask the user to check reviewer.model in .lawcheck/config.yaml or to choose another model, then run lawcheck doctor --reviewer' },
+    });
+    const r = makeR(join(dir, 'r'));
+    write(r, '.lawcheck/config.yaml', 'reviewer:\n  provider: ollama\n  model: llama\n');
+    assert.deepEqual(check(await plain(r, { env }), 'reviewer'), { id: 'reviewer', state: 'ok', message: `1 reviewer rule; ollama can be called at ${fake.url} (lawcheck doctor --reviewer makes one call)`, next: null });
+    fake.respond = () => ({ status: 404, body: '{}' });
+    assert.deepEqual(check(await plain(r, { env }), 'reviewer'), {
+      id: 'reviewer',
+      state: 'fail',
+      message: `1 reviewer rule; ollama cannot be called: ${fake.url}/api/version answered HTTP 404, so no Ollama server is there`,
+      next: { command: null, text: 'set LAWCHECK_REVIEWER_ENDPOINT to the address of the Ollama server, then run lawcheck doctor' },
+    });
+    fake.respond = (request) => (request.path.endsWith('/api/version') ? { status: 200, body: '{"version":"0.1"}' } : ollama('{"verdict": "pass", "findings": []}'));
+    assert.equal(check(await plain(r, { env, reviewer: true }), 'reviewer')!.message, '1 reviewer rule; ollama answered a test call');
+  });
+}
+
+async function openaiReviewer(fake: Fake): Promise<void> {
+  await inTemp(async (dir) => {
+    const r = makeR(join(dir, 'r'));
+    const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
+    const asked = async (answer: unknown) => {
+      fake.respond = () => openai(answer);
+      return check(await plain(r, { env, base: 'main', reviewer: true }), 'reviewer') as { state: string; message: string; next: { text: string } };
+    };
+    const adjust = 'ask the user to check reviewer.model in .lawcheck/config.yaml or to choose another model, then run lawcheck doctor --reviewer';
+    const none = await asked('fine');
+    assert.deepEqual([none.state, none.message, none.next.text], ['fail', '1 reviewer rule; openai-compatible answered with no verdict: fine', adjust]);
+    const long = await asked('x'.repeat(250));
+    assert.equal(long.message, `1 reviewer rule; openai-compatible answered with no verdict: ${'x'.repeat(200)}`);
+    const line = '{"verdict": "fail", "findings": [{"line": 1, "message": "m"}]}';
+    assert.equal((await asked(line)).message, `1 reviewer rule; openai-compatible answered with no verdict: ${line}`);
+    const verdict = '{"verdict": "fail", "findings": [{"line": null, "message": "m"}]}';
+    const failing = await asked(verdict);
+    assert.deepEqual([failing.state, failing.message, failing.next.text], ['fail', `1 reviewer rule; openai-compatible answered fail to a test call that asks for pass: ${verdict}`, adjust]);
+    assert.equal((await asked('{"verdict": "pass", "findings": []}')).message, '1 reviewer rule; openai-compatible answered a test call');
+    fake.respond = () => ({ status: 500, body: '{}' });
+    const down = check(await plain(r, { env, base: 'main', reviewer: true }), 'reviewer') as { message: string; next: { text: string } };
+    assert.equal(down.message, '1 reviewer rule; openai-compatible did not answer a test call: HTTP 500 Internal Server Error');
+    assert.equal(down.next.text, `wait until the reviewer at ${fake.url} works again, then run lawcheck doctor --reviewer`);
+    const unready = check(await plain(r, { base: 'main' }), 'reviewer')!;
+    assert.equal(unready.message, '1 reviewer rule; openai-compatible cannot be called: openai-compatible needs the address of its endpoint in LAWCHECK_REVIEWER_ENDPOINT');
+  });
+}
+
+test('R-39: the reviewer check says why it cannot call a reviewer, and what a call answered', async () => {
+  await reviewerNotSet();
   await withFake(async (fake) => {
-    await inTemp(async (dir) => {
-      const files = { '.lawcheck/law.yaml': OWN_LAW, '.lawcheck/rules/r1.mjs': SCRIPT_RULE, 'src/a.ts': 'x\n', '.lawcheck/config.yaml': 'reviewer:\n  provider: ollama\n  model: llama\n' };
-      const quiet = newRepository(join(dir, 'quiet'), files);
-      const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
-      fake.respond = () => ({ status: 200, body: '{"version":"0.1"}' });
-      assert.deepEqual(check(await plain(quiet, { env }), 'reviewer'), { id: 'reviewer', state: 'ok', message: 'no reviewer rule, so no reviewer is needed', next: null });
-      assert.deepEqual(check(await plain(quiet, { env, reviewer: true }), 'reviewer'), {
-        id: 'reviewer',
-        state: 'fail',
-        message: '0 reviewer rules; ollama answered with no verdict: ',
-        next: { command: null, text: 'ask the user to check reviewer.model in .lawcheck/config.yaml or to choose another model, then run lawcheck doctor --reviewer' },
-      });
-      const r = makeR(join(dir, 'r'));
-      write(r, '.lawcheck/config.yaml', 'reviewer:\n  provider: ollama\n  model: llama\n');
-      assert.deepEqual(check(await plain(r, { env }), 'reviewer'), { id: 'reviewer', state: 'ok', message: `1 reviewer rule; ollama can be called at ${fake.url} (lawcheck doctor --reviewer makes one call)`, next: null });
-      fake.respond = () => ({ status: 404, body: '{}' });
-      assert.deepEqual(check(await plain(r, { env }), 'reviewer'), {
-        id: 'reviewer',
-        state: 'fail',
-        message: `1 reviewer rule; ollama cannot be called: ${fake.url}/api/version answered HTTP 404, so no Ollama server is there`,
-        next: { command: null, text: 'set LAWCHECK_REVIEWER_ENDPOINT to the address of the Ollama server, then run lawcheck doctor' },
-      });
-      fake.respond = (request) => (request.path.endsWith('/api/version') ? { status: 200, body: '{"version":"0.1"}' } : ollama('{"verdict": "pass", "findings": []}'));
-      assert.equal(check(await plain(r, { env, reviewer: true }), 'reviewer')!.message, '1 reviewer rule; ollama answered a test call');
-    });
-    await inTemp(async (dir) => {
-      const r = makeR(join(dir, 'r'));
-      const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
-      const asked = async (answer: unknown) => {
-        fake.respond = () => openai(answer);
-        return check(await plain(r, { env, base: 'main', reviewer: true }), 'reviewer') as { state: string; message: string; next: { text: string } };
-      };
-      const adjust = 'ask the user to check reviewer.model in .lawcheck/config.yaml or to choose another model, then run lawcheck doctor --reviewer';
-      const none = await asked('fine');
-      assert.deepEqual([none.state, none.message, none.next.text], ['fail', '1 reviewer rule; openai-compatible answered with no verdict: fine', adjust]);
-      const long = await asked('x'.repeat(250));
-      assert.equal(long.message, `1 reviewer rule; openai-compatible answered with no verdict: ${'x'.repeat(200)}`);
-      const line = '{"verdict": "fail", "findings": [{"line": 1, "message": "m"}]}';
-      assert.equal((await asked(line)).message, `1 reviewer rule; openai-compatible answered with no verdict: ${line}`);
-      const verdict = '{"verdict": "fail", "findings": [{"line": null, "message": "m"}]}';
-      const failing = await asked(verdict);
-      assert.deepEqual([failing.state, failing.message, failing.next.text], ['fail', `1 reviewer rule; openai-compatible answered fail to a test call that asks for pass: ${verdict}`, adjust]);
-      assert.equal((await asked('{"verdict": "pass", "findings": []}')).message, '1 reviewer rule; openai-compatible answered a test call');
-      fake.respond = () => ({ status: 500, body: '{}' });
-      const down = check(await plain(r, { env, base: 'main', reviewer: true }), 'reviewer') as { message: string; next: { text: string } };
-      assert.equal(down.message, '1 reviewer rule; openai-compatible did not answer a test call: HTTP 500 Internal Server Error');
-      assert.equal(down.next.text, `wait until the reviewer at ${fake.url} works again, then run lawcheck doctor --reviewer`);
-      const unready = check(await plain(r, { base: 'main' }), 'reviewer')!;
-      assert.equal(unready.message, '1 reviewer rule; openai-compatible cannot be called: openai-compatible needs the address of its endpoint in LAWCHECK_REVIEWER_ENDPOINT');
-    });
+    await ollamaReviewer(fake);
+    await openaiReviewer(fake);
   });
 });
 

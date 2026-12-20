@@ -6,7 +6,7 @@ import { cause, noAnswer, post as sendTo } from '../../dist/adapters/providers/h
 import { hide } from '../../dist/keys.js';
 
 type Where = { base?: string; keyName?: string | null; seconds?: number };
-const post = (url: string, headers: Record<string, string>, body: unknown, timeoutSeconds: number, where: Where = {}) => sendTo({ url, headers, body }, { timeoutSeconds, hide, ...where });
+const post = (url: string, headers: Record<string, string>, body: unknown, { timeoutSeconds, where = {} }: { timeoutSeconds: number; where?: Where }) => sendTo({ url, headers, body }, { timeoutSeconds, hide, ...where });
 
 async function serve(handler: Parameters<typeof createServer>[1], body: (url: string) => Promise<void>) {
   const server = createServer(handler);
@@ -26,7 +26,7 @@ test('reviewer-slice §6: a 2xx JSON body is returned as it came', async () => {
     let text = '';
     req.on('data', (c) => (text += c)).on('end', () => res.end(JSON.stringify({ got: JSON.parse(text), type: req.headers['content-type'], extra: req.headers['x-extra'] })));
   }, async (url) => {
-    assert.deepEqual(await post(url, { 'x-extra': 'y' }, { a: 1 }, 5), { body: { got: { a: 1 }, type: 'application/json', extra: 'y' } });
+    assert.deepEqual(await post(url, { 'x-extra': 'y' }, { a: 1 }, { timeoutSeconds: 5 }), { body: { got: { a: 1 }, type: 'application/json', extra: 'y' } });
   });
 });
 
@@ -41,23 +41,23 @@ test('test 403: statuses, a body that is no JSON, a redirect and an error messag
     if (req.url === '/html') return res.end('<html></html>');
     res.writeHead(500).end('{}');
   }, async (url) => {
-    assert.deepEqual(await post(`${url}/429`, {}, {}, 5), { failure: 'HTTP 429 Too Many Requests', resend: 'after-2s', fix: "wait until the provider's rate limit allows another call" });
-    const denied = await post(`${url}/401`, {}, {}, 5);
+    assert.deepEqual(await post(`${url}/429`, {}, {}, { timeoutSeconds: 5 }), { failure: 'HTTP 429 Too Many Requests', resend: 'after-2s', fix: "wait until the provider's rate limit allows another call" });
+    const denied = await post(`${url}/401`, {}, {}, { timeoutSeconds: 5 });
     assert.ok('failure' in denied && denied.failure.startsWith('HTTP 401 Unauthorized: bad key') && !denied.failure.includes('second'));
-    assert.deepEqual(await post(`${url}/403`, {}, {}, 5, { keyName: 'OPENAI_API_KEY' }), { failure: `HTTP 403 Forbidden: ${'y'.repeat(200)}`, resend: false, fix: 'check the key in OPENAI_API_KEY' });
-    assert.deepEqual(await post(`${url}/404`, {}, {}, 5, { base: 'B' }), { failure: "HTTP 404 Not Found: model 'm' not found", resend: false, fix: 'check that B is the right address, or ask the user to check reviewer.model in .lawcheck/config.yaml' });
-    assert.deepEqual(await post(`${url}/400`, {}, {}, 5, { base: 'B' }), { failure: 'HTTP 400 Bad Request', resend: false, fix: 'fix what the reviewer at B says' });
-    assert.deepEqual(await post(`${url}/307`, {}, {}, 5), { failure: 'HTTP 307 Temporary Redirect', resend: false, fix: 'set LAWCHECK_REVIEWER_ENDPOINT to the address that answers without a redirect' });
-    assert.deepEqual(await post(`${url}/500`, {}, {}, 5, { base: 'B' }), { failure: 'HTTP 500 Internal Server Error', resend: false, fix: 'wait until the reviewer at B works again' });
-    const keyless = await post(`${url}/401`, {}, {}, 5, { base: 'B', keyName: null });
+    assert.deepEqual(await post(`${url}/403`, {}, {}, { timeoutSeconds: 5, where: { keyName: 'OPENAI_API_KEY' } }), { failure: `HTTP 403 Forbidden: ${'y'.repeat(200)}`, resend: false, fix: 'check the key in OPENAI_API_KEY' });
+    assert.deepEqual(await post(`${url}/404`, {}, {}, { timeoutSeconds: 5, where: { base: 'B' } }), { failure: "HTTP 404 Not Found: model 'm' not found", resend: false, fix: 'check that B is the right address, or ask the user to check reviewer.model in .lawcheck/config.yaml' });
+    assert.deepEqual(await post(`${url}/400`, {}, {}, { timeoutSeconds: 5, where: { base: 'B' } }), { failure: 'HTTP 400 Bad Request', resend: false, fix: 'fix what the reviewer at B says' });
+    assert.deepEqual(await post(`${url}/307`, {}, {}, { timeoutSeconds: 5 }), { failure: 'HTTP 307 Temporary Redirect', resend: false, fix: 'set LAWCHECK_REVIEWER_ENDPOINT to the address that answers without a redirect' });
+    assert.deepEqual(await post(`${url}/500`, {}, {}, { timeoutSeconds: 5, where: { base: 'B' } }), { failure: 'HTTP 500 Internal Server Error', resend: false, fix: 'wait until the reviewer at B works again' });
+    const keyless = await post(`${url}/401`, {}, {}, { timeoutSeconds: 5, where: { base: 'B', keyName: null } });
     assert.ok('failure' in keyless && keyless.fix === 'the server at B wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key');
-    const html = await post(`${url}/html`, {}, {}, 5);
+    const html = await post(`${url}/html`, {}, {}, { timeoutSeconds: 5 });
     assert.ok('failure' in html && html.resend === false);
   });
 });
 
 test('test 403: a request that cannot be sent names the cause of its failure', async () => {
-  assert.deepEqual(await post('http://127.0.0.1:9/v1/chat/completions', {}, {}, 5, { base: 'http://127.0.0.1:9/v1' }), {
+  assert.deepEqual(await post('http://127.0.0.1:9/v1/chat/completions', {}, {}, { timeoutSeconds: 5, where: { base: 'http://127.0.0.1:9/v1' } }), {
     failure: 'http://127.0.0.1:9/v1 names a port that fetch refuses to call (bad port)',
     resend: 'at-once',
     fix: 'start the reviewer at http://127.0.0.1:9/v1, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs',
@@ -76,7 +76,7 @@ test('test 403: a reply over 4 MiB is not read', async () => {
   await serve((_req, res) => {
     res.end(JSON.stringify({ choices: [{ message: { content: 'x'.repeat(4 * 1024 * 1024) } }] }));
   }, async (url) => {
-    assert.deepEqual(await post(`${url}/big`, {}, {}, 5, { base: 'B' }), { failure: 'the reply holds more than 4 MiB, so it is not read', resend: false, fix: "check that B is the address of the provider's API" });
+    assert.deepEqual(await post(`${url}/big`, {}, {}, { timeoutSeconds: 5, where: { base: 'B' } }), { failure: 'the reply holds more than 4 MiB, so it is not read', resend: false, fix: "check that B is the address of the provider's API" });
   });
 });
 
@@ -94,14 +94,14 @@ test('test 403: no answer: at once for a dropped connection, never after a timeo
   await serve((req) => {
     if (req.url === '/drop') req.socket.destroy();
   }, async (url) => {
-    const dropped = await post(`${url}/drop`, {}, {}, 5);
+    const dropped = await post(`${url}/drop`, {}, {}, { timeoutSeconds: 5 });
     assert.ok('failure' in dropped && dropped.resend === 'at-once');
     const started = Date.now();
-    const slow = await post(`${url}/hang`, {}, {}, 1);
+    const slow = await post(`${url}/hang`, {}, {}, { timeoutSeconds: 1 });
     assert.ok('failure' in slow && slow.resend === false && /1 seconds/.test(slow.failure));
     assert.ok(Date.now() - started < 3000);
     const short = Date.now();
-    const left = await post(`${url}/hang`, {}, {}, 30, { seconds: 0.3 });
+    const left = await post(`${url}/hang`, {}, {}, { timeoutSeconds: 30, where: { seconds: 0.3 } });
     assert.ok('failure' in left && left.failure === 'the reviewer gave no answer within 30 seconds', JSON.stringify(left));
     assert.ok(Date.now() - short < 2000);
   });
@@ -109,11 +109,11 @@ test('test 403: no answer: at once for a dropped connection, never after a timeo
 
 test('reviewer-slice §6: post refuses, before any request, an address with a user or a password and a header a request cannot carry, and quotes neither', async () => {
   for (const url of ['http://user:s3cr3t@127.0.0.1:9/v1/chat/completions', 'http://s3cr3t@127.0.0.1:9/v1', 'http://:s3cr3t@127.0.0.1:9/v1']) {
-    const failed = await post(url, {}, {}, 5);
+    const failed = await post(url, {}, {}, { timeoutSeconds: 5 });
     assert.deepEqual(failed, { failure: 'the address of the reviewer holds a user or a password, so no request is sent', resend: false, fix: 'take the user and the password out of the address' }, url);
   }
   for (const value of ['Bearer se\ncret-s3cr3t', 'Bearer se\rcret-s3cr3t', 'Bearer se\tcret-s3cr3t', 'Bearer słcr3t', 'Bearer s\u0001cr3t']) {
-    const failed = await post('http://127.0.0.1:9/v1', { authorization: value }, {}, 5);
+    const failed = await post('http://127.0.0.1:9/v1', { authorization: value }, {}, { timeoutSeconds: 5 });
     assert.deepEqual(failed, { failure: 'a header of the request holds a character a header cannot carry, so no request is sent', resend: false, fix: 'set LAWCHECK_REVIEWER_KEY to the key alone, with no space or line break' }, JSON.stringify(value));
   }
 });

@@ -246,7 +246,7 @@ test('check-slice §3: what a rule prints goes to standard error', async () => {
   await withRule(
     ORIGINAL + "export function check(input) { console.log('out from the rule'); console.error('err from the rule'); return original(input); }\n",
     async (s) => {
-      const run = await lawcheck(s, ['check', '--base', 'main', '--json'], {}, [], { stderr: 'out from the rule\nerr from the rule\n' });
+      const run = await lawcheck(s, ['check', '--base', 'main', '--json'], {}, { expect: { stderr: 'out from the rule\nerr from the rule\n' } });
       assert.equal(JSON.parse(run.stdout).result, 'fail');
       assert.doesNotMatch(run.stdout, /from the rule/);
       assert.match(run.stderr, /out from the rule/);
@@ -257,7 +257,7 @@ test('check-slice §3: what a rule prints goes to standard error', async () => {
 
 test('check-slice §3: the runner takes no flag the tool was started with', async () => {
   await withRule('export function check() { return [{ message: JSON.stringify(process.execArgv) }]; }\n', async (s) => {
-    const run = await lawcheck(s, ['check', '--base', 'main'], {}, ['--no-warnings', '--max-old-space-size=256']);
+    const run = await lawcheck(s, ['check', '--base', 'main'], {}, { nodeArgs: ['--no-warnings', '--max-old-space-size=256'] });
     const line = findingLines(run.stdout)[0] ?? '';
     const flags = JSON.parse(line.slice(line.indexOf('  error[no-console]  ') + '  error[no-console]  '.length));
     assert.equal(flags.length, 4, line);

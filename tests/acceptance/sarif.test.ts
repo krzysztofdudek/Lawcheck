@@ -149,7 +149,7 @@ test('test 1030: check --sarif writes SARIF 2.1.0 that both schemas and GitHub a
     const out = join(dir, 'lawcheck.sarif');
     const plain = await lawcheck(repo, ['check', '--base', 'main'], env);
     const json = await lawcheck(repo, ['check', '--base', 'main', '--json'], env);
-    const sarif = await lawcheck(repo, ['check', '--base', 'main', '--sarif', out], env, [], WRITES);
+    const sarif = await lawcheck(repo, ['check', '--base', 'main', '--sarif', out], env, { expect: WRITES });
     assert.deepEqual([sarif.code, sarif.stdout], [plain.code, plain.stdout], 'the text output and the exit code stay as they are');
     assert.equal(sarif.code, 1);
     const log = readLog(out);
@@ -172,10 +172,10 @@ test('test 1030: check --sarif writes SARIF 2.1.0 that both schemas and GitHub a
     ]);
     assert.equal(log.runs[0]!.tool.driver.semanticVersion, (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version);
 
-    const both = await lawcheck(repo, ['check', '--base', 'main', '--json', '--sarif', out], env, [], WRITES);
+    const both = await lawcheck(repo, ['check', '--base', 'main', '--json', '--sarif', out], env, { expect: WRITES });
     assert.deepEqual([both.code, both.stdout], [json.code, json.stdout], 'with --json, the document stays as it is');
 
-    const full = await lawcheck(repo, ['check', '--base', 'main', '--full', '--json', '--sarif', out], env, [], WRITES);
+    const full = await lawcheck(repo, ['check', '--base', 'main', '--full', '--json', '--sarif', out], env, { expect: WRITES });
     const debt = (JSON.parse(full.stdout) as { findings: Finding[] }).findings;
     assert.equal(debt.at(-1)!.file, 'src/core/old.ts');
     const fullLog = readLog(out);
@@ -186,7 +186,7 @@ test('test 1030: check --sarif writes SARIF 2.1.0 that both schemas and GitHub a
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'work');
     git(repo, 'checkout', '-q', 'main');
-    const clean = await lawcheck(repo, ['check', '--base', 'main', '--sarif', out], {}, [], WRITES);
+    const clean = await lawcheck(repo, ['check', '--base', 'main', '--sarif', out], {}, { expect: WRITES });
     assert.equal(clean.code, 0);
     const empty = readLog(out);
     assertValid(empty);
@@ -202,7 +202,7 @@ test('test 1031: check --sarif names each file from the top of the repository wh
     git(repo, 'checkout', '-q', '-b', 'work');
     write(repo, 'pkg/src/core/total.ts', 'console.log(1);\n');
     const out = join(dir, 'lawcheck.sarif');
-    const sarif = await lawcheck(join(repo, 'pkg', 'src'), ['check', '--base', 'main', '--sarif', '../../../lawcheck.sarif'], {}, [], WRITES);
+    const sarif = await lawcheck(join(repo, 'pkg', 'src'), ['check', '--base', 'main', '--sarif', '../../../lawcheck.sarif'], {}, { expect: WRITES });
     assert.equal(sarif.code, 1, sarif.stdout);
     const log = readLog(out);
     assertValid(log);

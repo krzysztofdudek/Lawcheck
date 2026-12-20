@@ -6,7 +6,7 @@ import { plural } from '../../dist/core/text/numbers.js';
 
 const hide = (text: string) => text;
 const renderReport = (report: Parameters<typeof madeReport>[0], json: boolean) => madeReport(report, { json, hide });
-const renderErrors = (errors: Parameters<typeof madeErrors>[0], json: boolean, command: string | null = 'check', limit = Infinity, calls = 0) => madeErrors(errors, { json, hide, command, limit, calls });
+const renderErrors = (errors: Parameters<typeof madeErrors>[0], json: boolean, { command = 'check', limit = Infinity, calls = 0 }: { command?: string | null; limit?: number; calls?: number } = {}) => madeErrors(errors, { json, hide, command, limit, calls });
 
 function finding(file: string, line: number | undefined, debt = false) {
   const f: Record<string, unknown> = { code: 'r', rule: 'r', severity: debt ? 'warning' : 'error', debt, file, type: 't', message: 'm', why: 'w' };
@@ -65,10 +65,10 @@ test('reviewer-slice §8: the reviewer calls end the first line, in both forms, 
 
 test('S3-9: an error that follows reviewer calls says how many, after the count of errors and before next', () => {
   const calls = [{ code: 'reviewer-unreachable', file: 'src/a.ts', line: null, message: 'm', next: 'again' }];
-  assert.equal(renderErrors(calls, false, 'check', Infinity, 1).split('\n')[0], 'lawcheck: ERROR  1 error, 1 reviewer call');
-  assert.equal(JSON.parse(renderErrors(calls, true, 'check', Infinity, 3)).calls_made, 3);
-  assert.equal('calls_made' in JSON.parse(renderErrors(calls, true, 'check', Infinity, 0)), false);
-  assert.deepEqual(Object.keys(JSON.parse(renderErrors(calls, true, 'check', Infinity, 3))), ['schema', 'errors', 'calls_made', 'next']);
+  assert.equal(renderErrors(calls, false, { command: 'check', limit: Infinity, calls: 1 }).split('\n')[0], 'lawcheck: ERROR  1 error, 1 reviewer call');
+  assert.equal(JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 3 })).calls_made, 3);
+  assert.equal('calls_made' in JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 0 })), false);
+  assert.deepEqual(Object.keys(JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 3 }))), ['schema', 'errors', 'calls_made', 'next']);
 });
 
 test('check-slice §6: an error may carry its own next', () => {

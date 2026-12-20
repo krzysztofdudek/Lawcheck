@@ -40,14 +40,14 @@ test('R-36: with runner npx the plugin starts the build that the repository make
     fakeWrites(dir, ['npm-cache/']);
     const own = developing(bench, join(dir, 'own'), 'npx');
     json(
-      await new Session(bench, own, 's1', quiet(bench, dir)).edit(D_PATH),
+      await new Session(bench, own, 's1', { env: quiet(bench, dir) }).edit(D_PATH),
       { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: `Lawcheck: after this edit, ${D_PATH} breaks the law of this repository. npx --no-install lawcheck check ./${D_PATH} printed:\n\n${D_OUTPUT}` } },
       'npx',
     );
     assert.deepEqual(bench.log(), [{ args: ['check', `./${D_PATH}`], cwd: own }]);
     bench.clearLog();
     const global = developing(bench, join(dir, 'global'), 'global');
-    nothing(await new Session(bench, global, 's1', quiet(bench, dir)).edit(D_PATH), 'global');
+    nothing(await new Session(bench, global, 's1', { env: quiet(bench, dir) }).edit(D_PATH), 'global');
     assert.deepEqual(bench.log(), []);
   });
 });

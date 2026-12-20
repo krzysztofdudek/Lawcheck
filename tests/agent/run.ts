@@ -6,18 +6,24 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MEMORY_RESERVE_BYTES } from '../../dist/core/report/limits.js';
 import { mib } from '../../dist/core/text/numbers.js';
 import { startTool } from '../harness/start.ts';
+import { ARM_EVENTS, type LogLine, errorOf, points, readLog, readTranscript, replacePaths, settleFolder } from './transcript.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
 export const CLI = join(ROOT, 'dist', 'cli.js');
+
 export const FIXTURE = join(ROOT, 'tests', 'agent', 'fixture');
+
 const SHIM = join(ROOT, 'tests', 'harness', 'agent-shim.mjs');
+
 const TASK = join(ROOT, 'tests', 'agent', 'task.md');
+
 const PLUGIN = join(ROOT, 'plugin');
+
 const LIMIT_MS = 15 * 60 * 1000;
-const LARGEST_FILE = 50000;
+
 const TARGET = 'src/core/discount.js';
 
-export const ARM_EVENTS: Record<string, string[]> = { edit: ['edit'], stop: ['prompt', 'stop'] };
 const ARM_HOOKS: Record<string, string[]> = { edit: ['PostToolUse'], stop: ['UserPromptSubmit', 'Stop'] };
 
 export const INTENT = [
@@ -28,13 +34,6 @@ export const INTENT = [
   'const ok = applyDiscount(1000, 15) === 850 && applyDiscount(999, 50) === 499 && applyDiscount(500, 0) === 500 && applyDiscount(500, 100) === 0;',
   'process.exit(ok && coded(-1) && coded(101) ? 0 : 1);',
 ].join('\n');
-
-export interface LogLine {
-  caller: string;
-  args: string[];
-  exit: number;
-  errors: string[];
-}
 
 export interface Checks {
   clean: boolean;
@@ -114,6 +113,7 @@ export type CheckRun = (work: string, env: NodeJS.ProcessEnv) => Promise<{ code:
 const runCheck: CheckRun = (work, env) => startTool(work, ['check', '--json'], env).ended;
 
 export const SYSTEM_SHORT_TRIES = 5;
+
 const SYSTEM_SHORT_WAIT_MS = 2000;
 
 // The one exit 2 that says nothing about the files: the machine had too little memory left (MEMORY_RESERVE_BYTES of src/core/report/limits.ts), which a busy CI runner can hit at any moment.
@@ -228,67 +228,6 @@ function armPlugin(folder: string, arm: string): string {
   return copy;
 }
 
-export function points(text: string, max: number): string {
-  return [...text].slice(0, max).join('');
-}
-
-const CALLS_LAWCHECK = /(?:^|[;&|(`\n{]|\$\()\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*|command|exec|env|time|nohup)\s+)*(?:\S*\/)?lawcheck(?=$|[\s;&|)`}])/;
-
-export function runsLawcheck(command: string): boolean {
-  return CALLS_LAWCHECK.test(command);
-}
-
-export function errorOf(arm: string, transcript: Transcript, lines: LogLine[], files: Record<string, string | null>, timedOut: boolean): string | null {
-  const plugins: any[] = transcript.init?.plugins ?? [];
-  const servers: any[] = transcript.init?.mcp_servers ?? [];
-  if (timedOut) return 'the 15 minutes';
-  if (transcript.init === null || !plugins.some((p) => p?.name === 'lawcheck') || servers.length > 0) return 'an init event that lists no plugin named lawcheck, or an MCP server';
-  if (transcript.result === null || transcript.result.is_error === true) return 'a result event that is missing or has is_error true';
-  if (lines.some((line) => line.caller !== 'agent' && !ARM_EVENTS[arm]!.includes(line.caller))) return "a log line whose caller is not agent and not one of the arm's events";
-  if (transcript.bashCommands.some(runsLawcheck) && !lines.some((line) => line.caller === 'agent')) return 'a Bash call that runs lawcheck while the log holds no agent line';
-  if (Object.values(files).some((text) => text !== null && [...text].length > LARGEST_FILE)) return 'a final file of more than 50,000 characters';
-  return null;
-}
-
-export function settleFolder(folder: string, error: string | null, keep: boolean): string | null {
-  if (keep) return folder;
-  if (error === null) {
-    rmSync(folder, { recursive: true, force: true });
-    return null;
-  }
-  for (const entry of readdirSync(folder)) {
-    if (entry !== 'transcript.jsonl' && entry !== 'log.jsonl') rmSync(join(folder, entry), { recursive: true, force: true });
-  }
-  return folder;
-}
-
-export interface Transcript {
-  init: any | null;
-  result: any | null;
-  bashCommands: string[];
-}
-
-export function readTranscript(text: string): Transcript {
-  const out: Transcript = { init: null, result: null, bashCommands: [] };
-  for (const line of text.split('\n')) {
-    if (line.trim() === '') continue;
-    let event: any;
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (event.type === 'system' && event.subtype === 'init' && out.init === null) out.init = event;
-    if (event.type === 'result') out.result = event;
-    if (event.type === 'assistant') {
-      for (const part of event.message?.content ?? []) {
-        if (part?.type === 'tool_use' && part.name === 'Bash' && typeof part.input?.command === 'string') out.bashCommands.push(part.input.command);
-      }
-    }
-  }
-  return out;
-}
-
 function runClaude(work: string, plugin: string, options: Options, env: NodeJS.ProcessEnv): Promise<{ stdout: string; timedOut: boolean }> {
   return new Promise((resolve) => {
     const args = [
@@ -326,17 +265,6 @@ function runClaude(work: string, plugin: string, options: Options, env: NodeJS.P
   });
 }
 
-export function readLog(file: string): LogLine[] {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, 'utf8').split('\n').filter((line) => line.trim() !== '').map((line) => JSON.parse(line));
-}
-
-export function replacePaths(text: string, paths: string[]): string {
-  let out = text;
-  for (const path of [...new Set(paths)].sort((a, b) => b.length - a.length)) out = out.split(path).join('<work>');
-  return out;
-}
-
 // The steps that the test names of tests/acceptance/agent-result.test.ts cite, in the order a run takes them: 1 a fresh repository from the fixture, 2 the arm's plugin and the run of claude, 3 the transcript saved, 4 errorOf says whether the run is an error, 5 breachOf says whether the arm's own hook reported the breach, 6 checksIn judges the files of a counted run, 7 the entry is built, 8 settleFolder keeps the transcript and the log of an error run and removes the rest.
 async function oneRun(arm: string, number: number, options: Options, pathDirs: string[]): Promise<{ entry: RunEntry; model: string | null }> {
   const begin = Date.now();
@@ -366,7 +294,7 @@ async function oneRun(arm: string, number: number, options: Options, pathDirs: s
     if (process.env.HOME) removeSessionState(process.env.HOME, transcript.init?.session_id);
     const lines = readLog(log);
     const files = filesOf(work);
-    error = errorOf(arm, transcript, lines, files, timedOut);
+    error = errorOf(arm, transcript, lines, { files, timedOut });
     const breach = breachOf(lines, arm);
     const counts = error === null && breach;
     const checks = counts ? await checksIn(work) : null;
@@ -403,10 +331,29 @@ function describe(arm: string, entry: RunEntry): string {
   return `${arm} run ${entry.run}: breach, ${entry.fixed ? 'fixed' : `not fixed (${failed.join(', ')})`} (${entry.seconds} s)`;
 }
 
+type ArmRecord = { runs: number; counted: number; fixed: number; list: RunEntry[] };
+
+async function armRuns(arm: string, options: Options, pathDirs: string[]): Promise<{ record: ArmRecord; model: string | null }> {
+  const record: ArmRecord = { runs: 0, counted: 0, fixed: 0, list: [] };
+  let model: string | null = null;
+  while (record.counted < options.counted && record.runs < options.maxRuns) {
+    const { entry, model: seen } = await oneRun(arm, record.runs + 1, options, pathDirs);
+    model ??= seen;
+    record.runs++;
+    record.list.push(entry);
+    if (entry.error === null && entry.breach) record.counted++;
+    if (entry.fixed === true) record.fixed++;
+    process.stdout.write(describe(arm, entry) + '\n');
+  }
+  const passes = record.counted === options.counted && record.fixed * 10 >= record.counted * 8;
+  process.stdout.write(`${arm}: ${record.runs} runs, ${record.counted} counted, ${record.fixed} fixed: ${passes ? 'pass' : 'fail'}\n`);
+  return { record, model };
+}
+
 async function main(): Promise<void> {
   const host = process.argv.indexOf('--host');
   if (host >= 0 && process.argv[host + 1] !== 'claude-code') {
-    const { hostTrial } = await import('./trial.ts');
+    const { hostTrial } = await import('./host-trial.ts');
     return hostTrial(process.argv.slice(2));
   }
   const options = readOptions(process.argv.slice(2).filter((word, i, all) => word !== '--host' && all[i - 1] !== '--host'));
@@ -419,21 +366,11 @@ async function main(): Promise<void> {
   const dirty = gitIn(ROOT, ['status', '--porcelain', '--', 'src']).trim() !== '';
   const commit = gitIn(ROOT, ['rev-parse', 'HEAD']).trim() + (dirty ? '-dirty' : '');
   let model: string | null = null;
-  const arms: Record<string, { runs: number; counted: number; fixed: number; list: RunEntry[] }> = {};
+  const arms: Record<string, ArmRecord> = {};
   for (const arm of options.arms) {
-    const record = { runs: 0, counted: 0, fixed: 0, list: [] as RunEntry[] };
-    arms[arm] = record;
-    while (record.counted < options.counted && record.runs < options.maxRuns) {
-      const { entry, model: seen } = await oneRun(arm, record.runs + 1, options, pathDirs);
-      model ??= seen;
-      record.runs++;
-      record.list.push(entry);
-      if (entry.error === null && entry.breach) record.counted++;
-      if (entry.fixed === true) record.fixed++;
-      process.stdout.write(describe(arm, entry) + '\n');
-    }
-    const passes = record.counted === options.counted && record.fixed * 10 >= record.counted * 8;
-    process.stdout.write(`${arm}: ${record.runs} runs, ${record.counted} counted, ${record.fixed} fixed: ${passes ? 'pass' : 'fail'}\n`);
+    const done = await armRuns(arm, options, pathDirs);
+    arms[arm] = done.record;
+    model ??= done.model;
   }
   const result = {
     schema: 'lawcheck-agent-trial/0',

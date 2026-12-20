@@ -24,7 +24,7 @@ test('harness-5: a review through claude-code whose temporary folder is missing 
     write(r, '.lawcheck/config.yaml', 'reviewer:\n  provider: claude-code\n');
     write(r, F_PATH, F);
     const env = { PATH: pathWith(writeFakeClaude(join(dir, 'bin'))), ...missing(dir) };
-    const run = await lawcheck(r, ['check', '--review', '--base', 'main'], env, [], { stderr: /reviewer call/ });
+    const run = await lawcheck(r, ['check', '--review', '--base', 'main'], env, { expect: { stderr: /reviewer call/ } });
     assert.equal(run.code, 2, run.stdout);
     assert.match(run.stdout, /error\[reviewer-unreachable\]  clear-errors: a folder for claude cannot be made in .*no-such-folder \(ENOENT\)/, run.stdout);
   });

@@ -10,9 +10,10 @@ import * as tables from '../../dist/adapters/processes/process-table.js';
 import { startProgram } from '../../dist/adapters/processes/start-program.js';
 
 const { createdIn, descendantsIn, ticksAt } = tables;
+type Listed = { pids: number[]; floor?: string; since?: Map<number, string>; gone?: string };
+const stillListed: (before: string, after: string, listed: Listed) => number[] = tables.stillListed;
+const toEnd: (before: string, after: string, listed: Listed) => number[] = tables.toEnd;
 const killTree = (pid: number, signal: NodeJS.Signals, orphans?: boolean): boolean => ends.killTree(process.env, pid, signal, orphans);
-const stillListed = (before: string, after: string, pids: number[], floor?: string, since?: Map<number, string>): number[] => tables.stillListed(before, after, { pids, floor, since });
-const toEnd = (before: string, after: string, pids: number[], floor?: string, since?: Map<number, string>, gone?: string): number[] => tables.toEnd(before, after, { pids, floor, since, gone });
 
 function inDir(body: (dir: string) => void | Promise<void>): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-programs-')));
@@ -128,51 +129,51 @@ test('R-34: the time each process was made is read from the list of processes', 
 test('R-34: below a root that ended with the tool, the guard ends what the list made after the end shows, and of the earlier list only what that list still shows', () => {
   const before = ['100 1 500', '101 100 501', '103 100 503', ''].join('\r\n');
   const after = ['101 100 501', '102 101 502', '103 7 903', '104 103 904', '200 1 600', ''].join('\r\n');
-  assert.deepEqual(toEnd(before, after, [100]).sort((a, b) => a - b), [101, 102]);
-  assert.deepEqual(toEnd('', after, [100]).sort((a, b) => a - b), [101, 102]);
-  assert.deepEqual(toEnd(before, before, [100]).sort((a, b) => a - b), [100, 101, 103]);
-  assert.deepEqual(toEnd(before, '', [100]), []);
+  assert.deepEqual(toEnd(before, after, { pids: [100] }).sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd('', after, { pids: [100] }).sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd(before, before, { pids: [100] }).sort((a, b) => a - b), [100, 101, 103]);
+  assert.deepEqual(toEnd(before, '', { pids: [100] }), []);
 });
 
 test('R-34: below each root the guard ends only what the root made, matching the id and the time of making, and not what a process given a dead root\'s id has started', () => {
   const before = ['100 1 500', '101 100 501', '200 1 510', '201 200 511', '400 1 520', ''].join('\r\n');
   const after = ['100 9 900', '300 100 950', '101 100 501', '102 101 520', '201 200 511', '202 201 530', '203 200 540', '205 200 400', '400 1 520', '401 400 560', ''].join('\r\n');
-  assert.deepEqual(toEnd(before, after, [100, 200, 400]).sort((a, b) => a - b), [101, 102, 201, 202, 203, 400, 401]);
-  assert.deepEqual(toEnd(before, after, [200, 100]).sort((a, b) => a - b), [101, 102, 201, 202, 203]);
+  assert.deepEqual(toEnd(before, after, { pids: [100, 200, 400] }).sort((a, b) => a - b), [101, 102, 201, 202, 203, 400, 401]);
+  assert.deepEqual(toEnd(before, after, { pids: [200, 100] }).sort((a, b) => a - b), [101, 102, 201, 202, 203]);
 });
 
 test('R-34: the guard kills from its list only a process whose id and time of making a later list still shows', () => {
   const before = ['100 1 500', '101 100 501', '102 101 502', '103 100 503', '200 1 600', ''].join('\r\n');
   const reused = ['101 7 901', '102 101 502', '103 100 503', '200 1 600', ''].join('\r\n');
-  assert.deepEqual(stillListed(before, reused, [100]).sort((a, b) => a - b), [102, 103]);
-  assert.deepEqual(stillListed(before, before, [100]).sort((a, b) => a - b), [100, 101, 102, 103]);
-  assert.deepEqual(stillListed(before, '', [100]), []);
-  assert.deepEqual(stillListed(before, reused, [200]), [200]);
+  assert.deepEqual(stillListed(before, reused, { pids: [100] }).sort((a, b) => a - b), [102, 103]);
+  assert.deepEqual(stillListed(before, before, { pids: [100] }).sort((a, b) => a - b), [100, 101, 102, 103]);
+  assert.deepEqual(stillListed(before, '', { pids: [100] }), []);
+  assert.deepEqual(stillListed(before, reused, { pids: [200] }), [200]);
 });
 
 test('R-68: below a root the earlier list does not show, the guard ends what was made after its own start and before the process that now holds the root\'s id, and nothing that process made', () => {
   const after = ['100 9 900', '300 100 950', '101 100 501', '102 101 502', '77 100 300', '50 1 400', ''].join('\r\n');
-  assert.deepEqual(toEnd('', after, [100], '400').sort((a, b) => a - b), [101, 102]);
-  assert.deepEqual(toEnd(['50 1 400', ''].join('\r\n'), after, [100], '400').sort((a, b) => a - b), [101, 102]);
-  assert.deepEqual(toEnd('', ['101 100 501', '77 100 300', ''].join('\r\n'), [100], '400'), [101]);
-  assert.deepEqual(stillListed(['101 100 501', '77 100 300', ''].join('\r\n'), ['101 100 501', '77 100 300', ''].join('\r\n'), [100], '400'), [101]);
+  assert.deepEqual(toEnd('', after, { pids: [100], floor: '400' }).sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd(['50 1 400', ''].join('\r\n'), after, { pids: [100], floor: '400' }).sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd('', ['101 100 501', '77 100 300', ''].join('\r\n'), { pids: [100], floor: '400' }), [101]);
+  assert.deepEqual(stillListed(['101 100 501', '77 100 300', ''].join('\r\n'), ['101 100 501', '77 100 300', ''].join('\r\n'), { pids: [100], floor: '400' }), [101]);
 });
 
 test('R-64: of the earlier list the guard kills below a root only what was made after the process above it, never the children of an older process that held the root\'s id', () => {
   const before = ['100 1 500', '101 100 501', '102 101 502', '400 100 300', '401 400 310', '103 101 499', ''].join('\r\n');
-  assert.deepEqual(stillListed(before, before, [100]).sort((a, b) => a - b), [100, 101, 102]);
-  assert.deepEqual(toEnd(before, before, [100]).sort((a, b) => a - b), [100, 101, 102]);
+  assert.deepEqual(stillListed(before, before, { pids: [100] }).sort((a, b) => a - b), [100, 101, 102]);
+  assert.deepEqual(toEnd(before, before, { pids: [100] }).sort((a, b) => a - b), [100, 101, 102]);
 });
 
 test('test 1047: below a root whose start the tool gave, the guard ends nothing made before that start, and a process an earlier list shows with the root\'s id made before it is an earlier holder of that id', () => {
   const since = new Map([[100, '480']]);
-  assert.deepEqual(toEnd('', ['50 1 400', '70 100 460', '101 100 501', ''].join('\r\n'), [100], '400', since), [101]);
+  assert.deepEqual(toEnd('', ['50 1 400', '70 100 460', '101 100 501', ''].join('\r\n'), { pids: [100], floor: '400', since }), [101]);
   const holder = ['100 1 300', '70 100 350', ''].join('\r\n');
   const after = ['70 100 350', '101 100 501', ''].join('\r\n');
-  assert.deepEqual(toEnd(holder, after, [100], '400', since), [101]);
-  assert.deepEqual(stillListed(holder, holder, [100], '400', since), []);
+  assert.deepEqual(toEnd(holder, after, { pids: [100], floor: '400', since }), [101]);
+  assert.deepEqual(stillListed(holder, holder, { pids: [100], floor: '400', since }), []);
   const own = ['100 1 500', '101 100 501', ''].join('\r\n');
-  assert.deepEqual(toEnd(own, own, [100], '400', since).sort((a, b) => a - b), [100, 101]);
+  assert.deepEqual(toEnd(own, own, { pids: [100], floor: '400', since }).sort((a, b) => a - b), [100, 101]);
   assert.equal(ticksAt(0), '621355968000000000');
   // new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks in .NET.
   assert.equal(ticksAt(Date.UTC(2000, 0, 1)), '630822816000000000');
@@ -182,9 +183,9 @@ test('test 1121: below a root the list made after the end no longer shows, the g
   const before = ['100 1 500', '101 100 501', ''].join('\r\n');
   const free = ['101 100 501', '102 101 650', '300 100 620', ''].join('\r\n');
   const taken = ['101 100 501', '102 101 650', '300 100 620', '100 9 700', ''].join('\r\n');
-  assert.deepEqual(toEnd(before, free, [100], '400', new Map(), '600').sort((a, b) => a - b), [101, 102]);
-  assert.deepEqual(toEnd(before, taken, [100], '400', new Map(), '600').sort((a, b) => a - b), [101, 102]);
-  assert.deepEqual(toEnd('', taken, [100], '400', new Map([[100, '480']]), '600').sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd(before, free, { pids: [100], floor: '400', since: new Map(), gone: '600' }).sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd(before, taken, { pids: [100], floor: '400', since: new Map(), gone: '600' }).sort((a, b) => a - b), [101, 102]);
+  assert.deepEqual(toEnd('', taken, { pids: [100], floor: '400', since: new Map([[100, '480']]), gone: '600' }).sort((a, b) => a - b), [101, 102]);
   const running = ['100 1 500', '101 100 501', '300 100 620', ''].join('\r\n');
-  assert.deepEqual(toEnd(before, running, [100], '400', new Map(), '600').sort((a, b) => a - b), [100, 101, 300]);
+  assert.deepEqual(toEnd(before, running, { pids: [100], floor: '400', since: new Map(), gone: '600' }).sort((a, b) => a - b), [100, 101, 300]);
 });

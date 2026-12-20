@@ -5,10 +5,9 @@ import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { tools } from '../../dist/thread.js';
 
 type Job = Parameters<typeof callAll>[1];
-type Asked = Parameters<typeof preflightOf>[0];
 
 const call = (asks: Job['asks'], provider: Job['provider'], writer: Job['writer'], options: Job['options']) => callAll(tools, { asks, provider, writer, options });
-const preflight = (provider: Asked['provider'], config: Asked['config'], cap: number, count: number, again: string) => preflightOf({ provider, config, cap, count, again });
+const preflight = preflightOf;
 
 const PASS = '{"verdict":"pass","findings":[]}';
 const FAIL = '{"verdict":"fail","findings":[{"line":1,"message":"m"}]}';
@@ -39,17 +38,17 @@ function provider(answers: (prompt: string, n: number) => Answer | Promise<Answe
 test('reviewer-slice §8: the checks before the first call', () => {
   const ready = { keys: [], ready: () => null, fix: () => 'set X', ask: async () => ({ answer: '' }) };
   const config = { ...DEFAULT_CONFIG, provider: 'openai-compatible' as const };
-  assert.deepEqual(preflight(ready, config, 3, 3, 'lawcheck check --review'), []);
-  assert.deepEqual(preflight(null, DEFAULT_CONFIG, 1, 2, 'lawcheck check --review').map((e) => e.code), ['reviewer-not-configured', 'too-many-reviews']);
+  assert.deepEqual(preflight({ provider: ready, config, cap: 3, count: 3, again: 'lawcheck check --review' }), []);
+  assert.deepEqual(preflight({ provider: null, config: DEFAULT_CONFIG, cap: 1, count: 2, again: 'lawcheck check --review' }).map((e) => e.code), ['reviewer-not-configured', 'too-many-reviews']);
   const notReady = { keys: [], ready: () => 'no address', fix: () => 'set LAWCHECK_REVIEWER_ENDPOINT', ask: async () => ({ answer: '' }) };
-  const errors = preflight(notReady, config, 5, 1, 'lawcheck check --review --base main');
+  const errors = preflight({ provider: notReady, config, cap: 5, count: 1, again: 'lawcheck check --review --base main' });
   assert.deepEqual(errors.map((e) => [e.code, e.file, e.line]), [['reviewer-unreachable', null, null]]);
   assert.equal(errors[0]!.message, 'openai-compatible cannot be called: no address');
   assert.equal(errors[0]!.next, 'set LAWCHECK_REVIEWER_ENDPOINT, then run lawcheck check --review --base main');
-  const many = preflight(ready, config, 2, 3, 'x')[0]!;
+  const many = preflight({ provider: ready, config, cap: 2, count: 3, again: 'x' })[0]!;
   assert.match(many.message, /\b3\b.*\b2\b/);
   assert.match(many.next!, /the user's decision/);
-  assert.equal(preflight(null, DEFAULT_CONFIG, 9, 1, 'lawcheck check --review --base main')[0]!.next, 'ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run lawcheck check --review --base main');
+  assert.equal(preflight({ provider: null, config: DEFAULT_CONFIG, cap: 9, count: 1, again: 'lawcheck check --review --base main' })[0]!.next, 'ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run lawcheck check --review --base main');
 });
 
 test('reviewer-slice §4: waived lines drop findings; a whole-file finding stays', () => {

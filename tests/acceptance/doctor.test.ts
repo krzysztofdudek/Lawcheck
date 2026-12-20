@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { withFake, openai } from './fake-reviewer.ts';
+import { withFake, openai, type Fake } from './fake-reviewer.ts';
 import { writeFakeClaude } from './fake-reviewer.ts';
 import { append, git, inTemp, lawcheck, lawcheckAt, newRepository, pathWith, PRICING, read, withCopy, withR, withSample, withU, write } from './helpers.ts';
 import { example } from '../harness/examples.ts';
@@ -148,6 +148,29 @@ test('test 135: doctor without a law, and outside git', async () => {
   });
 });
 
+async function reviewerCalled(r: string, fake: Fake, env: NodeJS.ProcessEnv): Promise<void> {
+  fake.respond = () => openai('{"verdict": "pass", "findings": []}');
+  const called = await doctor(r, ['--base', 'main', '--reviewer'], env);
+  assert.equal(line(called.stdout, 'reviewer'), 'ok  reviewer  1 reviewer rule; openai-compatible answered a test call');
+  assert.equal(called.code, 0);
+  assert.equal(fake.requests.length, 1);
+  assert.equal(fake.requests[0]!.json.messages[0].content, 'Answer with this JSON object and nothing else: {"verdict": "pass", "findings": []}');
+  fake.respond = () => ({ status: 500, body: '{}' });
+  const failed = await doctor(r, ['--base', 'main', '--reviewer'], env);
+  assert.match(line(failed.stdout, 'reviewer'), /^fail {2}reviewer {2}.*500/);
+  assert.equal(failed.code, 2);
+  assert.equal(fake.requests.length, 2);
+  fake.respond = () => openai('fine');
+  const fine = await doctor(r, ['--base', 'main', '--reviewer'], env);
+  assert.match(line(fine.stdout, 'reviewer'), /^fail {2}reviewer {2}.*answered with no verdict: fine$/);
+  assert.equal(fine.code, 2);
+  const verdict = '{"verdict": "fail", "findings": [{"line": null, "message": "m"}]}';
+  fake.respond = () => openai(verdict);
+  const failing = await doctor(r, ['--base', 'main', '--reviewer'], env);
+  assert.equal(line(failing.stdout, 'reviewer'), `fail  reviewer  1 reviewer rule; openai-compatible answered fail to a test call that asks for pass: ${verdict}`);
+  assert.equal(failing.code, 2);
+}
+
 test('test 136: the reviewer check', async () => {
   await withFake(async (fake) => {
     const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
@@ -161,26 +184,7 @@ test('test 136: the reviewer check', async () => {
       assert.equal(line(set.stdout, 'reviewer'), 'ok  reviewer  1 reviewer rule; openai-compatible can be called (lawcheck doctor --reviewer makes one call)');
       assert.equal(set.code, 0);
       assert.equal(fake.requests.length, 0);
-      fake.respond = () => openai('{"verdict": "pass", "findings": []}');
-      const called = await doctor(r, ['--base', 'main', '--reviewer'], env);
-      assert.equal(line(called.stdout, 'reviewer'), 'ok  reviewer  1 reviewer rule; openai-compatible answered a test call');
-      assert.equal(called.code, 0);
-      assert.equal(fake.requests.length, 1);
-      assert.equal(fake.requests[0]!.json.messages[0].content, 'Answer with this JSON object and nothing else: {"verdict": "pass", "findings": []}');
-      fake.respond = () => ({ status: 500, body: '{}' });
-      const failed = await doctor(r, ['--base', 'main', '--reviewer'], env);
-      assert.match(line(failed.stdout, 'reviewer'), /^fail {2}reviewer {2}.*500/);
-      assert.equal(failed.code, 2);
-      assert.equal(fake.requests.length, 2);
-      fake.respond = () => openai('fine');
-      const fine = await doctor(r, ['--base', 'main', '--reviewer'], env);
-      assert.match(line(fine.stdout, 'reviewer'), /^fail {2}reviewer {2}.*answered with no verdict: fine$/);
-      assert.equal(fine.code, 2);
-      const verdict = '{"verdict": "fail", "findings": [{"line": null, "message": "m"}]}';
-      fake.respond = () => openai(verdict);
-      const failing = await doctor(r, ['--base', 'main', '--reviewer'], env);
-      assert.equal(line(failing.stdout, 'reviewer'), `fail  reviewer  1 reviewer rule; openai-compatible answered fail to a test call that asks for pass: ${verdict}`);
-      assert.equal(failing.code, 2);
+      await reviewerCalled(r, fake, env);
     });
     await withR(
       async (r) => {

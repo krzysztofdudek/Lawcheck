@@ -45,7 +45,7 @@ export function commands(block: string): string[][] {
   return lines.map((line) => words(line.slice(2)));
 }
 
-export async function walk(page: Page, repo: string, heading: string, code: number, env: NodeJS.ProcessEnv = {}, block = 1): Promise<void> {
+export async function walk(page: Page, repo: string, heading: string, { code, env = {}, block = 1 }: { code: number; env?: NodeJS.ProcessEnv; block?: number }): Promise<void> {
   const [argv, ...rest] = commands(page.text(`block ${block} under "${heading}"`));
   assert.equal(rest.length, 0, `${heading}: one command`);
   assert.equal(argv![0], 'lawcheck', heading);
@@ -79,20 +79,20 @@ export async function scenario(page: Page): Promise<void> {
         assert.equal(doctor.stdout.trimEnd().split('\n').at(-1), page.text('block 2 under "4. Check that the reviewer answers"'), 'the last line of doctor');
         assert.equal(chats(), 1, 'doctor --reviewer sends one request');
 
-        await walk(page, repo, '5. See what the change needs', 1, env);
-        await walk(page, repo, '6. See the cost of a try', 0, env);
+        await walk(page, repo, '5. See what the change needs', { code: 1, env });
+        await walk(page, repo, '6. See the cost of a try', { code: 0, env });
         assert.equal(chats(), 1, 'a plain check and a dry run call nobody');
-        await walk(page, repo, '7. Try the rule on the file', 1, env);
-        await walk(page, repo, '8. Ask the same question twice', 1, env);
+        await walk(page, repo, '7. Try the rule on the file', { code: 1, env });
+        await walk(page, repo, '8. Ask the same question twice', { code: 1, env });
         assert.equal(git(repo, 'status', '--short', '--untracked-files=all', '.lawcheck/verdicts', '.lawcheck/.local'), '', 'try records nothing');
 
         write(repo, 'src/core/refund.ts', page.text('block 1 under "9. Fix the file"') + '\n');
-        await walk(page, repo, '10. Review the change', 0, env);
+        await walk(page, repo, '10. Review the change', { code: 0, env });
         const asked = chats();
 
         gitCommands(repo, page.text('block 1 under "11. Commit the verdicts"'));
         assert.equal(git(repo, 'status', '--short'), '', 'the commit holds every file of the change');
-        await walk(page, repo, '12. Check as CI does', 0, {});
+        await walk(page, repo, '12. Check as CI does', { code: 0 });
         assert.equal(chats(), asked, 'the plain check calls no model');
       });
     },

@@ -299,8 +299,10 @@ test('test 772: a rule that binds, listens or connects through the class of a ra
   }
 });
 
+type Listed = { closed: string[]; open: string[]; every?: 'function' };
+
 // What src/runner/network.ts closes on Node 24, whose permission model has no permission for the network, and what it leaves open because the route to the network runs through a function it closes. A module of Node 24 that gains an export fails test 1002 until someone decides which list it belongs to; a closed export must come out of the runner as the refusal. From Node 25 the permission model refuses the network itself, so an export a later major adds opens nothing, and the newest Node that CI runs already has exports these lists leave out.
-const NETWORK_MODULES: Record<string, { closed: string[]; open: string[]; every?: 'function' }> = {
+const NETWORK_MODULES: Record<string, Listed> = {
   'node:net': {
     closed: ['BoundSocket', '_TransferredBoundSocket', '_createServerHandle', 'connect', 'createConnection'],
     open: ['BlockList', 'Server', 'Socket', 'SocketAddress', 'Stream', '_normalizeArgs', 'createServer', 'getDefaultAutoSelectFamily', 'getDefaultAutoSelectFamilyAttemptTimeout', 'isIP', 'isIPv4', 'isIPv6', 'setDefaultAutoSelectFamily', 'setDefaultAutoSelectFamilyAttemptTimeout'],
@@ -322,6 +324,13 @@ const NETWORK_MODULES: Record<string, { closed: string[]; open: string[]; every?
     open: ['CLIENT_RENEG_LIMIT', 'CLIENT_RENEG_WINDOW', 'DEFAULT_CIPHERS', 'DEFAULT_ECDH_CURVE', 'DEFAULT_MAX_VERSION', 'DEFAULT_MIN_VERSION', 'SecureContext', 'Server', 'TLSSocket', 'checkServerIdentity', 'connect', 'convertALPNProtocols', 'createSecureContext', 'createServer', 'getCACertificates', 'getCertificateCompressionAlgorithms', 'getCiphers', 'rootCertificates', 'setDefaultCACertificates'],
   },
 };
+
+function moduleProblem(where: string, name: string, state: string, listed: Listed): string | null {
+  if (listed.every === 'function') return state === 'function' ? `${where} is a function that the runner leaves open` : null;
+  if (listed.closed.includes(name)) return state !== 'closed' ? `${where} is listed as closed and the runner leaves it ${state}` : null;
+  if (listed.open.includes(name) || !process.versions.node.startsWith('24.')) return null;
+  return `${where} is new in Node ${process.versions.node}: close it in closeNetwork of src/runner/network.ts and list it as closed, or list it as open once its route to the network is a closed function`;
+}
 
 test('test 1002: every export of the modules of Node that reach the network is either closed by the runner or listed as one whose route to the network runs through a closed function, so a new export of a Node minor fails here', async () => {
   const states = `export function check() {
@@ -346,13 +355,8 @@ test('test 1002: every export of the modules of Node that reach the network is e
     const problems: string[] = [];
     for (const [id, listed] of Object.entries(NETWORK_MODULES)) {
       for (const [name, state] of seen.get(id)!) {
-        if (listed.every === 'function') {
-          if (state === 'function') problems.push(`${id}.${name} is a function that the runner leaves open`);
-        } else if (listed.closed.includes(name)) {
-          if (state !== 'closed') problems.push(`${id}.${name} is listed as closed and the runner leaves it ${state}`);
-        } else if (!listed.open.includes(name) && process.versions.node.startsWith('24.')) {
-          problems.push(`${id}.${name} is new in Node ${process.versions.node}: close it in closeNetwork of src/runner/network.ts and list it as closed, or list it as open once its route to the network is a closed function`);
-        }
+        const problem = moduleProblem(`${id}.${name}`, name, state, listed);
+        if (problem) problems.push(problem);
       }
     }
     assert.deepEqual(problems, []);

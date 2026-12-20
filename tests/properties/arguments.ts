@@ -63,87 +63,87 @@ export function hookInputs(s: string): { arbitrary: fc.Arbitrary<[string, string
   return { arbitrary, claim };
 }
 
+async function anyArguments(speed: Speed) {
+  const dir = temp();
+  try {
+    const s = makeSample(dir.dir);
+    write(s, D_PATH, D);
+    const before = state(s);
+    await tool(
+      speed,
+      argv,
+      { classes: { 'a value of a flag': (a) => a.some((t, i) => i > 0 && VALUES.includes(t)), junk: (a) => a.some((t) => !WORDS.includes(t) && !FLAGS.includes(t) && !VALUES.includes(t)), '--json': (a) => a.includes('--json'), 'explain with --tree': (a) => a[0] === 'explain' && a.includes('--tree'), 'check with --strict': (a) => a[0] === 'check' && a.includes('--strict') }, least: { 'explain with --tree': 0.02, 'check with --strict': 0.02 }, examples: [['explain', '--tree', '--type', 'library'], ['explain', '--tree', 'src/core/price.ts', '--rule', 'no-console'], ['check', '--strict', 'src'], ['check', '--strict', '--json']] },
+      async (a) => {
+        const run = await lawcheck(s, a);
+        assert.ok(run.code === 0 || run.code === 1 || run.code === 2, `${JSON.stringify(a)}: ${run.code}`);
+        assert.notEqual(run.stdout, '', JSON.stringify(a));
+        assert.doesNotMatch(run.stdout, /error\[internal\]|"code": "internal"/, `${JSON.stringify(a)}: ${run.stdout}`);
+        assert.equal(run.stderr, '', `${JSON.stringify(a)}: ${run.stderr}`);
+        if (a.includes('--json') && run.code === 2 && !a.includes('--help') && !a.includes('-h') && a[0] !== 'doctor') {
+          const document = JSON.parse(run.stdout);
+          assert.equal(document.schema, 'lawcheck-error/1', JSON.stringify(a));
+        }
+        assert.equal(state(s), before, `${JSON.stringify(a)} changed git`);
+      },
+    );
+  } finally {
+    dir.remove();
+  }
+}
+
+async function anyHookInput(speed: Speed) {
+  const dir = temp();
+  try {
+    const s = makeSample(dir.dir);
+    write(s, D_PATH, D);
+    const bin = join(dir.dir, 'bin');
+    mkdirSync(bin);
+    const shim = join(bin, 'lawcheck');
+    fakeWrites(dir.dir, ['data/', 'lawcheck.log']);
+    writeFileSync(shim, [`#!${process.execPath}`, "import { appendFileSync } from 'node:fs';", "import { spawnSync } from 'node:child_process';", ...installedLawcheck(join(dir.dir, 'lawcheck.log')), ''].join('\n'));
+    chmodSync(shim, 0o755);
+    if (process.platform === 'win32') writeFileSync(`${shim}.cmd`, `@"${process.execPath}" "${shim}" %*\r\n`);
+    const git = dirname(execFileSync(process.platform === 'win32' ? 'where.exe' : 'sh', process.platform === 'win32' ? ['git'] : ['-c', 'command -v git'], { encoding: 'utf8' }).split(/\r?\n/)[0]!.trim());
+    const env: NodeJS.ProcessEnv = { PATH: [bin, git, dirname(process.execPath)].join(delimiter), CLAUDE_PLUGIN_ROOT: join(ROOT, 'plugin'), CLAUDE_PLUGIN_DATA: join(dir.dir, 'data'), ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec } : {}) };
+    const { arbitrary, claim } = hookInputs(s);
+    await tool(
+      speed,
+      arbitrary,
+      claim,
+      async ([event, i, config, host]) => {
+        write(s, '.lawcheck/config.yaml', config);
+        const run = await runHook(event, i, env, host);
+        if (config.startsWith('\ufeff')) {
+          const start = JSON.stringify({ session_id: 's1', cwd: s, hook_event_name: 'SessionStart', source: 'startup' });
+          const marked = await runHook('session-start', start, env);
+          write(s, '.lawcheck/config.yaml', config.slice(1));
+          const plain = await runHook('session-start', start, env);
+          assert.deepEqual([marked.code, marked.stdout], [plain.code, plain.stdout], 'S6-8: a byte-order mark changes what the hook reads');
+          write(s, '.lawcheck/config.yaml', config);
+        }
+        assert.doesNotMatch(run.stderr, /\n\s+at /, `a stack trace: ${run.stderr}`);
+        if (run.code === 1) {
+          assert.match(run.stderr, /^Lawcheck plugin: [^\n]+\n$/, run.stderr);
+          assert.ok(!jsonObject(i), `a JSON object is input the hook takes, so it exits 0: ${run.stderr}`);
+          assert.equal(run.stdout, '');
+          return;
+        }
+        assert.equal(run.code, 0, `${event} ${i.slice(0, 200)}: ${run.stderr}`);
+        assert.equal(run.stderr, '');
+        if (run.stdout === '') return;
+        const document = JSON.parse(run.stdout);
+        assert.ok(typeof document.systemMessage === 'string' || typeof document.hookSpecificOutput?.additionalContext === 'string' || (host !== undefined && document.decision === 'block' && typeof document.reason === 'string') || (host === 'copilot' && typeof document.additionalContext === 'string'), run.stdout);
+      },
+    );
+  } finally {
+    dir.remove();
+  }
+}
+
 // Each property by its name, for tests/properties/arguments.test.ts and arguments.nightly.test.ts to register with its name written out.
 export function argumentsProperties(speed: Speed): Record<string, () => unknown> {
-  const out: Record<string, () => unknown> = {};
-  const test = (name: string, body: () => unknown) => {
-    out[name] = body;
+  return {
+    'I-args-1: tokens of the tool and junk give usage or a run, never internal, and change nothing in git': () => anyArguments(speed),
+    'I-hook-1: S6-6, S6-8, any input to a hook gives exit 0 with nothing or one hook document, or the defined notice, never a stack trace': () => anyHookInput(speed),
   };
-  test('I-args-1: tokens of the tool and junk give usage or a run, never internal, and change nothing in git', async () => {
-    const dir = temp();
-    try {
-      const s = makeSample(dir.dir);
-      write(s, D_PATH, D);
-      const before = state(s);
-      await tool(
-        speed,
-        argv,
-        { classes: { 'a value of a flag': (a) => a.some((t, i) => i > 0 && VALUES.includes(t)), junk: (a) => a.some((t) => !WORDS.includes(t) && !FLAGS.includes(t) && !VALUES.includes(t)), '--json': (a) => a.includes('--json'), 'explain with --tree': (a) => a[0] === 'explain' && a.includes('--tree'), 'check with --strict': (a) => a[0] === 'check' && a.includes('--strict') }, least: { 'explain with --tree': 0.02, 'check with --strict': 0.02 }, examples: [['explain', '--tree', '--type', 'library'], ['explain', '--tree', 'src/core/price.ts', '--rule', 'no-console'], ['check', '--strict', 'src'], ['check', '--strict', '--json']] },
-        async (a) => {
-          const run = await lawcheck(s, a);
-          assert.ok(run.code === 0 || run.code === 1 || run.code === 2, `${JSON.stringify(a)}: ${run.code}`);
-          assert.notEqual(run.stdout, '', JSON.stringify(a));
-          assert.doesNotMatch(run.stdout, /error\[internal\]|"code": "internal"/, `${JSON.stringify(a)}: ${run.stdout}`);
-          assert.equal(run.stderr, '', `${JSON.stringify(a)}: ${run.stderr}`);
-          if (a.includes('--json') && run.code === 2 && !a.includes('--help') && !a.includes('-h') && a[0] !== 'doctor') {
-            const document = JSON.parse(run.stdout);
-            assert.equal(document.schema, 'lawcheck-error/1', JSON.stringify(a));
-          }
-          assert.equal(state(s), before, `${JSON.stringify(a)} changed git`);
-        },
-      );
-    } finally {
-      dir.remove();
-    }
-  });
-
-  test('I-hook-1: S6-6, S6-8, any input to a hook gives exit 0 with nothing or one hook document, or the defined notice, never a stack trace', async () => {
-    const dir = temp();
-    try {
-      const s = makeSample(dir.dir);
-      write(s, D_PATH, D);
-      const bin = join(dir.dir, 'bin');
-      mkdirSync(bin);
-      const shim = join(bin, 'lawcheck');
-      fakeWrites(dir.dir, ['data/', 'lawcheck.log']);
-      writeFileSync(shim, [`#!${process.execPath}`, "import { appendFileSync } from 'node:fs';", "import { spawnSync } from 'node:child_process';", ...installedLawcheck(join(dir.dir, 'lawcheck.log')), ''].join('\n'));
-      chmodSync(shim, 0o755);
-      if (process.platform === 'win32') writeFileSync(`${shim}.cmd`, `@"${process.execPath}" "${shim}" %*\r\n`);
-      const git = dirname(execFileSync(process.platform === 'win32' ? 'where.exe' : 'sh', process.platform === 'win32' ? ['git'] : ['-c', 'command -v git'], { encoding: 'utf8' }).split(/\r?\n/)[0]!.trim());
-      const env: NodeJS.ProcessEnv = { PATH: [bin, git, dirname(process.execPath)].join(delimiter), CLAUDE_PLUGIN_ROOT: join(ROOT, 'plugin'), CLAUDE_PLUGIN_DATA: join(dir.dir, 'data'), ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec } : {}) };
-      const { arbitrary, claim } = hookInputs(s);
-      await tool(
-        speed,
-        arbitrary,
-        claim,
-        async ([event, i, config, host]) => {
-          write(s, '.lawcheck/config.yaml', config);
-          const run = await runHook(event, i, env, host);
-          if (config.startsWith('\ufeff')) {
-            const start = JSON.stringify({ session_id: 's1', cwd: s, hook_event_name: 'SessionStart', source: 'startup' });
-            const marked = await runHook('session-start', start, env);
-            write(s, '.lawcheck/config.yaml', config.slice(1));
-            const plain = await runHook('session-start', start, env);
-            assert.deepEqual([marked.code, marked.stdout], [plain.code, plain.stdout], 'S6-8: a byte-order mark changes what the hook reads');
-            write(s, '.lawcheck/config.yaml', config);
-          }
-          assert.doesNotMatch(run.stderr, /\n\s+at /, `a stack trace: ${run.stderr}`);
-          if (run.code === 1) {
-            assert.match(run.stderr, /^Lawcheck plugin: [^\n]+\n$/, run.stderr);
-            assert.ok(!jsonObject(i), `a JSON object is input the hook takes, so it exits 0: ${run.stderr}`);
-            assert.equal(run.stdout, '');
-            return;
-          }
-          assert.equal(run.code, 0, `${event} ${i.slice(0, 200)}: ${run.stderr}`);
-          assert.equal(run.stderr, '');
-          if (run.stdout === '') return;
-          const document = JSON.parse(run.stdout);
-          assert.ok(typeof document.systemMessage === 'string' || typeof document.hookSpecificOutput?.additionalContext === 'string' || (host !== undefined && document.decision === 'block' && typeof document.reason === 'string') || (host === 'copilot' && typeof document.additionalContext === 'string'), run.stdout);
-        },
-      );
-    } finally {
-      dir.remove();
-    }
-  });
-  return out;
 }
