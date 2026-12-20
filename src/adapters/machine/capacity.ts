@@ -32,7 +32,6 @@ export function memoryTotal(machine: number = totalmem(), limit: number = proces
   return limit > 0 && limit < machine ? limit : machine;
 }
 
-// A run in a small container so starts few runners, no parsing threads and keeps few trees, instead of filling its memory and giving them back.
 export function spare(available: number | null = availableToSize()): number {
   return available === null ? Infinity : Math.max(0, available - 2 * MEMORY_RESERVE_BYTES);
 }
