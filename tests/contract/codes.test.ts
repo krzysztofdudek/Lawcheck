@@ -37,7 +37,7 @@ import {
 import { MiB, sparse, textHead } from '../limits/support.ts';
 import { CODES, entryOf, WHY } from '../../dist/core/report/codes.js';
 import type { Code } from '../../dist/core/report/codes.js';
-import { main } from '../../dist/cli.js';
+import { main } from '../../dist/main.js';
 import { codesPage, exampleOf, partsProblems, shownRun } from './codes-page.ts';
 
 

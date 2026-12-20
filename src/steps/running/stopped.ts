@@ -16,9 +16,8 @@ function errorOf(error: unknown): ErrorItem | null {
     return { code: 'file-unreadable', file: VERDICTS, line: null, message: `the file cannot be read (${error.cause})`, ...next };
   }
   if (error instanceof NoGit) return { code: 'no-git', file: null, line: null, message: error.message };
-  if (!(error instanceof GitFailed)) return null;
   const damaged = damagedRepository(error);
-  if (damaged === null) throw new Internal(error.message);
+  if (damaged === null && error instanceof GitFailed) throw new Internal(error.message);
   return damaged;
 }
 

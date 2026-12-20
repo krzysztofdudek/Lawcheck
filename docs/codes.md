@@ -491,7 +491,7 @@ lawcheck: ERROR  1 error
 .lawcheck  error[file-unwritable]  it is a file, so the folder .lawcheck cannot be made
   why:  what Lawcheck cannot write is lost, so the run cannot say it is done
 
-next: move .lawcheck out of the way, then run lawcheck init again
+next: ask the user to move .lawcheck out of the way and to run lawcheck init again
 ```
 
 ## type-overlap

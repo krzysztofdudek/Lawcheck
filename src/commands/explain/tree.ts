@@ -1,0 +1,27 @@
+import { usage } from '../../core/report/errors.js';
+import { decode, isBinary } from '../../core/text/lines.js';
+import type { TreeOfFile } from '../../output/explain-tree.js';
+import { isBehindLink, kindOfNamed, namedPath } from '../../steps/opening/named-path.js';
+import { openRoot } from '../../steps/opening/open-law.js';
+import { bytesOf, workFiles } from '../../steps/opening/work-files.js';
+import type { CommandContext } from '../../steps/running/command.js';
+import { treeOfFile } from '../../steps/running/tree.js';
+
+function requirePlainFile(root: string, path: string, word: string): void {
+  const kind = kindOfNamed(root, path, word);
+  if (kind === null) throw usage(`the file '${word}' does not exist, so it has no tree`);
+  if (kind === 'folder') throw usage(`explain --tree takes a file, and '${word}' is a folder`);
+  if (kind === 'link' || isBehindLink(root, path)) throw usage(`'${word}' is a symbolic link, and a rule never judges one, so it has no tree`);
+  if (kind === 'other') throw usage(`'${word}' is no regular file, and a rule never judges one, so it has no tree`);
+}
+
+export async function treeAnswer({ cwd, tools }: CommandContext, word: string): Promise<TreeOfFile> {
+  const root = openRoot(tools, cwd);
+  const { listed, files, read } = workFiles(tools.git, root);
+  const path = namedPath({ root, cwd, listed, word });
+  requirePlainFile(root, path, word);
+  const bytes = bytesOf(read, path);
+  if (isBinary(bytes)) throw usage(`'${word}' is binary, and a rule never judges a binary file, so it has no tree`);
+  const text = decode(bytes);
+  return { path, text, ...(await treeOfFile(tools.record, { root, files, read }, { path, text })) };
+}

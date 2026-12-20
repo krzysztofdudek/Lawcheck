@@ -35,6 +35,11 @@ export function isListedFile({ root, cwd, files }: Typed, word: string): boolean
   }
 }
 
+export function isNamedFolder({ root, cwd, files }: Typed, word: string): boolean {
+  const path = fromCwd(root, cwd, word);
+  return !files.includes(path) && (path === '.' || isFolder(onDisk(root, path)));
+}
+
 export interface Choice extends Typed {
   binary: (path: string) => boolean;
   lenient?: boolean;

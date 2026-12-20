@@ -10,7 +10,7 @@ import type { Kinds } from '../../core/law/rule-files.js';
 import { typeFiles } from '../../core/law/typing.js';
 import type { Read, TypedFile } from '../../core/law/typing.js';
 import { Stop, readError } from '../../core/report/errors.js';
-import { WRITTEN } from '../../core/report/paths.js';
+import { LAW, WRITTEN } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { onDisk } from '../../core/text/names.js';
 
@@ -40,6 +40,11 @@ export function loadRuleFiles(git: Git, root: string, law: Law, withContext = tr
   if (loaded.kinds.errors.length > 0) throw new Stop(loaded.kinds.errors);
   if (withContext && loaded.kinds.unreadable.length > 0) throw new Stop(loaded.kinds.unreadable);
   return loaded;
+}
+
+// git lists nothing beyond a symbolic link, so a .lawcheck that is one says nothing of what git ignores.
+export function isLawIgnored(root: string, files: string[]): boolean {
+  return !files.includes(LAW) && !isLink(root, '.lawcheck');
 }
 
 export interface ToType {

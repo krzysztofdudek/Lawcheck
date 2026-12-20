@@ -13,6 +13,8 @@ import type { ReviewRun } from './review-state.js';
 import type { RunningTools } from './running-tools.js';
 import { guardRunner } from './script-guard.js';
 
+export type { Passes };
+
 export async function verdictRoom(tools: RunningTools, reviews: ReviewRun, run: CompanionRun, typed: TypedFile[]): Promise<string> {
   const { root, law, reviewers } = reviews;
   const paired = pairedWith(reviewers, typed);
@@ -32,9 +34,13 @@ export async function verdictRoom(tools: RunningTools, reviews: ReviewRun, run: 
   return `${held}, and a review of every file of this law would take ${plural(needed.size, 'reviewer call')}`;
 }
 
-export async function passesWith({ root, law }: ReviewRun, roomOf: () => Promise<string>): Promise<Passes> {
+export function recordedPasses({ root, law }: Pick<ReviewRun, 'root' | 'law'>): Passes {
+  return readPasses(root, law.signers);
+}
+
+export async function passesWith(reviews: ReviewRun, roomOf: () => Promise<string>): Promise<Passes> {
   try {
-    return readPasses(root, law.signers);
+    return recordedPasses(reviews);
   } catch (error) {
     if (!(error instanceof VerdictsUnreadable) || !error.cause.startsWith('it holds more')) throw error;
     const message = `the file cannot be read (${error.cause}); ${await roomOf()}`;

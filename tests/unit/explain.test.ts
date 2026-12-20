@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { walkPath } from '../../dist/core/law/typing.js';
-import { alternatives, names } from '../../dist/explain.js';
+import { alternatives, idList as names } from '../../dist/commands/explain/untyped.js';
 import { fileText as made } from '../../dist/output/explain-file.js';
 
 const fileText = (answer: Parameters<typeof made>[0]) => made(answer, (text) => text);

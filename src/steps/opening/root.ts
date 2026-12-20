@@ -1,8 +1,9 @@
 import { dirname, join, resolve } from 'node:path';
 import { mayBeThere, realPath } from '../../adapters/disk/places.js';
-import type { Git, GitFailed } from '../../adapters/git/git.js';
+import { GitFailed, NoGit } from '../../adapters/git/git.js';
+import type { Git } from '../../adapters/git/git.js';
 import { gitNext, lawLeftOut } from '../../adapters/git/next-steps.js';
-import { listedPaths, workTreeProblem } from '../../adapters/git/questions.js';
+import { listedPaths, showPrefix, workTreeProblem } from '../../adapters/git/questions.js';
 import { Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
@@ -18,6 +19,10 @@ export function findRoot(cwd: string): string | null {
     if (parent === dir) return null;
     dir = parent;
   }
+}
+
+export function realFolder(cwd: string): string {
+  return realPath(resolve(cwd));
 }
 
 export function lawsBelow(git: Git, cwd: string): string[] {
@@ -64,9 +69,24 @@ export function noGit(dir: string, problem: string): ErrorItem {
   return { code: 'no-git', file: null, line: null, message: problem, ...(fix === undefined ? {} : fix) };
 }
 
+export function workTreeFault(git: Git, dir: string): ErrorItem | null {
+  let problem: string | null;
+  try {
+    problem = workTreeProblem(git, dir);
+  } catch (error) {
+    if (!(error instanceof NoGit)) throw error;
+    problem = error.message;
+  }
+  return problem === null ? null : noGit(dir, problem);
+}
+
+export function belowTop(git: Git, dir: string): string {
+  return showPrefix(git, dir);
+}
+
 // git's own exit for a repository it cannot read, as with a corrupt index; any other exit of git is a call Lawcheck got wrong.
-export function damagedRepository(error: GitFailed): ErrorItem | null {
-  if (error.status !== GIT_FATAL) return null;
+export function damagedRepository(error: unknown): ErrorItem | null {
+  if (!(error instanceof GitFailed) || error.status !== GIT_FATAL) return null;
   const printed = error.printed === '' ? 'git ended with its fatal exit' : error.printed;
   const next = 'repair the repository, so that git status works here, then run lawcheck check';
   return { code: 'no-git', file: null, line: null, message: `git cannot read this repository: ${printed}`, next };

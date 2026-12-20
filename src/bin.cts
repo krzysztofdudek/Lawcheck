@@ -8,9 +8,10 @@ function refuse(): void {
   const message = "Node runs with --permission, set in NODE_OPTIONS, and under it Lawcheck cannot read its own files";
   const why = 'Lawcheck answers only where its rules and readers are known to run';
   const next = `start Lawcheck with NODE_OPTIONS free of --permission, then run lawcheck ${command === 'check' ? 'check' : `${command} again`}`;
-  const text = args.includes('--json')
-    ? JSON.stringify({ schema: 'lawcheck-error/1', errors: [{ code: 'unsupported-environment', file: null, line: null, message, why }], next: { command: null, text: next } }, null, 2) + '\n'
-    : [`lawcheck: ERROR  ${message}`, '', `error[unsupported-environment]  ${message}`, `  why:  ${why}`, '', `next: ${next}`, ''].join('\n');
+  const error = { code: 'unsupported-environment', file: null, line: null, message, why };
+  const document = { schema: 'lawcheck-error/1', errors: [error], next: { command: null, text: next } };
+  const lines = [`lawcheck: ERROR  ${message}`, '', `error[unsupported-environment]  ${message}`, `  why:  ${why}`, '', `next: ${next}`, ''];
+  const text = args.includes('--json') ? JSON.stringify(document, null, 2) + '\n' : lines.join('\n');
   process.stdout.write(text, () => process.exit(2));
 }
 

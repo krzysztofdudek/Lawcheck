@@ -1,0 +1,77 @@
+import { walk } from '../../core/law/law.js';
+import type { Law } from '../../core/law/law.js';
+import type { Kinds } from '../../core/law/rule-files.js';
+import { CONFIG, LAW } from '../../core/report/paths.js';
+import { runnerLine } from '../../core/settings/runners.js';
+import { plural } from '../../core/text/numbers.js';
+import { configErrors, configText, reviewerInForce } from '../../steps/opening/configured.js';
+import { belowPart, lawsBelow, notInitialized, WRITE_BY_HAND } from '../../steps/opening/root.js';
+import { isLawIgnored, ruleFileErrors, typingErrors } from '../../steps/opening/work-files.js';
+import { lawErrors } from '../../steps/opening/work-law.js';
+import { doctorStep, fail, failOf, note, ok, stepTo } from './rows.js';
+import type { Found, Inputs, Row } from './rows.js';
+
+function rowOfNoLaw({ cwd, tools: { git } }: Inputs): Row {
+  const left = notInitialized(git, cwd);
+  if (left.command !== undefined) return fail(left.message, doctorStep(left));
+  const none = 'no .lawcheck/law.yaml in this directory or any above it';
+  const below = lawsBelow(git, cwd);
+  if (below.length === 0) return fail(none, stepTo('lawcheck init  (only when the user wants a law here)'));
+  return fail(`${none}${belowPart(below)}`, stepTo(`cd ${below[0]}, where a law is, then run lawcheck doctor again`), [WRITE_BY_HAND]);
+}
+
+function summaryOf({ types, rules }: Law, { scripts, reviewers }: Kinds): string {
+  let count = 0;
+  walk(types, () => count++);
+  return `.lawcheck/law.yaml: ${plural(count, 'type')}, ${plural(rules.size, 'rule')} (${scripts.size} script, ${reviewers.size} reviewer)`;
+}
+
+export function lawRow(inputs: Inputs, found: Found): Row {
+  const { git, record, hide } = inputs.tools;
+  const { root } = found;
+  if (root === null) return rowOfNoLaw(inputs);
+  const read = lawErrors(record, root);
+  if ('errors' in read) return failOf(read.errors, hide);
+  const rules = ruleFileErrors(git, root, read.law);
+  found.files = rules.files;
+  found.read = rules.read;
+  if (rules.errors.length > 0) return failOf(rules.errors, hide);
+  found.law = read.law;
+  found.kinds = rules.kinds;
+  const summary = summaryOf(read.law, rules.kinds);
+  if (!isLawIgnored(root, rules.files)) return ok(summary);
+  const next = `remove the line that ignores ${LAW}, as \`git check-ignore -v ${LAW}\` shows, then run lawcheck doctor again`;
+  return note(`${summary}; git ignores it, so no other checkout has the law`, stepTo(next));
+}
+
+// The program each runner starts first; its install line is the one the runner table of docs/config.md gives.
+const RUNNER_PROGRAMS: Record<string, string> = { global: 'lawcheck', npx: 'npx', pnpm: 'pnpm', yarn: 'yarn', bun: 'bun' };
+
+export function configRow({ tools, programAt }: Inputs, found: Found): Row {
+  const root = found.root!;
+  const read = configErrors(tools, root);
+  if ('errors' in read) return failOf(read.errors, tools.hide);
+  found.config = read.config;
+  const overridden = Object.values(read.from).some((source) => source !== CONFIG);
+  const reviewer = reviewerInForce(read) ?? 'no reviewer set';
+  const text = configText(root);
+  if (text === null) return ok(`no .lawcheck/config.yaml; ${overridden ? reviewer : 'every setting has its default'}`);
+  const named = runnerLine(text)?.value ?? '';
+  const program = RUNNER_PROGRAMS[named];
+  const at = program === undefined ? null : programAt(program);
+  if (program !== undefined && at === null) {
+    const next = `install ${program}, or ask the user to set runner to the way this repository starts Lawcheck, then run lawcheck doctor again`;
+    return fail(`.lawcheck/config.yaml: runner ${named}, and ${program} is not on the PATH`, stepTo(next));
+  }
+  const runner = program === undefined ? '' : `; runner ${named}, ${program} at ${at}`;
+  // With a value from a variable or config.local.yaml, each value names its place, so the line does not open with the name of one file.
+  return ok(`${overridden ? '' : '.lawcheck/config.yaml: '}${reviewer}${runner}`);
+}
+
+export function typesRow({ tools: { record, hide } }: Inputs, found: Found): Row {
+  const { files } = found;
+  const { typed, errors } = typingErrors(record, { root: found.root!, law: found.law!, files, read: found.read! });
+  if (errors.length > 0) return failOf(errors, hide);
+  found.typed = typed;
+  return ok(`${typed.length} of ${plural(files.length, 'file')} ${typed.length === 1 ? 'has' : 'have'} a type`);
+}

@@ -17,6 +17,16 @@ export function packageDir(): string {
   return realpathSync(LOADED_FROM);
 }
 
+// The text of a file of docs/, or null when this installation lacks it.
+export function docText(file: string): string | null {
+  try {
+    return readFileSync(`${DOCS_DIR}${file}`, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return null;
+  }
+}
+
 export function version(): string {
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8')) as { version: string };
   return manifest.version;

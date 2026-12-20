@@ -1,4 +1,5 @@
 import { lstatSync, realpathSync, statSync } from 'node:fs';
+import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { onDisk } from '../../core/text/names.js';
 
@@ -43,6 +44,53 @@ export function isLink(root: string, path: string): boolean {
     return lstatSync(onDisk(root, path)).isSymbolicLink();
   } catch {
     return false;
+  }
+}
+
+export type Kind = 'file' | 'folder' | 'link' | 'other';
+
+function kindOfStats(stat: Stats): Kind {
+  if (stat.isSymbolicLink()) return 'link';
+  if (stat.isDirectory()) return 'folder';
+  return stat.isFile() ? 'file' : 'other';
+}
+
+export function kindAt(root: string, path: string): Kind | null {
+  try {
+    return kindOfStats(lstatSync(onDisk(root, path)));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
+    throw error;
+  }
+}
+
+export interface Standing {
+  link: boolean;
+  leadsTo: Kind | null;
+}
+
+export function standingAt(path: string): Standing | null {
+  let link: boolean;
+  try {
+    link = lstatSync(path).isSymbolicLink();
+  } catch {
+    return null;
+  }
+  try {
+    return { link, leadsTo: kindOfStats(statSync(path)) };
+  } catch {
+    return { link, leadsTo: null };
+  }
+}
+
+// Two names of one file have one identity, as on a file system that ignores case.
+export function identityOf(root: string, path: string): string | null {
+  try {
+    const { dev, ino } = lstatSync(onDisk(root, path), { bigint: true });
+    return `${dev}:${ino}`;
+  } catch {
+    return null;
   }
 }
 

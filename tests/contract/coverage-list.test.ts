@@ -100,7 +100,7 @@ test('test 1360: the coverage list, a run of a few tests reaches the lines they 
     const [guardLeft, guardCode] = counts('src/guard/guard.ts');
     assert.ok(guardCode! > 50 && guardLeft! < guardCode!, section('src/guard/guard.ts').slice(0, 300));
     assert.ok(!section('src/guard/guard.ts').includes('No process loaded this file.'));
-    assert.ok(section('src/explain.ts').includes('\nNo process loaded this file.\n'), section('src/explain.ts').slice(0, 300));
+    assert.ok(section('src/commands/explain/explain.ts').includes('\nNo process loaded this file.\n'), section('src/commands/explain/explain.ts').slice(0, 300));
     assert.ok(section('src/runner/runner.ts').includes('This file runs in the rule runner'), section('src/runner/runner.ts').slice(0, 300));
     assert.match(run.stdout, /^In \d+ of \d+ files, \d+ of \d+ lines of code ran in no process of `node tests\/run\.ts loop R-40 test 1093` \(\d+ processes wrote what they ran\)\./);
   } finally {

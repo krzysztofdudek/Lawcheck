@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { ARM_EVENTS, breachOf, checksIn, errorOf, isFixed, makeRepository, readTranscript, removeSessionState, ROOT, runsLawcheck, settleFolder } from '../agent/run.ts';
 import type { CheckRun, RunEntry } from '../agent/run.ts';
 import { startTool } from '../harness/start.ts';
-import { memoryError } from '../../dist/cli.js';
+import { memoryError } from '../../dist/memory-error.js';
 import { renderErrors } from '../../dist/output/errors.js';
 import { apiImports, armState, breachIn, CLAUDE_REPOSITORY, FILM, FILM_REPOSITORY, hostBreach, hostErrorOf, PROMPT, PROOF, repositoryFor, stopsOf, verdictOf } from '../agent/trial.ts';
 import type { HostEntry } from '../agent/trial.ts';

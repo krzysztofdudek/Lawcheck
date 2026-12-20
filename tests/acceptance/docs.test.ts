@@ -8,7 +8,7 @@ import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { WHY } from '../../dist/core/report/codes.js';
 import { parseConfig } from '../../dist/core/settings/layers.js';
 import { readArguments } from '../../dist/steps/opening/args.js';
-import { parseArguments } from '../../dist/cli.js';
+import { parseArguments } from '../../dist/commands/check/options.js';
 import { fitChangelog } from '../../dist/output/docs.js';
 import { example } from '../harness/examples.ts';
 

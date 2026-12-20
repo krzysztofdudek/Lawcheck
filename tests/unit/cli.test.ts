@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { main, memoryError, parseArguments, readerGone } from '../../dist/cli.js';
+import { parseArguments } from '../../dist/commands/check/options.js';
+import { main } from '../../dist/main.js';
+import { memoryError } from '../../dist/memory-error.js';
+import { readerGone } from '../../dist/run-ending.js';
 import { progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { lastStep } from '../../dist/protocol/progress-layout.js';
 import { record } from '../../dist/thread.js';

@@ -106,7 +106,7 @@
   {
     "id": "doctor-law-change-count",
     "promise": "R-39",
-    "file": "src/doctor.ts",
+    "file": "src/commands/doctor/change.ts",
     "find": "touched.length > 3 ? ",
     "replace": "touched.length > 4 ? ",
     "killedBy": "R-39: a change that touches the law names the first three files in order and counts the rest, and the command keeps the base only when one was passed"
@@ -114,7 +114,7 @@
   {
     "id": "doctor-runner-program",
     "promise": "R-39",
-    "file": "src/doctor.ts",
+    "file": "src/commands/doctor/law.ts",
     "find": "npx: 'npx'",
     "replace": "npx: 'pnpx'",
     "killedBy": "R-39: the config check names a config that is wrong, and the program of each runner, found on the PATH or not"
@@ -122,7 +122,7 @@
   {
     "id": "doctor-reviewer-unset",
     "promise": "R-39",
-    "file": "src/doctor.ts",
+    "file": "src/commands/doctor/reviewer.ts",
     "find": "'no reviewer is set, so --reviewer has nothing to call'",
     "replace": "'no reviewer is set'",
     "killedBy": "R-39: the reviewer check says why it cannot call a reviewer, and what a call answered"
@@ -130,7 +130,7 @@
   {
     "id": "init-law-below-message",
     "promise": "R-41",
-    "file": "src/init.ts",
+    "file": "src/commands/init/init.ts",
     "find": "'a law already governs a directory below this one'",
     "replace": "'a law governs a directory below this one'",
     "killedBy": "R-41: init where a law already governs names the law in the words of its own, in text and in JSON, from the top and from a folder below it"
@@ -138,7 +138,7 @@
   {
     "id": "init-link-to-file",
     "promise": "R-41",
-    "file": "src/init.ts",
+    "file": "src/steps/opening/first-law.ts",
     "find": "'it is a symbolic link to a file, so the folder .lawcheck cannot be made'",
     "replace": "'it is a link to a file, so the folder .lawcheck cannot be made'",
     "killedBy": "R-41: init where .lawcheck is a link to a file or to nothing says which and what to do"
@@ -146,7 +146,7 @@
   {
     "id": "init-unwritable-code",
     "promise": "R-41",
-    "file": "src/init.ts",
+    "file": "src/steps/opening/first-law.ts",
     "find": "message: `cannot be written (${code})`",
     "replace": "message: `cannot be written`",
     "killedBy": "R-41: a file that cannot be made is file-unwritable, with the code of the failure and the place"
@@ -258,7 +258,7 @@
   {
     "id": "explain-tree-arguments",
     "promise": "I-args-1",
-    "file": "src/explain.ts",
+    "file": "src/commands/explain/explain.ts",
     "find": "if (tree && (args.words.length !== 1 || given !== 1))",
     "replace": "if (tree && given !== 1)",
     "killedBy": "I-args-1: tokens of the tool and junk give usage or a run, never internal, and change nothing in git"
@@ -266,7 +266,7 @@
   {
     "id": "check-strict-arguments",
     "promise": "I-args-1",
-    "file": "src/main.ts",
+    "file": "src/commands/check/options.ts",
     "find": "strict: args.flags.has('--strict'), base:",
     "replace": "strict: args.flags.has('--strict') && JSON.parse('') === 1, base:",
     "killedBy": "I-args-1: tokens of the tool and junk give usage or a run, never internal, and change nothing in git"
@@ -386,7 +386,7 @@
   {
     "id": "git-oldest",
     "promise": "test 200",
-    "file": "src/environment.ts",
+    "file": "src/steps/opening/environment.ts",
     "find": "if (major > oldestMajor || (major === oldestMajor && minor >= oldestMinor)) return null;",
     "replace": "if (major >= oldestMajor) return null;",
     "killedBy": "test 200: below git 2.34 every command but --version, --help and docs refuses in its first line, naming the version"
@@ -674,7 +674,7 @@
   {
     "id": "try-prompt-before-calls",
     "promise": "test 1518",
-    "file": "src/try.ts",
+    "file": "src/commands/try/try.ts",
     "find": "if (tooLarge.length > 0) throw new Stop(tooLarge);",
     "replace": "if (tooLarge.length > prompts.length) throw new Stop(tooLarge);",
     "killedBy": "test 1518: of two faults of neighbouring steps try of a reviewer rule reports the earlier one, with its text and the calls it made"

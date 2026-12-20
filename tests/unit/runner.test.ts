@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fork, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { memoryError } from '../../dist/cli.js';
+import { memoryError } from '../../dist/memory-error.js';
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { RUNNER } from '../../dist/adapters/own-files/package.js';
 import { lastStep } from '../../dist/protocol/progress-layout.js';
