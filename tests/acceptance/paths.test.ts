@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
 import { D, D_PATH, E, E_PATH, F, F_PATH, git, inTemp, LAW, lawcheck, newRepository, run, SAMPLE, setRule, withR, withSample, withU, write } from './helpers.ts';
-import { parseConfig } from '../../dist/config.js';
+import { parseConfig } from '../../dist/core/settings/layers.js';
 import { exampleText } from '../harness/examples.ts';
 
 const PRIME_S = exampleText('prime-s');

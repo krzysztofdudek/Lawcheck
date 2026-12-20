@@ -1,4 +1,4 @@
-import type { Resend } from '../provider.js';
+import type { Resend } from '../core/review/provider.js';
 import { hide } from '../keys.js';
 import { keyFix } from './env.js';
 

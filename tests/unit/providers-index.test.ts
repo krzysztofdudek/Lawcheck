@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { endpointOf, ownKey, variable } from '../../dist/providers/env.js';
 import { createProvider } from '../../dist/providers/index.js';
 import { hide, useKeys } from '../../dist/keys.js';

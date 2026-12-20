@@ -1,20 +1,17 @@
-import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
+import { createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readWhole } from './limits.js';
 import { KEY_TEXT } from './core/law/keys.js';
 import { readFailure as failureOfRead } from './core/report/errors.js';
 import { FILE_TEXT_BYTES } from './core/report/limits.js';
 import { ATTRIBUTES, LOCAL, VERDICTS } from './core/report/paths.js';
-import { splitLines } from './core/text/lines.js';
+import { checkFindings } from './core/review/answer.js';
+import type { AnswerFinding } from './core/review/answer.js';
 import { mib } from './core/text/numbers.js';
-import { checkFindings } from './prompt.js';
-import { parseWaivers, waivedLines } from './waivers.js';
+import { readWhole } from './limits.js';
 import { hide } from './keys.js';
-import type { AnswerFinding } from './prompt.js';
 
-export const VERDICT_FORMAT = 'lawcheck-verdict/2';
 const UNION = 'verdicts merge=union';
 // A signature is 64 bytes in base64url without padding: the last of its 86 characters carries 2 bits and four zero bits, so one spelling per signature.
 const LINE = /^([0-9a-f]{32} [a-z0-9]+(?:-[a-z0-9]+)*)(?: ([a-z0-9]+(?:-[a-z0-9]+)*) ([A-Za-z0-9_-]{85}[AQgw]))?$/;
@@ -23,42 +20,6 @@ const SIGNATURE_CHARS = 86;
 // The DER of a PKCS #8 and of an SPKI Ed25519 key before its 32 bytes (RFC 8410), so a key of 32 bytes needs no other format.
 const PKCS8_ED25519 = Buffer.from('302e020100300506032b657004220420', 'hex');
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
-
-export interface KeyInput {
-  frame: string;
-  ruleId: string;
-  why: string;
-  ruleText: string;
-  context: { path: string; text: string }[];
-  filePath: string;
-  fileText: string;
-  waived: number[];
-  companion?: { path: string; text: string } | null;
-}
-
-const lf = (text: string) => text.replace(/\r\n/g, '\n');
-
-function sameLines(a: number[], b: number[]): boolean {
-  return a.length === b.length && a.every((line, index) => line === b[index]);
-}
-
-// A rule without a companion keeps the key it had before companions existed, so its recorded passes stay valid. The file's text fixes <waived> wherever the file's own waivers of the rule count, so there the key keeps its eight parts and every pass recorded before the ninth stays valid. A ninth part only when <waived> is not empty would give a type with waivers: false the key of the pass recorded while the waiver counted.
-export function reviewKey(input: KeyInput): string {
-  const parts: unknown[] = [
-    VERDICT_FORMAT,
-    lf(input.frame),
-    input.ruleId,
-    lf(input.why),
-    lf(input.ruleText),
-    input.context.map((item) => [item.path, lf(item.text)]),
-    input.filePath,
-    lf(input.fileText),
-  ];
-  if (input.companion != null) parts.push(['companion', input.companion.path, lf(input.companion.text)]);
-  const own = waivedLines(parseWaivers(splitLines(input.fileText), new Set([input.ruleId])).waivers, input.ruleId);
-  if (!sameLines(own, input.waived)) parts.push(input.waived);
-  return createHash('sha256').update(JSON.stringify(parts), 'utf8').digest('hex').slice(0, 32);
-}
 
 export function verdictLines(text: string): string[] {
   return text.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line)).filter((line) => LINE.test(line));

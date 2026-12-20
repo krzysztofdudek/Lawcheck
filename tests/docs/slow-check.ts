@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseConfig } from '../../dist/config.js';
+import { parseConfig } from '../../dist/core/settings/layers.js';
 import { withFake } from '../acceptance/fake-reviewer.ts';
 import { git, inTemp, lawcheck, newRepository, write } from '../acceptance/helpers.ts';
 import { blocksOf, SCENARIO } from '../contract/docs-blocks.ts';

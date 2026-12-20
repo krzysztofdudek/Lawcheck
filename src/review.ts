@@ -1,20 +1,22 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { ReviewerConfig } from './config.js';
 import type { Law } from './core/law/law.js';
 import type { ReviewerRule } from './core/law/rule-files.js';
 import type { ErrorItem } from './core/report/shapes.js';
+import { checkAnswer } from './core/review/answer.js';
+import type { AnswerFinding } from './core/review/answer.js';
+import { buildPrompt, FRAME, size } from './core/review/prompt.js';
+import type { Provider } from './core/review/provider.js';
+import { reviewKey } from './core/review/review-key.js';
+import type { ReviewerConfig } from './core/settings/settings.js';
 import { splitLines } from './core/text/lines.js';
-import { buildPrompt, checkAnswer, FRAME, size } from './prompt.js';
+import { waivedLines } from './core/waivers/waivers.js';
+import type { Waiver } from './core/waivers/waivers.js';
 import { step } from './progress.js';
-import type { AnswerFinding } from './prompt.js';
 import { hide } from './keys.js';
-import type { Provider } from './provider.js';
 import { contextOf } from './rules.js';
 import type { Companions } from './rules.js';
-import { readFailure, reviewKey } from './verdicts.js';
+import { readFailure } from './verdicts.js';
 import type { Passes } from './verdicts.js';
-import { waivedLines } from './waivers.js';
-import type { Waiver } from './waivers.js';
 
 // What the reviews of one run share.
 export interface ReviewRun {

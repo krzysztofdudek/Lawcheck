@@ -1,7 +1,7 @@
-import type { ReviewerConfig } from '../config.js';
+import type { Provider } from '../core/review/provider.js';
+import type { ReviewerConfig } from '../core/settings/settings.js';
 import { ownKey } from './env.js';
 import type { Env } from './env.js';
-import type { Provider } from '../provider.js';
 import { chatCompletion } from './openai-compatible.js';
 
 const OWN_ENDPOINT = 'https://api.openai.com/v1';

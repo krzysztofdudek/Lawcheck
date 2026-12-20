@@ -1,8 +1,8 @@
-import type { ReviewerConfig } from '../config.js';
+import type { Provider } from '../core/review/provider.js';
+import type { ReviewerConfig } from '../core/settings/settings.js';
 import { post } from './http.js';
 import { ownKey } from './env.js';
 import type { Env } from './env.js';
-import type { Provider } from '../provider.js';
 
 const OWN_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta';
 

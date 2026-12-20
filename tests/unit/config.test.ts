@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_CONFIG, parseConfig, readConfig, readSettings } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
+import { parseConfig } from '../../dist/core/settings/layers.js';
+import { readConfig, readSettings } from '../../dist/config.js';
 
 const BASE = 'reviewer:\n  provider: openai-compatible\n  model: test-model\n';
 

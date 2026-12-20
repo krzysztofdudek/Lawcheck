@@ -1,9 +1,10 @@
-import { hide } from './keys.js';
-import { WHY, entryOf, fixPlace, isCode, placeOf } from './core/report/codes.js';
+import { blocking, fixNext } from './core/judgement/next.js';
+import { WHY, entryOf, placeOf } from './core/report/codes.js';
 import type { ErrorItem, Finding, Next, Report, WaiverEntry } from './core/report/shapes.js';
 import { sortErrors } from './core/report/sorting.js';
 import { plain } from './core/text/escapes.js';
 import { plural } from './core/text/numbers.js';
+import { hide, knownKeys } from './keys.js';
 
 export function forCommand(text: string, command: string): string {
   if (command === 'check') return text;
@@ -90,17 +91,8 @@ export function addedWaiversLine(waivers: WaiverEntry[]): string | null {
   return `note: this change adds ${plural(added.length, 'waiver')}: ${items.join('; ')}${rest > 0 ? `; and ${rest} more` : ''}`;
 }
 
-export function blocking(report: Report): Finding[] {
-  return [...report.findings, ...report.debt].filter((f) => f.severity === 'error');
-}
-
 export function firstError(report: Report): Finding | undefined {
   return blocking(report)[0];
-}
-
-export function fixNext({ code, file, line, message }: Finding): string {
-  const found = { file: hide(file), line, message, command: 'check' };
-  return isCode(code) ? entryOf(code).next(found) : fixPlace(found);
 }
 
 export function renderReport(report: Report, json: boolean): string {
@@ -112,7 +104,7 @@ export function renderReport(report: Report, json: boolean): string {
   const failing = errors > 0;
   const first = firstError(report);
   const nextOf: Next | null =
-    report.next !== undefined ? report.next : first ? { command: null, text: fixNext(first) } : null;
+    report.next !== undefined ? report.next : first ? { command: null, text: fixNext(first, knownKeys()) } : null;
   const next = nextOf === null ? null : nextOf.text;
   const reviews = report.reviews ?? { missing: 0, calls_made: 0, passes_recorded: 0 };
   const calls = reviews.calls_made === 0 ? '' : `, ${plural(reviews.calls_made, 'reviewer call')}`;

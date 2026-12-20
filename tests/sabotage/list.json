@@ -18,7 +18,7 @@
   {
     "id": "waiver-without-reason",
     "promise": "test 32",
-    "file": "src/waivers.ts",
+    "file": "src/core/waivers/waivers.ts",
     "find": "problems.push({ code: 'waiver-without-reason', line,",
     "replace": "problems.push({ code: 'waiver-unknown-rule', line,",
     "killedBy": "test 32: a waiver without a reason"
@@ -74,7 +74,7 @@
   {
     "id": "key-waived-lines",
     "promise": "R-97",
-    "file": "src/verdicts.ts",
+    "file": "src/core/review/review-key.ts",
     "find": "if (!sameLines(own, input.waived)) parts.push(input.waived);",
     "replace": "if (input.waived.length > 0) parts.push(input.waived);",
     "killedBy": "R-97: a pass recorded while the waiver counted is no pass once the type sets waivers: false, in check, check of a named file, explain and --review"
@@ -354,7 +354,7 @@
   {
     "id": "check-waiver-taken",
     "promise": "S1-15",
-    "file": "src/check.ts",
+    "file": "src/core/judgement/judge.ts",
     "find": "other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0",
     "replace": "other !== waiver && other.rule === waiver.rule && other.covers !== waiver.covers && other.waived > 0",
     "killedBy": "S1-15: of two waivers of one rule that cover one line, the unused one names the waiver that takes the findings"
@@ -378,7 +378,7 @@
   {
     "id": "key-shortest",
     "promise": "I-secret-1",
-    "file": "src/keys.ts",
+    "file": "src/core/review/masking.ts",
     "find": "[...key].length >= SHORTEST",
     "replace": "[...key].length > SHORTEST",
     "killedBy": "R-20: S3-2, a key of 8 characters is replaced; a key shorter than 8 is no secret (I-secret-1)"
@@ -442,7 +442,7 @@
   {
     "id": "prompt-size-points",
     "promise": "reviewer-slice §4",
-    "file": "src/prompt.ts",
+    "file": "src/core/review/prompt.ts",
     "find": "for (const _ of prompt) count++;",
     "replace": "count = prompt.length;",
     "killedBy": "reviewer-slice §4: the size counts code points"
@@ -706,7 +706,7 @@
   {
     "id": "config-program-parallel",
     "promise": "reviewer-slice §6",
-    "file": "src/config.ts",
+    "file": "src/core/settings/reviewer.ts",
     "find": "config.parallel = 1;",
     "replace": "config.parallel = 2;",
     "killedBy": "reviewer-slice §6: the defaults and every key"

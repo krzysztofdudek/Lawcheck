@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAnswer } from '../../dist/prompt.js';
+import { checkAnswer } from '../../dist/core/review/answer.js';
 
 const PASS = '{"verdict": "pass", "findings": []}';
 const FAIL = '{"verdict": "fail", "findings": [{"line": 2, "message": "failed says nothing"}]}';

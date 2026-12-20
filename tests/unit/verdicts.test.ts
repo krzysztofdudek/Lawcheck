@@ -5,7 +5,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { example } from '../harness/examples.ts';
-import { countPasses, readFailure, readPasses, readVerdicts, reviewKey, SIGNED_PASS, signingKey, verdictLines, VerdictWriter } from '../../dist/verdicts.js';
+import { countPasses, readFailure, readPasses, readVerdicts, SIGNED_PASS, signingKey, verdictLines, VerdictWriter } from '../../dist/verdicts.js';
+import { reviewKey } from '../../dist/core/review/review-key.js';
 
 const FRAME = example('reviewer-frame');
 

@@ -1,7 +1,7 @@
-import type { ReviewerConfig } from '../config.js';
+import type { Provider } from '../core/review/provider.js';
+import type { ReviewerConfig } from '../core/settings/settings.js';
 import { findProgram, variableOf } from '../programs.js';
 import type { Env } from './env.js';
-import type { Provider } from '../provider.js';
 import { plainOutput, programProvider } from './program.js';
 import type { Prepared } from './program.js';
 

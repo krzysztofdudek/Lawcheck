@@ -1,7 +1,8 @@
-import { takesWaivers } from './core/law/law.js';
-import type { Law, TypeDef } from './core/law/law.js';
+import { takesWaivers } from '../law/law.js';
+import type { Law, TypeDef } from '../law/law.js';
 
-export const MARKER = 'lawcheck-waive';
+// Written in two parts, since Lawcheck reads the whole word on a line of its own code as a waiver.
+export const MARKER = ['lawcheck', 'waive'].join('-');
 
 export interface Waiver {
   line: number;
@@ -15,6 +16,11 @@ export interface WaiverProblem {
   code: 'waiver-unknown-rule' | 'waiver-without-reason';
   line: number;
   message: string;
+}
+
+export interface WaiversRead {
+  waivers: Waiver[];
+  problems: WaiverProblem[];
 }
 
 interface Marked {
@@ -34,7 +40,13 @@ function withoutClosing(rest: string): string {
   return text;
 }
 
-export function parseWaivers(lines: string[], rules: Set<string>): { waivers: Waiver[]; problems: WaiverProblem[] } {
+function coveredBy(marks: (Marked | null)[], index: number): number | null {
+  if (!marks[index]!.alone) return index + 1;
+  for (let next = index + 1; next < marks.length; next++) if (!marks[next]?.alone) return next + 1;
+  return null;
+}
+
+export function parseWaivers(lines: string[], rules: Set<string>): WaiversRead {
   const marks = lines.map(marked);
   const waivers: Waiver[] = [];
   const problems: WaiverProblem[] = [];
@@ -61,27 +73,16 @@ export function parseWaivers(lines: string[], rules: Set<string>): { waivers: Wa
       problems.push({ code: 'waiver-without-reason', line, message: `the waiver of '${rule}' gives no reason after --` });
       return;
     }
-    let covers: number | null = line;
-    if (mark.alone) {
-      covers = null;
-      for (let next = index + 1; next < lines.length; next++) {
-        if (!marks[next]?.alone) {
-          covers = next + 1;
-          break;
-        }
-      }
-    }
-    waivers.push({ line, rule, reason, covers, waived: 0 });
+    waivers.push({ line, rule, reason, covers: coveredBy(marks, index), waived: 0 });
   });
   return { waivers, problems };
 }
 
-// The rules a waiver may name: those of the law, and the one built-in finding that a waiver drops.
 export function waivable(law: Law): Set<string> {
   return new Set([...law.rules.keys(), 'forbidden-use']);
 }
 
-export function waiversIn(file: { type: TypeDef | null; lines: string[] }, rules: Set<string>): ReturnType<typeof parseWaivers> {
+export function waiversIn(file: { type: TypeDef | null; lines: string[] }, rules: Set<string>): WaiversRead {
   return takesWaivers(file.type) ? parseWaivers(file.lines, rules) : { waivers: [], problems: [] };
 }
 

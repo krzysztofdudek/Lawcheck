@@ -10,13 +10,13 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things. A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output and exits with its code.
 3. `src/main.ts` runs in the worker. It answers `--version` and `--help`, reads the arguments (`src/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
 4. `src/check.ts` is the command `check`. Its steps:
-   - `src/setup.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/config.ts`), and lists the files with git (`src/files.ts`);
+   - `src/setup.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/config.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/files.ts`);
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`);
    - `src/setup.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service or `origin/HEAD`, and the files that differ from the merge base;
-   - the script rules run (`src/rules.ts`). Each rule has its own Node process, `src/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only;
-   - the readers find each file's uses of other files (`src/readers.ts`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/uses.ts`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
-   - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/verdicts.ts`). With `--review`, `src/review.ts` asks the provider for what is missing, through `src/providers/`, and records each pass;
-   - the waivers drop the findings they cover (`src/waivers.ts`), and the findings are split into the change and the debt;
+   - the script rules run (`src/rules.ts`). Each rule has its own Node process, `src/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
+   - the readers find each file's uses of other files (`src/readers.ts`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
+   - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/verdicts.ts`). With `--review`, `src/review.ts` asks the provider for what is missing, through `src/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
+   - the waivers drop the findings they cover (`src/core/waivers/waivers.ts`), and `src/core/judgement/` splits the findings into the change and the debt and picks the next step;
    - `src/lawchange.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
 5. `src/output.ts` renders the report as text or as JSON, and escapes every character that `I-out-1` keeps out of the output. Exit 0 is a pass, 1 a failure, 2 an error.
 
@@ -33,19 +33,17 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/args.ts` | the arguments of every command |
 | `src/environment.ts` | the supported Node and git, and the refusal of the rest |
 | `src/setup.ts` | the front of a run that commands share: finding the root, loading the law, the config and the rule files, typing from disk, the change |
-| `src/config.ts` | reads and validates `.lawcheck/config.yaml` |
+| `src/config.ts` | reads the files of the settings from disk |
 | `src/files.ts` | the git commands: the file list, the base, the change |
 | `src/limits.ts` | the memory and the processors a run may use, and the reading of a file within its limits |
-| `src/rules.ts` | starts the runners, keeps the time of each call, validates what a rule returns |
+| `src/rules.ts` | starts the runners and keeps the time of each call |
 | `src/runner.ts` | the runner process: loads one rule after another and answers the tool's calls |
 | `src/runner-trace.ts` | the runner's record of what a rule leaves for the next rule of that runner, and the ending of module URLs that keeps each rule's modules apart |
-| `src/readers.ts`, `src/uses.ts` | the uses of each file, the reader cache, and the findings and unresolved uses they give |
-| `src/waivers.ts` | the waiver comments, and the findings they cover |
-| `src/verdicts.ts` | the review key, `.lawcheck/verdicts`, `.lawcheck/.gitattributes`, the failure cache |
-| `src/prompt.ts` | the prompt a reviewer gets, and the reading of its answer |
+| `src/readers.ts` | the uses of each file, and the reader cache |
+| `src/verdicts.ts` | `.lawcheck/verdicts`, `.lawcheck/.gitattributes`, the failure cache |
 | `src/review.ts` | the state of each review, the checks before the first call, and the calls |
 | `src/providers/` | one file per provider, `http.ts` for the HTTP request, `program.ts` for a program call, `env.ts` for the endpoint and the key from the environment, `index.ts` for the choice by name |
-| `src/keys.ts` | the key written as `[key]` in everything Lawcheck prints or writes |
+| `src/keys.ts` | the keys of a run, which Lawcheck writes as `[key]` in everything it prints or writes |
 | `src/programs.ts` | finds and starts programs, and ends their process trees |
 | `src/guard.ts` | the process that ends what outlives the tool |
 | `src/progress.ts` | the current step of the run, shared with the main thread |
@@ -76,6 +74,22 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/law/rule-files.ts` | the rule files the law names, and whether each rule is a script or a reviewer rule |
 | `src/core/law/may-use.ts` | the `may_use` list in force for a type |
 | `src/core/law/difference.ts` | what differs between two laws, in words |
+| `src/core/settings/settings.ts` | what the settings hold: the providers, the keys, their variables and the defaults |
+| `src/core/settings/runners.ts` | the `runner` setting and the command each runner starts |
+| `src/core/settings/read-config.ts`, `src/core/settings/values.ts` | the entries of one config file, and their values |
+| `src/core/settings/layers.ts`, `src/core/settings/reviewer.ts` | the variables over `config.local.yaml` over `config.yaml`, and the check of the values in force |
+| `src/core/uses/use.ts` | what a use is |
+| `src/core/uses/judge-uses.ts`, `src/core/uses/not-read.ts` | the findings and unresolved uses that `may_use` gives, and the files whose uses are not read |
+| `src/core/waivers/waivers.ts` | the waiver comments, the findings they cover, and the waivers a change adds |
+| `src/core/rule-answers/shapes.ts`, `src/core/rule-answers/validate.ts` | what a run of a script rule gives, and the check of what the rule returned |
+| `src/core/rule-answers/budget.ts` | the findings of a run, counted up to their limit |
+| `src/core/rule-answers/outcome-error.ts` | the error of a rule that crashed, ran too long or did not start |
+| `src/core/review/prompt.ts`, `src/core/review/review-key.ts` | the prompt a reviewer gets, and the key of its verdict |
+| `src/core/review/answer.ts`, `src/core/review/spans.ts` | the verdict in a reviewer's answer, and the JSON objects in its text |
+| `src/core/review/provider.ts` | what every provider offers |
+| `src/core/review/masking.ts` | a text with each given key written as `[key]` |
+| `src/core/judgement/judge.ts` | the report, made from what a run judged and what it found |
+| `src/core/judgement/next.ts` | the findings that block, and the next step of the report |
 
 `.lawcheck/law.yaml` draws the folders the code moves to: `core`, `output`, `adapters`, `steps`, `commands`, `protocol`, `runner`, `guard` and `parser` under `src/`, with a type for each folder of `core`, `adapters` and `steps`. The files that lie in `src/` itself and in `src/providers/` have not moved yet, and the law names each of them ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 

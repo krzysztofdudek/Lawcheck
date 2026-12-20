@@ -1,5 +1,5 @@
-import type { ReviewerConfig } from '../config.js';
-import type { Provider } from '../provider.js';
+import type { Provider } from '../core/review/provider.js';
+import type { ReviewerConfig } from '../core/settings/settings.js';
 import { anthropic } from './anthropic.js';
 import { claudeCode } from './claude-code.js';
 import { codex } from './codex.js';
@@ -12,7 +12,7 @@ import { openaiCompatible } from './openai-compatible.js';
 import { addKeys } from '../keys.js';
 import type { Env } from './env.js';
 
-export { hidden, KEY_SHOWN } from '../keys.js';
+export { hidden, KEY_SHOWN } from '../core/review/masking.js';
 
 function created(config: ReviewerConfig, env: Env): Provider | null {
   switch (config.provider) {

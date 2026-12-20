@@ -3,13 +3,16 @@ import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { realpathSync } from 'node:fs';
-import type { TypeDef } from './core/law/law.js';
 import type { ReviewerRule } from './core/law/rule-files.js';
 import type { Read } from './core/law/typing.js';
 import { Stop, readError } from './core/report/errors.js';
 import { MESSAGE_CHARS, RULES_RUN_MS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from './core/report/limits.js';
-import { RULES_DIR, RULES_LIB } from './core/report/paths.js';
 import type { ErrorItem } from './core/report/shapes.js';
+import { FindingBudget } from './core/rule-answers/budget.js';
+import { outcomeError, slowMessage } from './core/rule-answers/outcome-error.js';
+import type { CopyOfRules } from './core/rule-answers/outcome-error.js';
+import type { MissingImport, RawFinding, RuleFile, RuleOutcome } from './core/rule-answers/shapes.js';
+import { pathsIn, validate } from './core/rule-answers/validate.js';
 import { safeText } from './core/text/escapes.js';
 import { decode, isBinary } from './core/text/lines.js';
 import { count, points } from './core/text/numbers.js';
@@ -20,13 +23,6 @@ import { runnerLimit } from './limits.js';
 import type { Reads, Serve } from './readers.js';
 import { trackedLinks, workTreeTop } from './files.js';
 import { holding, step } from './progress.js';
-
-export interface RuleFile {
-  path: string;
-  type: TypeDef | null;
-  text: string;
-  lines: string[];
-}
 
 export const RUNNER = fileURLToPath(new URL('./runner.js', import.meta.url));
 export const PACKAGE_DIR = realpathSync(dirname(dirname(RUNNER)));
@@ -91,65 +87,10 @@ function relay(stream: Readable | null, quiet: boolean): void {
   });
 }
 
-export interface RawFinding {
-  rule: string;
-  file: string;
-  line?: number;
-  message: string;
-}
-
-export interface MissingImport {
-  specifier: string;
-  url: string | null;
-  parent: string | null;
-}
-
-export type Crash = { crash: string; missing?: MissingImport };
-
-export type RuleFailure = Crash | { broken: string } | { slow: string };
-
-export type RuleOutcome = { findings: RawFinding[]; paths?: Map<string, string[]> } | RuleFailure;
-
 export function rulesDeadline(): { signal: AbortSignal; clear(): void } {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RULES_RUN_MS);
   return { signal: controller.signal, clear: () => clearTimeout(timer) };
-}
-
-export function slowMessage(where: string): string {
-  return `had ${where} when the script rules of this run passed the ${RULES_RUN_MS / 1000} seconds they may take together`;
-}
-
-// The findings the rules of one run return, kept up to the limit and counted past it, so a run that passes it names every rule with its full count.
-export class FindingBudget {
-  total = 0;
-  chars = 0;
-  readonly byRule = new Map<string, { count: number; chars: number }>();
-
-  take(rule: string, into: RawFinding[], findings: RawFinding[] | { count: number; chars: number }): void {
-    let taken: { count: number; chars: number };
-    if (Array.isArray(findings)) {
-      let chars = 0;
-      for (const finding of findings) chars += points(finding.message);
-      taken = { count: findings.length, chars };
-    } else taken = findings;
-    this.total += taken.count;
-    this.chars += taken.chars;
-    const own = this.byRule.get(rule) ?? { count: 0, chars: 0 };
-    this.byRule.set(rule, { count: own.count + taken.count, chars: own.chars + taken.chars });
-    if (Array.isArray(findings) && !this.passed()) for (const finding of findings) into.push(finding);
-  }
-
-  passed(): boolean {
-    return this.total > RUN_FINDINGS || this.chars > RUN_MESSAGE_CHARS;
-  }
-
-  // Findings that are not a rule's, such as a waiver's or a use's, count with the file they are about.
-  addAt(count: number, chars: number): boolean {
-    this.total += count;
-    this.chars += chars;
-    return this.passed();
-  }
 }
 
 interface Message {
@@ -176,40 +117,6 @@ function backgroundCrash(message: Message): RuleOutcome {
   return { crash: `fails in the background${message.load === true ? ' in its load' : ''}: ${message.message}` };
 }
 
-export function normalizeMessage(message: string): string {
-  return message.replace(/\r\n|[\n\r]/g, ' ');
-}
-
-function valueName(value: unknown): string {
-  if (typeof value === 'string') return `the string ${JSON.stringify(value.length > 20 ? `${value.slice(0, 20)}…` : value)}`;
-  if (typeof value === 'bigint') return `the bigint ${value}n`;
-  if (typeof value === 'number') return `the number ${String(value)}`;
-  if (Array.isArray(value)) return 'a list';
-  return `a value of type ${typeof value}`;
-}
-
-export function validate(rule: string, value: unknown, file: RuleFile): { findings: RawFinding[] } | { problem: string } {
-  if (!Array.isArray(value)) return { problem: 'no list' };
-  const findings: RawFinding[] = [];
-  const lineCount = file.lines.length;
-  for (const item of value as unknown[]) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return { problem: 'a finding that is no object' };
-    const { message, file: path, line } = item as { message?: unknown; file?: unknown; line?: unknown };
-    if (message === undefined || message === null || message === '') return { problem: 'a finding without a message' };
-    if (typeof message !== 'string') return { problem: `a finding whose message is ${valueName(message)}, not a string` };
-    if (path !== undefined && path !== file.path) return { problem: `a finding about '${String(path)}'` };
-    if (line !== undefined && line !== null) {
-      if (!Number.isInteger(line)) return { problem: `a finding whose line is ${valueName(line)}, not an integer` };
-      if (lineCount === 0) return { problem: `a finding at line ${line as number}, though the file has no lines,` };
-      if ((line as number) < 1 || (line as number) > lineCount) return { problem: `a finding at line ${line as number}, outside lines 1 to ${lineCount}` };
-    }
-    const finding: RawFinding = { rule, file: file.path, message: normalizeMessage(message) };
-    if (line !== undefined && line !== null) finding.line = line as number;
-    findings.push(finding);
-  }
-  return { findings };
-}
-
 export interface RuleRun {
   root: string;
   rule: string;
@@ -224,16 +131,6 @@ export interface RuleRun {
   shared?: boolean;
   quiet?: boolean;
   giveUp?: AbortSignal;
-}
-
-function pathsOf(value: unknown): string[] | { problem: string } {
-  if (!Array.isArray(value)) return { problem: 'no list of paths' };
-  const paths: string[] = [];
-  for (const item of value as unknown[]) {
-    if (typeof item !== 'string') return { problem: 'a path that is no string' };
-    paths.push(item);
-  }
-  return paths;
 }
 
 // Node's permission model does not reach node:sqlite (Node 24.0 to 26.13 at least), which opens, attaches and writes any database the user can, so the runner starts without it.
@@ -440,7 +337,7 @@ function drive(run: RuleRun, held: ChildProcess | null): Promise<Driven> {
         }
         if (message.kind !== 'result') return end({ crash: `writes to the runner's channel ${stage}` });
         if (run.entry === 'companion') {
-          const returned = pathsOf(message.value);
+          const returned = pathsIn(message.value);
           if ('problem' in returned) return end({ crash: `returns ${returned.problem} for ${file.path}` });
           paths.set(file.path, returned);
           return callNext(index + 1);
@@ -621,48 +518,6 @@ export async function runRules(tasks: RuleTask[], limit = runnerLimit()): Promis
   return results;
 }
 
-// A rule whose load read a package in a node_modules outside the root needs that package installed below the root, not a change of its file.
-export function crashNext(crash: string, again = 'lawcheck check'): string | undefined {
-  const found = /^fails to load: reads .*[\\/]node_modules[\\/]((?:@[^\\/\s]+[\\/])?[^\\/\s]+)/.exec(crash);
-  return found === null ? undefined : `install ${found[1]!.replace(/\\/g, '/')} in a node_modules below the root, then run ${again}`;
-}
-
-export interface CopyOfRules {
-  folder: string;
-  ref: string;
-  again: string;
-}
-
-// Under --law-from a rule loads from a copy of the commit's rules that the run then removes, so a crash names its files as the commit holds them, and its fix belongs to that commit: the work tree's rule may load well.
-function crashError(file: string, outcome: Crash, copy?: CopyOfRules): ErrorItem {
-  if (copy === undefined) {
-    const next = crashNext(outcome.crash);
-    return { code: 'rule-crashed', file, line: null, message: outcome.crash, ...(next === undefined ? {} : { next }) };
-  }
-  const tops = copyTops(copy.folder);
-  const missing = outcome.missing;
-  const target = missing === undefined ? null : inCopy(tops, missing.url);
-  const module = missing === undefined ? null : inCopy(tops, missing.parent);
-  if (missing !== undefined && target !== null && module !== null && !target.startsWith(RULES_DIR)) {
-    return {
-      code: 'rule-crashed',
-      file,
-      line: null,
-      message: `fails to load: ${module} of '${copy.ref}' imports '${missing.specifier}', which leads to ${target}, outside ${RULES_DIR}, and under --law-from a rule of '${copy.ref}' loads only the files of ${RULES_DIR} of '${copy.ref}'`,
-      next: `on '${copy.ref}', copy what ${module} needs of ${target} into ${RULES_LIB} and import it from there by a relative path, then run ${copy.again}`,
-    };
-  }
-  const message = outsideCopy(outcome.crash, tops);
-  return { code: 'rule-crashed', file, line: null, message, next: crashNext(message, copy.again) ?? `fix ${file} on '${copy.ref}', then run ${copy.again}` };
-}
-
-// A runner that did not start says nothing about the rule it was to run, so it ends the run as its only error.
-export function outcomeError(file: string, outcome: RuleFailure, copy?: CopyOfRules): ErrorItem {
-  if ('broken' in outcome) throw new Stop([{ code: 'runner-failed', file: null, line: null, message: outcome.broken }]);
-  if ('slow' in outcome) return { code: 'rules-too-slow', file, line: null, message: outcome.slow };
-  return crashError(file, outcome, copy);
-}
-
 // Node names a module by its real path, which differs from the copy's path when the root lies below a link, as the temporary folders of macOS do.
 function copyTops(folder: string): string[] {
   try {
@@ -673,8 +528,7 @@ function copyTops(folder: string): string[] {
   }
 }
 
-function inCopy(tops: string[], url: string | null): string | null {
-  if (url === null) return null;
+function inCopy(tops: string[], url: string): string | null {
   let path: string;
   try {
     path = fileURLToPath(url);
@@ -702,6 +556,15 @@ function outsideCopy(text: string, tops: string[]): string {
     });
   }
   return out;
+}
+
+export function copyOfRules(folder: string, ref: string, again: string): CopyOfRules {
+  return {
+    ref,
+    again,
+    fileAt: (url) => inCopy(copyTops(folder), url),
+    asInCommit: (text) => outsideCopy(text, copyTops(folder)),
+  };
 }
 
 export interface ContextFile {
@@ -798,14 +661,4 @@ export function guardRunner(root: string): void {
   if (unsupported !== null) throw new Stop([{ code: 'path-unsupported', file: null, line: null, message: unsupported }]);
   const out = linksOut(root, workTreeTop(root), trackedLinks(root));
   if (out.length > 0) throw new Stop(out.map(linkError));
-}
-
-export function tooManyFindings(budget: FindingBudget): ErrorItem[] {
-  const all = `the rules of a run may return ${count(RUN_FINDINGS)} findings with ${count(RUN_MESSAGE_CHARS)} characters of message in all, and they returned ${count(budget.total)} with ${count(budget.chars)}`;
-  const items: ErrorItem[] = [];
-  for (const [rule, own] of budget.byRule) {
-    if (own.count === 0) continue;
-    items.push({ code: 'too-many-findings', file: `${RULES_DIR}${rule}.mjs`, line: null, message: `returns ${count(own.count)} findings with ${count(own.chars)} characters of message in this run; ${all}` });
-  }
-  return items;
 }

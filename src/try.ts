@@ -1,28 +1,30 @@
 import { join } from 'node:path';
-import { documentOf, errorResult, number, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
 import { ruleKind } from './core/law/rule-files.js';
 import { filesOfTypes } from './core/law/typing.js';
 import { CODES } from './core/report/codes.js';
 import { Stop, usage } from './core/report/errors.js';
 import { RULES_DIR } from './core/report/paths.js';
 import type { ErrorItem } from './core/report/shapes.js';
+import { cleanMessage } from './core/review/answer.js';
+import { FindingBudget, tooManyFindings } from './core/rule-answers/budget.js';
+import { outcomeError } from './core/rule-answers/outcome-error.js';
+import type { RawFinding, RuleFile } from './core/rule-answers/shapes.js';
 import { decode, isBinary, splitLines } from './core/text/lines.js';
 import { onDisk } from './core/text/names.js';
 import { nearPart } from './core/text/near.js';
 import { plural } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
+import { waivable, waive, waiversIn } from './core/waivers/waivers.js';
+import { documentOf, errorResult, number, usageError } from './args.js';
+import type { Arguments, CheckContext, Result } from './args.js';
 import { shown } from './output.js';
-import { cleanMessage } from './prompt.js';
 import { createProvider } from './providers/index.js';
 import { call, NO_RECORD, preflight, remaining, reviewOf } from './review.js';
 import type { Ask } from './review.js';
 import { ownersOf, ruleReads } from './readers.js';
-import { FindingBudget, guardRunner, outcomeError, resolveCompanions, rulesDeadline, runRule, tooManyFindings } from './rules.js';
-import type { Companions, RawFinding } from './rules.js';
-import type { RuleFile } from './rules.js';
+import { guardRunner, resolveCompanions, rulesDeadline, runRule } from './rules.js';
+import type { Companions } from './rules.js';
 import { bytesOf, fromCwd, isDirectory, isPattern, listedFile, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, selectTargets, stopped, typeAll } from './setup.js';
-import { waivable, waive, waiversIn } from './waivers.js';
 
 const LIMIT = 50;
 

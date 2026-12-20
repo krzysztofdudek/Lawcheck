@@ -1,8 +1,8 @@
-import type { ReviewerConfig } from '../config.js';
+import type { Provider } from '../core/review/provider.js';
+import type { ReviewerConfig } from '../core/settings/settings.js';
 import { get, post } from './http.js';
 import { ENDPOINT_FIX, endpointOf } from './env.js';
 import type { Env } from './env.js';
-import type { Provider } from '../provider.js';
 
 const OWN_ENDPOINT = 'http://localhost:11434';
 const PROBE_SECONDS = 5;

@@ -4,11 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Asked, Provider } from '../core/review/provider.js';
 import { findProgram, guardedFolder, killGroup, programEnded, releaseFolder, releaseGroup, startListing, startProgram, watchGroup } from '../programs.js';
 import { MAX_REPLY_BYTES } from './http.js';
 import { variable } from './env.js';
 import type { Env } from './env.js';
-import type { Asked, Provider } from '../provider.js';
 import { hide, SIGNING_KEY } from '../keys.js';
 
 const KILL_AFTER_MS = 5000;

@@ -1,6 +1,5 @@
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { changedPaths, defaultBase, fetchCommand, git, GitFailed, gitNext, hasHead, fetchesEveryBranch, isShallow, lawLeftOut, listedPaths, listFiles, mergeBase, nestedReason, NoGit, remoteNames, repositoryHolding, resolveCommit, workTreeProblem } from './files.js';
 import { compileList, patternProblem } from './core/law/glob.js';
 import type { Law } from './core/law/law.js';
 import { parseLaw } from './core/law/parse-law.js';
@@ -12,12 +11,13 @@ import { Internal, Stop, TextTooLarge, readError, readFailure, usage } from './c
 import { CONFIG_BYTES, LAW_BYTES, RUN_TEXT_BYTES } from './core/report/limits.js';
 import { CONFIG, LAW, LOCAL_CONFIG, VERDICTS, WRITTEN } from './core/report/paths.js';
 import type { ErrorItem } from './core/report/shapes.js';
+import type { ReviewerConfig, Sources } from './core/settings/settings.js';
 import { decode } from './core/text/lines.js';
 import { canonicalName, onDisk } from './core/text/names.js';
 import { count, mib } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
+import { changedPaths, defaultBase, fetchCommand, git, GitFailed, gitNext, hasHead, fetchesEveryBranch, isShallow, lawLeftOut, listedPaths, listFiles, mergeBase, nestedReason, NoGit, remoteNames, repositoryHolding, resolveCommit, workTreeProblem } from './files.js';
 import { ConfigTooLarge, readSettings } from './config.js';
-import type { ReviewerConfig, Sources } from './config.js';
 import { FULL_NEXT, Unwritable, VerdictsUnreadable } from './verdicts.js';
 import { keyEnvironment } from './keys.js';
 import { readBounded, readWhole, startsBinary } from './limits.js';

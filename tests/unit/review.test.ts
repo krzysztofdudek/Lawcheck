@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { call, preflight, remaining } from '../../dist/review.js';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 
 const PASS = '{"verdict":"pass","findings":[]}';
 const FAIL = '{"verdict":"fail","findings":[{"line":1,"message":"m"}]}';
