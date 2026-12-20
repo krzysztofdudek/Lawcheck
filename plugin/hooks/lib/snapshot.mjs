@@ -147,7 +147,6 @@ function committedInTurn(repository, before, after) {
     .filter((path) => !path.startsWith(OWN));
 }
 
-// A file a snapshot does not list is as the commit of that snapshot holds it.
 function idIn(repository, trees, shot, path) {
   if (Object.hasOwn(shot.files, path)) return shot.files[path];
   if (!trees.has(shot.head)) trees.set(shot.head, tree(repository, shot.head));
