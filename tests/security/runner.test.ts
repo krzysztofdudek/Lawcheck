@@ -310,7 +310,7 @@ const NETWORK_MODULES: Record<string, { closed: string[]; open: string[]; every?
   'node:dns/promises': { closed: [], open: [], every: 'function' },
   'node:http': {
     closed: ['WebSocket'],
-    open: ['Agent', 'ClientRequest', 'CloseEvent', 'IncomingMessage', 'METHODS', 'MessageEvent', 'OutgoingMessage', 'STATUS_CODES', 'Server', 'ServerResponse', '_connectionListener', 'createServer', 'get', 'globalAgent', 'maxHeaderSize', 'request', 'setGlobalProxyFromEnv', 'setMaxIdleHTTPParsers', 'validateHeaderName', 'validateHeaderValue'],
+    open: ['Agent', 'ClientRequest', 'CloseEvent', 'IncomingMessage', 'METHODS', 'MessageEvent', 'OutgoingMessage', 'STATUS_CODES', 'Server', 'ServerResponse', '_connectionListener', 'createServer', 'get', 'globalAgent', 'isValidHeaderName', 'isValidHeaderValue', 'maxHeaderSize', 'request', 'setGlobalProxyFromEnv', 'setMaxIdleHTTPParsers', 'validateHeaderName', 'validateHeaderValue'],
   },
   'node:https': { closed: [], open: ['Agent', 'Server', 'createServer', 'get', 'globalAgent', 'request'] },
   'node:http2': {
