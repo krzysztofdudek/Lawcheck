@@ -46,8 +46,16 @@ function runsLater(node) {
   return isFunction(node) || (FIELDS.has(node.type) && !node.children.some((child) => child.type === 'static'));
 }
 
+function handedTo(call) {
+  if (call.type !== 'call_expression' && call.type !== 'new_expression') return [];
+  const given = fieldOf(call, 'arguments');
+  return given === undefined ? [] : partsOf(given).map(unwrapped).filter(isFunction);
+}
+
+// A call may run a function it is handed at once, as map and filter do, and the tree does not tell which calls do, so each such function counts as run.
 function runAtLoad(value) {
-  return [value, ...[...below(value, (node) => !runsLater(node))].map(({ node }) => node)];
+  const run = [value, ...[...below(value, (node) => !runsLater(node))].map(({ node }) => node)];
+  return [...run, ...run.flatMap(handedTo).flatMap(runAtLoad)];
 }
 
 function lastName(callee, text) {
