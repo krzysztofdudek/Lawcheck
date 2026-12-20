@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import { exampleText } from '../harness/examples.ts';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultAnswer, FAILED_MESSAGE, withFake } from './fake-reviewer.ts';
+import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap } from './two-faults.ts';
+import type { Fault } from './two-faults.ts';
 import { plural } from '../../dist/output.js';
 import { D, D_PATH, F, F_PATH, F_PRIME, git, lawcheck, LAW, PROMPT_F, REVIEWER_CONFIG, setRule, withR, withSample, write } from './helpers.ts';
 
@@ -377,5 +379,90 @@ test('S5-10: a target that matches no file says so once, and a rule that asks fo
     assert.equal(capped.stderr, '');
     const one = await tryIn(r, ['clear-errors', 'src/core/tax.ts'], env);
     assert.ok(one.stderr.startsWith('lawcheck: 1 reviewer call to '), one.stderr);
+  });
+});
+
+const TOO_MANY = `export function check({ files }) {\n  return files[0].path === '${F_PATH}' ? Array.from({ length: 4097 }, () => ({ message: 'm'.repeat(4096) })) : [];\n}\n`;
+const AGAIN = 'lawcheck try again';
+const USAGE = 'next: run lawcheck try as its usage line says: lawcheck try --help';
+const usage = (name: string, args: string[], message: string): Fault => ({ name, args, says: ['lawcheck: ERROR  1 error', `error[usage]  ${message}`, USAGE] });
+const noTarget = usage('a target that is no file', ['nope.ts'], "the target 'nope.ts' selects no file: git ignores it or it does not exist");
+const noTimes = usage('--times 0', ['--times', '0'], 'the flag --times takes a number of at least 1');
+
+test('test 1518: of two faults of neighbouring steps try of a script rule reports the earlier one, with its text', async () => {
+  const unbound: Fault = {
+    ...usage('a rule no type lists', [], 'no file has a type that lists no-console; name the files to try it on: lawcheck try no-console <path or pattern>'),
+    law: (text) => text.replace('        rules: [no-console, clear-errors]\n', ''),
+  };
+  // The rule returns more than a run may hold for its first file and throws on its last.
+  const throws: Fault = {
+    name: 'a rule that throws',
+    plant: (r) => setRule(r, 'no-console', TOO_MANY.replace('  return ', "  if (files[0].path === 'src/core/tax.ts') throw new Error('broken');\n  return ")),
+    says: ['lawcheck: ERROR  1 error', '.lawcheck/rules/no-console.mjs  error[rule-crashed]  throws on src/core/tax.ts: broken', 'next: fix .lawcheck/rules/no-console.mjs, then run lawcheck try again'],
+  };
+  const tooMany: Fault = {
+    name: 'a rule that returns too many findings',
+    plant: (r) => setRule(r, 'no-console', TOO_MANY),
+    says: [
+      'lawcheck: ERROR  1 error',
+      '.lawcheck/rules/no-console.mjs  error[too-many-findings]  returns 4,097 findings with 16,781,312 characters of message in this run; the rules of a run may return 200,000 findings with 16,777,216 characters of message in all, and they returned 4,097 with 16,781,312',
+      'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck try again',
+    ],
+  };
+  const unknown: Fault = usage('a rule the law does not have', ['nope'], "the law has no rule 'nope'");
+  const flags = usage('a flag of reviewer rules', ['--dry-run'], '--times, --dry-run and --max-calls go only with a reviewer rule, and no-console is a script rule');
+  const trying = (args: string[]) => ['try', ...(args.includes('nope') ? [] : ['no-console']), ...args];
+  await eachBeforeTheNext([noTimes, noLaw(AGAIN), noGit(AGAIN), badLaw(AGAIN), unknown, badConfig(AGAIN), noRuleFile(AGAIN), flags, noTarget, overlap(AGAIN), unbound, linkOutside(AGAIN), throws, tooMany], trying);
+});
+
+test('test 1518: of two faults of neighbouring steps try of a reviewer rule reports the earlier one, with its text and the calls it made', async () => {
+  const flags = usage('--max-calls with --dry-run', ['--dry-run', '--max-calls', '3'], '--max-calls does not go with --dry-run, which makes no call');
+  const pattern = usage('a pattern', ['src/core/*.ts'], "a reviewer rule takes files one by one, and 'src/core/*.ts' is a pattern");
+  const tooLarge: Fault = {
+    name: 'a prompt past its limit',
+    plant: (r) => write(r, '.lawcheck/config.yaml', `${REVIEWER_CONFIG}  max_chars: 100\n`),
+    says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file; raising reviewer.max_chars is the user's decision"],
+  };
+  const noCallsAllowed: Fault = {
+    name: 'more calls than the run may send',
+    args: ['--max-calls', '0'],
+    says: ['lawcheck: ERROR  1 error', 'error[too-many-reviews]  this run needs 1 reviewer calls and may send 0', "next: 1 reviewer calls are needed and the limit is 0; raising reviewer.max_calls or --max-calls is the user's decision"],
+  };
+  const callFails: Fault = {
+    name: 'a call that fails',
+    answer: () => ({ status: 400, body: '{}' }),
+    says: [
+      'lawcheck: ERROR  1 error, 1 reviewer call',
+      `${F_PATH}  error[reviewer-unreachable]  clear-errors: HTTP 400 Bad Request`,
+      'next: fix what the reviewer at <fake> says, then run the same command again; try keeps no answer, so it makes every call again',
+    ],
+    calls: 1,
+  };
+  const trying = (args: string[]) => ['try', 'clear-errors', ...(args.some((arg) => arg.endsWith('.ts')) ? [] : [F_PATH]), ...args];
+  await eachBeforeTheNext([noRuleFile(AGAIN), flags, pattern, noTarget, overlap(AGAIN), linkOutside(AGAIN), companionThrows(AGAIN), tooLarge, noCallsAllowed, callFails], trying);
+});
+
+test('test 1518: try tells a missing reviewer together with the calls past their limit, and a dry run ends before a prompt past its limit stops a try', async () => {
+  const noReviewer: Fault = {
+    name: 'no reviewer and more calls than the run may send',
+    plant: (r) => rmSync(join(r, '.lawcheck/config.yaml')),
+    args: ['--max-calls', '0'],
+    says: [
+      'lawcheck: ERROR  2 errors',
+      'error[reviewer-not-configured]  no reviewer.provider is set in .lawcheck/config.yaml',
+      'error[too-many-reviews]  this run needs 1 reviewer calls and may send 0',
+      'next: ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run lawcheck try again',
+    ],
+  };
+  await eachBeforeTheNext([noReviewer], (args) => ['try', 'clear-errors', F_PATH, ...args]);
+  await withFake(async (fake) => {
+    await withR(async (r) => {
+      write(r, F_PATH, F);
+      write(r, '.lawcheck/config.yaml', `${REVIEWER_CONFIG}  max_chars: 100\n`);
+      const dry = await tryIn(r, ['clear-errors', F_PATH, '--dry-run'], { LAWCHECK_REVIEWER_ENDPOINT: fake.url });
+      assert.equal(dry.stdout, `lawcheck: try clear-errors (reviewer rule, enforced)  dry run: 0 reviewer calls, none made\n\n${F_PATH}  too large: a prompt of 2127 characters; reviewer.max_chars is 100\n`);
+      assert.equal(dry.code, 0);
+      assert.equal(fake.requests.length, 0);
+    });
   });
 });

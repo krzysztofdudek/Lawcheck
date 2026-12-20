@@ -662,5 +662,61 @@
     "find": " || sourceMaps() !== before.maps) return false;",
     "replace": ") return false;",
     "killedBy": "test 1425: a rule that sets a property of Buffer, adds a hook for the loading of modules or turns source maps on is the last rule of its runner, and the next rule meets none of it"
+  },
+  {
+    "id": "check-crash-before-count",
+    "promise": "test 1517",
+    "file": "src/check.ts",
+    "find": "if (crashes.length > 0) {",
+    "replace": "if (crashes.length > 0 && !budget.passed()) {",
+    "killedBy": "test 1517: of two faults of neighbouring steps check reports the earlier one, with its text and with no call, from finding the law to reading the uses"
+  },
+  {
+    "id": "try-prompt-before-calls",
+    "promise": "test 1518",
+    "file": "src/try.ts",
+    "find": "if (tooLarge.length > 0) throw new Stop(tooLarge);",
+    "replace": "if (tooLarge.length > prompts.length) throw new Stop(tooLarge);",
+    "killedBy": "test 1518: of two faults of neighbouring steps try of a reviewer rule reports the earlier one, with its text and the calls it made"
+  },
+  {
+    "id": "readers-kept-declarations",
+    "promise": "test 1519",
+    "file": "src/readers.ts",
+    "find": "for (const symbolKey of known.keys) symbolTable.declare(language, symbolKey, parse.path);",
+    "replace": "void known.keys;",
+    "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary"
+  },
+  {
+    "id": "readers-resolver-after-unreadable",
+    "promise": "R-127",
+    "file": "src/readers.ts",
+    "find": "\n          resolver = resolverOf();",
+    "replace": "\n          void resolverOf;",
+    "killedBy": "R-127: a use that reaches a file that cannot be read leaves the resolver nothing half built, so a later file of the same read that reaches it too fails as it does alone, whichever rule asks first"
+  },
+  {
+    "id": "law-type-twice",
+    "promise": "check-slice §2",
+    "file": "src/law.ts",
+    "find": "else if (this.byId.has(id)) this.problem(line, `the type id '${id}' appears twice in the law`);",
+    "replace": "else if (this.byId.has(id)) void line;",
+    "killedBy": "check-slice §2: ids"
+  },
+  {
+    "id": "config-program-parallel",
+    "promise": "reviewer-slice §6",
+    "file": "src/config.ts",
+    "find": "config.parallel = 1;",
+    "replace": "config.parallel = 2;",
+    "killedBy": "reviewer-slice §6: the defaults and every key"
+  },
+  {
+    "id": "law-change-status",
+    "promise": "S7-3",
+    "file": "src/lawchange.ts",
+    "find": "if (old !== undefined && old.status !== now.status)",
+    "replace": "if (old !== undefined && old.why !== now.why)",
+    "killedBy": "test 302: S7-3, the changes are told in a fixed order, and a law that only gains a note says that"
   }
 ]
