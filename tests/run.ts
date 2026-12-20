@@ -143,7 +143,7 @@ function plan(parsed: Parsed): Plan {
     } else if (path.endsWith('.test.ts')) {
       if (!existsSync(join(ROOT, path))) fail(`no test file ${path}`);
       files.add(path);
-    } else if (path.startsWith('src/') && mapped(path) !== undefined) {
+    } else if (mapped(path) !== undefined) {
       for (const file of mapped(path)!) if (parsed.speed !== 'loop' ? sets.includes(file) : true) files.add(file);
     } else if (path.startsWith('src/')) fail(`tests/map.json has no entry for ${path}`);
     else notes.push(`no tests are mapped to ${path}`);
