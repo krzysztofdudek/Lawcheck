@@ -55,8 +55,22 @@
   ".lawcheck/verdicts": [
     "tests/acceptance/self-law.test.ts"
   ],
+  "plugin/hooks/codex.json": [
+    "tests/acceptance/plugin.test.ts"
+  ],
+  "plugin/hooks/copilot.json": [
+    "tests/acceptance/plugin.test.ts"
+  ],
   "plugin/hooks/fit.mjs": [
     "tests/limits/hook-fit.test.ts"
+  ],
+  "plugin/hooks/hooks.json": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/docs-inventory.test.ts"
+  ],
+  "plugin/hooks/hosts.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/environments/hook-shapes.test.ts"
   ],
   "plugin/hooks/lawcheck-hook.mjs": [
     "tests/acceptance/plugin.test.ts",

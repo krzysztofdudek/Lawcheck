@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse, stringify } from 'yaml';
+import { matchesAny } from '../guard/glob.ts';
 import { inTemp, lawcheck, newRepository, ROOT } from './helpers.ts';
 
 type Line = [code: string, ...messages: string[]];
@@ -40,11 +42,29 @@ async function tried(repo: string, rule: string, path: string): Promise<string[]
   return findings;
 }
 
-function typed(...names: string[]): (law: string) => string {
-  return (law) => names.reduce((text, name) => {
-    assert.ok(text.includes(`,${name},`), `src/${name}.ts is in the list of untyped files`);
-    return text.replace(`,${name},`, ',');
-  }, law);
+type SourceType = { paths: string[]; types: Record<string, { paths: string[] }> };
+
+// The law with a type given back to each file, wherever the list of untyped files stands, and also once the list is gone.
+function typed(...files: string[]): (law: string) => string {
+  return (law) => {
+    const doc = parse(law) as { types: { source: SourceType } };
+    const source = doc.types.source;
+    source.paths = source.paths.flatMap((pattern) => {
+      const list = /^!((?:[\w-]+\/)+)\{([^}]*)\}\.ts$/.exec(pattern);
+      if (list === null) return [pattern];
+      const left = list[2]!.split(',').filter((name) => !files.includes(`${list[1]}${name}.ts`));
+      return left.length === 0 ? [] : [`!${list[1]}{${left.join(',')}}.ts`];
+    });
+    for (const file of files) assert.ok(!source.paths.some((pattern) => pattern.startsWith('!') && matchesAny(file, [pattern.slice(1)])), `${file} is still left without a type`);
+    return stringify(doc);
+  };
+}
+
+// A path the type of the runner holds, taken from the law, so that a probe of the runner lies where the law puts it.
+function runnerProbe(): string {
+  const law = parse(readFileSync(join(ROOT, '.lawcheck', 'law.yaml'), 'utf8')) as { types: { source: SourceType } };
+  const [path] = law.types.source.types['rule-runner']!.paths;
+  return path!.endsWith('/**') ? `${path!.slice(0, -2)}probe.ts` : path!;
 }
 
 async function judge(rule: string, probes: Record<string, Line[]>, others: Record<string, string> = {}, law?: (text: string) => string): Promise<void> {
@@ -172,7 +192,7 @@ test('question 160: programs-own-the-process, the process members of a program u
       ["export const l = 'process.env in a string';"],
       ['export const m = () => `home ${process.env.HOME}`;', 'uses process.env outside the programs; take it from the context the program passes'],
     ],
-    'src/runner.ts': [["process.stdout.write('a program may');"], ["console.log('a program may');"]],
+    [runnerProbe()]: [["process.stdout.write('a program may');"], ["console.log('a program may');"]],
   });
 });
 
@@ -247,7 +267,7 @@ test('question 160: modules-only-declare, a statement at load, a variable, an em
       ['  let local = 0;'],
       ['}'],
     ],
-    'src/runner.ts': [["console.log('a program may');"], ['let state = 0;']],
+    [runnerProbe()]: [["console.log('a program may');"], ['let state = 0;']],
   });
 });
 
@@ -275,5 +295,5 @@ test('question 160: own-paths-in-one-place, import.meta outside src/adapters/pac
     ],
     'src/adapters/package.ts': [["export const manifest = () => new URL('../../package.json', import.meta.url);"]],
     'src/cli.ts': [['export const started = () => import.meta.url;']],
-  }, {}, typed('cli'));
+  }, {}, typed('src/cli.ts'));
 });
