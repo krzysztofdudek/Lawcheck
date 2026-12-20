@@ -15,13 +15,11 @@ import type { CommandContext } from '../../steps/running/command.js';
 export interface Inputs extends Pick<CommandContext, 'cwd' | 'tools' | 'runtime' | 'programAt'> {
   env: Record<string, string | undefined>;
   base: string | null;
-  // Whether the user lets doctor make one reviewer call.
   reviewer: boolean;
   grammarDir?: string;
   gitText?: () => string | null;
 }
 
-// What the checks found so far, which the later ones judge.
 export interface Found {
   root: string | null;
   law: Law | null;

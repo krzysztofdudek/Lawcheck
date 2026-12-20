@@ -16,9 +16,7 @@ export function fixNext({ code, file, line, message }: Finding, hide: Hide): str
 
 export interface Reviewing {
   config: ReviewerConfig;
-  // The most reviewer calls the run may send.
   cap: number;
-  // The command that asks the reviewer what this run left open.
   review: string;
   hide: Hide;
 }

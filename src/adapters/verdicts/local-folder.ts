@@ -38,7 +38,7 @@ export function removeLeftovers(local: string): void {
   try {
     names = readdirSync(local);
   } catch {
-    // No local folder, so nothing was left in it to remove.
+    // Removing what earlier runs left is tidying only, and a review must not fail on a folder it cannot list.
     return;
   }
   for (const name of names) {

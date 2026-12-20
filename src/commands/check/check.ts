@@ -172,7 +172,6 @@ interface AnswerOf {
   file: string;
   rule: string;
   findings: AnswerFinding[];
-  // The reviewer calls the run has made by now.
   sent?: number;
 }
 
