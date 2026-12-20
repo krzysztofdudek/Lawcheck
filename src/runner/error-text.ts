@@ -84,6 +84,7 @@ export function errorText(error: unknown): string {
     try {
       if (reason instanceof Error) return cut(leadingLine(String(reason.message)));
     } catch {
+      // A reason whose message cannot be read either leaves only the fixed text.
       return NO_STRING_FORM;
     }
     return NO_STRING_FORM;

@@ -108,11 +108,11 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
   return { typed, untyped, unreadable, overlaps };
 }
 
-// A file whose first bytes cannot be read is named as untyped rather than passed over in silence.
 function isText(path: string, binaryAt: (path: string) => boolean): boolean {
   try {
     return !binaryAt(path);
   } catch {
+    // A file whose first bytes cannot be read is named as untyped rather than passed over in silence.
     return true;
   }
 }

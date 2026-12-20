@@ -18,6 +18,7 @@ export function lawLeftOut(git: Git, cwd: string, law: string): LeftOut | null {
       if (existsSync(join(at, '.git')) || dirname(at) === at) return null;
     }
   } catch {
+    // This only sharpens a next step; when git cannot tell, the plain step stands.
     return null;
   }
 }

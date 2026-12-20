@@ -93,6 +93,7 @@ if (windows) {
     try {
       process.kill(tool, 0);
     } catch {
+      // A signal 0 throws only once the tool is gone, which is what this watch waits for.
       clearInterval(poll);
       toolGoneAt = Date.now();
       lists.keepLatest();

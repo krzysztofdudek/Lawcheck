@@ -31,6 +31,7 @@ function errorMessage(text: string, hide: Hide): string | null {
     const message = typeof body?.error === 'string' ? body.error : body?.error?.message;
     return typeof message === 'string' && message.trim() !== '' ? lineOf(hide(message)).slice(0, 200) : null;
   } catch {
+    // A body that is no JSON carries no message, so the status alone is reported.
     return null;
   }
 }
@@ -44,6 +45,7 @@ function hasCredentials(url: string): boolean {
     const parsed = new URL(url);
     return parsed.username !== '' || parsed.password !== '' || /^[^/?#]*\/\/[^/?#]*@/.test(url);
   } catch {
+    // fetch refuses a URL that does not parse, so nothing of it is sent.
     return false;
   }
 }
@@ -88,6 +90,7 @@ async function readCapped(response: Response): Promise<string | null> {
     if (done) break;
     size += value.byteLength;
     if (size > MAX_REPLY_BYTES) {
+      // The reply is already refused as too large, and a cancel that fails changes nothing of that.
       await reader.cancel().catch(() => undefined);
       return null;
     }
@@ -146,6 +149,7 @@ export async function post({ url, headers, body }: Request, call: Call): Promise
   try {
     return { body: JSON.parse(text) as unknown };
   } catch {
+    // The parser's own words give an agent nothing to act on; the failure names the address to check.
     return { failure: `HTTP ${response.status}, and the reply is no JSON`, resend: false, fix: `check that ${where.base} is the address of the provider's API` };
   }
 }

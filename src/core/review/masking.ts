@@ -39,6 +39,7 @@ export function hiddenInJson(text: string, keys: string[]): string {
   try {
     document = JSON.parse(text);
   } catch {
+    // Every text given here is a document Lawcheck printed as JSON; one that does not parse is passed on as it is.
     return text;
   }
   return JSON.stringify(documentWithout(document, keys), null, 2) + '\n';

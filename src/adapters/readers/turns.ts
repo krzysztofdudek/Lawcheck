@@ -4,6 +4,7 @@ export class Turns {
 
   take<T>(work: () => Promise<T>): Promise<T> {
     const done = this.last.then(work);
+    // A failed read fails only its own caller, through done, and the next turn still runs.
     this.last = done.catch(() => undefined);
     return done;
   }

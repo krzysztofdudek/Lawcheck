@@ -29,6 +29,7 @@ export function lawsBelow(git: Git, cwd: string): string[] {
   try {
     return [...listedPaths(git, cwd)].filter((path) => path.endsWith(`/${LAW}`)).map((path) => path.slice(0, -LAW.length - 1)).sort();
   } catch {
+    // The laws below only help a message, so a git that cannot list them leaves the list empty.
     return [];
   }
 }

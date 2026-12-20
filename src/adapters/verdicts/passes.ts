@@ -89,6 +89,7 @@ export function countPasses(root: string, needed: Set<string>): { held: number; 
   try {
     fd = openSync(join(root, VERDICTS), 'r');
   } catch {
+    // With no verdicts file there is no pass to count.
     return counted;
   }
   try {

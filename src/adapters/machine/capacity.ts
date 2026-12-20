@@ -22,6 +22,7 @@ function cpuShare(): string | null {
     const [quota, period] = ['quota', 'period'].map((name) => readFileSync(`/sys/fs/cgroup/cpu/cpu.cfs_${name}_us`, 'utf8').trim());
     return `${quota} ${period}`;
   } catch {
+    // No cgroup of the first version either, so the processors of the machine count.
     return null;
   }
 }
@@ -75,6 +76,7 @@ function cgroupStat(): string | null {
     const own = /^0::(\/.*)$/m.exec(readFileSync('/proc/self/cgroup', 'utf8'));
     return own === null ? null : readFileSync(join('/sys/fs/cgroup', own[1]!, 'memory.stat'), 'utf8');
   } catch {
+    // Outside a cgroup of the second version the memory of the machine counts.
     return null;
   }
 }

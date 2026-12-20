@@ -27,6 +27,7 @@ function shapeOf(root: object, below: boolean): Shape {
     try {
       prototype = typeof value === 'function' ? Reflect.getOwnPropertyDescriptor(value, 'prototype')?.value : undefined;
     } catch {
+      // A getter of prototype that throws gives no prototype to watch.
       prototype = undefined;
     }
     if (typeof prototype === 'object' && prototype !== null && !shape.has(prototype)) shape.set(prototype, props(prototype));
@@ -199,6 +200,7 @@ export function clean(): boolean {
     }
     return true;
   } catch {
+    // A state that cannot be read counts as changed, so the next rule gets a fresh runner.
     return false;
   }
 }

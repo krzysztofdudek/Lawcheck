@@ -141,6 +141,7 @@ export class ProcessLists {
       removeLeft(temp);
       return mkdtempSync(join(temp, `lawcheck-guard-${process.pid}-`));
     } catch {
+      // Without a folder of its own the shell takes the default temporary folder.
       return null;
     }
   }
@@ -155,6 +156,7 @@ function removeLeft(temp: string): void {
   try {
     names = readdirSync(temp);
   } catch {
+    // No temporary folder, so nothing was left in it to remove.
     return;
   }
   for (const name of names) {

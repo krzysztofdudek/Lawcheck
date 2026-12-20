@@ -21,6 +21,7 @@ function notDirectory(root: string, path: string): void {
   try {
     directory = statSync(join(root, path)).isDirectory();
   } catch {
+    // Nothing stands at the path, so the write may make it.
     return;
   }
   if (directory) throw new Unwritable(path, 'EISDIR');
@@ -30,6 +31,7 @@ function sizeOrZero(path: string): number {
   try {
     return statSync(path).size;
   } catch {
+    // A file that is not there yet holds nothing.
     return 0;
   }
 }
@@ -114,6 +116,7 @@ export class VerdictWriter {
 
   private enqueue(work: () => void): Promise<void> {
     const next = this.queue.then(work);
+    // A failed write fails only its own caller, through next, and the writes after it still run.
     this.queue = next.catch(() => undefined);
     return next;
   }

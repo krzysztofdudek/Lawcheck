@@ -27,6 +27,7 @@ export function isSeen(path: string): boolean {
     lstatSync(path);
     return true;
   } catch {
+    // lstat throws for a missing path and for one it may not look at, and the caller takes both as nothing there.
     return false;
   }
 }
@@ -35,6 +36,7 @@ export function isFolder(path: string | Buffer): boolean {
   try {
     return statSync(path).isDirectory();
   } catch {
+    // A missing or unreadable path is no folder the run can walk.
     return false;
   }
 }
@@ -43,6 +45,7 @@ export function isLink(root: string, path: string): boolean {
   try {
     return lstatSync(onDisk(root, path)).isSymbolicLink();
   } catch {
+    // A path lstat cannot reach is no link that could lead out of the tree.
     return false;
   }
 }
@@ -75,11 +78,13 @@ export function standingAt(path: string): Standing | null {
   try {
     link = lstatSync(path).isSymbolicLink();
   } catch {
+    // Nothing stands where lstat reaches nothing.
     return null;
   }
   try {
     return { link, leadsTo: kindOfStats(statSync(path)) };
   } catch {
+    // A link whose target is gone or out of reach leads to nothing.
     return { link, leadsTo: null };
   }
 }
@@ -90,6 +95,7 @@ export function identityOf(root: string, path: string): string | null {
     const { dev, ino } = lstatSync(onDisk(root, path), { bigint: true });
     return `${dev}:${ino}`;
   } catch {
+    // A path that cannot be read has no identity, so no other name is the same file.
     return null;
   }
 }
@@ -98,6 +104,7 @@ export function isReadThroughLink(root: string, file: string): boolean {
   try {
     return realpathSync(join(root, file)) !== join(root, file);
   } catch {
+    // A path that does not resolve leads through no link; the read that follows names why it fails.
     return false;
   }
 }

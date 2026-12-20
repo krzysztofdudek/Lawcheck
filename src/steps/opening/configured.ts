@@ -81,6 +81,7 @@ export function runnerNamed(root: string): string | null {
     const bytes = readWhole(join(root, CONFIG), CONFIG);
     return bytes.length > CONFIG_BYTES ? null : runnerOf(decode(bytes));
   } catch {
+    // Only prime asks, and it starts a session and ends nothing; check names what is wrong with the config.
     return null;
   }
 }

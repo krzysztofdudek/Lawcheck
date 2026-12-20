@@ -14,6 +14,7 @@ function isStale(lock: string): boolean {
   try {
     if (Date.now() - statSync(lock).mtimeMs > LOCK_WAIT_MS) return true;
   } catch {
+    // The lock is gone already, so there is no stale lock to break.
     return false;
   }
   try {
@@ -29,6 +30,7 @@ function isListed(folder: string, name: string): boolean {
   try {
     return readdirSync(folder).includes(name);
   } catch {
+    // A folder that cannot be listed holds no lock this run can see.
     return false;
   }
 }

@@ -59,12 +59,12 @@ export function gitRefusal(text: string): ErrorItem | null {
   return refusal(`git ${text.trim().slice('git version '.length)} is older than ${oldest}, the oldest git Lawcheck runs with`, `install git ${oldest} or later, then run lawcheck check`);
 }
 
-// A git that cannot start, or prints no version, is left to the command, which names it as no-git.
 export function gitNow(git: Git, cwd: string): string | null {
   try {
     const result = git.run(cwd, ['--version']);
     return result.status === 0 ? result.stdout.toString('utf8') : null;
   } catch {
+    // A git that cannot start, or prints no version, is left to the command, which names it as no-git.
     return null;
   }
 }

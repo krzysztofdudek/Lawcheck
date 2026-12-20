@@ -22,6 +22,7 @@ export function endpointOf(env: Env): { url: string } | { problem: string } | nu
   try {
     parsed = new URL(value);
   } catch {
+    // The parser's own words give an agent nothing to act on; the problem names the variable to fix.
     return { problem: 'LAWCHECK_REVIEWER_ENDPOINT is no URL' };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {

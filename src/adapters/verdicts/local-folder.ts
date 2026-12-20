@@ -38,6 +38,7 @@ export function removeLeftovers(local: string): void {
   try {
     names = readdirSync(local);
   } catch {
+    // No local folder, so nothing was left in it to remove.
     return;
   }
   for (const name of names) {
