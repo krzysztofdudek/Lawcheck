@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { anthropic } from '../../dist/providers/anthropic.js';
 
 const config = { ...DEFAULT_CONFIG, provider: 'anthropic' as const, model: 'm' };

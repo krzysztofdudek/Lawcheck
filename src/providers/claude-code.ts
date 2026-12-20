@@ -1,6 +1,6 @@
-import type { ReviewerConfig } from '../config.js';
+import type { Asked, Provider } from '../core/review/provider.js';
+import type { ReviewerConfig } from '../core/settings/settings.js';
 import type { Env } from './env.js';
-import type { Asked, Provider } from '../provider.js';
 import { failure, programProvider } from './program.js';
 import type { Ended } from './program.js';
 

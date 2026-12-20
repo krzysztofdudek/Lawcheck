@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { git, inTemp, lawcheck, ROOT } from '../acceptance/helpers.ts';
 import { SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
-import { parseConfig, RUNNER_COMMANDS, runnerOf } from '../../dist/config.js';
+import { parseConfig } from '../../dist/core/settings/layers.js';
+import { RUNNER_COMMANDS, runnerOf } from '../../dist/core/settings/runners.js';
 
 export const claims: Claims = {
   'block 1 under "Install globally"': 'tests/environments/systems.test.ts > test 205: the packed tarball, installed globally without the network, starts from every shell of the system and checks the sample',

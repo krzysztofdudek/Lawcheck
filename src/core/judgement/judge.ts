@@ -1,0 +1,146 @@
+import type { Law } from '../law/law.js';
+import type { Kinds } from '../law/rule-files.js';
+import type { TypedFile } from '../law/typing.js';
+import { WHY } from '../report/codes.js';
+import type { FindingCode } from '../report/codes.js';
+import { LAW } from '../report/paths.js';
+import type { Finding, Report, Unresolved, WaiverEntry } from '../report/shapes.js';
+import { sortFindings } from '../report/sorting.js';
+import type { RawFinding } from '../rule-answers/shapes.js';
+import type { Forbidden } from '../uses/judge-uses.js';
+import type { NotRead } from '../uses/not-read.js';
+import { waive } from '../waivers/waivers.js';
+import type { Waiver, WaiversRead } from '../waivers/waivers.js';
+
+export interface BuiltIn {
+  code: 'not-reviewed' | 'too-large-to-review';
+  rule: string;
+  file: string;
+  message: string;
+}
+
+export interface UsesRead {
+  forbidden: Forbidden[];
+  notRead: NotRead[];
+  unresolved: Unresolved[];
+  tooLarge: { file: string; message: string; type: string }[];
+}
+
+export interface JudgedRun {
+  law: Law;
+  files: TypedFile[];
+  reviewers: Kinds['reviewers'];
+  changed: Set<string>;
+  base: string | null;
+  mode: Report['mode'];
+  strict: boolean;
+}
+
+export interface FoundInRun {
+  raw: RawFinding[];
+  builtIn: BuiltIn[];
+  uses: UsesRead;
+  untyped: { file: string; message: string }[];
+  waiversOf: Map<string, WaiversRead>;
+  added: Set<Waiver> | null;
+}
+
+interface PlacedAt {
+  rule: string | null;
+  file: string;
+  line?: number;
+  message: string;
+  stops: boolean;
+  type?: string;
+  debt?: boolean;
+}
+
+type Placed = PlacedAt & ({ code: FindingCode; why?: undefined } | { code: string; why: string });
+
+// Counts in each waiver the findings it drops, so waiversOf is changed.
+export function judge(run: JudgedRun, found: FoundInRun): Report {
+  const places = new Places(run);
+  placeRules(places, run, found);
+  placeUses(places, run, found);
+  const { waiversOf, added } = found;
+  const waivers = run.files.flatMap(({ path }) => placeWaivers(places, run, { file: path, read: waiversOf.get(path)!, added }));
+  return {
+    mode: run.mode,
+    base: run.base,
+    changed: run.changed.size,
+    findings: sortFindings(places.change),
+    debt: sortFindings(places.debts),
+    waivers,
+    unresolved: found.uses.unresolved,
+  };
+}
+
+class Places {
+  readonly change: Finding[] = [];
+  readonly debts: Finding[] = [];
+  private readonly typeOf: Map<string, string>;
+
+  constructor(private readonly run: JudgedRun) {
+    this.typeOf = new Map(run.files.map((file) => [file.path, file.type.id]));
+  }
+
+  isDebt(file: string): boolean {
+    return !this.run.changed.has(file);
+  }
+
+  place(placed: Placed): void {
+    const { code, rule, file, line, message, stops, type = this.typeOf.get(file)!, debt = this.isDebt(file) } = placed;
+    const why = placed.why === undefined ? WHY[placed.code] : placed.why;
+    const severity = stops && (!debt || this.run.strict) ? 'error' : 'warning';
+    const at = line === undefined ? { file } : { file, line };
+    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, why });
+  }
+}
+
+function placeRules(places: Places, { law, mode }: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+  const enforced = (rule: string) => law.rules.get(rule)!.status === 'enforced';
+  for (const { rule, file, line, message } of raw) {
+    if (line !== undefined && waive(waiversOf.get(file)!.waivers, rule, line)) continue;
+    places.place({ code: rule, rule, file, line, message, stops: enforced(rule), why: law.rules.get(rule)!.why });
+  }
+  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' });
+}
+
+function placeUses(places: Places, { mode }: JudgedRun, { uses, untyped, waiversOf }: FoundInRun): void {
+  for (const { file, line, message } of uses.forbidden) {
+    if (waive(waiversOf.get(file)!.waivers, 'forbidden-use', line)) continue;
+    places.place({ code: 'forbidden-use', rule: null, file, line, message, stops: true });
+  }
+  for (const { file, type, message } of uses.tooLarge) {
+    if (places.isDebt(file) && mode !== 'full') continue;
+    places.place({ code: 'uses-not-read', rule: null, file, type, message, stops: true });
+  }
+  for (const { file, message } of untyped) places.place({ code: 'untyped-file', rule: null, file, type: '', message, stops: true });
+  for (const { type, debt, message } of uses.notRead) {
+    places.place({ code: 'uses-not-read', rule: null, file: LAW, line: type.line, type: type.id, message, debt, stops: false });
+  }
+}
+
+interface WaiversOfFile {
+  file: string;
+  read: WaiversRead;
+  added: Set<Waiver> | null;
+}
+
+function unusedMessage(waiver: Waiver, valid: Waiver[]): string {
+  const taken = valid.find((other) => other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0);
+  const because = taken === undefined ? '' : `; the waiver on line ${taken.line} already drops the findings of that line`;
+  return `the waiver of '${waiver.rule}' drops no finding${because}`;
+}
+
+function placeWaivers(places: Places, { reviewers }: JudgedRun, { file, read, added }: WaiversOfFile): WaiverEntry[] {
+  for (const { code, line, message } of read.problems) places.place({ code, rule: null, file, line, message, stops: true });
+  return read.waivers.map((waiver) => {
+    const { line, rule, waived, reason } = waiver;
+    if (waived === 0 && !reviewers.has(rule)) {
+      const message = unusedMessage(waiver, read.waivers);
+      places.place({ code: 'waiver-unused', rule: null, file, line, message, stops: false });
+    }
+    return { file, line, rule, debt: places.isDebt(file), waived, reason, added: added === null ? null : added.has(waiver) };
+  });
+}

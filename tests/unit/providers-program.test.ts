@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { geminiCli } from '../../dist/providers/gemini-cli.js';
 import { failure, LAWCHECK_VARIABLES, lastLine, plainOutput, programEnv, SIGN_IN_VARIABLES } from '../../dist/providers/program.js';
 import { writeFakeProgram } from '../acceptance/fake-reviewer.ts';

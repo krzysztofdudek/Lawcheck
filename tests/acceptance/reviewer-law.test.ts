@@ -931,7 +931,7 @@ const CHECK = 'lawcheck check';
 const SECOND = 'src/core/added.ts';
 const THIRD = 'src/core/void.ts';
 const LIMIT = 'more than the 200,000 findings with 16,777,216 characters one run may hold';
-const NARROW = 'next: narrow the types whose files bring so many findings, then run lawcheck check';
+const NARROW = 'next: run lawcheck check <path> on one file at a time and fix what it finds, then run lawcheck check';
 // The messages of 4,096 findings of 4,096 characters are all a run may hold, so whatever a later step adds passes the limit at its own file.
 const returning = (count: number) => `export function check({ files }) {\n  return files[0].path === '${F_PATH}' ? Array.from({ length: ${count} }, () => ({ message: 'm'.repeat(4096) })) : [];\n}\n`;
 const fillTheRun = (r: string) => setRule(r, 'no-console', returning(4096));

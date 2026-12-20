@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { version as lawcheckVersion } from './args.js';
 import type { TypedFile } from './core/law/typing.js';
 import { readError } from './core/report/errors.js';
 import { PARSE_THREAD_BYTES, USES_FILE_BYTES, treeMemoryBound } from './core/report/limits.js';
@@ -10,6 +9,8 @@ import { LOCAL } from './core/report/paths.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { decode, firstLine, isBinary } from './core/text/lines.js';
 import { comparePaths } from './core/text/order.js';
+import type { Answer, Use } from './core/uses/use.js';
+import { version as lawcheckVersion } from './args.js';
 import { getLanguageForExtension, primaryExtensionForLanguage, relationLanguageForPath } from '@chrisdudek/runes/grammars';
 import {
   assembleCsharpCandidates,
@@ -32,19 +33,6 @@ import { createParserHost, fileSha256 } from '@chrisdudek/runes/ast';
 import { cores, memoryTotal, spare } from './limits.js';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-
-export type Reason = 'unfollowed' | 'unowned';
-
-export type Answer =
-  | { kind: 'file'; file: string }
-  | { kind: 'outside' }
-  | { kind: 'ambiguous'; what: string; candidates: string[] }
-  | { kind: 'none'; what: string; reason: Reason | null; candidates: string[] };
-
-export interface Use {
-  line: number;
-  answer: Answer;
-}
 
 export interface ScriptView {
   language: string;

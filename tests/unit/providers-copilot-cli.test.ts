@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { copilotArguments, copilotCli, copilotServers, findCopilot } from '../../dist/providers/copilot-cli.js';
 
 test('test 408: the arguments: silent, no questions, no instructions, no MCP server, no tool, no temporary folder', () => {

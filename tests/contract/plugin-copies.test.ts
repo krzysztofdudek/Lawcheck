@@ -6,10 +6,10 @@ import { devNull } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { git, inTemp, newRepository, ROOT, write } from '../acceptance/helpers.ts';
-import * as config from '../../dist/config.js';
 import * as files from '../../dist/files.js';
 import * as limits from '../../dist/core/report/limits.js';
 import { CONFIG, LAW, LOCAL, RULES_DIR, touchesLaw } from '../../dist/core/report/paths.js';
+import * as runners from '../../dist/core/settings/runners.js';
 import { plain } from '../../dist/core/text/escapes.js';
 import { firstLine as toolFirstLine, splitLines } from '../../dist/core/text/lines.js';
 import * as names from '../../dist/core/text/names.js';
@@ -18,7 +18,7 @@ import * as output from '../../dist/output.js';
 import { NO_REVIEWER } from '../../dist/prime.js';
 import * as programs from '../../dist/programs.js';
 import * as setup from '../../dist/setup.js';
-import { addedWaivers, MARKER, parseWaivers } from '../../dist/waivers.js';
+import { addedWaivers, MARKER, parseWaivers } from '../../dist/core/waivers/waivers.js';
 import { Deadline } from '../../plugin/hooks/lib/deadline.mjs';
 import * as hookLawcheck from '../../plugin/hooks/lib/lawcheck.mjs';
 import { badRunner, PRIME_NO_REVIEWER } from '../../plugin/hooks/lib/messages.mjs';
@@ -91,9 +91,9 @@ const COPIES: Copy[] = [
     equal: [...TEXTS, 'a\nb', '\na', new Error('x').message].map((text) => [text]),
     differs: [{ why: 'the hook ends a line at the line feed alone, and plainText then writes the carriage return as \\r', given: ['a\r\nb'], hook: 'a\r', tool: 'a' }],
   },
-  { piece: 'RUNNERS', hook: () => hookRepository.RUNNERS, tool: () => config.RUNNER_COMMANDS, equal: ONCE },
-  { piece: 'badRunner', hook: () => taken(badRunner('x')), tool: () => taken(config.unknownRunner('x')), equal: ONCE },
-  { piece: 'runnerValue', hook: hookRepository.runnerValue, tool: config.runnerOf, equal: CONFIGS.map((text) => [text]) },
+  { piece: 'RUNNERS', hook: () => hookRepository.RUNNERS, tool: () => runners.RUNNER_COMMANDS, equal: ONCE },
+  { piece: 'badRunner', hook: () => taken(badRunner('x')), tool: () => taken(runners.unknownRunner('x')), equal: ONCE },
+  { piece: 'runnerValue', hook: hookRepository.runnerValue, tool: runners.runnerOf, equal: CONFIGS.map((text) => [text]) },
   { piece: 'CONFIG_BYTES', hook: () => hookRepository.CONFIG_BYTES, tool: () => limits.CONFIG_BYTES, equal: ONCE },
   {
     piece: 'variableOf',

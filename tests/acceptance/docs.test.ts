@@ -6,7 +6,7 @@ import { atOnce, inTemp, lawcheck, lawcheckAt, ROOT } from './helpers.ts';
 import { fakeWrites } from '../harness/tool.ts';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { WHY } from '../../dist/core/report/codes.js';
-import { parseConfig } from '../../dist/config.js';
+import { parseConfig } from '../../dist/core/settings/layers.js';
 import { readArguments } from '../../dist/args.js';
 import { parseArguments } from '../../dist/cli.js';
 import { fitChangelog } from '../../dist/docs.js';

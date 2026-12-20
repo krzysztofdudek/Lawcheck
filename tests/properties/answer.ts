@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { checkAnswer, takeAnswer } from '../../dist/prompt.js';
+import { checkAnswer, takeAnswer } from '../../dist/core/review/answer.js';
 import { PURE_CALL_BUDGET_MS } from '../numbers.ts';
 import { pure, within } from './support.ts';
 import type { Speed } from './support.ts';

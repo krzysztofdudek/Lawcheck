@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPublicKey, verify } from 'node:crypto';
-import { checkAnswer } from '../../dist/prompt.js';
+import { checkAnswer } from '../../dist/core/review/answer.js';
 import { inTemp, lawcheck, newRepository, REVIEWER_CONFIG } from '../acceptance/helpers.ts';
 import { KEY_TEXT } from '../../dist/core/law/keys.js';
 import { withFake } from '../acceptance/fake-reviewer.ts';

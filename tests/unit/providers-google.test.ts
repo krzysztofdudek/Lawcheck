@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { google } from '../../dist/providers/google.js';
 
 const config = { ...DEFAULT_CONFIG, provider: 'google' as const, model: 'm' };

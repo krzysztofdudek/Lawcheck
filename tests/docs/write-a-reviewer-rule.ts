@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseConfig } from '../../dist/config.js';
+import { parseConfig } from '../../dist/core/settings/layers.js';
 import { defaultAnswer, ollama, withFake } from '../acceptance/fake-reviewer.ts';
 import { git, inTemp, lawcheck, newRepository, write } from '../acceptance/helpers.ts';
 import { SCENARIO } from '../contract/docs-blocks.ts';

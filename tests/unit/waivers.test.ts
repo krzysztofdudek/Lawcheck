@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedWaivers, parseWaivers, waive } from '../../dist/waivers.js';
+import { addedWaivers, parseWaivers, waive } from '../../dist/core/waivers/waivers.js';
 
 const RULES = new Set(['no-console', 'no-todo']);
 

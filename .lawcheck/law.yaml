@@ -39,13 +39,13 @@ rules:
 types:
   source:
     about: Lawcheck's own code. A file outside every folder below may use nothing.
-    paths: ["src/**", "!src/{args,check,cli,config,docs,doctor,environment,explain,files,guard,init,keys,lawchange,limits,main,output,prime,programs,progress,prompt,readers,review,rules,runner,runner-trace,setup,try,uses,verdicts,waivers,work}.ts", "!src/bin.cts", "!src/providers/{anthropic,claude-code,codex,copilot-cli,gemini-cli,google,http,index,ollama,openai,openai-compatible,program}.ts"]
+    paths: ["src/**", "!src/{args,check,cli,config,docs,doctor,environment,explain,files,guard,init,keys,lawchange,limits,main,output,prime,programs,progress,readers,review,rules,runner,runner-trace,setup,try,verdicts,work}.ts", "!src/bin.cts", "!src/providers/{anthropic,claude-code,codex,copilot-cli,gemini-cli,google,http,index,ollama,openai,openai-compatible,program}.ts"]
     may_use: []
     rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why]
     types:
       tool:
         about: The tool as a program, its entry, its main thread and its worker. It reads the arguments and the environment, runs one command, prints and exits.
-        paths: ["src/*.{ts,cts}", "!src/provider.ts"]
+        paths: ["src/*.{ts,cts}"]
         may_use: [tool, command, step, adapter, output, core, protocol]
       runner:
         about: The sealed program that loads script rules and answers the tool. It runs under Node's permission model.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { ollama } from '../../dist/providers/ollama.js';
 
 const config = { ...DEFAULT_CONFIG, provider: 'ollama' as const, model: 'm', timeout: 300 };

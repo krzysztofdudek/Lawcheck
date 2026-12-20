@@ -520,7 +520,7 @@ test('test 1398: a rule that hangs, ends its process, has its process killed as 
 test('test 1398: the findings of a rule count toward the run once, whether it ran in a shared runner or again alone', async () => {
   const two = "export function check() { return [{ message: 'one' }, { message: 'two' }]; }\n";
   await withRules({ 'fine.mjs': two, 'throws.mjs': "let calls = 0;\nexport function check() { if (++calls === 2) throw new Error('broke'); return [{ message: 'before the throw' }]; }\n" }, async (root, task) => {
-    const { FindingBudget } = await import('../../dist/rules.js');
+    const { FindingBudget } = await import('../../dist/core/rule-answers/budget.js');
     const budget = new FindingBudget();
     const tasks = [task('fine'), task('throws', { files: ['a.ts', 'b.ts'] })].map(({ run }) => ({ run: { ...(run as object), budget } as never }));
     const outcomes = await runRules(tasks, 1);

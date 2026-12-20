@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeMessage, validate } from '../../dist/rules.js';
+import { normalizeMessage, validate } from '../../dist/core/rule-answers/validate.js';
 
 const FILE = { path: 'src/a.ts', type: { id: 'source' }, rules: [], text: 'a\nb\n', lines: ['a', 'b'] } as never;
 

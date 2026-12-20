@@ -13,7 +13,7 @@ const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
 const UNRESOLVED = [{ file: 'scripts/grammars.ts', what: '..', answer: 'none', reason: 'unfollowed' }];
-const UNSORTED = new Set(['args', 'check', 'cli', 'config', 'docs', 'doctor', 'environment', 'explain', 'files', 'guard', 'init', 'keys', 'lawchange', 'limits', 'main', 'output', 'prime', 'programs', 'progress', 'prompt', 'readers', 'review', 'rules', 'setup', 'try', 'uses', 'verdicts', 'waivers', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['anthropic', 'claude-code', 'codex', 'copilot-cli', 'gemini-cli', 'google', 'http', 'index', 'ollama', 'openai', 'openai-compatible', 'program'].map((name) => `src/providers/${name}.ts`), ['src/provider.ts', 'src/runner.ts', 'src/runner-trace.ts', 'tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']));
+const UNSORTED = new Set(['args', 'check', 'cli', 'config', 'docs', 'doctor', 'environment', 'explain', 'files', 'guard', 'init', 'keys', 'lawchange', 'limits', 'main', 'output', 'prime', 'programs', 'progress', 'readers', 'review', 'rules', 'setup', 'try', 'verdicts', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['anthropic', 'claude-code', 'codex', 'copilot-cli', 'gemini-cli', 'google', 'http', 'index', 'ollama', 'openai', 'openai-compatible', 'program'].map((name) => `src/providers/${name}.ts`), ['src/runner.ts', 'src/runner-trace.ts', 'tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']));
 
 interface Finding {
   code: string;
@@ -246,7 +246,7 @@ function layering(commands: string[]): string {
   const calls = ['src/review.ts', 'src/steps/running/review*.ts', 'src/steps/running/review*/**'];
   const providers = ['src/providers/**', 'src/adapters/providers/**'];
   const runs = ['src/rules.ts', 'src/steps/running/script*.ts', 'src/steps/running/companion*.ts', 'src/adapters/rule-host/**'];
-  const contract = ['src/provider.ts'];
+  const contract = ['src/provider.ts', 'src/core/review/provider.ts'];
   const rest = ['**', ...[...calls, ...providers, ...runs, ...contract, `src/{${commands.join(',')}}.ts`, 'src/commands/**'].map((path) => `!${path}`)];
   const types = Object.fromEntries(commands.map((name) => [`command-${name}`, { paths: [`src/${name}.ts`, `src/commands/${name}.ts`, `src/commands/${name}/**`], may_use: [`command-${name}`, 'review', 'providers', 'rule-runs', 'provider-contract', 'rest'] }]));
   return stringify({

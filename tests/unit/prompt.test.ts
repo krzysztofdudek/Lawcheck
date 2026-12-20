@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { example, exampleText } from '../harness/examples.ts';
-import { buildPrompt, checkAnswer, cleanMessage, FRAME, numbered, size, takeAnswer } from '../../dist/prompt.js';
+import { buildPrompt, FRAME, numbered, size } from '../../dist/core/review/prompt.js';
+import { checkAnswer, cleanMessage, takeAnswer } from '../../dist/core/review/answer.js';
 import { ANSWER_GROWTH, ANSWER_ROUNDS } from '../numbers.ts';
 
 const R = new URL('../reviewer-sample/', import.meta.url);

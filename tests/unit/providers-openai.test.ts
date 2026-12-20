@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_CONFIG } from '../../dist/config.js';
+import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { openai } from '../../dist/providers/openai.js';
 
 const config = { ...DEFAULT_CONFIG, provider: 'openai' as const, model: 'm' };
