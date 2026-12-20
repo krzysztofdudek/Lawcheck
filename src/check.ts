@@ -3,34 +3,34 @@ import { comparePaths, nestedReason, nestedRepositories, repositoryHolding } fro
 import { compilePattern } from './glob.js';
 import { hide, SIGNING_KEY } from './keys.js';
 import type { ReviewerConfig } from './config.js';
-import { patternFor, takesWaivers } from './law.js';
+import { patternFor } from './law.js';
 import type { Law } from './law.js';
 import { addedWaiversLine, blocking, fixNext, plural, sortFindings, WHY } from './output.js';
 import type { ErrorItem, Finding, Next, Report, Unresolved, WaiverEntry } from './output.js';
-import { buildPrompt, cleanMessage, FRAME, size } from './prompt.js';
+import { cleanMessage } from './prompt.js';
 import type { AnswerFinding } from './prompt.js';
 import { createProvider } from './providers/index.js';
 import { ownersOf, readerOf, readUses, ruleReads, siblingsOf } from './readers.js';
 import type { ScriptView } from './readers.js';
 import { atBase, kindsAt, lawAt, lawChangeLine, lawChanges, localConfigOfChange, packagesOfChange, writeRules } from './lawchange.js';
 import type { LawAt } from './lawchange.js';
-import { call, preflight } from './review.js';
-import type { Ask } from './review.js';
-import { contextOf, crashError, FindingBudget, resolveCompanions, rulesDeadline, runnerErrors, runRules, slowMessage, tooManyFindings } from './rules.js';
-import type { CompanionRun, CopyOfRules, RawFinding } from './rules.js';
+import { call, preflight, reviewOf } from './review.js';
+import type { Ask, ReviewRun } from './review.js';
+import { FindingBudget, guardRunner, outcomeError, resolveCompanions, rulesDeadline, runRules, slowMessage, tooManyFindings } from './rules.js';
+import type { Companions, CompanionRun, CopyOfRules, RawFinding } from './rules.js';
 import { decode, filesOfTypes, isBinary, splitLines } from './types.js';
 import { bytesOf, fromCwd, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, RULES_DIR, LAW, selectTargets, Stop, stopped, theChange, touchesLaw, typingErrors, workFiles } from './setup.js';
-import type { Kinds, Read, ReviewerRule } from './setup.js';
+import type { Kinds, Read } from './setup.js';
 import { judgeUses, listInForce, notRead } from './uses.js';
 import type { Forbidden, NotRead, Target } from './uses.js';
 import type { TypedFile } from './types.js';
 import type { CheckContext } from './args.js';
-import { countPasses, FULL_NEXT, readFailure, readPasses, reviewKey, signingKey, Unwritable, VERDICTS, VerdictsFull, VerdictsUnreadable, VerdictWriter } from './verdicts.js';
+import { countPasses, FULL_NEXT, readPasses, signingKey, Unwritable, VERDICTS, VerdictsFull, VerdictsUnreadable, VerdictWriter } from './verdicts.js';
 import type { Passes, Signer } from './verdicts.js';
-import { addedWaivers, parseWaivers, waive, waivedLines } from './waivers.js';
+import { addedWaivers, parseWaivers, waivable, waive, waiversIn } from './waivers.js';
 import { count, mib, points, RUN_FINDINGS, RUN_MESSAGE_CHARS, USES_FILE_BYTES } from './limits.js';
 import { step } from './progress.js';
-import type { Waiver, WaiverProblem } from './waivers.js';
+import type { Waiver } from './waivers.js';
 
 export { findRoot } from './setup.js';
 
@@ -64,7 +64,7 @@ export async function check(options: CheckOptions, context: CheckContext): Promi
     const copy = from !== null && loads ? writeRules(root, from) : null;
     try {
       const ofCopy: CopyOfRules | undefined = copy === null ? undefined : { folder: copy.folder, ref: from!.ref, again: againCommand(options) };
-      return await checkAt(root, options, context, { law, config, listed, files, read, kinds, typed, untyped, chosen, elsewhere, modules: copy?.folder ?? root, copy: ofCopy });
+      return { report: await checkAt(root, options, context, { law, config, listed, files, read, kinds, typed, untyped, chosen, elsewhere, modules: copy?.folder ?? root, copy: ofCopy }) };
     } finally {
       copy?.release();
     }
@@ -97,7 +97,8 @@ interface Front {
   copy?: CopyOfRules;
 }
 
-async function checkAt(root: string, options: CheckOptions, context: CheckContext, front: Front): Promise<CheckOutcome> {
+// Every step ends the run by throwing Stop, so the first fault met is the one the run reports.
+async function checkAt(root: string, options: CheckOptions, context: CheckContext, front: Front): Promise<Report> {
   const { law, config, files, read, kinds, typed, chosen } = front;
   const named = chosen !== null;
   const { base, changed } = named ? { base: null, changed: new Set(chosen) } : theChange(root, files, options.base, context.env, options.full);
@@ -108,6 +109,9 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
   const untyped = (options.full ? front.untyped : front.untyped.filter((path) => changed.has(path))).map((path) => ({ file: path, message: untypedMessage(law, path) }));
   const filesOf = filesOfTypes(typed, law);
   const budget = new FindingBudget();
+  const spend = (path: string, findings: number, chars: number, calls = 0): void => {
+    if (budget.addAt(findings, chars)) throw new Stop([tooManyAt(path, budget)], calls);
+  };
   const deadline = rulesDeadline();
   const reads = ruleReads({ root, files, ...ownersOf(files, read, typed) });
   const tasks = [...kinds.scripts]
@@ -121,35 +125,28 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
       },
     }));
   const paired = [...kinds.reviewers].filter(([, reviewer]) => reviewer.companion !== null).map(([rule]) => ({ rule, files: run.filter((file) => file.rules.includes(rule)) })).filter(({ files: bound }) => bound.length > 0);
-  if (tasks.length > 0 || paired.length > 0) {
-    const errors = runnerErrors(root);
-    if (errors.length > 0) return { errors };
-  }
-  const ran = await runRules(tasks.map(({ task }) => task));
-  const outcomes = tasks.map(({ rule }, at) => ({ rule, outcome: ran[at]! }));
-  const crashes: ErrorItem[] = [];
-  const raw: RawFinding[] = [];
-  for (const { rule, outcome } of outcomes) {
-    if ('broken' in outcome) return { errors: [{ code: 'runner-failed', file: null, line: null, message: outcome.broken }] };
-    if ('crash' in outcome) crashes.push(crashError(`${RULES_DIR}${rule}.mjs`, outcome, front.copy)); else if ('slow' in outcome) crashes.push({ code: 'rules-too-slow', file: `${RULES_DIR}${rule}.mjs`, line: null, message: outcome.slow });
-    else for (const finding of outcome.findings) raw.push(finding);
-  }
-  if (crashes.length > 0) {
-    deadline.clear();
-    return { errors: crashes };
-  }
-  if (budget.passed()) {
-    deadline.clear();
-    return { errors: tooManyFindings(budget) };
-  }
+  if (tasks.length > 0 || paired.length > 0) guardRunner(root);
   const companionRun = { root, modules: front.modules, files, read, filesOf, serve: reads, signal: deadline.signal, copy: front.copy };
-  const resolved = await resolveCompanions(companionRun, kinds.reviewers, paired);
-  deadline.clear();
-  if ('errors' in resolved) return { errors: resolved.errors };
-  const companions = resolved.companions;
+  const raw: RawFinding[] = [];
+  let companions: Companions;
+  try {
+    const ran = await runRules(tasks.map(({ task }) => task));
+    const crashes: ErrorItem[] = [];
+    for (const [at, { rule }] of tasks.entries()) {
+      const outcome = ran[at]!;
+      if ('findings' in outcome) for (const finding of outcome.findings) raw.push(finding);
+      else crashes.push(outcomeError(`${RULES_DIR}${rule}.mjs`, outcome, front.copy));
+    }
+    if (crashes.length > 0) {
+      throw new Stop(crashes);
+    }
+    if (budget.passed()) throw new Stop(tooManyFindings(budget));
+    companions = await resolveCompanions(companionRun, kinds.reviewers, paired);
+  } finally {
+    deadline.clear();
+  }
 
   const uses = await readTheUses(root, files, read, typed, run, changed);
-  if ('errors' in uses) return { errors: uses.errors };
   const byFile = new Map<string, { count: number; chars: number }>();
   const tally = (path: string, text: string) => {
     const own = byFile.get(path) ?? { count: 0, chars: 0 };
@@ -162,35 +159,37 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
   for (const item of untyped) tally(item.file, item.message);
   for (const path of [...byFile.keys()].sort(comparePaths)) {
     const own = byFile.get(path)!;
-    if (budget.addAt(own.count, own.chars)) return { errors: [tooManyAt(path, budget)] };
+    spend(path, own.count, own.chars);
   }
 
-  const ruleIds = new Set([...law.rules.keys(), 'forbidden-use']);
-  const waiversOf = new Map<string, ReturnType<typeof parseWaivers>>();
+  const ruleIds = waivable(law);
+  const waiversOf = new Map<string, WaiversRead>();
   for (const file of run) {
-    const parsed = takesWaivers(file.type) ? parseWaivers(file.lines, ruleIds) : { waivers: [], problems: [] };
+    const parsed = waiversIn(file, ruleIds);
     waiversOf.set(file.path, parsed);
     let chars = 0;
     for (const problem of parsed.problems) chars += points(problem.message);
     for (const waiver of parsed.waivers) chars += points(waiver.reason);
-    if (budget.addAt(parsed.problems.length + parsed.waivers.length, chars)) return { errors: [tooManyAt(file.path, budget)] };
+    spend(file.path, parsed.problems.length + parsed.waivers.length, chars);
   }
   const review = `lawcheck check${options.strict === true ? ' --strict' : ''} --review${options.base === null ? '' : ` --base ${hide(options.base)}`}${typeof options.lawFrom === 'string' ? ` --law-from ${hide(options.lawFrom)}` : ''}`;
   const cap = options.maxCalls ?? config.maxCalls;
 
-  const roomOf = () => verdictRoom(root, law, typed, kinds, companionRun);
+  const reviews: ReviewRun = { root, law, config, reviewers: kinds.reviewers, companions };
+  const roomOf = () => verdictRoom(reviews, typed, companionRun);
   let verdicts: Passes;
   try {
     verdicts = readPasses(root, law.signers);
   } catch (error) {
     if (!(error instanceof VerdictsUnreadable) || !error.cause.startsWith('it holds more')) throw error;
-    const room = await roomOf();
-    if (typeof room !== 'string') return { errors: room };
-    return { errors: [{ code: 'file-unreadable', file: VERDICTS, line: null, message: `the file cannot be read (${error.cause}); ${room}`, next: FULL_NEXT }] };
+    throw new Stop([{ code: 'file-unreadable', file: VERDICTS, line: null, message: `the file cannot be read (${error.cause}); ${await roomOf()}`, next: FULL_NEXT }]);
   }
   const asks: Ask[] = [];
   const builtIn: BuiltIn[] = [];
-  const reviewerRaw = (file: string, rule: string, findings: AnswerFinding[]) => {
+  const reviewerRaw = (file: string, rule: string, findings: AnswerFinding[], calls = 0) => {
+    let chars = 0;
+    for (const finding of findings) chars += points(finding.message);
+    spend(file, findings.length, chars, calls);
     for (const finding of findings) {
       const item: RawFinding = { rule, file, message: cleanMessage(finding.message) };
       if (finding.line !== null) item.line = finding.line;
@@ -199,36 +198,19 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
   };
   for (const file of run) {
     const bound = file.rules.filter((rule) => kinds.reviewers.has(rule)).sort(comparePaths);
+    const reviewed = { path: file.path, text: file.text, waivers: waiversOf.get(file.path)!.waivers };
     for (const rule of bound) {
-      const reviewer = kinds.reviewers.get(rule)!;
-      const why = law.rules.get(rule)!.why;
-      const waived = waivedLines(waiversOf.get(file.path)!.waivers, rule);
-      const context = contextOf(reviewer, companions, rule, file.path);
-      const key = reviewKey({ frame: FRAME, ruleId: rule, why, ruleText: reviewer.text, context, filePath: file.path, fileText: file.text, waived, companion: reviewer.companion });
-      if (verdicts.has(`${key} ${rule}`)) continue;
-      const lineCount = file.lines.length;
-      if (!options.again) {
-        const cached = readFailure(root, key, rule, lineCount);
-        if (cached !== null) {
-          let chars = 0;
-          for (const finding of cached) chars += points(finding.message);
-          if (budget.addAt(cached.length, chars)) return { errors: [tooManyAt(file.path, budget)] };
-          reviewerRaw(file.path, rule, cached);
-          continue;
-        }
-      }
-      const prompt = buildPrompt({ why, ruleText: reviewer.text, context, filePath: file.path, fileText: file.text, waived });
-      const characters = size(prompt);
-      if (characters > config.maxChars) {
+      const review = reviewOf(reviews, reviewed, rule).state(verdicts, options.again);
+      if (review.state === 'failed') reviewerRaw(file.path, rule, review.findings);
+      if (review.state === 'not-reviewed') asks.push(review.ask);
+      if (review.state === 'too-large') {
         builtIn.push({
           code: 'too-large-to-review',
           rule,
           file: file.path,
-          message: `the prompt for ${rule} holds ${characters} characters; reviewer.max_chars is ${config.maxChars}`,
+          message: `the prompt for ${rule} holds ${review.characters} characters; reviewer.max_chars is ${config.maxChars}`,
         });
-        continue;
       }
-      asks.push({ file: file.path, rule, key, prompt, lineCount, waived: new Set(waived) });
     }
   }
 
@@ -239,15 +221,13 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
     const provider = createProvider(config, context.env);
     const signing = law.signers === null ? { signer: null } : signerOf(law.signers, context.env, review);
     const blocked = [...preflight(provider, config, cap, asks.length, review), ...('problem' in signing ? [signing.problem] : [])];
-    if (blocked.length > 0 || 'problem' in signing) return { errors: blocked };
+    if (blocked.length > 0 || 'problem' in signing) throw new Stop(blocked);
     const writer = new VerdictWriter(root, signing.signer);
     try {
       writer.ready(asks.map((ask) => ask.rule));
     } catch (error) {
       if (!(error instanceof VerdictsFull)) throw error;
-      const room = await roomOf();
-      if (typeof room !== 'string') return { errors: room };
-      return { errors: [{ code: 'file-unwritable', file: VERDICTS, line: null, message: `cannot be written (${error.cause}); ${room}`, next: FULL_NEXT }] };
+      throw new Stop([{ code: 'file-unwritable', file: VERDICTS, line: null, message: `cannot be written (${error.cause}); ${await roomOf()}`, next: FULL_NEXT }]);
     }
     context.warn?.(`lawcheck: ${plural(asks.length, 'reviewer call')} to ${config.provider}`);
     let result: Awaited<ReturnType<typeof call>>;
@@ -255,40 +235,33 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
       result = await call(asks, provider!, writer, { cap, parallel: config.parallel, timeoutSeconds: config.timeout });
     } catch (error) {
       if (!(error instanceof Unwritable)) throw error;
-      let room = '';
-      if (error instanceof VerdictsFull) {
-        const known = await roomOf();
-        if (typeof known !== 'string') return { errors: known };
-        room = `; ${known}`;
-      }
-      return { errors: [{ code: 'file-unwritable', file: error.path, line: null, message: `cannot be written (${error.cause}), so the answers of the reviewer calls this run made are lost${room}`, ...(error.next === null ? {} : { next: error.next }) }] };
+      const room = error instanceof VerdictsFull ? `; ${await roomOf()}` : '';
+      throw new Stop([{ code: 'file-unwritable', file: error.path, line: null, message: `cannot be written (${error.cause}), so the answers of the reviewer calls this run made are lost${room}`, ...(error.next === null ? {} : { next: error.next }) }]);
     }
     callsMade = result.sent;
     if (result.failed.length > 0) {
       const again = 'run the same command again; what was answered is kept, so it asks only the rest';
-      return {
-        errors: result.failed.map((f) => ({ code: f.code, file: f.ask.file, line: null, message: f.message, ...(f.fix === undefined ? {} : { next: `${f.fix}, then ${again}` }) })),
-        calls: callsMade,
-      };
+      throw new Stop(
+        result.failed.map((f) => ({ code: f.code, file: f.ask.file, line: null, message: f.message, ...(f.fix === undefined ? {} : { next: `${f.fix}, then ${again}` }) })),
+        callsMade,
+      );
     }
-    for (const answered of result.answered) {
-      let chars = 0;
-      for (const finding of answered.findings) chars += points(finding.message);
-      if (budget.addAt(answered.findings.length, chars)) return { errors: [tooManyAt(answered.ask.file, budget)], calls: callsMade };
-      reviewerRaw(answered.ask.file, answered.ask.rule, answered.findings);
-    }
+    for (const { ask, findings } of result.answered) reviewerRaw(ask.file, ask.rule, findings, callsMade);
     passesRecorded = writer.added;
     missing = [];
   }
   for (const ask of missing) {
     const message = verdicts.uncounted(`${ask.key} ${ask.rule}`) ? `${ask.rule} has a pass for this content that no signer of the law signed` : `${ask.rule} has no verdict for this content`;
-    if (budget.addAt(1, points(message))) return { errors: [tooManyAt(ask.file, budget)] };
+    spend(ask.file, 1, points(message));
     builtIn.push({ code: 'not-reviewed', rule: ask.rule, file: ask.file, message });
   }
 
   step('judging the findings');
   const added = base === null ? null : addedInChange(root, base, run, changed, waiversOf, ruleIds);
-  const report = judge(law, run, raw, builtIn, uses, untyped, waiversOf, added, kinds.reviewers, changed, base, named ? 'paths' : options.full ? 'full' : 'change', options.strict === true);
+  const report = judge(
+    { law, files: run, reviewers: kinds.reviewers, changed, base, mode: named ? 'paths' : options.full ? 'full' : 'change', strict: options.strict === true },
+    { raw, builtIn, uses, untyped, waiversOf, added },
+  );
   report.reviews = {
     missing: [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length,
     calls_made: callsMade,
@@ -314,7 +287,7 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
   }
   notes.push(...front.elsewhere);
   report.note = notes.length === 0 ? null : notes.join('\n');
-  return { report };
+  return report;
 }
 
 // A run that records a pass the law would not count pays for calls that leave every file not-reviewed, so the key is checked before the first call.
@@ -373,28 +346,19 @@ function unseenRepositories(root: string, listed: Set<string>, law: Law): string
 }
 
 // What the reviews of this tree need of a full verdicts file, worked out with no call: its passes, those the files of the tree need, and the calls a review of every file of the law would take.
-async function verdictRoom(root: string, law: Law, typed: TypedFile[], kinds: Kinds, run: CompanionRun): Promise<string | ErrorItem[]> {
-  const paired = [...kinds.reviewers].filter(([, reviewer]) => reviewer.companion !== null).map(([rule]) => ({ rule, files: typed.filter((file) => file.rules.includes(rule)) })).filter(({ files }) => files.length > 0);
+async function verdictRoom(reviews: ReviewRun, typed: TypedFile[], run: CompanionRun): Promise<string> {
+  const { root, law, reviewers } = reviews;
+  const paired = [...reviewers].filter(([, reviewer]) => reviewer.companion !== null).map(([rule]) => ({ rule, files: typed.filter((file) => file.rules.includes(rule)) })).filter(({ files }) => files.length > 0);
   // The run guarded the runner only for the files it judges, and this counts every file of the law, so a run that judged none of a companion's files has not guarded it.
-  if (paired.length > 0) {
-    const errors = runnerErrors(root);
-    if (errors.length > 0) return errors;
-  }
-  const resolved = await resolveCompanions({ ...run, signal: undefined }, kinds.reviewers, paired);
-  if ('errors' in resolved) return resolved.errors;
+  if (paired.length > 0) guardRunner(root);
+  const every = { ...reviews, companions: await resolveCompanions({ ...run, signal: undefined }, reviewers, paired) };
   const needed = new Set<string>();
-  const ruleIds = new Set([...law.rules.keys(), 'forbidden-use']);
+  const ruleIds = waivable(law);
   for (const file of typed) {
-    let waivers: Waiver[] | null = null;
-    for (const rule of file.rules) {
-      const reviewer = kinds.reviewers.get(rule);
-      if (reviewer === undefined) continue;
-      waivers ??= takesWaivers(file.type) ? parseWaivers(file.lines, ruleIds).waivers : [];
-      const why = law.rules.get(rule)!.why;
-      const waived = waivedLines(waivers, rule);
-      const context = contextOf(reviewer, resolved.companions, rule, file.path);
-      needed.add(`${reviewKey({ frame: FRAME, ruleId: rule, why, ruleText: reviewer.text, context, filePath: file.path, fileText: file.text, waived, companion: reviewer.companion })} ${rule}`);
-    }
+    const bound = file.rules.filter((rule) => reviewers.has(rule));
+    if (bound.length === 0) continue;
+    const reviewed = { path: file.path, text: file.text, waivers: waiversIn(file, ruleIds).waivers };
+    for (const rule of bound) needed.add(reviewOf(every, reviewed, rule).pair);
   }
   const counted = countPasses(root, needed);
   return `of its ${count(counted.held)} ${counted.held === 1 ? 'pass' : 'passes'} the files of this tree need ${count(counted.needed)}, and a review of every file of this law would take ${plural(needed.size, 'reviewer call')}`;
@@ -428,7 +392,7 @@ async function readTheUses(
   typed: TypedFile[],
   run: TypedFile[],
   changed: Set<string>,
-): Promise<UsesRead | { errors: ErrorItem[] }> {
+): Promise<UsesRead> {
   const out: UsesRead = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
   const siblings = siblingsOf(files);
   const toRead: { path: string; view: ScriptView | null }[] = [];
@@ -445,7 +409,7 @@ async function readTheUses(
   const typedByPath = new Map(typed.map((file) => [file.path, file]));
   const { bytes, ownerOf } = ownersOf(files, read, typed);
   const outcome = await readUses({ root, files, bytes, ownerOf, read: toRead });
-  if ('error' in outcome) return { errors: [outcome.error] };
+  if ('error' in outcome) throw new Stop([outcome.error]);
   for (const { path, bytes, uses } of outcome.skipped) {
     const size = `the file holds ${count(bytes)} bytes, more than the ${mib(USES_FILE_BYTES)} a file whose uses are read may hold`;
     const message = uses ? `its uses are not read: ${size}` : `the uses of it are not judged: it is read for what it declares, and ${size}`;
@@ -491,98 +455,90 @@ interface BuiltIn {
   message: string;
 }
 
-function judge(
-  law: Law,
-  run: TypedFile[],
-  raw: RawFinding[],
-  builtIn: BuiltIn[],
-  uses: UsesRead,
-  untyped: { file: string; message: string }[],
-  waiversOf: Map<string, { waivers: Waiver[]; problems: WaiverProblem[] }>,
-  added: Set<Waiver> | null,
-  reviewers: Map<string, ReviewerRule>,
-  changed: Set<string>,
-  base: string | null,
-  mode: Report['mode'],
-  strict: boolean,
-): Report {
-  const byPath = new Map(run.map((file) => [file.path, file]));
+type WaiversRead = ReturnType<typeof waiversIn>;
+
+interface Judged {
+  law: Law;
+  files: TypedFile[];
+  reviewers: Kinds['reviewers'];
+  changed: Set<string>;
+  base: string | null;
+  mode: Report['mode'];
+  strict: boolean;
+}
+
+interface FoundIn {
+  raw: RawFinding[];
+  builtIn: BuiltIn[];
+  uses: UsesRead;
+  untyped: { file: string; message: string }[];
+  waiversOf: Map<string, WaiversRead>;
+  added: Set<Waiver> | null;
+}
+
+interface Placed {
+  code: string;
+  rule: string | null;
+  file: string;
+  line?: number;
+  message: string;
+  // Whether the finding stops a run when its file is in the change; as debt it then stops only a strict run.
+  stops: boolean;
+  // What a finding says when it does not follow from its file and its code.
+  type?: string;
+  debt?: boolean;
+  why?: string;
+}
+
+function judge(run: Judged, found: FoundIn): Report {
+  const { law, changed, strict, mode } = run;
+  const { uses, waiversOf } = found;
+  const typeOf = new Map(run.files.map((file) => [file.path, file.type.id]));
+  const enforced = (rule: string) => law.rules.get(rule)!.status === 'enforced';
+  const isDebt = (file: string) => !changed.has(file);
   const change: Finding[] = [];
-  const debt: Finding[] = [];
-  const place = (finding: Finding) => (finding.debt ? debt : change).push(finding);
+  const debts: Finding[] = [];
+  const place = ({ code, rule, file, line, message, stops, type = typeOf.get(file)!, debt = isDebt(file), why = WHY[code]! }: Placed): void => {
+    const severity = stops && (!debt || strict) ? 'error' : 'warning';
+    (debt ? debts : change).push({ code, rule, severity, debt, file, ...(line === undefined ? {} : { line }), type, message, why });
+  };
 
-  for (const item of raw) {
-    const file = byPath.get(item.file)!;
-    if (item.line !== undefined && waive(waiversOf.get(item.file)!.waivers, item.rule, item.line)) continue;
-    const rule = law.rules.get(item.rule)!;
-    const isDebt = !changed.has(item.file);
-    const severity = (!isDebt || strict) && rule.status === 'enforced' ? 'error' : 'warning';
-    const finding: Finding = { code: rule.id, rule: rule.id, severity, debt: isDebt, file: item.file, type: file.type.id, message: item.message, why: rule.why };
-    if (item.line !== undefined) finding.line = item.line;
-    place(finding);
+  for (const { rule, file, line, message } of found.raw) {
+    if (line !== undefined && waive(waiversOf.get(file)!.waivers, rule, line)) continue;
+    place({ code: rule, rule, file, line, message, stops: enforced(rule), why: law.rules.get(rule)!.why });
   }
-
-  for (const item of builtIn) {
-    const rule = law.rules.get(item.rule)!;
-    const isDebt = !changed.has(item.file);
-    const severity = (!isDebt || strict) && rule.status === 'enforced' && mode !== 'paths' ? 'error' : 'warning';
-    place({ code: item.code, rule: rule.id, severity, debt: isDebt, file: item.file, type: byPath.get(item.file)!.type.id, message: item.message, why: WHY[item.code]! });
+  for (const { code, rule, file, message } of found.builtIn) place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' });
+  for (const { file, line, message } of uses.forbidden) {
+    if (waive(waiversOf.get(file)!.waivers, 'forbidden-use', line)) continue;
+    place({ code: 'forbidden-use', rule: null, file, line, message, stops: true });
   }
-
-  for (const item of uses.forbidden) {
-    if (waive(waiversOf.get(item.file)!.waivers, 'forbidden-use', item.line)) continue;
-    const isDebt = !changed.has(item.file);
-    place({
-      code: 'forbidden-use',
-      rule: null,
-      severity: isDebt && !strict ? 'warning' : 'error',
-      debt: isDebt,
-      file: item.file,
-      line: item.line,
-      type: byPath.get(item.file)!.type.id,
-      message: item.message,
-      why: WHY['forbidden-use']!,
-    });
+  for (const { file, type, message } of uses.tooLarge) {
+    if (isDebt(file) && mode !== 'full') continue;
+    place({ code: 'uses-not-read', rule: null, file, type, message, stops: true });
   }
-
-  for (const item of uses.tooLarge) {
-    const isDebt = !changed.has(item.file);
-    if (isDebt && mode !== 'full') continue;
-    place({ code: 'uses-not-read', rule: null, severity: isDebt && !strict ? 'warning' : 'error', debt: isDebt, file: item.file, type: item.type, message: item.message, why: WHY['uses-not-read']! });
-  }
-
-  for (const item of untyped) {
-    const isDebt = !changed.has(item.file);
-    place({ code: 'untyped-file', rule: null, severity: isDebt && !strict ? 'warning' : 'error', debt: isDebt, file: item.file, type: '', message: item.message, why: WHY['untyped-file']! });
-  }
-
-  for (const item of uses.notRead) {
-    place({ code: 'uses-not-read', rule: null, severity: 'warning', debt: item.debt, file: LAW, line: item.type.line, type: item.type.id, message: item.message, why: WHY['uses-not-read']! });
-  }
+  for (const { file, message } of found.untyped) place({ code: 'untyped-file', rule: null, file, type: '', message, stops: true });
+  for (const { type, debt, message } of uses.notRead) place({ code: 'uses-not-read', rule: null, file: LAW, line: type.line, type: type.id, message, debt, stops: false });
 
   const waivers: WaiverEntry[] = [];
-  for (const file of run) {
-    const isDebt = !changed.has(file.path);
-    const { waivers: valid, problems } = waiversOf.get(file.path)!;
-    for (const problem of problems) {
-      place({ code: problem.code, rule: null, severity: isDebt && !strict ? 'warning' : 'error', debt: isDebt, file: file.path, line: problem.line, type: file.type.id, message: problem.message, why: WHY[problem.code]! });
-    }
+  for (const { path: file } of run.files) {
+    const { waivers: valid, problems } = waiversOf.get(file)!;
+    for (const { code, line, message } of problems) place({ code, rule: null, file, line, message, stops: true });
     for (const waiver of valid) {
-      waivers.push({ file: file.path, line: waiver.line, rule: waiver.rule, debt: isDebt, waived: waiver.waived, reason: waiver.reason, added: added === null ? null : added.has(waiver) });
-      if (waiver.waived === 0 && !reviewers.has(waiver.rule)) {
+      waivers.push({ file, line: waiver.line, rule: waiver.rule, debt: isDebt(file), waived: waiver.waived, reason: waiver.reason, added: found.added === null ? null : found.added.has(waiver) });
+      if (waiver.waived === 0 && !run.reviewers.has(waiver.rule)) {
         const taken = valid.find((other) => other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0);
         const because = taken === undefined ? '' : `; the waiver on line ${taken.line} already drops the findings of that line`;
-        place({ code: 'waiver-unused', rule: null, severity: 'warning', debt: isDebt, file: file.path, line: waiver.line, type: file.type.id, message: `the waiver of '${waiver.rule}' drops no finding${because}`, why: WHY['waiver-unused']! });
+        place({ code: 'waiver-unused', rule: null, file, line: waiver.line, message: `the waiver of '${waiver.rule}' drops no finding${because}`, stops: false });
       }
     }
   }
 
   return {
     mode,
-    base,
+    base: run.base,
     changed: changed.size,
     findings: sortFindings(change),
-    debt: sortFindings(debt),
+    debt: sortFindings(debts),
     waivers,
     unresolved: uses.unresolved,
   };

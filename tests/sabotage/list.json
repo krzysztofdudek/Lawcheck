@@ -346,7 +346,7 @@
   {
     "id": "check-max-chars",
     "promise": "test 62",
-    "file": "src/check.ts",
+    "file": "src/review.ts",
     "find": "if (characters > config.maxChars) {",
     "replace": "if (characters >= config.maxChars) {",
     "killedBy": "test 62: a prompt larger than reviewer.max_chars is never sent"

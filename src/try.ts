@@ -1,22 +1,21 @@
 import { join } from 'node:path';
 import { documentOf, errorResult, number, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
-import { comparePaths, trackedLinks, workTreeTop } from './files.js';
+import { comparePaths } from './files.js';
 import { onDisk } from './names.js';
 import { CODES, plural, shown } from './output.js';
-import { takesWaivers } from './law.js';
 import type { ErrorItem } from './output.js';
-import { buildPrompt, cleanMessage, size } from './prompt.js';
+import { cleanMessage } from './prompt.js';
 import { createProvider } from './providers/index.js';
-import { call, NO_RECORD, preflight, remaining } from './review.js';
+import { call, NO_RECORD, preflight, remaining, reviewOf } from './review.js';
 import type { Ask } from './review.js';
 import { ownersOf, ruleReads } from './readers.js';
-import { contextOf, crashError, FindingBudget, linksOut, resolveCompanions, rulesDeadline, runnerErrors, runnerProblem, runRule, tooManyFindings } from './rules.js';
+import { FindingBudget, guardRunner, outcomeError, resolveCompanions, rulesDeadline, runRule, tooManyFindings } from './rules.js';
 import type { Companions, RawFinding } from './rules.js';
 import type { RuleFile } from './rules.js';
 import { bytesOf, fromCwd, isDirectory, isPattern, listedFile, loadConfig, loadLaw, loadRuleFiles, locate, nearPart, requireGit, ruleKind, RULES_DIR, selectTargets, stopped, Stop, typeAll, usage } from './setup.js';
 import { decode, filesOfTypes, isBinary, splitLines } from './types.js';
-import { parseWaivers, waive } from './waivers.js';
+import { waivable, waive, waiversIn } from './waivers.js';
 
 const LIMIT = 50;
 
@@ -90,29 +89,22 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     }
     const rule = law.rules.get(id)!;
     const severity = rule.status === 'enforced' ? 'error' : 'warning';
-    const ruleIds = new Set([...law.rules.keys(), 'forbidden-use']);
+    const ruleIds = waivable(law);
     const ruleFiles: RuleFile[] = chosen.map((path) => {
       const text = decode(bytesOf(read, path));
       return { path, type: typeOf.get(path) ?? null, text, lines: splitLines(text) };
     });
-    const waiversOf = new Map(ruleFiles.map((file) => [file.path, takesWaivers(file.type) ? parseWaivers(file.lines, ruleIds).waivers : []]));
+    const waiversOf = new Map(ruleFiles.map((file) => [file.path, waiversIn(file, ruleIds).waivers]));
     const result: Outcome = { rule: id, kind, status: rule.status, why: rule.why, files: chosen, times: times ?? 1, dryRun, runs: [], calls: 0, maxChars: config.maxChars };
 
     if (kind === 'script') {
-      const unsupported = runnerProblem(root);
-      if (unsupported !== null) throw new Stop([{ code: 'path-unsupported', file: null, line: null, message: unsupported }]);
-      const out = linksOut(root, workTreeTop(root), trackedLinks(root));
-      if (out.length > 0) {
-        throw new Stop(out.map((link) => ({ code: 'link-outside-root', file: link.path, line: null, message: `the link leads to ${link.target}, outside the git work tree and Lawcheck's folder, and a script rule could read through it` })));
-      }
+      guardRunner(root);
       const budget = new FindingBudget();
       const deadline = rulesDeadline();
       const reads = ruleReads({ root, files, ...ownersOf(files, read, typed) });
       const ran = await runRule({ root, rule: id, ruleFile: join(root, `${RULES_DIR}${id}.mjs`), files: ruleFiles, filesOf: filesOfTypes(typed, law), budget, signal: deadline.signal, serve: reads(ruleFiles, `the script rule ${id}`) });
       deadline.clear();
-      if ('broken' in ran) throw new Stop([{ code: 'runner-failed', file: null, line: null, message: ran.broken }]);
-      if ('crash' in ran) throw new Stop([crashError(`${RULES_DIR}${id}.mjs`, ran)]);
-      if ('slow' in ran) throw new Stop([{ code: 'rules-too-slow', file: `${RULES_DIR}${id}.mjs`, line: null, message: ran.slow }]);
+      if (!('findings' in ran)) throw new Stop([outcomeError(`${RULES_DIR}${id}.mjs`, ran)]);
       if (budget.passed()) throw new Stop(tooManyFindings(budget));
       const byFile = new Map<string, RawFinding[]>();
       for (const item of ran.findings) {
@@ -137,18 +129,11 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     const reviewer = kinds.reviewers.get(id)!;
     let companions: Companions = new Map();
     if (reviewer.companion !== null) {
-      const errors = runnerErrors(root);
-      if (errors.length > 0) throw new Stop(errors);
-      const resolved = await resolveCompanions({ root, files, read, filesOf: filesOfTypes(typed, law), serve: ruleReads({ root, files, ...ownersOf(files, read, typed) }) }, kinds.reviewers, [{ rule: id, files: ruleFiles }]);
-      if ('errors' in resolved) throw new Stop(resolved.errors);
-      companions = resolved.companions;
+      guardRunner(root);
+      companions = await resolveCompanions({ root, files, read, filesOf: filesOfTypes(typed, law), serve: ruleReads({ root, files, ...ownersOf(files, read, typed) }) }, kinds.reviewers, [{ rule: id, files: ruleFiles }]);
     }
-    const prompts = ruleFiles.map((file) => {
-      const covered = waiversOf.get(file.path)!.filter((w) => w.rule === id && w.covers !== null).map((w) => w.covers!);
-      const waived = [...new Set(covered)].sort((a, b) => a - b);
-      const prompt = buildPrompt({ why: rule.why, ruleText: reviewer.text, context: contextOf(reviewer, companions, id, file.path), filePath: file.path, fileText: file.text, waived });
-      return { file, prompt, characters: size(prompt), waived: new Set(waived) };
-    });
+    const run = { root, law, config, reviewers: kinds.reviewers, companions };
+    const prompts = ruleFiles.map((file) => ({ file, ...reviewOf(run, { path: file.path, text: file.text, waivers: waiversOf.get(file.path)! }, id).asked() }));
     const attempts = result.times;
     if (dryRun) {
       for (const item of prompts) {
@@ -177,7 +162,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     const meta = new Map<Ask, { attempt: number; characters: number }>();
     for (const item of prompts) {
       for (let attempt = 1; attempt <= attempts; attempt++) {
-        const ask: Ask = { file: item.file.path, rule: id, key: '', prompt: item.prompt, lineCount: item.file.lines.length, waived: item.waived };
+        const ask: Ask = { ...item.ask };
         asks.push(ask);
         meta.set(ask, { attempt, characters: item.characters });
       }
