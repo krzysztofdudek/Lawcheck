@@ -44,7 +44,10 @@ function pageNotFound(index: string): string {
     if (!pattern.test(text)) throw new Error(`site/landing: the built index.html has no ${pattern}, so 404.html cannot be made from it`);
     return text.replace(pattern, by);
   };
-  const main = `<main id="main" tabindex="-1"><section class="wrap lost"><h1>${escape(notFound.heading)}</h1><p>${escape(notFound.text)}</p><p class="links"><a class="button" href="${escape(pageUrl(notFound.docs.page))}">${escape(notFound.docs.text)}</a><a href="/">${escape(notFound.home)}</a></p></section></main>`;
+  const docs = `<a class="button" href="${escape(pageUrl(notFound.docs.page))}">${escape(notFound.docs.text)}</a>`;
+  const links = `<p class="links">${docs}<a href="/">${escape(notFound.home)}</a></p>`;
+  const lost = `<h1>${escape(notFound.heading)}</h1><p>${escape(notFound.text)}</p>${links}`;
+  const main = `<main id="main" tabindex="-1"><section class="wrap lost">${lost}</section></main>`;
   const bar = /<header class="site">[\s\S]*?<\/header>/.exec(index)?.[0];
   if (bar === undefined) throw new Error('site/landing: the built index.html has no header in its hero, so 404.html cannot be made from it');
   const still = bar.replace(/<button\b[\s\S]*?<\/button>/g, '');
@@ -53,7 +56,10 @@ function pageNotFound(index: string): string {
   html = cut(html, /<title>[^<]*<\/title>/, `<title>${escape(notFound.heading.replace(/\.$/, ''))}</title>`);
   html = cut(html, /<meta name="description"[^>]*>/, `<meta name="description" content="${escape(notFound.text)}">`);
   html = cut(html, /\s*<link rel="canonical"[\s\S]*?<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
-  return html.replace(/\s*<script type="module"[^>]*><\/script>/g, '').replace(/\s*<link rel="modulepreload"[^>]*>/g, '').replace(/\s*<script>window\.__VP_HASH_MAP__[\s\S]*?<\/script>/, '');
+  return html
+    .replace(/\s*<script type="module"[^>]*><\/script>/g, '')
+    .replace(/\s*<link rel="modulepreload"[^>]*>/g, '')
+    .replace(/\s*<script>window\.__VP_HASH_MAP__[\s\S]*?<\/script>/, '');
 }
 
 export default defineConfig({

@@ -236,7 +236,7 @@ types:
 
   web:
     about: The landing page, the documentation site and the brand they share. They read the repository's files as data and import nothing of src/.
-    paths: ["site/**/*.{ts,mjs,vue}", "brand/**/*.mjs", "!brand/css.mjs", "!site/check-docs-card.mjs", "!site/.vitepress/config.ts", "!site/landing/{check,phone}.mjs", "!site/landing/{facts,fragments}.ts", "!site/landing/Landing.vue", "!site/landing/.vitepress/config.ts", "!site/landing/hero/hero.mjs", "!site/theme/{card,seo}.mjs", "!site/theme/{describe,film}.ts"]
+    paths: ["site/**/*.{ts,mjs,vue}", "brand/**/*.mjs"]
     rules: [no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, comments-say-why]
     types:
       brand:

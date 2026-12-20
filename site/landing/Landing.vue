@@ -25,7 +25,8 @@ const sections = ref<HTMLElement | null>(null);
 let watcher: IntersectionObserver | undefined;
 onMounted(() => {
   const all = sections.value?.querySelectorAll('section') ?? [];
-  watcher = new IntersectionObserver((entries) => entries.forEach((entry) => entry.isIntersecting && entry.target.classList.add('seen')), { threshold: 0.25 });
+  const see = (entry: IntersectionObserverEntry) => entry.isIntersecting && entry.target.classList.add('seen');
+  watcher = new IntersectionObserver((entries) => entries.forEach(see), { threshold: 0.25 });
   all.forEach((section) => watcher!.observe(section));
 });
 onBeforeUnmount(() => watcher?.disconnect());

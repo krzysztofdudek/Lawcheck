@@ -37,44 +37,60 @@ const paeth = (a, b, c) => {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 };
 
-// Reads the PNG files a rasteriser writes: 8 bits per channel, RGB or RGBA, not interlaced. Any other form comes back without pixels.
-export function pngOf(bytes) {
-  if (bytes.length < 33 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return null;
+function headerOf(body) {
+  return { width: body.readUInt32BE(0), height: body.readUInt32BE(4), depth: body[8], type: body[9], interlace: body[12] };
+}
+
+function chunksOf(bytes) {
   let header = null;
   const data = [];
   for (let at = 8; at + 8 <= bytes.length; ) {
     const length = bytes.readUInt32BE(at);
     const name = bytes.toString('latin1', at + 4, at + 8);
     const body = bytes.subarray(at + 8, at + 8 + length);
-    if (name === 'IHDR') header = { width: body.readUInt32BE(0), height: body.readUInt32BE(4), depth: body[8], type: body[9], interlace: body[12] };
+    if (name === 'IHDR') header = headerOf(body);
     if (name === 'IDAT') data.push(body);
     if (name === 'IEND') break;
     at += 12 + length;
   }
-  if (header === null) return null;
-  const { width, height, depth, type, interlace } = header;
-  if (depth !== 8 || (type !== 2 && type !== 6) || interlace !== 0) return { width, height, pixels: null };
-  const channels = type === 6 ? 4 : 3;
+  return { header, data };
+}
+
+function unfiltered(line, previous, filter, channels) {
+  for (let x = 0; x < line.length; x++) {
+    const a = x >= channels ? line[x - channels] : 0;
+    const b = previous[x];
+    const c = x >= channels ? previous[x - channels] : 0;
+    line[x] = (line[x] + [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter]) & 255;
+  }
+  return line;
+}
+
+function rgbaOf(raw, width, height, channels) {
   const stride = width * channels;
-  const raw = inflateSync(Buffer.concat(data));
   const pixels = Buffer.alloc(width * height * 4);
   let previous = Buffer.alloc(stride);
   for (let y = 0; y < height; y++) {
-    const filter = raw[y * (stride + 1)];
-    const line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
-    for (let x = 0; x < stride; x++) {
-      const a = x >= channels ? line[x - channels] : 0;
-      const b = previous[x];
-      const c = x >= channels ? previous[x - channels] : 0;
-      line[x] = (line[x] + [0, a, b, (a + b) >> 1, paeth(a, b, c)][filter]) & 255;
-    }
+    const start = y * (stride + 1);
+    const line = unfiltered(Buffer.from(raw.subarray(start + 1, start + 1 + stride)), previous, raw[start], channels);
     for (let x = 0; x < width; x++) {
       for (let k = 0; k < 3; k++) pixels[(y * width + x) * 4 + k] = line[x * channels + k];
       pixels[(y * width + x) * 4 + 3] = channels === 4 ? line[x * channels + 3] : 255;
     }
     previous = line;
   }
-  return { width, height, pixels };
+  return pixels;
+}
+
+// Reads the PNG files a rasteriser writes: 8 bits per channel, RGB or RGBA, not interlaced. Any other form comes back without pixels.
+export function pngOf(bytes) {
+  if (bytes.length < 33 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return null;
+  const { header, data } = chunksOf(bytes);
+  if (header === null) return null;
+  const { width, height, depth, type, interlace } = header;
+  if (depth !== 8 || (type !== 2 && type !== 6) || interlace !== 0) return { width, height, pixels: null };
+  const raw = inflateSync(Buffer.concat(data));
+  return { width, height, pixels: rgbaOf(raw, width, height, type === 6 ? 4 : 3) };
 }
 
 export function icoOf(bytes) {
@@ -127,7 +143,8 @@ export function drawingProblems(name, image, { opaque }, colors = iconColors()) 
   if (seen === 0) return [`${name} has no visible pixel`];
   if (foreign > 0) out.push(`${name} has ${foreign} pixels in colors that brand/icon.svg does not draw`);
   share /= seen;
-  if (share < TREE_SHARE.min || share > TREE_SHARE.max) out.push(`${name} is ${Math.round(share * 100)}% tree, not ${TREE_SHARE.min * 100} to ${TREE_SHARE.max * 100}% as brand/icon.svg draws it`);
+  const { min, max } = TREE_SHARE;
+  if (share < min || share > max) out.push(`${name} is ${Math.round(share * 100)}% tree, not ${min * 100} to ${max * 100}% as brand/icon.svg draws it`);
   if (opaque && clear > 0) out.push(`${name} has ${clear} pixels that are not opaque`);
   if (!opaque && pixels[3] >= 128) out.push(`${name} fills the corner that the rounded square of brand/icon.svg leaves clear`);
   return out;
@@ -195,7 +212,10 @@ export function jsonLdOf(html, page) {
 
 export function personProblems(person, where) {
   const out = [];
-  for (const key of ['@type', '@id', 'name', 'url']) if (person?.[key] !== AUTHOR[key]) out.push(`${where}: the author's ${key} is ${JSON.stringify(person?.[key])}, not ${JSON.stringify(AUTHOR[key])}`);
-  for (const profile of AUTHOR.sameAs) if (!(Array.isArray(person?.sameAs) ? person.sameAs : [person?.sameAs]).includes(profile)) out.push(`${where}: the author's sameAs does not hold ${profile}`);
+  for (const key of ['@type', '@id', 'name', 'url']) {
+    if (person?.[key] !== AUTHOR[key]) out.push(`${where}: the author's ${key} is ${JSON.stringify(person?.[key])}, not ${JSON.stringify(AUTHOR[key])}`);
+  }
+  const held = Array.isArray(person?.sameAs) ? person.sameAs : [person?.sameAs];
+  for (const profile of AUTHOR.sameAs) if (!held.includes(profile)) out.push(`${where}: the author's sameAs does not hold ${profile}`);
   return out;
 }
