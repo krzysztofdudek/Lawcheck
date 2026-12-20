@@ -51,7 +51,15 @@ export function start(): void {
   const toGuard = new MessageChannel();
   const guardWritten = new SharedArrayBuffer(4);
   serveGuard(toGuard.port1, guardWritten);
-  const given: CommandStart<MessagePort> = { argv, cwd: process.cwd(), progress, git: toGit.port2, gitFlag, guard: toGuard.port2, guardWritten };
+  const given: CommandStart<MessagePort> = {
+    argv,
+    cwd: process.cwd(),
+    progress,
+    git: toGit.port2,
+    gitFlag,
+    guard: toGuard.port2,
+    guardWritten,
+  };
   const worker = new Worker(new URL('./work.js', import.meta.url), {
     workerData: given,
     transferList: [toGit.port2, toGuard.port2],
