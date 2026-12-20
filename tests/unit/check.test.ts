@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check, findRoot } from '../../dist/check.js';
+import { check } from '../../dist/check.js';
+import { findRoot } from '../../dist/steps/opening/root.js';
 
 test('check-slice §2: the root is the nearest directory above that holds .lawcheck/law.yaml, as its real path', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-root-')));

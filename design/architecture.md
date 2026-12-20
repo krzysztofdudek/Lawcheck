@@ -8,16 +8,16 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 
 1. `src/bin.cts` is the installed entry. It looks at Node's permission model before it imports anything of Lawcheck, because under that model every import of the tool's own modules fails. It is CommonJS, since Node 24.2 to 24.6 under the permission model cannot read `package.json`. Then it imports `src/cli.ts`.
 2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things. A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output and exits with its code.
-3. `src/main.ts` runs in the worker. It answers `--version` and `--help`, reads the arguments (`src/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
+3. `src/main.ts` runs in the worker. It answers `--version` and `--help`, reads the arguments (`src/steps/opening/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
 4. `src/check.ts` is the command `check`. Its steps:
-   - `src/setup.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
+   - `src/steps/opening/open-law.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`);
-   - `src/setup.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service or `origin/HEAD`, and the files that differ from the merge base;
-   - the script rules run (`src/rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
-   - the readers find each file's uses of other files (`src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
-   - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/review.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
+   - `src/steps/opening/change.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service or `origin/HEAD`, and the files that differ from the merge base;
+   - the script rules run (`src/steps/running/script-rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
+   - the readers find each file's uses of other files (`src/steps/running/uses.ts`, through `src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
+   - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/steps/running/review-ask.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
    - the waivers drop the findings they cover (`src/core/waivers/waivers.ts`), and `src/core/judgement/` splits the findings into the change and the debt and picks the next step;
-   - `src/lawchange.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
+   - `src/steps/opening/law-changes.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
 5. `src/output.ts` renders the report as text or as JSON, and escapes every character that `I-out-1` keeps out of the output. Exit 0 is a pass, 1 a failure, 2 an error.
 
 `src/guard/guard.ts` is a separate process. It ends the runners, program calls and temporary folders that would outlive the tool when the tool itself is killed.
@@ -30,14 +30,10 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/cli.ts` | the main thread: signals, the worker, git calls, the lines for the guard, the step and memory watch, the write of the result |
 | `src/work.ts` | the worker that runs one command |
 | `src/main.ts` | the choice of command, the environment refusal, `internal` |
-| `src/args.ts` | the arguments of every command |
+| `src/args.ts` | the usage of every command, and its result |
 | `src/environment.ts` | the supported Node and git, and the refusal of the rest |
-| `src/setup.ts` | the front of a run that commands share: finding the root, loading the law, the config and the rule files, typing from disk, the change |
-| `src/rules.ts` | what a run of the script rules starts with: the guard of the root and the companion files of each rule |
-| `src/review.ts` | the state of each review, the checks before the first call, and the calls |
 | `src/keys.ts` | the keys of a run, which Lawcheck writes as `[key]` in everything it prints or writes |
-| `src/thread.ts` | what a thread of the tool holds once: the record of the step, what must not outlive the tool, and git |
-| `src/lawchange.ts` | the law of another commit, read through git, and the files of the law that a change edits |
+| `src/thread.ts` | what a thread of the tool holds once and hands to every step: the record of the step, what must not outlive the tool, git, and the runners of script rules |
 | `src/check.ts` | the command `check` |
 | `src/output.ts` | the report and the errors as text and as JSON |
 | `src/init.ts`, `src/prime.ts`, `src/explain.ts`, `src/try.ts`, `src/docs.ts`, `src/doctor.ts` | the other commands |
@@ -106,6 +102,8 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/machine/step-record.ts` | the current step of the run, shared with the main thread |
 | `src/adapters/disk/read-file.ts`, `src/adapters/disk/once-reader.ts` | reads one file within its limits, and the files of a run within the limit of its text |
 | `src/adapters/disk/settings-files.ts` | reads the files of the settings |
+| `src/adapters/disk/places.ts`, `src/adapters/disk/unwritable.ts` | what lies at a path, and the error of a file that cannot be written |
+| `src/adapters/disk/rule-copy.ts` | writes the copy of a commit's rules that `--law-from` loads, and removes it |
 | `src/adapters/processes/find-program.ts`, `src/adapters/processes/start-program.ts`, `src/adapters/processes/run-program.ts` | finds a program on `PATH`, starts it, and runs a git command to its end |
 | `src/adapters/processes/runner-program.ts`, `src/adapters/processes/guard-process.ts` | starts the runner and the guard |
 | `src/adapters/processes/marked-processes.ts` | finds the processes that inherited the mark of a program call |
@@ -113,6 +111,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/processes/end-program.ts`, `src/adapters/processes/process-table.ts`, `src/adapters/processes/process-lists.ts` | ends a process tree, and finds one in the process list of Windows |
 | `src/adapters/git/git.ts`, `src/adapters/git/channel.ts` | one git command, and both ends of its channel between the threads |
 | `src/adapters/git/questions.ts`, `src/adapters/git/change.ts`, `src/adapters/git/nested.ts`, `src/adapters/git/links.ts` | the file list and the base, the change, the repositories inside the work tree, and the tracked links |
+| `src/adapters/git/blobs.ts` | the files of a commit and their text |
 | `src/adapters/git/next-steps.ts` | the git commands a next step gives the user |
 | `src/adapters/rule-host/rule-host.ts`, `src/adapters/rule-host/rule-run.ts`, `src/adapters/rule-host/runners.ts` | shares the runners between the rules, drives one rule in a runner, and starts and ends the runners |
 | `src/adapters/rule-host/clock.ts` | the time of each call |
@@ -130,6 +129,31 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/providers/http.ts`, `src/adapters/providers/env.ts` | the HTTP request, and the endpoint and the key from the environment |
 | `src/adapters/providers/program.ts`, `src/adapters/providers/program-call.ts` | a provider that is a program, and one call of it |
 | `src/adapters/providers/program-environment.ts`, `src/adapters/providers/program-answer.ts` | the variables a program gets, and what its output says |
+
+`src/steps/` holds the steps of a run that commands share. `src/steps/opening/` opens the run:
+
+| File | What it holds |
+|---|---|
+| `src/steps/opening/open-law.ts` | the root, the law, the settings and the rule files of a run, from the work tree or from the commit `--law-from` names |
+| `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
+| `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
+| `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
+| `src/steps/opening/change.ts`, `src/steps/opening/ci.ts` | the base and the files of the change, and the base a CI service names |
+| `src/steps/opening/law-changes.ts` | what the change does to the law |
+| `src/steps/opening/args.ts`, `src/steps/opening/targets.ts`, `src/steps/opening/other-repositories.ts` | the arguments of every command, the files they name, and those that lie in another repository |
+| `src/steps/opening/run-tools.ts` | what a step of a run takes from its thread |
+
+`src/steps/running/` runs the rules, reads the uses and asks the reviewer. Every step spends one budget of findings, so the order in which `check` takes them decides which file `too-many-findings` names:
+
+| File | What it holds |
+|---|---|
+| `src/steps/running/script-rules.ts`, `src/steps/running/script-view.ts`, `src/steps/running/script-guard.ts` | the script rules of a run, what each rule sees of the repository, and the guard of the root and of the time they share |
+| `src/steps/running/companions.ts` | the companion files of each reviewer rule |
+| `src/steps/running/uses.ts`, `src/steps/running/untyped.ts`, `src/steps/running/waivers-read.ts` | the uses of the files judged, the files with no type, and the waivers with those the change adds |
+| `src/steps/running/spending.ts` | the budget of findings that the steps share |
+| `src/steps/running/review-state.ts`, `src/steps/running/review-passes.ts` | the state of each review, and the passes it is read from |
+| `src/steps/running/review-ask.ts`, `src/steps/running/review-signer.ts`, `src/steps/running/review-calls.ts` | the checks before the first call, the signer of the passes, and the calls |
+| `src/steps/running/provider.ts`, `src/steps/running/running-tools.ts`, `src/steps/running/stopped.ts` | the provider in force, the runners a step takes from its thread, and the errors of a run that a step ended |
 
 `.lawcheck/law.yaml` draws the folders the code moves to: `core`, `output`, `adapters`, `steps`, `commands`, `protocol`, `runner`, `guard` and `parser` under `src/`, with a type for each folder of `core`, `adapters` and `steps`. The files that lie in `src/` itself have not moved yet, and the law names each of them ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 

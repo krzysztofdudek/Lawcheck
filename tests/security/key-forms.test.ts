@@ -81,7 +81,9 @@ for (const key of ['findings', 'k"e\\y-1x']) {
 }
 
 test('S3-2: each provider names as its key the one it sends: anthropic its own key at its own address, LAWCHECK_REVIEWER_KEY at an endpoint (I-secret-1)', async () => {
-  const { providerOf: createProvider } = await import('../../dist/setup.js');
+  const { providerOf } = await import('../../dist/steps/running/provider.js');
+  const { tools } = await import('../../dist/thread.js');
+  const createProvider = (config: Parameters<typeof providerOf>[1], env: Parameters<typeof providerOf>[2]) => providerOf(tools, config, env);
   const config = (provider: string) => ({ provider, model: 'm', timeout: 60, temperature: 0, maxChars: 50000, parallel: 1, maxCalls: 10 });
   const own = { ANTHROPIC_API_KEY: 'sk-ant-own', LAWCHECK_REVIEWER_KEY: 'sk-lawcheck' };
   const withEndpoint = { ...own, LAWCHECK_REVIEWER_ENDPOINT: 'http://127.0.0.1:9' };

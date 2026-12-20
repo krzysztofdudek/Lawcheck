@@ -182,12 +182,21 @@
     "tests/limits/sizes.test.ts",
     "tests/unit/setup.test.ts"
   ],
+  "src/adapters/disk/places.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/targets.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
   "src/adapters/disk/read-file.ts": [
     "tests/limits/findings.test.ts",
     "tests/limits/internals.test.ts",
     "tests/limits/memory.test.ts",
     "tests/limits/reviews.test.ts",
     "tests/limits/sizes.test.ts"
+  ],
+  "src/adapters/disk/rule-copy.ts": [
+    "tests/acceptance/law-change.test.ts",
+    "tests/environments/shapes.test.ts"
   ],
   "src/adapters/disk/settings-files.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -196,6 +205,16 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts"
+  ],
+  "src/adapters/disk/unwritable.ts": [
+    "tests/acceptance/reviewer.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/unit/setup.test.ts",
+    "tests/unit/verdicts.test.ts"
+  ],
+  "src/adapters/git/blobs.ts": [
+    "tests/acceptance/law-change.test.ts",
+    "tests/properties/names.test.ts"
   ],
   "src/adapters/git/change.ts": [
     "tests/acceptance/changes.test.ts",
@@ -1143,11 +1162,6 @@
     "tests/security/key-forms.test.ts",
     "tests/security/secrets.test.ts"
   ],
-  "src/lawchange.ts": [
-    "tests/acceptance/law-change.test.ts",
-    "tests/acceptance/reviewer-law.test.ts",
-    "tests/unit/lawchange.test.ts"
-  ],
   "src/main.ts": [
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/sarif.test.ts",
@@ -1259,25 +1273,6 @@
     "tests/unit/protocol.test.ts",
     "tests/unit/runner.test.ts"
   ],
-  "src/review.ts": [
-    "tests/acceptance/http-providers.test.ts",
-    "tests/acceptance/providers.test.ts",
-    "tests/acceptance/reviewer.test.ts",
-    "tests/unit/review.test.ts"
-  ],
-  "src/rules.ts": [
-    "tests/acceptance/rule-results.test.ts",
-    "tests/acceptance/rules.test.ts",
-    "tests/environments/refusal.test.ts",
-    "tests/environments/shapes.test.ts",
-    "tests/limits/findings.test.ts",
-    "tests/limits/rules-time.test.ts",
-    "tests/properties/rules.test.ts",
-    "tests/security/links.test.ts",
-    "tests/security/runner.test.ts",
-    "tests/unit/rules.test.ts",
-    "tests/unit/runner.test.ts"
-  ],
   "src/runner/asks.ts": [
     "tests/acceptance/rule-results.test.ts",
     "tests/acceptance/rules.test.ts",
@@ -1358,22 +1353,173 @@
     "tests/security/runner.test.ts",
     "tests/unit/runner.test.ts"
   ],
-  "src/setup.ts": [
+  "src/steps/opening/args.ts": [
     "tests/acceptance/cli.test.ts",
+    "tests/acceptance/docs.test.ts",
     "tests/acceptance/hostile.test.ts",
-    "tests/acceptance/law-change.test.ts",
-    "tests/acceptance/targets.test.ts",
-    "tests/acceptance/try.test.ts",
+    "tests/acceptance/sarif.test.ts",
+    "tests/properties/arguments.test.ts",
+    "tests/unit/args.test.ts"
+  ],
+  "src/steps/opening/change.ts": [
+    "tests/acceptance/changes.test.ts",
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
-    "tests/environments/shapes.test.ts",
-    "tests/limits/internals.test.ts",
-    "tests/limits/reviews.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/opening/ci.ts": [
+    "tests/environments/ci-shapes.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/opening/commit-law.ts": [
+    "tests/acceptance/law-change.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/unit/lawchange.test.ts"
+  ],
+  "src/steps/opening/commit-rules.ts": [
+    "tests/acceptance/law-change.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/unit/lawchange.test.ts"
+  ],
+  "src/steps/opening/configured.ts": [
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/security/key-forms.test.ts",
-    "tests/unit/providers-index.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/opening/law-changes.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/law-change.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/unit/lawchange.test.ts"
+  ],
+  "src/steps/opening/open-law.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/law-change.test.ts",
+    "tests/acceptance/try.test.ts",
+    "tests/unit/check.test.ts"
+  ],
+  "src/steps/opening/other-repositories.ts": [
+    "tests/acceptance/targets.test.ts",
+    "tests/environments/shapes.test.ts"
+  ],
+  "src/steps/opening/root.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/contract/plugin-copies.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/unit/check.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/opening/run-tools.ts": [
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/opening/targets.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/targets.test.ts",
+    "tests/acceptance/try.test.ts",
     "tests/unit/setup.test.ts",
     "tests/unit/try.test.ts"
+  ],
+  "src/steps/opening/work-files.ts": [
+    "tests/limits/internals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/opening/work-law.ts": [
+    "tests/acceptance/law.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/running/companions.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/acceptance/rule-results.test.ts"
+  ],
+  "src/steps/running/provider.ts": [
+    "tests/security/key-forms.test.ts",
+    "tests/unit/providers-index.test.ts"
+  ],
+  "src/steps/running/review-ask.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/limits/reviews.test.ts"
+  ],
+  "src/steps/running/review-calls.ts": [
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/unit/review.test.ts"
+  ],
+  "src/steps/running/review-passes.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/limits/reviews.test.ts"
+  ],
+  "src/steps/running/review-signer.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts"
+  ],
+  "src/steps/running/review-state.ts": [
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/unit/review.test.ts"
+  ],
+  "src/steps/running/running-tools.ts": [
+    "tests/unit/runner.test.ts"
+  ],
+  "src/steps/running/script-guard.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/steps/running/script-rules.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/steps/running/script-view.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/rules.test.ts"
+  ],
+  "src/steps/running/spending.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/limits/findings.test.ts"
+  ],
+  "src/steps/running/stopped.ts": [
+    "tests/environments/git-faults.test.ts",
+    "tests/unit/setup.test.ts"
+  ],
+  "src/steps/running/untyped.ts": [
+    "tests/acceptance/law.test.ts",
+    "tests/limits/findings.test.ts"
+  ],
+  "src/steps/running/uses.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/sizes.test.ts"
+  ],
+  "src/steps/running/waivers-read.ts": [
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/acceptance/waivers.test.ts",
+    "tests/limits/findings.test.ts"
   ],
   "src/thread.ts": [
     "tests/acceptance/providers.test.ts",

@@ -57,7 +57,7 @@ In Lawcheck's own repository the suite guard already answers R-10. Any change un
 
 ### A. `check --law-from <ref>`
 
-Lawcheck reads `law.yaml`, `config.yaml` and the rules from that commit through git, as `src/lawchange.ts` already reads the base's law to name a change of the law. It writes the rules into `.lawcheck/.local/`, so the runner loads them inside the root and the promise I-runner-1 holds, and it judges the work tree with them. Nothing in the checkout changes. The second check of the CI step becomes one line, `lawcheck check --base "$base" --law-from "$base"`, and a pre-push hook can run the same line.
+Lawcheck reads `law.yaml`, `config.yaml` and the rules from that commit through git, as `src/steps/opening/law-changes.ts` already reads the base's law to name a change of the law. It writes the rules into `.lawcheck/.local/`, so the runner loads them inside the root and the promise I-runner-1 holds, and it judges the work tree with them. Nothing in the checkout changes. The second check of the CI step becomes one line, `lawcheck check --base "$base" --law-from "$base"`, and a pre-push hook can run the same line.
 
 What it costs a user: one more option to learn. A rule of the base still reads the branch's copy of every file outside `.lawcheck/`, as the CI step does today. The verdicts come from the work tree, and a pass is keyed by the rule's text, so a pass recorded under the branch's text of a reviewer rule does not count for the base's text.
 

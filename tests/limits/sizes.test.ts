@@ -215,7 +215,7 @@ test('test 263: a file whose uses are read may hold 512 KiB, even of the costlie
     const message = 'the file holds 1,048,611 bytes, more than the 1 MiB the config may hold';
     const checked = await run(s, ['check', '--base', 'main']);
     assert.deepEqual(errorLines(checked.stdout), [`.lawcheck/config.yaml  error[file-too-large]  ${message}`]);
-    assert.ok(checked.stdout.endsWith('\nnext: make .lawcheck/config.yaml smaller than 1 MiB, then run lawcheck check\n'), checked.stdout);
+    assert.ok(checked.stdout.endsWith('\nnext: ask the user to make .lawcheck/config.yaml smaller than 1 MiB, then run lawcheck check\n'), checked.stdout);
     assert.equal(checked.code, 2);
     const doctor = await run(s, ['doctor']);
     assert.ok(doctor.stdout.split('\n').includes(`fail  config  .lawcheck/config.yaml  ${message}`), doctor.stdout);

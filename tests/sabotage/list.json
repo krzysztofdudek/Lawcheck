@@ -186,7 +186,7 @@
   {
     "id": "providers-keys-hidden",
     "promise": "R-45",
-    "file": "src/setup.ts",
+    "file": "src/steps/running/provider.ts",
     "find": "if (provider !== null) addKeys(provider.keys);",
     "replace": "if (provider !== null) addKeys([]);",
     "killedBy": "R-45: a provider that is created has its keys hidden from then on, and none is created without a name"
@@ -202,7 +202,7 @@
   {
     "id": "setup-ci-services",
     "promise": "R-43",
-    "file": "src/setup.ts",
+    "file": "src/steps/opening/ci.ts",
     "find": "'TF_BUILD', 'JENKINS_URL', 'BUILDKITE'",
     "replace": "'TF_BUILD', 'BUILDKITE'",
     "killedBy": "R-43: the CI services Lawcheck knows are the ones that set a variable, and CI itself says no with any word of no"
@@ -218,7 +218,7 @@
   {
     "id": "setup-empty-path",
     "promise": "R-43",
-    "file": "src/setup.ts",
+    "file": "src/steps/opening/targets.ts",
     "find": "usage('an empty path names no file')",
     "replace": "usage('an empty path')",
     "killedBy": "R-43: a path from the root of the law names a file, and the root itself, and nothing outside it"
@@ -226,7 +226,7 @@
   {
     "id": "setup-folder-prefix",
     "promise": "R-43",
-    "file": "src/setup.ts",
+    "file": "src/steps/opening/targets.ts",
     "find": "(path === '.' || file.startsWith(`${path}/`))",
     "replace": "(path === '.' || file.startsWith(path))",
     "killedBy": "R-43: the targets of a command pick the files they name, as a pattern, a file or a folder, in the order of the paths, and say what is wrong with one that picks none"
@@ -346,7 +346,7 @@
   {
     "id": "check-max-chars",
     "promise": "test 62",
-    "file": "src/review.ts",
+    "file": "src/steps/running/review-state.ts",
     "find": "if (characters > config.maxChars) {",
     "replace": "if (characters >= config.maxChars) {",
     "killedBy": "test 62: a prompt larger than reviewer.max_chars is never sent"
@@ -362,7 +362,7 @@
   {
     "id": "check-nested-kind",
     "promise": "S1-9",
-    "file": "src/check.ts",
+    "file": "src/steps/opening/other-repositories.ts",
     "find": "submodule ? 'a submodule' : 'a repository of its own'",
     "replace": "submodule ? 'a repository of its own' : 'a submodule'",
     "killedBy": "S1-9: S5-8, a type that reaches into a submodule is named in a note, and explain and try give the true reason"
@@ -394,7 +394,7 @@
   {
     "id": "review-cap-resend",
     "promise": "reviewer-slice §7",
-    "file": "src/review.ts",
+    "file": "src/steps/running/review-calls.ts",
     "find": "asks.length - started) < options.cap;",
     "replace": "asks.length - started) <= options.cap;",
     "killedBy": "reviewer-slice §7: the cap counts every request and keeps room for the reviews not yet started"
@@ -666,7 +666,7 @@
   {
     "id": "check-crash-before-count",
     "promise": "test 1517",
-    "file": "src/check.ts",
+    "file": "src/steps/running/script-rules.ts",
     "find": "if (crashes.length > 0) {",
     "replace": "if (crashes.length > 0 && !budget.passed()) {",
     "killedBy": "test 1517: of two faults of neighbouring steps check reports the earlier one, with its text and with no call, from finding the law to reading the uses"

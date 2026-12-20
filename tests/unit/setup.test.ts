@@ -4,7 +4,16 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, syml
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { belowPart, bytesOf, configErrors, findRoot, isDirectory, isPattern, listedFile, selectTargets, fromCwd, lawErrors, linked, loadConfig, loadLaw, loadRuleFiles, locate, lawsBelow, noGit, notInitialized, ruleFileErrors, stopped, theChange, CI_VARIABLES, inCI, typeAll, typingErrors } from '../../dist/setup.js';
+import { theChange as changeWith } from '../../dist/steps/opening/change.js';
+import { CI_VARIABLES, inCI } from '../../dist/steps/opening/ci.js';
+import { configErrors as configErrorsWith, loadConfigured } from '../../dist/steps/opening/configured.js';
+import { belowPart, findRoot, lawsBelow as lawsBelowWith, locate as locateWith, noGit, notInitialized as notInitializedWith } from '../../dist/steps/opening/root.js';
+import { fromCwd, isListedFile, isPattern, selectTargets as selectWith } from '../../dist/steps/opening/targets.js';
+import { bytesOf, loadRuleFiles as loadRuleFilesWith, ruleFileErrors as ruleFileErrorsWith, typeAll as typeAllWith, typingErrors as typingErrorsWith } from '../../dist/steps/opening/work-files.js';
+import { lawErrors as lawErrorsWith, loadLaw as loadLawWith } from '../../dist/steps/opening/work-law.js';
+import { stopped } from '../../dist/steps/running/stopped.js';
+import { isFolder as isDirectory, isReadThroughLink as linked } from '../../dist/adapters/disk/places.js';
+import { Unwritable } from '../../dist/adapters/disk/unwritable.js';
 import { onceReader } from '../../dist/adapters/disk/once-reader.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { ruleKind, ruleKinds } from '../../dist/core/law/rule-files.js';
@@ -13,10 +22,32 @@ import { touchesLaw } from '../../dist/core/report/paths.js';
 import { isBinary } from '../../dist/core/text/lines.js';
 import { nearPart } from '../../dist/core/text/near.js';
 import { hide, useKeys } from '../../dist/keys.js';
+import { tools } from '../../dist/thread.js';
 import { NoGit, GitFailed } from '../../dist/adapters/git/git.js';
-import { FULL_NEXT, Unwritable, VerdictsUnreadable } from '../../dist/adapters/verdicts/errors.js';
+import { FULL_NEXT, VerdictsUnreadable } from '../../dist/adapters/verdicts/errors.js';
 import { GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
+
+type Law = Parameters<typeof loadRuleFilesWith>[2];
+type ToType = Parameters<typeof typingErrorsWith>[1];
+type Read = ToType['read'];
+type Extra = NonNullable<ToType['unreadable']>;
+
+const { git: toolGit, record } = tools;
+const locate = (cwd: string) => locateWith(toolGit, cwd);
+const lawsBelow = (cwd: string) => lawsBelowWith(toolGit, cwd);
+const notInitialized = (cwd?: string) => notInitializedWith(toolGit, cwd);
+const lawErrors = (root: string) => lawErrorsWith(record, root);
+const loadLaw = (root: string) => loadLawWith(record, root);
+const configErrors = (root: string) => configErrorsWith(tools, root);
+const loadConfig = (root: string) => loadConfigured(tools, root).config;
+const ruleFileErrors = (root: string, law: Law) => ruleFileErrorsWith(toolGit, root, law);
+const loadRuleFiles = (root: string, law: Law, withContext?: boolean) => loadRuleFilesWith(toolGit, root, law, withContext);
+const typingErrors = (root: string, law: Law, files: string[], read: Read, unreadable?: Extra) => typingErrorsWith(record, { root, law, files, read, unreadable });
+const typeAll = (root: string, law: Law, files: string[], read: Read, unreadable?: Extra) => typeAllWith(record, { root, law, files, read, unreadable }).typed;
+const theChange = (root: string, files: string[], option: string | null, env: Record<string, string | undefined>, full?: boolean) => changeWith(toolGit, { root, files, option, env, full });
+const listedFile = (root: string, cwd: string, word: string, files: string[]) => isListedFile({ root, cwd, files }, word);
+const selectTargets = (root: string, cwd: string, targets: string[], files: string[], binary: (path: string) => boolean, lenient?: boolean, listed?: Set<string>) => selectWith({ root, cwd, files, binary, lenient, listed }, targets);
 
 test('commands-slice §2: a path typed from a directory below the root is made relative to the root, and one outside is usage', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-setup-')));
@@ -492,7 +523,7 @@ test('R-43: the config that is too large or does not parse is an error of its ow
     assert.ok('config' in configErrors(root));
     write(root, '.lawcheck/config.yaml', `#${'x'.repeat(1024 * 1024)}\n`);
     assert.deepEqual(configErrors(root), {
-      errors: [{ code: 'file-too-large', file: '.lawcheck/config.yaml', line: null, message: 'the file holds 1,048,578 bytes, more than the 1 MiB the config may hold', next: 'make .lawcheck/config.yaml smaller than 1 MiB, then run lawcheck check' }],
+      errors: [{ code: 'file-too-large', file: '.lawcheck/config.yaml', line: null, message: 'the file holds 1,048,578 bytes, more than the 1 MiB the config may hold', next: 'ask the user to make .lawcheck/config.yaml smaller than 1 MiB, then run lawcheck check' }],
     });
     write(root, '.lawcheck/config.yaml', 'bogus: 1\n');
     assert.deepEqual(configErrors(root), { errors: [{ code: 'config-invalid', file: '.lawcheck/config.yaml', line: 1, message: "unknown key 'bogus' at the top of the config" }] });

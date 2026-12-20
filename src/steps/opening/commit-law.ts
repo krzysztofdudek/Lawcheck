@@ -1,0 +1,105 @@
+import { blobsAt, treeAt } from '../../adapters/git/blobs.js';
+import type { TreeEntry } from '../../adapters/git/blobs.js';
+import { resolveCommit } from '../../adapters/git/questions.js';
+import type { Law } from '../../core/law/law.js';
+import { parseLaw } from '../../core/law/parse-law.js';
+import { ruleKinds } from '../../core/law/rule-files.js';
+import type { Kinds } from '../../core/law/rule-files.js';
+import type { Read } from '../../core/law/typing.js';
+import { Stop } from '../../core/report/errors.js';
+import { CONFIG_BYTES, LAW_BYTES } from '../../core/report/limits.js';
+import { CONFIG, LAW, RULES_DIR, touchesLaw } from '../../core/report/paths.js';
+import type { ErrorItem } from '../../core/report/shapes.js';
+import { decode } from '../../core/text/lines.js';
+import { count, mib } from '../../core/text/numbers.js';
+import { loadConfigured } from './configured.js';
+import type { Configured } from './configured.js';
+import type { RunTools } from './run-tools.js';
+
+export interface LawAt extends Configured {
+  ref: string;
+  law: Law;
+  // The files of the law at the commit, by their path from the root; null is a symbolic link, which Lawcheck reads no rule through.
+  files: Map<string, Buffer | null>;
+  manifests: Map<string, Buffer>;
+}
+
+const FILE_MODES = ['100644', '100755'];
+const LINK_MODE = '120000';
+const MANIFESTS = ['package.json', '.lawcheck/package.json'];
+
+function saidOf(ref: string): string {
+  return `, in the law of '${ref}' that --law-from names`;
+}
+
+function unreachableLaw(message: string): Stop {
+  const next = `pass --law-from with a commit here that holds ${LAW}, such as the base of the change`;
+  return new Stop([{ code: 'law-from-unreachable', file: null, line: null, message, next }]);
+}
+
+function regularFiles(entries: Map<string, TreeEntry>): string[] {
+  return [...entries].filter(([, { type, mode }]) => type === 'blob' && FILE_MODES.includes(mode)).map(([path]) => path);
+}
+
+function lawIn(bytes: Buffer, said: string): Law {
+  if (bytes.length > LAW_BYTES) {
+    const message = `the law holds ${count(bytes.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold${said}`;
+    throw new Stop([{ code: 'file-too-large', file: LAW, line: 1, message }]);
+  }
+  const { law, problems } = parseLaw(decode(bytes));
+  if (law !== null) return law;
+  throw new Stop(
+    problems.map(({ line, message, tooLarge }): ErrorItem => ({ code: tooLarge ? 'file-too-large' : 'law-invalid', file: LAW, line, message: `${message}${said}` })),
+  );
+}
+
+// The variables and config.local.yaml are this machine's, not the change's, so they stand over the commit's config.yaml as over the one on disk.
+function configIn(tools: RunTools, root: string, bytes: Buffer | null, said: string): Configured {
+  if (bytes !== null && bytes.length > CONFIG_BYTES) {
+    const message = `the file holds ${count(bytes.length)} bytes, more than the ${mib(CONFIG_BYTES)} the config may hold${said}`;
+    throw new Stop([{ code: 'file-too-large', file: CONFIG, line: null, message }]);
+  }
+  return loadConfigured(tools, root, { text: bytes === null ? null : decode(bytes), said });
+}
+
+function manifestsAt(tools: RunTools, root: string, commit: string): Map<string, Buffer> {
+  const paths = regularFiles(treeAt(tools.git, root, commit, MANIFESTS)).filter((path) => MANIFESTS.includes(path));
+  const manifests = new Map<string, Buffer>();
+  for (const [path, bytes] of blobsAt(tools.git, root, commit, paths)) if (bytes !== null) manifests.set(path, bytes);
+  return manifests;
+}
+
+export function lawAt(tools: RunTools, root: string, ref: string): LawAt {
+  const { git, record } = tools;
+  const commit = resolveCommit(git, root, ref);
+  if (commit === null) throw unreachableLaw(`the ref '${ref}' that --law-from names is no commit here`);
+  const entries = treeAt(git, root, commit, [LAW, CONFIG, RULES_DIR.slice(0, -1)]);
+  const regular = regularFiles(entries);
+  if (!regular.includes(LAW)) throw unreachableLaw(`the commit '${ref}' that --law-from names holds no ${LAW}`);
+  const blobs = blobsAt(git, root, commit, regular);
+  const said = saidOf(ref);
+  record.step('reading the law');
+  const law = lawIn(blobs.get(LAW) ?? Buffer.alloc(0), said);
+  const configured = configIn(tools, root, blobs.get(CONFIG) ?? null, said);
+  const files = new Map<string, Buffer | null>();
+  for (const [path, { mode }] of entries) {
+    const bytes = mode === LINK_MODE ? null : blobs.get(path);
+    if (bytes !== undefined && (bytes !== null || mode === LINK_MODE)) files.set(path, bytes);
+  }
+  return { ref, law, ...configured, files, manifests: manifestsAt(tools, root, commit) };
+}
+
+// What the law of the commit binds is judged on the work tree, so its rule files and the law's own files come from the commit and every other file from the work tree.
+export function kindsAt(at: LawAt, workFiles: string[], read: Read): Kinds {
+  const ofCommit = [...at.files].filter(([, bytes]) => bytes !== null).map(([path]) => path);
+  const files = [...workFiles.filter((path) => !touchesLaw(path)), ...ofCommit].sort();
+  const readAt: Read = (path) => {
+    if (!touchesLaw(path)) return read(path);
+    const bytes = at.files.get(path);
+    if (bytes == null) throw Object.assign(new Error(`no file ${path} at ${at.ref}`), { code: 'ENOENT' });
+    return bytes;
+  };
+  const kinds = ruleKinds(at.law, files, readAt, (path) => at.files.get(path) === null);
+  if (kinds.errors.length > 0) throw new Stop(kinds.errors.map((error) => ({ ...error, message: `${error.message}${saidOf(at.ref)}` })));
+  return kinds;
+}

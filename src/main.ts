@@ -13,10 +13,12 @@ import type { CheckOptions, CheckOutcome } from './check.js';
 import { renderErrors, renderReport } from './output.js';
 import { sarifLog } from './output/sarif.js';
 import { showPrefix } from './adapters/git/questions.js';
-import { locate } from './setup.js';
+import { COMMANDS, numberFlag, readArguments, textFlag } from './steps/opening/args.js';
+import type { Arguments, CommandName } from './steps/opening/args.js';
+import { locate } from './steps/opening/root.js';
 import { hiddenJson, hide, useKeys } from './keys.js';
-import { COMMANDS, errorResult, number, PROGRAM_USAGE, readArguments, text, usageError, USAGE } from './args.js';
-import type { Arguments, CheckContext, CommandName, Result } from './args.js';
+import { errorResult, PROGRAM_USAGE, usageError, USAGE } from './args.js';
+import type { CheckContext, Result } from './args.js';
 
 export { version };
 export type { Result };
@@ -46,12 +48,12 @@ function checkOptions(args: Arguments): { options: CheckOptions } | { problem: s
   }
   if (!review && args.flags.has('--again')) return { problem: 'the flag --again works only with --review' };
   if (!review && args.flags.has('--max-calls')) return { problem: 'the flag --max-calls works only with --review' };
-  return { options: { full: args.flags.has('--full') || args.flags.has('--strict'), strict: args.flags.has('--strict'), base: text(args, '--base'), lawFrom: text(args, '--law-from'), review, again: args.flags.has('--again'), maxCalls: number(args, '--max-calls'), paths: args.words } };
+  return { options: { full: args.flags.has('--full') || args.flags.has('--strict'), strict: args.flags.has('--strict'), base: textFlag(args, '--base'), lawFrom: textFlag(args, '--law-from'), review, again: args.flags.has('--again'), maxCalls: numberFlag(args, '--max-calls'), paths: args.words } };
 }
 
 // GitHub places a result by its path from the top of the repository, and the report names each file from the folder that holds .lawcheck.
 function writeSarif(path: string, report: Report, cwd: string): ErrorItem | null {
-  const prefix = Buffer.from(showPrefix(git, locate(cwd)), 'utf8');
+  const prefix = Buffer.from(showPrefix(git, locate(git, cwd)), 'utf8');
   const findings = [...report.findings, ...report.debt].map((finding) => ({ ...finding, message: hide(finding.message), why: hide(finding.why) }));
   const log = sarifLog(findings, CODES, { version: version(), pathBytes: (file) => Buffer.concat([prefix, bytesOfName(hide(file))]) });
   try {
@@ -95,7 +97,7 @@ async function run(argv: string[], context: CheckContext, command: Command): Pro
     if ('problem' in parsed) return usageError(parsed.problem, json, 'check');
     const outcome = await command(parsed.options, context);
     if ('errors' in outcome) return { code: 2, stdout: renderErrors(outcome.errors, json, 'check', Infinity, outcome.calls) };
-    const sarif = text(args, '--sarif');
+    const sarif = textFlag(args, '--sarif');
     if (sarif !== null) {
       record.step('writing the SARIF file');
       const unwritten = writeSarif(sarif, outcome.report, context.cwd);

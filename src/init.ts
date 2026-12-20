@@ -1,14 +1,16 @@
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync, statSync, writeSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { version } from './adapters/own-files/package.js';
-import { documentOf, errorResult, noWords, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
+import { documentOf, errorResult, usageError } from './args.js';
+import type { CheckContext, Result } from './args.js';
 import { ignoresPath, listedPaths, listFiles, showPrefix, workTreeProblem } from './adapters/git/questions.js';
 import { git } from './thread.js';
 import { Stop } from './core/report/errors.js';
 import { LAW } from './core/report/paths.js';
-import { findRoot, stopped, WRITE_BY_HAND } from './setup.js';
-import { noGit } from './setup.js';
+import { noWords } from './steps/opening/args.js';
+import type { Arguments } from './steps/opening/args.js';
+import { findRoot, noGit, WRITE_BY_HAND } from './steps/opening/root.js';
+import { stopped } from './steps/running/stopped.js';
 
 export function lawText(packageVersion: string): string {
   const release = packageVersion.match(/^\d+\.\d+\.\d+/)?.[0] ?? packageVersion;

@@ -1,7 +1,6 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { walk } from './core/law/law.js';
 import type { Law } from './core/law/law.js';
-import { listInForce } from './core/law/may-use.js';
 import type { Kinds } from './core/law/rule-files.js';
 import type { Read, TypedFile } from './core/law/typing.js';
 import { placeOf } from './core/report/codes.js';
@@ -22,20 +21,26 @@ import { listedPaths, listFiles, showPrefix, workTreeProblem } from './adapters/
 import { GitFailed, NoGit } from './adapters/git/git.js';
 import { findProgram } from './adapters/processes/find-program.js';
 import { join } from 'node:path';
-import { documentOf, noWords, text as flagText, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
-import { git, record } from './thread.js';
+import { documentOf, usageError } from './args.js';
+import type { CheckContext, Result } from './args.js';
+import { git, record, tools } from './thread.js';
 import { commandIn, forCommand, nextOfErrors, shown } from './output.js';
 import { hide } from './keys.js';
 import { onceReader } from './adapters/disk/once-reader.js';
 import type { Env } from './adapters/processes/find-program.js';
-import { readerOf, siblingsOf } from './adapters/readers/choose-reader.js';
-import type { ScriptView } from './adapters/readers/choose-reader.js';
 import { LANGUAGES, loadGrammars } from './adapters/readers/grammars.js';
 import { ownersOf } from './adapters/readers/owners.js';
 import { readUses } from './adapters/readers/read-uses.js';
-import { belowPart, configErrors, reviewerInForce, damagedRepository, findRoot, lawErrors, lawsBelow, notInitialized, providerOf, ruleFileErrors, theChange, typingErrors, WRITE_BY_HAND } from './setup.js';
-import type { Change } from './setup.js';
+import { noWords, textFlag } from './steps/opening/args.js';
+import type { Arguments } from './steps/opening/args.js';
+import { theChange } from './steps/opening/change.js';
+import type { Change } from './steps/opening/change.js';
+import { configErrors, reviewerInForce } from './steps/opening/configured.js';
+import { belowPart, damagedRepository, findRoot, lawsBelow, notInitialized, WRITE_BY_HAND } from './steps/opening/root.js';
+import { ruleFileErrors, typingErrors } from './steps/opening/work-files.js';
+import { lawErrors } from './steps/opening/work-law.js';
+import { providerOf } from './steps/running/provider.js';
+import { usesToRead } from './steps/running/uses.js';
 
 export type State = 'ok' | 'note' | 'fail' | 'skip';
 
@@ -141,18 +146,18 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
     },
     law: () => {
       if (found.root === null) {
-        const left = notInitialized(inputs.cwd);
+        const left = notInitialized(git, inputs.cwd);
         if (left.command !== undefined) return set('law', 'fail', left.message, next(forCommand(left.next!, 'doctor'), left.command));
-        const below = lawsBelow(inputs.cwd);
+        const below = lawsBelow(git, inputs.cwd);
         if (below.length > 0) return set('law', 'fail', `no .lawcheck/law.yaml in this directory or any above it${belowPart(below)}`, next(`cd ${below[0]}, where a law is, then run lawcheck doctor again`), [WRITE_BY_HAND]);
         return set('law', 'fail', 'no .lawcheck/law.yaml in this directory or any above it', next('lawcheck init  (only when the user wants a law here)'));
       }
-      const read = lawErrors(found.root);
+      const read = lawErrors(record, found.root);
       if ('errors' in read) {
         const first = firstOf(read.errors);
         return set('law', 'fail', first.message, first.next);
       }
-      const rules = ruleFileErrors(found.root, read.law);
+      const rules = ruleFileErrors(git, found.root, read.law);
       found.files = rules.files;
       found.read = rules.read;
       if (rules.errors.length > 0) {
@@ -170,7 +175,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
       set('law', 'note', `${summary}; git ignores it, so no other checkout has the law`, next(`remove the line that ignores ${LAW}, as \`git check-ignore -v ${LAW}\` shows, then run lawcheck doctor again`));
     },
     config: () => {
-      const read = configErrors(found.root!);
+      const read = configErrors(tools, found.root!);
       if ('errors' in read) {
         const first = firstOf(read.errors);
         return set('config', 'fail', first.message, first.next);
@@ -192,7 +197,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
       set('config', 'ok', `${overridden ? '' : '.lawcheck/config.yaml: '}${reviewer ?? 'no reviewer set'}${runner}`);
     },
     types: () => {
-      const { typed, errors } = typingErrors(found.root!, found.law!, found.files, found.read ?? onceReader(found.root!));
+      const { typed, errors } = typingErrors(record, { root: found.root!, law: found.law!, files: found.files, read: found.read ?? onceReader(found.root!) });
       if (errors.length > 0) {
         const first = firstOf(errors);
         return set('types', 'fail', first.message, first.next);
@@ -203,7 +208,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
     base: () => {
       const files = found.files.length > 0 ? found.files : listFiles(found.root!, listedPaths(git, found.root!));
       try {
-        found.change = theChange(found.root!, files, inputs.base, inputs.env as NodeJS.ProcessEnv);
+        found.change = theChange(git, { root: found.root!, files, option: inputs.base, env: inputs.env });
       } catch (error) {
         if (!(error instanceof Stop)) throw error;
         const first = firstOf(error.errors);
@@ -238,19 +243,10 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
         if (type.mayUse !== null) anyList = true;
       });
       if (!anyList) return set('readers', 'ok', `no type has may_use, so no use is read; ${grammars}`);
-      const siblings = siblingsOf(found.files);
       const languages = new Map<string, number>();
-      const unread: string[] = [];
-      const toRead: { path: string; view: ScriptView | null }[] = [];
-      for (const file of found.typed) {
-        if (listInForce(file.type) === null) continue;
-        const reader = readerOf(file.path, file.text, siblings);
-        if (!reader.reader) {
-          unread.push(file.path);
-          continue;
-        }
-        toRead.push({ path: file.path, view: reader.view });
-        const language = reader.view?.language ?? extensionOf(file.path).slice(1);
+      const { toRead, unread } = usesToRead(found.files, found.typed);
+      for (const { path, view } of toRead) {
+        const language = view?.language ?? extensionOf(path).slice(1);
         languages.set(language, (languages.get(language) ?? 0) + 1);
       }
       let configs: { file: string; message: string }[] = [];
@@ -276,7 +272,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
       let fix: string | null = null;
       if (unread.length > 0) {
         const counts = new Map<string, number>();
-        for (const path of unread) counts.set(extensionOf(path), (counts.get(extensionOf(path)) ?? 0) + 1);
+        for (const { path } of unread) counts.set(extensionOf(path), (counts.get(extensionOf(path)) ?? 0) + 1);
         const parts = [...counts.keys()].sort().map((extension) => `${counts.get(extension)} ${extension}`);
         messages.push(`${plural(unread.length, 'file')} ${unread.length === 1 ? 'is' : 'are'} not read for uses: ${parts.join(', ')}, so check warns uses-not-read`);
         fix = 'lawcheck docs languages';
@@ -305,7 +301,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
         return set('reviewer', 'fail', `${rules} and no reviewer set, so their files stay not-reviewed`, next('ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run lawcheck doctor'));
       }
       if (count === 0 && !inputs.reviewer) return set('reviewer', 'ok', 'no reviewer rule, so no reviewer is needed');
-      const provider: Provider = providerOf(config, inputs.env)!;
+      const provider: Provider = providerOf(tools, config, inputs.env)!;
       const problem = provider.ready();
       if (problem !== null) return set('reviewer', 'fail', `${rules}; ${config.provider} cannot be called: ${problem}`, next(`${provider.fix()}, then run lawcheck doctor`));
       let at = '';
@@ -362,7 +358,7 @@ export async function doctor(args: Arguments, context: CheckContext, json: boole
   const extra = noWords(args);
   if (extra !== null) return usageError(extra, json, 'doctor');
   const runtime = context.runtime ?? runtimeNow();
-  const checks = await runChecks({ cwd: context.cwd, env: context.env, base: flagText(args, '--base'), reviewer: args.flags.has('--reviewer'), runtime });
+  const checks = await runChecks({ cwd: context.cwd, env: context.env, base: textFlag(args, '--base'), reviewer: args.flags.has('--reviewer'), runtime });
   const failed = checks.some((check) => check.state === 'fail');
   // A refused environment leads the output, as it leads every other command's; the rows below still say what else holds.
   const refused = environmentRefusal(runtime, () => gitNow(context.cwd));
