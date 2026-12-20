@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { bytesOfName, canonicalName, nameOf } from '../../dist/names.js';
-import * as hooks from '../../plugin/hooks/names.mjs';
+import * as hooks from '../../plugin/hooks/lib/names.mjs';
 import { check, lawcheck, makeSample, temp } from '../acceptance/helpers.ts';
 import { TOOL_RUN_BUDGET_MS } from '../numbers.ts';
 import { pure, tool } from './support.ts';

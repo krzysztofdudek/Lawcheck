@@ -1,5 +1,5 @@
 import { moreLines } from './messages.mjs';
-import { cutLine } from './start.mjs';
+import { cutLine } from './text.mjs';
 
 // The host counts a hook's text in characters it does not define; UTF-16 code units are never fewer than code points, so a text within the limit in units is within it either way.
 export const LIMIT = 9000;

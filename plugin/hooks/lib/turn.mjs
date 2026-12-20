@@ -1,13 +1,13 @@
 import { readFileSync, statSync } from 'node:fs';
 import { onDisk } from './names.mjs';
 import { blobsAt, isRegular } from './snapshot.mjs';
-import { turnMessage as message } from './messages.mjs';
-import { plainText } from './start.mjs';
+import { turnText } from './messages.mjs';
+import { plainText } from './text.mjs';
 
 // Lawcheck's own law reads plugin/ for waivers, and the marker written whole would be one with no rule.
 export const MARKER = ['lawcheck', 'waive'].join('-');
 // FILE_TEXT_BYTES of src/limits.ts: Lawcheck reads no larger file, so a waiver in one never counts.
-const LARGEST = 16 * 1024 * 1024;
+export const LARGEST = 16 * 1024 * 1024;
 const SHOWN = 5;
 
 function marksOf(bytes) {
@@ -47,34 +47,43 @@ export function marksAtStart(root, files) {
   return marks;
 }
 
-export function turnChanges(root, state, paths, deadline) {
-  const law = paths.filter((path) => isLaw(path) && isRegular(root, path));
-  const gone = paths.filter((path) => isLaw(path) && !isRegular(root, path));
+function marksNow(root, paths) {
   const now = new Map();
   for (const path of paths) {
     if (path.startsWith('.lawcheck/')) continue;
     const found = marksOf(fileNow(root, path) ?? null);
     if (found.length > 0) now.set(path, found);
   }
+  return now;
+}
+
+function keysBefore(state, path, committed) {
+  if (!Object.hasOwn(state.files, path)) {
+    return 'problem' in committed ? null : marksOf(committed.blobs.get(path) ?? null).map((mark) => mark.key);
+  }
+  return state.marks === undefined ? null : (state.marks[path] ?? []);
+}
+
+function addedTo(path, found, keys) {
+  const before = [...keys];
+  return found.flatMap(({ line, key }) => {
+    const at = before.indexOf(key);
+    if (at < 0) return [{ path, line, rule: /^\s+(\S+)/.exec(key.slice(MARKER.length))?.[1] ?? null }];
+    before.splice(at, 1);
+    return [];
+  });
+}
+
+export function turnChanges(root, state, paths, deadline) {
+  const law = paths.filter((path) => isLaw(path) && isRegular(root, path));
+  const gone = paths.filter((path) => isLaw(path) && !isRegular(root, path));
+  const now = marksNow(root, paths);
   const clean = [...now.keys()].filter((path) => !Object.hasOwn(state.files, path));
   const committed = clean.length === 0 ? { blobs: new Map() } : blobsAt(root, state.head, clean, deadline);
-  const waivers = [];
-  for (const [path, found] of now) {
-    let before;
-    if (Object.hasOwn(state.files, path)) {
-      const kept = state.marks === undefined ? null : (state.marks[path] ?? []);
-      if (kept === null) continue;
-      before = [...kept];
-    } else {
-      if ('problem' in committed) continue;
-      before = marksOf(committed.blobs.get(path) ?? null).map((mark) => mark.key);
-    }
-    for (const { line, key } of found) {
-      const at = before.indexOf(key);
-      if (at >= 0) before.splice(at, 1);
-      else waivers.push({ path, line, rule: /^\s+(\S+)/.exec(key.slice(MARKER.length))?.[1] ?? null });
-    }
-  }
+  const waivers = [...now].flatMap(([path, found]) => {
+    const before = keysBefore(state, path, committed);
+    return before === null ? [] : addedTo(path, found, before);
+  });
   return { waivers, law, gone };
 }
 
@@ -87,5 +96,5 @@ function listed(items) {
 export function turnMessage({ waivers, law, gone }) {
   const named = waivers.map(({ path, line, rule }) => plainText(`${rule ?? MARKER} at ${path}:${line}`));
   const files = (list) => (list.length === 0 ? null : listed(list.map(plainText)));
-  return message({ count: waivers.length, named: listed(named) }, files(law), files(gone));
+  return turnText({ count: waivers.length, named: listed(named) }, files(law), files(gone));
 }

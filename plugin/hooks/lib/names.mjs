@@ -4,21 +4,29 @@ const strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const PLAIN = /^[^\\\n\r]*$/;
 const HEX = '0123456789abcdef';
 
+// The well-formed sequences of more than one byte, as table 3-7 of the Unicode Standard lists them: the range of the lead byte, how many bytes follow, and the range of the first of them. The others run from 80 to BF.
+const SEQUENCES = [
+  { from: 0xc2, to: 0xdf, more: 1, low: 0x80, high: 0xbf },
+  { from: 0xe0, to: 0xe0, more: 2, low: 0xa0, high: 0xbf },
+  { from: 0xe1, to: 0xec, more: 2, low: 0x80, high: 0xbf },
+  { from: 0xed, to: 0xed, more: 2, low: 0x80, high: 0x9f },
+  { from: 0xee, to: 0xef, more: 2, low: 0x80, high: 0xbf },
+  { from: 0xf0, to: 0xf0, more: 3, low: 0x90, high: 0xbf },
+  { from: 0xf1, to: 0xf3, more: 3, low: 0x80, high: 0xbf },
+  { from: 0xf4, to: 0xf4, more: 3, low: 0x80, high: 0x8f },
+];
+
 function sequence(bytes, at) {
   const lead = bytes[at];
   if (lead < 0x80) return 1;
-  const continued = (i, low = 0x80, high = 0xbf) => at + i < bytes.length && bytes[at + i] >= low && bytes[at + i] <= high;
-  if (lead >= 0xc2 && lead <= 0xdf) return continued(1) ? 2 : 0;
-  if (lead === 0xe0) return continued(1, 0xa0) && continued(2) ? 3 : 0;
-  if (lead === 0xed) return continued(1, 0x80, 0x9f) && continued(2) ? 3 : 0;
-  if (lead >= 0xe1 && lead <= 0xef) return continued(1) && continued(2) ? 3 : 0;
-  if (lead === 0xf0) return continued(1, 0x90) && continued(2) && continued(3) ? 4 : 0;
-  if (lead === 0xf4) return continued(1, 0x80, 0x8f) && continued(2) && continued(3) ? 4 : 0;
-  if (lead >= 0xf1 && lead <= 0xf3) return continued(1) && continued(2) && continued(3) ? 4 : 0;
-  return 0;
+  const row = SEQUENCES.find(({ from, to }) => lead >= from && lead <= to);
+  if (row === undefined || at + row.more >= bytes.length) return 0;
+  const [first, ...others] = bytes.subarray(at + 1, at + 1 + row.more);
+  const whole = first >= row.low && first <= row.high && others.every((byte) => byte >= 0x80 && byte <= 0xbf);
+  return whole ? row.more + 1 : 0;
 }
 
-// The names of decision 80 of design/decisions.md, as src/names.ts writes them; the hooks ship without the tool, so they hold their own copy, and a property test holds the two equal.
+// A name is the text of its bytes, with a backslash, a line break and each byte that is no UTF-8 written as an escape, so that every name maps back to its bytes (design/decisions.md, 80). The hooks ship without the tool and hold their own copy of src/names.ts, which a property test holds equal.
 export function nameOf(bytes) {
   try {
     const text = strict.decode(bytes);

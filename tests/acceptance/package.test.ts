@@ -44,7 +44,7 @@ function pluginFiles(dir = join(ROOT, 'plugin')): string[] {
 
 test('release-readiness §Package: package: nothing the tarball or the plugin ships holds a test entry, names one or its variable, or changes the shipped limits and deadlines', () => {
   const shipped = [...packed(), ...pluginFiles()];
-  assert.ok(shipped.includes('dist/rules.js') && shipped.includes('plugin/hooks/start.mjs'), shipped.join(', '));
+  assert.ok(shipped.includes('dist/rules.js') && shipped.includes('plugin/hooks/lib/programs.mjs'), shipped.join(', '));
   const names = [basename(HOOK_WITH_DEADLINES), basename(TOOL_WITH_LIMITS), DEADLINES_VARIABLE, LIMITS_VARIABLE];
   const writes = /\b(LIMITS|DEADLINES)\s*(\.\s*[\w$]+|\[[^\]]*\])\s*([-+*/]?=(?!=)|\+\+|--)|Object\.(assign|defineProperty|defineProperties|setPrototypeOf)\(\s*(LIMITS|DEADLINES)\b/;
   const found: string[] = [];

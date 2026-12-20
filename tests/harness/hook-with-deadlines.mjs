@@ -1,4 +1,4 @@
-import { DEADLINES } from '../../plugin/hooks/start.mjs';
+import { DEADLINES } from '../../plugin/hooks/lib/deadline.mjs';
 
 // startHook of tests/harness/start.ts passes the deadlines of a test as JSON in this variable; it is removed before the hook runs, so neither the hook nor what it starts sees it.
 const NAME = 'LAWCHECK_TEST_DEADLINES';

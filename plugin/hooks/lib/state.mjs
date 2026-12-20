@@ -63,7 +63,26 @@ export function writeState(file, state) {
 }
 
 export function blank(root, promptId) {
-  return { root, prompt_id: promptId, open: false, started: 0, head: null, files: {}, blocks: 0, last: null, last_error: null, told: false };
+  const turn = { open: false, started: 0, head: null, files: {}, blocks: 0, last: null };
+  return { root, prompt_id: promptId, ...turn, last_error: null, told: false };
+}
+
+export function hashOf(lines) {
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
+}
+
+export function samePrompt(a, b) {
+  return a === null || b === null || a === undefined || a === b;
+}
+
+export function nextPrompt(old, root, promptId) {
+  return { ...blank(root, promptId), told: old?.told === true, reviewer_told: old?.reviewer_told === true };
+}
+
+export function continued(old, next) {
+  const state = { ...next, open: true, started: old.started, head: old.head, files: old.files, marks: old.marks };
+  if (!samePrompt(old.prompt_id, next.prompt_id)) return state;
+  return { ...state, prompt_id: next.prompt_id ?? old.prompt_id, blocks: old.blocks, last: old.last };
 }
 
 export function removeOld() {

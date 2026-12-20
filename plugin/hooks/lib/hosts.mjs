@@ -5,7 +5,7 @@ const PATH_TOOLS = { Write: 'file_path', Edit: 'file_path', NotebookEdit: 'noteb
 const PATCH_FILE = /^\*\*\* (?:Add File|Update File|Move to): (.+)$/;
 
 // Cursor runs a plugin's hooks from the plugin's own folder and gives the session start and the prompt no cwd, so the workspace it names stands in.
-function startDir(input) {
+export function startDir(input) {
   if (typeof input.cwd === 'string' && input.cwd !== '') return input.cwd;
   const root = Array.isArray(input.workspace_roots) ? input.workspace_roots[0] : undefined;
   return typeof root === 'string' && root !== '' ? root : process.cwd();
@@ -118,4 +118,8 @@ export const CURSOR = {
   switches: { check_after_edit: 'CLAUDE_PLUGIN_OPTION_CHECK_AFTER_EDIT', check_before_stop: 'CLAUDE_PLUGIN_OPTION_CHECK_BEFORE_STOP' },
 };
 
-export { startDir };
+export function switchedOn(host, name) {
+  const value = process.env[host.switches[name]];
+  if (value === undefined) return true;
+  return !['false', '0', 'no', 'off'].includes(value.trim().toLowerCase());
+}

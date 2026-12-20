@@ -27,7 +27,7 @@ test('question 95: tests/map.json names the tests of every file of src/', () => 
 test('question 95: tests/map.json names the tests of every file of plugin/hooks/, and a file that lacks a key is named (control)', () => {
   const unmapped = (paths: string[]) => paths.filter((path) => map[path] === undefined || map[path]!.length === 0);
   const hooks = files(join(ROOT, 'plugin', 'hooks'));
-  assert.ok(hooks.includes('plugin/hooks/turn.mjs'), hooks.join(', '));
+  assert.ok(hooks.includes('plugin/hooks/lib/turn.mjs'), hooks.join(', '));
   assert.deepEqual(unmapped(hooks), []);
   assert.deepEqual(unmapped([...hooks, 'plugin/hooks/planted.mjs']), ['plugin/hooks/planted.mjs']);
 });
@@ -36,8 +36,8 @@ test('question 95: tests/run.ts runs the tests tests/map.json names for a file o
   const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_RECORD: '', LAWCHECK_ONLY: 'test 152' };
   // Under node --test this process carries NODE_TEST_CONTEXT, which makes a nested node --test report to its parent instead of printing.
   delete env.NODE_TEST_CONTEXT;
-  assert.deepEqual(map['plugin/hooks/turn.mjs'], ['tests/acceptance/plugin.test.ts']);
-  const run = spawnSync(process.execPath, [join(ROOT, 'tests', 'run.ts'), 'commit', 'plugin/hooks/turn.mjs'], { cwd: ROOT, encoding: 'utf8', env });
+  assert.deepEqual(map['plugin/hooks/lib/deadline.mjs'], ['tests/acceptance/plugin.test.ts']);
+  const run = spawnSync(process.execPath, [join(ROOT, 'tests', 'run.ts'), 'commit', 'plugin/hooks/lib/deadline.mjs'], { cwd: ROOT, encoding: 'utf8', env });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /ran 1 test files, 1 tests: 1 passed, 0 failed/);
   assert.ok(!run.stdout.includes('no tests are mapped'), run.stdout);

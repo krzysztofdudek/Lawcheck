@@ -8,7 +8,7 @@ import { fakeWrites, platformSkip, startHook, waitUntil } from '../harness/tool.
 import type { HookOptions } from '../harness/tool.ts';
 import { fakeGit, installedLawcheck, packageRunner, removeFakeGit } from '../harness/fakes.ts';
 import { HOOK_PAST_DEADLINE_MS, HOOK_SIGTERM_AFTER_MS, STOPPED_HOOK_ENDS_MS } from '../numbers.ts';
-import { DEADLINES } from '../../plugin/hooks/start.mjs';
+import { DEADLINES } from '../../plugin/hooks/lib/deadline.mjs';
 
 export const PLUGIN = join(ROOT, 'plugin');
 export const HOOK = join(PLUGIN, 'hooks', 'lawcheck-hook.mjs');

@@ -22,7 +22,7 @@ test('I-start-1: findProgram and the hooks find a program in a quoted absolute P
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { findProgram } = await import('../../dist/programs.js');
-  const hooks = await import('../../plugin/hooks/start.mjs');
+  const hooks = await import('../../plugin/hooks/lib/programs.mjs');
   const windows = process.platform === 'win32';
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-path-')));
   try {
