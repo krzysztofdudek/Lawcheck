@@ -36,7 +36,6 @@ export function repositoryHolding(root: string, path: string, listed: Set<string
   return null;
 }
 
-// null for a path that is not there.
 function isDirectory(root: string, path: string): boolean | null {
   try {
     return lstatSync(onDisk(root, path)).isDirectory();

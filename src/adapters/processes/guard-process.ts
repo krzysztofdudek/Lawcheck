@@ -7,7 +7,6 @@ import { readGuardCall, readGuardRefusal } from '../../protocol/guard-lines.js';
 import type { GuardCall, GuardRefusal } from '../../protocol/guard-lines.js';
 import { GUARD } from '../own-files/package.js';
 
-// start is false for a line that only takes something back, which starts no guard.
 export interface GuardLink {
   tell(line: string, start: boolean): void;
 }

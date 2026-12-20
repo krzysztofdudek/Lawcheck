@@ -15,7 +15,6 @@ export function askMainThread(port: MessagePort, flag: Int32Array, request: GitR
   }
 }
 
-// Returns the gits that run, for the main thread to end at its exit.
 export function serveGit(port: MessagePort, flag: SharedArrayBuffer): Runs {
   const cell = new Int32Array(flag);
   const runs = new Runs();

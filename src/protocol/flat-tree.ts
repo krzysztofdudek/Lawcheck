@@ -36,7 +36,6 @@ export class FlatTreeWriter {
   private nodes = new Int32Array(NODE_INTS * 1024);
   private count = 0;
 
-  // Returns the number by which the children of the node name it as their parent.
   add({ parent, type, field, named, start, end, line, column }: FlatNode): number {
     const at = this.count * NODE_INTS;
     if (at === this.nodes.length) this.grow();

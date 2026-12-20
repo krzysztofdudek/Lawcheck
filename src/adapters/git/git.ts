@@ -92,7 +92,6 @@ export class Git {
     return { status: result.status, stdout: bufferOver(result.stdout), stderr: bufferOver(result.stderr) };
   }
 
-  // What a git that has to succeed printed.
   output(root: string, args: string[], extra: Env = {}, input?: Buffer): Buffer {
     const result = this.run(root, args, extra, input);
     if (result.status !== 0) throw failure(args, result);

@@ -1,6 +1,5 @@
 import type { GuardLine } from '../protocol/guard-lines.js';
 
-// What the tool told the guard of and has not taken back.
 export class Records {
   // The count of runners holding each id: two runners may get the same id one after the other, and the earlier one may be released after the later one started.
   readonly runners = new Map<number, number>();
