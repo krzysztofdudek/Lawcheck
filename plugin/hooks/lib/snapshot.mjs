@@ -8,7 +8,7 @@ class NoSnapshot extends Error {}
 export const OWN = '.lawcheck/.local/';
 
 // git is looked for at the first command and not here, so a deadline that has passed is named before a git that is missing.
-function repositoryAt(root, deadline) {
+export function repositoryAt(root, deadline) {
   return { root, deadline, program: null };
 }
 
@@ -17,7 +17,7 @@ function gitProgram() {
   return findProgram('git', { ...Object.fromEntries(others), PATHEXT: '.EXE' });
 }
 
-function git(repository, args, input) {
+export function git(repository, args, input) {
   const left = repository.deadline.left();
   if (left === 0) throw new NoSnapshot('the deadline passed before git could list the files');
   repository.program ??= gitProgram();
@@ -51,7 +51,7 @@ function outputOfGit(repository, args, input) {
   return result.stdout;
 }
 
-function splitZ(buffer) {
+export function splitZ(buffer) {
   const paths = [];
   let start = 0;
   for (let i = 0; i < buffer.length; i++) {

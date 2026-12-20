@@ -11,7 +11,7 @@ export function variableOf(env, name) {
   return key === undefined ? undefined : env[key];
 }
 
-function systemProgram(name) {
+export function systemProgram(name) {
   return join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', name);
 }
 
