@@ -31,7 +31,8 @@ function paragraphs(markdown: string): string[] {
   return out;
 }
 
-const sentences = (paragraph: string): string[] => paragraph.split(/(?<=[.!?])\s+(?=[A-Za-z`"'(])/).filter((sentence) => /[.!?]$/.test(sentence));
+const sentences = (paragraph: string): string[] =>
+  paragraph.split(/(?<=[.!?])\s+(?=[A-Za-z`"'(])/).filter((sentence) => /[.!?]$/.test(sentence));
 
 export function describe(markdown: string, taken: string[] = []): string {
   let text = '';

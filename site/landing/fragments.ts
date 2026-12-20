@@ -19,6 +19,27 @@ const cells = (line: string): string[] =>
     .split(/(?<!\\)\|/)
     .map((cell) => cell.trim().replace(/\\\|/g, '|'));
 
+function itemsOf(chunk: string[]): string[] {
+  const items: string[] = [];
+  for (const row of chunk) {
+    if (/^[-*] /.test(row)) items.push(row.slice(2).trim());
+    else items[items.length - 1] += ` ${row.trim()}`;
+  }
+  return items;
+}
+
+function textBlock(chunk: string[]): Block {
+  if (chunk[0]!.startsWith('|')) return { kind: 'table', rows: chunk.filter((row) => !/^\|[\s:|-]+\|$/.test(row.trim())).map(cells) };
+  if (/^[-*] /.test(chunk[0]!)) return { kind: 'list', items: itemsOf(chunk) };
+  return { kind: 'paragraph', text: chunk.map((row) => row.trim()).join(' ') };
+}
+
+function chunkEnd(lines: string[], start: number): number {
+  let end = start;
+  while (end + 1 < lines.length && lines[end + 1]!.trim() !== '' && !/^(#|```|~~~)/.test(lines[end + 1]!)) end++;
+  return end;
+}
+
 export function sectionsOf(markdown: string): Section[] {
   const sections: Section[] = [{ heading: '', blocks: [] }];
   const lines = markdown.split('\n');
@@ -40,24 +61,21 @@ export function sectionsOf(markdown: string): Section[] {
       continue;
     }
     if (line.trim() === '') continue;
-    let end = i;
-    while (end + 1 < lines.length && lines[end + 1]!.trim() !== '' && !/^(#|```|~~~)/.test(lines[end + 1]!)) end++;
-    const chunk = lines.slice(i, end + 1);
-    if (chunk[0]!.startsWith('|')) add({ kind: 'table', rows: chunk.filter((row) => !/^\|[\s:|-]+\|$/.test(row.trim())).map(cells) });
-    else if (/^[-*] /.test(chunk[0]!)) {
-      const items: string[] = [];
-      for (const row of chunk) {
-        if (/^[-*] /.test(row)) items.push(row.slice(2).trim());
-        else items[items.length - 1] += ` ${row.trim()}`;
-      }
-      add({ kind: 'list', items });
-    } else add({ kind: 'paragraph', text: chunk.map((row) => row.trim()).join(' ') });
+    const end = chunkEnd(lines, i);
+    add(textBlock(lines.slice(i, end + 1)));
     i = end;
   }
   return sections;
 }
 
 export const sentencesOf = (paragraph: string): string[] => paragraph.split(/(?<=[.!?])\s+(?=[A-Za-z`"'(])/);
+
+interface Wanted {
+  file: string;
+  heading: string;
+  kind: string;
+  start: string;
+}
 
 export class Fragments {
   readonly root: string;
@@ -86,7 +104,7 @@ export class Fragments {
   }
 
   // A number would pull the next paragraph, sentence or block when one is removed, so these are found by their opening words.
-  private one(file: string, heading: string, kind: string, start: string, texts: string[]): string {
+  private one({ file, heading, kind, start }: Wanted, texts: string[]): string {
     const found = texts.filter((text) => text.startsWith(start));
     if (found.length !== 1) throw new Error(`site/landing: ${file} has ${found.length} ${kind}s under "${heading}" that start with "${start}", and the landing page pulls exactly one`);
     return found[0]!;
@@ -98,17 +116,18 @@ export class Fragments {
 
   paragraph(file: string, heading: string, start: string): string {
     const texts = this.section(file, heading).blocks.flatMap((block) => (block.kind === 'paragraph' ? [block.text] : []));
-    return this.one(file, heading, 'paragraph', start, texts);
+    return this.one({ file, heading, kind: 'paragraph', start }, texts);
   }
 
   sentence(file: string, heading: string, start: string): string {
     const texts = this.section(file, heading).blocks.flatMap((block) => (block.kind === 'paragraph' ? sentencesOf(block.text) : []));
-    return this.one(file, heading, 'sentence', start, texts);
+    return this.one({ file, heading, kind: 'sentence', start }, texts);
   }
 
   code(file: string, heading: string, start: string): { lang: string; code: string } {
     const blocks = this.section(file, heading).blocks.flatMap((block) => (block.kind === 'code' ? [block] : []));
-    const code = this.one(file, heading, 'code block', start, blocks.map((block) => block.code));
+    const texts = blocks.map((block) => block.code);
+    const code = this.one({ file, heading, kind: 'code block', start }, texts);
     return { lang: blocks.find((block) => block.code === code)!.lang, code };
   }
 

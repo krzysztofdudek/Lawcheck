@@ -31,7 +31,9 @@ export function articleProblems(html, page) {
     url,
     inLanguage: /<html lang="([^"]*)"/.exec(html)?.[1],
   };
-  for (const [key, value] of Object.entries(expected)) if (!value || article[key] !== value) out.push(`${page}: the TechArticle's ${key} is ${JSON.stringify(article[key])}, not ${JSON.stringify(value)}`);
+  for (const [key, value] of Object.entries(expected)) {
+    if (!value || article[key] !== value) out.push(`${page}: the TechArticle's ${key} is ${JSON.stringify(article[key])}, not ${JSON.stringify(value)}`);
+  }
   if (article.isPartOf?.['@id'] !== site) out.push(`${page}: the TechArticle is not part of the WebSite`);
   if (article.about?.['@id'] !== SOFTWARE_ID) out.push(`${page}: the TechArticle is not about ${SOFTWARE_ID}`);
   out.push(...personProblems(article.author, `${page}: the TechArticle`));
@@ -54,8 +56,10 @@ export function siteProblems(dir, topics) {
       continue;
     }
     const html = readFileSync(join(dir, file), 'utf8');
-    out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file), ...authorProblems(html, file), ...articleProblems(html, file));
-    pages.push({ file, title: topic.title, url: /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1], description: metaOf(html, 'name', 'description')[0] });
+    out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file));
+    out.push(...authorProblems(html, file), ...articleProblems(html, file));
+    const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
+    pages.push({ file, title: topic.title, url, description: metaOf(html, 'name', 'description')[0] });
   }
   out.push(...llmsProblems(existsSync(join(dir, 'llms.txt')) ? readFileSync(join(dir, 'llms.txt'), 'utf8') : null, pages));
   return out;

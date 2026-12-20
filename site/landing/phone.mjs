@@ -20,11 +20,14 @@ export function serve(dir) {
   return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
 }
 
+// page.evaluate sends this function's source to the browser, so everything it calls is defined inside it.
 function inPage() {
-  const describe = (element) => `${element.tagName.toLowerCase()}${element.className && typeof element.className === 'string' ? `.${element.className.trim().split(/\s+/).join('.')}` : ''}`;
   const out = [];
   const width = document.documentElement.clientWidth;
-  if (document.documentElement.scrollWidth > width) out.push(`the page scrolls sideways: ${document.documentElement.scrollWidth} px of content in ${width} px`);
+  const describe = (element) => {
+    const named = element.className && typeof element.className === 'string';
+    return `${element.tagName.toLowerCase()}${named ? `.${element.className.trim().split(/\s+/).join('.')}` : ''}`;
+  };
   const inScroller = (element) => {
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
       const overflow = getComputedStyle(parent).overflowX;
@@ -32,24 +35,49 @@ function inPage() {
     }
     return false;
   };
+  const checkPlace = (element, style) => {
+    const box = element.getBoundingClientRect();
+    if (box.width > 0 && box.right > width + 1 && !inScroller(element)) out.push(`${describe(element)} ends at ${Math.round(box.right)} px, past the ${width} px screen`);
+    if (style.display !== 'grid' && style.display !== 'inline-grid') return;
+    const columns = style.gridTemplateColumns.split(' ').length;
+    if (columns > 1) out.push(`${describe(element)} is a grid of ${columns} columns`);
+  };
+  const checkHidden = (element, style) => {
+    if (style.overflowX === 'visible' || element.scrollWidth <= element.clientWidth + 1) return;
+    const cue = element.tabIndex >= 0 && style.backgroundImage !== 'none' && style.overflowX !== 'hidden';
+    if (element.closest('.law-lines')) out.push(`${describe(element)} hides part of the law: ${element.scrollWidth} px of lines in ${element.clientWidth} px`);
+    else if (!cue) out.push(`${describe(element)} hides ${element.scrollWidth - element.clientWidth} px of its content with no way to scroll it that shows`);
+  };
+  const checkPanes = () => {
+    const blocks = [...document.querySelectorAll('#law pre')].map((block) => block.getBoundingClientRect());
+    const beside = (one, other) => one.top < other.bottom && other.top < one.bottom;
+    for (let a = 0; a < blocks.length; a++) {
+      for (let b = a + 1; b < blocks.length; b++) if (beside(blocks[a], blocks[b])) out.push('the law and the finding stand side by side');
+    }
+  };
+  if (document.documentElement.scrollWidth > width) out.push(`the page scrolls sideways: ${document.documentElement.scrollWidth} px of content in ${width} px`);
   for (const element of document.querySelectorAll('body *')) {
     const style = getComputedStyle(element);
     if (style.display === 'none' || element.closest('.visually-hidden, .skip')) continue;
-    const box = element.getBoundingClientRect();
-    if (box.width > 0 && box.right > width + 1 && !inScroller(element)) out.push(`${describe(element)} ends at ${Math.round(box.right)} px, past the ${width} px screen`);
-    if (style.display === 'grid' || style.display === 'inline-grid') {
-      const columns = style.gridTemplateColumns.split(' ').length;
-      if (columns > 1) out.push(`${describe(element)} is a grid of ${columns} columns`);
-    }
-    if (style.overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) {
-      const cue = element.tabIndex >= 0 && style.backgroundImage !== 'none' && style.overflowX !== 'hidden';
-      const law = element.closest('.law-lines');
-      if (law) out.push(`${describe(element)} hides part of the law: ${element.scrollWidth} px of lines in ${element.clientWidth} px`);
-      else if (!cue) out.push(`${describe(element)} hides ${element.scrollWidth - element.clientWidth} px of its content with no way to scroll it that shows`);
-    }
+    checkPlace(element, style);
+    checkHidden(element, style);
   }
-  const blocks = [...document.querySelectorAll('#law pre')].map((block) => block.getBoundingClientRect());
-  for (let a = 0; a < blocks.length; a++) for (let b = a + 1; b < blocks.length; b++) if (blocks[a].top < blocks[b].bottom && blocks[b].top < blocks[a].bottom) out.push('the law and the finding stand side by side');
+  checkPanes();
+  return out;
+}
+
+async function measureAt(browser, url, { scheme, width }, shots) {
+  const screen = { viewport: { width, height: 800 }, colorScheme: scheme };
+  const context = await browser.newContext({ ...screen, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto(url, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  const out = (await page.evaluate(inPage)).map((found) => `${scheme}, ${width} px: ${found}`);
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    await page.screenshot({ path: join(shots, `${scheme} ${width}.png`), fullPage: true });
+  }
+  await context.close();
   return out;
 }
 
@@ -62,21 +90,11 @@ export async function measure(dir, { shots } = {}) {
   }
   const server = await serve(dir);
   const browser = await chromium.launch();
+  const url = `http://127.0.0.1:${server.address().port}/`;
   const out = [];
   try {
     for (const scheme of ['dark', 'light']) {
-      for (const width of WIDTHS) {
-        const context = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: scheme, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-        const page = await context.newPage();
-        await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'load' });
-        await page.evaluate(() => document.fonts.ready);
-        for (const found of await page.evaluate(inPage)) out.push(`${scheme}, ${width} px: ${found}`);
-        if (shots) {
-          mkdirSync(shots, { recursive: true });
-          await page.screenshot({ path: join(shots, `${scheme} ${width}.png`), fullPage: true });
-        }
-        await context.close();
-      }
+      for (const width of WIDTHS) out.push(...(await measureAt(browser, url, { scheme, width }, shots)));
     }
   } finally {
     await browser.close();

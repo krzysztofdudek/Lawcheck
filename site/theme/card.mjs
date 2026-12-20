@@ -55,7 +55,8 @@ export function twitterProblems(html, page) {
   for (const field of ['title', 'description', 'image', 'image:alt']) {
     const card = metaOf(html, 'name', `twitter:${field}`);
     const graph = metaOf(html, 'property', `og:${field}`);
-    if (graph.length !== 1 || card.length !== 1 || card[0] !== graph[0]) out.push(`${page}: twitter:${field} is ${JSON.stringify(card)}, not once the og:${field} ${JSON.stringify(graph)}`);
+    const same = graph.length === 1 && card.length === 1 && card[0] === graph[0];
+    if (!same) out.push(`${page}: twitter:${field} is ${JSON.stringify(card)}, not once the og:${field} ${JSON.stringify(graph)}`);
   }
   return out;
 }
