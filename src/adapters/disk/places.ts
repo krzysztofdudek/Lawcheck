@@ -55,7 +55,6 @@ function kindOfStats(stat: Stats): Kind {
   return stat.isFile() ? 'file' : 'other';
 }
 
-// What lies at the path itself, or null when nothing does.
 export function kindAt(root: string, path: string): Kind | null {
   try {
     return kindOfStats(lstatSync(onDisk(root, path)));
@@ -68,7 +67,6 @@ export function kindAt(root: string, path: string): Kind | null {
 
 export interface Standing {
   link: boolean;
-  // What is there once a link is followed, or null when the link leads nowhere.
   leadsTo: Kind | null;
 }
 

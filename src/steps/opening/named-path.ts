@@ -34,7 +34,6 @@ export function namedPath({ root, cwd, listed, word }: PathNamed): string {
   return spelledAsListed(root, given, listed);
 }
 
-// What lies at a path the user named, or null when nothing does.
 export function kindOfNamed(root: string, path: string, word: string): Kind | null {
   try {
     return kindAt(root, path);
@@ -49,7 +48,6 @@ export function isBehindLink(root: string, path: string): boolean {
   return parts.some((_, at) => at > 0 && isLink(root, parts.slice(0, at).join('/')));
 }
 
-// Why Lawcheck does not look at a path that another repository holds, or null.
 export function otherRepositoryReason(root: string, path: string, listed: Set<string>): string | null {
   const nested = repositoryHolding(root, path, listed);
   return nested === null ? null : nestedReason(nested);

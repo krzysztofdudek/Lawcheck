@@ -69,7 +69,6 @@ export function noGit(dir: string, problem: string): ErrorItem {
   return { code: 'no-git', file: null, line: null, message: problem, ...(fix === undefined ? {} : fix) };
 }
 
-// What stands in the way of a work tree, the lack of a git to ask included, or null where nothing does.
 export function workTreeFault(git: Git, dir: string): ErrorItem | null {
   let problem: string | null;
   try {

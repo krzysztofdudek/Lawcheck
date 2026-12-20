@@ -7,15 +7,15 @@ import { Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 
 const FOLDER = '.lawcheck';
-const AGAIN = 'then run lawcheck init again';
+const AGAIN = 'and to run lawcheck init again';
 
 function inTheWay(place: string, message: string): Stop {
-  return new Stop([{ code: 'file-unwritable', file: place, line: null, message, next: `move ${place} out of the way, ${AGAIN}` }]);
+  return new Stop([{ code: 'file-unwritable', file: place, line: null, message, next: `ask the user to move ${place} out of the way ${AGAIN}` }]);
 }
 
 function unwritablePlace(place: string, error: unknown): Stop {
   const code = (error as NodeJS.ErrnoException).code ?? 'an error';
-  return new Stop([{ code: 'file-unwritable', file: place, line: null, message: `cannot be written (${code})`, next: `make ${place} writable, ${AGAIN}` }]);
+  return new Stop([{ code: 'file-unwritable', file: place, line: null, message: `cannot be written (${code})`, next: `ask the user to make ${place} writable ${AGAIN}` }]);
 }
 
 function folderObstacle(path: string): string | null {
@@ -32,7 +32,6 @@ function fileObstacle(path: string, place: string): string | null {
   return `it is ${standing.leadsTo === 'folder' ? 'a folder' : 'no regular file'}, so the file ${place} cannot be written`;
 }
 
-// Refuses whatever stands where the folder of the law or the given file in it goes, before anything is made.
 export function requireRoom(dir: string, file: string): void {
   const folder = folderObstacle(join(dir, FOLDER));
   if (folder !== null) throw inTheWay(FOLDER, folder);

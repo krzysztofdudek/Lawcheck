@@ -4,7 +4,6 @@ export function makeFolder(path: string): void {
   mkdirSync(path, { recursive: true });
 }
 
-// Never writes over a file: it answers false where one stands.
 export function createFile(path: string, content: string): boolean {
   let fd: number;
   try {
@@ -21,7 +20,6 @@ export function createFile(path: string, content: string): boolean {
   return true;
 }
 
-// The code of the failure, or null once the file holds the text.
 export function writeOver(path: string, content: string): string | null {
   try {
     writeFileSync(path, content);

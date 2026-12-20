@@ -38,7 +38,6 @@ export interface LanguageRead {
   language: string | null;
 }
 
-// Whether the uses of a file can be read, and in which language.
 export function languageRead(files: string[], path: string, text: string): LanguageRead {
   const reader = readerOf(path, text, siblingsOf(files));
   return reader.reader ? { read: true, language: reader.view?.language ?? null } : { read: false, language: null };

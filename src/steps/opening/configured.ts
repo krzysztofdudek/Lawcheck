@@ -72,7 +72,6 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
   return configured;
 }
 
-// The text of config.yaml in the work tree, or null when it has none.
 export function configText(root: string): string | null {
   return fileNow(join(root, CONFIG))?.toString('utf8') ?? null;
 }

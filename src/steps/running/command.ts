@@ -16,7 +16,6 @@ export interface CommandContext {
   json: boolean;
   tools: RunningTools;
   runtime: Runtime;
-  // The version of this Lawcheck.
   version: () => string;
   // The path of a program that the PATH of the run leads to.
   programAt: (name: string) => string | null;

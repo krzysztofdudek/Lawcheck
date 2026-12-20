@@ -102,7 +102,7 @@ test('test 241: S5-4, init where .lawcheck is a symbolic link to nothing names i
         '.lawcheck  error[file-unwritable]  it is a symbolic link to a place that does not exist, so the folder .lawcheck cannot be made',
         '  why:  what Lawcheck cannot write is lost, so the run cannot say it is done',
         '',
-        'next: move .lawcheck out of the way, then run lawcheck init again',
+        'next: ask the user to move .lawcheck out of the way and to run lawcheck init again',
         '',
       ].join('\n'),
     );
@@ -153,7 +153,7 @@ test('S5-5: init where .lawcheck/.gitignore is a folder writes nothing and names
         '.lawcheck/.gitignore  error[file-unwritable]  it is a folder, so the file .lawcheck/.gitignore cannot be written',
         '  why:  what Lawcheck cannot write is lost, so the run cannot say it is done',
         '',
-        'next: move .lawcheck/.gitignore out of the way, then run lawcheck init again',
+        'next: ask the user to move .lawcheck/.gitignore out of the way and to run lawcheck init again',
         '',
       ].join('\n'),
     );

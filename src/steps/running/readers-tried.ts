@@ -24,7 +24,6 @@ export interface UsesTried {
   grammarDir?: string;
 }
 
-// Reads the uses as check would, and keeps none of what it read.
 export function tryUses(record: StepRecord, { root, files, read, typed, toRead, grammarDir }: UsesTried): Promise<ReadOutcome> {
   const { bytes, ownerOf } = ownersOf(files, read, typed);
   const grammars = grammarDir === undefined ? {} : { grammarDir };

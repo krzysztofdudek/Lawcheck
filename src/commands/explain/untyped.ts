@@ -5,7 +5,6 @@ import type { Opened } from '../../steps/opening/open-law.js';
 
 export const BEHIND = 'it lies behind a symbolic link, which has no type';
 
-// none says why no type takes the path; then says what the type of a file not yet there depends on.
 export function untypedAnswer(path: string, exists: boolean, none: string | null, then: string | null = null): FileAnswer {
   return { path, exists, type: null, chain: [], none, matched: [], notMatched: [], then, uses: null, rules: [], waivers: [] };
 }

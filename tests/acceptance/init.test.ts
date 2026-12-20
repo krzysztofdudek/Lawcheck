@@ -96,7 +96,7 @@ test('test 241: S5-4, init where .lawcheck is a file names it', async () => {
       `.lawcheck  error[file-unwritable]  it is ${what}, so the folder .lawcheck cannot be made`,
       '  why:  what Lawcheck cannot write is lost, so the run cannot say it is done',
       '',
-      'next: move .lawcheck out of the way, then run lawcheck init again',
+      'next: ask the user to move .lawcheck out of the way and to run lawcheck init again',
       '',
     ].join('\n');
   await inTemp(async (dir) => {

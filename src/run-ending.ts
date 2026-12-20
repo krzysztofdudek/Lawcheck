@@ -3,7 +3,6 @@ import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
 import { renderErrors } from './output/errors.js';
 
-// How long a run that has written its result waits for the command's worker to end before it exits without it.
 const WORKER_END_MS = 1_000;
 
 // macOS reports a write to a pipe whose reader closed as ENOTCONN, as well as EPIPE.
