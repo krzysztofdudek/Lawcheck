@@ -969,7 +969,7 @@ test('test 580: every code has its heading on docs/codes.md, with Meaning, Typic
   assert.deepEqual(partsProblems(codesPage(), CODES), []);
 });
 
-test('question 160: the table of the codes gives every code the kind that docs/codes.md gives it', () => {
+test('test 1525: the table of the codes gives every code the kind that docs/codes.md gives it', () => {
   const page = Object.fromEntries([...codesPage().matchAll(/^\| `([a-z-]+)` \| ([^|]+) \|/gm)].map((m) => [m[1]!, m[2]!]));
   assert.deepEqual(Object.fromEntries([...CODES].map((code) => [code, entryOf(code as Code).kind])), page);
 });
@@ -983,7 +983,7 @@ const PLANTED: Record<string, { entry: string; error: string; refused: RegExp | 
   'finding-as-error': { entry: "kind: 'finding', why: 'w', next: () => 'n'", error: 'planted', refused: /planted\.ts.*'"planted"' is not assignable/ },
 };
 
-test('question 160: a code without its kind, its why or its next step does not compile, nor does an error with the code of a finding, and a whole entry compiles (control)', async () => {
+test('test 1526: a code without its kind, its why or its next step does not compile, nor does an error with the code of a finding, and a whole entry compiles (control)', async () => {
   await inTemp(async (dir) => {
     for (const [name, { entry, error }] of Object.entries(PLANTED)) {
       for (const layer of ['report', 'text']) cpSync(join(ROOT, 'src/core', layer), join(dir, name, layer), { recursive: true });
