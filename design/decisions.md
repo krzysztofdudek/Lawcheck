@@ -721,3 +721,11 @@ Why: Krzysztof, 2026-11-27 (translated from Polish): "We do a release without al
 The README, the landing page and the docs site show no film. `film/published.json` lists no chapter and no loop, so the landing page has no tutorial section, no page of the docs site carries a chapter, and the site build downloads no file of a release. The text of every page stays. The hero, the animation the landing page draws, stays too. After a release, its GIF of the hero is the one film the README may show at its top, once it is attached to that release and `node film/publish.mjs` lists it. The tools of `film/` and their tests stay in the repository, so the films can come back.
 
 Why: Krzysztof, 2026-11-27 (translated from Polish): "I think I don't want films." Picking the option to remove them everywhere: "2 for now, we will think the topic over another time." The option label is not his wording.
+
+## 238. A sabotage entry that only follows its code to another file needs no row
+
+The suite guard passes a changed entry of `tests/sabotage/list.json` with no row when nothing but its `file` changed, the old file no longer holds its `find` text or is gone, and the new file holds that text once. Every other change of an entry is `sabotage-changed` and needs a reviewer's row, also when the entry moves and its `find`, `replace` or test changes too.
+
+Why: an entry names its file, so a file of `src/` that moves takes its entries along. The list has 83 entries, and each needed a row of its own that said only that the code had moved. The break and the test that must catch it stay the same.
+
+What it gives up: the guard does not check that the text in the new file came from the old one. If the code is deleted and the same text stands once in another file, an entry pointed there passes the guard. The nightly run of the list still plants the break there, and it is red unless the entry's test fails.
