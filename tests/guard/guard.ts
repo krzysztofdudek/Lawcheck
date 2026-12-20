@@ -56,6 +56,8 @@ export function judge(repo: string, revs: { base: string; head: string }, config
   const { findings, records } = settle(ctx, { base: commits.base, today, weakenings, added, snaps, tables, scripts });
   const notes: string[] = [];
   if (!reasons.found) notes.push(`the base has no ${config.platformReasons.export} in ${config.platformReasons.file}, so no new skip can pass`);
-  for (const file of numberFiles(config)) if (ctx.after.read(file) === null) notes.push(`${file} does not exist on the head; no number was compared`);
+  // The first file of numbers is the one the guard always had; another is noted only once the base holds it.
+  const [first] = numberFiles(config);
+  for (const file of numberFiles(config)) if (ctx.after.read(file) === null && (file === first || ctx.before.read(file) !== null)) notes.push(`${file} does not exist on the head; no number was compared`);
   return { ...commits, findings, records, notes, passed: findings.every((f) => f.cleared) };
 }
