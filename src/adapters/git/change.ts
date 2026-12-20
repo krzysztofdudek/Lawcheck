@@ -77,7 +77,7 @@ function isFile(root: string, name: Buffer): boolean {
   }
 }
 
-// git's diff trusts the index for a file marked assume-unchanged or skip-worktree (a sparse checkout sets the second), so an edit of one on disk is found by its content (stress finding S1-14).
+// git's diff trusts the index for a file marked assume-unchanged or skip-worktree (a sparse checkout sets the second), so an edit of one on disk is found by its content.
 function hiddenEdits(git: Git, root: string, base: string): string[] {
   const listed = entriesZ(git.output(root, ['ls-files', '-v', '-z']));
   const marked = listed.filter(isMarked).map((entry) => entry.subarray(2)).filter((name) => isFile(root, name));

@@ -8,7 +8,7 @@ function shut(target: object, names: string[]): void {
   for (const name of names) if (name in target) Object.defineProperty(target, name, { value: closed });
 }
 
-// Node 24's permission model has no permission for the network; Node 25 and later refuse it themselves. Before the rule loads, the runner replaces with one refusal the functions of node:net, node:dgram and node:dns that reach the network, the globals and the export of node:http that open a connection, and the methods by which the classes of a TCP handle and of a pipe handle bind, listen and connect. A rule reaches those classes through the handle of a socket, as a TLS socket with no socket of its own makes one, and a pipe handle opens no network on its own, so its open stays for the runner's standard streams.
+// Node 24's permission model has no permission for the network; Node 25 and later refuse it themselves. A rule reaches the classes of a TCP handle and of a pipe handle through the handle of a socket, as a TLS socket with no socket of its own makes one. A pipe handle opens no network on its own, so its open stays for the runner's standard streams.
 export function closeNetwork(): void {
   const net = process.getBuiltinModule('node:net');
   const tls = new (process.getBuiltinModule('node:tls').TLSSocket)(null as never) as unknown as { _handle: { _parent: object }; destroy(): void };

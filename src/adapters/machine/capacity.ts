@@ -36,7 +36,6 @@ export function spare(available: number | null = availableToSize()): number {
   return available === null ? Infinity : Math.max(0, available - 2 * MEMORY_RESERVE_BYTES);
 }
 
-// The runners a run may have at once: half of its spare memory in runners, never more than its processors and never fewer than one.
 export function runnerLimit(processors: number = cores(), room: number = spare()): number {
   return Math.max(1, Math.min(processors, Math.floor(room / 2 / RUNNER_BYTES)));
 }

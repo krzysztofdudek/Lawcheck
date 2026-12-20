@@ -8,7 +8,6 @@ export function progressBuffer(): SharedArrayBuffer {
   return made;
 }
 
-// For the thread that watches: 'asked' when this call asked the run for its memory, 'ending' while an earlier ask stands, 'none' when the run holds none.
 export function askPoolToEnd(shared: SharedArrayBuffer): 'asked' | 'ending' | 'none' {
   const cell = poolOf(shared);
   const was = Atomics.compareExchange(cell, 0, POOL_HELD, POOL_ASKED);

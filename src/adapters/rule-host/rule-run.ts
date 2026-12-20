@@ -61,7 +61,6 @@ function closeHandle(handle: unknown): void {
   else held.close?.();
 }
 
-// A rule runs in a runner of its own (held is null), or as the next rule of a runner that other rules of the run used before it. A runner is kept for the next rule only after findings and only when the runner says the rule left nothing behind; any other end kills it, as the end of a rule's own runner does.
 export class RuleInRunner {
   private readonly ended = Promise.withResolvers<Driven>();
   private readonly child: RunnerProcess;
