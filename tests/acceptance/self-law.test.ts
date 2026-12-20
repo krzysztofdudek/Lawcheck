@@ -202,6 +202,50 @@ test('question 160: a committed break of each script rule and a forbidden use ar
   });
 });
 
+const BY_HAND = [
+  "export const lost = { code: 'no-git', file: null, line: null, message: 'git is gone' };",
+  "export const step = 'fix it, then run lawcheck check';",
+  'export function quiet(read: () => void): boolean {',
+  '  try {',
+  '    read();',
+  '    return true;',
+  '  } catch {',
+  '    return false;',
+  '  }',
+  '}',
+  'export const ignored = (work: Promise<void>): Promise<void> => work.catch(() => undefined);',
+  'export function told(read: () => void): boolean {',
+  '  try {',
+  '    read();',
+  '    return true;',
+  '  } catch {',
+  '    // A read that fails counts as no read.',
+  '    return false;',
+  '  }',
+  '}',
+  '',
+];
+
+test('test 1541: an error and a next step written by hand outside src/core/report/, and a catch that drops its error without a word, are found by the same check', async () => {
+  await inTemp(async (dir) => {
+    const repo = cloneOfHead(dir);
+    write(repo, 'src/steps/opening/by-hand.ts', BY_HAND.join('\n'));
+    write(repo, 'src/core/report/by-hand.ts', "export const built = { code: 'no-git', file: null, line: null, message: 'git is gone', next: 'fix it, then run lawcheck check' };\n");
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'by hand');
+    const { report } = await blocking(repo);
+    const rules = new Set(['errors-come-from-builders', 'catches-say-why']);
+    const found = report.findings.filter((f) => f.rule !== null && rules.has(f.rule)).map((f) => `${f.file}:${f.line ?? ''} ${f.rule} ${f.message}`);
+    const fix = 'use the error, or say why it may go in a comment inside the catch or on the line above its statement';
+    assert.deepEqual(found.sort(), [
+      'src/steps/opening/by-hand.ts:1 errors-come-from-builders writes the error no-git by hand; build it with errorItem or the builder of its code in src/core/report/errors.ts',
+      'src/steps/opening/by-hand.ts:2 errors-come-from-builders writes a next step that runs a command by hand; build it with thenRun, thenCheck, thenAgain or andThen of src/core/report/next-steps.ts',
+      `src/steps/opening/by-hand.ts:7 catches-say-why catches an error and drops it without a word; ${fix}`,
+      `src/steps/opening/by-hand.ts:11 catches-say-why drops the failure of a promise without a word; ${fix}`,
+    ]);
+  });
+});
+
 function sourceTexts(): string[] {
   return readdirSync(join(ROOT, 'src'), { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.ts')).map((path) => read(ROOT, join('src', path)));
 }
