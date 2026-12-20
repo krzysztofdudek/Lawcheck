@@ -2,17 +2,27 @@ lawcheck: 0.1.0
 
 rules:
   layer-imports:
-    why: Each layer reaches the outside through the modules its row names, so disk, git, processes and the network each have one door.
+    why: Each layer reaches the outside through the modules its row names, so disk, git, processes, threads and the network each have one door.
   pure-layers:
-    why: core and output decide from their arguments alone, so one input gives one answer on every machine and at every hour.
+    why: These modules decide from their arguments alone, so one input gives one answer on every machine and at every hour.
   programs-own-the-process:
     why: Only the programs read the arguments and the environment, print and exit, so --json prints one document and a key goes only where it is passed.
   modules-only-declare:
-    why: Loading a module runs and keeps nothing, so tests import it in any order. It sees first-column lines, static fields, and calls at load named create, make, start, open, register, init, spawn, connect.
+    why: Loading a module runs and keeps nothing, so tests import it in any order and no call changes the next one.
   no-import-cycles:
     why: Two modules that import each other's values load in an order nobody chose.
   own-paths-in-one-place:
-    why: A path computed from import.meta.url changes when its file moves, so one module computes every path into Lawcheck's own folder.
+    why: A path computed from import.meta.url changes when its file moves, so one folder computes every path into Lawcheck's own folder.
+  commands-stay-apart:
+    why: A command that imports another command breaks when the other one changes; what two commands need is a step.
+  functions-stay-small:
+    why: A function of at most 60 lines, 15 paths, 3 levels and 4 parameters is read whole before it is changed.
+  files-stay-small:
+    why: A file past 400 lines holds more than one job, and every change to one of them risks the others.
+  lines-stay-readable:
+    why: Code wider than 140 characters, its strings left out, hides a decision in the middle of a line.
+  names-have-one-home:
+    why: A function written under one name in two modules gets its fix in one of them.
   comments-say-why:
     why: A comment that repeats the code goes stale without a word; one that gives an outside constraint, a trap or a source cannot be read off the code.
   next-keeps-the-users-word:
@@ -25,88 +35,245 @@ rules:
     why: A page of lawcheck docs says what this version does; a promise, praise or a hedge there is read as a fact.
     status: advisory
 
+# A file that does not keep the rules of its place yet, or has not moved to it, is left out of its type by name: after a ! in paths, or in a type whose name ends with -unmoved, which holds what the file kept before. tests/acceptance/self-law.test.ts fails when a name is added, and when one whose file moved stays.
 types:
   source:
-    about: Lawcheck's own code. A file that no layer below names may use nothing, until it moves into a layer.
-    # The files not yet moved into a layer. tests/acceptance/self-law.test.ts fails when a name is added here.
-    paths: ["src/**", "!src/{args,check,cli,config,docs,doctor,environment,explain,files,glob,guard,init,keys,law,lawchange,limits,main,names,output,prime,programs,progress,prompt,readers,review,rules,setup,try,types,uses,verdicts,waivers,work}.ts", "!src/bin.cts", "!src/providers/{anthropic,claude-code,codex,copilot-cli,gemini-cli,google,http,index,ollama,openai,openai-compatible,program}.ts"]
+    about: Lawcheck's own code. A file outside every folder below may use nothing.
+    paths: ["src/**", "!src/{args,check,cli,config,docs,doctor,environment,explain,files,glob,guard,init,keys,law,lawchange,limits,main,names,output,prime,programs,progress,prompt,readers,review,rules,runner,runner-trace,setup,try,types,uses,verdicts,waivers,work}.ts", "!src/bin.cts", "!src/providers/{anthropic,claude-code,codex,copilot-cli,gemini-cli,google,http,index,ollama,openai,openai-compatible,program}.ts"]
     may_use: []
-    rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, comments-say-why, errors-name-the-fix]
+    rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why]
     types:
-      cli:
-        about: The tool as a program. It reads the arguments and the environment, runs one command, prints its result and exits.
-        paths: ["src/cli.ts"]
-        may_use: [commands, steps, output, core]
-      rule-runner:
-        about: The program that loads script rules one after another and answers the tool's calls, and its record of what a rule leaves for the next rule. It runs under Node's permission model and imports nothing of Lawcheck outside this type.
-        paths: ["src/runner.ts", "src/runner-trace.ts"]
-        may_use: [rule-runner]
+      tool:
+        about: The tool as a program, its entry, its main thread and its worker. It reads the arguments and the environment, runs one command, prints and exits.
+        paths: ["src/*.{ts,cts}", "!src/provider.ts"]
+        may_use: [tool, command, step, adapter, output, core, protocol]
+      runner:
+        about: The sealed program that loads script rules and answers the tool. It runs under Node's permission model.
+        paths: ["src/runner/**"]
+        may_use: [runner, protocol]
       guard:
-        about: The program that ends the runners, process groups and folders that outlive the tool.
-        paths: ["src/guard.ts"]
-        may_use: [processes]
+        about: The program that ends what outlives the tool.
+        paths: ["src/guard/**"]
+        may_use: [guard, processes, protocol]
+      parser:
+        about: The thread that parses a file into a flat tree.
+        paths: ["src/parser/**"]
+        may_use: [parser, protocol]
+      protocol:
+        about: What crosses between the tool, the runner, the guard and the threads, as typed messages with one reader each.
+        paths: ["src/protocol/**"]
+        may_use: [protocol]
+        rules: [pure-layers]
+
       core:
         about: What Lawcheck decides from data alone. No disk, no git, no process, no network, no clock.
         paths: ["src/core/**"]
-        may_use: [core]
-        rules: [pure-layers]
+        may_use: []
+        rules: [pure-layers, errors-name-the-fix, next-keeps-the-users-word]
+        types:
+          text:
+            about: Text, lines, names, paths and numbers.
+            paths: ["src/core/text/**"]
+            may_use: [text]
+          report:
+            about: The codes, the shapes of errors and findings, the limits, and the builders of errors with their next steps.
+            paths: ["src/core/report/**"]
+            may_use: [report, text]
+          law-model:
+            about: The law as data, its patterns, the type of a file, the kind of each rule, and the difference of two laws.
+            paths: ["src/core/law/**"]
+            may_use: [law-model, report, text]
+          settings:
+            about: The settings as data, layered and validated.
+            paths: ["src/core/settings/**"]
+            may_use: [settings, law-model, report, text]
+          uses:
+            about: The shape of a use and its judgement by may_use.
+            paths: ["src/core/uses/**"]
+            may_use: [uses, law-model, report, text]
+          waivers:
+            about: Waiver comments and the findings they cover.
+            paths: ["src/core/waivers/**"]
+            may_use: [waivers, law-model, report, text]
+          rule-answers:
+            about: What a script rule returned, checked, counted and worded as an error.
+            paths: ["src/core/rule-answers/**"]
+            may_use: [rule-answers, law-model, report, text, protocol]
+          review:
+            about: The prompt, the review key, the reviewer's answer, and the shape of a provider.
+            paths: ["src/core/review/**"]
+            may_use: [review, law-model, waivers, report, text]
+          judgement:
+            about: Everything a run found goes in, the report comes out.
+            paths: ["src/core/judgement/**"]
+            may_use: [judgement, core]
+
       output:
-        about: Everything that becomes standard output, as text and as JSON. It takes data and returns a string.
+        about: Everything that becomes standard output, as text, as JSON and as SARIF. It takes data and returns a string.
         paths: ["src/output/**"]
         may_use: [output, core]
-        rules: [pure-layers, next-keeps-the-users-word]
-      adapters:
-        about: One module per thing outside the process. Each is the only door to it.
+        rules: [pure-layers, errors-name-the-fix, next-keeps-the-users-word]
+
+      adapter:
+        about: One folder for each thing outside the process, and the only door to it.
         paths: ["src/adapters/**"]
-        may_use: [adapters, core]
+        may_use: []
+        rules: [errors-name-the-fix, next-keeps-the-users-word]
         types:
           own-files:
-            about: The one module that knows where Lawcheck's own files are, its programs and its manifest included.
-            paths: ["src/adapters/package.ts"]
-            may_use: [rule-runner, guard, manifest, core]
+            about: Where Lawcheck's own files are, its programs and its manifest included.
+            paths: ["src/adapters/own-files/**"]
+            may_use: [own-files, runner, guard, parser, manifest, core]
+          machine:
+            about: The processors, the memory and the clock of the run, and the record of its current step.
+            paths: ["src/adapters/machine/**"]
+            may_use: [machine, protocol, core]
+          disk:
+            about: The files of the repository, read once and within their limits.
+            paths: ["src/adapters/disk/**"]
+            may_use: [disk, machine, core]
           processes:
-            about: Starts, finds and ends other programs, and keeps the record of what must not outlive the tool.
-            paths: ["src/adapters/processes.ts"]
+            about: Finds, starts and ends programs, and records what must not outlive the tool.
+            paths: ["src/adapters/processes/**"]
+            may_use: [processes, own-files, protocol, core]
+          git:
+            about: Every git command, and both ends of its channel between the threads.
+            paths: ["src/adapters/git/**"]
+            may_use: [git, processes, machine, protocol, core]
+          rule-host:
+            about: Starts, drives and ends the runners, and shares them between rules.
+            paths: ["src/adapters/rule-host/**"]
+            may_use: [rule-host, processes, own-files, machine, protocol, core]
+          readers:
+            about: The uses and the trees of files, through Runes and the grammars.
+            paths: ["src/adapters/readers/**"]
+            may_use: [readers, parser, disk, own-files, machine, protocol, core]
+          verdict-store:
+            about: The verdicts file, its lock, its signatures and the failure cache.
+            paths: ["src/adapters/verdicts/**"]
+            may_use: [verdict-store, disk, machine, core]
           providers:
-            about: One module per reviewer provider, and the choice between them. A provider gets a prompt and returns an answer.
+            about: One module for each reviewer provider, and the choice between them. A provider gets a prompt and returns an answer.
             paths: ["src/adapters/providers/**"]
             may_use: [providers, processes, core]
-      steps:
+
+      step:
         about: The steps of a run that commands share. Each joins core with the adapters it needs.
         paths: ["src/steps/**"]
-        may_use: [steps, adapters, core]
-        rules: [next-keeps-the-users-word]
-      commands:
-        about: One file per command. A command takes arguments and a context and returns an exit code and text. No command imports another.
-        paths: ["src/commands/**"]
-        may_use: [steps, output, core]
-        rules: [next-keeps-the-users-word]
+        may_use: []
+        rules: [errors-name-the-fix, next-keeps-the-users-word]
+        types:
+          opening:
+            about: Opens a run, with its root, its law from the work tree or a commit, the settings, the files, the change and the targets.
+            paths: ["src/steps/opening/**"]
+            may_use: [opening, own-files, machine, disk, git, core]
+          running:
+            about: Runs the rules, reads the uses and asks the reviewer for the files a run judges.
+            paths: ["src/steps/running/**"]
+            may_use: [running, opening, rule-host, readers, verdict-store, providers, own-files, machine, disk, git, core]
+
+      command:
+        about: One folder for each command. A command takes arguments and a context, calls the steps in order, and returns an exit code and text.
+        paths: ["src/commands/*/**"]
+        may_use: [command, step, output, core]
+        rules: [commands-stay-apart, errors-name-the-fix, next-keeps-the-users-word]
+
+  runner-unmoved:
+    about: The program that loads script rules, until it moves into src/runner/. It imports nothing of Lawcheck outside this type.
+    paths: ["src/{runner,runner-trace}.ts"]
+    may_use: [runner-unmoved]
+    rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, comments-say-why, errors-name-the-fix]
 
   plugin:
-    about: The Claude Code plugin's code, in any folder of plugin. It starts Lawcheck as a program and shares no code with it.
-    paths: ["plugin/**/*.{mjs,js,cjs,ts}"]
-    may_use: [plugin]
-    rules: [layer-imports, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
-    types:
-      plugin-entry:
-        about: The hook as a program. Claude Code starts it once per event.
-        paths: ["plugin/hooks/lawcheck-hook.mjs"]
-
-  build-scripts:
-    about: The scripts of the build, in any folder of scripts. Each is a program of its own.
-    paths: ["scripts/**/*.{ts,mjs,js}"]
+    about: The plugin's code. It starts Lawcheck as a program and shares no code with it.
+    paths: ["plugin/**/*.{mjs,js,cjs,ts}", "!plugin/hooks/{fit,hosts,lawcheck-hook,messages,names,snapshot,start,state,turn}.mjs"]
     may_use: []
-    rules: [layer-imports, comments-say-why]
+    rules: [layer-imports, modules-only-declare, no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
+    types:
+      plugin-program:
+        about: The hook as a program. The agent's host starts it once for each event.
+        paths: ["plugin/hooks/*.mjs"]
+        may_use: [plugin-event, plugin-part]
+      plugin-event:
+        about: One module for each moment the hook answers.
+        paths: ["plugin/hooks/events/**"]
+        may_use: [plugin-event, plugin-part]
+      plugin-part:
+        about: What the events share, such as the state of a session, the snapshot of a turn, programs and texts.
+        paths: ["plugin/hooks/lib/**"]
+        may_use: [plugin-part]
+
+  plugin-unmoved:
+    about: The plugin's code, until it moves into the folders of the plugin's types. It starts Lawcheck as a program and shares no code with it.
+    paths: ["plugin/hooks/{fit,hosts,lawcheck-hook,messages,names,snapshot,start,state,turn}.mjs"]
+    may_use: [plugin-unmoved]
+    rules: [layer-imports, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
 
   plugin-settings:
-    about: The plugin's manifest and its hook settings, which Claude Code reads.
+    about: The plugin's manifests and its hook settings, which the agents' hosts read.
     paths: ["plugin/**/*.json"]
 
-  law-rules:
-    about: The script rules of this law and the code they share.
+  build-script:
+    about: The scripts of the build. Each is a program of its own.
+    paths: ["scripts/**/*.{ts,mjs,js}"]
+    may_use: []
+    rules: [layer-imports, functions-stay-small, files-stay-small, lines-stay-readable, comments-say-why]
+
+  law-code:
+    about: The code of this law.
     paths: [".lawcheck/rules/**/*.mjs"]
-    may_use: [law-rules]
-    rules: [layer-imports, comments-say-why]
+    may_use: []
+    rules: [layer-imports, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why]
+    types:
+      law-rule:
+        about: One script rule for each file.
+        paths: [".lawcheck/rules/*.mjs"]
+        may_use: [law-part]
+      law-part:
+        about: What the script rules share.
+        paths: [".lawcheck/rules/lib/**"]
+        may_use: [law-part]
+
+  web:
+    about: The landing page, the documentation site and the brand they share. They read the repository's files as data and import nothing of src/.
+    paths: ["site/**/*.{ts,mjs,vue}", "brand/**/*.mjs", "!brand/css.mjs", "!site/check-docs-card.mjs", "!site/.vitepress/config.ts", "!site/landing/{check,phone}.mjs", "!site/landing/{facts,fragments}.ts", "!site/landing/Landing.vue", "!site/landing/.vitepress/config.ts", "!site/landing/hero/hero.mjs", "!site/theme/{card,seo}.mjs", "!site/theme/{describe,film}.ts"]
+    rules: [no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, comments-say-why]
+    types:
+      brand:
+        about: The drawn mark and its colours.
+        paths: ["brand/**"]
+      site-theme:
+        about: What both sites share.
+        paths: ["site/theme/**"]
+      landing:
+        about: The landing page.
+        paths: ["site/landing/**"]
+      docs-site:
+        about: The build of the documentation site.
+        paths: ["site/.vitepress/**"]
+
+  test-code:
+    about: The test suite. It reaches the tool through its build and shares no code with it.
+    paths: ["tests/**/*.{ts,mjs}"]
+    waivers: false
+    types:
+      test-harness:
+        about: Starts the tool for a test and checks what holds for every run.
+        paths: ["tests/harness/**", "!tests/harness/{alone,chosen,fakes,invariants,merge,processes,reporter,shards,start,tool}.ts"]
+        rules: [functions-stay-small, files-stay-small]
+      suite-guard:
+        about: Judges whether a change weakens the suite. It runs from a copy of its folder alone.
+        paths: ["tests/guard/**", "!tests/guard/{constants,guard,guard.test,source}.ts"]
+        rules: [functions-stay-small, files-stay-small]
+      merge-gate:
+        about: Repeats the gate of a pull request on one machine.
+        paths: ["tests/gate/**"]
+        rules: [functions-stay-small, files-stay-small]
+
+  film:
+    about: The tools of the films, parked.
+    paths: ["film/**/*.mjs"]
+    waivers: false
 
   docs:
     about: The pages lawcheck docs prints.
@@ -114,10 +281,6 @@ types:
     rules: [docs-state-facts]
     waivers: false
 
-  site:
-    about: The landing page and the look of the documentation site, which VitePress builds from site/, and the brand they share. They read the files of the repository as data and import nothing of src/.
-    paths: ["site/**/*.{ts,mjs,vue}", "brand/*.mjs"]
-
   manifest:
-    about: The package manifest. src/adapters/package.ts reads the version from it.
+    about: The package manifest, which the tool reads its version from.
     paths: ["package.json"]

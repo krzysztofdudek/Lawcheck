@@ -463,7 +463,7 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/security/secrets.test.ts > S3-2: a reply of anthropic that echoes the key shows it as [key] in every output and file, for pass with the key in prose (I-secret-1)': { fixed: 0, measured: { win32: 6_149 } },
   'tests/security/secrets.test.ts > S3-2: the key of anthropic appears in no output, file, temporary file or request but its own header, for a reply that is pass (I-secret-1)': { fixed: 0, measured: { win32: 6_142 } },
   'tests/limits/sizes.test.ts > test 231: S1-4, S5-2, a text file of 600 MB is file-too-large with its path, in check, doctor, explain and try': { fixed: 0, measured: { win32: 6_140 } },
-  'tests/acceptance/self-law-rules.test.ts > question 160: own-paths-in-one-place, import.meta outside src/adapters/package.ts and src/cli.ts is found': { fixed: 0, measured: { win32: 6_132 } },
+  'tests/acceptance/self-law-rules.test.ts > question 160: own-paths-in-one-place, import.meta outside src/adapters/own-files/ and the tool is found': { fixed: 0, measured: { win32: 6_132 } },
   'tests/acceptance/prime.test.ts > test 100: prime in S, its JSON, and from a subdirectory': { fixed: 0, measured: { win32: 6_130 } },
   'tests/acceptance/paths.test.ts > test 144: paths with the flags of a change, and a path outside the root': { fixed: 0, measured: { win32: 6_064 } },
   'tests/acceptance/uses.test.ts > test 91: may_use: [] forbids every file, the own type included': { fixed: 0, measured: { win32: 6_037 } },

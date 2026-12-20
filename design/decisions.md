@@ -158,7 +158,7 @@ Why: no file system Lawcheck runs on can hold such a path, so it is a mistake in
 
 ## 160. Lawcheck's repository keeps its own law
 
-Lawcheck's own repository runs under Lawcheck, and `npm test` checks it. The law in `.lawcheck/` is the architecture the code moves to: layers as folders under `src/`, script rules, and reviewer rules answered by `claude-code`, whose passes are committed in `.lawcheck/verdicts`. Files of `src/` not yet in a layer are listed in the law, and that list only shrinks. `tests/acceptance/self-law.test.ts` clones `HEAD`, runs `check --full`, and fails on any finding of an enforced rule or of a built-in code, on a waiver or an unresolved use it does not list, and on a new file of `src/` left without a type.
+Lawcheck's own repository runs under Lawcheck, and `npm test` checks it. The law in `.lawcheck/` is the architecture the code moves to: layers as folders under `src/`, script rules, and reviewer rules answered by `claude-code`, whose passes are committed in `.lawcheck/verdicts`. The law also types the plugin, the sites, the build scripts, its own rules and the tests. It names each file that has not moved to its folder or does not keep the rules of its type yet, and that list only shrinks. A type whose name ends with `-unmoved` holds such files with the rules they kept before. `tests/acceptance/self-law.test.ts` clones `HEAD`, runs `check --full`, and fails on any finding of an enforced rule or of a built-in code, on a waiver or an unresolved use it does not list, and when the files the law names differ from its own list or are gone. `tests/acceptance/self-law-rules.test.ts` plants a break of each script rule, one past each limit, and fails when `check` passes it.
 
 ## 161. A release moves the version its pages show
 
