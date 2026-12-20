@@ -30,23 +30,30 @@ import { notRead } from './core/uses/not-read.js';
 import { addedWaivers, parseWaivers, waivable, waiversIn } from './core/waivers/waivers.js';
 import type { Waiver, WaiversRead } from './core/waivers/waivers.js';
 import { nestedReason, nestedRepositories, repositoryHolding } from './adapters/git/nested.js';
+import { readerOf, siblingsOf } from './adapters/readers/choose-reader.js';
+import type { ScriptView } from './adapters/readers/choose-reader.js';
+import { ownersOf } from './adapters/readers/owners.js';
+import { readUses } from './adapters/readers/read-uses.js';
+import { ruleReads } from './adapters/readers/rule-reads.js';
 import { rulesDeadline } from './adapters/rule-host/clock.js';
 import { copyOfRules } from './adapters/rule-host/copy-of-rules.js';
-import { hide, knownKeys, SIGNING_KEY } from './keys.js';
+import { FULL_NEXT, Unwritable, VerdictsFull, VerdictsUnreadable } from './adapters/verdicts/errors.js';
+import { countPasses, readPasses } from './adapters/verdicts/passes.js';
+import type { Passes } from './adapters/verdicts/passes.js';
+import { signingKey } from './adapters/verdicts/signatures.js';
+import type { Signer } from './adapters/verdicts/signatures.js';
+import { VerdictWriter } from './adapters/verdicts/writer.js';
+import { SIGNING_KEY } from './core/review/masking.js';
+import { hide, knownKeys } from './keys.js';
 import { addedWaiversLine } from './output.js';
-import { createProvider } from './providers/index.js';
-import { ownersOf, readerOf, readUses, ruleReads, siblingsOf } from './readers.js';
-import type { ScriptView } from './readers.js';
 import { atBase, kindsAt, lawAt, lawChanges, localConfigOfChange, packagesOfChange, writeRules } from './lawchange.js';
 import type { LawAt } from './lawchange.js';
 import { call, preflight, reviewOf } from './review.js';
 import type { Ask, ReviewRun } from './review.js';
 import { guardRunner, resolveCompanions, runRules } from './rules.js';
 import type { Companions, CompanionRun } from './rules.js';
-import { bytesOf, fromCwd, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, selectTargets, stopped, theChange, typingErrors, workFiles } from './setup.js';
+import { bytesOf, fromCwd, loadConfig, loadLaw, loadRuleFiles, locate, providerOf, requireGit, selectTargets, stopped, theChange, typingErrors, workFiles } from './setup.js';
 import type { CheckContext } from './args.js';
-import { countPasses, FULL_NEXT, readPasses, signingKey, Unwritable, VerdictsFull, VerdictsUnreadable, VerdictWriter } from './verdicts.js';
-import type { Passes, Signer } from './verdicts.js';
 import { record } from './thread.js';
 
 export { findRoot } from './setup.js';
@@ -130,7 +137,7 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
     if (budget.addAt(findings, chars)) throw new Stop([tooManyAt(path, budget)], calls);
   };
   const deadline = rulesDeadline();
-  const reads = ruleReads({ root, files, ...ownersOf(files, read, typed) });
+  const reads = ruleReads({ root, files, record, ...ownersOf(files, read, typed) });
   const tasks = [...kinds.scripts]
     .map((rule) => ({ rule, files: run.filter((file) => file.rules.includes(rule)) }))
     .filter(({ files: bound }) => bound.length > 0)
@@ -235,11 +242,11 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
   let passesRecorded = 0;
   let missing = asks;
   if (options.review && asks.length > 0) {
-    const provider = createProvider(config, context.env);
+    const provider = providerOf(config, context.env);
     const signing = law.signers === null ? { signer: null } : signerOf(law.signers, context.env, review);
     const blocked = [...preflight(provider, config, cap, asks.length, review), ...('problem' in signing ? [signing.problem] : [])];
     if (blocked.length > 0 || 'problem' in signing) throw new Stop(blocked);
-    const writer = new VerdictWriter(root, signing.signer);
+    const writer = new VerdictWriter(root, hide, signing.signer);
     try {
       writer.ready(asks.map((ask) => ask.rule));
     } catch (error) {
@@ -408,7 +415,7 @@ async function readTheUses(
 
   const typedByPath = new Map(typed.map((file) => [file.path, file]));
   const { bytes, ownerOf } = ownersOf(files, read, typed);
-  const outcome = await readUses({ root, files, bytes, ownerOf, read: toRead });
+  const outcome = await readUses({ root, files, bytes, ownerOf, record, read: toRead });
   if ('error' in outcome) throw new Stop([outcome.error]);
   for (const { path, bytes, uses } of outcome.skipped) {
     const size = `the file holds ${count(bytes)} bytes, more than the ${mib(USES_FILE_BYTES)} a file whose uses are read may hold`;

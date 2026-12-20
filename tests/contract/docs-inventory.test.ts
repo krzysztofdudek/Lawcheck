@@ -7,8 +7,8 @@ import { PROVIDERS } from '../../dist/core/settings/settings.js';
 import { RUNNERS } from '../../dist/core/settings/runners.js';
 import { CODES } from '../../dist/core/report/codes.js';
 import { ATTRIBUTES, CONFIG, LAW, LOCAL, RULES_DIR, VERDICTS } from '../../dist/core/report/paths.js';
-import { SIGN_IN_VARIABLES } from '../../dist/providers/program.js';
-import { LANGUAGES } from '../../dist/readers.js';
+import { SIGN_IN_VARIABLES } from '../../dist/adapters/providers/program-environment.js';
+import { LANGUAGES } from '../../dist/adapters/readers/grammars.js';
 import { DOCS_NOT_COVERED } from '../numbers.ts';
 import { ROOT, walk } from '../harness/sets.ts';
 

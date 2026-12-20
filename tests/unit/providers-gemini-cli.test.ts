@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { geminiArguments, NO_TOOLS_POLICY, POLICY_FILE } from '../../dist/providers/gemini-cli.js';
+import { geminiArguments, NO_TOOLS_POLICY, POLICY_FILE } from '../../dist/adapters/providers/gemini-cli.js';
 
 test('test 407: the arguments: text output, no extensions, no MCP server, a policy that denies every tool', () => {
   const tail = ['--skip-trust', '--approval-mode', 'plan', '--extensions', 'none', '--allowed-mcp-server-names', 'lawcheck-allows-no-mcp-server', '--policy', join('/aside', POLICY_FILE)];

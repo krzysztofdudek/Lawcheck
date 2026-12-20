@@ -15,8 +15,8 @@ import { record } from './thread.js';
 import { hide } from './keys.js';
 import { contextOf } from './rules.js';
 import type { Companions } from './rules.js';
-import { readFailure } from './verdicts.js';
-import type { Passes } from './verdicts.js';
+import { keptFailure } from './adapters/verdicts/failures.js';
+import type { Passes } from './adapters/verdicts/passes.js';
 
 // What the reviews of one run share.
 export interface ReviewRun {
@@ -62,7 +62,7 @@ export function reviewOf(run: ReviewRun, file: ReviewedFile, rule: string): Revi
   };
   const state = (passes: Passes, again = false): ReviewState => {
     if (passes.has(pair)) return { state: 'reviewed' };
-    const findings = again ? null : readFailure(run.root, key, rule, splitLines(file.text).length);
+    const findings = again ? null : keptFailure(run.root, key, rule, splitLines(file.text).length);
     if (findings !== null) return { state: 'failed', findings };
     const { ask, characters } = asked();
     if (characters > config.maxChars) {

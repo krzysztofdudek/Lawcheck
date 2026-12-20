@@ -25,7 +25,7 @@ export class StepRecord {
   private shared: SharedArrayBuffer | null = null;
   private beat: Float64Array | null = null;
   private pool: Int32Array | null = null;
-  // The run says in the pool's cell whether it holds memory it can give back: the trees the reader keeps for the rules of the run and the threads that parse (src/readers.ts), and the runners of script rules past the first (src/adapters/rule-host/). The thread that watches reads the memory of the whole process and cannot tell which of several files parsed at once grows it, so while the run holds such memory it asks for it and ends the run only after the run has given it back, or has not in time.
+  // The run says in the pool's cell whether it holds memory it can give back: the trees the reader keeps for the rules of the run and the threads that parse (src/adapters/readers/), and the runners of script rules past the first (src/adapters/rule-host/). The thread that watches reads the memory of the whole process and cannot tell which of several files parsed at once grows it, so while the run holds such memory it asks for it and ends the run only after the run has given it back, or has not in time.
   private watching = false;
   private readonly releases = new Set<Release>();
 
@@ -48,7 +48,6 @@ export class StepRecord {
     if (this.beat !== null) this.beat[0] = Date.now();
   }
 
-  // Returns the call that takes the release back, for a holder that has ended.
   holding(release: Release): () => void {
     const cell = this.pool;
     if (cell === null) return () => undefined;

@@ -9,7 +9,7 @@ import { RUNNER_COMMANDS, runnerOf } from './core/settings/runners.js';
 import type { Runner } from './core/settings/runners.js';
 import { decode } from './core/text/lines.js';
 import { plural } from './core/text/numbers.js';
-import { readWhole } from './limits.js';
+import { readWhole } from './adapters/disk/read-file.js';
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { documentOf, noWords, usageError } from './args.js';

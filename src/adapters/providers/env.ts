@@ -1,10 +1,10 @@
+import type { Env } from '../processes/find-program.js';
+
 export const ENDPOINT_FIX = 'set LAWCHECK_REVIEWER_ENDPOINT to an http: or https: address with no user, password, query or fragment';
 
 export function keyFix(name: string): string {
   return `set ${name} to the key alone, with no space or line break`;
 }
-
-export type Env = Record<string, string | undefined>;
 
 export function variable(env: Env, name: string): string | null {
   const value = env[name];

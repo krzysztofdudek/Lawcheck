@@ -24,14 +24,17 @@ import { findProgram } from './adapters/processes/find-program.js';
 import { join } from 'node:path';
 import { documentOf, noWords, text as flagText, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
-import { git } from './thread.js';
+import { git, record } from './thread.js';
 import { commandIn, forCommand, nextOfErrors, shown } from './output.js';
-import { createProvider } from './providers/index.js';
 import { hide } from './keys.js';
-import type { Env } from './providers/env.js';
-import { LANGUAGES, loadGrammars, ownersOf, readerOf, readUses, siblingsOf } from './readers.js';
-import type { ScriptView } from './readers.js';
-import { belowPart, configErrors, reviewerInForce, damagedRepository, findRoot, lawErrors, lawsBelow, notInitialized, onceReader, ruleFileErrors, theChange, typingErrors, WRITE_BY_HAND } from './setup.js';
+import { onceReader } from './adapters/disk/once-reader.js';
+import type { Env } from './adapters/processes/find-program.js';
+import { readerOf, siblingsOf } from './adapters/readers/choose-reader.js';
+import type { ScriptView } from './adapters/readers/choose-reader.js';
+import { LANGUAGES, loadGrammars } from './adapters/readers/grammars.js';
+import { ownersOf } from './adapters/readers/owners.js';
+import { readUses } from './adapters/readers/read-uses.js';
+import { belowPart, configErrors, reviewerInForce, damagedRepository, findRoot, lawErrors, lawsBelow, notInitialized, providerOf, ruleFileErrors, theChange, typingErrors, WRITE_BY_HAND } from './setup.js';
 import type { Change } from './setup.js';
 
 export type State = 'ok' | 'note' | 'fail' | 'skip';
@@ -258,6 +261,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
           files: found.files,
           bytes,
           ownerOf,
+          record,
           read: toRead,
           cacheWrites: false,
           ...(inputs.grammarDir === undefined ? {} : { grammarDir: inputs.grammarDir }),
@@ -301,7 +305,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
         return set('reviewer', 'fail', `${rules} and no reviewer set, so their files stay not-reviewed`, next('ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run lawcheck doctor'));
       }
       if (count === 0 && !inputs.reviewer) return set('reviewer', 'ok', 'no reviewer rule, so no reviewer is needed');
-      const provider: Provider = createProvider(config, inputs.env)!;
+      const provider: Provider = providerOf(config, inputs.env)!;
       const problem = provider.ready();
       if (problem !== null) return set('reviewer', 'fail', `${rules}; ${config.provider} cannot be called: ${problem}`, next(`${provider.fix()}, then run lawcheck doctor`));
       let at = '';

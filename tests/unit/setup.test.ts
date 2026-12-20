@@ -4,7 +4,8 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, syml
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { belowPart, bytesOf, configErrors, findRoot, isDirectory, isPattern, listedFile, selectTargets, fromCwd, lawErrors, linked, loadConfig, loadLaw, loadRuleFiles, locate, lawsBelow, noGit, notInitialized, onceReader, ruleFileErrors, stopped, theChange, CI_VARIABLES, inCI, typeAll, typingErrors } from '../../dist/setup.js';
+import { belowPart, bytesOf, configErrors, findRoot, isDirectory, isPattern, listedFile, selectTargets, fromCwd, lawErrors, linked, loadConfig, loadLaw, loadRuleFiles, locate, lawsBelow, noGit, notInitialized, ruleFileErrors, stopped, theChange, CI_VARIABLES, inCI, typeAll, typingErrors } from '../../dist/setup.js';
+import { onceReader } from '../../dist/adapters/disk/once-reader.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { ruleKind, ruleKinds } from '../../dist/core/law/rule-files.js';
 import { Internal, Stop, TextTooLarge } from '../../dist/core/report/errors.js';
@@ -13,7 +14,7 @@ import { isBinary } from '../../dist/core/text/lines.js';
 import { nearPart } from '../../dist/core/text/near.js';
 import { hide, useKeys } from '../../dist/keys.js';
 import { NoGit, GitFailed } from '../../dist/adapters/git/git.js';
-import { FULL_NEXT, Unwritable, VerdictsUnreadable } from '../../dist/verdicts.js';
+import { FULL_NEXT, Unwritable, VerdictsUnreadable } from '../../dist/adapters/verdicts/errors.js';
 import { GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
 

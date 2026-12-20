@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { cause, noAnswer, post } from '../../dist/providers/http.js';
+import { cause, noAnswer, post as sendTo } from '../../dist/adapters/providers/http.js';
+import { hide } from '../../dist/keys.js';
+
+type Where = { base?: string; keyName?: string | null; seconds?: number };
+const post = (url: string, headers: Record<string, string>, body: unknown, timeoutSeconds: number, where: Where = {}) => sendTo({ url, headers, body }, { timeoutSeconds, hide, ...where });
 
 async function serve(handler: Parameters<typeof createServer>[1], body: (url: string) => Promise<void>) {
   const server = createServer(handler);
@@ -46,7 +50,7 @@ test('test 403: statuses, a body that is no JSON, a redirect and an error messag
     assert.deepEqual(await post(`${url}/307`, {}, {}, 5), { failure: 'HTTP 307 Temporary Redirect', resend: false, fix: 'set LAWCHECK_REVIEWER_ENDPOINT to the address that answers without a redirect' });
     assert.deepEqual(await post(`${url}/500`, {}, {}, 5, { base: 'B' }), { failure: 'HTTP 500 Internal Server Error', resend: false, fix: 'wait until the reviewer at B works again' });
     const keyless = await post(`${url}/401`, {}, {}, 5, { base: 'B', keyName: null });
-    assert.ok('failure' in keyless && keyless.fix === 'the server at B wants a key, which this provider never sends; reach it as openai-compatible with LAWCHECK_REVIEWER_KEY');
+    assert.ok('failure' in keyless && keyless.fix === 'the server at B wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key');
     const html = await post(`${url}/html`, {}, {}, 5);
     assert.ok('failure' in html && html.resend === false);
   });

@@ -1,0 +1,116 @@
+import { extname } from 'node:path';
+import { PARSE_THREAD_BYTES, treeMemoryBound } from '../../core/report/limits.js';
+import { flatten } from '../../parser/tree.js';
+import type { TreeAnswer } from '../../protocol/flat-tree.js';
+import { cores, memoryTotal, spare } from '../machine/capacity.js';
+import { GRAMMARS } from '../own-files/package.js';
+import { isTooLarge, languageBesideEnding, readerOf } from './choose-reader.js';
+import type { ScriptView } from './choose-reader.js';
+import { collectGarbage } from './collect-garbage.js';
+import { KeptTrees } from './kept-trees.js';
+import { ALONE, ParsePool } from './parse-pool.js';
+import type { Reading, RuleFileText } from './rule-asks.js';
+import { RUNES } from './runes.js';
+import type { Host } from './runes.js';
+
+const AHEAD = 32;
+const POOL_FROM = 8;
+// The most threads the pool has, on any machine: each holds a JavaScript realm and the grammars it loaded, which count toward the memory the run may hold.
+const POOL_THREADS = 4;
+
+// The trees the rules of a run ask for. A rule that asks for the tree of one of its files will most likely ask for the next ones, so a pool of threads parses those ahead, several at once, and every rule of the run takes them from there. The pool starts only when POOL_FROM files or more are left to parse, so the check of a few files starts no thread, and it parses nothing ahead once the kept trees have reached their bound. Only the readers of this package cross to a thread, so a run with other readers parses in its turn, and so does a run that has one processor.
+export class TreeReads {
+  private readonly grammarDir: string;
+  private readonly kept: KeptTrees;
+  private readonly pool: ParsePool | null;
+  private readonly parsing = new Map<string, { text: string; answer: Promise<TreeAnswer> }>();
+  private host: Host | null = null;
+
+  constructor(private readonly reading: Reading) {
+    const { input, runes } = reading;
+    const { record } = input;
+    const room = spare();
+    this.grammarDir = input.grammarDir ?? GRAMMARS;
+    const hold = () => void record.holding(this.release);
+    this.kept = new KeptTrees(input.treeBytes ?? Math.min(treeMemoryBound(memoryTotal()), Math.floor(room / 4)), hold);
+    const threads = input.threads ?? Math.min(cores(), Math.floor(room / 4 / PARSE_THREAD_BYTES));
+    const { grammarDir } = this;
+    const size = Math.min(threads, POOL_THREADS);
+    this.pool = runes === RUNES && threads > 1 ? new ParsePool({ grammarDir, size, record, onStart: hold }) : null;
+  }
+
+  forRule(bound: RuleFileText[], asker: string | undefined): (file: RuleFileText) => Promise<TreeAnswer> {
+    let places: Map<string, number> | null = null;
+    return async (file) => {
+      const held = this.kept.get(file);
+      if (held !== undefined) return held;
+      if (this.pool === null || this.pool.ended) return this.inTurn(file, asker);
+      places ??= new Map(bound.map((one, at) => [one.path, at]));
+      const files = this.ahead(file, bound, places.get(file.path) ?? bound.length);
+      if (files.length < POOL_FROM && !this.pool.knows(file.path) && !this.parsing.has(file.path)) return this.inTurn(file, asker);
+      const [own] = files.map((one) => this.pooled(one, asker));
+      return own!;
+    };
+  }
+
+  // The thread that watches reads the memory of the whole process, and the kept trees and the threads of the pool are all the reader can give back of it. A run that kept trees again would come near the limit again, so from then on each file is parsed for the rule that asks.
+  private readonly release = async (): Promise<void> => {
+    this.kept.giveUp();
+    await this.pool?.end();
+    collectGarbage();
+  };
+
+  private parsable(file: RuleFileText): TreeAnswer | ScriptView {
+    const reader = readerOf(file.path, file.text, this.reading.siblings, this.reading.runes);
+    if (!reader.reader || reader.view === null) return { language: null, tree: null, absent: 'no-reader' };
+    return isTooLarge(reader.view) ? { language: reader.view.language, tree: null, absent: 'too-large' } : reader.view;
+  }
+
+  private inTurn(file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> {
+    return this.reading.turns.take(() => this.parse(file, asker));
+  }
+
+  private async parse(file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> {
+    const held = this.kept.get(file);
+    if (held !== undefined) return held;
+    const view = this.parsable(file);
+    if ('absent' in view) return view;
+    this.host ??= this.reading.runes.createHost(this.grammarDir);
+    this.reading.input.record.step(`reading the tree of ${file.path}${asker === undefined ? '' : ` for ${asker}`}`, file.path);
+    try {
+      const flat = await this.host.withParsedFile(view.parsePath, view.content, flatten, languageBesideEnding(view));
+      return this.kept.keep(file, view.language, flat);
+    } catch {
+      return { language: view.language, tree: null, absent: 'reader-failed' };
+    }
+  }
+
+  private pooled(file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> {
+    const { parsing } = this;
+    const going = parsing.get(file.path);
+    if (going !== undefined && going.text === file.text) return going.answer;
+    const view = this.parsable(file);
+    if ('absent' in view) return Promise.resolve(view);
+    const parsed = this.pool!.parse(view.parsePath, view.content, languageBesideEnding(view));
+    const answer = parsed.then((flat): TreeAnswer | Promise<TreeAnswer> => {
+      if (parsing.get(file.path)?.answer === answer) parsing.delete(file.path);
+      if (flat === ALONE) return this.inTurn(file, asker);
+      return flat === null ? { language: view.language, tree: null, absent: 'reader-failed' } : this.kept.keep(file, view.language, flat);
+    });
+    answer.catch(() => undefined);
+    if (going === undefined) parsing.set(file.path, { text: file.text, answer });
+    return answer;
+  }
+
+  // Only files with the ending of the file asked for are parsed ahead, so the pool starts for a language that has many files to parse and a thread loads no grammar for a few files of another one.
+  private ahead(file: RuleFileText, list: RuleFileText[], at: number): RuleFileText[] {
+    const out = [file];
+    if (this.kept.full) return out;
+    const ending = extname(file.path);
+    for (let next = at + 1; next < list.length && out.length < AHEAD; next++) {
+      const other = list[next]!;
+      if (extname(other.path) === ending && this.kept.get(other) === undefined && !this.parsing.has(other.path)) out.push(other);
+    }
+    return out;
+  }
+}

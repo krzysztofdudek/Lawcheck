@@ -16,7 +16,7 @@ import type { RuleFile, RuleOutcome } from './core/rule-answers/shapes.js';
 import { safeText } from './core/text/escapes.js';
 import { decode, isBinary } from './core/text/lines.js';
 import { hide } from './keys.js';
-import type { Reads } from './readers.js';
+import type { Reads } from './adapters/readers/rule-asks.js';
 import { git, lifetime, record } from './thread.js';
 
 const host = new RuleHost({ record, lifetime, print: (lines) => process.stderr.write(safeText(hide(lines)) + '\n') });

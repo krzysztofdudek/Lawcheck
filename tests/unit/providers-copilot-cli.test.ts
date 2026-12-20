@@ -4,7 +4,12 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { copilotArguments, copilotCli, copilotServers, findCopilot } from '../../dist/providers/copilot-cli.js';
+import type { ReviewerConfig } from '../../dist/core/settings/settings.js';
+import { copilotArguments, copilotCli as made, copilotServers, findCopilot } from '../../dist/adapters/providers/copilot-cli.js';
+import { hide } from '../../dist/keys.js';
+import { lifetime } from '../../dist/thread.js';
+
+const copilotCli = (config: ReviewerConfig, env: Record<string, string | undefined>) => made(config, env, { hide, lifetime });
 
 test('test 408: the arguments: silent, no questions, no instructions, no MCP server, no tool, no temporary folder', () => {
   const head = ['--silent', '--no-ask-user', '--no-custom-instructions', '--disable-builtin-mcps'];

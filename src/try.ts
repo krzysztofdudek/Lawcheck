@@ -19,13 +19,14 @@ import { rulesDeadline } from './adapters/rule-host/clock.js';
 import { documentOf, errorResult, number, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
 import { shown } from './output.js';
-import { createProvider } from './providers/index.js';
 import { call, NO_RECORD, preflight, remaining, reviewOf } from './review.js';
 import type { Ask } from './review.js';
-import { ownersOf, ruleReads } from './readers.js';
+import { ownersOf } from './adapters/readers/owners.js';
+import { ruleReads } from './adapters/readers/rule-reads.js';
 import { guardRunner, resolveCompanions, runRule } from './rules.js';
 import type { Companions } from './rules.js';
-import { bytesOf, fromCwd, isDirectory, isPattern, listedFile, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, selectTargets, stopped, typeAll } from './setup.js';
+import { record } from './thread.js';
+import { bytesOf, fromCwd, isDirectory, isPattern, listedFile, loadConfig, loadLaw, loadRuleFiles, locate, providerOf, requireGit, selectTargets, stopped, typeAll } from './setup.js';
 
 const LIMIT = 50;
 
@@ -111,7 +112,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
       guardRunner(root);
       const budget = new FindingBudget();
       const deadline = rulesDeadline();
-      const reads = ruleReads({ root, files, ...ownersOf(files, read, typed) });
+      const reads = ruleReads({ root, files, record, ...ownersOf(files, read, typed) });
       const ran = await runRule({ root, rule: id, ruleFile: join(root, `${RULES_DIR}${id}.mjs`), files: ruleFiles, filesOf: filesOfTypes(typed, law), budget, signal: deadline.signal, serve: reads(ruleFiles, `the script rule ${id}`) });
       deadline.clear();
       if (!('findings' in ran)) throw new Stop([outcomeError(`${RULES_DIR}${id}.mjs`, ran)]);
@@ -140,7 +141,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     let companions: Companions = new Map();
     if (reviewer.companion !== null) {
       guardRunner(root);
-      companions = await resolveCompanions({ root, files, read, filesOf: filesOfTypes(typed, law), serve: ruleReads({ root, files, ...ownersOf(files, read, typed) }) }, kinds.reviewers, [{ rule: id, files: ruleFiles }]);
+      companions = await resolveCompanions({ root, files, read, filesOf: filesOfTypes(typed, law), serve: ruleReads({ root, files, record, ...ownersOf(files, read, typed) }) }, kinds.reviewers, [{ rule: id, files: ruleFiles }]);
     }
     const run = { root, law, config, reviewers: kinds.reviewers, companions };
     const prompts = ruleFiles.map((file) => ({ file, ...reviewOf(run, { path: file.path, text: file.text, waivers: waiversOf.get(file.path)! }, id).asked() }));
@@ -164,7 +165,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
       }));
     if (tooLarge.length > 0) throw new Stop(tooLarge);
     const cap = maxCalls ?? config.maxCalls;
-    const provider = createProvider(config, context.env);
+    const provider = providerOf(config, context.env);
     const blocked = preflight(provider, config, cap, prompts.length * attempts, 'lawcheck check');
     if (blocked.length > 0) throw new Stop(blocked);
     context.warn?.(`lawcheck: ${plural(prompts.length * attempts, 'reviewer call')} to ${config.provider}`);

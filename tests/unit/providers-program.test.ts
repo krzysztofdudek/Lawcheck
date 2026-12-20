@@ -4,10 +4,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { geminiCli } from '../../dist/providers/gemini-cli.js';
-import { failure, LAWCHECK_VARIABLES, lastLine, plainOutput, programEnv, SIGN_IN_VARIABLES } from '../../dist/providers/program.js';
+import { geminiCli } from '../../dist/adapters/providers/gemini-cli.js';
+import { lastLine, plainOutput, programFailure } from '../../dist/adapters/providers/program-answer.js';
+import type { Ended } from '../../dist/adapters/providers/program-answer.js';
+import { LAWCHECK_VARIABLES, programEnv, SIGN_IN_VARIABLES } from '../../dist/adapters/providers/program-environment.js';
+import { hide } from '../../dist/keys.js';
+import { lifetime } from '../../dist/thread.js';
 import { writeFakeProgram } from '../acceptance/fake-reviewer.ts';
 
+const failure = (name: string, ended: Ended, first: string | null = null) => programFailure(name, ended, hide, first);
 const ended = (code: number | null, signal: string | null, stdout: string, stderr: string) => ({ code, signal, stdout, stderr });
 
 test('test 406: the last non-empty line', () => {
@@ -25,7 +30,7 @@ test('test 406: a failure: the first reason given, else the last line of standar
 });
 
 test('test 406: plain output: standard output is the answer after exit 0', () => {
-  const read = plainOutput('p');
+  const read = plainOutput('p', hide);
   assert.deepEqual(read(ended(0, null, 'the answer\n', 'progress\n')), { answer: 'the answer\n' });
   assert.deepEqual(read(ended(0, null, '', '')), { answer: '' });
   assert.deepEqual(read(ended(1, null, 'half', 'ERROR: unexpected status 401\n')), { failure: 'ERROR: unexpected status 401', resend: false, fix: 'ask the user to do what p says, such as signing in or setting reviewer.model in .lawcheck/config.yaml to a model p has' });
@@ -41,7 +46,7 @@ test('test 406: the working folder and the folder aside are gone when the call e
     const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
     env.PATH = `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`;
     env.FAKE_GEMINI_RECORD = record;
-    const asked = await geminiCli({ ...DEFAULT_CONFIG, provider: 'gemini-cli', timeout: 300, parallel: 1, temperature: null }, env).ask('a prompt');
+    const asked = await geminiCli({ ...DEFAULT_CONFIG, provider: 'gemini-cli', timeout: 300, parallel: 1, temperature: null }, env, { hide, lifetime }).ask('a prompt');
     assert.ok('answer' in asked, JSON.stringify(asked));
     const seen = JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; cwd: string; stdin: string };
     assert.equal(seen.stdin, 'a prompt');

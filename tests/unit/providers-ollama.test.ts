@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { ollama } from '../../dist/providers/ollama.js';
+import type { ReviewerConfig } from '../../dist/core/settings/settings.js';
+import { ollama as made } from '../../dist/adapters/providers/ollama.js';
+import { hide } from '../../dist/keys.js';
 
+const ollama = (config: ReviewerConfig, env: Record<string, string | undefined>) => made(config, env, hide);
 const config = { ...DEFAULT_CONFIG, provider: 'ollama' as const, model: 'm', timeout: 300 };
 
 function stubFetch(reply: unknown) {

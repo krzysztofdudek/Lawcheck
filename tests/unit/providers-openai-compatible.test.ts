@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { openaiCompatible } from '../../dist/providers/openai-compatible.js';
+import type { ReviewerConfig } from '../../dist/core/settings/settings.js';
+import { openaiCompatible as made } from '../../dist/adapters/providers/openai-compatible.js';
+import { hide } from '../../dist/keys.js';
 
+const openaiCompatible = (config: ReviewerConfig, env: Record<string, string | undefined>) => made(config, env, hide);
 const config = { ...DEFAULT_CONFIG, provider: 'openai-compatible' as const, model: 'm' };
 
 test('test 64: ready needs a valid endpoint, and no key', () => {

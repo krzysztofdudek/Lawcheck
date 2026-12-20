@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { parseConfig } from '../../dist/core/settings/layers.js';
-import { readConfig, readSettings } from '../../dist/config.js';
+import { readConfig, readSettings } from '../../dist/adapters/disk/settings-files.js';
 
 const BASE = 'reviewer:\n  provider: openai-compatible\n  model: test-model\n';
 

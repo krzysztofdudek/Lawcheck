@@ -1,11 +1,17 @@
-import type { Asked, Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
+import type { Hide } from '../../core/review/masking.js';
+import type { Asked, Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { post } from './http.js';
-import type { Where } from './http.js';
+import type { Call } from './http.js';
 import { ENDPOINT_FIX, endpointOf, headerProblem, keyFix, variable } from './env.js';
-import type { Env } from './env.js';
+import type { Env } from '../processes/find-program.js';
 
-export async function chatCompletion(url: string, key: string | null, config: ReviewerConfig, prompt: string, where: Where): Promise<Asked> {
+interface Server {
+  url: string;
+  key: string | null;
+}
+
+export async function chatCompletion({ url, key }: Server, config: ReviewerConfig, prompt: string, call: Omit<Call, 'timeoutSeconds'>): Promise<Asked> {
   const headers: Record<string, string> = key === null ? {} : { authorization: `Bearer ${key}` };
   const body = {
     model: config.model,
@@ -13,13 +19,13 @@ export async function chatCompletion(url: string, key: string | null, config: Re
     temperature: config.temperature,
     response_format: { type: 'json_object' },
   };
-  const posted = await post(`${url}/chat/completions`, headers, body, config.timeout, where);
+  const posted = await post({ url: `${url}/chat/completions`, headers, body }, { ...call, timeoutSeconds: config.timeout });
   if ('failure' in posted) return posted;
   const content = (posted.body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content;
   return { answer: typeof content === 'string' ? content : '' };
 }
 
-export function openaiCompatible(config: ReviewerConfig, env: Env): Provider {
+export function openaiCompatible(config: ReviewerConfig, env: Env, hide: Hide): Provider {
   const endpoint = endpointOf(env);
   const key = variable(env, 'LAWCHECK_REVIEWER_KEY');
   const fix =
@@ -38,7 +44,7 @@ export function openaiCompatible(config: ReviewerConfig, env: Env): Provider {
     fix: () => fix,
     async ask(prompt, seconds) {
       if (endpoint === null || 'problem' in endpoint) return { failure: 'LAWCHECK_REVIEWER_ENDPOINT holds no valid address', resend: false, fix };
-      return chatCompletion(endpoint.url, key, config, prompt, { base: endpoint.url, keyName: 'LAWCHECK_REVIEWER_KEY', seconds });
+      return chatCompletion({ url: endpoint.url, key }, config, prompt, { hide, base: endpoint.url, keyName: 'LAWCHECK_REVIEWER_KEY', seconds });
     },
   };
 }

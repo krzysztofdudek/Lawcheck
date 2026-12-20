@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { google } from '../../dist/providers/google.js';
+import type { ReviewerConfig } from '../../dist/core/settings/settings.js';
+import { google as made } from '../../dist/adapters/providers/google.js';
+import { hide } from '../../dist/keys.js';
 
+const google = (config: ReviewerConfig, env: Record<string, string | undefined>) => made(config, env, hide);
 const config = { ...DEFAULT_CONFIG, provider: 'google' as const, model: 'm' };
 
 function stubFetch(reply: unknown) {

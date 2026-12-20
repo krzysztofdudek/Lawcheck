@@ -417,7 +417,7 @@ Why: on Windows test 67 and the harness moved from `KILLED_GRACE_MS`, 5 seconds,
 
 `tests/acceptance/self-law.test.ts` has no entry in `PLATFORM_TESTS`, so a push runs it on Linux alone, and the nightly runs it on Linux, macOS and Windows (R-80).
 
-Why: a test is listed for Windows or macOS when what it checks behaves differently there, and none of the behaviours of `PLATFORM_BEHAVIOURS` reaches this one. The test clones `HEAD` and runs `check --full` on the clone. The law reads text, `.gitattributes` sets `eol=lf` so the clone has the same bytes on every system, and the reviewer's verdicts hash the text with its line ends normalised to LF (`lf` in `src/verdicts.ts`). The runner of the script rules has its own platform tests, as test 26 has on Windows. What staying costs is a push that breaks the law only on Windows or macOS, which the nightly then finds.
+Why: a test is listed for Windows or macOS when what it checks behaves differently there, and none of the behaviours of `PLATFORM_BEHAVIOURS` reaches this one. The test clones `HEAD` and runs `check --full` on the clone. The law reads text, `.gitattributes` sets `eol=lf` so the clone has the same bytes on every system, and the reviewer's verdicts hash the text with its line ends normalised to LF (`lf` in `src/core/review/review-key.ts`). The runner of the script rules has its own platform tests, as test 26 has on Windows. What staying costs is a push that breaks the law only on Windows or macOS, which the nightly then finds.
 
 ## 201. The places the harness leaves unread, and the path lists every rule runner holds
 

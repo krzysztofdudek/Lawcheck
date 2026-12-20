@@ -1,26 +1,35 @@
-import type { Resend } from '../core/review/provider.js';
-import { hide } from '../keys.js';
+import type { Hide } from '../../core/review/masking.js';
+import type { Resend } from '../../core/review/provider.js';
 import { keyFix } from './env.js';
 
 export type Posted = { body: unknown } | { failure: string; resend: Resend; fix: string };
 
 export const MAX_REPLY_BYTES = 4 * 1024 * 1024;
 
-export interface Where {
-  base?: string;
-  keyName?: string | null;
-  seconds?: number;
+interface Where {
+  base: string;
+  keyName: string | null;
+  // The time this call may take, which after an earlier call is less than the limit a failure names.
+  seconds: number;
+  timeoutSeconds: number;
 }
 
-function firstLine(text: string, max: number): string {
-  return (text.split(/\r?\n/)[0] ?? '').slice(0, max);
+export interface Call extends Partial<Where> {
+  timeoutSeconds: number;
+  hide: Hide;
 }
 
-function errorMessage(text: string): string | null {
+export interface Request {
+  url: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+function errorMessage(text: string, hide: Hide): string | null {
   try {
     const body = JSON.parse(text) as { error?: { message?: unknown } | string };
     const message = typeof body?.error === 'string' ? body.error : body?.error?.message;
-    return typeof message === 'string' && message.trim() !== '' ? firstLine(hide(message), 200) : null;
+    return typeof message === 'string' && message.trim() !== '' ? lineOf(hide(message)).slice(0, 200) : null;
   } catch {
     return null;
   }
@@ -58,9 +67,9 @@ export function noAnswer(why: string, base: string): string {
   return `the connection to ${base} gave no answer (${why})`;
 }
 
-function statusFix(status: number, where: Required<Where>): string {
+function statusFix(status: number, where: Where): string {
   if (status === 401 || status === 403) {
-    return where.keyName === null ? `the server at ${where.base} wants a key, which this provider never sends; reach it as openai-compatible with LAWCHECK_REVIEWER_KEY` : `check the key in ${where.keyName}`;
+    return where.keyName === null ? `the server at ${where.base} wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key` : `check the key in ${where.keyName}`;
   }
   if (status === 404) return `check that ${where.base} is the right address, or ask the user to check reviewer.model in .lawcheck/config.yaml`;
   if (status === 429) return "wait until the provider's rate limit allows another call";
@@ -87,7 +96,9 @@ async function readCapped(response: Response): Promise<string | null> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-async function send(url: string, init: RequestInit, timeoutSeconds: number, where: Required<Where>): Promise<{ response: Response; text: string } | { failure: string; resend: Resend; fix: string }> {
+type Sent = { response: Response; text: string } | { failure: string; resend: Resend; fix: string };
+
+async function exchange(url: string, init: RequestInit, where: Where): Promise<Sent> {
   if (hasCredentials(url)) return { failure: 'the address of the reviewer holds a user or a password, so no request is sent', resend: false, fix: 'take the user and the password out of the address' };
   const signal = AbortSignal.timeout(Math.max(1, Math.round(where.seconds * 1000)));
   try {
@@ -101,7 +112,7 @@ async function send(url: string, init: RequestInit, timeoutSeconds: number, wher
     const name = (error as { name?: string })?.name;
     if (name === 'TimeoutError' || name === 'AbortError' || signal.aborted) {
       return {
-        failure: `the reviewer gave no answer within ${timeoutSeconds} seconds`,
+        failure: `the reviewer gave no answer within ${where.timeoutSeconds} seconds`,
         resend: false,
         fix: `check that the reviewer at ${where.base} works, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml`,
       };
@@ -110,32 +121,39 @@ async function send(url: string, init: RequestInit, timeoutSeconds: number, wher
   }
 }
 
-function fill(url: string, timeoutSeconds: number, where: Where): Required<Where> {
-  return { base: where.base ?? url, keyName: where.keyName === undefined ? 'LAWCHECK_REVIEWER_KEY' : where.keyName, seconds: Math.min(timeoutSeconds, where.seconds ?? timeoutSeconds) };
+function whereOf(url: string, { base = url, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds }: Call): Where {
+  return { base, keyName, timeoutSeconds, seconds: Math.min(timeoutSeconds, seconds) };
 }
 
-export async function post(url: string, headers: Record<string, string>, body: unknown, timeoutSeconds: number, where: Where = {}): Promise<Posted> {
-  const filled = fill(url, timeoutSeconds, where);
+export async function post({ url, headers, body }: Request, call: Call): Promise<Posted> {
+  const where = whereOf(url, call);
   if (Object.values(headers).some((value) => /[^ -~]/.test(value))) {
-    return { failure: 'a header of the request holds a character a header cannot carry, so no request is sent', resend: false, fix: keyFixFor(filled.keyName) };
+    return { failure: 'a header of the request holds a character a header cannot carry, so no request is sent', resend: false, fix: keyFixFor(where.keyName) };
   }
-  const sent = await send(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }, timeoutSeconds, filled);
+  const init = { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
+  const sent = await exchange(url, init, where);
   if ('failure' in sent) return sent;
   const { response, text } = sent;
   if (response.status < 200 || response.status > 299) {
     const status = `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`;
-    const message = errorMessage(text);
-    return { failure: message === null ? status : `${status}: ${message}`, resend: response.status === 429 ? 'after-2s' : false, fix: statusFix(response.status, filled) };
+    const message = errorMessage(text, call.hide);
+    return {
+      failure: message === null ? status : `${status}: ${message}`,
+      resend: response.status === 429 ? 'after-2s' : false,
+      fix: statusFix(response.status, where),
+    };
   }
   try {
     return { body: JSON.parse(text) as unknown };
   } catch {
-    return { failure: `HTTP ${response.status}, and the reply is no JSON`, resend: false, fix: `check that ${filled.base} is the address of the provider's API` };
+    return { failure: `HTTP ${response.status}, and the reply is no JSON`, resend: false, fix: `check that ${where.base} is the address of the provider's API` };
   }
 }
 
-export async function get(url: string, timeoutSeconds: number, base: string): Promise<{ failure: string; fix: string } | { status: number }> {
-  const sent = await send(url, { method: 'GET' }, timeoutSeconds, { base, keyName: null, seconds: timeoutSeconds });
+type Got = { failure: string; fix: string } | { status: number };
+
+export async function get(url: string, timeoutSeconds: number, base: string): Promise<Got> {
+  const sent = await exchange(url, { method: 'GET' }, { base, keyName: null, seconds: timeoutSeconds, timeoutSeconds });
   if ('failure' in sent) return { failure: sent.failure, fix: `start the server at ${base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs` };
   return { status: sent.response.status };
 }

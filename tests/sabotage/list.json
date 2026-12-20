@@ -178,7 +178,7 @@
   {
     "id": "providers-fragment-alone",
     "promise": "R-45",
-    "file": "src/providers/env.ts",
+    "file": "src/adapters/providers/env.ts",
     "find": "parsed.hash !== '' || /[?#]/.test(value)",
     "replace": "parsed.hash !== '' && /[?#]/.test(value)",
     "killedBy": "R-45: the endpoint says in its own words what is wrong with it, and a trailing # or ? is a fragment or a query"
@@ -186,7 +186,7 @@
   {
     "id": "providers-keys-hidden",
     "promise": "R-45",
-    "file": "src/providers/index.ts",
+    "file": "src/setup.ts",
     "find": "if (provider !== null) addKeys(provider.keys);",
     "replace": "if (provider !== null) addKeys([]);",
     "killedBy": "R-45: a provider that is created has its keys hidden from then on, and none is created without a name"
@@ -194,7 +194,7 @@
   {
     "id": "setup-run-text-limit",
     "promise": "R-43",
-    "file": "src/setup.ts",
+    "file": "src/adapters/disk/once-reader.ts",
     "find": "if (total > RUN_TEXT_BYTES) throw new TextTooLarge(path, total);",
     "replace": "if (total > RUN_TEXT_BYTES * 2) throw new TextTooLarge(path, total);",
     "killedBy": "R-43: a file read twice is counted once, a binary one stays binary, a failure stays the same failure, and a run reads at most 128 MiB"
@@ -330,7 +330,7 @@
   {
     "id": "limit-file-bytes",
     "promise": "test 232",
-    "file": "src/limits.ts",
+    "file": "src/adapters/disk/read-file.ts",
     "find": "if (size > limit) throw new FileTooLarge(path, size);",
     "replace": "if (size >= limit) throw new FileTooLarge(path, size);",
     "killedBy": "test 232: a text file of exactly 16 MiB is judged, and one byte more is file-too-large"
@@ -338,7 +338,7 @@
   {
     "id": "limit-file-lines",
     "promise": "test 262",
-    "file": "src/limits.ts",
+    "file": "src/adapters/disk/read-file.ts",
     "find": "if (lines > FILE_LINES) throw new FileTooLarge(path, got, lines);",
     "replace": "if (lines >= FILE_LINES) throw new FileTooLarge(path, got, lines);",
     "killedBy": "test 262: a text file may hold 1,048,576 lines, and one more line is file-too-large"
@@ -410,7 +410,7 @@
   {
     "id": "http-reply-bytes",
     "promise": "test 403",
-    "file": "src/providers/http.ts",
+    "file": "src/adapters/providers/http.ts",
     "find": "export const MAX_REPLY_BYTES = 4 * 1024 * 1024;",
     "replace": "export const MAX_REPLY_BYTES = 5 * 1024 * 1024;",
     "killedBy": "test 403: a reply over 4 MiB is not read"
@@ -418,7 +418,7 @@
   {
     "id": "endpoint-slashes",
     "promise": "test 64",
-    "file": "src/providers/env.ts",
+    "file": "src/adapters/providers/env.ts",
     "find": "value.replace(/\\/+$/, '')",
     "replace": "value.replace(/\\/$/, '')",
     "killedBy": "test 64: the endpoint: http or https, trailing slashes removed, empty counts as absent"
@@ -426,7 +426,7 @@
   {
     "id": "program-last-line",
     "promise": "test 406",
-    "file": "src/providers/program.ts",
+    "file": "src/adapters/providers/program-answer.ts",
     "find": ".filter((line) => line.trim() !== '');",
     "replace": ".filter((line) => line !== '');",
     "killedBy": "test 406: the last non-empty line"
@@ -434,7 +434,7 @@
   {
     "id": "anthropic-texts-joined",
     "promise": "test 65",
-    "file": "src/providers/anthropic.ts",
+    "file": "src/adapters/providers/anthropic.ts",
     "find": "texts.join('')",
     "replace": "texts.join('\\n')",
     "killedBy": "test 65: the request, and the text items joined"
@@ -490,7 +490,7 @@
   {
     "id": "openai-compatible-answer",
     "promise": "test 64",
-    "file": "src/providers/openai-compatible.ts",
+    "file": "src/adapters/providers/openai-compatible.ts",
     "find": "return { answer: typeof content === 'string' ? content : '' };",
     "replace": "return { answer: String(content ?? '') };",
     "killedBy": "tests 404, 64: the request and the answer"
@@ -498,7 +498,7 @@
   {
     "id": "ollama-answer",
     "promise": "test 402",
-    "file": "src/providers/ollama.ts",
+    "file": "src/adapters/providers/ollama.ts",
     "find": "return { answer: typeof content === 'string' ? content : '' };",
     "replace": "return { answer: String(content ?? '') };",
     "killedBy": "test 402: an answer that is absent or no string is empty"
@@ -506,7 +506,7 @@
   {
     "id": "google-thought",
     "promise": "test 401",
-    "file": "src/providers/google.ts",
+    "file": "src/adapters/providers/google.ts",
     "find": " && part.thought !== true)",
     "replace": ")",
     "killedBy": "test 401: the request: the model in the path, the key in x-goog-api-key and never in the address"
@@ -514,7 +514,7 @@
   {
     "id": "claude-strict-mcp",
     "promise": "test 66",
-    "file": "src/providers/claude-code.ts",
+    "file": "src/adapters/providers/claude-code.ts",
     "find": "'--strict-mcp-config',",
     "replace": "'--no-strict-mcp-config',",
     "killedBy": "test 66: the arguments, with --model only when a model is set"
@@ -522,7 +522,7 @@
   {
     "id": "codex-ephemeral",
     "promise": "test 406",
-    "file": "src/providers/codex.ts",
+    "file": "src/adapters/providers/codex.ts",
     "find": "'--ephemeral',",
     "replace": "'--persistent',",
     "killedBy": "test 406: the arguments: codex exec with its tools off, the model only when set, and the prompt on standard input"
@@ -530,7 +530,7 @@
   {
     "id": "gemini-policy-denies",
     "promise": "test 407",
-    "file": "src/providers/gemini-cli.ts",
+    "file": "src/adapters/providers/gemini-cli.ts",
     "find": "decision = \"deny\"",
     "replace": "decision = \"allow\"",
     "killedBy": "test 407: the arguments: text output, no extensions, no MCP server, a policy that denies every tool"
@@ -538,7 +538,7 @@
   {
     "id": "copilot-builtin-mcps",
     "promise": "test 408",
-    "file": "src/providers/copilot-cli.ts",
+    "file": "src/adapters/providers/copilot-cli.ts",
     "find": "'--disable-builtin-mcps',",
     "replace": "'--enable-builtin-mcps',",
     "killedBy": "test 408: the arguments: silent, no questions, no instructions, no MCP server, no tool, no temporary folder"
@@ -546,7 +546,7 @@
   {
     "id": "tree-own-text",
     "promise": "test 1395",
-    "file": "src/readers.ts",
+    "file": "src/adapters/readers/kept-trees.ts",
     "find": "held !== undefined && held.text === file.text ? held.answer",
     "replace": "held !== undefined ? held.answer",
     "killedBy": "test 1395: a tree is given only for its own path and its own text, so the same path with another text is parsed again and gets the tree of that text"
@@ -554,7 +554,7 @@
   {
     "id": "tree-kept",
     "promise": "test 1395",
-    "file": "src/readers.ts",
+    "file": "src/adapters/readers/kept-trees.ts",
     "find": "trees.set(file.path, { text: file.text, answer });",
     "replace": "void answer;",
     "killedBy": "test 1395: every rule of a run that asks for the tree of a file gets the tree a fresh parse gives, and the file is parsed once in the run"
@@ -682,7 +682,7 @@
   {
     "id": "readers-kept-declarations",
     "promise": "test 1519",
-    "file": "src/readers.ts",
+    "file": "src/adapters/readers/extraction.ts",
     "find": "for (const symbolKey of known.keys) symbolTable.declare(language, symbolKey, parse.path);",
     "replace": "void known.keys;",
     "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary"
@@ -690,9 +690,9 @@
   {
     "id": "readers-resolver-after-unreadable",
     "promise": "R-127",
-    "file": "src/readers.ts",
-    "find": "\n          resolver = resolverOf();",
-    "replace": "\n          void resolverOf;",
+    "file": "src/adapters/readers/read-uses.ts",
+    "find": "resolution.forget();",
+    "replace": "void resolution;",
     "killedBy": "R-127: a use that reaches a file that cannot be read leaves the resolver nothing half built, so a later file of the same read that reaches it too fails as it does alone, whichever rule asks first"
   },
   {

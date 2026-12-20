@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codexArguments, codexServers } from '../../dist/providers/codex.js';
+import { codexArguments, codexServers } from '../../dist/adapters/providers/codex.js';
 
 test('test 406: the arguments: codex exec with its tools off, the model only when set, and the prompt on standard input', () => {
   const head = ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '--ephemeral', '--ignore-rules', '--color', 'never'];

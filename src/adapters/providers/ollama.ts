@@ -1,13 +1,14 @@
-import type { Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
+import type { Hide } from '../../core/review/masking.js';
+import type { Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { get, post } from './http.js';
 import { ENDPOINT_FIX, endpointOf } from './env.js';
-import type { Env } from './env.js';
+import type { Env } from '../processes/find-program.js';
 
 const OWN_ENDPOINT = 'http://localhost:11434';
 const PROBE_SECONDS = 5;
 
-export function ollama(config: ReviewerConfig, env: Env): Provider {
+export function ollama(config: ReviewerConfig, env: Env, hide: Hide): Provider {
   const endpoint = endpointOf(env);
   const base = endpoint !== null && 'url' in endpoint ? endpoint.url : OWN_ENDPOINT;
   return {
@@ -31,7 +32,10 @@ export function ollama(config: ReviewerConfig, env: Env): Provider {
         format: 'json',
         options: { temperature: config.temperature },
       };
-      const posted = await post(`${base}/api/chat`, {}, body, config.timeout, { base, keyName: null, seconds });
+      const posted = await post(
+        { url: `${base}/api/chat`, headers: {}, body },
+        { timeoutSeconds: config.timeout, hide, base, keyName: null, seconds },
+      );
       if ('failure' in posted) return posted;
       const content = (posted.body as { message?: { content?: unknown } } | null)?.message?.content;
       return { answer: typeof content === 'string' ? content : '' };

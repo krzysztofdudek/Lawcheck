@@ -7,26 +7,29 @@ import { ruleKinds } from './core/law/rule-files.js';
 import type { Kinds } from './core/law/rule-files.js';
 import { typeFiles } from './core/law/typing.js';
 import type { Read, TypedFile } from './core/law/typing.js';
-import { Internal, Stop, TextTooLarge, readError, readFailure, usage } from './core/report/errors.js';
-import { CONFIG_BYTES, LAW_BYTES, RUN_TEXT_BYTES } from './core/report/limits.js';
+import { Internal, Stop, readError, readFailure, usage } from './core/report/errors.js';
+import { CONFIG_BYTES, LAW_BYTES } from './core/report/limits.js';
 import { CONFIG, LAW, LOCAL_CONFIG, VERDICTS, WRITTEN } from './core/report/paths.js';
 import type { ErrorItem } from './core/report/shapes.js';
+import type { Provider } from './core/review/provider.js';
 import type { ReviewerConfig, Sources } from './core/settings/settings.js';
 import { decode } from './core/text/lines.js';
 import { canonicalName, onDisk } from './core/text/names.js';
 import { count, mib } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
+import { onceReader } from './adapters/disk/once-reader.js';
+import { readWhole, startsBinary } from './adapters/disk/read-file.js';
+import { ConfigTooLarge, readSettings } from './adapters/disk/settings-files.js';
 import { changedPaths } from './adapters/git/change.js';
 import { GitFailed, NoGit } from './adapters/git/git.js';
 import { nestedReason, repositoryHolding } from './adapters/git/nested.js';
 import { fetchCommand, gitNext, lawLeftOut } from './adapters/git/next-steps.js';
 import { defaultBase, fetchesEveryBranch, hasHead, isShallow, listedPaths, listFiles, mergeBase, remoteNames, resolveCommit, workTreeProblem } from './adapters/git/questions.js';
-import { ConfigTooLarge, readSettings } from './config.js';
-import { FULL_NEXT, Unwritable, VerdictsUnreadable } from './verdicts.js';
-import { keyEnvironment } from './keys.js';
-import { readBounded, readWhole, startsBinary } from './limits.js';
-import { git, record } from './thread.js';
-import { createProvider } from './providers/index.js';
+import type { Env } from './adapters/processes/find-program.js';
+import { createProvider } from './adapters/providers/index.js';
+import { FULL_NEXT, Unwritable, VerdictsUnreadable } from './adapters/verdicts/errors.js';
+import { addKeys, hide, keyEnvironment } from './keys.js';
+import { git, lifetime, record } from './thread.js';
 
 const GIT_FATAL = 128;
 
@@ -48,35 +51,6 @@ export function findRoot(cwd: string): string | null {
     if (parent === dir) return null;
     dir = parent;
   }
-}
-
-const BINARY = Uint8Array.of(0);
-
-// A text file is read again each time it is asked for, and counted once, so a run never holds its bytes beside its text.
-export function onceReader(root: string): Read {
-  const known = new Map<string, typeof BINARY | Error | number>();
-  let total = 0;
-  return (path) => {
-    const entry = known.get(path);
-    if (entry instanceof Error) throw entry;
-    if (entry === BINARY) return BINARY;
-    try {
-      const read = readBounded(onDisk(root, path), path);
-      if (read.binary) {
-        known.set(path, BINARY);
-        return BINARY;
-      }
-      if (entry === undefined) {
-        total += read.bytes.length;
-        if (total > RUN_TEXT_BYTES) throw new TextTooLarge(path, total);
-        known.set(path, read.bytes.length);
-      }
-      return read.bytes;
-    } catch (error) {
-      known.set(path, error as Error);
-      throw error;
-    }
-  };
 }
 
 // The laws git lists below a folder that has none, as at the top of a monorepo whose law lives in one package.
@@ -213,8 +187,15 @@ export function configErrors(root: string, committed?: { text: string | null; sa
       }),
     };
   }
-  if (configured.config.provider !== null) createProvider(configured.config, keyEnvironment());
+  if (configured.config.provider !== null) providerOf(configured.config, keyEnvironment());
   return configured;
+}
+
+// The keys a provider would send or hand on are hidden from the moment it exists.
+export function providerOf(config: ReviewerConfig, env: Env): Provider | null {
+  const provider = createProvider(config, env, { hide, lifetime });
+  if (provider !== null) addKeys(provider.keys);
+  return provider;
 }
 
 export function loadConfig(root: string): ReviewerConfig {

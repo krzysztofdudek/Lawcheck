@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { openai } from '../../dist/providers/openai.js';
+import type { ReviewerConfig } from '../../dist/core/settings/settings.js';
+import { openai as made } from '../../dist/adapters/providers/openai.js';
+import { hide } from '../../dist/keys.js';
 
+const openai = (config: ReviewerConfig, env: Record<string, string | undefined>) => made(config, env, hide);
 const config = { ...DEFAULT_CONFIG, provider: 'openai' as const, model: 'm' };
 
 function stubFetch(reply: unknown, status = 200) {

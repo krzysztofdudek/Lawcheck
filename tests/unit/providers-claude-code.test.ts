@@ -5,7 +5,13 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
-import { claudeArguments, claudeCode, readOutput } from '../../dist/providers/claude-code.js';
+import type { ReviewerConfig } from '../../dist/core/settings/settings.js';
+import { claudeArguments, claudeCode as made, readOutput as readEnded } from '../../dist/adapters/providers/claude-code.js';
+import { hide } from '../../dist/keys.js';
+import { lifetime } from '../../dist/thread.js';
+
+const claudeCode = (config: ReviewerConfig, env: Record<string, string | undefined>) => made(config, env, { hide, lifetime });
+const readOutput = (code: number | null, signal: string | null, stdout: string, stderr: string) => readEnded({ code, signal, stdout, stderr }, hide);
 
 test('test 66: the arguments, with --model only when a model is set', () => {
   const tail = ['--tools', '', '--disable-slash-commands', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--no-session-persistence'];
