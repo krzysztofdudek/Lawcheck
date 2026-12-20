@@ -6,8 +6,10 @@ const AT_LOAD = 'when the module loads; make it a function';
 const WRAPPERS = new Set(['as_expression', 'satisfies_expression', 'parenthesized_expression', 'non_null_expression']);
 const STORES = new Set(['Set', 'Map', 'WeakMap', 'WeakSet']);
 const MEMORY = /^(?:(?:Big)?(?:Int|Uint|Float)\d+(?:Clamped)?Array|(?:Shared)?ArrayBuffer)$/;
-const CREATES = /^(?:[\w$]+\s*\.\s*)*(?:create|make|start|open|register|init|spawn|connect)[\w$]*$/;
-const READS = /^(?:[\w$]+\s*\.\s*)*([\w$]+Sync)$/;
+// startsWith of a string asks a question and starts nothing.
+const CREATES = /^(?!startsWith$)(?:create|make|start|open|register|init|spawn|connect)/;
+const READS = /Sync$/;
+const FIELDS = new Set(['public_field_definition', 'field_definition']);
 const CHANGING_CALLS = new Set(['set', 'add', 'delete', 'clear', 'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin']);
 const CHANGES = new Set(['assignment_expression', 'augmented_assignment_expression', 'update_expression', 'unary_expression', 'call_expression']);
 
@@ -39,21 +41,35 @@ export function keeps(value, text) {
   return MEMORY.test(made) && !(filled && partsOf(given)[0].type === 'array') ? made : null;
 }
 
-function calledAtLoad(value) {
-  const inner = [...below(value, (node) => !isFunction(node))].map(({ node }) => node);
-  return [value, ...inner].filter((node) => node.type === 'call_expression').map((call) => unwrapped(fieldOf(call, 'function')));
+// A field of an instance gets its value when the class is used, as the body of a function runs when it is called.
+function runsLater(node) {
+  return isFunction(node) || (FIELDS.has(node.type) && !node.children.some((child) => child.type === 'static'));
+}
+
+function runAtLoad(value) {
+  return [value, ...[...below(value, (node) => !runsLater(node))].map(({ node }) => node)];
+}
+
+function lastName(callee, text) {
+  return textOf(fieldOf(callee, 'property') ?? callee, text);
+}
+
+function shown(callee, text) {
+  const whole = textOf(callee, text).replace(/\s+/g, '');
+  return /^[\w$.]+$/.test(whole) ? whole : lastName(callee, text);
 }
 
 export function computes(value, text) {
   if (isFunction(value)) return null;
-  if (value.type === 'await_expression') return `computes NAME with await ${AT_LOAD}`;
-  const called = calledAtLoad(value);
+  const run = runAtLoad(value);
+  if (run.some((node) => node.type === 'await_expression')) return `computes NAME with await ${AT_LOAD}`;
+  const called = run.filter((node) => node.type === 'call_expression').map((call) => unwrapped(fieldOf(call, 'function')));
   if (called.some(isFunction)) return `computes NAME by running a function ${AT_LOAD}`;
-  const read = called.map((callee) => READS.exec(textOf(callee, text))?.[1]).find((name) => name !== undefined);
-  if (read !== undefined) return `computes NAME with ${read} ${AT_LOAD}`;
-  const maker = value.type === 'call_expression' ? fieldOf(value, 'function') : value.type === 'new_expression' ? fieldOf(value, 'constructor') : undefined;
-  const made = maker === undefined ? '' : textOf(maker, text);
-  return CREATES.test(made) ? `creates NAME with ${made.replace(/\s+/g, '')} ${AT_LOAD}` : null;
+  const read = called.find((callee) => READS.test(lastName(callee, text)));
+  if (read !== undefined) return `computes NAME with ${lastName(read, text)} ${AT_LOAD}`;
+  const made = run.filter((node) => node.type === 'new_expression').map((node) => fieldOf(node, 'constructor'));
+  const maker = [...called, ...made].find((callee) => CREATES.test(lastName(callee, text)));
+  return maker === undefined ? null : `creates NAME with ${shown(maker, text)} ${AT_LOAD}`;
 }
 
 function ownerOf(node) {
