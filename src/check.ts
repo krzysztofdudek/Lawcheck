@@ -29,7 +29,9 @@ import type { Target } from './core/uses/judge-uses.js';
 import { notRead } from './core/uses/not-read.js';
 import { addedWaivers, parseWaivers, waivable, waiversIn } from './core/waivers/waivers.js';
 import type { Waiver, WaiversRead } from './core/waivers/waivers.js';
-import { nestedReason, nestedRepositories, repositoryHolding } from './files.js';
+import { nestedReason, nestedRepositories, repositoryHolding } from './adapters/git/nested.js';
+import { rulesDeadline } from './adapters/rule-host/clock.js';
+import { copyOfRules } from './adapters/rule-host/copy-of-rules.js';
 import { hide, knownKeys, SIGNING_KEY } from './keys.js';
 import { addedWaiversLine } from './output.js';
 import { createProvider } from './providers/index.js';
@@ -39,13 +41,13 @@ import { atBase, kindsAt, lawAt, lawChanges, localConfigOfChange, packagesOfChan
 import type { LawAt } from './lawchange.js';
 import { call, preflight, reviewOf } from './review.js';
 import type { Ask, ReviewRun } from './review.js';
-import { copyOfRules, guardRunner, resolveCompanions, rulesDeadline, runRules } from './rules.js';
+import { guardRunner, resolveCompanions, runRules } from './rules.js';
 import type { Companions, CompanionRun } from './rules.js';
 import { bytesOf, fromCwd, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, selectTargets, stopped, theChange, typingErrors, workFiles } from './setup.js';
 import type { CheckContext } from './args.js';
 import { countPasses, FULL_NEXT, readPasses, signingKey, Unwritable, VerdictsFull, VerdictsUnreadable, VerdictWriter } from './verdicts.js';
 import type { Passes, Signer } from './verdicts.js';
-import { step } from './progress.js';
+import { record } from './thread.js';
 
 export { findRoot } from './setup.js';
 
@@ -271,7 +273,7 @@ async function checkAt(root: string, options: CheckOptions, context: CheckContex
     builtIn.push({ code: 'not-reviewed', rule: ask.rule, file: ask.file, message });
   }
 
-  step('judging the findings');
+  record.step('judging the findings');
   const added = base === null ? null : addedInChange(root, base, run, changed, waiversOf, ruleIds);
   const report = judge(
     { law, files: run, reviewers: kinds.reviewers, changed, base, mode: named ? 'paths' : options.full ? 'full' : 'change', strict: options.strict === true },

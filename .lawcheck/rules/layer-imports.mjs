@@ -2,12 +2,10 @@ import { bare, importsOf, isOutside } from './lib/code.mjs';
 
 const NODE = 'node:*';
 const RUNES = ['@chrisdudek/runes/ast', '@chrisdudek/runes/grammars', '@chrisdudek/runes/relations', 'web-tree-sitter'];
-const RUNNER = ['node:async_hooks', 'node:module', 'node:url'];
 const ROWS = {
   source: [],
   tool: ['node:fs', 'node:os', 'node:path', 'node:url', 'node:worker_threads'],
-  runner: RUNNER,
-  'runner-unmoved': RUNNER,
+  runner: ['node:async_hooks', 'node:module', 'node:url'],
   guard: ['node:fs', 'node:path'],
   parser: ['node:fs', 'node:path', 'node:url', 'node:worker_threads', ...RUNES],
   protocol: [],
@@ -54,7 +52,7 @@ const DOORS = [
 ];
 const GLOBAL_DOORS = [
   { call: /(?:(?<![\w$.])|(?<![\w$])globalThis\s*\.\s*)fetch\s*\(/, name: 'fetch', types: ['providers'] },
-  { call: /(?<![\w$])getBuiltinModule(?![\w$])/, name: 'getBuiltinModule', types: ['runner', 'runner-unmoved'] },
+  { call: /(?<![\w$])getBuiltinModule(?![\w$])/, name: 'getBuiltinModule', types: ['runner'] },
 ];
 
 function holders(types) {

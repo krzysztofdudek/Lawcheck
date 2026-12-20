@@ -1,4 +1,4 @@
-// The record of what a rule of a runner leaves for the next rule of that runner, and the ending of module URLs that gives each rule its own copies of its modules. The runner imports this file and nothing else of Lawcheck.
+// The record of what a rule of a runner leaves for the next rule of that runner, and the ending of module URLs that gives each rule its own copies of its modules. The runner imports nothing of Lawcheck beyond src/runner/ and src/protocol/.
 
 import { syncBuiltinESMExports } from 'node:module';
 
@@ -164,20 +164,39 @@ function printed(): number {
 // The prototypes a stream inherits from hold no state of the stream, so they are compared whole: a rule that replaces write there reaches every stream of that class.
 function inherited(stream: object): Shape {
   const shape: Shape = new Map();
-  for (let at = Reflect.getPrototypeOf(stream); at !== null && at !== Object.prototype; at = Reflect.getPrototypeOf(at)) shape.set(at, props(at));
+  let at = Reflect.getPrototypeOf(stream);
+  while (at !== null && at !== Object.prototype) {
+    shape.set(at, props(at));
+    at = Reflect.getPrototypeOf(at);
+  }
   return shape;
 }
 
 function trace(): Trace {
-  return { shapes: [shapeOf(globalThis, true), shapeOf(Buffer, true), shapeOf(process, true), shapeOf(console, false), inherited(process.stdout), inherited(process.stderr)], streams: [methodsOf(process.stdout), methodsOf(process.stderr)], cwd: process.cwd(), env: Object.keys(process.env).length, listeners: listeners(), modules: modules(), printed: printed(), hooks, maps: sourceMaps() };
+  return {
+    shapes: [
+      shapeOf(globalThis, true),
+      shapeOf(Buffer, true), shapeOf(process, true), shapeOf(console, false), inherited(process.stdout), inherited(process.stderr)],
+    streams: [methodsOf(process.stdout), methodsOf(process.stderr)],
+    cwd: process.cwd(),
+    env: Object.keys(process.env).length,
+    listeners: listeners(),
+    modules: modules(),
+    printed: printed(),
+    hooks,
+    maps: sourceMaps(),
+  };
 }
 
 export function clean(): boolean {
   try {
-    if (before === null || process.cwd() !== before.cwd || Object.keys(process.env).length !== before.env || listeners() !== before.listeners || modules() !== before.modules || printed() !== before.printed) return false;
+    if (before === null || process.cwd() !== before.cwd || Object.keys(process.env).length !== before.env) return false;
+    if (listeners() !== before.listeners || modules() !== before.modules || printed() !== before.printed) return false;
     if (process.hasUncaughtExceptionCaptureCallback() || hooks !== before.hooks || sourceMaps() !== before.maps) return false;
     for (const shape of [...before.shapes, ...reached.values()]) if (!sameShape(shape)) return false;
-    for (const [at, stream] of [process.stdout, process.stderr].entries()) if (!sameMethods(before.streams[at]!, methodsOf(stream))) return false;
+    for (const [at, stream] of [process.stdout, process.stderr].entries()) {
+      if (!sameMethods(before.streams[at]!, methodsOf(stream))) return false;
+    }
     return true;
   } catch {
     return false;

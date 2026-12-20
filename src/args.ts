@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { renderErrors } from './output.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import type { Runtime } from './environment.js';
@@ -6,11 +5,6 @@ import type { Runtime } from './environment.js';
 export interface Result {
   code: number;
   stdout: string;
-}
-
-export function version(): string {
-  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-  return manifest.version;
 }
 
 export function usageError(problem: string, json: boolean, command: string | null): Result {

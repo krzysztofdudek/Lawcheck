@@ -5,9 +5,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GRAMMARS, ownLine, readerOf, readUses, ruleReads, RUNES, siblingsOf, Unreadable } from '../../dist/readers.js';
-import { askPoolToEnd, attach, lastStep, progressBuffer } from '../../dist/progress.js';
-import { availableToSize, cores, memoryTotal, runnerLimit, spare } from '../../dist/limits.js';
+import { availableToSize, cores, memoryTotal, runnerLimit, spare } from '../../dist/adapters/machine/capacity.js';
+import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
+import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
+import { lastStep } from '../../dist/protocol/progress-layout.js';
+import { ownLine, readerOf, readUses, ruleReads, RUNES, siblingsOf, Unreadable } from '../../dist/readers.js';
+import { record } from '../../dist/thread.js';
 
 type Hint = { kind: 'path'; specifier: string } | { kind: 'symbol'; symbolKey: string };
 type Kind =
@@ -479,7 +482,7 @@ test('test 797: a read that a reader failure stops keeps what it read before the
 
 test('test 798: after its last parse a read marks the step resolving the uses, which names no file, whether the files before came from a parse or from the cache', async () => {
   const progress = progressBuffer();
-  attach(progress);
+  record.attach(progress);
   await withRoot(async (root) => {
     for (const run of ['without the cache', 'with the cache']) {
       await readGroups(root, GROUP_FILES);
@@ -785,7 +788,7 @@ test('R-122: the uses of a file are read once in a run, however many rules ask f
 
 test('R-125: the reads of a run take turns, so each parse runs under the step that names its own file and the rule that asked for it', async () => {
   const buffer = progressBuffer();
-  attach(buffer);
+  record.attach(buffer);
   const seen: string[] = [];
   const { runes } = fake({});
   const waiting = {
@@ -1032,7 +1035,7 @@ test('test 1399: when the kept trees have reached their bound, the pool still gi
 
 test('test 1399: the thread that watches the run asks a working pool to end, and every file then gets its tree from the tool itself, under the step that names it', async () => {
   const buffer = progressBuffer();
-  attach(buffer);
+  record.attach(buffer);
   assert.equal(askPoolToEnd(buffer), 'none');
   const files = manyTexts(40);
   const alone = await treesAlone(files);
@@ -1057,7 +1060,7 @@ test('test 1399: a run uses as many processors as Node counts, or fewer where a 
 
 test('test 1399: asked by the thread that watches, a run gives back the trees it keeps, and from then on parses a file again for each rule that asks, with the same tree', async () => {
   const buffer = progressBuffer();
-  attach(buffer);
+  record.attach(buffer);
   const { parsed, runes } = countingParses();
   const reads = treeReads(runes as typeof RUNES);
   const a = { path: 'a.ts', text: TREE_TEXTS['a.ts']! };

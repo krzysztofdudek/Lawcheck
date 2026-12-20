@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import { fakeWrites, LIMITS_VARIABLE, platformSkip } from '../harness/tool.ts';
 import { CLAUDE_TIMEOUT_RUN_MS, FAKE_STARTED_MS, KILLED_GRACE_MS, LEFTOVER_GRACE_MS, TEST_RULE_MS, WINDOWS_KILLED_GRACE_MS } from '../numbers.ts';
-import { LIMITS } from '../../dist/rules.js';
-import { killGroup, ticksAt } from '../../dist/programs.js';
+import { LIMITS } from '../../dist/adapters/rule-host/rule-run.js';
+import { killGroup as endGroup } from '../../dist/adapters/processes/end-program.js';
+import { ticksAt } from '../../dist/adapters/processes/process-table.js';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +13,8 @@ import { alive, append, F, F_PATH, findingLines, git, lawcheck, lawcheckAt, path
 import type { Copy } from './helpers.ts';
 
 const UNREACHABLE = 'src/core/refund.ts  error[reviewer-unreachable]  ';
+
+const killGroup = (pid: number, signal: NodeJS.Signals): boolean => endGroup(process.env, pid, signal);
 
 function config(text: string) {
   return { onMain: (r: string) => write(r, '.lawcheck/config.yaml', text) };
@@ -728,13 +731,13 @@ test('test 67: claude-code past its timeout, and the tool killed', async () => {
 
 // In this copy of the tool the guard writes each line the tool sends it, with the time it came, and lists nothing, and the tool starts the guard's list on every system: what the tool tells the guard on Windows shows everywhere, and a wait for the guard's list never ends by itself.
 function silentGuard(copy: Copy, told: string): void {
-  const rules = join(copy.dir, 'dist', 'programs.js');
+  const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'lifetime.js');
   const sound = readFileSync(rules, 'utf8');
-  const windowsOnly = "if (process.platform !== 'win32' || listing || !existsSync(tmpdir()))";
+  const windowsOnly = "if (process.platform !== 'win32' || this.listing || !existsSync(tmpdir()))";
   assert.ok(sound.includes(windowsOnly));
-  writeFileSync(rules, sound.replace(windowsOnly, 'if (listing || !existsSync(tmpdir()))'));
+  writeFileSync(rules, sound.replace(windowsOnly, 'if (this.listing || !existsSync(tmpdir()))'));
   writeFileSync(
-    join(copy.dir, 'dist', 'guard.js'),
+    join(copy.dir, 'dist', 'guard', 'guard.js'),
     `import { appendFileSync } from 'node:fs';\nlet pending = '';\nprocess.stdin.setEncoding('utf8');\nprocess.stdin.on('data', (chunk) => {\n  pending += chunk;\n  for (let end = pending.indexOf('\\n'); end >= 0; end = pending.indexOf('\\n')) {\n    appendFileSync(${JSON.stringify(told)}, Date.now() + ' ' + pending.slice(0, end) + '\\n');\n    pending = pending.slice(end + 1);\n  }\n});\n`,
   );
 }
@@ -809,11 +812,12 @@ test('test 1008: on Windows the guard of a killed tool ends what a root left, an
   if (skip !== null) return t.skip(skip);
   for (const late of [false, true]) {
     await withCopy(async (copy) => {
-      const guardFile = join(copy.dir, 'dist', 'guard.js');
+      const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+      const listsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-lists.js');
       const waited = /listSince\(learned, \w+\)/;
-      const sound = readFileSync(guardFile, 'utf8');
+      const sound = readFileSync(listsFile, 'utf8');
       assert.ok(waited.test(sound), 'the guard has no listSince(learned, …) for this test to cut short');
-      if (late) writeFileSync(guardFile, sound.replace(waited, 'listSince(learned, 0)'));
+      if (late) writeFileSync(listsFile, sound.replace(waited, 'listSince(learned, 0)'));
       const left: number[] = [];
       try {
         // Both made before the guard, so neither is the tool's: Windows gave the id of a root that has ended to stranger, and older's child kept the id of a parent that ended before a root took it.
@@ -851,13 +855,14 @@ test('test 1010: on Windows the guard of a killed tool stops its own PowerShell 
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+    const listsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-lists.js');
     const waited = /listSince\(learned, \w+\)/;
-    const listing = "spawnSync(powershell(), ['-NoProfile', '-NonInteractive', '-Command', PROCESS_TABLE]";
-    const sound = readFileSync(guardFile, 'utf8');
+    const listing = "spawnSync(powershell(this.env), ['-NoProfile', '-NonInteractive', '-Command', PROCESS_TABLE]";
+    const sound = readFileSync(listsFile, 'utf8');
     assert.ok(waited.test(sound) && sound.includes(listing), 'the guard has no listSince(learned, …) to cut short or no list of its own to replace');
     // The watcher gives no list in time, and the guard's own list is a program that never answers.
-    writeFileSync(guardFile, sound.replace(waited, 'listSince(learned, 0)').replace(listing, `spawnSync(process.execPath, ['-e', '${IDLE}']`));
+    writeFileSync(listsFile, sound.replace(waited, 'listSince(learned, 0)').replace(listing, `spawnSync(process.execPath, ['-e', '${IDLE}']`));
     const folder = join(copy.dir, 'call folder');
     mkdirSync(folder);
     const idle = spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore', windowsHide: true });
@@ -884,7 +889,7 @@ test('test 1011: on Windows the guard of a killed tool leaves alive a process th
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
     // The runner ended with the tool, and a process that started before the guard's list holds its id now.
     const stranger = await startScript(copy.dir, 'holder.mjs', HOLDER, false);
     try {
@@ -911,13 +916,14 @@ test('test 1094: on Windows the guard of a killed tool that called no program re
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
-    const listing = "spawnSync(powershell(), ['-NoProfile', '-NonInteractive', '-Command', PROCESS_TABLE]";
-    const sound = readFileSync(guardFile, 'utf8');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+    const listsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-lists.js');
+    const listing = "spawnSync(powershell(this.env), ['-NoProfile', '-NonInteractive', '-Command', PROCESS_TABLE]";
+    const sound = readFileSync(listsFile, 'utf8');
     assert.ok(sound.includes(listing), 'the guard has no list of its own to replace');
     const listed = join(copy.dir, 'listed');
     // The guard's own list only leaves a mark that it was taken.
-    writeFileSync(guardFile, sound.replace(listing, `spawnSync(process.execPath, ['-e', ${JSON.stringify(`require('node:fs').writeFileSync(${JSON.stringify(listed)}, '')`)}]`));
+    writeFileSync(listsFile, sound.replace(listing, `spawnSync(process.execPath, ['-e', ${JSON.stringify(`require('node:fs').writeFileSync(${JSON.stringify(listed)}, '')`)}]`));
     const runner = spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore', windowsHide: true });
     const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
     let exited = false;
@@ -941,13 +947,14 @@ test('test 1055: on Windows the guard of a killed tool whose watcher gives no li
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
-    const watching = "watcher = spawn(powershell(), ['-NoProfile', '-NonInteractive', '-Command', ";
-    const listing = "spawnSync(powershell(), ['-NoProfile', '-NonInteractive', '-Command', PROCESS_TABLE]";
-    const sound = readFileSync(guardFile, 'utf8');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+    const listsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-lists.js');
+    const watching = "watcher = spawn(powershell(this.env), ['-NoProfile', '-NonInteractive', '-Command', ";
+    const listing = "spawnSync(powershell(this.env), ['-NoProfile', '-NonInteractive', '-Command', PROCESS_TABLE]";
+    const sound = readFileSync(listsFile, 'utf8');
     assert.ok(sound.includes(watching) && sound.includes(listing), 'the guard has no watcher or no list of its own to replace');
     // Neither the watcher nor the guard's own list ever answers, so the guard waits out both of its limits.
-    writeFileSync(guardFile, sound.replace(watching, `watcher = spawn(process.execPath, ['-e', '${IDLE}', `).replace(listing, `spawnSync(process.execPath, ['-e', '${IDLE}']`));
+    writeFileSync(listsFile, sound.replace(watching, `watcher = spawn(process.execPath, ['-e', '${IDLE}', `).replace(listing, `spawnSync(process.execPath, ['-e', '${IDLE}']`));
     const folder = join(copy.dir, 'call folder');
     mkdirSync(folder);
     const idle = spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore', windowsHide: true });
@@ -973,7 +980,7 @@ test('test 1056: on Windows a guard removes the folder that a killed guard made 
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
     const local = join(copy.dir, 'local');
     const temp = join(local, 'Temp');
     mkdirSync(temp, { recursive: true });
@@ -1037,7 +1044,7 @@ test('test 1057: outside Windows the guard of a killed tool ends a rule runner b
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
     const runner = spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore' });
     const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
     try {
@@ -1053,7 +1060,7 @@ test('test 1057: outside Windows the guard of a killed tool ends a rule runner b
 
 test('test 1093: the guard of a killed tool ends no process by the id of a rule runner released as often as it was registered', async () => {
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
     const stranger = spawn(process.execPath, ['-e', IDLE], { stdio: 'ignore', windowsHide: true });
     const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
     let exited = false;
@@ -1074,14 +1081,14 @@ test('test 1093: the guard of a killed tool ends no process by the id of a rule 
 });
 
 // The tool's side of a program call, without the call: it starts the guard and its list as before a call, then tells the guard of each program it is given, with the time that program was started.
-const TOOL = "import { startListing, watchGroup } from './dist/programs.js';\nstartListing();\nprocess.stdout.write('ready\\n');\nlet pending = '';\nprocess.stdin.setEncoding('utf8').on('data', (chunk) => {\n  pending += chunk;\n  for (let end = pending.indexOf('\\n'); end >= 0; end = pending.indexOf('\\n')) {\n    const [pid, started] = pending.slice(0, end).split(' ').map(Number);\n    pending = pending.slice(end + 1);\n    watchGroup(pid, started);\n    process.stdout.write('told\\n');\n  }\n});\n";
+const TOOL = "import { lifetime } from './dist/thread.js';\nlifetime.startListing();\nprocess.stdout.write('ready\\n');\nlet pending = '';\nprocess.stdin.setEncoding('utf8').on('data', (chunk) => {\n  pending += chunk;\n  for (let end = pending.indexOf('\\n'); end >= 0; end = pending.indexOf('\\n')) {\n    const [pid, started] = pending.slice(0, end).split(' ').map(Number);\n    pending = pending.slice(end + 1);\n    lifetime.watchGroup(pid, started);\n    process.stdout.write('told\\n');\n  }\n});\n";
 
 test('test 1045: on Windows the guard of a tool killed before its first list of processes ends what a program left, and leaves alive the child that an older holder of the program\'s id made after the guard started', async (t) => {
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
-    const earlier = 'const before = table;';
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+    const earlier = 'const before = lists.latest;';
     const sound = readFileSync(guardFile, 'utf8');
     assert.ok(sound.includes(earlier), 'the guard has no earlier list for this test to empty');
     // The tool is killed before the guard's first list, so the guard has no earlier list.
@@ -1125,10 +1132,10 @@ test('test 1046: on Windows a program call that ends normally ends nothing by th
       write(r, F_PATH, F);
       const stranger = await startScript(copy.dir, 'holder.mjs', HOLDER, false);
       try {
-        const rules = join(copy.dir, 'dist', 'programs.js');
-        const tree = 'export function killTree(pid, signal, orphans = false) {';
+        const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'end-program.js');
+        const tree = 'export function killTree(env, pid, signal, orphans = false) {';
         const sound = readFileSync(rules, 'utf8');
-        assert.ok(sound.includes(tree), 'programs.js has no killTree for this test to point at the stranger');
+        assert.ok(sound.includes(tree), 'end-program.js has no killTree for this test to point at the stranger');
         // Once a process has ended, its id is the stranger's, as when Windows has given it to a new process.
         writeFileSync(rules, sound.replace(tree, `${tree}\n  try {\n    process.kill(pid, 0);\n  } catch {\n    pid = ${stranger.pid};\n  }`));
         const result = await lawcheckAt(copy.cli, r, ['check', '--review', '--base', 'main'], claudeEnv(dir, 'answer'));
@@ -1159,17 +1166,18 @@ test('test 1048: on Windows the guard of a killed tool ends what a program left,
   if (skip !== null) return t.skip(skip);
   for (const late of [false, true]) {
     await withCopy(async (copy) => {
-      const guardFile = join(copy.dir, 'dist', 'guard.js');
-      const programsFile = join(copy.dir, 'dist', 'programs.js');
+      const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+      const listsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-lists.js');
+      const programsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-table.js');
       const waited = /listSince\(learned, \w+\)/;
       const table = /export const PROCESS_TABLE = .*;\n/;
-      const sound = readFileSync(guardFile, 'utf8');
+      const sound = readFileSync(listsFile, 'utf8');
       const programs = readFileSync(programsFile, 'utf8');
       assert.ok(waited.test(sound), 'the guard has no listSince(learned, …) for this test to cut short');
-      assert.ok(table.test(programs), 'programs.js has no PROCESS_TABLE for this test to plant an id in');
+      assert.ok(table.test(programs), 'process-table.js has no PROCESS_TABLE for this test to plant an id in');
       const planted = join(copy.dir, 'planted.txt');
       writeFileSync(programsFile, programs.replace(table, () => `export const PROCESS_TABLE = ${JSON.stringify(plantedTable(planted))};\n`));
-      if (late) writeFileSync(guardFile, sound.replace(waited, 'listSince(learned, 0)'));
+      if (late) writeFileSync(listsFile, sound.replace(waited, 'listSince(learned, 0)'));
       const left: number[] = [];
       const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
       let exited = false;
@@ -1209,7 +1217,7 @@ test('test 1120: on Windows the guard that finds the tool gone before it reads t
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const guardFile = join(copy.dir, 'dist', 'guard.js');
+    const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
     const poll = 'setInterval(() => {';
     const sound = readFileSync(guardFile, 'utf8');
     assert.ok(sound.includes(poll) && sound.includes('process.kill(tool, 0)'), 'the guard has no poll of the tool for this test to hold');
@@ -1256,8 +1264,8 @@ test('test 1121: on Windows the guard that waits to read the tool\'s last line e
   if (skip !== null) return t.skip(skip);
   for (const again of [false, true]) {
     await withCopy(async (copy) => {
-      const guardFile = join(copy.dir, 'dist', 'guard.js');
-      const programsFile = join(copy.dir, 'dist', 'programs.js');
+      const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+      const programsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-table.js');
       const closed = 'process.stdin.on(\'close\', endAll);';
       const found = 'clearInterval(poll);';
       const wait = 'setTimeout(endAll, INPUT_MS);';
@@ -1265,7 +1273,7 @@ test('test 1121: on Windows the guard that waits to read the tool\'s last line e
       const sound = readFileSync(guardFile, 'utf8');
       const programs = readFileSync(programsFile, 'utf8');
       assert.ok(sound.includes(closed) && sound.includes(found) && sound.includes(wait), 'the guard has no end on a closed input, or no wait after it finds the tool gone, for this test to hold');
-      assert.ok(table.test(programs), 'programs.js has no PROCESS_TABLE for this test to plant an id in');
+      assert.ok(table.test(programs), 'process-table.js has no PROCESS_TABLE for this test to plant an id in');
       const planted = join(copy.dir, 'planted.txt');
       const lists = join(copy.dir, 'lists');
       mkdirSync(lists);
@@ -1339,10 +1347,10 @@ test('test 1049: a program call that ends normally ends its process group no lat
       write(r, F_PATH, F);
       const stranger = await startGroup(copy.dir, 'holder.mjs', HOLDER);
       try {
-        const rules = join(copy.dir, 'dist', 'programs.js');
+        const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'end-program.js');
         const group = /\n\s*try \{\n\s*process\.kill\(-pid, signal\);/;
         const sound = readFileSync(rules, 'utf8');
-        assert.ok(group.test(sound), 'programs.js has no kill of a process group for this test to point at the stranger');
+        assert.ok(group.test(sound), 'end-program.js has no kill of a process group for this test to point at the stranger');
         // The system gives a group's number to a new process only once no process of the group is left, and at the earliest some time after: the first look that finds the group empty is the moment the tool sees the program end, and from then on the number is the stranger's group.
         writeFileSync(rules, sound.replace(group, (kill) => `\nif (globalThis.emptied?.has(pid)) pid = ${stranger.pid};\nelse {\n  try {\n    process.kill(-pid, 0);\n  } catch {\n    (globalThis.emptied ??= new Set()).add(pid);\n  }\n}${kill}`));
         const result = await lawcheckAt(copy.cli, r, ['check', '--review', '--base', 'main'], claudeEnv(dir, 'answer'));
@@ -1364,7 +1372,7 @@ test('test 1049: a program call that ends normally ends its process group no lat
 });
 
 // The tool's side of two program calls that got the same id: the earlier call's program has ended, the later call's program runs, and the earlier call is released after the later call was told to the guard.
-const TWICE = "import { releaseGroup, startListing, watchGroup } from './dist/programs.js';\nstartListing();\nprocess.stdout.write('ready\\n');\nlet pending = '';\nprocess.stdin.setEncoding('utf8').on('data', (chunk) => {\n  pending += chunk;\n  for (let end = pending.indexOf('\\n'); end >= 0; end = pending.indexOf('\\n')) {\n    const [pid, started] = pending.slice(0, end).split(' ').map(Number);\n    pending = pending.slice(end + 1);\n    watchGroup(pid, started - 1, () => false);\n    watchGroup(pid, started);\n    releaseGroup(pid, false, started - 1);\n    process.stdout.write('told\\n');\n  }\n});\n";
+const TWICE = "import { lifetime } from './dist/thread.js';\nlifetime.startListing();\nprocess.stdout.write('ready\\n');\nlet pending = '';\nprocess.stdin.setEncoding('utf8').on('data', (chunk) => {\n  pending += chunk;\n  for (let end = pending.indexOf('\\n'); end >= 0; end = pending.indexOf('\\n')) {\n    const [pid, started] = pending.slice(0, end).split(' ').map(Number);\n    pending = pending.slice(end + 1);\n    lifetime.watchGroup(pid, started - 1, () => false);\n    lifetime.watchGroup(pid, started);\n    lifetime.releaseGroup(pid, false, started - 1);\n    process.stdout.write('told\\n');\n  }\n});\n";
 
 // The list of processes the guard reads, which leaves a file in the folder for each list that shows the process whose id the file names, holding that process's row, once the list's rows are out.
 function markedTable(watched: string, lists: string): string {
@@ -1373,10 +1381,10 @@ function markedTable(watched: string, lists: string): string {
 
 test('test 1050: two program calls that get the same id each keep their own entry in the guard: the release of the earlier one neither ends the later one\'s program nor takes it from the guard of a killed tool', async () => {
   await withCopy(async (copy) => {
-    const programsFile = join(copy.dir, 'dist', 'programs.js');
+    const programsFile = join(copy.dir, 'dist', 'adapters', 'processes', 'process-table.js');
     const table = /export const PROCESS_TABLE = .*;\n/;
     const programs = readFileSync(programsFile, 'utf8');
-    assert.ok(table.test(programs), 'programs.js has no PROCESS_TABLE for this test to mark the lists of');
+    assert.ok(table.test(programs), 'process-table.js has no PROCESS_TABLE for this test to mark the lists of');
     const watched = join(copy.dir, 'watched');
     const lists = join(copy.dir, 'lists');
     mkdirSync(lists);

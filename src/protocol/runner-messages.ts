@@ -1,0 +1,87 @@
+import type { TreeAnswer, UsesAnswer } from './flat-tree.js';
+
+export type Entry = 'check' | 'companion';
+
+export type Asked = 'tree' | 'uses';
+
+export interface CallFile {
+  path: string;
+  type: string | null;
+  text: string;
+  lines: string[];
+}
+
+export interface AnswerLimits {
+  messageChars: number;
+  findings: number;
+  chars: number;
+}
+
+export interface MissingImport {
+  specifier: string;
+  url: string | null;
+  parent: string | null;
+}
+
+export type ToRunner =
+  | { kind: 'load'; file: string; rule: string; filesOf: Map<string, string[]>; entry: Entry; limits: AnswerLimits }
+  | { kind: 'call'; file: CallFile }
+  | { kind: 'answer'; id: number; value: TreeAnswer | UsesAnswer<unknown> }
+  | { kind: 'finish' };
+
+export type FromRunner =
+  | { kind: 'ready' }
+  | { kind: 'loaded' }
+  | { kind: 'load-failed'; message: string; missing?: MissingImport }
+  | { kind: 'background'; message: string; load: boolean }
+  | { kind: 'threw'; message: string }
+  | { kind: 'uncloneable'; message: string }
+  | { kind: 'too-long'; count: number; left: boolean }
+  | { kind: 'too-many'; count: number; chars: number; left: boolean }
+  | { kind: 'result'; value: unknown; left: boolean }
+  | { kind: 'ask'; id: number; what: Asked }
+  | { kind: 'finished'; clean: boolean };
+
+const TO_RUNNER: string[] = ['load', 'call', 'answer', 'finish'] satisfies ToRunner['kind'][];
+
+const FROM_RUNNER: string[] = [
+  'ready',
+  'loaded',
+  'load-failed',
+  'background',
+  'threw',
+  'uncloneable',
+  'too-long',
+  'too-many',
+  'result',
+  'ask',
+  'finished',
+] satisfies FromRunner['kind'][];
+
+function isOfKind(message: unknown, kinds: string[]): boolean {
+  if (typeof message !== 'object' || message === null) return false;
+  const { kind } = message as { kind?: unknown };
+  return typeof kind === 'string' && kinds.includes(kind);
+}
+
+export function readToRunner(message: unknown): ToRunner | null {
+  return isOfKind(message, TO_RUNNER) ? (message as ToRunner) : null;
+}
+
+// A rule shares the channel with its runner and can write to it what it likes, so a message the runner never sends is null.
+export function readFromRunner(message: unknown): FromRunner | null {
+  if (!isOfKind(message, FROM_RUNNER)) return null;
+  const read = message as FromRunner;
+  if (read.kind === 'ask') return read.what === 'tree' || read.what === 'uses' ? read : null;
+  if (read.kind === 'too-many') return { ...read, chars: read.chars ?? 0 };
+  if (read.kind !== 'load-failed') return read;
+  const missing = missingImport(read.missing);
+  return { kind: read.kind, message: read.message, ...(missing === undefined ? {} : { missing }) };
+}
+
+function missingImport(value: unknown): MissingImport | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { specifier, url, parent } = value as Record<string, unknown>;
+  if (typeof specifier !== 'string' || (url !== null && typeof url !== 'string')) return undefined;
+  return parent === null || typeof parent === 'string' ? { specifier, url, parent } : undefined;
+}

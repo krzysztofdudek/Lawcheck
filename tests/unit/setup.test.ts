@@ -12,7 +12,7 @@ import { touchesLaw } from '../../dist/core/report/paths.js';
 import { isBinary } from '../../dist/core/text/lines.js';
 import { nearPart } from '../../dist/core/text/near.js';
 import { hide, useKeys } from '../../dist/keys.js';
-import { NoGit, GitFailed } from '../../dist/files.js';
+import { NoGit, GitFailed } from '../../dist/adapters/git/git.js';
 import { FULL_NEXT, Unwritable, VerdictsUnreadable } from '../../dist/verdicts.js';
 import { GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';

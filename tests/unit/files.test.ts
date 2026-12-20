@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitZ } from '../../dist/files.js';
+import { splitZ } from '../../dist/adapters/git/git.js';
 import { comparePaths } from '../../dist/core/text/order.js';
 
 test('S1-2: a path with an invalid UTF-8 byte is kept, the byte written as \\x and two digits', () => {

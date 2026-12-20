@@ -8,11 +8,9 @@ import { COMMIT_GROUPS, ROOT } from '../harness/sets.ts';
 
 const USAGE = 'usage: node tests/coverage/run.ts [--out <file>] [<arguments of tests/run.ts>...]';
 
-// Lawcheck starts a rule runner with an empty environment and no right to write, so the runner cannot say what it ran; only the tests that load its file themselves are counted.
-const UNMEASURED: Record<string, string> = {
-  'src/runner.ts': 'This file runs in the rule runner, which Lawcheck starts with an empty environment and no right to write a file, so what it ran there is not counted: a line below may be reached.',
-  'src/runner-trace.ts': 'This file runs in the rule runner, which Lawcheck starts with an empty environment and no right to write a file, so what it ran there is not counted: a line below may be reached.',
-};
+// Lawcheck starts a rule runner with an empty environment and no right to write, so the runner cannot say what it ran; only the tests that load its files themselves are counted.
+const IN_THE_RUNNER = 'This file runs in the rule runner, which Lawcheck starts with an empty environment and no right to write a file, so what it ran there is not counted: a line below may be reached.';
+const UNMEASURED = Object.fromEntries(globSync('src/runner/*.ts', { cwd: ROOT }).map((file) => [file.replace(/\\/g, '/'), IN_THE_RUNNER]));
 
 class CouldNotRun extends Error {}
 

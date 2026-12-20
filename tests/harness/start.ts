@@ -506,7 +506,7 @@ export interface ToolOptions extends Expect {
   node?: string[];
   cli?: string;
   stdin?: string;
-  // Limits of dist/rules.js, each shorter than the one the tool ships, for a test of what happens at a limit.
+  // Limits of dist/adapters/rule-host/rule-run.js, each shorter than the one the tool ships, for a test of what happens at a limit.
   limits?: { ruleMs?: number };
 }
 

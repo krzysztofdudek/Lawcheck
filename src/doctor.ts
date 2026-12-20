@@ -17,11 +17,14 @@ import { plural } from './core/text/numbers.js';
 import { extensionOf } from './core/uses/not-read.js';
 import { environmentRefusal, gitNow, gitRefusal, runtimeNow, runtimeRefusal } from './environment.js';
 import type { Runtime } from './environment.js';
-import { findProgram } from './programs.js';
+import { gitNext } from './adapters/git/next-steps.js';
+import { listedPaths, listFiles, showPrefix, workTreeProblem } from './adapters/git/questions.js';
+import { GitFailed, NoGit } from './adapters/git/git.js';
+import { findProgram } from './adapters/processes/find-program.js';
 import { join } from 'node:path';
 import { documentOf, noWords, text as flagText, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
-import { GitFailed, gitNext, listFiles, NoGit, showPrefix, workTreeProblem } from './files.js';
+import { git } from './thread.js';
 import { commandIn, forCommand, nextOfErrors, shown } from './output.js';
 import { createProvider } from './providers/index.js';
 import { hide } from './keys.js';
@@ -120,7 +123,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
       if (old !== null) return set('git', 'fail', old.message, next(forCommand(old.next!, 'doctor')));
       let problem: string | null;
       try {
-        problem = workTreeProblem(dir);
+        problem = workTreeProblem(git, dir);
       } catch (error) {
         if (!(error instanceof NoGit)) throw error;
         problem = error.message;
@@ -130,7 +133,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
         return set('git', 'fail', problem, fix === undefined ? next('run lawcheck doctor inside a git work tree, with git on the PATH') : next(forCommand(fix.next, 'doctor'), fix.command));
       }
       if (found.root === null) return set('git', 'ok', 'a git work tree');
-      const prefix = showPrefix(found.root);
+      const prefix = showPrefix(git, found.root);
       set('git', 'ok', `a git work tree, and the law's root is ${prefix === '' ? 'its top' : `${prefix} below its top`}`);
     },
     law: () => {
@@ -195,7 +198,7 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
       set('types', 'ok', `${typed.length} of ${plural(found.files.length, 'file')} ${typed.length === 1 ? 'has' : 'have'} a type`);
     },
     base: () => {
-      const files = found.files.length > 0 ? found.files : listFiles(found.root!);
+      const files = found.files.length > 0 ? found.files : listFiles(found.root!, listedPaths(git, found.root!));
       try {
         found.change = theChange(found.root!, files, inputs.base, inputs.env as NodeJS.ProcessEnv);
       } catch (error) {

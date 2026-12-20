@@ -1,24 +1,27 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
+import { totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, MessageChannel, Worker } from 'node:worker_threads';
-
-const GIT_OUTPUT_BYTES = 1 << 30;
+import type { MessagePort } from 'node:worker_threads';
+import { serveGit } from './adapters/git/channel.js';
+import { availableNow } from './adapters/machine/capacity.js';
+import { askPoolToEnd, progressBuffer } from './adapters/machine/step-record.js';
+import { absolutePath } from './adapters/processes/find-program.js';
+import { serveGuard } from './adapters/processes/guard-process.js';
+import { NO_CURRENT_FOLDER } from './adapters/processes/start-program.js';
 import { COMMANDS } from './args.js';
-import { hiddenJson, hide, useKeys } from './keys.js';
-import { totalmem } from 'node:os';
-import { availableNow } from './limits.js';
 import { MEMORY_CHECK_MS, MEMORY_RESERVE_BYTES, STEP_MEMORY_BYTES, STEP_MS, memoryCase, runBound } from './core/report/limits.js';
 import type { MemoryCase } from './core/report/limits.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { mib } from './core/text/numbers.js';
+import { hiddenJson, hide, useKeys } from './keys.js';
 import { renderErrors } from './output.js';
-import { askPoolToEnd, lastStep, progressBuffer } from './progress.js';
-import { absolutePath, NO_CURRENT_FOLDER, serveGuard } from './programs.js';
+import { readFromCommand } from './protocol/command-thread.js';
+import type { CommandStart } from './protocol/command-thread.js';
+import { lastStep } from './protocol/progress-layout.js';
 
 // How long the reader of trees has to give back its kept trees and its threads once the memory guard asked, and the process to let that memory go, before the run ends as it would without them.
 const GIVE_BACK_MS = 3_000;
@@ -60,8 +63,6 @@ export function readerGone(error: unknown): boolean {
   return code === 'EPIPE' || code === 'ENOTCONN';
 }
 
-type FromWork = { kind: 'warn'; line: string } | { kind: 'stderr'; text: string } | { kind: 'done'; code: number; stdout: Uint8Array };
-
 // The command runs in a worker, so a signal is answered while the command is busy in code that never yields, such as a regular expression.
 export function start(): void {
   absolutePath(process.env);
@@ -71,14 +72,15 @@ export function start(): void {
   const json = argv.includes('--json');
   const named = (COMMANDS as readonly string[]).includes(argv[0] ?? '') ? argv[0]! : null;
   let writing = false;
-  const gits = new Set<ChildProcess>();
-  const gitFlag = new Int32Array(new SharedArrayBuffer(4));
+  const toGit = new MessageChannel();
+  const gitFlag = new SharedArrayBuffer(4);
+  const gits = serveGit(toGit.port1, gitFlag);
   // process.exit joins the command's worker from inside native code, and a worker with a large heap takes that long to end; a compile of V8 in the background that waits meanwhile for the main thread to collect its heap then waits forever, and the process never exits (seen on Node 24.22 after a result of 8 MB). So the worker ends first, while the main thread still answers V8, and process.exit has nothing left to join.
   let leaving = false;
   const exit = (code: number) => {
     if (leaving) return;
     leaving = true;
-    for (const child of gits) child.kill('SIGKILL');
+    gits.end();
     setTimeout(() => process.exit(code), WORKER_END_MS);
     void worker.terminate().then(() => process.exit(code));
   };
@@ -123,51 +125,12 @@ export function start(): void {
     });
   }
   const progress = progressBuffer();
-  const { port1, port2 } = new MessageChannel();
-  port1.on('message', (request: { program: string; root: string; args: string[]; env: NodeJS.ProcessEnv; input?: Uint8Array }) => {
-    const reply = (message: object, transfer: ArrayBuffer[] = []) => {
-      port1.postMessage(message, transfer);
-      Atomics.store(gitFlag, 0, 1);
-      Atomics.notify(gitFlag, 0);
-    };
-    const child = spawn(request.program, request.args, { cwd: request.root, env: request.env, stdio: [request.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
-    gits.add(child);
-    if (request.input !== undefined) {
-      // A git that ends before it reads all its input closes the pipe; its status says why.
-      child.stdin!.on('error', () => {});
-      child.stdin!.end(request.input);
-    }
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    let size = 0;
-    let failed: { code: string | null; message: string } | null = null;
-    const collect = (into: Buffer[]) => (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > GIT_OUTPUT_BYTES && failed === null) {
-        failed = { code: 'ENOBUFS', message: 'git printed more than 1 GiB' };
-        child.kill('SIGKILL');
-      }
-      if (failed === null) into.push(chunk);
-    };
-    child.stdout!.on('data', collect(out));
-    child.stderr!.on('data', collect(err));
-    child.on('error', (error) => {
-      failed ??= { code: (error as NodeJS.ErrnoException).code ?? null, message: error.message };
-    });
-    child.on('close', (status, signal) => {
-      gits.delete(child);
-      const stdout = new Uint8Array(Buffer.concat(out));
-      const stderr = new Uint8Array(Buffer.concat(err));
-      reply({ error: failed, status, signal, stdout, stderr }, [stdout.buffer, stderr.buffer]);
-    });
-  });
-  port1.unref();
-  const lines = new MessageChannel();
+  const toGuard = new MessageChannel();
   const guardWritten = new SharedArrayBuffer(4);
-  serveGuard(lines.port1, guardWritten);
+  serveGuard(toGuard.port1, guardWritten);
   const worker = new Worker(new URL('./work.js', import.meta.url), {
-    workerData: { argv, cwd: process.cwd(), progress, git: port2, gitFlag: gitFlag.buffer, guard: lines.port2, guardWritten },
-    transferList: [port2, lines.port2],
+    workerData: { argv, cwd: process.cwd(), progress, git: toGit.port2, gitFlag, guard: toGuard.port2, guardWritten } satisfies CommandStart<MessagePort>,
+    transferList: [toGit.port2, toGuard.port2],
     stdout: false,
     stderr: false,
   });
@@ -206,8 +169,9 @@ export function start(): void {
     fail(memoryError(found, last.what, last.file, named ?? 'check'));
   }, MEMORY_CHECK_MS);
   memory.unref();
-  worker.on('message', (message: FromWork) => {
+  worker.on('message', (data: unknown) => {
     if (leaving) return;
+    const message = readFromCommand(data);
     if (message.kind === 'warn') passOn(safeText(message.line) + '\n');
     else if (message.kind === 'stderr') passOn(message.text);
     else writeOut(message.stdout, message.code);

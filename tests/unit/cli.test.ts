@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { main, memoryError, parseArguments, readerGone } from '../../dist/cli.js';
-import { attach, lastStep, progressBuffer, step } from '../../dist/progress.js';
+import { progressBuffer } from '../../dist/adapters/machine/step-record.js';
+import { lastStep } from '../../dist/protocol/progress-layout.js';
+import { record } from '../../dist/thread.js';
 
 const context = { cwd: '/', env: {} };
 
@@ -61,7 +63,7 @@ test('R-121: memory-too-large names a step that fits what the run was reading: a
 
 test('test 277: memory-too-large names the whole rule and file of a step whose path is long, and past the longest path the rule still', () => {
   const progress = progressBuffer();
-  attach(progress);
+  record.attach(progress);
   const rule = 'no-console-in-core';
   const next = () => {
     const last = lastStep(progress);
@@ -69,10 +71,10 @@ test('test 277: memory-too-large names the whole rule and file of a step whose p
   };
   for (const length of [205, 240, 4_096, 32_767]) {
     const path = `src/${'a'.repeat(length - 7)}.ts`;
-    step(`reading the uses of ${path} for the script rule ${rule}`, path);
+    record.step(`reading the uses of ${path} for the script rule ${rule}`, path);
     assert.equal(next(), `leave ${path} out of the types whose files the script rule ${rule} judges, or keep the rule from calling uses() on it, then run lawcheck check again`, `a path of ${length}`);
   }
   const path = `src/${'a'.repeat(40_000)}.ts`;
-  step(`reading the tree of ${path} for the companion of the reviewer rule ${rule}`, path);
+  record.step(`reading the tree of ${path} for the companion of the reviewer rule ${rule}`, path);
   assert.match(next()!, new RegExp(`out of the types whose files the reviewer rule ${rule} judges, or keep its companion from calling tree\\(\\) on it, then run lawcheck check again$`));
 });

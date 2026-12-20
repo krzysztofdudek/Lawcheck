@@ -1,0 +1,150 @@
+import { FindingBudget } from '../../core/rule-answers/budget.js';
+import type { RawFinding, RuleOutcome } from '../../core/rule-answers/shapes.js';
+import { points } from '../../core/text/numbers.js';
+import { runnerLimit } from '../machine/capacity.js';
+import type { StepRecord } from '../machine/step-record.js';
+import type { Lifetime } from '../processes/lifetime.js';
+import type { RunnerProcess } from '../processes/runner-program.js';
+import { ReadClock } from './clock.js';
+import { RuleInRunner } from './rule-run.js';
+import type { Driven, RuleRun, Shared } from './rule-run.js';
+import { Runners } from './runners.js';
+import type { Print } from './runners.js';
+
+// How long the rules of a run share the runners they have before more start: a runner takes about half of this to start, so the rules of a small check stay in one, and slow rules have twice the runners after each step, up to the limit.
+const RUNNER_STEP_MS = 75;
+
+export interface RuleTask {
+  run: RuleRun;
+  notStarted?: () => RuleOutcome | null;
+}
+
+export class RuleHost {
+  private readonly shared: Shared;
+
+  constructor({ record, lifetime, print }: { record: StepRecord; lifetime: Lifetime; print: Print }) {
+    this.shared = { record, runners: new Runners(lifetime, print), reads: new ReadClock() };
+  }
+
+  async runRule(run: RuleRun): Promise<RuleOutcome> {
+    const { outcome } = await new RuleInRunner(this.shared, run, null).drive();
+    return outcome;
+  }
+
+  async runRules(tasks: RuleTask[], limit = runnerLimit()): Promise<RuleOutcome[]> {
+    return new Lanes(this, this.shared, { tasks, limit }).outcomes();
+  }
+}
+
+function kept(run: RuleRun, own: FindingBudget, findings: RawFinding[]): RawFinding[] {
+  let chars = 0;
+  for (const finding of findings) chars += points(finding.message);
+  const into: RawFinding[] = [];
+  const budget = run.budget ?? new FindingBudget();
+  budget.take(run.rule, into, findings);
+  const past = { count: own.total - findings.length, chars: own.chars - chars };
+  if (past.count > 0 || past.chars > 0) budget.take(run.rule, into, past);
+  return into;
+}
+
+// The rules of a run go through few runners, each taking one whole rule after another, so a run of many rules starts far fewer processes than it has rules. Findings are taken from a runner that rules share, and so is a rule that passed its time limit there, since no other rule runs in that runner while it does and a second run would make the user wait twice. After any other end the rule runs once more in a runner of its own, and that result stands, so a crash or a wrong return names its rule exactly as it does alone. The findings of a rule count toward the run only once the rule has ended.
+class Lanes {
+  private readonly results: RuleOutcome[];
+  private readonly again: number[] = [];
+  private readonly all: Promise<void>[] = [];
+  private readonly working = new Map<number, AbortController>();
+  private next = 0;
+  private opened = 0;
+  private done = false;
+  private frugal = false;
+  private more: NodeJS.Timeout | undefined;
+  private failure: unknown = null;
+
+  constructor(
+    private readonly host: RuleHost,
+    private readonly shared: Shared,
+    private readonly work: { tasks: RuleTask[]; limit: number },
+  ) {
+    this.results = new Array(work.tasks.length);
+  }
+
+  async outcomes(): Promise<RuleOutcome[]> {
+    const drop = this.shared.record.holding(async () => this.saveMemory());
+    this.open();
+    try {
+      for (let at = 0; at < this.all.length; at++) await this.all[at];
+      // A rule given up by a runner that ended for memory after the last runner had no rule left to take.
+      while (this.again.length > 0 && this.failure === null) await this.lane(this.opened++);
+    } finally {
+      this.done = true;
+      clearTimeout(this.more);
+      drop();
+    }
+    if (this.failure !== null) throw this.failure;
+    return this.results;
+  }
+
+  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it: each busy one keeps a heap of its own. From then on one rule runs at a time, each in a runner that ends with it, which is less than a run held before rules shared runners. The rules the other runners were judging start again later.
+  private saveMemory(): void {
+    this.frugal = true;
+    clearTimeout(this.more);
+    const [, ...others] = [...this.working.keys()].sort((a, b) => a - b);
+    for (const id of others) this.working.get(id)!.abort();
+  }
+
+  private readonly open = (): void => {
+    const { tasks, limit } = this.work;
+    for (let add = Math.max(this.opened, 1); add > 0; add--) {
+      if (this.done || this.frugal || this.next >= tasks.length || this.opened >= Math.min(limit, tasks.length)) return;
+      this.all.push(
+        this.lane(this.opened++).catch((error: unknown) => {
+          this.failure ??= error ?? new Error('a runner of script rules failed');
+        }),
+      );
+    }
+    this.more = setTimeout(this.open, RUNNER_STEP_MS);
+  };
+
+  private take(): number | undefined {
+    return this.again.shift() ?? (this.next < this.work.tasks.length ? this.next++ : undefined);
+  }
+
+  private async lane(id: number): Promise<void> {
+    let runner: RunnerProcess | null = null;
+    const stop = new AbortController();
+    this.working.set(id, stop);
+    try {
+      for (let index = this.take(); index !== undefined; index = this.take()) {
+        const { run, notStarted } = this.work.tasks[index]!;
+        const early = notStarted?.() ?? null;
+        if (early !== null) {
+          this.results[index] = early;
+          continue;
+        }
+        const own = new FindingBudget();
+        const fresh = runner === null;
+        const sharing = { ...run, budget: own, shared: true, giveUp: stop.signal };
+        const tried: Driven = await new RuleInRunner(this.shared, sharing, runner).drive();
+        runner = tried.runner;
+        if (tried.gaveUp === true) {
+          this.again.unshift(index);
+          return;
+        }
+        if (this.frugal && runner !== null) {
+          await this.shared.runners.close(runner);
+          runner = null;
+        }
+        this.results[index] = await this.outcomeOf(run, tried, { own, fresh });
+      }
+    } finally {
+      this.working.delete(id);
+      if (runner !== null) await this.shared.runners.close(runner);
+    }
+  }
+
+  private async outcomeOf(run: RuleRun, tried: Driven, { own, fresh }: { own: FindingBudget; fresh: boolean }): Promise<RuleOutcome> {
+    if ('findings' in tried.outcome) return { ...tried.outcome, findings: kept(run, own, tried.outcome.findings) };
+    if ('crash' in tried.outcome && !fresh && tried.timed !== true && !run.signal?.aborted) return this.host.runRule({ ...run, quiet: true });
+    return tried.outcome;
+  }
+}

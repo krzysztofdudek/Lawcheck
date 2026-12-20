@@ -16,12 +16,16 @@ import { decode } from './core/text/lines.js';
 import { canonicalName, onDisk } from './core/text/names.js';
 import { count, mib } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
-import { changedPaths, defaultBase, fetchCommand, git, GitFailed, gitNext, hasHead, fetchesEveryBranch, isShallow, lawLeftOut, listedPaths, listFiles, mergeBase, nestedReason, NoGit, remoteNames, repositoryHolding, resolveCommit, workTreeProblem } from './files.js';
+import { changedPaths } from './adapters/git/change.js';
+import { GitFailed, NoGit } from './adapters/git/git.js';
+import { nestedReason, repositoryHolding } from './adapters/git/nested.js';
+import { fetchCommand, gitNext, lawLeftOut } from './adapters/git/next-steps.js';
+import { defaultBase, fetchesEveryBranch, hasHead, isShallow, listedPaths, listFiles, mergeBase, remoteNames, resolveCommit, workTreeProblem } from './adapters/git/questions.js';
 import { ConfigTooLarge, readSettings } from './config.js';
 import { FULL_NEXT, Unwritable, VerdictsUnreadable } from './verdicts.js';
 import { keyEnvironment } from './keys.js';
 import { readBounded, readWhole, startsBinary } from './limits.js';
-import { step } from './progress.js';
+import { git, record } from './thread.js';
 import { createProvider } from './providers/index.js';
 
 const GIT_FATAL = 128;
@@ -78,7 +82,7 @@ export function onceReader(root: string): Read {
 // The laws git lists below a folder that has none, as at the top of a monorepo whose law lives in one package.
 export function lawsBelow(cwd: string): string[] {
   try {
-    return [...listedPaths(cwd)].filter((path) => path.endsWith(`/${LAW}`)).map((path) => path.slice(0, -LAW.length - 1)).sort();
+    return [...listedPaths(git, cwd)].filter((path) => path.endsWith(`/${LAW}`)).map((path) => path.slice(0, -LAW.length - 1)).sort();
   } catch {
     return [];
   }
@@ -94,7 +98,7 @@ export function belowPart(folders: string[]): string {
 export function notInitialized(cwd?: string): ErrorItem {
   const below = cwd === undefined ? [] : lawsBelow(cwd);
   const message = `no ${LAW} in this directory or any above it`;
-  const left = cwd === undefined ? null : lawLeftOut(cwd, LAW);
+  const left = cwd === undefined ? null : lawLeftOut(git, cwd, LAW);
   if (left !== null) return { code: 'not-initialized', file: null, line: null, message: `${message}, though git's index lists ${left.path}: the sparse checkout leaves it out of the work tree`, next: left.next, command: left.command };
   if (below.length === 0) return { code: 'not-initialized', file: null, line: null, message };
   return { code: 'not-initialized', file: null, line: null, message: message + belowPart(below), next: `cd ${below[0]}, where a law is, then run lawcheck check` };
@@ -118,7 +122,7 @@ export function locate(cwd: string): string {
 }
 
 export function requireGit(root: string): void {
-  const problem = workTreeProblem(root);
+  const problem = workTreeProblem(git, root);
   if (problem !== null) throw new Stop([noGit(root, problem)]);
 }
 
@@ -141,7 +145,7 @@ export function lawErrors(root: string): { law: Law } | { errors: ErrorItem[] } 
   if (source.length > LAW_BYTES) {
     return { errors: [lawTooLarge(1, `the law holds ${count(source.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold`)] };
   }
-  step('reading the law');
+  record.step('reading the law');
   const { law, problems } = parseLaw(decode(source));
   if (law === null) {
     if (linked(root, LAW)) return { errors: [{ code: 'law-invalid', file: LAW, line: null, message: LINKED(LAW) }] };
@@ -177,7 +181,7 @@ function tracked(root: string, file: string): boolean {
   } catch {
     return false;
   }
-  return git(root, ['ls-files', '--error-unmatch', '--', file]).status === 0;
+  return git.run(root, ['ls-files', '--error-unmatch', '--', file]).status === 0;
 }
 
 // committed is the text of config.yaml in another commit, for a law judged by --law-from; said ends each message about that text.
@@ -253,7 +257,7 @@ function isLink(root: string, path: string): boolean {
 }
 
 export function workFiles(root: string): { listed: Set<string>; files: string[]; read: Read } {
-  const listed = listedPaths(root);
+  const listed = listedPaths(git, root);
   return { listed, files: listFiles(root, listed), read: onceReader(root) };
 }
 
@@ -274,7 +278,7 @@ export function typingErrors(root: string, law: Law, files: string[], read: Read
   const { typed, untyped, unreadable: unreadableFiles, overlaps } = typeFiles(
     files.filter((path) => !WRITTEN.has(path)),
     law,
-    { read, binaryAt: (path) => startsBinary(onDisk(root, path)), step: (path) => step(`typing ${path}`) },
+    { read, binaryAt: (path) => startsBinary(onDisk(root, path)), step: (path) => record.step(`typing ${path}`) },
   );
   const cannotRead = [...unreadableFiles];
   for (const item of extra) if (!cannotRead.some((known) => known.file === item.file)) cannotRead.push(item);
@@ -297,7 +301,7 @@ export interface Change {
 }
 
 export function theChange(root: string, files: string[], option: string | null, env: NodeJS.ProcessEnv, full = false): Change {
-  const head = hasHead(root);
+  const head = hasHead(git, root);
   let base: string | null = option;
   let from: BaseSource | null = option === null ? null : '--base';
   if (base === null && env.LAWCHECK_BASE) {
@@ -312,7 +316,7 @@ export function theChange(root: string, files: string[], option: string | null, 
     }
   }
   if (base === null) {
-    base = defaultBase(root);
+    base = defaultBase(git, root);
     if (base !== null) from = 'origin/HEAD';
   }
   const unreachable = (message: string, next?: string, command?: string) =>
@@ -329,12 +333,12 @@ export function theChange(root: string, files: string[], option: string | null, 
   const taken = from === 'origin/HEAD' ? ', which origin/HEAD names,' : from !== null && from !== '--base' && from !== 'LAWCHECK_BASE' ? `, which ${from} names,` : '';
   const fromHead = from === 'origin/HEAD' ? 'pass --base with a branch or a commit that exists here, or point origin/HEAD at one with git remote set-head origin --auto' : undefined;
   const missing = (message: string) => {
-    if (isShallow(root)) return unreachable(`${message}, and this clone is shallow`, ...fetchNext(root, base, true));
+    if (isShallow(git, root)) return unreachable(`${message}, and this clone is shallow`, ...fetchNext(root, base, true));
     const [next, command] = fetchNext(root, base, false);
     return command === undefined ? unreachable(message, fromHead, fromHead && 'git remote set-head origin --auto') : unreachable(`${message}; this clone did not fetch that branch`, next, command);
   };
   if (!head) throw unreachable(`the repository has no commit yet, so the base '${base}' cannot be reached`);
-  const commit = resolveCommit(root, base);
+  const commit = resolveCommit(git, root, base);
   if (commit === null) {
     if (/^0{40}(0{24})?$/.test(base)) {
       throw unreachable(`the base '${base}' is git's commit of zeros, which a push of a new branch names as the commit before it`, 'pass --base with the branch the new one was made from, such as origin/main, then run lawcheck check');
@@ -344,13 +348,13 @@ export function theChange(root: string, files: string[], option: string | null, 
     }
     throw missing(`the base '${base}'${taken} names no commit here`);
   }
-  const fork = mergeBase(root, commit);
+  const fork = mergeBase(git, root, commit);
   if (fork === null) {
-    if (isShallow(root)) throw unreachable(`the base '${base}'${taken} shares no history with HEAD in this clone, which is shallow`, ...fetchNext(root, base, true));
+    if (isShallow(git, root)) throw unreachable(`the base '${base}'${taken} shares no history with HEAD in this clone, which is shallow`, ...fetchNext(root, base, true));
     throw unreachable(`the base '${base}'${taken} shares no history with HEAD`, fromHead, fromHead && 'git remote set-head origin --auto');
   }
   const known = new Set(files);
-  return { base, from, changed: new Set(changedPaths(root, fork).filter((path) => known.has(path))) };
+  return { base, from, changed: new Set(changedPaths(git, root, fork).filter((path) => known.has(path))) };
 }
 
 // Variables that CI services set for every job, beside CI itself, which some leave out.
@@ -384,8 +388,8 @@ function ciBase(env: NodeJS.ProcessEnv): { base: string; variable: (typeof CI_BA
 const FETCH_ALL = 'fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI, fetchDepth: 0 in Azure Pipelines';
 
 function fetchNext(root: string, base: string, shallow: boolean): [string, string | undefined] {
-  const remote = remoteNames(root).find((name) => base.startsWith(`${name}/`) && base.length > name.length + 1);
-  const fetch = remote === undefined || (!shallow && fetchesEveryBranch(root, remote)) ? null : fetchCommand(root, remote, base.slice(remote.length + 1), shallow);
+  const remote = remoteNames(git, root).find((name) => base.startsWith(`${name}/`) && base.length > name.length + 1);
+  const fetch = remote === undefined || (!shallow && fetchesEveryBranch(git, root, remote)) ? null : fetchCommand(git, root, { remote, branch: base.slice(remote.length + 1), shallow });
   if (fetch === null) return shallow ? [`fetch the history: git fetch --unshallow (${FETCH_ALL}), then run lawcheck check`, 'git fetch --unshallow'] : [`pass --base with a branch or a commit that exists here`, undefined];
   return [`fetch ${shallow ? 'the history' : 'the branch'}: ${fetch} (${FETCH_ALL}), then run lawcheck check`, fetch];
 }

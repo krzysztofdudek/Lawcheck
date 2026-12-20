@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { delimiter } from 'node:path';
-import { absolutePath } from '../../dist/programs.js';
+import { absolutePath } from '../../dist/adapters/processes/find-program.js';
 
 // cmd.exe accepts a PATH entry wrapped in double quotes; the filter must keep a quoted absolute entry and still drop a relative one.
 test('I-start-1: the PATH filter keeps a quoted absolute entry and drops a relative or empty one', () => {
@@ -21,7 +21,7 @@ test('I-start-1: findProgram and the hooks find a program in a quoted absolute P
   const { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync, realpathSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
-  const { findProgram } = await import('../../dist/programs.js');
+  const { findProgram } = await import('../../dist/adapters/processes/find-program.js');
   const hooks = await import('../../plugin/hooks/lib/programs.mjs');
   const windows = process.platform === 'win32';
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-path-')));

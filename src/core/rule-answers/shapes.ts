@@ -1,3 +1,4 @@
+import type { MissingImport } from '../../protocol/runner-messages.js';
 import type { TypeDef } from '../law/law.js';
 
 export interface RuleFile {
@@ -12,12 +13,6 @@ export interface RawFinding {
   file: string;
   line?: number;
   message: string;
-}
-
-export interface MissingImport {
-  specifier: string;
-  url: string | null;
-  parent: string | null;
 }
 
 export type Crash = { crash: string; missing?: MissingImport };

@@ -1,8 +1,8 @@
 import { realpathSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { git } from './files.js';
+import { LOADED_FROM } from './adapters/own-files/package.js';
+import { findProgram } from './adapters/processes/find-program.js';
 import type { ErrorItem } from './core/report/shapes.js';
-import { findProgram } from './programs.js';
+import { git } from './thread.js';
 
 export const OLDEST_NODE = 24;
 export const OLDEST_GIT: readonly [number, number] = [2, 34];
@@ -28,7 +28,7 @@ function otherNode(): string | null {
 
 export function runtimeNow(): Runtime {
   const versions = process.versions as Record<string, string | undefined>;
-  return { node: process.versions.node, bun: versions.bun, pnp: versions.pnp, packageDir: fileURLToPath(new URL('..', import.meta.url)), nodeOnPath: versions.bun === undefined ? null : otherNode() };
+  return { node: process.versions.node, bun: versions.bun, pnp: versions.pnp, packageDir: LOADED_FROM, nodeOnPath: versions.bun === undefined ? null : otherNode() };
 }
 
 function refusal(message: string, next: string): ErrorItem {
@@ -80,7 +80,7 @@ export function gitRefusal(text: string): ErrorItem | null {
 // A git that cannot start, or prints no version, is left to the command, which names it as no-git.
 export function gitNow(cwd: string): string | null {
   try {
-    const result = git(cwd, ['--version']);
+    const result = git.run(cwd, ['--version']);
     return result.status === 0 ? result.stdout.toString('utf8') : null;
   } catch {
     return null;

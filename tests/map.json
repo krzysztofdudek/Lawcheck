@@ -177,6 +177,266 @@
     "tests/acceptance/plugin.test.ts",
     "tests/contract/plugin-copies.test.ts"
   ],
+  "src/adapters/git/change.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/channel.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/git.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/links.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/security/links.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/nested.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/next-steps.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/questions.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/machine/capacity.ts": [
+    "tests/limits/findings.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/memory.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/machine/step-record.ts": [
+    "tests/limits/signals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/adapters/own-files/package.ts": [
+    "tests/acceptance/ci-docs.test.ts",
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/docs.test.ts",
+    "tests/acceptance/first-law-docs.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/unit/docs.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/adapters/processes/end-program.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/find-program.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/guard-process.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/lifetime.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/process-lists.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/process-table.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/run-program.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/adapters/processes/runner-program.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/processes/start-program.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/rule-host/clock.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/rule-host/copy-of-rules.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/rule-host/root.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/rule-host/rule-host.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/rule-host/rule-run.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/rule-host/runners.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
   "src/args.ts": [
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/docs.test.ts",
@@ -579,19 +839,12 @@
     "tests/properties/law.test.ts",
     "tests/unit/explain.test.ts"
   ],
-  "src/files.ts": [
-    "tests/acceptance/changes.test.ts",
-    "tests/acceptance/hostile.test.ts",
-    "tests/acceptance/paths.test.ts",
-    "tests/environments/ci-shapes.test.ts",
-    "tests/environments/git-faults.test.ts",
-    "tests/limits/internals.test.ts",
-    "tests/limits/signals.test.ts",
-    "tests/properties/git-states.test.ts",
-    "tests/properties/names.test.ts",
-    "tests/unit/files.test.ts"
+  "src/guard/guard.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/unit/programs.test.ts"
   ],
-  "src/guard.ts": [
+  "src/guard/records.ts": [
     "tests/acceptance/providers.test.ts",
     "tests/acceptance/rules.test.ts",
     "tests/unit/programs.test.ts"
@@ -640,22 +893,96 @@
   "src/output/sarif.ts": [
     "tests/acceptance/sarif.test.ts"
   ],
+  "src/parser/parse-thread.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/parser/tree.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
   "src/prime.ts": [
     "tests/acceptance/prime.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/prime.test.ts"
   ],
-  "src/programs.ts": [
-    "tests/acceptance/providers.test.ts",
+  "src/protocol/command-thread.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/package.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/limits/memory.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/limits/writes.test.ts",
+    "tests/unit/cli.test.ts",
+    "tests/unit/protocol.test.ts"
+  ],
+  "src/protocol/flat-tree.ts": [
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/languages.test.ts",
     "tests/acceptance/rules.test.ts",
-    "tests/limits/rules-time.test.ts",
-    "tests/unit/programs.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/environments/systems.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/explain.test.ts",
+    "tests/unit/protocol.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/runner.test.ts"
   ],
-  "src/progress.ts": [
+  "src/protocol/git-requests.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts",
+    "tests/unit/protocol.test.ts"
+  ],
+  "src/protocol/guard-lines.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/protocol.test.ts"
+  ],
+  "src/protocol/parse-thread.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/protocol.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/protocol/progress-layout.ts": [
     "tests/limits/signals.test.ts",
     "tests/limits/sizes.test.ts",
+    "tests/unit/protocol.test.ts",
     "tests/unit/readers.test.ts"
+  ],
+  "src/protocol/runner-messages.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/protocol.test.ts",
+    "tests/unit/runner.test.ts"
   ],
   "src/providers/anthropic.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -746,7 +1073,7 @@
     "tests/unit/rules.test.ts",
     "tests/unit/runner.test.ts"
   ],
-  "src/runner-trace.ts": [
+  "src/runner/asks.ts": [
     "tests/acceptance/rule-results.test.ts",
     "tests/acceptance/rules.test.ts",
     "tests/environments/refusal.test.ts",
@@ -756,7 +1083,67 @@
     "tests/security/runner.test.ts",
     "tests/unit/runner.test.ts"
   ],
-  "src/runner.ts": [
+  "src/runner/error-text.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/imports.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/network.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/pending.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/returned.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/runner.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/trace.ts": [
     "tests/acceptance/rule-results.test.ts",
     "tests/acceptance/rules.test.ts",
     "tests/environments/refusal.test.ts",
@@ -780,6 +1167,14 @@
     "tests/limits/sizes.test.ts",
     "tests/unit/setup.test.ts",
     "tests/unit/try.test.ts"
+  ],
+  "src/thread.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
   ],
   "src/try.ts": [
     "tests/acceptance/hostile.test.ts",

@@ -500,12 +500,12 @@ const CASES: Case[] = [
     setup: (dir) => {
       const copy = makeCopy();
       CLEANUP.push(copy.remove);
-      const rules = join(copy.dir, 'dist', 'rules.js');
-      const sound = readFileSync(rules, 'utf8');
-      writeFileSync(rules, sound.replace("'--permission', ", "'--permission', '--no-such-flag', "));
+      const starter = join(copy.dir, 'dist', 'adapters', 'processes', 'runner-program.js');
+      const sound = readFileSync(starter, 'utf8');
+      writeFileSync(starter, sound.replace("'--permission', ", "'--permission', '--no-such-flag', "));
       const s = makeSample(dir);
       write(s, D_PATH, D);
-      return { cwd: s, argv: CHECK, cli: copy.cli, stderr: /^(.*: bad option: --no-such-flag\n)+$/, follow: { fix: () => writeFileSync(rules, sound) } };
+      return { cwd: s, argv: CHECK, cli: copy.cli, stderr: /^(.*: bad option: --no-such-flag\n)+$/, follow: { fix: () => writeFileSync(starter, sound) } };
     },
   },
   {

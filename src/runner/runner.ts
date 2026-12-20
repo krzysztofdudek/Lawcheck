@@ -1,0 +1,147 @@
+import { pathToFileURL } from 'node:url';
+import { readToRunner } from '../protocol/runner-messages.js';
+import type { AnswerLimits, CallFile, Entry, FromRunner, ToRunner } from '../protocol/runner-messages.js';
+import { forgetAsks, readersOf, settleAsk } from './asks.js';
+import type { Call } from './asks.js';
+import { errorText } from './error-text.js';
+import { hookImports, missingOf } from './imports.js';
+import { closeNetwork } from './network.js';
+import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBehind } from './pending.js';
+import { oversized, withoutExtras } from './returned.js';
+import { clean, record, watchBuiltins } from './trace.js';
+
+type RuleFile = CallFile & ReturnType<typeof readersOf>;
+
+type Repo = { filesOf(typeId: string): string[] };
+
+type Check = (input: { files: RuleFile[]; repo: Repo }) => unknown;
+
+type Companion = (input: { file: RuleFile; repo: Repo }) => unknown;
+
+type Blockable = { _handle?: { setBlocking?(blocking: boolean): unknown } };
+
+// Started without a channel, the runner only shows that Node can start it: the tool does this to learn why a runner did not start.
+if (process.send === undefined) process.exit(0);
+const channel = process.send.bind(process);
+process.send = undefined;
+
+// macOS adds __CF_USER_TEXT_ENCODING to every process it starts, even one started with an empty environment.
+for (const name of Object.keys(process.env)) delete process.env[name];
+
+// Node makes a pipe of standard output and standard error blocking on Windows only; elsewhere a print that does not fit in the pipe waits in the runner, so a rule that prints faster than the tool relays piles up gigabytes there, out of the memory guard's sight.
+for (const stream of [process.stdout, process.stderr] as Blockable[]) stream._handle?.setBlocking?.(true);
+
+closeNetwork();
+keepTimersReferenced();
+countAsyncWaits();
+watchBuiltins();
+hookImports();
+
+let check: Check | null = null;
+let companion: Companion | null = null;
+let repo: Repo | null = null;
+let limits: AnswerLimits | null = null;
+let loaded = false;
+let reported = false;
+
+// A rejection nobody handles, or a throw from a timer, would end the runner at a moment that depends on how many files it judges; it is reported the moment it comes, as a failure of the rule and of no file, so the result is the same alone or with other files.
+function failed(error: unknown): void {
+  if (reported) return;
+  const message = errorText(error);
+  reported = true;
+  send({ kind: 'background', message, load: !loaded });
+}
+process.on('unhandledRejection', failed);
+process.on('uncaughtException', failed);
+
+countRequests();
+
+function turn(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+// How long the runner waits once, after the last call, for the timers and other work the rule left behind, as docs/script-rules.md says.
+const SETTLE_MS = 2_000;
+
+async function finish(): Promise<void> {
+  const until = Date.now() + SETTLE_MS;
+  await turn();
+  while (!reported && Date.now() < until && leftBehind()) await new Promise((resolve) => setTimeout(resolve, 5));
+  if (!reported) send({ kind: 'finished', clean: !leftBehind() && clean() });
+}
+
+function send(message: FromRunner): void {
+  try {
+    channel(message);
+  } catch (error) {
+    channel({ kind: 'uncloneable', message: errorText(error) } satisfies FromRunner);
+  }
+}
+
+async function load({ file, rule, filesOf, limits: given }: ToRunner & { kind: 'load' }, entry: Entry): Promise<void> {
+  check = null;
+  companion = null;
+  loaded = false;
+  reported = false;
+  forgetAsks();
+  record();
+  limits = given;
+  repo = {
+    filesOf(typeId: string): string[] {
+      const list = filesOf.get(typeId);
+      if (list === undefined) throw new Error(`unknown type '${typeId}'`);
+      return [...list];
+    },
+  };
+  let module: { check?: unknown; companion?: unknown };
+  try {
+    module = await import(`${pathToFileURL(file).href}?rule=${rule}`);
+  } catch (error) {
+    const missing = missingOf(error);
+    send({ kind: 'load-failed', message: errorText(error), ...(missing === undefined ? {} : { missing }) });
+    return;
+  }
+  await turn();
+  loaded = true;
+  if (reported) return;
+  if (typeof module[entry] !== 'function') {
+    send({ kind: 'load-failed', message: `the module exports no function ${entry}` });
+    return;
+  }
+  if (entry === 'check') check = module.check as Check;
+  else companion = module.companion as Companion;
+  send({ kind: 'loaded' });
+}
+
+async function call(file: CallFile): Promise<void> {
+  let value: unknown;
+  let over: ReturnType<typeof oversized>;
+  const state: Call = { ended: false, asks: [] };
+  const argument: RuleFile = { ...file, ...readersOf(state, send) };
+  try {
+    value = companion === null ? await check!({ files: [argument], repo: repo! }) : await companion({ file: argument, repo: repo! });
+    over = companion === null ? oversized(value, limits!) : null;
+    if (companion === null && over === null) value = withoutExtras(value);
+    // An answer the rule did not wait for still comes before the result, so the tool never meets an ask of a call it has closed.
+    for (let at = 0; at < state.asks.length; at++) await state.asks[at];
+  } catch (error) {
+    send({ kind: 'threw', message: errorText(error) });
+    return;
+  } finally {
+    state.ended = true;
+  }
+  await turn();
+  if (reported) return;
+  send({ ...(over ?? { kind: 'result', value }), left: leftBehind() });
+}
+
+process.on('message', (data: unknown) => {
+  countOwn();
+  const message = readToRunner(data);
+  if (message?.kind === 'load') void load(message, message.entry === 'companion' ? 'companion' : 'check');
+  else if (message?.kind === 'finish') void finish();
+  else if (message?.kind === 'answer') settleAsk(message.id, message.value);
+  else if (message?.kind === 'call') void call(message.file);
+});
+
+send({ kind: 'ready' });

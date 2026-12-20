@@ -5,7 +5,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Asked, Provider } from '../core/review/provider.js';
-import { findProgram, guardedFolder, killGroup, programEnded, releaseFolder, releaseGroup, startListing, startProgram, watchGroup } from '../programs.js';
+import { findProgram } from '../adapters/processes/find-program.js';
+import { startProgram } from '../adapters/processes/start-program.js';
+import { lifetime } from '../thread.js';
 import { MAX_REPLY_BYTES } from './http.js';
 import { variable } from './env.js';
 import type { Env } from './env.js';
@@ -92,7 +94,7 @@ export function programProvider(program: Program, env: Env, timeoutSeconds: numb
     async ask(prompt, seconds) {
       const found = binary ?? find(env);
       if (found === null) return { failure: missing, resend: false, fix };
-      startListing();
+      lifetime.startListing();
       const deadline = Date.now() + Math.min(timeoutSeconds, seconds ?? timeoutSeconds) * 1000;
       let extra: string[] = [];
       if (program.prepare !== undefined) {
@@ -173,18 +175,18 @@ function run(program: Program, binary: string, extra: string[], prompt: string, 
     };
     let dir: string;
     try {
-      dir = guardedFolder(`lawcheck-${program.name}-`);
+      dir = lifetime.guardedFolder(`lawcheck-${program.name}-`);
     } catch (error) {
       return settle(folderFailure(program.name, error));
     }
     let aside: string | null = null;
     if (program.aside !== undefined) {
       try {
-        aside = guardedFolder(`lawcheck-${program.name}-aside-`);
+        aside = lifetime.guardedFolder(`lawcheck-${program.name}-aside-`);
         for (const [name, text] of Object.entries(program.aside)) writeFileSync(join(aside, name), text);
       } catch (error) {
-        releaseFolder(dir);
-        if (aside !== null) releaseFolder(aside);
+        lifetime.releaseFolder(dir);
+        if (aside !== null) lifetime.releaseFolder(aside);
         return settle(folderFailure(program.name, error));
       }
     }
@@ -204,7 +206,7 @@ function run(program: Program, binary: string, extra: string[], prompt: string, 
     const child = startProgram(binary, program.args(aside, extra), { cwd: dir, env: { ...env, [CALL_VARIABLE]: call }, detached: true, stdio: ['pipe', 'pipe', 'pipe'] }) as ChildProcessWithoutNullStreams;
     const pid = child.pid;
     const running = () => exited === null;
-    if (pid !== undefined) watchGroup(pid, started, running);
+    if (pid !== undefined) lifetime.watchGroup(pid, started, running);
 
     const cleanup = () => {
       if (cleaned) return;
@@ -219,12 +221,12 @@ function run(program: Program, binary: string, extra: string[], prompt: string, 
           continue;
         }
       }
-      if (pid !== undefined) releaseGroup(pid, running(), started);
+      if (pid !== undefined) lifetime.releaseGroup(pid, running(), started);
       child.stdout.destroy();
       child.stderr.destroy();
       for (const folder of aside === null ? [dir] : [dir, aside]) {
         try {
-          releaseFolder(folder);
+          lifetime.releaseFolder(folder);
         } catch {
           // Windows keeps the working folder of a process that still runs; the guard removes it when the tool ends.
         }
@@ -249,9 +251,9 @@ function run(program: Program, binary: string, extra: string[], prompt: string, 
     const timer = setTimeout(() => {
       if (exited !== null) return finish();
       settle(timedOut(program.name, timeoutSeconds));
-      if (pid !== undefined) killGroup(pid, 'SIGTERM', running());
+      if (pid !== undefined) lifetime.killGroup(pid, 'SIGTERM', running());
       killTimer = setTimeout(() => {
-        if (pid !== undefined) killGroup(pid, 'SIGKILL', running());
+        if (pid !== undefined) lifetime.killGroup(pid, 'SIGKILL', running());
         cleanup();
       }, KILL_AFTER_MS);
       killTimer.unref();
@@ -263,7 +265,7 @@ function run(program: Program, binary: string, extra: string[], prompt: string, 
       if (outBytes > MAX_REPLY_BYTES) {
         tooLarge = true;
         out.length = 0;
-        if (pid !== undefined) killGroup(pid, 'SIGKILL', running());
+        if (pid !== undefined) lifetime.killGroup(pid, 'SIGKILL', running());
         return;
       }
       out.push(chunk);
@@ -278,7 +280,7 @@ function run(program: Program, binary: string, extra: string[], prompt: string, 
     });
     child.on('exit', (code, signal) => {
       exited = { code, signal };
-      if (pid !== undefined) programEnded(pid, started);
+      if (pid !== undefined) lifetime.programEnded(pid, started);
       if (settled) return cleanup();
       if (closed) return finish();
       graceTimer ??= setTimeout(finish, CLOSE_GRACE_MS);

@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, posix } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extname, join, posix } from 'node:path';
 import type { TypedFile } from './core/law/typing.js';
 import { readError } from './core/report/errors.js';
 import { PARSE_THREAD_BYTES, USES_FILE_BYTES, treeMemoryBound } from './core/report/limits.js';
@@ -10,7 +9,12 @@ import type { ErrorItem } from './core/report/shapes.js';
 import { decode, firstLine, isBinary } from './core/text/lines.js';
 import { comparePaths } from './core/text/order.js';
 import type { Answer, Use } from './core/uses/use.js';
-import { version as lawcheckVersion } from './args.js';
+import { GRAMMARS, PARSE_THREAD, treeSitterWasm, version as lawcheckVersion } from './adapters/own-files/package.js';
+import { flatten, parserHost } from './parser/tree.js';
+import type { FlatTree, TreeAnswer, UsesAnswer } from './protocol/flat-tree.js';
+import { readParseAnswer } from './protocol/parse-thread.js';
+import type { ParseJob, ParseStart } from './protocol/parse-thread.js';
+import type { Asked } from './protocol/runner-messages.js';
 import { getLanguageForExtension, primaryExtensionForLanguage, relationLanguageForPath } from '@chrisdudek/runes/grammars';
 import {
   assembleCsharpCandidates,
@@ -26,11 +30,10 @@ import {
   version as runesVersion,
 } from '@chrisdudek/runes/relations';
 import type { Classification, CsharpExtract, DetectedDep, FileView, ParsedFile, TargetHint } from '@chrisdudek/runes/relations';
-import { alive, holding, step } from './progress.js';
-import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import * as TreeSitter from 'web-tree-sitter';
-import { createParserHost, fileSha256 } from '@chrisdudek/runes/ast';
-import { cores, memoryTotal, spare } from './limits.js';
+import { record } from './thread.js';
+import { Worker } from 'node:worker_threads';
+import { fileSha256 } from '@chrisdudek/runes/ast';
+import { cores, memoryTotal, spare } from './adapters/machine/capacity.js';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
@@ -61,10 +64,8 @@ export interface Runes {
   identity(): string;
 }
 
-export const GRAMMARS = join(dirname(fileURLToPath(new URL('../package.json', import.meta.url))), 'dist', 'grammars');
-
 export const RUNES: Runes = {
-  createHost: parserHost,
+  createHost: (grammarDir) => parserHost(grammarDir, () => fileSha256(treeSitterWasm())),
   extractorForLanguage,
   extractCsharpRefs,
   assembleCsharpCandidates,
@@ -400,7 +401,7 @@ async function readAll(input: ReadInput, runes: Runes, skipped: Skipped[], unrea
   const cache = groups.size > 0 ? DeclaredCache.open(input.root, input.files, host, runes, input.cacheWrites !== false) : null;
 
   for (const parse of [...parses.values()].sort((a, b) => comparePaths(a.path, b.path))) {
-    step(parse.uses ? `reading the uses of ${parse.path}${asked}` : `reading what ${parse.path} declares${asked}`);
+    record.step(parse.uses ? `reading the uses of ${parse.path}${asked}` : `reading what ${parse.path} declares${asked}`);
     const { language, parsePath, content } = parse.view;
     // A file past the limit is not parsed, and the run names it: one whose uses it judges, as not read; one read only for what it declares, as a file whose uses by others are not judged.
     const size = Buffer.byteLength(content, 'utf8');
@@ -434,7 +435,7 @@ async function readAll(input: ReadInput, runes: Runes, skipped: Skipped[], unrea
     }
     const override = getLanguageForExtension(extname(parsePath)) === language ? undefined : language;
     // The step names its file only from here, so the memory it may add counts from the parse and not from the grammar loaded before it.
-    step(parse.uses ? `reading the uses of ${parse.path}${asked}` : `reading what ${parse.path} declares${asked}`, parse.path);
+    record.step(parse.uses ? `reading the uses of ${parse.path}${asked}` : `reading what ${parse.path} declares${asked}`, parse.path);
     try {
       await host.withParsedFile(
         parsePath,
@@ -467,7 +468,7 @@ async function readAll(input: ReadInput, runes: Runes, skipped: Skipped[], unrea
     }
   }
   // From here no file is parsed, so the memory the run gains belongs to no file, and a file found in the cache must not change which file the last parse leaves named.
-  step(`resolving the uses${asked}`);
+  record.step(`resolving the uses${asked}`);
   cache?.write(true);
 
   const reachOf = () => runes.buildCsharpReachability(input.root, [...globals.keys()], { files: view });
@@ -583,83 +584,18 @@ export async function loadGrammars(grammarDir: string = GRAMMARS, runes: Runes =
   return null;
 }
 
-export type Absent = 'too-large' | 'no-reader' | 'reader-failed';
-
-// A tree crosses to the rule runner as numbers, NODE_INTS to a node in preorder (parent, type, field, named, start, end, line, column), so neither side recurses on a deep tree; src/runner.ts reads the same layout.
-export const NODE_INTS = 8;
-
-export interface FlatTree {
-  types: string[];
-  fields: string[];
-  nodes: Int32Array;
-}
-
-type Tree = ParsedFile['tree'];
-
-function parserHost(grammarDir: string) {
-  return createParserHost({
-    runtime: TreeSitter,
-    runtimeIdentity: () => fileSha256(fileURLToPath(import.meta.resolve('web-tree-sitter/web-tree-sitter.wasm'))),
-    grammarDirs: [grammarDir],
-  });
-}
-
-function flatten(tree: Tree): FlatTree {
-  const types = new Map<string, number>();
-  const fields = new Map<string, number>();
-  const id = (names: Map<string, number>, name: string) => {
-    let at = names.get(name);
-    if (at === undefined) names.set(name, (at = names.size));
-    return at;
-  };
-  let nodes = new Int32Array(NODE_INTS * 1024);
-  let count = 0;
-  const parents: number[] = [];
-  const cursor = tree.walk();
-  try {
-    for (;;) {
-      if ((count + 1) * NODE_INTS > nodes.length) {
-        const grown = new Int32Array(nodes.length * 2);
-        grown.set(nodes);
-        nodes = grown;
-      }
-      const field = cursor.currentFieldName;
-      const start = cursor.startPosition;
-      nodes.set(
-        [parents.at(-1) ?? -1, id(types, cursor.nodeType), field === null ? -1 : id(fields, field), cursor.nodeIsNamed ? 1 : 0, cursor.startIndex, cursor.endIndex, start.row + 1, start.column],
-        count * NODE_INTS,
-      );
-      const self = count++;
-      if (cursor.gotoFirstChild()) {
-        parents.push(self);
-        continue;
-      }
-      while (!cursor.gotoNextSibling()) {
-        if (!cursor.gotoParent()) return { types: [...types.keys()], fields: [...fields.keys()], nodes: nodes.slice(0, count * NODE_INTS) };
-        parents.pop();
-      }
-    }
-  } finally {
-    cursor.delete();
-  }
-}
-
 // What a parse of the pool gives when the pool has ended: the caller then parses the file itself, in its turn and under the step that names the file.
 const ALONE = Symbol('alone');
 
 // How long one file may take in the pool. A parse past it ends the pool, and the file is parsed again under its own step, where the limit of a step names it.
 const PARSE_MS = 5_000;
 
-interface Job {
-  id: number;
-  path: string;
-  content: string;
-  language?: string;
+interface Job extends ParseJob {
   settle: (tree: FlatTree | null | typeof ALONE) => void;
   timer?: NodeJS.Timeout;
 }
 
-// The threads that parse the trees of a run, at most as many as the machine gives cores. The memory guard of the tool reads the memory of the whole process, so it cannot tell which of several files parsed at once takes too much, and the threads hold memory while they wait too: while the pool has threads the guard asks the reader to end it instead (src/progress.ts), and so does a parse that takes too long or a thread that fails. Every file then goes through the tool's own parse, one at a time, where a file that takes too much memory or time is named as before.
+// The threads that parse the trees of a run, at most as many as the machine gives cores. The memory guard of the tool reads the memory of the whole process, so it cannot tell which of several files parsed at once takes too much, and the threads hold memory while they wait too: while the pool has threads the guard asks the reader to end it instead (src/adapters/machine/step-record.ts), and so does a parse that takes too long or a thread that fails. Every file then goes through the tool's own parse, one at a time, where a file that takes too much memory or time is named as before.
 class ParsePool {
   ended = false;
   private readonly idle: Worker[] = [];
@@ -703,22 +639,23 @@ class ParsePool {
       this.waiting.shift();
       this.running.set(worker, job);
       job.timer = setTimeout(() => void this.end(), PARSE_MS);
-      worker.postMessage({ id: job.id, path: job.path, content: job.content, language: job.language });
+      worker.postMessage({ id: job.id, path: job.path, content: job.content, language: job.language } satisfies ParseJob);
     }
   }
 
   private start(): Worker {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { parseTrees: this.grammarDir }, stdout: false, stderr: false });
+    const worker = new Worker(PARSE_THREAD, { workerData: { grammarDir: this.grammarDir } satisfies ParseStart, stdout: false, stderr: false });
     this.all.add(worker);
     this.loaded.set(worker, new Set());
-    worker.on('message', (message: { id: number; tree: FlatTree | null }) => {
+    worker.on('message', (message: unknown) => {
+      const { id, tree } = readParseAnswer(message);
       const job = this.running.get(worker);
-      if (job === undefined || job.id !== message.id) return;
+      if (job === undefined || job.id !== id) return;
       clearTimeout(job.timer);
       this.running.delete(worker);
       this.idle.push(worker);
-      alive();
-      job.settle(message.tree);
+      record.alive();
+      job.settle(tree);
       this.pump();
     });
     worker.on('error', () => void this.end());
@@ -744,13 +681,9 @@ class ParsePool {
   }
 }
 
-
-export type TreeAnswer = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };
-
 export type RuleUse = { line: number; type?: string | null } & Answer;
 
-export type UsesAnswer = { uses: RuleUse[]; absent: null } | { uses: null; absent: Absent };
-
+type RuleUses = UsesAnswer<RuleUse>;
 
 // The trees a run gives back are garbage until V8 collects them, and it would collect them only when it next needs room, while the thread that watches reads the memory of the process now. So the run collects at once. Node gives a program no call for that unless it starts with --expose-gc; set while it runs, the flag gives the call to a new context.
 function collect(): void {
@@ -806,7 +739,7 @@ export interface RuleFileText {
   text: string;
 }
 
-export type Serve = (what: 'tree' | 'uses', file: RuleFileText) => Promise<TreeAnswer | UsesAnswer>;
+export type Serve = (what: Asked, file: RuleFileText) => Promise<TreeAnswer | RuleUses>;
 
 export type Reads = (bound: RuleFileText[], asker?: string) => Serve;
 
@@ -840,7 +773,7 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
     if (trees.has(file.path)) return answer;
     if (kept + flat.nodes.byteLength > keeping) full = true;
     else {
-      if (trees.size === 0) holding(release);
+      if (trees.size === 0) record.holding(release);
       trees.set(file.path, { text: file.text, answer });
       kept += flat.nodes.byteLength;
     }
@@ -862,7 +795,7 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
     const view = parsable(file);
     if ('absent' in view) return view;
     host ??= runes.createHost(input.grammarDir ?? GRAMMARS);
-    step(`reading the tree of ${file.path}${asker === undefined ? '' : ` for ${asker}`}`, file.path);
+    record.step(`reading the tree of ${file.path}${asker === undefined ? '' : ` for ${asker}`}`, file.path);
     try {
       return keep(file, view.language, await host.withParsedFile(view.parsePath, view.content, flatten, override(view)));
     } catch {
@@ -872,7 +805,7 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
 
   // A rule that asks for the tree of one of its files will most likely ask for the next ones, so a pool of threads parses those ahead, several at once, and every rule of the run takes them from there. The pool starts only when POOL_FROM files or more are left to parse, so the check of a few files starts no thread, and it parses nothing ahead once the kept trees have reached their bound. Only the readers of this package cross to a thread, so a run with other readers parses in its turn, and so does a run that has one processor.
   const threads = input.threads ?? Math.min(cores(), Math.floor(room / 4 / PARSE_THREAD_BYTES));
-  const pool = runes === RUNES && threads > 1 ? new ParsePool(input.grammarDir ?? GRAMMARS, Math.min(threads, POOL_THREADS), () => holding(release)) : null;
+  const pool = runes === RUNES && threads > 1 ? new ParsePool(input.grammarDir ?? GRAMMARS, Math.min(threads, POOL_THREADS), () => record.holding(release)) : null;
   const parsing = new Map<string, { text: string; answer: Promise<TreeAnswer> }>();
   let full = false;
   const pooled = (file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> => {
@@ -901,11 +834,11 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
     return out;
   };
 
-  const failed: UsesAnswer = { uses: null, absent: 'reader-failed' };
+  const failed: RuleUses = { uses: null, absent: 'reader-failed' };
   const tooLarge = (view: ScriptView | null) => view !== null && Buffer.byteLength(view.content, 'utf8') > USES_FILE_BYTES;
 
   // Reading each file alone after a failure would parse a whole name-binding group once per file, so a failure on a judged file takes that file out of the batch, and any other failure splits the batch by language or group and fails the part that shares it.
-  const read = async (judged: { path: string; view: ScriptView | null }[], out: Map<string, UsesAnswer>, split: boolean, asker: string | undefined): Promise<void> => {
+  const read = async (judged: { path: string; view: ScriptView | null }[], out: Map<string, RuleUses>, split: boolean, asker: string | undefined): Promise<void> => {
     let left = judged;
     while (left.length > 0) {
       const outcome = await readUses({ root: input.root, files: input.files, bytes: input.bytes, ownerOf: input.ownerOf, read: left, ownFailures: true, ...(input.grammarDir === undefined ? {} : { grammarDir: input.grammarDir }), ...(asker === undefined ? {} : { asker }) }, runes);
@@ -937,7 +870,7 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
   };
 
   // The uses of a file do not depend on the batch that reads them, so every rule of the run takes them from the one read that first reached the file.
-  const answers = new Map<string, Promise<UsesAnswer>>();
+  const answers = new Map<string, Promise<RuleUses>>();
 
   // A read waits for a grammar between the step that names its file and the parse, and a second read let in then writes its own step, so the memory guard would name the wrong file and the wrong rule; the reads of a run take turns.
   let turn: Promise<unknown> = Promise.resolve();
@@ -956,7 +889,7 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
         return reader.reader && !tooLarge(reader.view) ? [{ path: file.path, view: reader.view }] : [];
       });
       if (judged.length === 0) return;
-      const out = new Map<string, UsesAnswer>();
+      const out = new Map<string, RuleUses>();
       const batch = inTurn(() => read(judged, out, true, asker));
       for (const { path } of judged) {
         const answer = batch.then(() => out.get(path) ?? failed);
@@ -987,16 +920,4 @@ export function ruleReads(input: RuleReadsInput, runes: Runes = RUNES): Reads {
       return (await answers.get(file.path)) ?? failed;
     };
   };
-}
-
-// This module is also the program of each thread of the pool: started with the folder of the grammars, it parses one file at a time, as the tool itself does, and gives the tree back without a copy.
-const parseTrees = isMainThread ? undefined : (workerData as { parseTrees?: string } | null)?.parseTrees;
-if (parseTrees !== undefined) {
-  const host = parserHost(parseTrees);
-  parentPort!.on('message', (job: { id: number; path: string; content: string; language?: string }) => {
-    host.withParsedFile(job.path, job.content, flatten, job.language).then(
-      (tree) => parentPort!.postMessage({ id: job.id, tree }, [tree.nodes.buffer as ArrayBuffer]),
-      () => parentPort!.postMessage({ id: job.id, tree: null }),
-    );
-  });
 }

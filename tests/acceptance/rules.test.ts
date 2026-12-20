@@ -6,7 +6,7 @@ import { isAbsolute, join } from 'node:path';
 import { append, check, D, D_PATH, findingLines, inTemp, lawcheck, newRepository, NO_CONSOLE, ROOT, setRule, startLawcheck, TEST4, withSample, write } from './helpers.ts';
 import { assertCrashes, CRASH, hangScenario, withRule, withRules } from './rule-bench.ts';
 import { PAST_USER_SET_MS, RULE_CALL_MS, TEST_RULE_MS, USER_SET_RULE_MS } from '../numbers.ts';
-import { LIMITS } from '../../dist/rules.js';
+import { LIMITS } from '../../dist/adapters/rule-host/rule-run.js';
 
 const ORIGINAL = NO_CONSOLE.replace('export function check', 'function original');
 

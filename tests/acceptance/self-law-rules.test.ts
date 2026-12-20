@@ -121,7 +121,7 @@ test('question 160: layer-imports, an outside import a row does not hold, and a 
       ["import cluster from 'node:cluster';", 'imports node:cluster; no type of src/ does'],
       ["export const a = () => fetch('https://example.com');", 'calls fetch; only providers may, so go through it'],
       ["export const b = () => globalThis.fetch('https://example.com');", 'calls fetch; only providers may, so go through it'],
-      ["export const c = () => process.getBuiltinModule('node:fs');", 'calls getBuiltinModule; only runner, runner-unmoved may, so go through one of them'],
+      ["export const c = () => process.getBuiltinModule('node:fs');", 'calls getBuiltinModule; only runner may, so go through it'],
       ["export const d = (git) => git.fetch('origin');"],
       ["export const e = 'fetch(url) in a string';"],
     ],

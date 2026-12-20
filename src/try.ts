@@ -15,6 +15,7 @@ import { nearPart } from './core/text/near.js';
 import { plural } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
 import { waivable, waive, waiversIn } from './core/waivers/waivers.js';
+import { rulesDeadline } from './adapters/rule-host/clock.js';
 import { documentOf, errorResult, number, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
 import { shown } from './output.js';
@@ -22,7 +23,7 @@ import { createProvider } from './providers/index.js';
 import { call, NO_RECORD, preflight, remaining, reviewOf } from './review.js';
 import type { Ask } from './review.js';
 import { ownersOf, ruleReads } from './readers.js';
-import { guardRunner, resolveCompanions, rulesDeadline, runRule } from './rules.js';
+import { guardRunner, resolveCompanions, runRule } from './rules.js';
 import type { Companions } from './rules.js';
 import { bytesOf, fromCwd, isDirectory, isPattern, listedFile, loadConfig, loadLaw, loadRuleFiles, locate, requireGit, selectTargets, stopped, typeAll } from './setup.js';
 

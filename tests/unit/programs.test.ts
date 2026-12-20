@@ -4,7 +4,15 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createdIn, descendantsIn, findProgram, killTree, startProgram, stillListed, ticksAt, toEnd } from '../../dist/programs.js';
+import * as ends from '../../dist/adapters/processes/end-program.js';
+import { findProgram } from '../../dist/adapters/processes/find-program.js';
+import * as tables from '../../dist/adapters/processes/process-table.js';
+import { startProgram } from '../../dist/adapters/processes/start-program.js';
+
+const { createdIn, descendantsIn, ticksAt } = tables;
+const killTree = (pid: number, signal: NodeJS.Signals, orphans?: boolean): boolean => ends.killTree(process.env, pid, signal, orphans);
+const stillListed = (before: string, after: string, pids: number[], floor?: string, since?: Map<number, string>): number[] => tables.stillListed(before, after, { pids, floor, since });
+const toEnd = (before: string, after: string, pids: number[], floor?: string, since?: Map<number, string>, gone?: string): number[] => tables.toEnd(before, after, { pids, floor, since, gone });
 
 function inDir(body: (dir: string) => void | Promise<void>): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-programs-')));
@@ -59,7 +67,7 @@ test('reviewer-slice §6: killTree ends a program and the programs it started', 
   await inDir(async (dir) => {
     const script = join(dir, 'parent.mjs');
     writeFileSync(script, "import { spawn } from 'node:child_process';\nconst c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });\nprocess.stdout.write(String(c.pid) + '\\n');\nsetInterval(() => {}, 1000);\n");
-    const parent = startProgram(process.execPath, [script], { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const parent = startProgram(process.execPath, [script], { cwd: dir, env: process.env, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
     const grandchild = await new Promise<number>((done) => parent.stdout!.setEncoding('utf8').once('data', (line: string) => done(Number(line.trim()))));
     const closed = new Promise((done) => parent.on('close', done));
     assert.equal(killTree(parent.pid!, 'SIGKILL'), true);
@@ -83,7 +91,7 @@ test('reviewer-slice §6: killTree with orphans ends the programs left by a prog
     // Node on Windows ends the programs it started undetached when it exits; cmd.exe does not, which a detached child stands in for here.
     const detached = process.platform === 'win32';
     writeFileSync(script, `import { spawn } from 'node:child_process';\nconst c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', detached: ${detached} });\nc.unref();\nprocess.stdout.write(String(c.pid) + '\\n');\n`);
-    const parent = startProgram(process.execPath, [script], { cwd: dir, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const parent = startProgram(process.execPath, [script], { cwd: dir, env: process.env, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
     let out = '';
     parent.stdout!.setEncoding('utf8').on('data', (chunk: string) => (out += chunk));
     await new Promise((done) => parent.on('close', done));
