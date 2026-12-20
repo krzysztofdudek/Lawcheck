@@ -20,7 +20,6 @@ export function matchedBy(chain: TypeDef[], path: string): Matched[] {
   return chain.map((type) => ({ type: type.id, pattern: firstPlain(type, path), content: type.expression }));
 }
 
-// review says how a reviewer rule stands for one file, and is null in an answer about no file.
 export function ruleItems({ law, kinds }: Opened, chain: TypeDef[], review: ((rule: string) => Review) | null): RuleItem[] {
   const fromOf = new Map<string, string>();
   for (const type of chain) for (const id of type.rules) if (!fromOf.has(id)) fromOf.set(id, type.id);

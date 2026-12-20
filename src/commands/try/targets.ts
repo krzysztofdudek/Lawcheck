@@ -27,12 +27,10 @@ function requireNamedFiles(named: Typed, id: string, words: string[]): void {
 }
 
 export interface Targets {
-  // The files of the law with their types, which the rule may ask about.
   typed: TypedFile[];
   chosen: RuleFile[];
 }
 
-// Without a word of the user a script rule is tried on the files of the types that list it.
 export function targetsOf(opened: Opened, { id, words }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
   const { root, files, listed, read } = opened;
   if (kind === 'reviewer') requireNamedFiles({ root, cwd, files }, id, words);

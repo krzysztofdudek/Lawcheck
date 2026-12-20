@@ -5,7 +5,6 @@ import type { ErrorItem } from './core/report/shapes.js';
 import { mib } from './core/text/numbers.js';
 
 interface Asker {
-  // The types whose files the rule that asked judges.
   types: string;
   keep: string;
 }
@@ -29,7 +28,6 @@ function withoutFile(file: string, what: string, asker: Asker | null): string {
   return `leave ${file} out of ${asker.types}, or ${asker.keep} from calling ${call} on it`;
 }
 
-// Each case names a step the user can take: a file whose uses are read leaves the types with may_use, or the types of the rule that read them; a file read only for what it declares leaves the files git lists; a run or a machine short of memory gets more of it.
 export function memoryError(found: Exclude<MemoryCase, null>, what: string, file: string | null, command: string): ErrorItem {
   const error = (of: string | null, message: string, step: string): ErrorItem => {
     return { code: 'memory-too-large', file: of, line: null, message: `${message} while ${what}`, next: `${step}, then run lawcheck ${command} again` };

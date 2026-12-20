@@ -3,7 +3,6 @@ import { numberFlag } from '../../steps/opening/args.js';
 import type { Arguments } from '../../steps/opening/args.js';
 
 export interface TryOptions {
-  // The rule, and the files or patterns it is tried on.
   id: string;
   words: string[];
   times: number | null;

@@ -88,7 +88,6 @@ async function placePart({ cwd, json, tools }: CommandContext, opened: Opened, w
   return json ? fileJson(answer) : fileText(answer, hide);
 }
 
-// Why Lawcheck gives a file that is there no type before it reads its text, or null.
 function unseenReason({ root, law, listed }: Opened, path: string, kind: 'file' | 'link' | 'other'): string | null {
   if (kind === 'other') return 'it is no regular file, which has no type';
   if (isBehindLink(root, path)) return BEHIND;

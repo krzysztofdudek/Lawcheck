@@ -59,7 +59,6 @@ export function failOf(errors: ErrorItem[], hide: Hide): Row {
   return fail(`${place === null ? '' : `${place}  `}${first.message}${more}`, stepTo(nextOfErrors(errors, 'doctor', hide), first.command));
 }
 
-// The step an error of another command gives, said for doctor.
 export function doctorStep({ next, command }: ErrorItem): Next {
   return stepTo(forCommand(next!, 'doctor'), command);
 }

@@ -14,7 +14,6 @@ export interface Prompted {
   characters: number;
 }
 
-// One call to make, and which of the calls of its file it is.
 interface Attempt extends Prompted {
   attempt: number;
 }

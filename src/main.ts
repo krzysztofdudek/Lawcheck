@@ -29,7 +29,6 @@ export interface ProgramContext {
 
 const COMMANDS: Record<CommandName, Command> = { init, prime, check, explain, try: tryRule, docs, doctor };
 
-// given stands in for the command check.
 export async function main(argv: string[], context: ProgramContext, given: Command = check): Promise<Result> {
   useKeys(context.env);
   const json = argv.includes('--json');

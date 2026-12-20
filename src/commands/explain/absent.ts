@@ -14,7 +14,6 @@ function outsideReason({ git }: RunTools, { root, law, listed }: Opened, path: s
   return ignoredReason(law, path);
 }
 
-// The type a file would get at a path where none is yet.
 export function absentAnswer(tools: RunTools, opened: Opened, path: string): FileAnswer {
   const outside = outsideReason(tools, opened, path);
   if (outside !== null) return untypedAnswer(path, false, outside);

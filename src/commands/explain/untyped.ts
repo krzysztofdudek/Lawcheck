@@ -15,7 +15,6 @@ export function ignoredReason(law: Law, path: string): string | null {
   return pattern === null ? null : `it lies under ignored (${pattern}), which the law leaves out`;
 }
 
-// A file that no type takes, under required, is a finding of check, so the answer says so.
 export function underRequired({ law }: Opened, answer: FileAnswer): FileAnswer {
   const pattern = patternFor(law.required, answer.path);
   if (pattern === null) return answer;

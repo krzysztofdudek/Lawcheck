@@ -18,7 +18,6 @@ export interface Started {
   endWorker: () => Promise<unknown>;
 }
 
-// Writes the one result of the run and exits.
 export class RunEnding {
   private isLeaving = false;
   private isWriting = false;
