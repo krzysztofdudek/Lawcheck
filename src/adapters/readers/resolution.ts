@@ -1,3 +1,4 @@
+import { errorItem } from '../../core/report/errors.js';
 import type { Classification, FileView, TargetHint } from '@chrisdudek/runes/relations';
 import { firstLine } from '../../core/text/lines.js';
 import type { Answer, Use } from '../../core/uses/use.js';
@@ -98,13 +99,8 @@ export class Resolution {
       return scopes;
     } catch (error) {
       if (error instanceof Unreadable) throw error;
-      throw new ReadStopped({
-        code: 'parser-failed',
-        file: null,
-        line: null,
-        message: `the C# project reader fails: ${firstLine(error)}`,
-        next: 'report the failure of the C# project reader; until it is fixed, no C# use can be judged',
-      });
+      const next = 'report the failure of the C# project reader; until it is fixed, no C# use can be judged';
+      throw new ReadStopped(errorItem('parser-failed', `the C# project reader fails: ${firstLine(error)}`, { next }));
     }
   }
 

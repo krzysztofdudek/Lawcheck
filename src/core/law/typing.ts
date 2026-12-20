@@ -1,4 +1,4 @@
-import { readError, TextTooLarge } from '../report/errors.js';
+import { errorItem, readError, TextTooLarge } from '../report/errors.js';
 import type { ErrorItem } from '../report/shapes.js';
 import { decode, isBinary, splitLines } from '../text/lines.js';
 import type { Law, TypeDef } from './law.js';
@@ -98,7 +98,7 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
     const text = decode(bytes);
     const { chain, stop } = walkPath(law.types, path, text);
     const overlapped = stop.length > 1;
-    if (overlapped) overlaps.push({ code: 'type-overlap', file: path, line: null, message: `the file matches the types ${names(stop)} of one level` });
+    if (overlapped) overlaps.push(errorItem('type-overlap', `the file matches the types ${names(stop)} of one level`, { file: path }));
     if (chain.length === 0 || overlapped) {
       if (required && !overlapped) untyped.push(path);
       continue;

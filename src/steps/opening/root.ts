@@ -1,10 +1,11 @@
+import { thenCheck } from '../../core/report/next-steps.js';
 import { dirname, join, resolve } from 'node:path';
 import { mayBeThere, realPath } from '../../adapters/disk/places.js';
 import { GitFailed, NoGit } from '../../adapters/git/git.js';
 import type { Git } from '../../adapters/git/git.js';
 import { gitNext, lawLeftOut } from '../../adapters/git/next-steps.js';
 import { listedPaths, showPrefix, workTreeProblem } from '../../adapters/git/questions.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 
@@ -44,14 +45,13 @@ export function belowPart(folders: string[]): string {
 export function notInitialized(git: Git, cwd?: string): ErrorItem {
   const below = cwd === undefined ? [] : lawsBelow(git, cwd);
   const message = `no ${LAW} in this directory or any above it`;
-  const none: ErrorItem = { code: 'not-initialized', file: null, line: null, message };
   const left = cwd === undefined ? null : lawLeftOut(git, cwd, LAW);
   if (left !== null) {
     const sparse = `${message}, though git's index lists ${left.path}: the sparse checkout leaves it out of the work tree`;
-    return { ...none, message: sparse, next: left.next, command: left.command };
+    return errorItem('not-initialized', sparse, { next: left.next, command: left.command });
   }
-  if (below.length === 0) return none;
-  return { ...none, message: message + belowPart(below), next: `cd ${below[0]}, where a law is, then run lawcheck check` };
+  if (below.length === 0) return errorItem('not-initialized', message);
+  return errorItem('not-initialized', message + belowPart(below), { next: thenCheck(`cd ${below[0]}, where a law is`) });
 }
 
 export function locate(git: Git, cwd: string): string {
@@ -67,7 +67,7 @@ export function requireGit(git: Git, root: string): void {
 
 export function noGit(dir: string, problem: string): ErrorItem {
   const fix = gitNext(dir, problem);
-  return { code: 'no-git', file: null, line: null, message: problem, ...(fix === undefined ? {} : fix) };
+  return errorItem('no-git', problem, fix);
 }
 
 export function workTreeFault(git: Git, dir: string): ErrorItem | null {
@@ -89,6 +89,6 @@ export function belowTop(git: Git, dir: string): string {
 export function damagedRepository(error: unknown): ErrorItem | null {
   if (!(error instanceof GitFailed) || error.status !== GIT_FATAL) return null;
   const printed = error.printed === '' ? 'git ended with its fatal exit' : error.printed;
-  const next = 'repair the repository, so that git status works here, then run lawcheck check';
-  return { code: 'no-git', file: null, line: null, message: `git cannot read this repository: ${printed}`, next };
+  const next = thenCheck('repair the repository, so that git status works here');
+  return errorItem('no-git', `git cannot read this repository: ${printed}`, { next });
 }

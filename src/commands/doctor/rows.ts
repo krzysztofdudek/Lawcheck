@@ -2,12 +2,13 @@ import type { Law } from '../../core/law/law.js';
 import type { Kinds } from '../../core/law/rule-files.js';
 import type { Read, TypedFile } from '../../core/law/typing.js';
 import { placeOf } from '../../core/report/codes.js';
+import { forCommand } from '../../core/report/next-steps.js';
 import type { ErrorItem, Next } from '../../core/report/shapes.js';
 import { sortErrors } from '../../core/report/sorting.js';
 import type { Hide } from '../../core/review/masking.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import type { Check } from '../../output/doctor.js';
-import { commandIn, forCommand, nextOfErrors } from '../../output/next.js';
+import { commandIn, nextOfErrors } from '../../output/next.js';
 import type { Change } from '../../steps/opening/change.js';
 import type { CommandContext } from '../../steps/running/command.js';
 

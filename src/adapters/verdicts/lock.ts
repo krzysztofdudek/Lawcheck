@@ -1,3 +1,4 @@
+import { thenAgain } from '../../core/report/next-steps.js';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL } from '../../core/report/paths.js';
@@ -55,7 +56,7 @@ function waitedOut(refusal: Refusal): Unwritable {
     const next = `a program still holds ${SHOWN} open, such as another Lawcheck run or a virus scanner: run lawcheck check again once it is closed`;
     return new Unwritable(SHOWN, 'EPERM', next);
   }
-  const next = 'let the other Lawcheck run in this repository end, or end it, then run lawcheck check again';
+  const next = thenAgain('let the other Lawcheck run in this repository end, or end it', 'check');
   return new Unwritable(SHOWN, 'EBUSY, held by another Lawcheck run through the 10 seconds this run waited', next);
 }
 
@@ -67,7 +68,7 @@ function takeLock(local: string): void {
   for (let refusal = tryToTake(local); refusal !== null; refusal = tryToTake(local)) {
     if (refusal === 'denied') {
       // With no name listed the delete may have just ended, so the folder is tried once more before the run stops.
-      if (denied) throw new Unwritable(SHOWN, 'EPERM', `let Lawcheck make folders in ${LOCAL}, then run lawcheck check again`);
+      if (denied) throw new Unwritable(SHOWN, 'EPERM', thenAgain(`let Lawcheck make folders in ${LOCAL}`, 'check'));
       denied = true;
       continue;
     }

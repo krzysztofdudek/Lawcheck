@@ -1,5 +1,5 @@
 import { join, relative } from 'node:path';
-import { Stop, usage } from '../../core/report/errors.js';
+import { errorItem, Stop, usage } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import { initJson, initText } from '../../output/init.js';
 import type { Started } from '../../output/init.js';
@@ -16,11 +16,11 @@ const IGNORE = '.lawcheck/.gitignore';
 
 function alreadyHere(place: string): Stop {
   const next = 'lawcheck doctor  (shows how the law here stands)';
-  return new Stop([{ code: 'already-initialized', file: place, line: null, message: 'a law already governs this directory', next }]);
+  return new Stop([errorItem('already-initialized', 'a law already governs this directory', { file: place, next })]);
 }
 
 function alreadyBelow(place: string): Stop {
-  return new Stop([{ code: 'already-initialized', file: place, line: null, message: 'a law already governs a directory below this one', next: WRITE_BY_HAND }]);
+  return new Stop([errorItem('already-initialized', 'a law already governs a directory below this one', { file: place, next: WRITE_BY_HAND })]);
 }
 
 function startLaw({ tools: { git }, version }: CommandContext, dir: string): Started {

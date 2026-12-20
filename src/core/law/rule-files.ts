@@ -1,5 +1,6 @@
-import { readError } from '../report/errors.js';
-import { LAW, RULES_DIR, RULES_LIB } from '../report/paths.js';
+import { errorItem, lawInvalid, readError, ruleMissingFile } from '../report/errors.js';
+import { thenCheck } from '../report/next-steps.js';
+import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
 import { decode, isBinary } from '../text/lines.js';
 import type { ContextItem, Law, Rule } from './law.js';
@@ -45,13 +46,8 @@ class KindsReader {
     const hasProse = this.present.has(prose);
     if (!hasScript && !hasProse) this.missing(rule, script, prose);
     else if (hasScript && hasProse) {
-      this.kinds.errors.push({
-        code: 'rule-file-without-entry',
-        file: prose,
-        line: null,
-        message: `the rule '${rule.id}' already has its script ${script}`,
-        next: `keep one of ${script} and ${prose}, then run lawcheck check`,
-      });
+      const next = thenCheck(`keep one of ${script} and ${prose}`);
+      this.kinds.errors.push(errorItem('rule-file-without-entry', `the rule '${rule.id}' already has its script ${script}`, { file: prose, next }));
     } else if (hasScript) this.script(rule);
     else this.reviewer(rule, prose);
   }
@@ -59,26 +55,22 @@ class KindsReader {
   strays(): void {
     for (const file of this.files) {
       if (!file.startsWith(RULES_DIR) || file.startsWith(RULES_LIB) || this.expected.has(file)) continue;
-      this.kinds.errors.push({ code: 'rule-file-without-entry', file, line: null, message: 'the file is no rule of the law and lies outside .lawcheck/rules/lib/' });
+      this.kinds.errors.push(errorItem('rule-file-without-entry', 'the file is no rule of the law and lies outside .lawcheck/rules/lib/', { file }));
     }
   }
 
   private invalid(line: number, message: string): void {
-    this.kinds.errors.push({ code: 'law-invalid', file: LAW, line, message });
+    this.kinds.errors.push(lawInvalid(line, message));
   }
 
   private missing(rule: Rule, script: string, prose: string): void {
     const { errors } = this.kinds;
     const link = [script, prose].find(this.isLink);
-    if (link === undefined) errors.push({ code: 'rule-missing-file', file: LAW, line: rule.line, message: `the rule '${rule.id}' has neither ${script} nor ${prose}` });
+    const neither = `the rule '${rule.id}' has neither ${script} nor ${prose}`;
+    if (link === undefined) errors.push(ruleMissingFile(rule.line, neither));
     else {
-      errors.push({
-        code: 'rule-missing-file',
-        file: LAW,
-        line: rule.line,
-        message: `the rule '${rule.id}' has neither ${script} nor ${prose} as a file: ${link} is a symbolic link, and Lawcheck reads no rule through one`,
-        next: `ask the user to replace the symbolic link ${link} with the rule file itself, then run lawcheck check`,
-      });
+      const next = thenCheck(`ask the user to replace the symbolic link ${link} with the rule file itself`);
+      errors.push(ruleMissingFile(rule.line, `${neither} as a file: ${link} is a symbolic link, and Lawcheck reads no rule through one`, next));
     }
   }
 
@@ -91,7 +83,7 @@ class KindsReader {
   private reviewer(rule: Rule, prose: string): void {
     const text = this.textOf(prose, () => this.invalid(rule.line, `the file ${prose} of the rule '${rule.id}' is binary`));
     if (text !== null && text.trim() === '') {
-      this.kinds.errors.push({ code: 'rule-missing-file', file: LAW, line: rule.line, message: `the file ${prose} of the rule '${rule.id}' holds only whitespace` });
+      this.kinds.errors.push(ruleMissingFile(rule.line, `the file ${prose} of the rule '${rule.id}' holds only whitespace`));
     }
     const context = (rule.context ?? []).flatMap((item) => this.contextOf(rule, item) ?? []);
     const companion = rule.companion === null ? null : this.companionOf(rule, rule.companion);

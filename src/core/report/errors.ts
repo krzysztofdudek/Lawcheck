@@ -1,6 +1,8 @@
 import { firstLine } from '../text/lines.js';
 import { count, mib } from '../text/numbers.js';
+import type { ErrorCode } from './codes.js';
 import { FILE_LINES, FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
+import { LAW } from './paths.js';
 import type { ErrorItem } from './shapes.js';
 
 export class Internal extends Error {}
@@ -11,12 +13,52 @@ export class Stop extends Error {
   }
 }
 
+// Where an error stands and what to do about it. A next of null or undefined leaves the default step of the code.
+export interface At {
+  file?: string | null;
+  line?: number | null;
+  next?: string | null;
+  command?: string;
+}
+
+// The codes whose stated fact is written by a builder of their own below, so no error of theirs is written twice.
+type OwnBuilder = 'file-unreadable' | 'file-unwritable' | 'law-invalid' | 'rule-missing-file' | 'stopped';
+
+function item(code: ErrorCode, message: string, { file = null, line = null, next, command }: At): ErrorItem {
+  return { code, file, line, message, ...(next == null ? {} : { next }), ...(command === undefined ? {} : { command }) };
+}
+
+export function errorItem(code: Exclude<ErrorCode, OwnBuilder>, message: string, at: At = {}): ErrorItem {
+  return item(code, message, at);
+}
+
+export function fileUnreadable(file: string, cause: string, { next, also }: { next?: string | null; also?: string } = {}): ErrorItem {
+  return item('file-unreadable', `the file cannot be read (${cause})${also === undefined ? '' : `; ${also}`}`, { file, next });
+}
+
+// A place that cannot be written is told by the cause the system gave, or by a message when Lawcheck itself refuses it.
+export function fileUnwritable(file: string | null, said: { cause: string } | { message: string }, next?: string | null): ErrorItem {
+  return item('file-unwritable', 'cause' in said ? `cannot be written (${said.cause})` : said.message, { file, next });
+}
+
+export function lawInvalid(line: number | null, message: string): ErrorItem {
+  return item('law-invalid', message, { file: LAW, line });
+}
+
+export function ruleMissingFile(line: number, message: string, next?: string): ErrorItem {
+  return item('rule-missing-file', message, { file: LAW, line, next });
+}
+
+export function stoppedBy(signal: string): ErrorItem {
+  return item('stopped', `stopped by ${signal}`, {});
+}
+
 export function usage(message: string): Stop {
-  return new Stop([{ code: 'usage', file: null, line: null, message }]);
+  return new Stop([errorItem('usage', message)]);
 }
 
 export function internalError(error: unknown): ErrorItem {
-  return { code: 'internal', file: null, line: null, message: firstLine(error) || 'an unknown failure' };
+  return errorItem('internal', firstLine(error) || 'an unknown failure');
 }
 
 export class FileTooLarge extends Error {
@@ -41,14 +83,10 @@ export class TextTooLarge extends Error {
 export function tooLargeError(error: FileTooLarge | TextTooLarge): ErrorItem {
   if (error instanceof FileTooLarge) {
     const what = error.lines === null ? `${count(error.bytes)} bytes, more than the ${mib(FILE_TEXT_BYTES)}` : `${count(error.lines)} lines, more than the ${count(FILE_LINES)}`;
-    return { code: 'file-too-large', file: error.path, line: null, message: `the file holds ${what} a file read as text may hold` };
+    return errorItem('file-too-large', `the file holds ${what} a file read as text may hold`, { file: error.path });
   }
-  return {
-    code: 'text-too-large',
-    file: error.path,
-    line: null,
-    message: `the text of the files read in this run reaches ${count(error.bytes)} bytes with this file, more than the ${mib(RUN_TEXT_BYTES)} one run may read`,
-  };
+  const message = `the text of the files read in this run reaches ${count(error.bytes)} bytes with this file, more than the ${mib(RUN_TEXT_BYTES)} one run may read`;
+  return errorItem('text-too-large', message, { file: error.path });
 }
 
 export class NotRegular extends Error {
@@ -58,10 +96,9 @@ export class NotRegular extends Error {
 }
 
 export function readError(path: string, error: unknown): ErrorItem {
-  if (error instanceof NotRegular) return { code: 'file-unreadable', file: path, line: null, message: 'the file cannot be read (it is no regular file)' };
+  if (error instanceof NotRegular) return fileUnreadable(path, 'it is no regular file');
   if (error instanceof FileTooLarge || error instanceof TextTooLarge) return tooLargeError(error);
-  const code = (error as NodeJS.ErrnoException).code ?? 'an error';
-  return { code: 'file-unreadable', file: path, line: null, message: `the file cannot be read (${code})` };
+  return fileUnreadable(path, (error as NodeJS.ErrnoException).code ?? 'an error');
 }
 
 export function readFailure(error: unknown): string {

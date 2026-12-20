@@ -1,6 +1,7 @@
 import { walk } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
 import type { Kinds } from '../../core/law/rule-files.js';
+import { thenAgain } from '../../core/report/next-steps.js';
 import { CONFIG, LAW } from '../../core/report/paths.js';
 import { runnerLine } from '../../core/settings/runners.js';
 import { plural } from '../../core/text/numbers.js';
@@ -17,7 +18,7 @@ function rowOfNoLaw({ cwd, tools: { git } }: Inputs): Row {
   const none = 'no .lawcheck/law.yaml in this directory or any above it';
   const below = lawsBelow(git, cwd);
   if (below.length === 0) return fail(none, stepTo('lawcheck init  (only when the user wants a law here)'));
-  return fail(`${none}${belowPart(below)}`, stepTo(`cd ${below[0]}, where a law is, then run lawcheck doctor again`), [WRITE_BY_HAND]);
+  return fail(`${none}${belowPart(below)}`, stepTo(thenAgain(`cd ${below[0]}, where a law is`, 'doctor')), [WRITE_BY_HAND]);
 }
 
 function summaryOf({ types, rules }: Law, { scripts, reviewers }: Kinds): string {
@@ -40,7 +41,7 @@ export function lawRow(inputs: Inputs, found: Found): Row {
   found.kinds = rules.kinds;
   const summary = summaryOf(read.law, rules.kinds);
   if (!isLawIgnored(root, rules.files)) return ok(summary);
-  const next = `remove the line that ignores ${LAW}, as \`git check-ignore -v ${LAW}\` shows, then run lawcheck doctor again`;
+  const next = thenAgain(`remove the line that ignores ${LAW}, as \`git check-ignore -v ${LAW}\` shows`, 'doctor');
   return note(`${summary}; git ignores it, so no other checkout has the law`, stepTo(next));
 }
 
@@ -60,7 +61,7 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
   const program = RUNNER_PROGRAMS[named];
   const at = program === undefined ? null : programAt(program);
   if (program !== undefined && at === null) {
-    const next = `install ${program}, or ask the user to set runner to the way this repository starts Lawcheck, then run lawcheck doctor again`;
+    const next = thenAgain(`install ${program}, or ask the user to set runner to the way this repository starts Lawcheck`, 'doctor');
     return fail(`.lawcheck/config.yaml: runner ${named}, and ${program} is not on the PATH`, stepTo(next));
   }
   const runner = program === undefined ? '' : `; runner ${named}, ${program} at ${at}`;

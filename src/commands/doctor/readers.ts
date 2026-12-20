@@ -1,6 +1,7 @@
 import { walk } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
 import type { TypedFile } from '../../core/law/typing.js';
+import { thenAgain } from '../../core/report/next-steps.js';
 import { plural } from '../../core/text/numbers.js';
 import { extensionOf } from '../../core/uses/not-read.js';
 import { tryGrammars, tryUses } from '../../steps/running/readers-tried.js';
@@ -44,7 +45,7 @@ function configsRow(configs: UnreadableConfig[], first: string): Row {
   const isOne = configs.length === 1;
   const message = `${plural(configs.length, 'configuration file')} could not be read, so the uses that go through ${isOne ? 'it' : 'them'} are not followed`;
   const next = isOne ? `fix ${configs[0]!.file} so that it parses` : 'fix the files named above so that they parse';
-  return note(`${first}; ${message}`, stepTo(`${next}, then run lawcheck doctor again`), configs.map((config) => config.message));
+  return note(`${first}; ${message}`, stepTo(thenAgain(next, 'doctor')), configs.map((config) => config.message));
 }
 
 export async function readersRow({ tools: { record, hide }, grammarDir }: Inputs, found: Found): Promise<Row> {

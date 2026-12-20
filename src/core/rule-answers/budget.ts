@@ -1,4 +1,6 @@
+import { errorItem } from '../report/errors.js';
 import { RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../report/limits.js';
+import { thenCheck } from '../report/next-steps.js';
 import { RULES_DIR } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
 import { count, points } from '../text/numbers.js';
@@ -42,17 +44,13 @@ export function tooManyFindings(budget: FindingBudget): ErrorItem[] {
   for (const [rule, own] of budget.byRule) {
     if (own.count === 0) continue;
     const message = `returns ${count(own.count)} findings with ${count(own.chars)} characters of message in this run; ${all}`;
-    items.push({ code: 'too-many-findings', file: `${RULES_DIR}${rule}.mjs`, line: null, message });
+    items.push(errorItem('too-many-findings', message, { file: `${RULES_DIR}${rule}.mjs` }));
   }
   return items;
 }
 
 export function tooManyAt(path: string, budget: FindingBudget): ErrorItem {
-  return {
-    code: 'too-many-findings',
-    file: path,
-    line: null,
-    message: `brings the findings of this run to ${count(budget.total)} with ${count(budget.chars)} characters of message, more than the ${count(RUN_FINDINGS)} findings with ${count(RUN_MESSAGE_CHARS)} characters one run may hold`,
-    next: 'run lawcheck check <path> on one file at a time and fix what it finds, then run lawcheck check',
-  };
+  const held = `${count(RUN_FINDINGS)} findings with ${count(RUN_MESSAGE_CHARS)} characters one run may hold`;
+  const message = `brings the findings of this run to ${count(budget.total)} with ${count(budget.chars)} characters of message, more than the ${held}`;
+  return errorItem('too-many-findings', message, { file: path, next: thenCheck('run lawcheck check <path> on one file at a time and fix what it finds') });
 }

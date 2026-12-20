@@ -11,7 +11,8 @@ function hasComment(node) {
 function names(node, text) {
   if (node === undefined) return [];
   if (node.type === 'identifier') return [textOf(node, text)];
-  const named = [...below(node)].map(({ node: inner }) => inner).filter((inner) => /^(?:identifier|shorthand_property_identifier_pattern)$/.test(inner.type));
+  const inside = [...below(node)].map(({ node: inner }) => inner);
+  const named = inside.filter((inner) => /^(?:identifier|shorthand_property_identifier_pattern)$/.test(inner.type));
   return named.map((inner) => textOf(inner, text));
 }
 

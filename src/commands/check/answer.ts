@@ -1,6 +1,6 @@
 import { blocking } from '../../core/judgement/next.js';
 import { CODES } from '../../core/report/codes.js';
-import { Stop } from '../../core/report/errors.js';
+import { fileUnwritable, Stop } from '../../core/report/errors.js';
 import type { Report } from '../../core/report/shapes.js';
 import { safeJson } from '../../core/text/escapes.js';
 import { bytesOfName } from '../../core/text/names.js';
@@ -25,7 +25,7 @@ export function printedReport(report: Report, sarif: string | null, context: Com
     record.step('writing the SARIF file');
     const cause = writeGiven(cwd, sarif, sarifOf(report, context));
     if (cause !== null) {
-      throw new Stop([{ code: 'file-unwritable', file: sarif, line: null, message: `cannot be written (${cause})` }], report.reviews?.calls_made ?? 0);
+      throw new Stop([fileUnwritable(sarif, { cause })], report.reviews?.calls_made ?? 0);
     }
   }
   record.step('writing the report');

@@ -2,7 +2,7 @@ import { Unwritable } from '../../adapters/disk/unwritable.js';
 import { VerdictsFull } from '../../adapters/verdicts/errors.js';
 import { VerdictWriter } from '../../adapters/verdicts/writer.js';
 import type { Signer } from '../../adapters/verdicts/signatures.js';
-import { Stop } from '../../core/report/errors.js';
+import { fileUnwritable, Stop } from '../../core/report/errors.js';
 import { SIGNING_KEY } from '../../core/review/masking.js';
 import type { Provider } from '../../core/review/provider.js';
 import { plural } from '../../core/text/numbers.js';
@@ -30,7 +30,7 @@ export interface ReviewsMade extends Calls {
 }
 
 function unwritable(path: string, message: string, next: string | null): Stop {
-  return new Stop([{ code: 'file-unwritable', file: path, line: null, message, ...(next === null ? {} : { next }) }]);
+  return new Stop([fileUnwritable(path, { message }, next)]);
 }
 
 async function readyWriter(hide: RunTools['hide'], { reviews, asks, roomOf }: ReviewsAsked, signer: Signer | null): Promise<VerdictWriter> {

@@ -1,4 +1,5 @@
 import { entryOf, fixPlace, isCode } from '../report/codes.js';
+import { thenRun } from '../report/next-steps.js';
 import type { Finding, Next, Report } from '../report/shapes.js';
 import type { Hide } from '../review/masking.js';
 import type { ReviewerConfig } from '../settings/settings.js';
@@ -29,7 +30,7 @@ export function nextOf(report: Report, { config, cap, review, hide }: Reviewing)
   if (other !== undefined) return { command: null, text: fixNext(other, hide) };
   const count = stopping.length;
   if (config.provider === null) {
-    return { command: null, text: `ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run ${review}` };
+    return { command: null, text: thenRun('ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml', review) };
   }
   if (count > cap) {
     return { command: null, text: `${count} reviewer calls are needed and reviewer.max_calls is ${cap}; raising the limit is the user's decision` };

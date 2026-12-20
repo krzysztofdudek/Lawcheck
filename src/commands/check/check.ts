@@ -2,7 +2,8 @@ import { judge } from '../../core/judgement/judge.js';
 import type { BuiltIn } from '../../core/judgement/judge.js';
 import { nextOf } from '../../core/judgement/next.js';
 import type { TypedFile } from '../../core/law/typing.js';
-import { Stop, usage } from '../../core/report/errors.js';
+import { errorItem, Stop, usage } from '../../core/report/errors.js';
+import { andThen } from '../../core/report/next-steps.js';
 import type { Report } from '../../core/report/shapes.js';
 import { cleanMessage } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -207,8 +208,8 @@ function reviewStates(reviews: ReviewRun, { run, waiversOf, passes, again }: Jud
 function answersOf({ answered, failed, sent }: ReviewsMade, budget: FindingBudget): RawFinding[] {
   if (failed.length > 0) {
     const again = 'run the same command again; what was answered is kept, so it asks only the rest';
-    const fixOf = (fix: string | undefined) => (fix === undefined ? {} : { next: `${fix}, then ${again}` });
-    throw new Stop(failed.map(({ code, ask, message, fix }) => ({ code, file: ask.file, line: null, message, ...fixOf(fix) })), sent);
+    const nextOf = (fix: string | undefined) => (fix === undefined ? null : andThen(fix, again));
+    throw new Stop(failed.map(({ code, ask, message, fix }) => errorItem(code, message, { file: ask.file, next: nextOf(fix) })), sent);
   }
   const raw: RawFinding[] = [];
   for (const { ask, findings } of answered) takeFindings(raw, { file: ask.file, rule: ask.rule, findings, sent }, budget);
