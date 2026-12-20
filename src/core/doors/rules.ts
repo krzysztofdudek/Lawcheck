@@ -34,7 +34,7 @@ export interface Deadline {
 
 export interface RulesDoor {
   runRule(run: RuleRun): Promise<RuleOutcome>;
-  runRules(tasks: RuleTask[]): Promise<RuleOutcome[]>;
+  runRules(tasks: RuleTask[], limit?: number): Promise<RuleOutcome[]>;
   rulesDeadline(): Deadline;
   runnerProblem(root: string): string | null;
   linksOut(root: string, top: string, links: { name: string; bytes: Buffer }[]): { path: string; target: string }[];

@@ -7,7 +7,7 @@ import type { RuleHost } from './rule-host.js';
 export function rulesDoor(host: RuleHost): RulesDoor {
   return {
     runRule: (run) => host.runRule(run),
-    runRules: (tasks) => host.runRules(tasks),
+    runRules: (tasks, limit) => host.runRules(tasks, limit),
     rulesDeadline,
     runnerProblem,
     linksOut,
