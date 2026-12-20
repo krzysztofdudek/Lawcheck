@@ -58,7 +58,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/output.ts` | the report and the errors as text and as JSON |
 | `src/init.ts`, `src/prime.ts`, `src/explain.ts`, `src/try.ts`, `src/docs.ts`, `src/doctor.ts` | the other commands |
 
-`.lawcheck/law.yaml` draws the layers the code moves to: `core`, `output`, `adapters`, `steps` and `commands` as folders under `src/`. None of the files above has moved yet, and the law lists them ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
+`.lawcheck/law.yaml` draws the folders the code moves to: `core`, `output`, `adapters`, `steps`, `commands`, `protocol`, `runner`, `guard` and `parser` under `src/`, with a type for each folder of `core`, `adapters` and `steps`. None of the files above has moved yet, and the law names each of them ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 
 ## The plugin
 

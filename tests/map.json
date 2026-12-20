@@ -12,6 +12,10 @@
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts"
   ],
+  ".lawcheck/rules/commands-stay-apart.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
   ".lawcheck/rules/comments-say-why.md": [
     "tests/acceptance/self-law.test.ts"
   ],
@@ -21,6 +25,14 @@
   ".lawcheck/rules/errors-name-the-fix.md": [
     "tests/acceptance/self-law.test.ts"
   ],
+  ".lawcheck/rules/files-stay-small.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
+  ".lawcheck/rules/functions-stay-small.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
   ".lawcheck/rules/layer-imports.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts"
@@ -29,7 +41,27 @@
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts"
   ],
+  ".lawcheck/rules/lib/functions.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
+  ".lawcheck/rules/lib/state.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
+  ".lawcheck/rules/lib/tree.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
+  ".lawcheck/rules/lines-stay-readable.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
   ".lawcheck/rules/modules-only-declare.mjs": [
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
+  ],
+  ".lawcheck/rules/names-have-one-home.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts"
   ],
