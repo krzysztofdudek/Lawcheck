@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
 import type { Fake, Recorded, Reply } from './fake-reviewer.ts';
-import { atOnce, F, F_PATH, git, lawcheck, REVIEWER_LAW, withR, write } from './helpers.ts';
+import { atOnce, CLI, F, F_PATH, git, lawcheckAt, REVIEWER_LAW, setRule, withCopy, withR, write } from './helpers.ts';
+import { MiB, sparse, textHead } from '../limits/support.ts';
 
 // A fault of one step of a command, and what the command prints when this fault is the one it reports.
 export interface Fault {
   name: string;
   law?: (text: string) => string;
   plant?: (r: string, env: NodeJS.ProcessEnv) => void | Promise<void>;
+  // What the fault plants in the commit main, for a check by the law of that commit.
+  main?: (r: string) => void;
+  // A copy of the built tool in which the fault stands, and what that copy says on standard error.
+  cli?: string;
+  stderr?: RegExp;
   args?: string[];
   answer?: (request: Recorded, fake: Fake, r: string) => Reply | Promise<Reply> | null;
   // The lines of the result without its empty lines and its why lines; <fake> stands for the address of the reviewer and <dir> for the folder around the repository. A pattern stands for a line that holds words of git, which differ by file system.
@@ -22,14 +28,20 @@ const PLAIN = F.replace('  // lawcheck-waive clear-errors -- the payment provide
 
 async function report(faults: Fault[], argv: (args: string[]) => string[]): Promise<void> {
   const [winner] = faults;
+  // The fault of the earlier step is planted last, so it stands whatever the later one wrote.
+  const planted = [...faults].reverse();
+  const plantLaw = (r: string) => write(r, '.lawcheck/law.yaml', planted.reduce((text, fault) => fault.law?.(text) ?? text, REVIEWER_LAW));
+  const onMain = !faults.some((fault) => fault.main !== undefined) ? undefined : (r: string) => {
+    plantLaw(r);
+    write(r, 'docs/main.md', '# Main\n');
+    for (const fault of planted) fault.main?.(r);
+  };
   const name = faults.map((fault) => fault.name).join(' + ');
   await withFake(async (fake) => {
     await withR(async (r, dir) => {
       const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
       write(r, F_PATH, PLAIN);
-      // The fault of the earlier step is planted last, so it stands whatever the later one wrote.
-      const planted = [...faults].reverse();
-      write(r, '.lawcheck/law.yaml', planted.reduce((text, fault) => fault.law?.(text) ?? text, REVIEWER_LAW));
+      plantLaw(r);
       for (const fault of planted) await fault.plant?.(r, env);
       const before = fake.requests.length;
       const usual = fake.respond;
@@ -40,7 +52,9 @@ async function report(faults: Fault[], argv: (args: string[]) => string[]): Prom
         }
         return usual(request, fake);
       };
-      const result = await lawcheck(r, argv(faults.flatMap((fault) => fault.args ?? [])), env, [], { writes: [/^\.lawcheck\/\.local(\/|$)/] });
+      const cli = faults.find((fault) => fault.cli !== undefined)?.cli ?? CLI;
+      const stderr = winner!.stderr;
+      const result = await lawcheckAt(cli, r, argv(faults.flatMap((fault) => fault.args ?? [])), env, { writes: [/^\.lawcheck\/\.local(\/|$)/], ...(stderr === undefined ? {} : { stderr }) });
       const says = winner!.says.map((line) => (typeof line === 'string' ? line.replace('<fake>', fake.url).replace('<dir>', dir) : line));
       const printed = result.stdout.split('\n').filter((line) => line !== '' && !line.startsWith('  why:  '));
       const lines = printed.map((line, at) => {
@@ -48,7 +62,7 @@ async function report(faults: Fault[], argv: (args: string[]) => string[]): Prom
         return said instanceof RegExp && said.test(line) ? said : line;
       });
       assert.deepEqual({ lines, code: result.code, calls: fake.requests.length - before }, { lines: says, code: 2, calls: winner!.calls ?? 0 }, name);
-    });
+    }, { onMain });
   });
 }
 
@@ -59,6 +73,9 @@ export async function eachBeforeTheNext(faults: Fault[], argv: (args: string[]) 
 }
 
 export const PAIR = '.lawcheck/rules/lib/spec-of.mjs';
+
+// The same fault in the commit main, whose law judges the change.
+export const inMain = (fault: Fault, says: Fault['says']): Fault => ({ ...fault, plant: undefined, main: fault.plant ?? (() => undefined), says });
 
 // The faults both commands can meet. A next line names the command to run again, which each command gives.
 export const noLaw = (run: string): Fault => ({
@@ -126,3 +143,60 @@ export const companionThrows = (run: string): Fault => ({
   plant: (r) => write(r, PAIR, "export function companion() {\n  throw new Error('no pair');\n}\n"),
   says: ['lawcheck: ERROR  1 error', `${PAIR}  error[rule-crashed]  throws on ${F_PATH}: no pair`, `next: fix ${PAIR}, then run ${run}`],
 });
+
+// A file that a type takes and no run can read whole.
+export const tooLargeToType = (run: string): Fault => ({
+  name: 'a typed file too large to read',
+  plant: (r) => sparse(r, 'src/core/big.ts', textHead('export const big = 1;\n'), 16 * MiB + 1),
+  says: [
+    'lawcheck: ERROR  1 error',
+    'src/core/big.ts  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold',
+    `next: leave src/core/big.ts out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run ${run}`,
+  ],
+});
+
+// Three faults that no repository holds on every system, or in the time of a test, so each stands in a copy of the built tool with one value of it changed. The steps and their order are those of the build.
+async function withChanged<T>(file: string, find: string, replace: string, body: (cli: string) => Promise<T>): Promise<T> {
+  return withCopy(async (copy) => {
+    const path = join(copy.dir, 'dist', file);
+    const built = readFileSync(path, 'utf8');
+    assert.equal(built.split(find).length, 2, `dist/${file} holds ${find} once`);
+    writeFileSync(path, built.replace(find, replace));
+    return body(copy.cli);
+  });
+}
+
+// Windows allows no folder whose name holds a *, so the copy takes the folder of a test for one.
+export const withUnsupportedPath = (next: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
+  withChanged('rules.js', "path.includes('*')", "path.includes('lawcheck-test-')", (cli) =>
+    body({
+      name: 'a root the runner cannot guard',
+      cli,
+      says: [
+        'lawcheck: ERROR  1 error',
+        `error[path-unsupported]  the root ${join('<dir>', 's')} holds a *, which the runner of script rules reads as a wildcard, so a rule could read the folders beside it`,
+        next,
+      ],
+    }),
+  );
+
+export const withBrokenRunner = (run: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
+  withChanged('rules.js', "'--permission', ", "'--permission', '--no-such-flag', ", (cli) =>
+    body({
+      name: 'a runner that does not start',
+      cli,
+      stderr: /^(.*: bad option: --no-such-flag\r?\n)+$/,
+      says: ['lawcheck: ERROR  1 error', /^error\[runner-failed\]  the runner of script rules did not start: .*bad option: --no-such-flag$/, `next: reinstall Lawcheck, then run ${run}`],
+    }),
+  );
+
+// The rules of a run may take ten minutes together; in the copy they may take eight seconds, and the rule never ends.
+export const withSlowRule = (run: string, rule: string, source: string, spinsOn: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
+  withChanged('limits.js', 'RULES_RUN_MS = 600_000', 'RULES_RUN_MS = 8_000', (cli) =>
+    body({
+      name: 'a rule still running when the time of the rules is over',
+      cli,
+      plant: (r) => setRule(r, rule, source),
+      says: ['lawcheck: ERROR  1 error', `.lawcheck/rules/${rule}.mjs  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the slow rules faster, or narrow the types that list them, then run ${run}`],
+    }),
+  );

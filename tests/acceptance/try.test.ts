@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { defaultAnswer, FAILED_MESSAGE, withFake } from './fake-reviewer.ts';
-import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap } from './two-faults.ts';
+import { MiB, sparse, textHead } from '../limits/support.ts';
+import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap, tooLargeToType, withBrokenRunner, withSlowRule, withUnsupportedPath } from './two-faults.ts';
 import type { Fault } from './two-faults.ts';
 import { plural } from '../../dist/output.js';
 import { D, D_PATH, F, F_PATH, F_PRIME, git, lawcheck, LAW, PROMPT_F, REVIEWER_CONFIG, setRule, withR, withSample, write } from './helpers.ts';
@@ -387,6 +388,25 @@ const AGAIN = 'lawcheck try again';
 const USAGE = 'next: run lawcheck try as its usage line says: lawcheck try --help';
 const usage = (name: string, args: string[], message: string): Fault => ({ name, args, says: ['lawcheck: ERROR  1 error', `error[usage]  ${message}`, USAGE] });
 const noTarget = usage('a target that is no file', ['nope.ts'], "the target 'nope.ts' selects no file: git ignores it or it does not exist");
+// A fault that leaves a word out says so with a mark that no command line gets.
+const NO_RULE = '<no rule>';
+const NO_FILE = '<no file>';
+const tryingScript = (args: string[]) => ['try', ...(args.includes(NO_RULE) || args.includes('nope') ? [] : ['no-console']), ...args.filter((arg) => arg !== NO_RULE)];
+const tryingReviewer = (args: string[]) => ['try', 'clear-errors', ...(args.includes(NO_FILE) || args.some((arg) => arg.endsWith('.ts')) ? [] : [F_PATH]), ...args.filter((arg) => arg !== NO_FILE)];
+const contextUnread: Fault = {
+  name: 'a context file too large to read',
+  plant: (r) => sparse(r, 'docs/errors.md', textHead('# Errors\n'), 16 * MiB + 1),
+  says: ['lawcheck: ERROR  1 error', 'docs/errors.md  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: leave docs/errors.md out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run lawcheck try again'],
+};
+const tooMany: Fault = {
+  name: 'a rule that returns too many findings',
+  plant: (r) => setRule(r, 'no-console', TOO_MANY),
+  says: [
+    'lawcheck: ERROR  1 error',
+    '.lawcheck/rules/no-console.mjs  error[too-many-findings]  returns 4,097 findings with 16,781,312 characters of message in this run; the rules of a run may return 200,000 findings with 16,777,216 characters of message in all, and they returned 4,097 with 16,781,312',
+    'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck try again',
+  ],
+};
 const noTimes = usage('--times 0', ['--times', '0'], 'the flag --times takes a number of at least 1');
 
 test('test 1518: of two faults of neighbouring steps try of a script rule reports the earlier one, with its text', async () => {
@@ -400,19 +420,20 @@ test('test 1518: of two faults of neighbouring steps try of a script rule report
     plant: (r) => setRule(r, 'no-console', TOO_MANY.replace('  return ', "  if (files[0].path === 'src/core/tax.ts') throw new Error('broken');\n  return ")),
     says: ['lawcheck: ERROR  1 error', '.lawcheck/rules/no-console.mjs  error[rule-crashed]  throws on src/core/tax.ts: broken', 'next: fix .lawcheck/rules/no-console.mjs, then run lawcheck try again'],
   };
-  const tooMany: Fault = {
-    name: 'a rule that returns too many findings',
-    plant: (r) => setRule(r, 'no-console', TOO_MANY),
-    says: [
-      'lawcheck: ERROR  1 error',
-      '.lawcheck/rules/no-console.mjs  error[too-many-findings]  returns 4,097 findings with 16,781,312 characters of message in this run; the rules of a run may return 200,000 findings with 16,777,216 characters of message in all, and they returned 4,097 with 16,781,312',
-      'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck try again',
-    ],
-  };
   const unknown: Fault = usage('a rule the law does not have', ['nope'], "the law has no rule 'nope'");
-  const flags = usage('a flag of reviewer rules', ['--dry-run'], '--times, --dry-run and --max-calls go only with a reviewer rule, and no-console is a script rule');
-  const trying = (args: string[]) => ['try', ...(args.includes('nope') ? [] : ['no-console']), ...args];
-  await eachBeforeTheNext([noTimes, noLaw(AGAIN), noGit(AGAIN), badLaw(AGAIN), unknown, badConfig(AGAIN), noRuleFile(AGAIN), flags, noTarget, overlap(AGAIN), unbound, linkOutside(AGAIN), throws, tooMany], trying);
+  // The flags also go with no reviewer rule together, which the next step would say.
+  const flags = usage('flags of reviewer rules', ['--dry-run', '--max-calls', '3'], '--times, --dry-run and --max-calls go only with a reviewer rule, and no-console is a script rule');
+  const noRule = usage('no rule', [NO_RULE], 'try takes the id of a rule: lawcheck try <rule> [<path or pattern>...]');
+  await eachBeforeTheNext([noRule, noTimes, noLaw(AGAIN), noGit(AGAIN), badLaw(AGAIN), unknown, badConfig(AGAIN), noRuleFile(AGAIN), contextUnread, flags, noTarget, tooLargeToType(AGAIN), overlap(AGAIN), unbound, linkOutside(AGAIN), throws, tooMany], tryingScript);
+  await Promise.all([
+    withUnsupportedPath('next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again', (unsupported) => eachBeforeTheNext([unbound, unsupported, linkOutside(AGAIN)], tryingScript)),
+    withBrokenRunner(AGAIN, (broken) => eachBeforeTheNext([linkOutside(AGAIN), broken], tryingScript)),
+  ]);
+});
+
+test('test 1518: try reports a rule past the time of the rules after a link that leads outside, and before the too many findings it returned', async () => {
+  const spins = TOO_MANY.replace('  return ', "  if (files[0].path === 'src/core/tax.ts') while (true) {}\n  return ");
+  await withSlowRule(AGAIN, 'no-console', spins, 'src/core/tax.ts', (slow) => eachBeforeTheNext([linkOutside(AGAIN), slow, tooMany], tryingScript));
 });
 
 test('test 1518: of two faults of neighbouring steps try of a reviewer rule reports the earlier one, with its text and the calls it made', async () => {
@@ -438,8 +459,9 @@ test('test 1518: of two faults of neighbouring steps try of a reviewer rule repo
     ],
     calls: 1,
   };
-  const trying = (args: string[]) => ['try', 'clear-errors', ...(args.some((arg) => arg.endsWith('.ts')) ? [] : [F_PATH]), ...args];
-  await eachBeforeTheNext([noRuleFile(AGAIN), flags, pattern, noTarget, overlap(AGAIN), linkOutside(AGAIN), companionThrows(AGAIN), tooLarge, noCallsAllowed, callFails], trying);
+  const noFile = usage('a reviewer rule with no file', [NO_FILE], 'a reviewer rule is tried on the files you name, one call each: lawcheck try clear-errors <file>...');
+  await eachBeforeTheNext([noRuleFile(AGAIN), flags, pattern, noTarget, overlap(AGAIN), linkOutside(AGAIN), companionThrows(AGAIN), tooLarge, noCallsAllowed, callFails], tryingReviewer);
+  await eachBeforeTheNext([flags, noFile, overlap(AGAIN)], tryingReviewer);
 });
 
 test('test 1518: try tells a missing reviewer together with the calls past their limit, and a dry run ends before a prompt past its limit stops a try', async () => {

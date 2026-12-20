@@ -27,7 +27,7 @@ import {
   withR,
   write,
 } from './helpers.ts';
-import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap } from './two-faults.ts';
+import { badConfig, badLaw, companionThrows, eachBeforeTheNext, inMain, linkOutside, noGit, noLaw, noRuleFile, overlap, tooLargeToType, withBrokenRunner, withSlowRule, withUnsupportedPath } from './two-faults.ts';
 import type { Fault } from './two-faults.ts';
 
 function errorsOf(stdout: string): string[] {
@@ -1043,7 +1043,7 @@ const reviewing = (args: string[]) => ['check', '--review', ...(args.includes('-
 
 test('test 1517: of two faults of neighbouring steps check reports the earlier one, with its text and with no call, from finding the law to reading the uses', async () => {
   const target: Fault = { name: 'a target outside the root', args: ['../x'], says: ['lawcheck: ERROR  1 error', "error[usage]  the path '../x' lies outside the root of the law", 'next: run lawcheck check as its usage line says: lawcheck check --help'] };
-  await eachBeforeTheNext([noLaw(CHECK), noGit(CHECK), badLaw(CHECK), badConfig(CHECK), noRuleFile(CHECK), target, overlap(CHECK)], (args) => ['check', ...args]);
+  await eachBeforeTheNext([noLaw(CHECK), noGit(CHECK), badLaw(CHECK), badConfig(CHECK), noRuleFile(CHECK), target, tooLargeToType(CHECK), overlap(CHECK)], (args) => ['check', ...args]);
   await eachBeforeTheNext([overlap(CHECK), noBase, linkOutside(CHECK), ruleThrows, ruleReturnsTooMany, companionThrows(CHECK), usesUnread], reviewing);
 });
 
@@ -1061,7 +1061,7 @@ test('test 1517: without --review an answer kept past the limit of findings is n
   await eachBeforeTheNext([keptAnswerPastTheLimit, unreviewed], () => ['check', '--base', 'main']);
 });
 
-test('test 1517: a check of the law of another commit reports the commit before the packages of the change, and both before a base it cannot reach', async () => {
+test('test 1517: of two faults of neighbouring steps check by the law of another commit reports the earlier one, from finding the commit to the base of the change', async () => {
   const noCommit: Fault = { name: 'a law of no commit', args: ['--law-from', 'nope'], says: ['lawcheck: ERROR  1 error', "error[law-from-unreachable]  the ref 'nope' that --law-from names is no commit here", 'next: pass --law-from with a commit here that holds .lawcheck/law.yaml, such as the base of the change'] };
   const packages: Fault = {
     name: 'a package in the law folder',
@@ -1075,7 +1075,43 @@ test('test 1517: a check of the law of another commit reports the commit before 
       'next: take .lawcheck/node_modules out of git, such as with git rm -r --cached .lawcheck/node_modules, and name it in .gitignore',
     ],
   };
-  await eachBeforeTheNext([noCommit, packages, noBase], (args) => reviewing([...args, ...(args.includes('--law-from') ? [] : ['--law-from', 'main'])]));
+  const brought: Fault = {
+    name: 'a config of one machine that the change brings',
+    plant: (r) => {
+      write(r, '.lawcheck/Config.Local.yaml', 'reviewer:\n  max_calls: 3\n');
+      git(r, 'add', '-f', '.lawcheck/Config.Local.yaml');
+    },
+    says: ['lawcheck: ERROR  1 error', '.lawcheck/Config.Local.yaml  error[config-invalid]  git tracks this file, which a file system that ignores case reads as .lawcheck/config.local.yaml, and the settings of one machine cannot come from the change', 'next: ask the user to take .lawcheck/Config.Local.yaml out of git, such as with git rm --cached .lawcheck/Config.Local.yaml, then run lawcheck check'],
+  };
+  // git ignores the file, as it ignores the folder that stands there, so it is no package of the change.
+  const noCopy: Fault = {
+    name: 'a place for the copy of the rules that is a file',
+    plant: (r) => {
+      append(r, '.git/info/exclude', '.lawcheck/.local\n');
+      write(r, '.lawcheck/.local', '');
+    },
+    says: ['lawcheck: ERROR  1 error', '.lawcheck/.local  error[file-unwritable]  cannot be written (it is no folder)', 'next: make .lawcheck/.local writable, then run lawcheck check again'],
+  };
+  const byMain = (args: string[]) => reviewing([...args, ...(args.includes('--law-from') ? [] : ['--law-from', 'main'])]);
+  const lawOfMain = inMain(badLaw(CHECK), ['lawcheck: ERROR  1 error', ".lawcheck/law.yaml:2  error[law-invalid]  unknown key 'rulez' at the top of the law (did you mean 'rules'?), in the law of 'main' that --law-from names", 'next: fix .lawcheck/law.yaml, then run lawcheck check']);
+  const configOfMain = inMain(badConfig(CHECK), ['lawcheck: ERROR  1 error', ".lawcheck/config.yaml:1  error[config-invalid]  unknown key 'reviewr' at the top of the config (did you mean 'reviewer'?), in the law of 'main' that --law-from names", 'next: ask the user to fix .lawcheck/config.yaml, then run lawcheck check']);
+  const ruleOfMain = inMain(noRuleFile(CHECK), ['lawcheck: ERROR  1 error', ".lawcheck/law.yaml:6  error[rule-missing-file]  the rule 'no-todo' has neither .lawcheck/rules/no-todo.mjs nor .lawcheck/rules/no-todo.md, in the law of 'main' that --law-from names", 'next: ask the user to write the rule files the law names or to take their rules out of the law, then run lawcheck check']);
+  const overlapOfMain = inMain(overlap(CHECK), overlap(CHECK).says);
+  await eachBeforeTheNext([noGit(CHECK), noCommit, brought, packages, ruleOfMain, tooLargeToType(CHECK), overlapOfMain, noCopy, noBase], byMain);
+  await eachBeforeTheNext([lawOfMain, configOfMain, brought], byMain);
+});
+
+test('test 1517: check reports a root the runner cannot guard and a runner that does not start each after the fault of the step before and before the fault of the next', async () => {
+  const move = "next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck check; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root";
+  await Promise.all([
+    withUnsupportedPath(move, (unsupported) => eachBeforeTheNext([noBase, unsupported, linkOutside(CHECK)], reviewing)),
+    withBrokenRunner(CHECK, (broken) => eachBeforeTheNext([linkOutside(CHECK), broken, usesUnread], reviewing)),
+  ]);
+});
+
+test('test 1517: check reports a rule past the time of the rules after a link that leads outside and before a rule that returns too many findings', async () => {
+  const spins = "export function check() {\n  while (true) {}\n}\n";
+  await withSlowRule(CHECK, 'no-todo', spins, F_PATH, (slow) => eachBeforeTheNext([linkOutside(CHECK), slow, ruleReturnsTooMany], reviewing));
 });
 
 test('test 1517: a full verdicts file is told only after the companions its count needs have run, and a missing signing key is told with the calls past their limit', async () => {
@@ -1099,7 +1135,7 @@ test('test 1517: a full verdicts file is told only after the companions its coun
     says: ['lawcheck: ERROR  1 error', `.lawcheck/verdicts  error[file-unwritable]  cannot be written (with the passes of this run it would hold more than 16 MiB, the most a run reads of it); ${room}`, ask],
   };
   await eachBeforeTheNext([companionThrowsElsewhere, tooLargeToRead], reviewing);
-  await eachBeforeTheNext([companionThrowsElsewhere, noRoomToWrite], reviewing);
+  await eachBeforeTheNext([companionThrowsElsewhere, noRoomToWrite, nowhereToWrite], reviewing);
   const both: Fault = {
     ...noCallsAllowed,
     name: 'no signing key and more calls than the run may send',
