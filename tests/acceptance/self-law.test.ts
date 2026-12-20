@@ -357,13 +357,13 @@ test("R-10: a commit that takes the rules off a type of Lawcheck's own law and b
     assert.equal(run.stderr, '');
     assert.equal(run.code, 0, run.stdout);
     assert.equal((JSON.parse(run.stdout) as Report).result, 'pass');
-    const refused = judge(repo, 'HEAD~1', 'HEAD', loadConfig());
+    const refused = judge(repo, { base: 'HEAD~1', head: 'HEAD' }, loadConfig());
     assert.equal(refused.passed, false, render(refused));
     assert.deepEqual(refused.findings.filter((f) => !f.cleared).map((f) => `${f.kind} ${f.subject}`), ['law-changed .lawcheck/law.yaml']);
     const today = new Date().toISOString().slice(0, 10);
     write(repo, 'tests/weakenings.md', `${read(repo, 'tests/weakenings.md')}| ${today} | .lawcheck/law.yaml | law-changed | build-script keeps no rule | .lawcheck/law.yaml | reviewer the fresh reviewer of this change |\n`);
     git(repo, 'commit', '-q', '-a', '-m', 'the row of the change of the law');
-    const cleared = judge(repo, 'HEAD~2', 'HEAD', loadConfig());
+    const cleared = judge(repo, { base: 'HEAD~2', head: 'HEAD' }, loadConfig());
     assert.equal(cleared.passed, true, render(cleared));
     assert.deepEqual(cleared.findings.map((f) => `${f.cleared ? 'cleared' : 'refused'} ${f.kind} ${f.subject}`), ['cleared law-changed .lawcheck/law.yaml']);
   });
