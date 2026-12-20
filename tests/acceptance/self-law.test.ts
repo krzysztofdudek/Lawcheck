@@ -183,6 +183,62 @@ test('question 160: a committed break of each script rule and a forbidden use ar
   });
 });
 
+function sourceTexts(): string[] {
+  return readdirSync(join(ROOT, 'src'), { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.ts')).map((path) => read(ROOT, join('src', path)));
+}
+
+// How often the code of src/ holds the text, the places that define a function of that name left out.
+function uses(texts: string[], text: string): number {
+  return texts.reduce((sum, source) => sum + source.replaceAll(`function ${text}`, '').split(text).length - 1, 0);
+}
+
+function holder(texts: string[], text: string): string {
+  const [only, ...others] = texts.filter((source) => source.includes(text));
+  assert.ok(only !== undefined && others.length === 0, `${text} stands in ${others.length + (only === undefined ? 0 : 1)} files of src/`);
+  return only;
+}
+
+test('question 160: a step of check ends the run by throwing, so no step hands errors back beside its result', () => {
+  const command = holder(sourceTexts(), 'export async function check(');
+  assert.ok(command.includes('throw new Stop('));
+  assert.deepEqual(command.split('\n').filter((line) => /return \{ errors\b|'errors' in|\| \{ errors: ErrorItem\[\] \}>/.test(line)), []);
+});
+
+test('question 160: the key of a verdict, the prompt of a review and the types of a file are each worked out in one place, which every command calls', () => {
+  const texts = sourceTexts();
+  assert.deepEqual(Object.fromEntries(['reviewKey(', 'buildPrompt(', '.content.test('].map((text) => [text, uses(texts, text)])), { 'reviewKey(': 1, 'buildPrompt(': 1, '.content.test(': 1 });
+  for (const name of ['check', 'tryRule', 'explain']) assert.match(holder(texts, `export async function ${name}(`), /\breviewOf\(/, name);
+  assert.match(holder(texts, 'export function typeFiles('), /\bwalkPath\(law\.types, path, text\)/);
+  assert.match(holder(texts, 'export async function explain('), /\bwalkPath\(ctx\.law\.types, path, text\)/);
+});
+
+test('question 160: judge takes what the run judges and what it found, and one line of it decides the severity of a finding', () => {
+  const text = holder(sourceTexts(), 'function judge(');
+  const judged = text.slice(text.indexOf('function judge('));
+  assert.equal(/^function judge\(([^)]*)\)/.exec(judged)![1]!.split(',').length, 2);
+  assert.equal(judged.split("'error' : 'warning'").length - 1 + (judged.split("'warning' : 'error'").length - 1), 1);
+});
+
+test('question 160: no provider imports a module that imports it back, and a ring planted among the providers is found (control)', async () => {
+  await inTemp(async (dir) => {
+    const repo = cloneOfHead(dir);
+    const rule = 'no-import-cycles';
+    const { rules } = parse(read(repo, '.lawcheck/law.yaml')) as { rules: Record<string, unknown> };
+    for (const name of readdirSync(join(repo, '.lawcheck/rules'))) if (name !== 'lib' && name !== `${rule}.mjs`) rmSync(join(repo, '.lawcheck/rules', name));
+    write(repo, '.lawcheck/law.yaml', stringify({ lawcheck: '0.1.0', rules: { [rule]: rules[rule] }, types: { provider: { paths: ['src/providers/**', 'src/adapters/providers/**'], rules: [rule] } } }));
+    const rings = async (message: string): Promise<string[]> => {
+      git(repo, 'add', '-A');
+      git(repo, 'commit', '-q', '-m', message);
+      const { report } = await blocking(repo);
+      return report.findings.map((f) => `${f.file}:${f.line} ${f.rule}`).sort();
+    };
+    assert.deepEqual(await rings('the providers alone'), []);
+    write(repo, 'src/providers/ring.ts', "import { back } from './back.js';\nexport const ring = () => back;\n");
+    write(repo, 'src/providers/back.ts', "import { ring } from './ring.js';\nexport const back = () => ring;\n");
+    assert.deepEqual(await rings('a ring'), [`src/providers/back.ts:1 ${rule}`, `src/providers/ring.ts:1 ${rule}`]);
+  });
+});
+
 const COMMANDS = ['check', 'docs', 'doctor', 'explain', 'init', 'prime', 'try'];
 
 // Each entry names where the code lies before and after its move into the folder of its layer, so a move changes nothing here. One type per command: a command may import its own folder and no other command.
