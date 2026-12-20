@@ -33,6 +33,17 @@ export function usesToRead(files: string[], judged: TypedFile[]): UsesToRead {
   return out;
 }
 
+export interface LanguageRead {
+  read: boolean;
+  language: string | null;
+}
+
+// Whether the uses of a file can be read, and in which language.
+export function languageRead(files: string[], path: string, text: string): LanguageRead {
+  const reader = readerOf(path, text, siblingsOf(files));
+  return reader.reader ? { read: true, language: reader.view?.language ?? null } : { read: false, language: null };
+}
+
 export interface UsesAsked {
   root: string;
   files: string[];

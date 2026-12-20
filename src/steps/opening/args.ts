@@ -63,9 +63,14 @@ function readWords(command: CommandName, given: string[]): Read {
 export function readArguments(argv: string[]): Read {
   const [name, ...given] = argv;
   if (name === undefined) return { problem: `no command; the commands are ${LIST}`, command: null };
-  const command = COMMANDS.find((known) => known === name);
-  if (command === undefined) return { problem: `unknown command '${name}'; the commands are ${LIST}`, command: null };
+  const command = commandNamed(argv);
+  if (command === null) return { problem: `unknown command '${name}'; the commands are ${LIST}`, command: null };
   return readWords(command, given);
+}
+
+// The command the program was started with, which an error names even when the other arguments are wrong.
+export function commandNamed(argv: string[]): CommandName | null {
+  return COMMANDS.find((known) => known === argv[0]) ?? null;
 }
 
 export function numberFlag(args: Arguments, flag: string): number | null {

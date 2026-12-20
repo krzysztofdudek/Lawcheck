@@ -1,8 +1,5 @@
-import { realpathSync } from 'node:fs';
-import { LOADED_FROM } from './adapters/own-files/package.js';
-import { findProgram } from './adapters/processes/find-program.js';
-import type { ErrorItem } from './core/report/shapes.js';
-import { git } from './thread.js';
+import type { Git } from '../../adapters/git/git.js';
+import type { ErrorItem } from '../../core/report/shapes.js';
 
 export const OLDEST_NODE = 24;
 export const OLDEST_GIT: readonly [number, number] = [2, 34];
@@ -14,21 +11,6 @@ export interface Runtime {
   packageDir: string;
   // The node first on PATH, unless it is the program this run is on, as Bun's own stand-in for node is.
   nodeOnPath: string | null;
-}
-
-function otherNode(): string | null {
-  const found = findProgram('node', process.env);
-  if (found === null) return null;
-  try {
-    return realpathSync(found) === realpathSync(process.execPath) ? null : found;
-  } catch {
-    return found;
-  }
-}
-
-export function runtimeNow(): Runtime {
-  const versions = process.versions as Record<string, string | undefined>;
-  return { node: process.versions.node, bun: versions.bun, pnp: versions.pnp, packageDir: LOADED_FROM, nodeOnPath: versions.bun === undefined ? null : otherNode() };
 }
 
 function refusal(message: string, next: string): ErrorItem {
@@ -78,7 +60,7 @@ export function gitRefusal(text: string): ErrorItem | null {
 }
 
 // A git that cannot start, or prints no version, is left to the command, which names it as no-git.
-export function gitNow(cwd: string): string | null {
+export function gitNow(git: Git, cwd: string): string | null {
   try {
     const result = git.run(cwd, ['--version']);
     return result.status === 0 ? result.stdout.toString('utf8') : null;

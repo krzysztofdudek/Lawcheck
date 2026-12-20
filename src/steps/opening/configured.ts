@@ -1,12 +1,15 @@
 import { join } from 'node:path';
 import { isReadThroughLink, isSeen } from '../../adapters/disk/places.js';
+import { fileNow, readWhole } from '../../adapters/disk/read-file.js';
 import { ConfigTooLarge, readSettings } from '../../adapters/disk/settings-files.js';
 import type { Git } from '../../adapters/git/git.js';
 import { Stop } from '../../core/report/errors.js';
 import { CONFIG_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
+import { runnerOf } from '../../core/settings/runners.js';
 import type { ReviewerConfig, SettingProblem, Sources } from '../../core/settings/settings.js';
+import { decode } from '../../core/text/lines.js';
 import { count, mib } from '../../core/text/numbers.js';
 import type { RunTools } from './run-tools.js';
 import { throughLink } from './work-law.js';
@@ -67,6 +70,21 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
   if ('problems' in configured) return { errors: problemErrors(root, configured.problems, committed) };
   if (configured.config.provider !== null) hideKeysOf(configured.config);
   return configured;
+}
+
+// The text of config.yaml in the work tree, or null when it has none.
+export function configText(root: string): string | null {
+  return fileNow(join(root, CONFIG))?.toString('utf8') ?? null;
+}
+
+// The runner config.yaml names, read even where its other settings are wrong, or null where the file cannot be read.
+export function runnerNamed(root: string): string | null {
+  try {
+    const bytes = readWhole(join(root, CONFIG), CONFIG);
+    return bytes.length > CONFIG_BYTES ? null : runnerOf(decode(bytes));
+  } catch {
+    return null;
+  }
 }
 
 export function loadConfigured(tools: RunTools, root: string, committed?: Committed): Configured {

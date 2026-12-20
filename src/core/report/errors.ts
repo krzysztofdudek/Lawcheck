@@ -1,3 +1,4 @@
+import { firstLine } from '../text/lines.js';
 import { count, mib } from '../text/numbers.js';
 import { FILE_LINES, FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
 import type { ErrorItem } from './shapes.js';
@@ -12,6 +13,10 @@ export class Stop extends Error {
 
 export function usage(message: string): Stop {
   return new Stop([{ code: 'usage', file: null, line: null, message }]);
+}
+
+export function internalError(error: unknown): ErrorItem {
+  return { code: 'internal', file: null, line: null, message: firstLine(error) || 'an unknown failure' };
 }
 
 export class FileTooLarge extends Error {
