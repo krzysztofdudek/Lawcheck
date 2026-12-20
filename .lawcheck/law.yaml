@@ -39,7 +39,7 @@ rules:
 types:
   source:
     about: Lawcheck's own code. A file outside every folder below may use nothing.
-    paths: ["src/**", "!src/{args,check,cli,docs,doctor,environment,explain,init,main,output,prime,try,work}.ts", "!src/bin.cts"]
+    paths: ["src/**", "!src/{args,check,cli,docs,doctor,environment,explain,init,main,prime,try,work}.ts", "!src/bin.cts"]
     may_use: []
     rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why]
     types:

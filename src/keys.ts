@@ -19,10 +19,6 @@ export function addKeys(keys: string[]): void {
   known = [...new Set([...known, ...keys])];
 }
 
-export function knownKeys(): string[] {
-  return known;
-}
-
 export function hide(text: string): string {
   return hidden(text, known);
 }

@@ -18,7 +18,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
    - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/steps/running/review-ask.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
    - the waivers drop the findings they cover (`src/core/waivers/waivers.ts`), and `src/core/judgement/` splits the findings into the change and the debt and picks the next step;
    - `src/steps/opening/law-changes.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
-5. `src/output.ts` renders the report as text or as JSON, and escapes every character that `I-out-1` keeps out of the output. Exit 0 is a pass, 1 a failure, 2 an error.
+5. `src/output/check.ts` renders the report as text or as JSON, and `src/output/safe.ts` escapes every character that `I-out-1` keeps out of the output. Exit 0 is a pass, 1 a failure, 2 an error.
 
 `src/guard/guard.ts` is a separate process. It ends the runners, program calls and temporary folders that would outlive the tool when the tool itself is killed.
 
@@ -30,12 +30,11 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/cli.ts` | the main thread: signals, the worker, git calls, the lines for the guard, the step and memory watch, the write of the result |
 | `src/work.ts` | the worker that runs one command |
 | `src/main.ts` | the choice of command, the environment refusal, `internal` |
-| `src/args.ts` | the usage of every command, and its result |
+| `src/args.ts` | the result of a command, and the result of one that an error ended |
 | `src/environment.ts` | the supported Node and git, and the refusal of the rest |
 | `src/keys.ts` | the keys of a run, which Lawcheck writes as `[key]` in everything it prints or writes |
 | `src/thread.ts` | what a thread of the tool holds once and hands to every step: the record of the step, what must not outlive the tool, git, and the runners of script rules |
 | `src/check.ts` | the command `check` |
-| `src/output.ts` | the report and the errors as text and as JSON |
 | `src/init.ts`, `src/prime.ts`, `src/explain.ts`, `src/try.ts`, `src/docs.ts`, `src/doctor.ts` | the other commands |
 
 The first files of `src/core/` hold code that reads no disk, starts no process and looks at no clock:
@@ -76,6 +75,19 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/review/masking.ts` | a text with each given key written as `[key]` |
 | `src/core/judgement/judge.ts` | the report, made from what a run judged and what it found |
 | `src/core/judgement/next.ts` | the findings that block, and the next step of the report |
+
+`src/output/` lays out what every command prints, as text and as JSON. A command gathers the facts and passes them in with the function that masks the reviewer's keys:
+
+| File | What it holds |
+|---|---|
+| `src/output/safe.ts` | a text with its keys masked and its characters escaped, and the JSON document of a command |
+| `src/output/check.ts`, `src/output/check-notes.ts` | the report of `check`, and its lines on a changed law and on added waivers |
+| `src/output/sarif.ts` | the report as a SARIF log |
+| `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, and their next step for the command that ran |
+| `src/output/explain-file.ts`, `src/output/explain-law.ts`, `src/output/explain-tree.ts` | what `explain` says of a file, of a folder, a type or a rule, and of a syntax tree |
+| `src/output/try.ts`, `src/output/doctor.ts`, `src/output/init.ts`, `src/output/docs.ts` | what each of these commands prints |
+| `src/output/prime.ts` | the primer, shortened until it fits its budget |
+| `src/output/usage.ts` | the usage of every command |
 
 The runner, the guard and the thread that parses are programs of their own, and what crosses between them and the tool is a message of `src/protocol/`:
 

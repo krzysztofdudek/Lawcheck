@@ -17,7 +17,7 @@ import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { mib } from './core/text/numbers.js';
 import { hiddenJson, hide, useKeys } from './keys.js';
-import { renderErrors } from './output.js';
+import { renderErrors } from './output/errors.js';
 import { readFromCommand } from './protocol/command-thread.js';
 import type { CommandStart } from './protocol/command-thread.js';
 import { lastStep } from './protocol/progress-layout.js';
@@ -114,7 +114,7 @@ export function start(): void {
       process.stderr.write(safeText(`error[${item.code}]  ${hide(item.message)}\n`), () => exit(2));
       return;
     }
-    const text = renderErrors([item], json, named);
+    const text = renderErrors([item], { json, hide, command: named });
     writeOut(json ? safeJson(hiddenJson(text)) : safeText(text), 2);
   };
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {

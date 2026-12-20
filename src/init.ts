@@ -1,12 +1,13 @@
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync, statSync, writeSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { version } from './adapters/own-files/package.js';
-import { documentOf, errorResult, usageError } from './args.js';
+import { errorResult, usageError } from './args.js';
 import type { CheckContext, Result } from './args.js';
 import { ignoresPath, listedPaths, listFiles, showPrefix, workTreeProblem } from './adapters/git/questions.js';
 import { git } from './thread.js';
 import { Stop } from './core/report/errors.js';
 import { LAW } from './core/report/paths.js';
+import { initJson, initText } from './output/init.js';
 import { noWords } from './steps/opening/args.js';
 import type { Arguments } from './steps/opening/args.js';
 import { findRoot, noGit, WRITE_BY_HAND } from './steps/opening/root.js';
@@ -38,7 +39,6 @@ export function lawText(packageVersion: string): string {
 
 export const GITIGNORE = '.local/\nconfig.local.yaml\n';
 const IGNORE = '.lawcheck/.gitignore';
-const NEXT = 'describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)';
 
 function already(place: string, below = false): Stop {
   return new Stop([
@@ -137,14 +137,5 @@ export async function init(args: Arguments, context: CheckContext, json: boolean
     return { prefix, created, kept, ignored: !lstatSync(join(cwd, '.lawcheck')).isSymbolicLink() && ignoresPath(git, cwd, LAW) };
   });
   if ('errors' in outcome) return errorResult(outcome.errors, json, 'init');
-  const { prefix, created, kept, ignored } = outcome;
-  if (json) {
-    return { code: 0, stdout: documentOf({ schema: 'lawcheck-init/0', root: prefix, created, kept, next: { command: null, text: ignored ? `git ignores ${LAW}, so remove the line that ignores it, then ${NEXT}` : NEXT } }) };
-  }
-  const first = kept.length === 0 ? `lawcheck: created ${created.join(' and ')}` : `lawcheck: created ${created.join(' and ')}; kept ${kept.join(' and ')}`;
-  const lines = [first];
-  if (prefix !== '') lines.push(`note: the law covers only the files below ${prefix}`);
-  if (ignored) lines.push(`note: git ignores ${LAW}, so no commit carries the law and no other checkout has it; remove the line that ignores it, as \`git check-ignore -v ${LAW}\` shows`);
-  lines.push('', 'Nothing is checked yet: the law has no types.', `next: ${NEXT}`);
-  return { code: 0, stdout: lines.join('\n') + '\n' };
+  return { code: 0, stdout: json ? initJson(outcome) : initText(outcome) };
 }

@@ -19,8 +19,10 @@ import { plain } from '../../dist/core/text/escapes.js';
 import { firstLine as toolFirstLine, splitLines } from '../../dist/core/text/lines.js';
 import * as names from '../../dist/core/text/names.js';
 import { comparePaths } from '../../dist/core/text/order.js';
-import * as output from '../../dist/output.js';
-import { NO_REVIEWER } from '../../dist/prime.js';
+import { renderReport } from '../../dist/output/check.js';
+import { addedWaiversLine } from '../../dist/output/check-notes.js';
+import { renderErrors } from '../../dist/output/errors.js';
+import { NO_REVIEWER } from '../../dist/output/prime.js';
 import { findRoot } from '../../dist/steps/opening/root.js';
 import { git as toolGit } from '../../dist/thread.js';
 import { addedWaivers, MARKER, parseWaivers } from '../../dist/core/waivers/waivers.js';
@@ -124,7 +126,7 @@ const COPIES: Copy[] = [
   { piece: 'LARGEST', hook: () => hookTurn.LARGEST, tool: () => limits.FILE_TEXT_BYTES, equal: ONCE },
   { piece: 'OWN', hook: () => hookSnapshot.OWN, tool: () => `${LOCAL}/`, equal: ONCE },
   { piece: 'isLaw', hook: hookTurn.isLaw, tool: touchesLaw, equal: [[LAW], [CONFIG], [`${RULES_DIR}a.mjs`], [`${RULES_DIR}lib/a.mjs`], ['.lawcheck/rules'], ['.lawcheck/config.local.yaml'], ['.lawcheck/verdicts'], ['.lawcheck/.local/a'], ['a/.lawcheck/law.yaml'], ['src/a.ts']] },
-  { piece: 'SHOWN', hook: () => shownOf(hookTurn.turnMessage({ waivers: SEVEN, law: [], gone: [] })), tool: () => shownOf(output.addedWaiversLine(SEVEN as never)!), equal: ONCE },
+  { piece: 'SHOWN', hook: () => shownOf(hookTurn.turnMessage({ waivers: SEVEN, law: [], gone: [] })), tool: () => shownOf(addedWaiversLine(SEVEN as never, (text) => text)!), equal: ONCE },
   { piece: 'splitZ', hook: hookSnapshot.splitZ, tool: splitZ, equal: [...BYTES, Buffer.concat(BYTES.flatMap((bytes) => [bytes, Buffer.from([0])])), Buffer.from('a\0\0b\0c')].map((bytes) => [bytes]) },
   { piece: 'comparePaths', hook: () => hookSnapshot.changedInTurn('', null, { files: Object.fromEntries(PATHS.map((path) => [path, '-'])) }, DEADLINE), tool: () => [...PATHS].sort(comparePaths), equal: ONCE },
   // The hook knows the line by its start alone.
@@ -135,7 +137,8 @@ const COPIES: Copy[] = [
     tool: () => {
       const run = { mode: 'full', base: null, changed: 1, debt: [], waivers: [] } as const;
       const finding = { code: 'r', rule: 'r', severity: 'error', debt: false, file: 'a.ts', type: 't', message: 'm', why: 'w' } as never;
-      const printed = [output.renderReport({ ...run, findings: [] }, false), output.renderReport({ ...run, findings: [finding] }, false), output.renderErrors([{ code: 'usage', file: null, line: null, message: 'x' }], false)];
+      const printing = { json: false, hide: (text: string) => text };
+      const printed = [renderReport({ ...run, findings: [] }, printing), renderReport({ ...run, findings: [finding] }, printing), renderErrors([{ code: 'usage', file: null, line: null, message: 'x' }], { ...printing, command: 'check' })];
       return printed.map((text) => /^lawcheck: [A-Z]+ {2}/.exec(text)?.[0]);
     },
     equal: ONCE,

@@ -1,28 +1,31 @@
 import { lstatSync } from 'node:fs';
 import { compilePattern } from './core/law/glob.js';
-import { patternFor, takesWaivers, walk } from './core/law/law.js';
+import { patternFor, walk } from './core/law/law.js';
 import type { Law, TypeDef } from './core/law/law.js';
-import { listInForce, mayUsePart } from './core/law/may-use.js';
+import { listInForce } from './core/law/may-use.js';
 import { ruleKind } from './core/law/rule-files.js';
 import { filesOfTypes, walkPath } from './core/law/typing.js';
 import { Stop, readError, usage } from './core/report/errors.js';
-import { USES_FILE_BYTES } from './core/report/limits.js';
-import { RULES_DIR, WRITTEN } from './core/report/paths.js';
+import { WRITTEN } from './core/report/paths.js';
 import type { RuleFile } from './core/rule-answers/shapes.js';
 import { decode, isBinary, splitLines } from './core/text/lines.js';
 import { cannotExist, onDisk } from './core/text/names.js';
 import { nearPart } from './core/text/near.js';
-import { plural } from './core/text/numbers.js';
 import { waivable, waiversIn } from './core/waivers/waivers.js';
 import type { Waiver } from './core/waivers/waivers.js';
-import { documentOf, errorResult, usageError } from './args.js';
+import { errorResult, usageError } from './args.js';
 import type { CheckContext, Result } from './args.js';
 import { nestedReason, repositoryHolding } from './adapters/git/nested.js';
 import { ignoresPath, listedPaths, listFiles } from './adapters/git/questions.js';
-import { shown } from './output.js';
+import { hide } from './keys.js';
+import { fileJson, fileText } from './output/explain-file.js';
+import type { FileAnswer, Review, RuleItem } from './output/explain-file.js';
+import { folderJson, folderText, ruleJson, ruleText, typeJson, typeText } from './output/explain-law.js';
+import type { FolderAnswer, RuleAnswer, TypeAnswer } from './output/explain-law.js';
+import { treeJson, treeText } from './output/explain-tree.js';
 import { git, record, tools } from './thread.js';
 import { readNodes } from './protocol/flat-tree.js';
-import type { Absent, FlatNode, TreeAnswer } from './protocol/flat-tree.js';
+import type { TreeAnswer } from './protocol/flat-tree.js';
 import { onceReader } from './adapters/disk/once-reader.js';
 import { readerOf, siblingsOf } from './adapters/readers/choose-reader.js';
 import { ownersOf } from './adapters/readers/owners.js';
@@ -38,51 +41,9 @@ import { typeAll } from './steps/opening/work-files.js';
 import { resolveCompanions } from './steps/running/companions.js';
 import type { Companions } from './steps/running/companions.js';
 import { reviewOf } from './steps/running/review-state.js';
-import type { ReviewState } from './steps/running/review-state.js';
 import { guardRunner } from './steps/running/script-guard.js';
 import { ruleView } from './steps/running/script-view.js';
 import { stopped } from './steps/running/stopped.js';
-
-type Review = ReviewState['state'];
-
-const REVIEW_TEXT: Record<Review, string> = {
-  reviewed: 'reviewed',
-  failed: 'failed earlier',
-  'too-large': 'too large to review',
-  'not-reviewed': 'not reviewed',
-};
-
-const NO_LIST = 'any file; no type on the way up has may_use';
-const LIMIT = 50;
-
-interface RuleItem {
-  id: string;
-  kind: 'script' | 'reviewer';
-  status: string;
-  why: string;
-  from: string;
-  review: Review | null;
-}
-
-interface Matched {
-  type: string;
-  pattern: string;
-  content: string | null;
-}
-
-export interface FileAnswer {
-  path: string;
-  exists: boolean;
-  type: TypeDef | null;
-  chain: TypeDef[];
-  none: string | null;
-  matched: Matched[];
-  notMatched: { type: string; content: string }[];
-  then: string | null;
-  uses: { read: boolean; language: string | null } | null;
-  rules: RuleItem[];
-  waivers: { line: number; rule: string; reason: string }[];
-}
 
 export function names(ids: string[]): string {
   return ids.length <= 1 ? (ids[0] ?? '') : `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}`;
@@ -250,121 +211,28 @@ function absent(ctx: Opened, path: string): FileAnswer {
   };
 }
 
-function mayUseLine(type: TypeDef): string {
-  return `  may use:  ${mayUsePart(type, '  ') ?? NO_LIST}`;
-}
-
-function mayUseJson(type: TypeDef | null): { types: string[]; from: string | null } | null {
-  if (type === null) return null;
-  const inForce = listInForce(type);
-  if (inForce === null) return null;
-  return { types: inForce.list, from: inForce.from === type ? null : inForce.from.id };
-}
-
-function ruleLines(rules: RuleItem[]): string[] {
-  if (rules.length === 0) return ['  rules:  none'];
-  return ['  rules:', ...rules.map((r) => `    ${r.id}  ${r.kind}  ${r.status}  from ${r.from}${r.review === null ? '' : `  ${REVIEW_TEXT[r.review]}`}  ${r.why}`)];
-}
-
-export function fileText(answer: FileAnswer): string {
-  const lines = [answer.exists ? shown(answer.path) : `${shown(answer.path)}  (does not exist yet)`];
-  const type = answer.type;
-  if (type === null) {
-    lines.push(answer.none !== null ? `  type:  none: ${answer.none}` : `  type:  depends on its text: ${answer.then}`);
-    return lines.join('\n') + '\n';
-  }
-  lines.push(`  type:  ${type.id}  (${answer.chain.map((t) => t.id).join(' > ')})${type.about === null ? '' : `  ${shown(type.about)}`}`);
-  const matched = answer.matched.map((m) => `${m.type} by "${shown(m.pattern)}"${m.content === null ? '' : ` and content "${shown(m.content)}"`}`);
-  const not = answer.notMatched.map((n) => `not ${n.type}: content "${shown(n.content)}" does not match`);
-  lines.push(`  matched:  ${[...matched, ...not].join(', ')}`);
-  if (answer.then !== null) lines.push(`  then:  ${answer.then}`);
-  lines.push(mayUseLine(type));
-  if (answer.uses !== null) lines.push(`  uses:  ${answer.uses.read ? (answer.uses.language === null ? 'none: the file has no script block' : `read as ${answer.uses.language}`) : 'not read: Lawcheck has no reader for this file'}`);
-  lines.push(...ruleLines(answer.rules));
-  if (answer.exists) {
-    if (answer.waivers.length === 0) lines.push('  waivers:  none');
-    else lines.push('  waivers:', ...answer.waivers.map((w) => `    ${shown(answer.path)}:${w.line}  ${w.rule}  ${shown(w.reason)}`));
-  } else if (/[*?[\]{}]/.test(answer.path)) {
-    lines.push('  pattern:  none; explain takes one path, so * ? [ ] { } in it are letters of a name and select nothing');
-  }
-  return lines.join('\n') + '\n';
-}
-
-function fileJson(answer: FileAnswer): unknown {
-  return {
-    schema: 'lawcheck-explain/0',
-    subject: 'file',
-    path: answer.path,
-    exists: answer.exists,
-    type: answer.type?.id ?? null,
-    chain: answer.chain.map((t) => t.id),
-    about: answer.type?.about ?? null,
-    none: answer.none,
-    matched: answer.matched,
-    not_matched: answer.notMatched,
-    then: answer.then,
-    may_use: mayUseJson(answer.type),
-    uses: answer.uses,
-    rules: answer.rules,
-    waivers: answer.waivers,
-  };
-}
-
-function list(lines: string[], files: string[]): void {
-  for (const file of files.slice(0, LIMIT)) lines.push(`    ${file}`);
-  if (files.length > LIMIT) lines.push(`    ... ${files.length - LIMIT} more (--json lists all)`);
-}
-
-function directory(ctx: Opened, path: string, json: boolean): string {
+function folderAnswer(ctx: Opened, path: string): FolderAnswer {
   const below = path === '.' ? ctx.files : ctx.files.filter((file) => file.startsWith(`${path}/`));
   const { typed } = typeAll(record, { ...ctx, files: below });
   const counts = new Map<string, number>();
   for (const file of typed) counts.set(file.type.id, (counts.get(file.type.id) ?? 0) + 1);
-  const types: { type: string | null; files: number }[] = [];
+  const types: FolderAnswer['types'] = [];
   walk(ctx.law.types, (type) => {
     const count = counts.get(type.id);
     if (count !== undefined) types.push({ type: type.id, files: count });
   });
   if (below.length > typed.length) types.push({ type: null, files: below.length - typed.length });
-  const label = path === '.' ? './' : `${path}/`;
-  if (json) return documentOf({ schema: 'lawcheck-explain/0', subject: 'directory', path: label, files: below.length, types });
-  const lines = [`${shown(label)}  ${plural(below.length, 'file')}`, ...types.map((t) => `  ${t.type ?? 'no type'}  ${plural(t.files, 'file')}`)];
-  return lines.join('\n') + '\n';
+  return { path: path === '.' ? './' : `${path}/`, files: below.length, types };
 }
 
-function typeAnswer(ctx: Opened, id: string, json: boolean): string {
+function typeAnswer(ctx: Opened, id: string): TypeAnswer {
   const type = ctx.law.byId.get(id)!;
   const { typed } = typeAll(record, ctx);
-  const files = filesOfTypes(typed, ctx.law).get(id) ?? [];
   const chain = chainOf(type);
-  const rules = rulesOf(ctx, chain, null);
-  if (json) {
-    return documentOf({
-      schema: 'lawcheck-explain/0',
-      subject: 'type',
-      id,
-      chain: chain.map((t) => t.id),
-      about: type.about,
-      paths: type.paths,
-      content: type.expression,
-      may_use: mayUseJson(type),
-      rules: rules.map(({ review: _review, ...rest }) => rest),
-      subtypes: type.types.map((t) => t.id),
-      waivers: takesWaivers(type),
-      files,
-    });
-  }
-  const lines = [`type ${id}  (${chain.map((t) => t.id).join(' > ')})${type.about === null ? '' : `  ${shown(type.about)}`}`, `  paths:  ${shown(type.paths.join(', '))}`];
-  if (type.expression !== null) lines.push(`  content:  ${shown(type.expression)}`);
-  lines.push(mayUseLine(type), ...ruleLines(rules));
-  if (!takesWaivers(type)) lines.push('  waivers:  not read; a waiver marker in its files is text');
-  lines.push(`  subtypes:  ${type.types.length === 0 ? 'none' : type.types.map((t) => t.id).join(', ')}`);
-  lines.push(`  files:  ${files.length}`);
-  list(lines, files);
-  return lines.join('\n') + '\n';
+  return { type, chain, rules: rulesOf(ctx, chain, null), files: filesOfTypes(typed, ctx.law).get(id) ?? [] };
 }
 
-async function ruleAnswer(ctx: Opened, id: string, json: boolean): Promise<string> {
+async function ruleAnswer(ctx: Opened, id: string): Promise<RuleAnswer> {
   const rule = ctx.law.rules.get(id)!;
   const kind = ruleKind(ctx.kinds, id);
   const { typed } = typeAll(record, ctx);
@@ -373,7 +241,6 @@ async function ruleAnswer(ctx: Opened, id: string, json: boolean): Promise<strin
     if (type.rules.includes(id)) onTypes.push(type.id);
   });
   const bound = typed.filter((file) => file.rules.includes(id));
-  const files = bound.map((file) => file.path);
   let reviewed: number | null = null;
   if (kind === 'reviewer') {
     const passes = readPasses(ctx.root, ctx.law.signers);
@@ -382,26 +249,9 @@ async function ruleAnswer(ctx: Opened, id: string, json: boolean): Promise<strin
     const run = { ...ctx, reviewers: ctx.kinds.reviewers, companions };
     reviewed = bound.filter((file) => passes.has(reviewOf(run, { path: file.path, text: file.text, waivers: waiversIn(file, rules).waivers }, id).pair)).length;
   }
-  const file = `${RULES_DIR}${id}.${kind === 'script' ? 'mjs' : 'md'}`;
-  const context = rule.context === null ? null : rule.context.map((item) => item.path);
-  const companion = rule.companion?.path ?? null;
-  const reviewer = kind !== 'reviewer' || ctx.config.provider === null ? null : { provider: ctx.config.provider, model: ctx.config.model, from: ctx.from };
-  if (json) {
-    return documentOf({ schema: 'lawcheck-explain/0', subject: 'rule', id, kind, status: rule.status, why: rule.why, file, context, companion, types: onTypes, files, reviewed, reviewer });
-  }
-  const lines = [`rule ${id}  ${kind}  ${rule.status}`, `  why:  ${rule.why}`, `  file:  ${file}`];
-  if (context !== null) lines.push(`  context:  ${context.join(', ')}`);
-  if (companion !== null) lines.push(`  companion:  ${companion}`);
-  if (kind === 'reviewer') lines.push(`  judged by:  ${reviewerInForce(ctx) ?? 'no reviewer set'}`);
-  if (onTypes.length === 0) {
-    lines.push('  on types:  none; it judges no file until a type lists it', '  binds:  0 files');
-    return lines.join('\n') + '\n';
-  }
-  lines.push(`  on types:  ${onTypes.join(', ')}`);
-  const verdictPart = reviewed === null ? '' : `; ${reviewed} ${reviewed === 1 ? 'has' : 'have'} a verdict for their content`;
-  lines.push(`  binds:  ${plural(files.length, 'file')}${verdictPart}`);
-  list(lines, files);
-  return lines.join('\n') + '\n';
+  const { provider, model } = ctx.config;
+  const reviewer = kind !== 'reviewer' || provider === null ? null : { provider, model, from: ctx.from };
+  return { rule, kind, onTypes, files: bound.map((file) => file.path), reviewed, reviewer, judge: reviewerInForce(ctx) };
 }
 
 // A file system that ignores case finds SRC/core/price.ts at src/core/price.ts, which git lists under that spelling alone; the answer is about the file git lists.
@@ -424,54 +274,6 @@ function spelledAsListed(root: string, path: string, listed: Set<string>): strin
     }
   });
   return same.length === 1 ? same[0]! : path;
-}
-
-const TREE_DEPTH = 12;
-const TREE_LINES = 200;
-const LEAF_CHARS = 40;
-
-const NO_TREE: Record<Absent, (language: string | null) => string> = {
-  'no-reader': () => 'no reader reads the language of this file, or a Vue or Svelte file has no script block',
-  'too-large': () => `the parsed text holds more than ${USES_FILE_BYTES / 1024} KiB`,
-  'reader-failed': (language) => `Lawcheck could not load the grammar of ${language}, or the parser failed on the file`,
-};
-
-function leafText(text: string): string {
-  const points = Array.from(text);
-  return `"${shown(points.length > LEAF_CHARS ? `${points.slice(0, LEAF_CHARS).join('')}...` : text)}"`;
-}
-
-// A tree can be thousands of nodes deep, so nothing here recurses: the nodes come in preorder, each after its parent.
-function treeText(path: string, text: string, language: string, nodes: FlatNode[]): string {
-  const up = new Int32Array(nodes.length).fill(-1);
-  const depth = new Int32Array(nodes.length);
-  const children = new Int32Array(nodes.length);
-  const below = new Int32Array(nodes.length);
-  nodes.forEach((node, at) => {
-    const parent = node.parent;
-    if (parent === null) return;
-    up[at] = nodes[parent]!.named ? parent : up[parent]!;
-    if (up[at]! >= 0) depth[at] = depth[up[at]!]! + 1;
-    if (node.named && up[at]! >= 0) children[up[at]!]!++;
-  });
-  for (let at = nodes.length - 1; at >= 0; at--) if (nodes[at]!.named && up[at]! >= 0) below[up[at]!]! += below[at]! + 1;
-  const named = nodes.filter((node) => node.named).length;
-  const lines = [`${shown(path)}  ${language}  ${plural(nodes.length, 'node')}, ${named} named`];
-  let seen = 0;
-  for (let at = 0; at < nodes.length; at++) {
-    const node = nodes[at]!;
-    if (!node.named) continue;
-    seen++;
-    if (depth[at]! >= TREE_DEPTH) continue;
-    if (lines.length > TREE_LINES) {
-      lines.push(`  ... ${named - seen + 1} more named nodes; --json gives every node`);
-      break;
-    }
-    const cut = depth[at] === TREE_DEPTH - 1 && below[at]! > 0;
-    const end = cut ? `  ... ${plural(below[at]!, 'named node')} below` : children[at] === 0 ? `  ${leafText(text.slice(node.start, node.end))}` : '';
-    lines.push(`${'  '.repeat(depth[at]! + 1)}${node.field === null ? '' : `${node.field}: `}${node.type}  line ${node.line}${end}`);
-  }
-  return lines.join('\n') + '\n';
 }
 
 async function treeAnswer(root: string, cwd: string, word: string, json: boolean): Promise<string> {
@@ -503,9 +305,8 @@ async function treeAnswer(root: string, cwd: string, word: string, json: boolean
   // A step that names no file: the JSON of a tree near 512 KiB grows the run by more than the memory one file's read may add, so under the read's step it ended with memory-too-large; the bound of the whole run still holds.
   record.step(`printing the tree of ${path}`);
   const nodes = answer.tree === null ? null : readNodes(answer.tree, (node) => node);
-  if (json) return documentOf({ schema: 'lawcheck-explain/0', subject: 'tree', path, language: answer.language, absent: answer.absent, nodes });
-  if (answer.tree === null) return `${shown(path)}  ${answer.language === null ? '' : `${answer.language}  `}no tree: ${answer.absent}, ${NO_TREE[answer.absent](answer.language)}\n`;
-  return treeText(path, text, answer.language, nodes!);
+  const tree = { path, text, language: answer.language, absent: answer.absent, nodes };
+  return json ? treeJson(tree) : treeText(tree, hide);
 }
 
 function tooLong(word: string): Stop {
@@ -533,10 +334,20 @@ export async function explain(args: Arguments, context: CheckContext, json: bool
     };
     const ctx = openLaw(tools, { cwd: context.cwd, named });
     const { root, listed } = ctx;
-    if (typeId !== null) return typeAnswer(ctx, typeId, json);
-    if (ruleId !== null) return await ruleAnswer(ctx, ruleId, json);
+    if (typeId !== null) {
+      const answer = typeAnswer(ctx, typeId);
+      return json ? typeJson(answer) : typeText(answer, hide);
+    }
+    if (ruleId !== null) {
+      const answer = await ruleAnswer(ctx, ruleId);
+      return json ? ruleJson(answer) : ruleText(answer);
+    }
     const path = spelledAsListed(root, givenPath(root, context.cwd, args.words[0]!), listed);
-    if (path === '.') return directory(ctx, path, json);
+    const folder = (at: string) => {
+      const answer = folderAnswer(ctx, at);
+      return json ? folderJson(answer) : folderText(answer, hide);
+    };
+    if (path === '.') return folder(path);
     let stat: ReturnType<typeof lstatSync> | null = null;
     try {
       stat = lstatSync(onDisk(root, path));
@@ -545,13 +356,13 @@ export async function explain(args: Arguments, context: CheckContext, json: bool
       if (code === 'ENAMETOOLONG') throw tooLong(args.words[0]!);
       if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
     }
-    if (stat !== null && stat.isDirectory()) return directory(ctx, path, json);
+    if (stat !== null && stat.isDirectory()) return folder(path);
     if (stat !== null && !stat.isFile() && !stat.isSymbolicLink()) {
       const answer = untyped(path, true, 'it is no regular file, which has no type');
-      return json ? documentOf(fileJson(answer)) : fileText(answer);
+      return json ? fileJson(answer) : fileText(answer, hide);
     }
     const answer = stat === null ? absent(ctx, path) : await existing(ctx, path, stat.isSymbolicLink());
-    return json ? documentOf(fileJson(answer)) : fileText(answer);
+    return json ? fileJson(answer) : fileText(answer, hide);
   });
   if (typeof outcome !== 'string') return errorResult(outcome.errors, json, 'explain');
   return { code: 0, stdout: outcome };

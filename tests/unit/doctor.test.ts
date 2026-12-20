@@ -5,7 +5,8 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { doctorText, runChecks } from '../../dist/doctor.js';
+import { runChecks } from '../../dist/doctor.js';
+import { doctorText as made } from '../../dist/output/doctor.js';
 import { openai, ollama, withFake } from '../acceptance/fake-reviewer.ts';
 import { append, inTemp, lawcheck, makeR, makeSample, newRepository, write } from '../acceptance/helpers.ts';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -63,6 +64,8 @@ test('commands-slice §8: a skipped check names the first check it waits for', a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const doctorText = (checks: Parameters<typeof made>[0], refused: string | null = null) => made(checks, refused, (text) => text);
 
 test('commands-slice §8: the first line counts problems and notes, and each note and fail has its next line', () => {
   const text = doctorText([

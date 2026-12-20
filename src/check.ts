@@ -4,7 +4,6 @@ import type { Passes } from './adapters/verdicts/passes.js';
 import { judge } from './core/judgement/judge.js';
 import type { BuiltIn } from './core/judgement/judge.js';
 import { nextOf } from './core/judgement/next.js';
-import { lawChangeLine } from './core/law/difference.js';
 import type { TypedFile } from './core/law/typing.js';
 import { Stop } from './core/report/errors.js';
 import { touchesLaw } from './core/report/paths.js';
@@ -16,8 +15,9 @@ import type { CopyOfRules } from './core/rule-answers/outcome-error.js';
 import type { RawFinding } from './core/rule-answers/shapes.js';
 import { isBinary } from './core/text/lines.js';
 import { comparePaths } from './core/text/order.js';
-import { hide, knownKeys } from './keys.js';
-import { addedWaiversLine } from './output.js';
+import { hide } from './keys.js';
+import { addedWaiversLine, lawChangedLine, lawEditedLine } from './output/check-notes.js';
+import { shownWith } from './output/safe.js';
 import { theChange } from './steps/opening/change.js';
 import type { Change } from './steps/opening/change.js';
 import { writeRules } from './steps/opening/commit-rules.js';
@@ -147,7 +147,7 @@ async function checkAt(options: CheckOptions, context: CheckContext, front: Fron
     calls_made: made?.sent ?? 0,
     passes_recorded: made?.passesRecorded ?? 0,
   };
-  report.next = nextOf(report, { config, cap, review: command, keys: knownKeys() });
+  report.next = nextOf(report, { config, cap, review: command, hide });
   addNotes(report, options, front, change);
   return report;
 }
@@ -229,13 +229,13 @@ function addNotes(report: Report, options: CheckOptions, front: Front, { base, c
   if (report.lawChanged) {
     const told = lawChanges(tools, { root, base: base!, files, changed });
     const from = typeof options.lawFrom === 'string' ? options.lawFrom : null;
-    if (!options.full && from === null) notes.push(`note: the law changed in this change; lawcheck check --full${options.base === null ? '' : ` --base ${options.base}`} shows what it finds in the rest of the code`);
+    if (!options.full && from === null) notes.push(lawChangedLine(options.base));
     if (told.length > 0) {
       report.lawChanges = told;
-      notes.push(lawChangeLine(told, from === null ? 'this change edits the law that judges it' : `this change edits its own law, and the law of ${from} judged it`));
+      notes.push(lawEditedLine(told, from));
     }
   }
-  const addedLine = addedWaiversLine(report.waivers);
+  const addedLine = addedWaiversLine(report.waivers, shownWith(hide));
   if (addedLine !== null) notes.push(addedLine);
   const unseen = chosen === null ? unseenRepositories(root, listed, law) : null;
   if (unseen !== null) notes.push(unseen);

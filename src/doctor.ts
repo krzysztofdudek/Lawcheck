@@ -6,7 +6,7 @@ import type { Read, TypedFile } from './core/law/typing.js';
 import { placeOf } from './core/report/codes.js';
 import { Stop } from './core/report/errors.js';
 import { CONFIG, LAW, touchesLaw } from './core/report/paths.js';
-import type { ErrorItem } from './core/report/shapes.js';
+import type { ErrorItem, Next } from './core/report/shapes.js';
 import { sortErrors } from './core/report/sorting.js';
 import { checkAnswer } from './core/review/answer.js';
 import type { Provider } from './core/review/provider.js';
@@ -21,10 +21,12 @@ import { listedPaths, listFiles, showPrefix, workTreeProblem } from './adapters/
 import { GitFailed, NoGit } from './adapters/git/git.js';
 import { findProgram } from './adapters/processes/find-program.js';
 import { join } from 'node:path';
-import { documentOf, usageError } from './args.js';
+import { usageError } from './args.js';
 import type { CheckContext, Result } from './args.js';
 import { git, record, tools } from './thread.js';
-import { commandIn, forCommand, nextOfErrors, shown } from './output.js';
+import { doctorJson, doctorText } from './output/doctor.js';
+import type { Check, State } from './output/doctor.js';
+import { commandIn, forCommand, nextOfErrors } from './output/next.js';
 import { hide } from './keys.js';
 import { onceReader } from './adapters/disk/once-reader.js';
 import type { Env } from './adapters/processes/find-program.js';
@@ -41,21 +43,6 @@ import { ruleFileErrors, typingErrors } from './steps/opening/work-files.js';
 import { lawErrors } from './steps/opening/work-law.js';
 import { providerOf } from './steps/running/provider.js';
 import { usesToRead } from './steps/running/uses.js';
-
-export type State = 'ok' | 'note' | 'fail' | 'skip';
-
-export interface Next {
-  command: string | null;
-  text: string;
-}
-
-export interface Check {
-  id: string;
-  state: State;
-  message: string;
-  details?: string[];
-  next: Next | null;
-}
 
 export const TEST_PROMPT = 'Answer with this JSON object and nothing else: {"verdict": "pass", "findings": []}';
 
@@ -81,7 +68,7 @@ function firstOf(errors: ErrorItem[]): { message: string; next: Next } {
   const first = sortErrors(errors)[0]!;
   const place = placeOf(first.file, first.line);
   const more = errors.length > 1 ? `; and ${errors.length - 1} more` : '';
-  return { message: `${place === null ? '' : `${place}  `}${first.message}${more}`, next: next(nextOfErrors(errors, 'doctor'), first.command) };
+  return { message: `${place === null ? '' : `${place}  `}${first.message}${more}`, next: next(nextOfErrors(errors, 'doctor', hide), first.command) };
 }
 
 export interface Inputs {
@@ -340,20 +327,6 @@ export async function runChecks(inputs: Inputs): Promise<Check[]> {
   return IDS.map((id) => checks.get(id)!);
 }
 
-export function doctorText(checks: Check[], refused: string | null = null): string {
-  const problems = checks.filter((c) => c.state === 'fail').length;
-  const notes = checks.filter((c) => c.state === 'note').length;
-  const notePart = notes === 0 ? '' : `, ${plural(notes, 'note')}`;
-  const first = problems === 0 ? `lawcheck: PASS  ${plural(checks.length, 'check')}${notePart}` : `lawcheck: FAIL  ${plural(checks.length, 'check')}, ${plural(problems, 'problem')}${notePart}`;
-  const lines = [refused === null ? first : `lawcheck: ERROR  ${refused}`, ''];
-  for (const check of checks) {
-    lines.push(`${check.state}  ${check.id}  ${shown(check.message)}`);
-    for (const detail of check.details ?? []) lines.push(`  ${shown(detail)}`);
-    if ((check.state === 'note' || check.state === 'fail') && check.next !== null) lines.push(`  next: ${shown(check.next.text)}`);
-  }
-  return lines.join('\n') + '\n';
-}
-
 export async function doctor(args: Arguments, context: CheckContext, json: boolean): Promise<Result> {
   const extra = noWords(args);
   if (extra !== null) return usageError(extra, json, 'doctor');
@@ -362,6 +335,6 @@ export async function doctor(args: Arguments, context: CheckContext, json: boole
   const failed = checks.some((check) => check.state === 'fail');
   // A refused environment leads the output, as it leads every other command's; the rows below still say what else holds.
   const refused = environmentRefusal(runtime, () => gitNow(context.cwd));
-  const stdout = json ? documentOf({ schema: 'lawcheck-doctor/0', result: failed ? 'fail' : 'pass', checks }) : doctorText(checks, refused?.message ?? null);
+  const stdout = json ? doctorJson(checks) : doctorText(checks, refused?.message ?? null, hide);
   return { code: failed ? 2 : 0, stdout };
 }

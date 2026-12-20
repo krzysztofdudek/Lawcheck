@@ -7,7 +7,7 @@ import { ARM_EVENTS, breachOf, checksIn, errorOf, isFixed, makeRepository, readT
 import type { CheckRun, RunEntry } from '../agent/run.ts';
 import { startTool } from '../harness/start.ts';
 import { memoryError } from '../../dist/cli.js';
-import { renderErrors } from '../../dist/output.js';
+import { renderErrors } from '../../dist/output/errors.js';
 import { apiImports, armState, breachIn, CLAUDE_REPOSITORY, FILM, FILM_REPOSITORY, hostBreach, hostErrorOf, PROMPT, PROOF, repositoryFor, stopsOf, verdictOf } from '../agent/trial.ts';
 import type { HostEntry } from '../agent/trial.ts';
 import { readCodex } from '../agent/codex.ts';
@@ -137,7 +137,7 @@ test('test 181: the committed result of the trial', async () => {
   }
 });
 
-const shortOf = (errors: Parameters<typeof renderErrors>[0]) => ({ code: 2, json: JSON.parse(renderErrors(errors, true)) });
+const shortOf = (errors: Parameters<typeof renderErrors>[0]) => ({ code: 2, json: JSON.parse(renderErrors(errors, { json: true, hide: (text) => text, command: 'check' })) });
 const SYSTEM_SHORT = memoryError('system', 'reading the tree', null, 'check');
 
 test('test 181: the replay checks a recorded run again only when check ended because the system had less than 128 MiB left, so a run that is not clean stays red and no other exit 2 is hidden', async () => {

@@ -1,0 +1,142 @@
+import { blocking, fixNext } from '../core/judgement/next.js';
+import type { Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
+import { plain } from '../core/text/escapes.js';
+import { plural } from '../core/text/numbers.js';
+import { documentOf, shownPlace, shownWith } from './safe.js';
+import type { Printing, Shown } from './safe.js';
+
+interface Counts {
+  // The errors of the change, and those outside it, which block only under --strict.
+  errors: number;
+  inDebt: number;
+  warnings: number;
+  waivers: number;
+  debtWaivers: number;
+  unresolved: number;
+  debtUnresolved: number;
+}
+
+function countsOf(report: Report): Counts {
+  const errors = report.findings.filter((f) => f.severity === 'error').length;
+  const waivers = report.waivers.filter((w) => !w.debt).length;
+  const all = report.unresolved ?? [];
+  const unresolved = all.filter((u) => !u.debt).length;
+  return {
+    errors,
+    inDebt: blocking(report).length - errors,
+    warnings: report.findings.filter((f) => f.severity === 'warning').length,
+    waivers,
+    debtWaivers: report.waivers.length - waivers,
+    unresolved,
+    debtUnresolved: all.length - unresolved,
+  };
+}
+
+function findingDocument(f: Finding): Record<string, unknown> {
+  return {
+    code: f.code,
+    rule: f.rule,
+    severity: f.severity,
+    blocking: f.severity === 'error',
+    debt: f.debt,
+    file: f.file,
+    ...(f.line === undefined ? {} : { line: f.line }),
+    type: f.type,
+    message: f.message,
+    why: f.why,
+  };
+}
+
+function unresolvedDocument(u: Unresolved): Unresolved {
+  return { file: u.file, line: u.line, what: u.what, answer: u.answer, reason: u.reason, candidates: u.candidates, debt: u.debt };
+}
+
+function reportDocument(report: Report, { errors, warnings, waivers, unresolved }: Counts, next: Next | null): string {
+  const { lawChanges = [], reviews = { missing: 0, calls_made: 0, passes_recorded: 0 } } = report;
+  return documentOf({
+    schema: 'lawcheck-check/0',
+    result: blocking(report).length > 0 ? 'fail' : 'pass',
+    scope: {
+      mode: report.mode,
+      base: report.base,
+      files: report.changed,
+      law_changed: report.lawChanged ?? false,
+      ...(lawChanges.length > 0 ? { law_changes: lawChanges } : {}),
+    },
+    summary: { errors, warnings, debt: report.debt.length, waivers, unresolved },
+    findings: [...report.findings, ...report.debt].map(findingDocument),
+    waivers: report.waivers.map(waiverDocument),
+    unresolved: (report.unresolved ?? []).map(unresolvedDocument),
+    reviews: { missing: reviews.missing, calls_made: reviews.calls_made, passes_recorded: reviews.passes_recorded },
+    next: next === null ? null : { command: next.command, text: next.text },
+  });
+}
+
+function waiverDocument({ file, line, rule, debt, waived, reason, added }: Report['waivers'][number]): object {
+  return { file, line, rule, debt, waived, reason, added };
+}
+
+function part(count: number, word: string): string {
+  return count === 0 ? '' : `, ${plural(count, word)}`;
+}
+
+function scopeText({ mode, base, changed }: Report, shown: Shown): string {
+  if (mode === 'paths') return plural(changed, 'named file');
+  if (base === null) return `${plural(changed, 'file')} (no base: every file counts as changed)`;
+  return `${plural(changed, 'changed file')} (against ${shown(base)})`;
+}
+
+function headline(report: Report, counts: Counts, shown: Shown): string {
+  const verdict = blocking(report).length > 0 ? 'FAIL' : 'PASS';
+  const debt = counts.inDebt === 0 ? '' : `, ${plural(counts.inDebt, 'error')} in debt`;
+  const calls = part(report.reviews?.calls_made ?? 0, 'reviewer call');
+  if (report.mode !== 'paths' && report.base !== null && report.changed === 0) {
+    return `lawcheck: ${verdict}  nothing changed against ${shown(report.base)}${debt}${calls}`;
+  }
+  const found = [counts.errors > 0 ? plural(counts.errors, 'error') : '', counts.warnings > 0 ? plural(counts.warnings, 'warning') : '']
+    .filter(Boolean)
+    .join(', ');
+  const scope = `${found === '' ? '' : `${found} in `}${scopeText(report, shown)}`;
+  return `lawcheck: ${verdict}  ${scope}${debt}${part(counts.waivers, 'waiver')}${part(counts.unresolved, 'unresolved use')}${calls}`;
+}
+
+function debtHeading({ debt }: Report, { debtWaivers, debtUnresolved }: Counts): string {
+  const files = new Set(debt.map((f) => f.file)).size;
+  const heading = debt.length === 0 ? 'none' : `${plural(debt.length, 'finding')} in ${plural(files, 'file')}`;
+  return `debt (outside this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}`;
+}
+
+// The why of a code follows its first finding alone, in the change or in the debt, so seen goes through both lists.
+function findingLines(findings: Finding[], seen: Set<string>, shown: Shown): string[] {
+  return findings.flatMap(({ file, line, severity, code, message, why }) => {
+    const found = `${shownPlace(file, line, shown)}  ${severity}[${code}]  ${shown(message)}`;
+    if (seen.has(code)) return [found];
+    seen.add(code);
+    return [found, `  why:  ${why}`];
+  });
+}
+
+function reportText(report: Report, counts: Counts, next: Next | null, shown: Shown): string {
+  const { findings, debt } = report;
+  const lines = [headline(report, counts, shown)];
+  if (report.note) lines.push(report.note);
+  const limit = 50;
+  const total = findings.length + debt.length;
+  const more = `... ${plural(total - limit, 'more finding')} (--json lists all)`;
+  const seen = new Set<string>();
+  if (findings.length > 0) lines.push('', ...findingLines(findings.slice(0, limit), seen, shown));
+  if (findings.length > limit) lines.push(more);
+  if (report.mode === 'full') {
+    lines.push('', debtHeading(report, counts), ...findingLines(debt.slice(0, Math.max(0, limit - findings.length)), seen, shown));
+    if (findings.length <= limit && total > limit) lines.push(more);
+  }
+  if (next !== null) lines.push('', `next: ${plain(next.text)}`);
+  return lines.join('\n') + '\n';
+}
+
+export function renderReport(report: Report, { json, hide }: Printing): string {
+  const [first] = blocking(report);
+  const next = report.next !== undefined ? report.next : first === undefined ? null : { command: null, text: fixNext(first, hide) };
+  const counts = countsOf(report);
+  return json ? reportDocument(report, counts, next) : reportText(report, counts, next, shownWith(hide));
+}
