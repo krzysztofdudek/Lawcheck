@@ -109,7 +109,7 @@ const APART: Record<string, string> = {
   killGroup: "the tool's also says whether a process ended",
 };
 
-test('plugin-slice §5: each piece the plugin copies from the tool gives what the tool gives, or differs where the table says', () => {
+test('test 1520: each piece the plugin copies from the tool gives what the tool gives, or differs where the table says', () => {
   for (const { piece, hook, tool, equal, differs = [] } of COPIES) {
     assert.ok(equal.length > 0, piece);
     for (const given of equal) assert.deepEqual(hook(...(given as never[])), tool(...(given as never[])), `${piece}(${JSON.stringify(given)})`);
@@ -120,7 +120,7 @@ test('plugin-slice §5: each piece the plugin copies from the tool gives what th
   }
 });
 
-test('plugin-slice §5: the plugin finds the root of a law where the tool does, or differs where a row says', async () => {
+test('test 1521: the plugin finds the root of a law where the tool does, or differs where a row says', async () => {
   await inTemp((dir) => {
     const base = realpathSync(dir);
     const law = (root: string) => join(base, root, '.lawcheck', 'law.yaml');
@@ -153,7 +153,7 @@ function exportsOf(dir: string): Set<string> {
   return new Set(files.flatMap((file) => [...readFileSync(join(ROOT, dir, file), 'utf8').matchAll(/^export (?:async )?(?:function|const|class) ([\w$]+)/gm)].map((found) => found[1]!)));
 }
 
-test('plugin-slice §5: a name that the plugin and the tool both export is in the table of copies or among those that are none', () => {
+test('test 1522: a name that the plugin and the tool both export is in the table of copies or among those that are none', () => {
   const tool = exportsOf('src');
   const shared = [...exportsOf('plugin/hooks')].filter((name) => tool.has(name)).sort();
   assert.ok(shared.includes('nameOf'), shared.join(', '));
