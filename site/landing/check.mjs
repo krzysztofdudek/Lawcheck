@@ -34,7 +34,6 @@ export function tutorialProblems(index, dir, chapters) {
   return out;
 }
 
-// The hero is the animation itself, drawn by the page: a section with its scene and a button that stops it, and no request to another host for a font.
 export function heroProblems(index, sheets) {
   const out = [];
   const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(index)?.[0] ?? '';
@@ -46,62 +45,96 @@ export function heroProblems(index, sheets) {
   return [...new Set(out)];
 }
 
-export function problems(dir, version, chapters = []) {
-  const out = [];
-  const read = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
-  const index = read('index.html');
-  if (index === null) return ['index.html is missing'];
+const readIn = (dir, name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
 
+function titleProblems(index) {
+  const out = [];
   if (count(index, /<h1[\s>]/g) !== 1) out.push(`index.html has ${count(index, /<h1[\s>]/g)} h1 elements, not one`);
   const title = decode(/<title>([^<]*)<\/title>/.exec(index)?.[1] ?? '');
-  if (!/^Lawcheck\b/.test(title) || !/architecture and rule checks for coding agents/i.test(title) || title.length > 60) out.push(`the title "${title}" does not start with Lawcheck, lacks the category or is over 60 characters`);
+  const named = /^Lawcheck\b/.test(title) && /architecture and rule checks for coding agents/i.test(title);
+  if (!named || title.length > 60) out.push(`the title "${title}" does not start with Lawcheck, lacks the category or is over 60 characters`);
   const description = decode(metaOf(index, 'name', 'description')[0] ?? '');
   if (description.length < 70 || description.length > 160) out.push(`the description has ${description.length} characters, outside 70 to 160`);
+  return out;
+}
+
+function addressProblems(index) {
+  const out = [];
   const canonical = [...index.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((match) => match[1]);
   if (canonical.length !== 1 || canonical[0] !== CANONICAL) out.push(`the canonical address is ${JSON.stringify(canonical)}, not ${CANONICAL} once`);
-  for (const property of ['og:title', 'og:description', 'og:type', 'og:site_name', 'og:url']) if (metaOf(index, 'property', property).length !== 1) out.push(`${property} is not there once`);
+  for (const property of ['og:title', 'og:description', 'og:type', 'og:site_name', 'og:url']) {
+    if (metaOf(index, 'property', property).length !== 1) out.push(`${property} is not there once`);
+  }
   if (metaOf(index, 'property', 'og:url')[0] !== CANONICAL) out.push(`og:url is not ${CANONICAL}`);
-  out.push(...cardProblems(index, 'index.html'));
-  const card = existsSync(join(dir, 'og.png')) ? readFileSync(join(dir, 'og.png')) : null;
-  if (card === null) out.push('og.png is missing');
-  else out.push(...pngProblems(card));
-  if (/noindex/i.test(index)) out.push('index.html says noindex');
-  out.push(...tutorialProblems(index, dir, chapters));
-  const assets = join(dir, 'assets');
-  const sheets = existsSync(assets) ? readdirSync(assets).filter((name) => name.endsWith('.css')).map((name) => readFileSync(join(assets, name), 'utf8')) : [];
-  out.push(...heroProblems(index, sheets));
-  if (!index.includes(`>${version}<`)) out.push(`index.html does not show the version ${version}`);
+  return out;
+}
 
+function cardFileProblems(dir) {
+  const card = existsSync(join(dir, 'og.png')) ? readFileSync(join(dir, 'og.png')) : null;
+  return card === null ? ['og.png is missing'] : pngProblems(card);
+}
+
+function sheetsOf(dir) {
+  const assets = join(dir, 'assets');
+  if (!existsSync(assets)) return [];
+  return readdirSync(assets).filter((name) => name.endsWith('.css')).map((name) => readFileSync(join(assets, name), 'utf8'));
+}
+
+function structuredProblems(block, version) {
+  const out = [];
+  try {
+    const graph = JSON.parse(block)['@graph'] ?? [];
+    const types = graph.map((node) => node['@type']);
+    const both = types.includes('WebSite') && types.includes('SoftwareApplication');
+    if (!both) out.push(`the JSON-LD has the types ${JSON.stringify(types)}, without WebSite or SoftwareApplication`);
+    const application = graph.find((node) => node['@type'] === 'SoftwareApplication') ?? {};
+    if (application.softwareVersion !== version) out.push(`the JSON-LD names the version ${application.softwareVersion}, not ${version}`);
+    if (/aggregateRating|"review"/.test(block)) out.push('the JSON-LD holds a rating or a review');
+  } catch (error) {
+    out.push(`the JSON-LD does not parse: ${error.message}`);
+  }
+  return out;
+}
+
+function versionProblems(index, version) {
+  const out = [];
+  if (!index.includes(`>${version}<`)) out.push(`index.html does not show the version ${version}`);
   const blocks = [...index.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => match[1]);
   if (blocks.length !== 1) out.push(`index.html has ${blocks.length} JSON-LD blocks, not one`);
-  else {
-    try {
-      const graph = JSON.parse(blocks[0])['@graph'] ?? [];
-      const types = graph.map((node) => node['@type']);
-      if (!types.includes('WebSite') || !types.includes('SoftwareApplication')) out.push(`the JSON-LD has the types ${JSON.stringify(types)}, without WebSite or SoftwareApplication`);
-      const application = graph.find((node) => node['@type'] === 'SoftwareApplication') ?? {};
-      if (application.softwareVersion !== version) out.push(`the JSON-LD names the version ${application.softwareVersion}, not ${version}`);
-      if (/aggregateRating|"review"/.test(blocks[0])) out.push('the JSON-LD holds a rating or a review');
-    } catch (error) {
-      out.push(`the JSON-LD does not parse: ${error.message}`);
-    }
-  }
+  else out.push(...structuredProblems(blocks[0], version));
+  return out;
+}
 
-  const missing = read('404.html');
-  if (missing === null) out.push('404.html is missing');
-  else {
-    if (count(missing, /<h1[\s>]/g) !== 1) out.push('404.html has no single h1');
-    if (!missing.includes('href="/"')) out.push('404.html has no link to /');
-    if (/<script type="module"/.test(missing)) out.push('404.html loads the app, which would replace its text');
-  }
-  if (!(read('robots.txt') ?? '').includes(`Sitemap: ${CANONICAL}sitemap.xml`)) out.push('robots.txt does not name the sitemap');
-  if (!(read('sitemap.xml') ?? '').includes(`<loc>${CANONICAL}</loc>`)) out.push(`sitemap.xml does not hold ${CANONICAL}`);
+function lostPageProblems(missing) {
+  if (missing === null) return ['404.html is missing'];
+  const out = [];
+  if (count(missing, /<h1[\s>]/g) !== 1) out.push('404.html has no single h1');
+  if (!missing.includes('href="/"')) out.push('404.html has no link to /');
+  if (/<script type="module"/.test(missing)) out.push('404.html loads the app, which would replace its text');
+  return out;
+}
+
+function hostProblems(dir) {
+  const out = [];
+  if (!(readIn(dir, 'robots.txt') ?? '').includes(`Sitemap: ${CANONICAL}sitemap.xml`)) out.push('robots.txt does not name the sitemap');
+  if (!(readIn(dir, 'sitemap.xml') ?? '').includes(`<loc>${CANONICAL}</loc>`)) out.push(`sitemap.xml does not hold ${CANONICAL}`);
   try {
-    const vercel = JSON.parse(read('vercel.json') ?? '');
-    if (!vercel.redirects?.some((redirect) => redirect.destination?.startsWith('https://docs.lawcheck.dev/'))) out.push('vercel.json has no redirect to docs.lawcheck.dev');
+    const vercel = JSON.parse(readIn(dir, 'vercel.json') ?? '');
+    const docs = vercel.redirects?.some((redirect) => redirect.destination?.startsWith('https://docs.lawcheck.dev/'));
+    if (!docs) out.push('vercel.json has no redirect to docs.lawcheck.dev');
   } catch {
     out.push('vercel.json is missing or does not parse');
   }
+  return out;
+}
+
+export function problems(dir, version, chapters = []) {
+  const index = readIn(dir, 'index.html');
+  if (index === null) return ['index.html is missing'];
+  const out = [...titleProblems(index), ...addressProblems(index), ...cardProblems(index, 'index.html'), ...cardFileProblems(dir)];
+  if (/noindex/i.test(index)) out.push('index.html says noindex');
+  out.push(...tutorialProblems(index, dir, chapters), ...heroProblems(index, sheetsOf(dir)), ...versionProblems(index, version));
+  out.push(...lostPageProblems(readIn(dir, '404.html')), ...hostProblems(dir));
   return out;
 }
 
@@ -128,7 +161,9 @@ export function llmsProblems(text, facts) {
   const hasBlock = (commands) => text.includes(['```', ...commands, '```'].join('\n'));
   if (!hasBlock(facts.tryIt.install.commands)) out.push(`llms.txt does not give the install command ${facts.tryIt.install.commands.join('; ')}`);
   for (const agent of facts.tryIt.agents) if (!lines.includes(`### ${agent.label}`) || !hasBlock(agent.commands)) out.push(`llms.txt does not name the agent ${agent.label} with its commands`);
-  for (const [name, href] of [[facts.footer.docs.text, facts.footer.docs.href], [facts.footer.github, facts.links.github], [facts.footer.npm, facts.links.npm]]) if (!lines.includes(`- [${name}](${href})`)) out.push(`llms.txt does not link ${name} at ${href}`);
+  const { docs, github, npm } = facts.footer;
+  const links = [[docs.text, docs.href], [github, facts.links.github], [npm, facts.links.npm]];
+  for (const [name, href] of links) if (!lines.includes(`- [${name}](${href})`)) out.push(`llms.txt does not link ${name} at ${href}`);
   return out;
 }
 
@@ -136,7 +171,9 @@ export function siteProblems(dir, facts) {
   const index = existsSync(join(dir, 'index.html')) ? readFileSync(join(dir, 'index.html'), 'utf8') : null;
   if (index === null) return ['index.html is missing'];
   const llms = existsSync(join(dir, 'llms.txt')) ? readFileSync(join(dir, 'llms.txt'), 'utf8') : null;
-  return [...iconLinkProblems(index, 'index.html'), ...iconFileProblems(dir), ...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index), ...llmsProblems(llms, facts)];
+  const icons = [...iconLinkProblems(index, 'index.html'), ...iconFileProblems(dir)];
+  const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
+  return [...icons, ...page, ...llmsProblems(llms, facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];
@@ -186,20 +223,26 @@ function trackCount(value) {
   return repeated ? Number(repeated[1]) : tracks;
 }
 
+function columnsAt(rules, width) {
+  const columns = new Map();
+  for (const rule of rules) {
+    if (width > rule.max || width < rule.min) continue;
+    const value = /(?:^|;)\s*grid-template-columns\s*:\s*([^;]+)/.exec(rule.body)?.[1];
+    if (value !== undefined) for (const selector of rule.selectors) columns.set(selector, value.trim());
+  }
+  return columns;
+}
+
 export function phoneProblems(dir) {
-  const assets = join(dir, 'assets');
-  const sheets = existsSync(assets) ? readdirSync(assets).filter((name) => name.endsWith('.css')) : [];
+  const sheets = sheetsOf(dir);
   if (sheets.length === 0) return ['assets has no stylesheet'];
-  const rules = sheets.flatMap((name) => ruleList(readFileSync(join(assets, name), 'utf8')));
+  const rules = sheets.flatMap((sheet) => ruleList(sheet));
   const out = [];
   for (const width of PHONE_WIDTHS) {
-    const columns = new Map();
-    for (const rule of rules) {
-      if (width > rule.max || width < rule.min) continue;
-      const value = /(?:^|;)\s*grid-template-columns\s*:\s*([^;]+)/.exec(rule.body)?.[1];
-      if (value !== undefined) for (const selector of rule.selectors) columns.set(selector, value.trim());
+    for (const [selector, value] of columnsAt(rules, width)) {
+      const tracks = trackCount(value);
+      if (tracks > 1) out.push(`at ${width} px ${selector} keeps ${tracks} columns (${value}), so its blocks stand side by side on a phone`);
     }
-    for (const [selector, value] of columns) if (trackCount(value) > 1) out.push(`at ${width} px ${selector} keeps ${trackCount(value)} columns (${value}), so its blocks stand side by side on a phone`);
   }
   return out;
 }

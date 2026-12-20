@@ -6,11 +6,14 @@ const colors = (palette) => Object.entries(palette).map(([role, value]) => `--lc
 
 export const alphaHex = (percent) => Math.round((percent * 255) / 100).toString(16).padStart(2, '0');
 
+const tint = (tokens, role, percent) => `--lc-${kebab(role)}-${percent}: ${tokens.colors.dusk[role]}${alphaHex(percent)};`;
+
 const tints = (tokens) =>
-  Object.entries(tokens.tints ?? {}).flatMap(([role, percents]) => percents.map((percent) => `--lc-${kebab(role)}-${percent}: ${tokens.colors.dusk[role]}${alphaHex(percent)};`));
+  Object.entries(tokens.tints ?? {}).flatMap(([role, percents]) => percents.map((percent) => tint(tokens, role, percent)));
 
 export function css(tokens, paperSelector = '[data-theme="paper"]') {
   const fonts = Object.entries(tokens.fonts).map(([role, font]) => `--lc-font-${role}: "${font.family}", ${font.fallback};`);
   const radius = Object.entries(tokens.radius).map(([role, pixels]) => `--lc-radius-${role}: ${pixels}px;`);
-  return `${block(':root', [...colors(tokens.colors.dusk), ...tints(tokens), ...fonts, ...radius])}\n${block(paperSelector, colors(tokens.colors.paper))}`;
+  const dusk = [...colors(tokens.colors.dusk), ...tints(tokens), ...fonts, ...radius];
+  return `${block(':root', dusk)}\n${block(paperSelector, colors(tokens.colors.paper))}`;
 }

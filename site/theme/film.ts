@@ -34,7 +34,9 @@ export function chapterOf(page: string) {
   const chapter = chapters().find((entry) => entry.page === page);
   if (!chapter) return undefined;
   const url = (file: ChapterFile) => `${LINK.landing}film/${file.name}`;
-  return { number: chapter.number, total: chapters().length, seconds: Math.round(chapter.seconds), video: url(chapter.files.mp4), track: url(chapter.files.vtt), poster: url(chapter.files.jpg), transcript: chapter.transcript };
+  const { mp4, vtt, jpg } = chapter.files;
+  const of = { number: chapter.number, total: chapters().length, seconds: Math.round(chapter.seconds) };
+  return { ...of, video: url(mp4), track: url(vtt), poster: url(jpg), transcript: chapter.transcript };
 }
 
 async function bytesOf(item: { release?: string }, what: string, file: ChapterFile): Promise<Buffer> {
@@ -47,7 +49,8 @@ async function bytesOf(item: { release?: string }, what: string, file: ChapterFi
 
 export async function writeChapterFiles(folder: string): Promise<void> {
   mkdirSync(folder, { recursive: true });
-  const items = chapters().map((chapter) => ({ item: chapter as { release?: string; files: Record<string, ChapterFile> }, what: `the chapter ${chapter.page}` }));
+  type Held = { release?: string; files: Record<string, ChapterFile> };
+  const items = chapters().map((chapter) => ({ item: chapter as Held, what: `the chapter ${chapter.page}` }));
   for (const { item, what } of items) {
     for (const file of Object.values(item.files)) {
       const bytes = await bytesOf(item, what, file);
