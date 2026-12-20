@@ -115,7 +115,7 @@ test('test 205: the packed tarball, installed globally without the network, star
         ['lawcheck check --base main', 1, TEST4],
       ] as const) {
         const env = { PATH: [bin, GIT_ENV.PATH].join(delimiter), ...(shell === 'Git Bash' ? { TMP: bashTemp, TEMP: bashTemp } : {}) };
-        const run = await startShell(shell, line, s, GIT_ENV, { env }).ended;
+        const run = await startShell({ shell, line }, s, GIT_ENV, { env }).ended;
         assert.equal(run.stdout, stdout, `${shell}: ${line}`);
         assert.equal(run.stderr, '', `${shell}: ${line}`);
         assert.equal(run.code, code, `${shell}: ${line}`);

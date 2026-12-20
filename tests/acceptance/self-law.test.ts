@@ -13,7 +13,7 @@ const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
 const UNRESOLVED = [{ file: 'scripts/grammars.ts', what: '..', answer: 'none', reason: 'unfollowed' }];
-const UNSORTED = new Set(['tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']);
+const UNSORTED = new Set<string>([]);
 
 interface Finding {
   code: string;
@@ -137,17 +137,20 @@ test('question 160: the files the law names as not moved yet are exactly those l
     types['late-unmoved'] = { paths: ['scripts/grammars.ts'] };
   });
   assert.deepEqual(listProblems(grown, UNSORTED, [...files, 'src/main.cts']), ['scripts/grammars.ts', 'src/main.cts', 'src/output/sarif.ts'].map((name) => `${name} is left out by the law and not listed here`));
-  // A file moves: its name has to leave the law and the list, and once it left the list the law cannot take it back.
-  const [moved] = UNSORTED;
+  // A file moves: its name has to leave the law and the list, and once it left the list the law cannot take it back. The list is empty, so a law and a list that still hold one name stand in for them.
+  const moved = 'tests/harness/start.ts';
+  const held = changed((types) => {
+    types['test-code']!.types!['test-harness']!.paths.push(`!${moved}`);
+  });
+  const listed = new Set([...UNSORTED, moved]);
   const left = files.filter((name) => name !== moved);
-  const shorter = new Set([...UNSORTED].filter((name) => name !== moved));
-  assert.deepEqual(listProblems(law, UNSORTED, left), [`${moved} is left out by the law and is no file`]);
-  assert.deepEqual(listProblems(law, shorter, files), [`${moved} is left out by the law and not listed here`]);
+  assert.deepEqual(listProblems(held, listed, left), [`${moved} is left out by the law and is no file`]);
+  assert.deepEqual(listProblems(held, UNSORTED, files), [`${moved} is left out by the law and not listed here`]);
   const without = changed((types) => {
     types['test-code']!.types!['test-harness']!.paths = types['test-code']!.types!['test-harness']!.paths.flatMap(expanded).filter((pattern) => pattern !== `!${moved}`);
   });
-  assert.deepEqual(listProblems(without, UNSORTED, left), [`${moved} is listed here and the law leaves it out no more`]);
-  assert.deepEqual(listProblems(without, shorter, left), []);
+  assert.deepEqual(listProblems(without, listed, left), [`${moved} is listed here and the law leaves it out no more`]);
+  assert.deepEqual(listProblems(without, UNSORTED, left), []);
 });
 
 function sourceProblems(lawText: string): string[] {

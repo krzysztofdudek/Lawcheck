@@ -103,7 +103,18 @@ export function readFirst(path: string): FirstVerdict | null {
 }
 
 // One round of tests/run.ts. Only a first run that node and its reporter end green runs its late tests once more alone, one after another, and the round is green only when each of them passes there. Any other end of the first run is red, and its late tests do not run again. With a recording, each late test's outcome joins the events of the run as one event of its own, so a merge of the shards reads what the round decided.
-export function runRound(first: (verdict: string) => string[], base: string[], env: NodeJS.ProcessEnv, events: string | null, write: (text: string) => void, where: (file: string) => string, cwd: string, stdout: 'inherit' | number = 'inherit'): boolean {
+export interface Round {
+  first: (verdict: string) => string[];
+  base: string[];
+  env: NodeJS.ProcessEnv;
+  events: string | null;
+  write: (text: string) => void;
+  where: (file: string) => string;
+  cwd: string;
+  stdout?: 'inherit' | number;
+}
+
+export function runRound({ first, base, env, events, write, where, cwd, stdout = 'inherit' }: Round): boolean {
   const dir = mkdtempSync(join(tmpdir(), 'lawcheck-round-'));
   try {
     const path = join(dir, 'verdict.json');

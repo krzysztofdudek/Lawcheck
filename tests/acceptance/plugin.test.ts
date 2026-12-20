@@ -1030,7 +1030,7 @@ test('test 179: the trial refuses to start without claude', async () => {
   await inTemp(async (dir) => {
     const empty = join(dir, 'tmp');
     mkdirSync(empty);
-    const run = await startProgram(join(ROOT, 'tests', 'agent', 'run.ts'), [], ROOT, {}, {
+    const run = await startProgram([join(ROOT, 'tests', 'agent', 'run.ts')], ROOT, {}, {
       env: { PATH: [GIT_DIR, NODE_DIR].join(delimiter), ...SYSTEM_ENV, TMPDIR: empty, TEMP: empty, TMP: empty, HOME: dir },
       stderr: /claude/,
     }).ended;

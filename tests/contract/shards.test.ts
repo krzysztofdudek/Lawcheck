@@ -211,14 +211,14 @@ const shard = (index: number, of: number, files: string[], status = 0): Shard =>
 test('question 95: the merge of one system finds a shard that did not report, a file run twice or by no shard, and a failed shard', () => {
   const files = ['tests/unit/a.test.ts', 'tests/unit/b.test.ts', 'tests/unit/c.test.ts'];
   const plan: Plan = { measured: {}, shards: { linux: [[files[0]!, files[1]!], [files[2]!]], win32: [files], darwin: [files] } };
-  assert.deepEqual(mergeProblems('linux', plan, [shard(1, 2, [files[0]!, files[1]!]), shard(2, 2, [files[2]!])], files), []);
-  assert.deepEqual(mergeProblems('linux', plan, [shard(1, 2, [files[0]!, files[1]!])], files), [
+  assert.deepEqual(mergeProblems({ system: 'linux', plan }, [shard(1, 2, [files[0]!, files[1]!]), shard(2, 2, [files[2]!])], files), []);
+  assert.deepEqual(mergeProblems({ system: 'linux', plan }, [shard(1, 2, [files[0]!, files[1]!])], files), [
     'shard 2 of 2 on linux did not report: it was cancelled, skipped or never ran',
     'tests/unit/c.test.ts ran in no shard on linux',
   ]);
-  assert.deepEqual(mergeProblems('linux', plan, [shard(1, 2, [files[0]!, files[1]!]), shard(2, 2, [files[2]!, files[0]!])], files), ['tests/unit/a.test.ts ran in shards 1 and 2 on linux']);
-  assert.deepEqual(mergeProblems('linux', plan, [shard(1, 2, [files[0]!, files[1]!], 1), shard(2, 2, [files[2]!])], files), ['shard 1 of 2 on linux failed (exit 1)']);
-  assert.deepEqual(mergeProblems('linux', plan, [shard(1, 3, [files[0]!, files[1]!]), shard(2, 2, [files[2]!])], files), ['shard 1 ran as one of 3, and the plan has 2 for linux']);
+  assert.deepEqual(mergeProblems({ system: 'linux', plan }, [shard(1, 2, [files[0]!, files[1]!]), shard(2, 2, [files[2]!, files[0]!])], files), ['tests/unit/a.test.ts ran in shards 1 and 2 on linux']);
+  assert.deepEqual(mergeProblems({ system: 'linux', plan }, [shard(1, 2, [files[0]!, files[1]!], 1), shard(2, 2, [files[2]!])], files), ['shard 1 of 2 on linux failed (exit 1)']);
+  assert.deepEqual(mergeProblems({ system: 'linux', plan }, [shard(1, 3, [files[0]!, files[1]!]), shard(2, 2, [files[2]!])], files), ['shard 1 ran as one of 3, and the plan has 2 for linux']);
   const failing = shard(2, 2, [files[2]!]);
   failing.events = [{ type: 'test:fail', data: { file: join(ROOT, files[2]!), name: 'c', nesting: 0, details: { error: { failureType: 'testCodeFailure' } } } }];
   assert.equal(failedTests([...shard(1, 2, files).events, ...failing.events]), 1);
@@ -229,8 +229,8 @@ test('question 95: the merge of Windows or macOS finds a selected test that did 
   const plan: Plan = { measured: {}, shards: { linux: [files], win32: [files], darwin: [files] } };
   const run = (names: string[]): Shard => ({ meta: { system: 'win32', node: 'v24', shard: 1, of: 1, files, started: 0, ended: 1, status: 0 }, events: names.map((n) => ok(files[0]!, n)) });
   const selected = [{ file: files[0]!, test: 'test 1: a' }, { file: files[0]!, test: 'test 2: b' }];
-  assert.deepEqual(mergeProblems('win32', plan, [run(['test 1: a', 'test 2: b'])], files, selected), []);
-  assert.deepEqual(mergeProblems('win32', plan, [run(['test 1: a', 'test 1: a', 'test 3: c'])], files, selected), [
+  assert.deepEqual(mergeProblems({ system: 'win32', plan }, [run(['test 1: a', 'test 2: b'])], files, selected), []);
+  assert.deepEqual(mergeProblems({ system: 'win32', plan }, [run(['test 1: a', 'test 1: a', 'test 3: c'])], files, selected), [
     'tests/unit/a.test.ts > test 1: a ran 2 times on win32',
     'tests/unit/a.test.ts > test 2: b is selected for win32 and did not run',
     'tests/unit/a.test.ts > test 3: c ran on win32, and PLATFORM_TESTS does not select it there',
@@ -308,7 +308,7 @@ test('question 95: the merge reads a shard recorded on Windows against the root 
     const { shards, problems } = readShards(dir);
     assert.deepEqual(problems, []);
     const plan: Plan = { measured: {}, shards: { linux: [files], win32: [files], darwin: [files] } };
-    assert.deepEqual(mergeProblems('win32', plan, shards, files, [{ file: files[0]!, test: 'test 1: a' }]), []);
+    assert.deepEqual(mergeProblems({ system: 'win32', plan }, shards, files, [{ file: files[0]!, test: 'test 1: a' }]), []);
     assert.equal(shards[0]!.events[0]!.data.file, join(ROOT, files[0]!));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -331,11 +331,11 @@ test('question 95: the merge of Windows or macOS counts a selected test that ski
   const event = (name: string, extra: Record<string, unknown>): Event => ({ type: 'test:pass', data: { file: join(ROOT, file), name, nesting: 0, details: { duration_ms: 1 }, ...extra } });
   const selected = [{ file, test: 'test 1: a' }, { file, test: 'test 2: b' }, { file, test: excused }];
   const events = [event('test 1: a', { skip: true }), event('test 2: b', { todo: true }), event(excused, { skip: 'chmod on Windows sets only the read-only flag' })];
-  assert.deepEqual(mergeProblems('win32', plan, [run('win32', events)], [file], selected), [
+  assert.deepEqual(mergeProblems({ system: 'win32', plan }, [run('win32', events)], [file], selected), [
     `${file} > test 1: a is selected for win32 and was skipped, so it did not run, and PLATFORM_SKIPS does not excuse it there`,
     `${file} > test 2: b is selected for win32 and was marked todo, so it did not run, and PLATFORM_SKIPS does not excuse it there`,
   ]);
-  assert.ok(mergeProblems('darwin', plan, [run('darwin', events)], [file], selected).includes(`${file} > ${excused} is selected for darwin and was skipped, so it did not run, and PLATFORM_SKIPS does not excuse it there`));
+  assert.ok(mergeProblems({ system: 'darwin', plan }, [run('darwin', events)], [file], selected).includes(`${file} > ${excused} is selected for darwin and was skipped, so it did not run, and PLATFORM_SKIPS does not excuse it there`));
 });
 
 test('question 95: the merge fails whenever the reporter judges the merged run red, and passes the run the reporter passes', async () => {
@@ -351,18 +351,18 @@ test('question 95: the merge fails whenever the reporter judges the merged run r
       if (tie !== undefined) process.env.LAWCHECK_TIE = tie;
     }
   };
-  assert.equal((await judgeShards('linux', plan, clean, files, untied)).failed, false);
-  const whole = await judgeShards('linux', plan, clean, files);
+  assert.equal((await judgeShards({ system: 'linux', plan }, clean, files, { verdict: untied })).failed, false);
+  const whole = await judgeShards({ system: 'linux', plan }, clean, files);
   assert.equal(whole.failed, true);
   assert.match(whole.text, /^RED {6}the run-time tie of question 79$/m);
-  const red = await judgeShards('linux', plan, clean, files, async () => ({ text: 'RED      a whole-run verdict of the reporter', red: true }));
+  const red = await judgeShards({ system: 'linux', plan }, clean, files, { verdict: async () => ({ text: 'RED      a whole-run verdict of the reporter', red: true }) });
   assert.equal(red.failed, true);
   assert.match(red.text, /^RED {6}a whole-run verdict of the reporter$/m);
   assert.match(red.text, /^FAIL {2}the commit set on linux/m);
   const failing = shard(1, 1, files);
   failing.events = [{ type: 'test:fail', data: { file: join(ROOT, files[0]!), name: 'test 1: a', nesting: 0, details: { error: { failureType: 'testCodeFailure' } } } }];
   assert.equal((await judgeRun(replay(failing.events), { system: 'linux', started: null, target: 0 })).red, true);
-  assert.equal((await judgeShards('linux', plan, [failing], files, untied)).failed, true);
+  assert.equal((await judgeShards({ system: 'linux', plan }, [failing], files, { verdict: untied })).failed, true);
 });
 
 test('question 95: the merge times a system as its wall time, from the first shard\'s start to the last one\'s end, beside the time summed over the shards', async () => {
@@ -372,7 +372,7 @@ test('question 95: the merge times a system as its wall time, from the first sha
   const two = shard(2, 2, [files[1]!]);
   one.meta.started = 1_000_000; one.meta.ended = 1_100_000;
   two.meta.started = 1_050_000; two.meta.ended = 1_150_000;
-  const judged = await judgeShards('linux', plan, [one, two], files);
+  const judged = await judgeShards({ system: 'linux', plan }, [one, two], files);
   assert.match(judged.text, /; 150 s of wall time from the first shard's start to the last one's end, 200 s summed over the shards$/m);
   assert.match(judged.text, /^ran 2 test files, 2 tests: 2 passed, 0 failed, in 150\.\d s$/m);
   const written = profile('linux', [one, two]);
@@ -410,7 +410,7 @@ test('question 95: when the call that reads the start of the run fails, the merg
   const green = recorded([{ meta: { ...meta, status: 0 }, events: [ok(files[0]!, 'test 1: a')] }]);
   const red = recorded([{ meta: { ...meta, status: 1 }, events: [{ type: 'test:fail', data: { file: join(ROOT, files[0]!), name: 'test 1: a', nesting: 0, details: { error: { failureType: 'testCodeFailure' } } } }] }]);
   const out = testFolder('lawcheck-merge-out-').dir;
-  const merge = (dir: string, started: string | null) => startProgram(join(ROOT, 'tests', 'harness', 'merge.ts'), [dir, '--system', 'linux', '--profile', join(out, 'profile.json'), '--summary', join(out, 'summary.md'), ...(started === null ? [] : ['--run-started', started])], ROOT, {}).ended;
+  const merge = (dir: string, started: string | null) => startProgram([join(ROOT, 'tests', 'harness', 'merge.ts'), dir, '--system', 'linux', '--profile', join(out, 'profile.json'), '--summary', join(out, 'summary.md'), ...(started === null ? [] : ['--run-started', started])], ROOT, {}).ended;
   try {
     for (const [name, dir] of [['a shard that ran fewer files than the plan has', green], ['a failed test', red]] as const) {
       writeFileSync(join(out, 'summary.md'), '');
@@ -456,7 +456,7 @@ test('question 95: the run-time tie of tests/contract/tie.ts judges only the mer
     for (const system of SYSTEMS) {
       const files = perPushFiles(system);
       const one: Shard = { meta: { system, node: 'v24', shard: 1, of: 1, files, started: 0, ended: 1, status: 0 }, events: [] };
-      await judgeShards(system, { measured: {}, shards: { [system]: [files] } }, [one], files, async () => { seen[system] = process.env.LAWCHECK_TIE; return { text: '', red: false }; });
+      await judgeShards({ system, plan: { measured: {}, shards: { [system]: [files] } } }, [one], files, { verdict: async () => { seen[system] = process.env.LAWCHECK_TIE; return { text: '', red: false }; } });
       assert.equal(process.env.LAWCHECK_TIE, '1', `${system}: the environment is given back`);
     }
   } finally {

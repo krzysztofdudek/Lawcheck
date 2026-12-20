@@ -66,7 +66,7 @@ export class Bench {
   }
 
   runner(name: string, skip: number, yarn = false): void {
-    this.script(name, packageRunner(this.runnerLog, name, skip, join(this.bin, 'lawcheck'), yarn));
+    this.script(name, packageRunner(this.runnerLog, { name, skip, lawcheck: join(this.bin, 'lawcheck'), yarn }));
   }
 
   log(): LogLine[] {

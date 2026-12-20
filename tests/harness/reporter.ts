@@ -115,72 +115,104 @@ export interface Verdict {
   late: Late[];
 }
 
-// The verdict on a whole run: what a plain run exits with, and what the merge of a system's shards is held to.
-export async function judgeRun(source: AsyncIterable<{ type: string; data: any }>, options: RunOptions): Promise<Verdict> {
-  const failed: Failed[] = [];
-  const times: { ms: number; name: string; file: string }[] = [];
-  const files = new Set<string>();
-  const seeds = new Map<string, string>();
-  const skips: string[] = [];
-  const unlistedSkips: string[] = [];
-  const here = (platform: Parameters<typeof applies>[0]): boolean => (platform === 'root' ? applies(platform) : platform === options.system);
-  const passed: { file: string; name: string }[] = [];
-  const unseen = new Set((options.chosen ?? []).map((id) => ({ id, name: new RegExp(idPattern(id).slice(1, -1)) })));
-  const counts = { passed: 0, failed: 0, skipped: 0, todo: 0, late: 0 };
-  const alone = new Map<string, Alone>();
-  const marks = new Map<string, { name: string; took: number; budget: number }>();
-  const tops = new Set<string>();
-  for await (const event of source) {
-    const data = event.data ?? {};
-    if (event.type === ALONE) {
-      alone.set(`${data.file}\0${data.name}`, data as Alone);
-      continue;
-    }
-    if (event.type === 'test:diagnostic') {
-      const mark = data.file ? readMark(data.message) : null;
-      if (mark !== null) marks.set(`${data.file}\0${mark.name}`, mark);
-      continue;
-    }
-    if (event.type === 'test:stdout' || event.type === 'test:stderr') {
-      const message = String(data.message ?? '');
-      const seen = /^seed (-?\d+)$/m.exec(message);
-      if (seen !== null && data.file) seeds.set(data.file, seen[1]!);
-      for (const m of message.matchAll(/^skip (.*)$/gm)) skips.push(`${m[1]}  ${where(data.file)}`);
-      continue;
-    }
-    if (event.type !== 'test:pass' && event.type !== 'test:fail') continue;
-    if (data.todo === undefined) for (const one of unseen) if (one.name.test(String(data.name))) unseen.delete(one);
-    if (data.details?.type === 'suite') {
-      if (event.type === 'test:fail' && data.details?.error?.failureType !== 'subtestsFailed') {
-        failed.push({ name: data.name, file: data.file, error: data.details.error });
-        counts.failed++;
-      }
-      continue;
-    }
-    if (event.type === 'test:pass' && data.skip === undefined && data.todo === undefined && data.file) passed.push({ file: where(data.file), name: data.name });
-    if ((data.skip !== undefined || data.todo !== undefined) && data.file && !PLATFORM_SKIPS.some((e) => e.file === where(data.file) && e.test === data.name && e.part === 'the whole test' && here(e.platform))) unlistedSkips.push(`${where(data.file)} > ${data.name}`);
-    if (data.nesting !== 0) continue;
-    if (data.file) files.add(data.file);
-    const fileItself = data.file !== undefined && (data.name === data.file || data.name === where(data.file));
-    if (fileItself && event.type === 'test:pass') continue;
-    if (data.skip !== undefined) counts.skipped++;
-    else if (data.todo !== undefined) counts.todo++;
-    else if (event.type === 'test:pass') {
-      counts.passed++;
-      if (data.file) tops.add(`${data.file}\0${data.name}`);
-    } else {
-      counts.failed++;
-      failed.push({ name: data.name, file: data.file, error: data.details?.error });
-    }
-    times.push({ ms: data.details?.duration_ms ?? 0, name: data.name, file: data.file });
+type Here = (platform: Parameters<typeof applies>[0]) => boolean;
+
+// What a run's events add up to, read one event at a time.
+interface Tally {
+  failed: Failed[];
+  times: { ms: number; name: string; file: string }[];
+  files: Set<string>;
+  seeds: Map<string, string>;
+  skips: string[];
+  unlistedSkips: string[];
+  passed: { file: string; name: string }[];
+  unseen: Set<{ id: string; name: RegExp }>;
+  counts: { passed: number; failed: number; skipped: number; todo: number; late: number };
+  alone: Map<string, Alone>;
+  marks: Map<string, { name: string; took: number; budget: number }>;
+  tops: Set<string>;
+}
+
+function tallyOf(chosen: string[]): Tally {
+  return {
+    failed: [],
+    times: [],
+    files: new Set(),
+    seeds: new Map(),
+    skips: [],
+    unlistedSkips: [],
+    passed: [],
+    unseen: new Set(chosen.map((id) => ({ id, name: new RegExp(idPattern(id).slice(1, -1)) }))),
+    counts: { passed: 0, failed: 0, skipped: 0, todo: 0, late: 0 },
+    alone: new Map(),
+    marks: new Map(),
+    tops: new Set(),
+  };
+}
+
+function takeOutput(tally: Tally, data: any): void {
+  const message = String(data.message ?? '');
+  const seen = /^seed (-?\d+)$/m.exec(message);
+  if (seen !== null && data.file) tally.seeds.set(data.file, seen[1]!);
+  for (const m of message.matchAll(/^skip (.*)$/gm)) tally.skips.push(`${m[1]}  ${where(data.file)}`);
+}
+
+function takeTop(tally: Tally, type: string, data: any): void {
+  const { counts } = tally;
+  if (data.file) tally.files.add(data.file);
+  const fileItself = data.file !== undefined && (data.name === data.file || data.name === where(data.file));
+  if (fileItself && type === 'test:pass') return;
+  if (data.skip !== undefined) counts.skipped++;
+  else if (data.todo !== undefined) counts.todo++;
+  else if (type === 'test:pass') {
+    counts.passed++;
+    if (data.file) tally.tops.add(`${data.file}\0${data.name}`);
+  } else {
+    counts.failed++;
+    tally.failed.push({ name: data.name, file: data.file, error: data.details?.error });
   }
+  tally.times.push({ ms: data.details?.duration_ms ?? 0, name: data.name, file: data.file });
+}
+
+function takeResult(tally: Tally, type: string, data: any, here: Here): void {
+  if (data.todo === undefined) for (const one of tally.unseen) if (one.name.test(String(data.name))) tally.unseen.delete(one);
+  if (data.details?.type === 'suite') {
+    if (type === 'test:fail' && data.details?.error?.failureType !== 'subtestsFailed') {
+      tally.failed.push({ name: data.name, file: data.file, error: data.details.error });
+      tally.counts.failed++;
+    }
+    return;
+  }
+  if (type === 'test:pass' && data.skip === undefined && data.todo === undefined && data.file) tally.passed.push({ file: where(data.file), name: data.name });
+  if (unlistedSkip(data, here)) tally.unlistedSkips.push(`${where(data.file)} > ${data.name}`);
+  if (data.nesting === 0) takeTop(tally, type, data);
+}
+
+function unlistedSkip(data: any, here: Here): boolean {
+  if ((data.skip === undefined && data.todo === undefined) || !data.file) return false;
+  return !PLATFORM_SKIPS.some((e) => e.file === where(data.file) && e.test === data.name && e.part === 'the whole test' && here(e.platform));
+}
+
+function take(tally: Tally, event: { type: string; data: any }, here: Here): void {
+  const data = event.data ?? {};
+  if (event.type === ALONE) tally.alone.set(`${data.file}\0${data.name}`, data as Alone);
+  else if (event.type === 'test:diagnostic') {
+    const mark = data.file ? readMark(data.message) : null;
+    if (mark !== null) tally.marks.set(`${data.file}\0${mark.name}`, mark);
+  } else if (event.type === 'test:stdout' || event.type === 'test:stderr') takeOutput(tally, data);
+  else if (event.type === 'test:pass' || event.type === 'test:fail') takeResult(tally, event.type, data, here);
+}
+
+// A test the harness let pass with the late mark: in a round's first run it waits for its run alone; elsewhere its recorded run alone decides it, and with none it is red.
+function settleLate(tally: Tally, firstRun: boolean): { late: Late[]; slow: string[] } {
+  const { counts } = tally;
   const late: Late[] = [];
   const slow: string[] = [];
-  for (const [key, mark] of marks) {
-    if (!tops.has(key)) continue;
+  for (const [key, mark] of tally.marks) {
+    if (!tally.tops.has(key)) continue;
     const file = key.slice(0, key.indexOf('\0'));
-    const second = alone.get(key);
-    if (options.late) {
+    const second = tally.alone.get(key);
+    if (firstRun) {
       late.push({ file, name: mark.name, took: mark.took, budget: mark.budget });
       counts.passed--;
       counts.late++;
@@ -188,11 +220,16 @@ export async function judgeRun(source: AsyncIterable<{ type: string; data: any }
     else {
       counts.passed--;
       counts.failed++;
-      failed.push({ name: mark.name, file, error: { message: lateMessage(mark) }, second: second === undefined ? 'no second run alone is recorded, so the time past its budget stays red' : (second.error ?? '').split('\n')[0]!.slice(0, 300) });
-      const at = passed.findIndex((p) => p.file === where(file) && p.name === mark.name);
-      if (at >= 0) passed.splice(at, 1);
+      tally.failed.push({ name: mark.name, file, error: { message: lateMessage(mark) }, second: second === undefined ? 'no second run alone is recorded, so the time past its budget stays red' : (second.error ?? '').split('\n')[0]!.slice(0, 300) });
+      const at = tally.passed.findIndex((p) => p.file === where(file) && p.name === mark.name);
+      if (at >= 0) tally.passed.splice(at, 1);
     }
   }
+  return { late, slow };
+}
+
+function headLines(tally: Tally, options: RunOptions): string[] {
+  const { counts } = tally;
   const total = counts.passed + counts.failed + counts.skipped + counts.todo + counts.late;
   const parts = [`${counts.passed} passed`, `${counts.failed} failed`];
   if (counts.late > 0) parts.push(`${counts.late} past ${counts.late === 1 ? 'its' : 'their'} budget, to run once more alone`);
@@ -201,47 +238,66 @@ export async function judgeRun(source: AsyncIterable<{ type: string; data: any }
   const lines: string[] = [];
   const started = options.started;
   const took = started !== null && Number.isFinite(started) && started > 0 ? Date.now() - started : null;
-  lines.push(`ran ${files.size} test files, ${total} tests: ${parts.join(', ')}${took === null ? '' : `, in ${(took / 1000).toFixed(1)} s`}`);
+  lines.push(`ran ${tally.files.size} test files, ${total} tests: ${parts.join(', ')}${took === null ? '' : `, in ${(took / 1000).toFixed(1)} s`}`);
   const target = options.target;
   if (took !== null && target > 0 && took > target) lines.push(`past the target of ${target / 1000} s for this speed (tests/numbers.ts)`);
-  for (const [file, seed] of seeds) lines.push(`seed ${seed}  ${where(file)}`);
-  for (const skip of skips) lines.push(`skipped ${skip}`);
+  for (const [file, seed] of tally.seeds) lines.push(`seed ${seed}  ${where(file)}`);
+  for (const skip of tally.skips) lines.push(`skipped ${skip}`);
+  return lines;
+}
+
+function slowestLines(times: Tally['times'], system: System): string[] {
   times.sort((a, b) => b.ms - a.ms);
-  if (times.length > 0) {
-    lines.push('', 'slowest');
-    for (const t of times.slice(0, SLOWEST_SHOWN)) lines.push(`${String(Math.round(t.ms)).padStart(8)} ms  ${t.name.slice(0, 90)}  ${where(t.file)}`);
-    const unlisted = times.filter((t) => t.ms > TEST_BUDGET_MS / 5 && slowBudget(`${where(t.file)} > ${t.name}`, options.system) === null);
-    if (unlisted.length > 0) {
-      lines.push('', `past a fifth of TEST_BUDGET_MS with no entry in SLOW_TESTS for ${options.system}`);
-      for (const t of unlisted) lines.push(`${String(Math.round(t.ms)).padStart(8)} ms  ${where(t.file)} > ${t.name}`);
-    }
+  if (times.length === 0) return [];
+  const lines = ['', 'slowest'];
+  for (const t of times.slice(0, SLOWEST_SHOWN)) lines.push(`${String(Math.round(t.ms)).padStart(8)} ms  ${t.name.slice(0, 90)}  ${where(t.file)}`);
+  const unlisted = times.filter((t) => t.ms > TEST_BUDGET_MS / 5 && slowBudget(`${where(t.file)} > ${t.name}`, system) === null);
+  if (unlisted.length > 0) {
+    lines.push('', `past a fifth of TEST_BUDGET_MS with no entry in SLOW_TESTS for ${system}`);
+    for (const t of unlisted) lines.push(`${String(Math.round(t.ms)).padStart(8)} ms  ${where(t.file)} > ${t.name}`);
   }
-  if (slow.length > 0) lines.push('', 'slow under load: past the budget in the run, green once more alone', ...slow);
-  for (const one of late) lines.push('', `LATE     ${testIds(one.name).join(', ') || one.name.slice(0, 80)}  ${where(one.file)}`, `got      ${lateMessage(one)}`, '         it failed nothing else, so it runs once more alone after this run if the run is otherwise green, and that run decides');
-  const kills = failed.length > 0 ? (options.oomKills?.() ?? null) : null;
-  for (const f of failed) lines.push('', ...block(f, seeds, kills));
-  let red = false;
-  if (unlistedSkips.length > 0) {
-    red = true;
-    lines.push('', 'RED      a test was skipped or marked todo with no whole-test entry in PLATFORM_SKIPS for this system', 'promise  design/decisions.md, decision 79: a skip is a platform reason in the list of tests/harness/skips.ts', ...unlistedSkips.map((u) => `got      ${u}`));
+  return lines;
+}
+
+function tieLines(passed: Tally['passed'], here: Here): string[] {
+  if (process.env.LAWCHECK_TIE !== '1') return [];
+  const speed = process.env.LAWCHECK_SPEED === 'nightly' ? 'nightly' : 'commit';
+  const dirs = [...new Set(Object.values(speed === 'nightly' ? NIGHTLY_GROUPS : COMMIT_GROUPS).flat())];
+  const excused = PLATFORM_SKIPS.filter((e) => e.part === 'the whole test' && e.file !== HARNESS && here(e.platform)).map((e) => ({ file: e.file, name: e.test }));
+  const ran = passed.filter((p) => !excused.some((e) => e.file === p.file && e.name === p.name));
+  const problems = tieProblems(loadInputs(new URL('../../', import.meta.url), 0), setFiles(speed, dirs), ran, excused);
+  if (problems.length === 0) return [];
+  return ['', 'RED      the run-time tie of question 79', 'promise  design/decisions.md, decision 79: a test number, a promise or a finding is covered only by a test that ran and passed in this run', ...problems.slice(0, 20).map((p) => `got      ${p}`), CLOSING];
+}
+
+// What turns a run red besides a failed test: a skip with no entry, a chosen test that did not run, and the run-time tie.
+function redLines(tally: Tally, here: Here): string[] {
+  const lines: string[] = [];
+  if (tally.unlistedSkips.length > 0) {
+    lines.push('', 'RED      a test was skipped or marked todo with no whole-test entry in PLATFORM_SKIPS for this system', 'promise  design/decisions.md, decision 79: a skip is a platform reason in the list of tests/harness/skips.ts', ...tally.unlistedSkips.map((u) => `got      ${u}`));
   }
   // A file counts as holding a test when it quotes the id, so only the names that ran show that a chosen test was among them.
-  if (unseen.size > 0) {
-    red = true;
-    lines.push('', 'RED      a chosen test did not run, so this run does not show it', ...[...unseen].map((one) => `got      no test named ${one.id} ran`));
+  if (tally.unseen.size > 0) {
+    lines.push('', 'RED      a chosen test did not run, so this run does not show it', ...[...tally.unseen].map((one) => `got      no test named ${one.id} ran`));
   }
-  if (process.env.LAWCHECK_TIE === '1') {
-    const speed = process.env.LAWCHECK_SPEED === 'nightly' ? 'nightly' : 'commit';
-    const dirs = [...new Set(Object.values(speed === 'nightly' ? NIGHTLY_GROUPS : COMMIT_GROUPS).flat())];
-    const excused = PLATFORM_SKIPS.filter((e) => e.part === 'the whole test' && e.file !== HARNESS && here(e.platform)).map((e) => ({ file: e.file, name: e.test }));
-    const ran = passed.filter((p) => !excused.some((e) => e.file === p.file && e.name === p.name));
-    const problems = tieProblems(loadInputs(new URL('../../', import.meta.url), 0), setFiles(speed, dirs), ran, excused);
-    if (problems.length > 0) {
-      red = true;
-      lines.push('', 'RED      the run-time tie of question 79', 'promise  design/decisions.md, decision 79: a test number, a promise or a finding is covered only by a test that ran and passed in this run', ...problems.slice(0, 20).map((p) => `got      ${p}`), CLOSING);
-    }
-  }
-  return { text: lines.join('\n') + '\n', red: counts.failed > 0 || red, late };
+  lines.push(...tieLines(tally.passed, here));
+  return lines;
+}
+
+// The verdict on a whole run: what a plain run exits with, and what the merge of a system's shards is held to.
+export async function judgeRun(source: AsyncIterable<{ type: string; data: any }>, options: RunOptions): Promise<Verdict> {
+  const tally = tallyOf(options.chosen ?? []);
+  const here: Here = (platform) => (platform === 'root' ? applies(platform) : platform === options.system);
+  for await (const event of source) take(tally, event, here);
+  const { late, slow } = settleLate(tally, options.late === true);
+  const lines = [...headLines(tally, options), ...slowestLines(tally.times, options.system)];
+  if (slow.length > 0) lines.push('', 'slow under load: past the budget in the run, green once more alone', ...slow);
+  for (const one of late) lines.push('', `LATE     ${testIds(one.name).join(', ') || one.name.slice(0, 80)}  ${where(one.file)}`, `got      ${lateMessage(one)}`, '         it failed nothing else, so it runs once more alone after this run if the run is otherwise green, and that run decides');
+  const kills = tally.failed.length > 0 ? (options.oomKills?.() ?? null) : null;
+  for (const f of tally.failed) lines.push('', ...block(f, tally.seeds, kills));
+  const red = redLines(tally, here);
+  lines.push(...red);
+  return { text: lines.join('\n') + '\n', red: tally.counts.failed > 0 || red.length > 0, late };
 }
 
 // tests/run.ts names the chosen tests, and the file for the verdict of a round's first run, in the query of this module's address: node loads a reporter in the runner's process alone, while every test file gets a copy of the environment, and a test that judges a run of its own would read the list there.

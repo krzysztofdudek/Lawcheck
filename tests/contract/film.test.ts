@@ -34,7 +34,7 @@ test('test 820: every string the film puts on screen comes from its take, its ru
 });
 
 test('test 820: node film/check.mjs runs this build of Lawcheck on the files of the takes and finds the output the film shows', async () => {
-  const run = await startProgram(join(ROOT, 'film', 'check.mjs'), [], ROOT, { ...GIT_ENV, LAWCHECK_FILM_PRIVATE: ' , ' }).ended;
+  const run = await startProgram([join(ROOT, 'film', 'check.mjs')], ROOT, { ...GIT_ENV, LAWCHECK_FILM_PRIVATE: ' , ' }).ended;
   assert.equal(run.code, 0, run.stdout);
   assert.ok(run.stdout.includes('private: no file of film/takes holds a home folder, a key, a token, an e-mail address, orbstack, a ts.net host, the word tailnet, clientbox or /mnt/mac; LAWCHECK_FILM_PRIVATE is empty, so the names only the recording machine knows were not looked for\n'), run.stdout);
   assert.ok(run.stdout.includes(`staleness: ${Object.keys(readEdit(ROOT).runs).length} runs of this build print what the film shows\n`), run.stdout);
@@ -565,7 +565,7 @@ test('test 1092: node film/render.mjs --only <page> --voice renders that page wh
     const calls = join(folder.dir, 'calls.txt');
     const fake = join(folder.dir, 'hyperframes.mjs');
     writeFileSync(fake, "import { appendFileSync, writeFileSync } from 'node:fs';\nappendFileSync(process.env.FAKE_CALLS, `${process.cwd()}\\n`);\nwriteFileSync(process.argv[process.argv.indexOf('-o') + 1], 'x');\n");
-    const render = (page: string) => startProgram(join(folder.dir, 'film', 'render.mjs'), ['--draft', '--out', join(folder.dir, 'out'), '--only', page, '--voice', voice], folder.dir, { ...GIT_ENV, LAWCHECK_FILM_PRIVATE: ' , ', HYPERFRAMES_CLI: `node ${fake}`, FAKE_CALLS: calls }, { outside: [/^calls\.txt$/, /^out(\/|$)/, /^film\/dist(\/|$)/] }).ended;
+    const render = (page: string) => startProgram([join(folder.dir, 'film', 'render.mjs'), '--draft', '--out', join(folder.dir, 'out'), '--only', page, '--voice', voice], folder.dir, { ...GIT_ENV, LAWCHECK_FILM_PRIVATE: ' , ', HYPERFRAMES_CLI: `node ${fake}`, FAKE_CALLS: calls }, { outside: [/^calls\.txt$/, /^out(\/|$)/, /^film\/dist(\/|$)/] }).ended;
     segments['ci/c1'] = { key: 'spoken from other words' };
     rmSync(join(voice, 'forbid-a-use', 'f2.wav'));
     writeFileSync(join(voice, 'voice.json'), JSON.stringify({ segments }));

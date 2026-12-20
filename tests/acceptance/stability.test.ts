@@ -14,7 +14,7 @@ const SCRIPT = join(ROOT, 'tests', 'stability', 'run.ts');
 const LABELS = JSON.parse(readFileSync(join(ROOT, 'tests', 'stability', 'labels.json'), 'utf8')) as { file: string; rule: string; label: string; borderline: boolean }[];
 
 function stability(env: NodeJS.ProcessEnv, expect: Expect = {}): Promise<Run> {
-  return startProgram(SCRIPT, [], ROOT, GIT_ENV, { ...expect, env }).ended;
+  return startProgram([SCRIPT], ROOT, GIT_ENV, { ...expect, env }).ended;
 }
 
 function byLabel(fail: (request: Recorded, count: number) => 'pass' | 'fail' | 500, message = 'labelled fail') {

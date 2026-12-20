@@ -270,7 +270,7 @@ function round(dir: string, files: string[]): { red: boolean; out: string; event
   let written = '';
   let red: boolean;
   try {
-    red = runRound((verdict) => [...base, `--test-reporter=${reporter}?verdict=${encodeURIComponent(verdict)}`, `--test-reporter-destination=stdout`, `--test-reporter=${recorder}`, `--test-reporter-destination=${events}`, ...files], base, env, events, (text) => (written += text), (path) => path, ROOT, fd);
+    red = runRound({ first: (verdict) => [...base, `--test-reporter=${reporter}?verdict=${encodeURIComponent(verdict)}`, `--test-reporter-destination=stdout`, `--test-reporter=${recorder}`, `--test-reporter-destination=${events}`, ...files], base, env, events, write: (text) => (written += text), where: (path) => path, cwd: ROOT, stdout: fd });
   } finally {
     closeSync(fd);
   }
@@ -513,9 +513,9 @@ test('question 95: harness: the packed tarball starts as the package bin, and no
     const cli = unpackTarball(dir);
     const version = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
     assert.equal((await startTool(dir, ['--version'], ENV, { cli }).ended).stdout, `${version}\n`);
-    assert.throws(() => startProgram(CLI, [], dir, ENV), /is Lawcheck itself/);
-    assert.throws(() => startProgram(HOOK, ['stop'], dir, ENV), /is Lawcheck itself/);
-    assert.throws(() => startProgram(cli, [], dir, ENV), /is Lawcheck itself/);
+    assert.throws(() => startProgram([CLI], dir, ENV), /is Lawcheck itself/);
+    assert.throws(() => startProgram([HOOK, 'stop'], dir, ENV), /is Lawcheck itself/);
+    assert.throws(() => startProgram([cli], dir, ENV), /is Lawcheck itself/);
   });
 });
 
@@ -668,17 +668,17 @@ test('question 95: harness: a start through a shell checks its run as every star
     const shell: Shell = WINDOWS ? 'cmd' : 'sh';
     const env = { PATH: `${bin}${WINDOWS ? ';' : ':'}${ENV.PATH}` };
     shim("process.stdout.write('lawcheck: PASS  1 named file\\n');");
-    const run = await startShell(shell, 'lawcheck check ./a.txt', dir, ENV, { env }).ended;
+    const run = await startShell({ shell, line: 'lawcheck check ./a.txt' }, dir, ENV, { env }).ended;
     assert.equal(run.stdout, 'lawcheck: PASS  1 named file\n');
     assert.equal(run.code, 0);
     shim("process.stdout.write('lawcheck: PASS\\x1b[2K\\n');");
-    const forged = await expectBroken('harness-2', () => startShell(shell, 'lawcheck check', dir, ENV, { env }).ended);
+    const forged = await expectBroken('harness-2', () => startShell({ shell, line: 'lawcheck check' }, dir, ENV, { env }).ended);
     assert.match(forged.message, /U\+001B/);
     shim("process.stderr.write('noise\\n');");
-    await expectBroken('harness-4', () => startShell(shell, 'lawcheck check', dir, ENV, { env }).ended);
+    await expectBroken('harness-4', () => startShell({ shell, line: 'lawcheck check' }, dir, ENV, { env }).ended);
     shim("process.exit(3);");
-    await expectBroken('harness-1', () => startShell(shell, 'lawcheck check', dir, ENV, { env }).ended);
-    assert.throws(() => startShell(shell, 'echo lawcheck', dir, ENV, { env }), /a shell line starts lawcheck by its name/);
+    await expectBroken('harness-1', () => startShell({ shell, line: 'lawcheck check' }, dir, ENV, { env }).ended);
+    assert.throws(() => startShell({ shell, line: 'echo lawcheck' }, dir, ENV, { env }), /a shell line starts lawcheck by its name/);
   });
 });
 
