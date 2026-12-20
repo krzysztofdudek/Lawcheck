@@ -94,8 +94,8 @@ test('test 1360: the coverage list, a run of a few tests reaches the lines they 
     const text = readFileSync(out, 'utf8');
     const section = (file: string): string => text.split('\n## ').find((part) => part.startsWith(`${file}: `)) ?? '';
     const counts = (file: string): number[] => (/^\S+: (\d+) of (\d+)\n/.exec(section(file)) ?? []).slice(1).map(Number);
-    const [globLeft, globCode] = counts('src/glob.ts');
-    assert.ok(globCode! > 100 && globLeft! < globCode! / 4, section('src/glob.ts').slice(0, 300));
+    const [globLeft, globCode] = counts('src/core/law/glob.ts');
+    assert.ok(globCode! > 100 && globLeft! < globCode! / 4, section('src/core/law/glob.ts').slice(0, 300));
     // Test 1093 runs the guard from a copy of the build in a temporary folder, and the guard ends by itself.
     const [guardLeft, guardCode] = counts('src/guard.ts');
     assert.ok(guardCode! > 50 && guardLeft! < guardCode!, section('src/guard.ts').slice(0, 300));

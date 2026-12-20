@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bytesOfName, cannotExist, nameOf, quotedLine } from '../../dist/names.js';
+import { bytesOfName, cannotExist, nameOf, quotedLine } from '../../dist/core/text/names.js';
 
 const cases: [string, number[], string][] = [
   ['an overlong two-byte form of NUL', [0x61, 0xc0, 0x80], 'a\\xc0\\x80'],

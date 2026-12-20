@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLaw } from '../../dist/law.js';
-import { allows, extensionOf, judgeUses, listInForce, notRead, notReadMessage } from '../../dist/uses.js';
+import { allows, listInForce } from '../../dist/core/law/may-use.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { extensionOf, judgeUses, notRead, notReadMessage } from '../../dist/uses.js';
 
 const LAW = `lawcheck: 0.1.0
 types:

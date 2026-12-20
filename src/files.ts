@@ -3,7 +3,8 @@ import { copyFileSync, existsSync, lstatSync, statSync, utimesSync } from 'node:
 import { devNull } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { findProgram, guardedFolder, releaseFolder } from './programs.js';
-import { bytesOfName, nameOf, onDisk, quotedLine } from './names.js';
+import { bytesOfName, nameOf, onDisk, quotedLine } from './core/text/names.js';
+import { comparePaths } from './core/text/order.js';
 import { receiveMessageOnPort } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
 import { step } from './progress.js';
@@ -212,10 +213,6 @@ export function listFiles(root: string, listed: Set<string> = listedPaths(root))
     }
   }
   return files.sort(comparePaths);
-}
-
-export function comparePaths(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 export function hasHead(root: string): boolean {

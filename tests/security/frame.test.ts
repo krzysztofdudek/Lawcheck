@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { buildPrompt } from '../../dist/prompt.js';
-import { splitLines } from '../../dist/types.js';
+import { splitLines } from '../../dist/core/text/lines.js';
 import { ATTACKS, attackText } from './attacks.ts';
 import { cases, REACH_SHARE, seed } from '../numbers.ts';
 import { example } from '../harness/examples.ts';

@@ -6,7 +6,7 @@ import { plainText } from './text.mjs';
 
 // Lawcheck's own law reads plugin/ for waivers, and the marker written whole would be one with no rule.
 export const MARKER = ['lawcheck', 'waive'].join('-');
-// FILE_TEXT_BYTES of src/limits.ts: Lawcheck reads no larger file, so a waiver in one never counts.
+// FILE_TEXT_BYTES of src/core/report/limits.ts: Lawcheck reads no larger file, so a waiver in one never counts.
 export const LARGEST = 16 * 1024 * 1024;
 const SHOWN = 5;
 

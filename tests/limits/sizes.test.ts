@@ -9,7 +9,7 @@ const HUGE = 'src/core/huge.ts';
 const TOO_LARGE_600 = `${HUGE}  error[file-too-large]  the file holds 600,000,000 bytes, more than the 16 MiB a file read as text may hold`;
 const WHY_FILE = '  why:  a run holds every file it reads as text in memory, so one file may hold only so much';
 const nextFile = (path: string, command: string) =>
-  `next: leave ${path} out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run lawcheck ${command}`;
+  `next: make ${path} smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck ${command}`;
 
 test('test 230: S1-3, a file of 2.6 GB of zero bytes has no type, and the run judges the rest', async () => {
   await withSample(async (s) => {
@@ -89,7 +89,7 @@ test('test 233: the files of a run may hold 128 MiB of text together, and the fi
         'big/z.ts  error[text-too-large]  the text of the files read in this run reaches 134,217,729 bytes with this file, more than the 128 MiB one run may read',
         '  why:  a run holds the text it reads in memory, so all of it may hold only so much',
         '',
-        'next: narrow the paths of the types in .lawcheck/law.yaml, so that the files they match hold at most 128 MiB of text, then run lawcheck check',
+        'next: make the files that the types match smaller, so that together they hold at most 128 MiB of text, or ask the user to narrow the paths of the types in .lawcheck/law.yaml, then run lawcheck check',
         '',
       ].join('\n'),
     );

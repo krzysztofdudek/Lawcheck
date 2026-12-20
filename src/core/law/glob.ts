@@ -2,6 +2,10 @@ export function patternProblem(pattern: string): string | null {
   if (pattern === '') return 'is empty';
   const body = pattern.startsWith('!') ? pattern.slice(1) : pattern;
   if (body === '') return "is '!' alone";
+  return braceProblem(body) ?? segmentProblem(body);
+}
+
+function braceProblem(body: string): string | null {
   let open = false;
   let length = 0;
   for (const ch of body) {
@@ -22,7 +26,10 @@ export function patternProblem(pattern: string): string | null {
       length++;
     }
   }
-  if (open) return 'leaves a brace unclosed';
+  return open ? 'leaves a brace unclosed' : null;
+}
+
+function segmentProblem(body: string): string | null {
   for (const segment of body.split('/')) {
     if (segment === '') return 'holds an empty segment';
     if (segment === '.' || segment === '..') return `holds the segment '${segment}'`;
@@ -97,33 +104,39 @@ function segmentStates(nfa: Automaton, tail: number, segment: string): number {
   return tail;
 }
 
+function anySegments(nfa: Automaton, tail: number): number {
+  const any = nfa.add(ANY);
+  nfa.link(tail, any);
+  const after = nfa.add(EPSILON);
+  nfa.link(any, after);
+  nfa.link(after, any);
+  return after;
+}
+
+function anyFolders(nfa: Automaton, tail: number): number {
+  const start = nfa.add(EPSILON);
+  nfa.link(tail, start);
+  const first = nfa.add(NOT_SLASH);
+  nfa.link(start, first);
+  const inName = nfa.add(EPSILON);
+  nfa.link(first, inName);
+  const more = nfa.add(NOT_SLASH);
+  nfa.link(inName, more);
+  nfa.link(more, inName);
+  const slash = nfa.add(CHARACTER, SLASH);
+  nfa.link(inName, slash);
+  nfa.link(slash, start);
+  return start;
+}
+
 function build(pattern: string): Automaton {
   const nfa = new Automaton();
   let tail = nfa.add(EPSILON);
   const segments = pattern.split('/');
   segments.forEach((segment, index) => {
     const last = index === segments.length - 1;
-    if (segment === '**' && last) {
-      const any = nfa.add(ANY);
-      nfa.link(tail, any);
-      const after = nfa.add(EPSILON);
-      nfa.link(any, after);
-      nfa.link(after, any);
-      tail = after;
-    } else if (segment === '**') {
-      const start = nfa.add(EPSILON);
-      nfa.link(tail, start);
-      const first = nfa.add(NOT_SLASH);
-      nfa.link(start, first);
-      const inName = nfa.add(EPSILON);
-      nfa.link(first, inName);
-      const more = nfa.add(NOT_SLASH);
-      nfa.link(inName, more);
-      nfa.link(more, inName);
-      const slash = nfa.add(CHARACTER, SLASH);
-      nfa.link(inName, slash);
-      nfa.link(slash, start);
-      tail = start;
+    if (segment === '**') {
+      tail = last ? anySegments(nfa, tail) : anyFolders(nfa, tail);
     } else {
       tail = segmentStates(nfa, tail, segment);
       if (!last) tail = nfa.step(tail, CHARACTER, SLASH);
@@ -133,6 +146,36 @@ function build(pattern: string): Automaton {
   return nfa;
 }
 
+function columnsOf(nfa: Automaton): Map<number, number> {
+  const columns = new Map<number, number>([[SLASH, 1]]);
+  nfa.kinds.forEach((kind, state) => {
+    const point = nfa.points[state]!;
+    if (kind === CHARACTER && !columns.has(point)) columns.set(point, columns.size + 1);
+  });
+  return columns;
+}
+
+function leadingStates(nfa: Automaton): Uint8Array {
+  const leads = new Uint8Array(nfa.kinds.length);
+  const back: number[][] = nfa.kinds.map(() => []);
+  nfa.outs.forEach((outs, state) => outs.forEach((next) => back[next]!.push(state)));
+  const queue = nfa.kinds.flatMap((kind, state) => (kind === MATCH ? [state] : []));
+  for (const state of queue) leads[state] = 1;
+  while (queue.length > 0) {
+    for (const before of back[queue.pop()!]!) {
+      if (leads[before] === 1) continue;
+      leads[before] = 1;
+      queue.push(before);
+    }
+  }
+  return leads;
+}
+
+function takes(nfa: Automaton, state: number, point: number): boolean {
+  const kind = nfa.kinds[state];
+  return kind === ANY || (kind === NOT_SLASH && point !== SLASH) || (kind === CHARACTER && nfa.points[state] === point);
+}
+
 export interface Pattern {
   test(path: string): boolean;
   // Whether some path that starts with this prefix matches.
@@ -140,108 +183,91 @@ export interface Pattern {
 }
 
 // A pattern runs as an automaton over the path's code points, built into a deterministic one as paths need it, so a match costs time linear in the path whatever the pattern holds; a backtracking regular expression costs a power of the path's length for a segment like *a*a*a*b.
-export function compilePattern(pattern: string): Pattern {
-  const nfa = build(pattern);
-  const count = nfa.kinds.length;
-  const classes = new Map<number, number>([[SLASH, 1]]);
-  for (let state = 0; state < count; state++) {
-    if (nfa.kinds[state] === CHARACTER && !classes.has(nfa.points[state]!)) classes.set(nfa.points[state]!, classes.size + 1);
-  }
-  const width = classes.size + 1;
-  const mark = new Int32Array(count);
-  let generation = 0;
+class Matcher implements Pattern {
+  private readonly columns: Map<number, number>;
+  private readonly leads: Uint8Array;
+  private readonly mark: Int32Array;
+  private generation = 0;
+  private sets: number[][] = [];
+  private accepting: boolean[] = [];
+  private ids = new Map<string, number>();
+  private moves: Int32Array[] = [];
 
-  const close = (seeds: number[]): number[] => {
-    generation++;
+  constructor(private readonly nfa: Automaton) {
+    this.columns = columnsOf(nfa);
+    this.leads = leadingStates(nfa);
+    this.mark = new Int32Array(nfa.kinds.length);
+    this.reset();
+  }
+
+  test(path: string): boolean {
+    const at = this.run(path);
+    return at !== null && this.accepting[at]!;
+  }
+
+  reaches(prefix: string): boolean {
+    const at = this.run(prefix);
+    return at !== null && this.sets[at]!.some((state) => this.leads[state] === 1);
+  }
+
+  private reset(): void {
+    this.sets = [];
+    this.accepting = [];
+    this.ids = new Map();
+    this.moves = [];
+    this.intern(this.close([0]));
+  }
+
+  private close(seeds: number[]): number[] {
+    this.generation++;
     const out: number[] = [];
     const stack = [...seeds];
     while (stack.length > 0) {
       const state = stack.pop()!;
-      if (mark[state] === generation) continue;
-      mark[state] = generation;
-      if (nfa.kinds[state] === EPSILON) for (const next of nfa.outs[state]!) stack.push(next);
+      if (this.mark[state] === this.generation) continue;
+      this.mark[state] = this.generation;
+      if (this.nfa.kinds[state] === EPSILON) for (const next of this.nfa.outs[state]!) stack.push(next);
       else out.push(state);
     }
     return out.sort((a, b) => a - b);
-  };
-
-  let sets: number[][] = [];
-  let accepting: boolean[] = [];
-  let ids = new Map<string, number>();
-  let moves: Int32Array[] = [];
-  const intern = (set: number[]): number => {
-    const key = set.join(',');
-    let id = ids.get(key);
-    if (id === undefined) {
-      id = sets.length;
-      ids.set(key, id);
-      sets.push(set);
-      accepting.push(set.some((state) => nfa.kinds[state] === MATCH));
-      moves.push(new Int32Array(width).fill(-1));
-    }
-    return id;
-  };
-  const reset = () => {
-    sets = [];
-    accepting = [];
-    ids = new Map();
-    moves = [];
-    intern(close([0]));
-  };
-  reset();
-
-  const leads = new Uint8Array(count);
-  const back: number[][] = Array.from({ length: count }, () => []);
-  for (let state = 0; state < count; state++) for (const next of nfa.outs[state]!) back[next]!.push(state);
-  const queue = nfa.kinds.flatMap((kind, state) => (kind === MATCH ? [state] : []));
-  for (const state of queue) leads[state] = 1;
-  while (queue.length > 0) {
-    for (const before of back[queue.pop()!]!) {
-      if (leads[before] === 0) {
-        leads[before] = 1;
-        queue.push(before);
-      }
-    }
   }
 
-  const move = (from: number, point: number, cls: number): number => {
-    const seeds: number[] = [];
-    for (const state of sets[from]!) {
-      const kind = nfa.kinds[state];
-      const takes =
-        kind === ANY ||
-        (kind === NOT_SLASH && point !== SLASH) ||
-        (kind === CHARACTER && nfa.points[state] === point);
-      if (takes) seeds.push(...nfa.outs[state]!);
-    }
-    const to = intern(close(seeds));
-    moves[from]![cls] = to;
-    return to;
-  };
+  private intern(set: number[]): number {
+    const key = set.join(',');
+    const known = this.ids.get(key);
+    if (known !== undefined) return known;
+    const id = this.sets.length;
+    this.ids.set(key, id);
+    this.sets.push(set);
+    this.accepting.push(set.some((state) => this.nfa.kinds[state] === MATCH));
+    this.moves.push(new Int32Array(this.columns.size + 1).fill(-1));
+    return id;
+  }
 
-  const run = (path: string): number | null => {
-    if (sets.length > MOST_STATES) reset();
+  private move(from: number, point: number, column: number): number {
+    const seeds: number[] = [];
+    for (const state of this.sets[from]!) if (takes(this.nfa, state, point)) seeds.push(...this.nfa.outs[state]!);
+    const to = this.intern(this.close(seeds));
+    this.moves[from]![column] = to;
+    return to;
+  }
+
+  private run(path: string): number | null {
+    if (this.sets.length > MOST_STATES) this.reset();
     let at = 0;
     for (const ch of path) {
       const point = ch.codePointAt(0)!;
-      const cls = classes.get(point) ?? 0;
-      const known = moves[at]![cls]!;
-      at = known >= 0 ? known : move(at, point, cls);
-      if (sets[at]!.length === 0) return null;
+      const column = this.columns.get(point) ?? 0;
+      const known = this.moves[at]![column]!;
+      at = known >= 0 ? known : this.move(at, point, column);
+      if (this.sets[at]!.length === 0) return null;
     }
     return at;
-  };
+  }
+}
 
-  return {
-    test(path: string): boolean {
-      const at = run(path);
-      return at !== null && accepting[at]!;
-    },
-    reaches(prefix: string): boolean {
-      const at = run(prefix);
-      return at !== null && sets[at]!.some((state) => leads[state] === 1);
-    },
-  };
+export function compilePattern(pattern: string): Pattern {
+  return new Matcher(build(pattern));
 }
 
 export function compileList(patterns: string[]): (path: string) => boolean {

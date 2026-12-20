@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLaw } from '../../dist/law.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { cut, firstPart, length, NO_LAW, NO_REVIEWER, primeText } from '../../dist/prime.js';
 
 const FIRST_PART = firstPart(false, false);

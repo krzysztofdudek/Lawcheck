@@ -4,11 +4,11 @@ import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, symlinkSy
 import { join } from 'node:path';
 import { atOnce, inTemp, lawcheck, lawcheckAt, ROOT } from './helpers.ts';
 import { fakeWrites } from '../harness/tool.ts';
-import { parseLaw } from '../../dist/law.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { WHY } from '../../dist/core/report/codes.js';
 import { parseConfig } from '../../dist/config.js';
 import { readArguments } from '../../dist/args.js';
 import { parseArguments } from '../../dist/cli.js';
-import { WHY } from '../../dist/output.js';
 import { fitChangelog } from '../../dist/docs.js';
 import { example } from '../harness/examples.ts';
 

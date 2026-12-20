@@ -4,15 +4,18 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, syml
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { belowPart, bytesOf, configErrors, findRoot, isDirectory, isPattern, listedFile, ruleKind, selectTargets, fromCwd, Internal, lawErrors, linked, loadConfig, loadLaw, loadRuleFiles, locate, lawsBelow, nearPart, noGit, notInitialized, onceReader, ruleFileErrors, ruleKinds, Stop, stopped, theChange, CI_VARIABLES, inCI, touchesLaw, typeAll, typingErrors } from '../../dist/setup.js';
+import { belowPart, bytesOf, configErrors, findRoot, isDirectory, isPattern, listedFile, selectTargets, fromCwd, lawErrors, linked, loadConfig, loadLaw, loadRuleFiles, locate, lawsBelow, noGit, notInitialized, onceReader, ruleFileErrors, stopped, theChange, CI_VARIABLES, inCI, typeAll, typingErrors } from '../../dist/setup.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { ruleKind, ruleKinds } from '../../dist/core/law/rule-files.js';
+import { Internal, Stop, TextTooLarge } from '../../dist/core/report/errors.js';
+import { touchesLaw } from '../../dist/core/report/paths.js';
+import { isBinary } from '../../dist/core/text/lines.js';
+import { nearPart } from '../../dist/core/text/near.js';
 import { hide, useKeys } from '../../dist/keys.js';
 import { NoGit, GitFailed } from '../../dist/files.js';
 import { FULL_NEXT, Unwritable, VerdictsUnreadable } from '../../dist/verdicts.js';
-import { TextTooLarge } from '../../dist/limits.js';
 import { GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
-import { parseLaw } from '../../dist/law.js';
-import { isBinary } from '../../dist/types.js';
 
 test('commands-slice §2: a path typed from a directory below the root is made relative to the root, and one outside is usage', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-setup-')));

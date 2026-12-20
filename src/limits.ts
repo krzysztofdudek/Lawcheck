@@ -1,35 +1,9 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { availableParallelism, freemem, totalmem } from 'node:os';
 import { join } from 'node:path';
-import type { ErrorItem } from './output.js';
-
-const MiB = 1024 * 1024;
-
-// Most of these are the numbers of the table of limits in docs/config.md (decision 74 of design/decisions.md); HEAD_BYTES is the binary test of docs/law.md, and MEMORY_CHECK_MS is on no page.
-export const HEAD_BYTES = 8000;
-export const FILE_TEXT_BYTES = 16 * MiB;
-export const FILE_LINES = 1_048_576;
-export const RUN_TEXT_BYTES = 128 * MiB;
-export const RUN_FINDINGS = 200_000;
-export const RUN_MESSAGE_CHARS = 16 * MiB;
-export const MESSAGE_CHARS = 4096;
-export const RULES_RUN_MS = 600_000;
-export const LAW_BYTES = 1 * MiB;
-export const CONFIG_BYTES = 1 * MiB;
-export const USES_FILE_BYTES = 512 * 1024;
-export const LAW_RULES = 10_000;
-export const LAW_TYPES = 1_000;
-export const STEP_MS = 30_000;
-export const MEMORY_BYTES = 1536 * MiB;
-export const MEMORY_SHARE = 0.85;
-export const STEP_MEMORY_BYTES = 384 * MiB;
-export const MEMORY_RESERVE_BYTES = 128 * MiB;
-export const MEMORY_CHECK_MS = 5;
-
-// The most memory a run may hold: MEMORY_BYTES, or less on a smaller machine.
-export function runBound(total: number): number {
-  return Math.min(MEMORY_BYTES, Math.floor((total * MEMORY_SHARE) / MiB) * MiB);
-}
+import { FileTooLarge, NotRegular } from './core/report/errors.js';
+import { FILE_LINES, FILE_TEXT_BYTES, MEMORY_RESERVE_BYTES, RUNNER_BYTES } from './core/report/limits.js';
+import { HEAD_BYTES } from './core/text/lines.js';
 
 // The processors this run may use at once: what Node counts, or fewer where a cgroup gives the process a smaller share of processor time, as a container started with a limit of processors does. Node's own count leaves that share out.
 export function cores(counted: number = availableParallelism(), share: string | null = cpuShare()): number {
@@ -63,18 +37,9 @@ export function spare(available: number | null = availableToSize()): number {
   return available === null ? Infinity : Math.max(0, available - 2 * MEMORY_RESERVE_BYTES);
 }
 
-// What one busy runner of script rules holds, and one thread that parses, as measured on a repository of 4,133 files: the count of each is cut to fit a share of the spare memory.
-export const RUNNER_BYTES = 160 * MiB;
-export const PARSE_THREAD_BYTES = 96 * MiB;
-
 // The runners a run may have at once: half of its spare memory in runners, never more than its processors and never fewer than one.
 export function runnerLimit(processors: number = cores(), room: number = spare()): number {
   return Math.max(1, Math.min(processors, Math.floor(room / 2 / RUNNER_BYTES)));
-}
-
-// The most memory the syntax trees kept for the rules of one run may take: a third of what the run may hold. A tree past it is parsed again for each rule that asks.
-export function treeMemoryBound(total: number): number {
-  return Math.floor(runBound(total) / 3);
 }
 
 // The memory the system can still give: on Linux the kernel's estimate, or a container's limit less what its processes use; on Windows the physical memory that is free or on standby. macOS counts only the pages free this moment, which it keeps few, so there it gives no number.
@@ -109,88 +74,6 @@ function cgroupStat(): string | null {
   } catch {
     return null;
   }
-}
-
-export interface MemoryRead {
-  rss: number;
-  stepGrowth: number | null;
-  available: number | null;
-  total: number;
-}
-
-export type MemoryCase = 'file' | 'run' | 'system' | null;
-
-export function memoryCase(read: MemoryRead): MemoryCase {
-  if (read.stepGrowth !== null && read.stepGrowth > STEP_MEMORY_BYTES) return 'file';
-  if (read.rss > runBound(read.total)) return 'run';
-  if (read.available !== null && read.available < MEMORY_RESERVE_BYTES) return 'system';
-  return null;
-}
-
-// A character is a code point, as a reader counts one, so a pair of UTF-16 code units counts once.
-export function points(text: string): number {
-  let count = text.length;
-  for (let i = 1; i < text.length; i++) {
-    const low = text.charCodeAt(i);
-    if (low >= 0xdc00 && low <= 0xdfff) {
-      const high = text.charCodeAt(i - 1);
-      if (high >= 0xd800 && high <= 0xdbff) count--;
-    }
-  }
-  return count;
-}
-
-export function mib(bytes: number): string {
-  return bytes < MiB ? `${bytes / 1024} KiB` : `${bytes / MiB} MiB`;
-}
-
-export function count(value: number): string {
-  return value.toLocaleString('en-US');
-}
-
-export class FileTooLarge extends Error {
-  constructor(
-    readonly path: string,
-    readonly bytes: number,
-    readonly lines: number | null = null,
-  ) {
-    super(lines === null ? `${path} holds ${count(bytes)} bytes, more than the ${mib(FILE_TEXT_BYTES)} a file read as text may hold` : `${path} holds ${count(lines)} lines, more than the ${count(FILE_LINES)} a file read as text may hold`);
-  }
-}
-
-export class TextTooLarge extends Error {
-  constructor(
-    readonly path: string,
-    readonly bytes: number,
-  ) {
-    super(`the text read in this run reaches ${count(bytes)} bytes at ${path}, more than the ${mib(RUN_TEXT_BYTES)} one run may read`);
-  }
-}
-
-export function tooLargeError(error: FileTooLarge | TextTooLarge): ErrorItem {
-  if (error instanceof FileTooLarge) {
-    const what = error.lines === null ? `${count(error.bytes)} bytes, more than the ${mib(FILE_TEXT_BYTES)}` : `${count(error.lines)} lines, more than the ${count(FILE_LINES)}`;
-    return { code: 'file-too-large', file: error.path, line: null, message: `the file holds ${what} a file read as text may hold` };
-  }
-  return {
-    code: 'text-too-large',
-    file: error.path,
-    line: null,
-    message: `the text of the files read in this run reaches ${count(error.bytes)} bytes with this file, more than the ${mib(RUN_TEXT_BYTES)} one run may read`,
-  };
-}
-
-export class NotRegular extends Error {
-  constructor(readonly path: string) {
-    super(`${path} is no regular file`);
-  }
-}
-
-export function readError(path: string, error: unknown): ErrorItem {
-  if (error instanceof NotRegular) return { code: 'file-unreadable', file: path, line: null, message: 'the file cannot be read (it is no regular file)' };
-  if (error instanceof FileTooLarge || error instanceof TextTooLarge) return tooLargeError(error);
-  const code = (error as NodeJS.ErrnoException).code ?? 'an error';
-  return { code: 'file-unreadable', file: path, line: null, message: `the file cannot be read (${code})` };
 }
 
 export interface Bounded {
@@ -272,10 +155,4 @@ function lineEnds(bytes: Uint8Array): number {
 
 export function readWhole(full: string | Buffer, path: string): Uint8Array {
   return readBounded(full, path, false).bytes;
-}
-
-export function readFailure(error: unknown): string {
-  if (error instanceof FileTooLarge) return `it holds more than ${mib(FILE_TEXT_BYTES)}`;
-  if (error instanceof NotRegular) return 'it is no regular file';
-  return (error as NodeJS.ErrnoException).code ?? 'an error';
 }

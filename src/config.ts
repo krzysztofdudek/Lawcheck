@@ -1,13 +1,14 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
-import { isAlias, isMap, isScalar, isSeq, LineCounter, Scalar } from 'yaml';
-import type { Document, Node as YamlNode, Pair, YAMLMap } from 'yaml';
-import { distance, nearestKey, parseUnique } from './law.js';
-import { decode } from './types.js';
-import { CONFIG_BYTES, readFailure, readWhole } from './limits.js';
-
-export const CONFIG = '.lawcheck/config.yaml';
-export const LOCAL_CONFIG = '.lawcheck/config.local.yaml';
+import { isMap, isScalar, isSeq, LineCounter, Scalar } from 'yaml';
+import type { Node as YamlNode, Pair, YAMLMap } from 'yaml';
+import { YamlNodes, parseUnique, unknownKey } from './core/law/nodes.js';
+import { readFailure } from './core/report/errors.js';
+import { CONFIG_BYTES } from './core/report/limits.js';
+import { CONFIG, LOCAL_CONFIG } from './core/report/paths.js';
+import { decode } from './core/text/lines.js';
+import { distance, nearPart } from './core/text/near.js';
+import { readWhole } from './limits.js';
 
 export const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama', 'claude-code', 'codex', 'gemini-cli', 'copilot-cli'] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
@@ -189,7 +190,7 @@ function settle(texts: (string | null)[], files: string[], env: Record<string, s
       for (const error of errors) problems.push({ file, line: counter.linePos(error.pos).line, message: `the config does not parse: ${error.message.split('\n')[0]}` });
       return;
     }
-    const reader = new ConfigReader(doc, counter, text, file);
+    const reader = new ConfigReader(new YamlNodes(doc, counter), text, file);
     layers.push(reader.read());
     problems.push(...reader.problems);
   });
@@ -225,8 +226,7 @@ function derive(seen: Entries, problems: SettingProblem[]): Settings {
     if (name === null) problem(provider, `${provider.name} takes a string, not ${describe(provider.value)}`);
     else if ((PROVIDERS as readonly string[]).includes(name)) config.provider = name as ProviderName;
     else {
-      const near = nearestKey(name, [...PROVIDERS]);
-      problem(provider, `the provider '${name}' is unknown${near === null ? '' : ` (did you mean '${near}'?)`}; this version has ${PROVIDERS.join(', ')}`);
+      problem(provider, `the provider '${name}' is unknown${nearPart(name, [...PROVIDERS])}; this version has ${PROVIDERS.join(', ')}`);
     }
   }
 
@@ -292,8 +292,7 @@ class ConfigReader {
   readonly problems: SettingProblem[] = [];
 
   constructor(
-    private readonly doc: Document,
-    private readonly counter: LineCounter,
+    private readonly nodes: YamlNodes,
     private readonly text: string,
     private readonly file: string,
   ) {}
@@ -301,24 +300,24 @@ class ConfigReader {
   read(): Entries {
     const entries: Entries = new Map();
     const local = this.file === LOCAL_CONFIG;
-    const top = this.resolve(this.doc.contents);
+    const top = this.nodes.top();
     if (top === null || (isScalar(top) && top.value === null)) return entries;
     if (!isMap(top)) {
-      this.problem(this.lineOf(top), `the config takes a mapping, not ${describe(top)}`);
+      this.problem(this.nodes.lineOf(top), `the config takes a mapping, not ${describe(top)}`);
       return entries;
     }
     for (const pair of top.items) {
       const key = this.keyOf(pair);
       if (key === null) continue;
-      const line = this.lineOf(pair.key);
+      const line = this.nodes.lineOf(pair.key);
       if (key === 'reviewer') {
-        const value = this.resolve(pair.value);
+        const value = this.nodes.resolve(pair.value);
         if (!isMap(value)) this.problem(line, `'reviewer' takes a mapping, not ${describe(value)}`);
         else this.readReviewer(value, line, entries);
       } else if (key === 'runner' && local) {
         this.problem(line, `runner is not read from ${LOCAL_CONFIG}: the plugin takes it from ${CONFIG} alone`);
       } else if (key === 'runner') {
-        this.readRunner(this.resolve(pair.value), line);
+        this.readRunner(this.nodes.resolve(pair.value), line);
       } else if (key === 'keys') {
         this.problem(line, local ? NO_KEYS_LOCAL : NO_KEYS);
       } else {
@@ -338,31 +337,19 @@ class ConfigReader {
     for (const pair of map.items) {
       const key = this.keyOf(pair);
       if (key === null) continue;
-      const line = this.lineOf(pair.key);
+      const line = this.nodes.lineOf(pair.key);
       if (key === 'keys') this.problem(line, this.file === LOCAL_CONFIG ? NO_KEYS_LOCAL : NO_KEYS);
       else if (key === 'endpoint') this.problem(line, 'reviewer.endpoint is not read: the address comes from the variable LAWCHECK_REVIEWER_ENDPOINT');
       else if (!(REVIEWER_KEYS as readonly string[]).includes(key)) this.unknown(key, [...REVIEWER_KEYS], line, "in 'reviewer'");
-      else entries.set(key as ReviewerKey, { value: this.resolve(pair.value), name: `reviewer.${key}`, file: this.file, line, section });
+      else entries.set(key as ReviewerKey, { value: this.nodes.resolve(pair.value), name: `reviewer.${key}`, file: this.file, line, section });
     }
   }
 
-  private resolve(node: unknown): YamlNode | null {
-    let current = node;
-    for (let depth = 0; isAlias(current) && depth < 100; depth++) current = current.resolve(this.doc) ?? null;
-    return (current ?? null) as YamlNode | null;
-  }
-
   private keyOf(pair: Pair): string | null {
-    const key = this.resolve(pair.key);
-    if (isScalar(key) && typeof key.value === 'string') return key.value;
-    const text = isScalar(key) ? (key.source ?? String(key.value)) : String(key);
-    this.problem(this.lineOf(pair.key), `the key '${text}' is no string; write it in quotes`);
+    const { text, problem } = this.nodes.key(pair);
+    if (problem === null) return text;
+    this.problem(this.nodes.lineOf(pair.key), problem);
     return null;
-  }
-
-  private lineOf(node: unknown): number {
-    const range = (node as { range?: [number, number, number] } | null)?.range;
-    return range ? this.counter.linePos(range[0]).line : 1;
   }
 
   private problem(line: number, message: string): void {
@@ -370,8 +357,7 @@ class ConfigReader {
   }
 
   private unknown(key: string, known: string[], line: number, where: string): void {
-    const near = nearestKey(key, known);
-    this.problem(line, `unknown key '${key}' ${where}${near === null ? '' : ` (did you mean '${near}'?)`}`);
+    this.problem(line, unknownKey(key, known, where));
   }
 }
 

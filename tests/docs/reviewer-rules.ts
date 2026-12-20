@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createPublicKey, verify } from 'node:crypto';
 import { checkAnswer } from '../../dist/prompt.js';
 import { inTemp, lawcheck, newRepository, REVIEWER_CONFIG } from '../acceptance/helpers.ts';
-import { KEY_TEXT } from '../../dist/law.js';
+import { KEY_TEXT } from '../../dist/core/law/keys.js';
 import { withFake } from '../acceptance/fake-reviewer.ts';
 import { SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';

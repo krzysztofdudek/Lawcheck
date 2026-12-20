@@ -10,10 +10,13 @@ const GIT_OUTPUT_BYTES = 1 << 30;
 import { COMMANDS } from './args.js';
 import { hiddenJson, hide, useKeys } from './keys.js';
 import { totalmem } from 'node:os';
-import { availableNow, MEMORY_CHECK_MS, MEMORY_RESERVE_BYTES, memoryCase, mib, runBound, STEP_MEMORY_BYTES, STEP_MS } from './limits.js';
-import type { MemoryCase } from './limits.js';
-import { renderErrors, safeJson, safeText } from './output.js';
-import type { ErrorItem } from './output.js';
+import { availableNow } from './limits.js';
+import { MEMORY_CHECK_MS, MEMORY_RESERVE_BYTES, STEP_MEMORY_BYTES, STEP_MS, memoryCase, runBound } from './core/report/limits.js';
+import type { MemoryCase } from './core/report/limits.js';
+import type { ErrorItem } from './core/report/shapes.js';
+import { safeJson, safeText } from './core/text/escapes.js';
+import { mib } from './core/text/numbers.js';
+import { renderErrors } from './output.js';
 import { askPoolToEnd, lastStep, progressBuffer } from './progress.js';
 import { absolutePath, NO_CURRENT_FOLDER, serveGuard } from './programs.js';
 

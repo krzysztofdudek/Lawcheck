@@ -1,0 +1,70 @@
+import type { ErrorCode } from './codes.js';
+
+export type Severity = 'error' | 'warning';
+
+export interface ErrorItem {
+  code: ErrorCode;
+  file: string | null;
+  line: number | null;
+  message: string;
+  next?: string;
+  command?: string;
+}
+
+export interface Finding {
+  code: string;
+  rule: string | null;
+  severity: Severity;
+  debt: boolean;
+  file: string;
+  line?: number;
+  type: string;
+  message: string;
+  why: string;
+}
+
+export interface WaiverEntry {
+  file: string;
+  line: number;
+  rule: string;
+  debt: boolean;
+  waived: number;
+  reason: string;
+  added: boolean | null;
+}
+
+export interface Reviews {
+  missing: number;
+  calls_made: number;
+  passes_recorded: number;
+}
+
+export interface Unresolved {
+  file: string;
+  line: number;
+  what: string;
+  answer: 'ambiguous' | 'none';
+  reason: 'unfollowed' | 'unowned' | null;
+  candidates: string[];
+  debt: boolean;
+}
+
+export interface Next {
+  command: string | null;
+  text: string;
+}
+
+export interface Report {
+  mode: 'change' | 'full' | 'paths';
+  base: string | null;
+  changed: number;
+  findings: Finding[];
+  debt: Finding[];
+  waivers: WaiverEntry[];
+  unresolved?: Unresolved[];
+  reviews?: Reviews;
+  next?: Next | null;
+  lawChanged?: boolean;
+  lawChanges?: string[];
+  note?: string | null;
+}

@@ -1,8 +1,15 @@
-import { onDisk } from './names.js';
+import { readError, TextTooLarge } from '../report/errors.js';
+import type { ErrorItem } from '../report/shapes.js';
+import { decode, isBinary, splitLines } from '../text/lines.js';
 import type { Law, TypeDef } from './law.js';
-import type { ErrorItem } from './output.js';
-import { readBounded, readError, startsBinary, TextTooLarge } from './limits.js';
-import { step } from './progress.js';
+
+export type Read = (path: string) => Uint8Array;
+
+export interface TypingSource {
+  read: Read;
+  binaryAt: (path: string) => boolean;
+  step: (path: string) => void;
+}
 
 export interface TypedFile {
   path: string;
@@ -26,23 +33,6 @@ class LinedFile implements TypedFile {
   }
 }
 
-const decoder = new TextDecoder('utf-8');
-
-export function decode(bytes: Uint8Array): string {
-  return decoder.decode(bytes);
-}
-
-export function isBinary(bytes: Uint8Array): boolean {
-  return bytes.subarray(0, 8000).includes(0);
-}
-
-export function splitLines(text: string): string[] {
-  if (text === '') return [];
-  const lines = text.split(/\r?\n/);
-  if (lines[lines.length - 1] === '') lines.pop();
-  return lines;
-}
-
 function anyPathMatch(path: string, types: TypeDef[]): boolean {
   return types.some((type) => type.matches(path) || anyPathMatch(path, type.types));
 }
@@ -54,7 +44,6 @@ function names(types: TypeDef[]): string {
 
 export interface Walked {
   chain: TypeDef[];
-  // The types of the level the walk ended at: those that take the file, and those whose paths match it, whatever their content says.
   stop: TypeDef[];
   byPath: TypeDef[];
 }
@@ -73,19 +62,24 @@ export function walkPath(types: TypeDef[], path: string, text: string | null = n
   }
 }
 
-export function typeFiles(
-  root: string,
-  paths: string[],
-  law: Law,
-  read: (path: string) => Uint8Array = (path) => readBounded(onDisk(root, path), path).bytes,
-  binaryAt: (path: string) => boolean = (path) => startsBinary(onDisk(root, path)),
-): { typed: TypedFile[]; untyped: string[]; unreadable: ErrorItem[]; overlaps: ErrorItem[] } {
+function rulesOf(chain: TypeDef[]): string[] {
+  return [...new Set(chain.flatMap((type) => type.rules))];
+}
+
+export interface Typing {
+  typed: TypedFile[];
+  untyped: string[];
+  unreadable: ErrorItem[];
+  overlaps: ErrorItem[];
+}
+
+export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: TypingSource): Typing {
   const typed: TypedFile[] = [];
   const untyped: string[] = [];
   const unreadable: ErrorItem[] = [];
   const overlaps: ErrorItem[] = [];
   for (const path of paths) {
-    step(`typing ${path}`);
+    step(path);
     if (law.ignored.matches(path)) continue;
     const required = law.required.matches(path);
     if (!anyPathMatch(path, law.types)) {
@@ -109,9 +103,7 @@ export function typeFiles(
       if (required && !overlapped) untyped.push(path);
       continue;
     }
-    const rules: string[] = [];
-    for (const type of chain) for (const rule of type.rules) if (!rules.includes(rule)) rules.push(rule);
-    typed.push(new LinedFile(path, chain[chain.length - 1]!, rules, text));
+    typed.push(new LinedFile(path, chain[chain.length - 1]!, rulesOf(chain), text));
   }
   return { typed, untyped, unreadable, overlaps };
 }

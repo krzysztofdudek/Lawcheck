@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { compileList, compilePattern, patternProblem } from '../../dist/glob.js';
+import { compileList, compilePattern, patternProblem } from '../../dist/core/law/glob.js';
 import { PURE_CALL_BUDGET_MS } from '../numbers.ts';
 import { pure, within } from './support.ts';
 import type { Speed } from './support.ts';

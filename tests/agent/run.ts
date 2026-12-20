@@ -3,7 +3,8 @@ import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, read
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { MEMORY_RESERVE_BYTES, mib } from '../../dist/limits.js';
+import { MEMORY_RESERVE_BYTES } from '../../dist/core/report/limits.js';
+import { mib } from '../../dist/core/text/numbers.js';
 import { startTool } from '../harness/start.ts';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -115,7 +116,7 @@ const runCheck: CheckRun = (work, env) => startTool(work, ['check', '--json'], e
 export const SYSTEM_SHORT_TRIES = 5;
 const SYSTEM_SHORT_WAIT_MS = 2000;
 
-// The one exit 2 that says nothing about the files: the machine had too little memory left (MEMORY_RESERVE_BYTES of src/limits.ts), which a busy CI runner can hit at any moment.
+// The one exit 2 that says nothing about the files: the machine had too little memory left (MEMORY_RESERVE_BYTES of src/core/report/limits.ts), which a busy CI runner can hit at any moment.
 function systemShort(run: { code: number | null; json: any }): boolean {
   const errors = run.json?.errors;
   if (run.code !== 2 || run.json?.schema !== 'lawcheck-error/1' || !Array.isArray(errors) || errors.length !== 1) return false;
