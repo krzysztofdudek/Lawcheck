@@ -242,7 +242,7 @@ test('test 1541: an error and a next step written by hand outside src/core/repor
       'src/steps/opening/by-hand.ts:2 errors-come-from-builders writes a next step that runs a command by hand; build it with thenRun, thenCheck, thenAgain or andThen of src/core/report/next-steps.ts',
       `src/steps/opening/by-hand.ts:7 catches-say-why catches an error and drops it without a word; ${fix}`,
       `src/steps/opening/by-hand.ts:11 catches-say-why drops the failure of a promise without a word; ${fix}`,
-    ]);
+    ].sort());
   });
 });
 
