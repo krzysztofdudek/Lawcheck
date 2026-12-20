@@ -115,7 +115,7 @@ function sourceMaps(): string {
   return `${JSON.stringify(support ?? null)} ${String(process.sourceMapsEnabled)}`;
 }
 
-// A runner takes the next rule only when this one left nothing a later rule could meet: no work still running, no change to a global, to a built-in module it reached, to console, to process or to the functions of its two output streams and the prototypes they inherit from, no callback that takes uncaught exceptions, no other working directory, no listener on process, no CommonJS module loaded, and nothing printed, since a line it left unfinished would join the next rule's.
+// A runner is used again for the next rule, and a rule's code may change anything of the process it runs in, so whatever one rule leaves here would reach the next; a line it printed without its end would join the next rule's.
 interface Trace {
   shapes: Shape[];
   streams: Map<string | symbol, unknown>[];

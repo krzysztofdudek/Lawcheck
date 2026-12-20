@@ -17,7 +17,6 @@ export function thenAgain(step: string, command: string): string {
   return thenRun(step, `lawcheck ${command} again`);
 }
 
-// A step written for check names the command that ran instead, when another command ran.
 export function forCommand(text: string, command: string): string {
   if (command === 'check') return text;
   const at = text.indexOf(`then run ${CHECK}`);

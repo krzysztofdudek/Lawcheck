@@ -84,7 +84,7 @@ export function errorText(error: unknown): string {
     try {
       if (reason instanceof Error) return cut(leadingLine(String(reason.message)));
     } catch {
-      // A reason whose message cannot be read either leaves only the fixed text.
+      // A rule may throw an object whose message getter throws in turn, and nothing it holds can be trusted then.
       return NO_STRING_FORM;
     }
     return NO_STRING_FORM;

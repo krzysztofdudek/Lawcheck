@@ -36,7 +36,6 @@ export function fileUnreadable(file: string, cause: string, { next, also }: { ne
   return item('file-unreadable', `the file cannot be read (${cause})${also === undefined ? '' : `; ${also}`}`, { file, next });
 }
 
-// A place that cannot be written is told by the cause the system gave, or by a message when Lawcheck itself refuses it.
 export function fileUnwritable(file: string | null, said: { cause: string } | { message: string }, next?: string | null): ErrorItem {
   return item('file-unwritable', 'cause' in said ? `cannot be written (${said.cause})` : said.message, { file, next });
 }

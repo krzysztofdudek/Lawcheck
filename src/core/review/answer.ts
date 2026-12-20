@@ -16,7 +16,7 @@ function parsed(text: string): Record<string, unknown> | null {
     const value: unknown = JSON.parse(text);
     return isObject(value) && Object.hasOwn(value, 'verdict') ? value : null;
   } catch {
-    // An answer that is no JSON is no verdict, and the caller says so.
+    // A model wraps its JSON in prose or a fence as it likes, so most pieces tried here are no JSON.
     return null;
   }
 }

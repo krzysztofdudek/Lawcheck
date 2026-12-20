@@ -90,7 +90,7 @@ export function lawAt(tools: RunTools, root: string, ref: string): LawAt {
   return { ref, law, ...configured, files, manifests: manifestsAt(tools, root, commit) };
 }
 
-// What the law of the commit binds is judged on the work tree, so its rule files and the law's own files come from the commit and every other file from the work tree.
+// --law-from promises the law as it was committed, so an edit of a rule file in the work tree cannot loosen how the work tree is judged.
 export function kindsAt(at: LawAt, workFiles: string[], read: Read): Kinds {
   const ofCommit = [...at.files].filter(([, bytes]) => bytes !== null).map(([path]) => path);
   const files = [...workFiles.filter((path) => !touchesLaw(path)), ...ofCommit].sort();
