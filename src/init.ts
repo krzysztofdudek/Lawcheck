@@ -1,8 +1,10 @@
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync, statSync, writeSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { documentOf, errorResult, noWords, usageError, version } from './args.js';
+import { version } from './adapters/own-files/package.js';
+import { documentOf, errorResult, noWords, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
-import { ignoresPath, listFiles, showPrefix, workTreeProblem } from './files.js';
+import { ignoresPath, listedPaths, listFiles, showPrefix, workTreeProblem } from './adapters/git/questions.js';
+import { git } from './thread.js';
 import { Stop } from './core/report/errors.js';
 import { LAW } from './core/report/paths.js';
 import { findRoot, stopped, WRITE_BY_HAND } from './setup.js';
@@ -107,13 +109,13 @@ export async function init(args: Arguments, context: CheckContext, json: boolean
   if (extra !== null) return usageError(extra, json, 'init');
   const cwd = realpathSync(resolve(context.cwd));
   const outcome = await stopped(() => {
-    const problem = workTreeProblem(cwd);
+    const problem = workTreeProblem(git, cwd);
     if (problem !== null) throw new Stop([noGit(cwd, problem)]);
     const root = findRoot(cwd);
     if (root !== null) throw already(relative(cwd, join(root, LAW)).split('\\').join('/'));
-    const below = listFiles(cwd).find((path) => path === LAW || path.endsWith(`/${LAW}`));
+    const below = listFiles(cwd, listedPaths(git, cwd)).find((path) => path === LAW || path.endsWith(`/${LAW}`));
     if (below !== undefined) throw already(below, true);
-    const prefix = showPrefix(cwd);
+    const prefix = showPrefix(git, cwd);
     const obstacle = notAFolder(join(cwd, '.lawcheck'));
     if (obstacle !== null) {
       throw new Stop([{ code: 'file-unwritable', file: '.lawcheck', line: null, message: obstacle, next: 'move .lawcheck out of the way, then run lawcheck init again' }]);
@@ -130,7 +132,7 @@ export async function init(args: Arguments, context: CheckContext, json: boolean
     const kept: string[] = [];
     (writeNew(join(cwd, IGNORE), GITIGNORE, IGNORE) ? created : kept).push(IGNORE);
     // git check-ignore refuses a path beyond a symbolic link, and .lawcheck can still be a link to a folder here.
-    return { prefix, created, kept, ignored: !lstatSync(join(cwd, '.lawcheck')).isSymbolicLink() && ignoresPath(cwd, LAW) };
+    return { prefix, created, kept, ignored: !lstatSync(join(cwd, '.lawcheck')).isSymbolicLink() && ignoresPath(git, cwd, LAW) };
   });
   if ('errors' in outcome) return errorResult(outcome.errors, json, 'init');
   const { prefix, created, kept, ignored } = outcome;

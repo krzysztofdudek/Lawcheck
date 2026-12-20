@@ -13,7 +13,7 @@ const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
 const UNRESOLVED = [{ file: 'scripts/grammars.ts', what: '..', answer: 'none', reason: 'unfollowed' }];
-const UNSORTED = new Set(['args', 'check', 'cli', 'config', 'docs', 'doctor', 'environment', 'explain', 'files', 'guard', 'init', 'keys', 'lawchange', 'limits', 'main', 'output', 'prime', 'programs', 'progress', 'readers', 'review', 'rules', 'setup', 'try', 'verdicts', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['anthropic', 'claude-code', 'codex', 'copilot-cli', 'gemini-cli', 'google', 'http', 'index', 'ollama', 'openai', 'openai-compatible', 'program'].map((name) => `src/providers/${name}.ts`), ['src/runner.ts', 'src/runner-trace.ts', 'tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']));
+const UNSORTED = new Set(['args', 'check', 'cli', 'config', 'docs', 'doctor', 'environment', 'explain', 'init', 'keys', 'lawchange', 'limits', 'main', 'output', 'prime', 'readers', 'review', 'rules', 'setup', 'try', 'verdicts', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['anthropic', 'claude-code', 'codex', 'copilot-cli', 'gemini-cli', 'google', 'http', 'index', 'ollama', 'openai', 'openai-compatible', 'program'].map((name) => `src/providers/${name}.ts`), ['tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']));
 
 interface Finding {
   code: string;
@@ -306,18 +306,15 @@ test('R-81: the runner of script rules has a type of its own, so its using a mod
   await inTemp(async (dir) => {
     const repo = cloneOfHead(dir);
     const { types } = parse(read(repo, '.lawcheck/law.yaml')) as { types: Record<string, LawType> };
-    const files = git(repo, 'ls-files', 'src').split('\n');
-    const [found] = Object.entries({ 'runner-unmoved': types['runner-unmoved'], runner: types.source!.types!.runner }).flatMap(([type, law]) => files.filter((path) => law !== undefined && matchesAny(path, law.paths)).map((path) => ({ type, path })));
-    assert.ok(found !== undefined, 'no file of src/ has the type of the runner');
-    const { type, path: runner } = found;
+    const runner = git(repo, 'ls-files', 'src').split('\n').find((path) => matchesAny(path, types.source!.types!.runner!.paths));
+    assert.ok(runner !== undefined, 'no file of src/ has the type of the runner');
     const used = posix.relative(posix.dirname(runner), 'src/core/law/r81.js');
     write(repo, 'src/core/law/r81.ts', 'export const count = 1;\n');
     write(repo, runner, `import { count } from '${used.startsWith('.') ? used : `./${used}`}';\n${read(repo, runner)}`);
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'the runner uses a module of Lawcheck');
     const { found: findings } = await blocking(repo);
-    const mayUse = { 'runner-unmoved': 'runner-unmoved', runner: 'runner, protocol' }[type];
-    assert.deepEqual(findings.filter((line) => line.includes('[forbidden-use]')), [`${runner}:1 warning[forbidden-use] ${type} may not use law-model (src/core/law/r81.ts); its may_use is [${mayUse}]`]);
+    assert.deepEqual(findings.filter((line) => line.includes('[forbidden-use]')), [`${runner}:1 warning[forbidden-use] runner may not use law-model (src/core/law/r81.ts); its may_use is [runner, protocol]`]);
   });
 });
 

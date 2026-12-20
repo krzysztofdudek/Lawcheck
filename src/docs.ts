@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { DOCS_DIR } from './adapters/own-files/package.js';
 import { documentOf, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
 import { nearestKey } from './core/text/near.js';
@@ -10,8 +10,6 @@ export interface Topic {
   title: string;
   section: string;
 }
-
-export const DOCS_DIR = fileURLToPath(new URL('../docs/', import.meta.url));
 
 class Missing extends Error {}
 

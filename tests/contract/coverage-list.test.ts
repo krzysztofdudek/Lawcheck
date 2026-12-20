@@ -97,11 +97,11 @@ test('test 1360: the coverage list, a run of a few tests reaches the lines they 
     const [globLeft, globCode] = counts('src/core/law/glob.ts');
     assert.ok(globCode! > 100 && globLeft! < globCode! / 4, section('src/core/law/glob.ts').slice(0, 300));
     // Test 1093 runs the guard from a copy of the build in a temporary folder, and the guard ends by itself.
-    const [guardLeft, guardCode] = counts('src/guard.ts');
-    assert.ok(guardCode! > 50 && guardLeft! < guardCode!, section('src/guard.ts').slice(0, 300));
-    assert.ok(!section('src/guard.ts').includes('No process loaded this file.'));
+    const [guardLeft, guardCode] = counts('src/guard/guard.ts');
+    assert.ok(guardCode! > 50 && guardLeft! < guardCode!, section('src/guard/guard.ts').slice(0, 300));
+    assert.ok(!section('src/guard/guard.ts').includes('No process loaded this file.'));
     assert.ok(section('src/explain.ts').includes('\nNo process loaded this file.\n'), section('src/explain.ts').slice(0, 300));
-    assert.ok(section('src/runner.ts').includes('This file runs in the rule runner'), section('src/runner.ts').slice(0, 300));
+    assert.ok(section('src/runner/runner.ts').includes('This file runs in the rule runner'), section('src/runner/runner.ts').slice(0, 300));
     assert.match(run.stdout, /^In \d+ of \d+ files, \d+ of \d+ lines of code ran in no process of `node tests\/run\.ts loop R-40 test 1093` \(\d+ processes wrote what they ran\)\./);
   } finally {
     rmSync(dir, { recursive: true, force: true });

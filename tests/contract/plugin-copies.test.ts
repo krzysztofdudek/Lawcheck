@@ -6,7 +6,12 @@ import { devNull } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { git, inTemp, newRepository, ROOT, write } from '../acceptance/helpers.ts';
-import * as files from '../../dist/files.js';
+import * as change from '../../dist/adapters/git/change.js';
+import { GitFailed, splitZ } from '../../dist/adapters/git/git.js';
+import * as questions from '../../dist/adapters/git/questions.js';
+import { killGroup } from '../../dist/adapters/processes/end-program.js';
+import { absoluteEntry, absolutePath, findProgram, variableOf } from '../../dist/adapters/processes/find-program.js';
+import * as starts from '../../dist/adapters/processes/start-program.js';
 import * as limits from '../../dist/core/report/limits.js';
 import { CONFIG, LAW, LOCAL, RULES_DIR, touchesLaw } from '../../dist/core/report/paths.js';
 import * as runners from '../../dist/core/settings/runners.js';
@@ -16,8 +21,8 @@ import * as names from '../../dist/core/text/names.js';
 import { comparePaths } from '../../dist/core/text/order.js';
 import * as output from '../../dist/output.js';
 import { NO_REVIEWER } from '../../dist/prime.js';
-import * as programs from '../../dist/programs.js';
 import * as setup from '../../dist/setup.js';
+import { git as toolGit } from '../../dist/thread.js';
 import { addedWaivers, MARKER, parseWaivers } from '../../dist/core/waivers/waivers.js';
 import { Deadline } from '../../plugin/hooks/lib/deadline.mjs';
 import * as hookLawcheck from '../../plugin/hooks/lib/lawcheck.mjs';
@@ -98,29 +103,29 @@ const COPIES: Copy[] = [
   {
     piece: 'variableOf',
     hook: hookPrograms.variableOf,
-    tool: programs.variableOf,
+    tool: variableOf,
     equal: [[{ PATH: 'a' }, 'PATH'], [{ OTHER: 'a' }, 'PATH'], [{}, 'PATH'], ...(WINDOWS ? [[{ Path: 'a' }, 'PATH']] : [])],
     differs: WINDOWS ? [] : [{ why: ANY_CASE, given: [{ Path: 'a' }, 'PATH'], hook: 'a', tool: undefined }],
   },
-  { piece: 'absoluteEntry', hook: hookPrograms.absoluteEntry, tool: (dir: string) => programs.absoluteEntry(dir, WINDOWS), equal: ENTRIES.map((dir) => [dir]) },
-  { piece: 'absolutePath', hook: filtered(hookPrograms.absolutePath), tool: filtered(programs.absolutePath), equal: [...ENTRIES, ENTRIES.join(delimiter)].map((path) => [path]) },
+  { piece: 'absoluteEntry', hook: hookPrograms.absoluteEntry, tool: (dir: string) => absoluteEntry(dir, WINDOWS), equal: ENTRIES.map((dir) => [dir]) },
+  { piece: 'absolutePath', hook: filtered(hookPrograms.absolutePath), tool: filtered(absolutePath), equal: [...ENTRIES, ENTRIES.join(delimiter)].map((path) => [path]) },
   {
     piece: 'findProgram',
     hook: hookPrograms.findProgram,
-    tool: programs.findProgram,
+    tool: findProgram,
     equal: [['node', process.env], ['no-such-program', process.env], ['node', {}], ['node', { PATH: '.' }], ['node', { PATH: ['', '.', NODE_FOLDER].join(delimiter) }]],
     differs: WINDOWS ? [] : [{ why: ANY_CASE, given: ['node', { path: '/nowhere', PATH: NODE_FOLDER }], hook: null, tool: join(NODE_FOLDER, 'node') }],
   },
-  { piece: 'systemProgram', hook: () => hookPrograms.systemProgram('WindowsPowerShell\\v1.0\\powershell.exe'), tool: programs.powershell, equal: ONCE },
-  { piece: 'NO_CURRENT_FOLDER', hook: () => hookPrograms.NO_CURRENT_FOLDER, tool: () => programs.NO_CURRENT_FOLDER, equal: ONCE },
-  { piece: 'cmdArgument', hook: hookPrograms.cmdArgument, tool: programs.cmdArgument, equal: ARGUMENTS.map((argument) => [argument]) },
-  { piece: 'cmdLine', hook: hookPrograms.cmdLine, tool: programs.cmdLine, equal: [['C:/Program Files/lawcheck.cmd', ARGUMENTS], ['C:\\a&b\\x.bat', []]] },
+  { piece: 'systemProgram', hook: () => hookPrograms.systemProgram('WindowsPowerShell\\v1.0\\powershell.exe'), tool: () => starts.powershell(process.env), equal: ONCE },
+  { piece: 'NO_CURRENT_FOLDER', hook: () => hookPrograms.NO_CURRENT_FOLDER, tool: () => starts.NO_CURRENT_FOLDER, equal: ONCE },
+  { piece: 'cmdArgument', hook: hookPrograms.cmdArgument, tool: starts.cmdArgument, equal: ARGUMENTS.map((argument) => [argument]) },
+  { piece: 'cmdLine', hook: hookPrograms.cmdLine, tool: starts.cmdLine, equal: [['C:/Program Files/lawcheck.cmd', ARGUMENTS], ['C:\\a&b\\x.bat', []]] },
   { piece: 'MARKER', hook: () => hookTurn.MARKER, tool: () => MARKER, equal: ONCE },
   { piece: 'LARGEST', hook: () => hookTurn.LARGEST, tool: () => limits.FILE_TEXT_BYTES, equal: ONCE },
   { piece: 'OWN', hook: () => hookSnapshot.OWN, tool: () => `${LOCAL}/`, equal: ONCE },
   { piece: 'isLaw', hook: hookTurn.isLaw, tool: touchesLaw, equal: [[LAW], [CONFIG], [`${RULES_DIR}a.mjs`], [`${RULES_DIR}lib/a.mjs`], ['.lawcheck/rules'], ['.lawcheck/config.local.yaml'], ['.lawcheck/verdicts'], ['.lawcheck/.local/a'], ['a/.lawcheck/law.yaml'], ['src/a.ts']] },
   { piece: 'SHOWN', hook: () => shownOf(hookTurn.turnMessage({ waivers: SEVEN, law: [], gone: [] })), tool: () => shownOf(output.addedWaiversLine(SEVEN as never)!), equal: ONCE },
-  { piece: 'splitZ', hook: hookSnapshot.splitZ, tool: files.splitZ, equal: [...BYTES, Buffer.concat(BYTES.flatMap((bytes) => [bytes, Buffer.from([0])])), Buffer.from('a\0\0b\0c')].map((bytes) => [bytes]) },
+  { piece: 'splitZ', hook: hookSnapshot.splitZ, tool: splitZ, equal: [...BYTES, Buffer.concat(BYTES.flatMap((bytes) => [bytes, Buffer.from([0])])), Buffer.from('a\0\0b\0c')].map((bytes) => [bytes]) },
   { piece: 'comparePaths', hook: () => hookSnapshot.changedInTurn('', null, { files: Object.fromEntries(PATHS.map((path) => [path, '-'])) }, DEADLINE), tool: () => [...PATHS].sort(comparePaths), equal: ONCE },
   // The hook knows the line by its start alone.
   { piece: 'PRIME_NO_REVIEWER', hook: () => PRIME_NO_REVIEWER, tool: () => NO_REVIEWER.slice(0, PRIME_NO_REVIEWER.length), equal: ONCE },
@@ -145,7 +150,7 @@ interface Row {
 }
 
 const hookGit = (root: string, ...args: string[]): { stdout: Buffer } => hookSnapshot.git(hookSnapshot.repositoryAt(root, DEADLINE), args);
-const printedBy = (...args: string[]) => ({ hook: (root: string) => hookGit(root, ...args).stdout.toString('utf8'), tool: (root: string) => files.git(root, args).stdout.toString('utf8') });
+const printedBy = (...args: string[]) => ({ hook: (root: string) => hookGit(root, ...args).stdout.toString('utf8'), tool: (root: string) => toolGit.run(root, args).stdout.toString('utf8') });
 const PROGRAMS_OF_GIT = ['core.fsmonitor', 'core.hooksPath', 'diff.external', 'filter.own.clean', 'filter.own.required'];
 const settingsBy = (run: (root: string, ...args: string[]) => { stdout: Buffer }) => (root: string) => PROGRAMS_OF_GIT.map((key) => run(root, 'config', '--get', key).stdout.toString('utf8').trimEnd());
 
@@ -173,18 +178,18 @@ const IN_REPOSITORY: Record<'work' | 'unborn' | 'outside', Row[]> = {
     {
       piece: "git, the programs a repository's config names",
       hook: settingsBy(hookGit),
-      tool: settingsBy((root, ...args) => files.git(root, args)),
+      tool: settingsBy((root, ...args) => toolGit.run(root, args)),
       differs: {
         why: 'the hook compares the ids of files with those git stores, so git has to run the filters of the repository; the others stay on without such a reason',
         hook: ['a-monitor', 'some-hooks', 'a-diff', 'a-filter', 'true'],
         tool: ['', devNull, '', '', 'false'],
       },
     },
-    { piece: 'headOf', hook: (root) => hookSnapshot.snapshot(root, DEADLINE).head, tool: (root) => files.resolveCommit(root, 'HEAD') },
+    { piece: 'headOf', hook: (root) => hookSnapshot.snapshot(root, DEADLINE).head, tool: (root) => questions.resolveCommit(toolGit, root, 'HEAD') },
     {
       piece: 'pathsIn, with a commit',
       hook: pathsOf,
-      tool: (root) => files.changedPaths(root, 'HEAD').sort(),
+      tool: (root) => change.changedPaths(toolGit, root, 'HEAD').sort(),
       differs: { why: 'a fault: the hook does not see an edit of a file that git was told to take as unchanged', hook: ['a.ts', 'gone.ts', 'new ż.ts'], tool: ['a.ts', 'gone.ts', 'hidden.ts', 'new ż.ts'] },
     },
     { piece: 'marksOf, a waiver that comes in', ...asked('a\n', `a\n${WAIVED}\n`) },
@@ -199,8 +204,8 @@ const IN_REPOSITORY: Record<'work' | 'unborn' | 'outside', Row[]> = {
     },
   ],
   unborn: [
-    { piece: 'headOf, with no commit', hook: (root) => hookSnapshot.snapshot(root, DEADLINE).head, tool: (root) => files.resolveCommit(root, 'HEAD') },
-    { piece: 'pathsIn, with no commit', hook: pathsOf, tool: (root) => [...files.listedPaths(root)].sort() },
+    { piece: 'headOf, with no commit', hook: (root) => hookSnapshot.snapshot(root, DEADLINE).head, tool: (root) => questions.resolveCommit(toolGit, root, 'HEAD') },
+    { piece: 'pathsIn, with no commit', hook: pathsOf, tool: (root) => [...questions.listedPaths(toolGit, root)].sort() },
   ],
   outside: [
     {
@@ -208,9 +213,9 @@ const IN_REPOSITORY: Record<'work' | 'unborn' | 'outside', Row[]> = {
       hook: (root) => /: (.*)/.exec(hookSnapshot.snapshot(root, DEADLINE).problem)?.[1],
       tool: (root) => {
         try {
-          return files.workTreeTop(root);
+          return questions.workTreeTop(toolGit, root);
         } catch (error) {
-          return (error as files.GitFailed).printed;
+          return (error as GitFailed).printed;
         }
       },
     },
@@ -247,7 +252,6 @@ const APART: Record<string, string> = {
   sequence: 'a part of nameOf',
   strict: 'a part of nameOf',
   units: 'a part of plainText',
-  watch: "the tool's is the guard's, and the hook's waits for one program",
 };
 
 test('test 1520: each piece the plugin copies from the tool gives what the tool gives, or differs where the table says', () => {
@@ -317,9 +321,9 @@ type Start = (name: string, args: string[], options: SpawnOptions) => ChildProce
 // The hook's looks the program up itself, and the tool's takes the path that findProgram gave.
 const STARTS: Record<'hook' | 'tool', Start> = {
   hook: (name, args, options) => hookPrograms.startProgram([name, ...args], options),
-  tool: (name, args, options) => programs.startProgram(programs.findProgram(name, options.env!)!, args, options),
+  tool: (name, args, options) => starts.startProgram(findProgram(name, options.env!)!, args, options),
 };
-const KILLS = { hook: hookPrograms.killGroup, tool: programs.killGroup };
+const KILLS = { hook: hookPrograms.killGroup, tool: (pid: number, signal: NodeJS.Signals) => killGroup(process.env, pid, signal) };
 
 async function endOf(child: ChildProcess): Promise<{ printed: string; code: number | null; signal: string | null }> {
   const printed: Buffer[] = [];
@@ -332,7 +336,7 @@ test("test 1524: startProgram and killGroup of the hooks start a program and end
   await inTemp(async (dir) => {
     const bin = join(realpathSync(dir), 'bin folder');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'show.cjs'), `process.stdout.write(JSON.stringify([process.argv.slice(2), process.cwd(), process.env.${programs.NO_CURRENT_FOLDER} ?? null]));\n`);
+    writeFileSync(join(bin, 'show.cjs'), `process.stdout.write(JSON.stringify([process.argv.slice(2), process.cwd(), process.env.${starts.NO_CURRENT_FOLDER} ?? null]));\n`);
     writeFileSync(join(bin, 'stay.cjs'), "process.stdout.write('up');\nsetInterval(() => {}, 1000);\n");
     writeFileSync(join(bin, WINDOWS ? 'show.cmd' : 'show'), WINDOWS ? '@node "%~dp0show.cjs" %*\r\n' : '#!/bin/sh\nexec node "${0%/*}/show.cjs" "$@"\n', { mode: 0o755 });
     const env = { ...process.env, PATH: [bin, NODE_FOLDER, process.env.PATH].join(delimiter) };

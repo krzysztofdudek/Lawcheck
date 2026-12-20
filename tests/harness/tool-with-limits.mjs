@@ -1,6 +1,6 @@
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { isMainThread, workerData } from 'node:worker_threads';
-import { LIMITS } from '../../dist/rules.js';
+import { LIMITS } from '../../dist/adapters/rule-host/rule-run.js';
 
 // startTool of tests/harness/start.ts passes the limits of a test as JSON in this variable; it is removed before the tool runs, so neither the tool nor what it starts sees it.
 const NAME = 'LAWCHECK_TEST_LIMITS';

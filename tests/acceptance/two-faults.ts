@@ -185,7 +185,7 @@ async function withChanged<T>(file: string, find: string, replace: string, body:
 
 // Windows allows no folder whose name holds a *, so the copy takes the folder of a test for one.
 export const withUnsupportedPath = (next: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
-  withChanged('rules.js', "path.includes('*')", "path.includes('lawcheck-test-')", (cli) =>
+  withChanged('adapters/rule-host/root.js', "path.includes('*')", "path.includes('lawcheck-test-')", (cli) =>
     body({
       name: 'a root the runner cannot guard',
       cli,
@@ -198,7 +198,7 @@ export const withUnsupportedPath = (next: string, body: (fault: Fault) => Promis
   );
 
 export const withBrokenRunner = (run: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
-  withChanged('rules.js', "'--permission', ", "'--permission', '--no-such-flag', ", (cli) =>
+  withChanged('adapters/processes/runner-program.js', "'--permission', ", "'--permission', '--no-such-flag', ", (cli) =>
     body({
       name: 'a runner that does not start',
       cli,

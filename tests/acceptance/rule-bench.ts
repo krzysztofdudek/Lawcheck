@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { D, D_PATH, findingLines, setRule, startLawcheck, withSample, write } from './helpers.ts';
 import { RULE_PAST_LIMIT_MS, RULE_PAST_LIMIT_SHARE } from '../numbers.ts';
-import { LIMITS } from '../../dist/rules.js';
+import { LIMITS } from '../../dist/adapters/rule-host/rule-run.js';
 
 export const CRASH = '.lawcheck/rules/no-console.mjs  error[rule-crashed]';
 

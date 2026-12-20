@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { availableNow, withCache } from '../../dist/limits.js';
+import { availableNow, withCache } from '../../dist/adapters/machine/capacity.js';
 import { memoryCase, runBound } from '../../dist/core/report/limits.js';
 import { setRule, withSample, write } from '../acceptance/helpers.ts';
 import { assertSameText, errorLines, MiB, run } from './support.ts';

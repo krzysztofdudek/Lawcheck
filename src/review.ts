@@ -11,7 +11,7 @@ import type { ReviewerConfig } from './core/settings/settings.js';
 import { splitLines } from './core/text/lines.js';
 import { waivedLines } from './core/waivers/waivers.js';
 import type { Waiver } from './core/waivers/waivers.js';
-import { step } from './progress.js';
+import { record } from './thread.js';
 import { hide } from './keys.js';
 import { contextOf } from './rules.js';
 import type { Companions } from './rules.js';
@@ -196,7 +196,7 @@ export async function call<A extends Ask>(asks: A[], provider: Provider, writer:
         failed.push({ ask, code: 'reviewer-unreachable', message: `${ask.rule}: ${hide(asked.failure)}`, fix: asked.fix });
         return;
       }
-      step(`reading the answer of ${ask.rule} for ${ask.file}`);
+      record.step(`reading the answer of ${ask.rule} for ${ask.file}`);
       const checked = checkAnswer(asked.answer, ask.lineCount);
       if ('problem' in checked) {
         if (firstProblem === null && mayResend()) {

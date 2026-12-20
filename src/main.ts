@@ -1,20 +1,21 @@
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { version } from './adapters/own-files/package.js';
 import { blocking } from './core/judgement/next.js';
 import { CODES } from './core/report/codes.js';
 import type { ErrorItem, Report } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { firstLine } from './core/text/lines.js';
 import { bytesOfName } from './core/text/names.js';
-import { step } from './progress.js';
+import { git, record } from './thread.js';
 import { check } from './check.js';
 import type { CheckOptions, CheckOutcome } from './check.js';
 import { renderErrors, renderReport } from './output.js';
 import { sarifLog } from './output/sarif.js';
-import { showPrefix } from './files.js';
+import { showPrefix } from './adapters/git/questions.js';
 import { locate } from './setup.js';
 import { hiddenJson, hide, useKeys } from './keys.js';
-import { COMMANDS, errorResult, number, PROGRAM_USAGE, readArguments, text, usageError, USAGE, version } from './args.js';
+import { COMMANDS, errorResult, number, PROGRAM_USAGE, readArguments, text, usageError, USAGE } from './args.js';
 import type { Arguments, CheckContext, CommandName, Result } from './args.js';
 
 export { version };
@@ -50,7 +51,7 @@ function checkOptions(args: Arguments): { options: CheckOptions } | { problem: s
 
 // GitHub places a result by its path from the top of the repository, and the report names each file from the folder that holds .lawcheck.
 function writeSarif(path: string, report: Report, cwd: string): ErrorItem | null {
-  const prefix = Buffer.from(showPrefix(locate(cwd)), 'utf8');
+  const prefix = Buffer.from(showPrefix(git, locate(cwd)), 'utf8');
   const findings = [...report.findings, ...report.debt].map((finding) => ({ ...finding, message: hide(finding.message), why: hide(finding.why) }));
   const log = sarifLog(findings, CODES, { version: version(), pathBytes: (file) => Buffer.concat([prefix, bytesOfName(hide(file))]) });
   try {
@@ -96,11 +97,11 @@ async function run(argv: string[], context: CheckContext, command: Command): Pro
     if ('errors' in outcome) return { code: 2, stdout: renderErrors(outcome.errors, json, 'check', Infinity, outcome.calls) };
     const sarif = text(args, '--sarif');
     if (sarif !== null) {
-      step('writing the SARIF file');
+      record.step('writing the SARIF file');
       const unwritten = writeSarif(sarif, outcome.report, context.cwd);
       if (unwritten !== null) return errorResult([unwritten], json, 'check', outcome.report.reviews?.calls_made ?? 0);
     }
-    step('writing the report');
+    record.step('writing the report');
     const rendered = renderReport(outcome.report, json);
     return { code: blocking(outcome.report).length > 0 ? 1 : 0, stdout: rendered };
   } catch (error) {

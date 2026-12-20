@@ -1,8 +1,9 @@
+import type { MissingImport } from '../../protocol/runner-messages.js';
 import { Stop } from '../report/errors.js';
 import { RULES_RUN_MS } from '../report/limits.js';
 import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
-import type { Crash, MissingImport, RuleFailure } from './shapes.js';
+import type { Crash, RuleFailure } from './shapes.js';
 
 export function slowMessage(where: string): string {
   return `had ${where} when the script rules of this run passed the ${RULES_RUN_MS / 1000} seconds they may take together`;

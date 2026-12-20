@@ -20,11 +20,13 @@ import { waivable, waiversIn } from './core/waivers/waivers.js';
 import type { Waiver } from './core/waivers/waivers.js';
 import { documentOf, errorResult, text as flagText, usageError } from './args.js';
 import type { Arguments, CheckContext, Result } from './args.js';
-import { ignoresPath, listedPaths, listFiles, nestedReason, repositoryHolding } from './files.js';
+import { nestedReason, repositoryHolding } from './adapters/git/nested.js';
+import { ignoresPath, listedPaths, listFiles } from './adapters/git/questions.js';
 import { shown } from './output.js';
-import { step } from './progress.js';
-import { NODE_INTS, ownersOf, readerOf, ruleReads, siblingsOf } from './readers.js';
-import type { Absent, FlatTree, TreeAnswer } from './readers.js';
+import { git, record } from './thread.js';
+import { readNodes } from './protocol/flat-tree.js';
+import type { Absent, FlatNode, TreeAnswer } from './protocol/flat-tree.js';
+import { ownersOf, readerOf, ruleReads, siblingsOf } from './readers.js';
 import { reviewOf } from './review.js';
 import type { ReviewState } from './review.js';
 import { guardRunner, resolveCompanions } from './rules.js';
@@ -176,7 +178,7 @@ async function existing(ctx: Ctx, path: string, symlink: boolean): Promise<FileA
   const ignored = ignoredReason(ctx.law, path);
   if (ignored !== null) return untyped(path, true, ignored);
   if (!ctx.law.types.some((type) => type.matches(path))) return guarded(ctx, untyped(path, true, "no type's paths match it, so no rule judges it"));
-  step(`typing ${path}`);
+  record.step(`typing ${path}`);
   let bytes: Uint8Array;
   try {
     bytes = ctx.read(path);
@@ -226,7 +228,7 @@ function absent(ctx: Ctx, path: string): FileAnswer {
   if (behindLink(ctx.root, path)) return untyped(path, false, BEHIND);
   const nested = repositoryHolding(ctx.root, path, ctx.listed);
   if (nested !== null) return untyped(path, false, nestedReason(nested));
-  if (ignoresPath(ctx.root, path)) return untyped(path, false, 'git ignores this path, so Lawcheck would never see it');
+  if (ignoresPath(git, ctx.root, path)) return untyped(path, false, 'git ignores this path, so Lawcheck would never see it');
   const ignored = ignoredReason(ctx.law, path);
   if (ignored !== null) return untyped(path, false, ignored);
   const { chain, stop } = walkPath(ctx.law.types, path);
@@ -438,34 +440,13 @@ const NO_TREE: Record<Absent, (language: string | null) => string> = {
   'reader-failed': (language) => `Lawcheck could not load the grammar of ${language}, or the parser failed on the file`,
 };
 
-interface TreeNode {
-  type: string;
-  named: boolean;
-  field: string | null;
-  start: number;
-  end: number;
-  line: number;
-  column: number;
-  parent: number | null;
-}
-
-function nodesOf({ types, fields, nodes }: FlatTree): TreeNode[] {
-  const out: TreeNode[] = [];
-  for (let at = 0; at < nodes.length; at += NODE_INTS) {
-    const parent = nodes[at]!;
-    const field = nodes[at + 2]!;
-    out.push({ type: types[nodes[at + 1]!]!, named: nodes[at + 3] === 1, field: field < 0 ? null : fields[field]!, start: nodes[at + 4]!, end: nodes[at + 5]!, line: nodes[at + 6]!, column: nodes[at + 7]!, parent: parent < 0 ? null : parent });
-  }
-  return out;
-}
-
 function leafText(text: string): string {
   const points = Array.from(text);
   return `"${shown(points.length > LEAF_CHARS ? `${points.slice(0, LEAF_CHARS).join('')}...` : text)}"`;
 }
 
 // A tree can be thousands of nodes deep, so nothing here recurses: the nodes come in preorder, each after its parent.
-function treeText(path: string, text: string, language: string, nodes: TreeNode[]): string {
+function treeText(path: string, text: string, language: string, nodes: FlatNode[]): string {
   const up = new Int32Array(nodes.length).fill(-1);
   const depth = new Int32Array(nodes.length);
   const children = new Int32Array(nodes.length);
@@ -498,7 +479,7 @@ function treeText(path: string, text: string, language: string, nodes: TreeNode[
 }
 
 async function treeAnswer(root: string, cwd: string, word: string, json: boolean): Promise<string> {
-  const listed = listedPaths(root);
+  const listed = listedPaths(git, root);
   const files = listFiles(root, listed);
   const path = spelledAsListed(root, givenPath(root, cwd, word), listed);
   let stat: ReturnType<typeof lstatSync> | null = null;
@@ -524,8 +505,8 @@ async function treeAnswer(root: string, cwd: string, word: string, json: boolean
   const text = decode(bytes);
   const answer = (await ruleReads({ root, files, ...ownersOf(files, read, []) })([])('tree', { path, text })) as TreeAnswer;
   // A step that names no file: the JSON of a tree near 512 KiB grows the run by more than the memory one file's read may add, so under the read's step it ended with memory-too-large; the bound of the whole run still holds.
-  step(`printing the tree of ${path}`);
-  const nodes = answer.tree === null ? null : nodesOf(answer.tree);
+  record.step(`printing the tree of ${path}`);
+  const nodes = answer.tree === null ? null : readNodes(answer.tree, (node) => node);
   if (json) return documentOf({ schema: 'lawcheck-explain/0', subject: 'tree', path, language: answer.language, absent: answer.absent, nodes });
   if (answer.tree === null) return `${shown(path)}  ${answer.language === null ? '' : `${answer.language}  `}no tree: ${answer.absent}, ${NO_TREE[answer.absent](answer.language)}\n`;
   return treeText(path, text, answer.language, nodes!);

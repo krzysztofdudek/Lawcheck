@@ -248,7 +248,7 @@ function runnerFailed(run: Run, said: RegExp, command: string): void {
 
 test('test 201: a runner Node cannot start with its flags is runner-failed, with Node\'s words, and never rule-crashed on a rule file', async () => {
   await withCopy(async (copy) => {
-    const rules = join(copy.dir, 'dist', 'rules.js');
+    const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'runner-program.js');
     writeFileSync(rules, readFileSync(rules, 'utf8').replace("'--permission', ", "'--permission', '--no-such-flag', "));
     await inTemp(async (dir) => {
       const s = sampleWithD(dir);
@@ -265,12 +265,12 @@ const CRLF_RUNNER = "process.stderr.write('node: bad option: --no-such-flag\\r\\
 
 test('R-47: test 201, a runner that says why it did not start in a line ended with CRLF, as Node does on Windows, is runner-failed with its words, and the line reaches standard error with no carriage return', async () => {
   await withCopy(async (copy) => {
-    const rules = join(copy.dir, 'dist', 'rules.js');
+    const rules = join(copy.dir, 'dist', 'adapters', 'own-files', 'package.js');
     const sound = readFileSync(rules, 'utf8');
-    const named = "new URL('./runner.js', import.meta.url)";
+    const named = "new URL('../../runner/runner.js', import.meta.url)";
     assert.ok(sound.includes(named));
     writeFileSync(join(copy.dir, 'dist', 'crlf-runner.js'), CRLF_RUNNER);
-    writeFileSync(rules, sound.replace(named, "new URL('./crlf-runner.js', import.meta.url)"));
+    writeFileSync(rules, sound.replace(named, "new URL('../../crlf-runner.js', import.meta.url)"));
     await inTemp(async (dir) => {
       const s = sampleWithD(dir);
       const said = { stderr: /^(node: bad option: --no-such-flag\n)+$/ };
@@ -285,7 +285,7 @@ const LATE_RUNNER = "import { spawn } from 'node:child_process';\nspawn(process.
 
 test('R-114: test 201, what a runner that did not start printed reaches standard error when it comes after the runner has ended', async () => {
   await withCopy(async (copy) => {
-    const rules = join(copy.dir, 'dist', 'rules.js');
+    const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'runner-program.js');
     const late = join(copy.dir, 'late-runner.mjs');
     writeFileSync(late, LATE_RUNNER);
     const sound = readFileSync(rules, 'utf8');
@@ -300,7 +300,7 @@ test('R-114: test 201, what a runner that did not start printed reaches standard
 
 test('R-31: test 201, a runner whose process cannot be started, as with EAGAIN, is runner-failed with the system\'s words', async () => {
   await withCopy(async (copy) => {
-    const rules = join(copy.dir, 'dist', 'rules.js');
+    const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'runner-program.js');
     const missing = join(copy.dir, 'no-node');
     writeFileSync(rules, readFileSync(rules, 'utf8').replace("serialization: 'advanced',", `serialization: 'advanced', execPath: ${JSON.stringify(missing)},`));
     await inTemp(async (dir) => {
@@ -313,7 +313,7 @@ test('test 201: a runner file that cannot be read is runner-failed, naming the f
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
-    const runner = realpathSync(join(copy.dir, 'dist', 'runner.js'));
+    const runner = realpathSync(join(copy.dir, 'dist', 'runner', 'runner.js'));
     chmodSync(runner, 0o000);
     try {
       await inTemp(async (dir) => {

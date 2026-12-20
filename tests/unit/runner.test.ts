@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { fork, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { memoryError } from '../../dist/cli.js';
-import { askPoolToEnd, attach, lastStep, progressBuffer } from '../../dist/progress.js';
-import { RUNNER, runRule, runRules } from '../../dist/rules.js';
+import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
+import { RUNNER } from '../../dist/adapters/own-files/package.js';
+import { lastStep } from '../../dist/protocol/progress-layout.js';
+import { runRule, runRules } from '../../dist/rules.js';
+import { record } from '../../dist/thread.js';
 
 function file(path: string, lines: string[]) {
   return { path, type: { id: 'source' }, rules: [], text: lines.join('\n') + '\n', lines } as never;
@@ -382,7 +385,7 @@ export function check() {
 
 test('R-108: the step of a run that judges files for a script rule names that rule, so memory-too-large names it with a next line that fits', async () => {
   const progress = progressBuffer();
-  attach(progress);
+  record.attach(progress);
   await withRule('export function check() { return []; }\n', async (root, ruleFile) => {
     await runRule({ root, rule: 'no-console', ruleFile, files: [file('a.ts', ['x'])], filesOf });
   });
@@ -639,7 +642,7 @@ test('test 1403: a rule that crashes as the first rule of a fresh runner runs on
 
 test('test 1404: asked for memory by the thread that watches, the rules of a run go on one at a time, each in a runner that ends with it, and every rule still gives its findings once', async () => {
   const buffer = progressBuffer();
-  attach(buffer);
+  record.attach(buffer);
   const slow = "let calls = 0;\nexport async function check({ files: [file] }) { await new Promise((done) => setTimeout(done, 150)); return [{ message: `${process.pid} ${++calls} ${file.path}` }]; }\n";
   const ids = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'];
   await withRules(Object.fromEntries(ids.map((id) => [`${id}.mjs`, slow])), async (_root, task) => {

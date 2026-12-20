@@ -2,7 +2,7 @@ import { changesOf, computes, KEEP, keeps, unwrapped } from './lib/state.mjs';
 import { fieldOf, rootOf } from './lib/tree.mjs';
 
 // A program and a thread start when they load.
-const PROGRAMS = ['tool', 'runner', 'runner-unmoved', 'guard', 'parser', 'plugin-program'];
+const PROGRAMS = ['tool', 'runner', 'guard', 'parser', 'plugin-program'];
 const DECLARES = new Set(['import_statement', 'export_statement', 'function_declaration', 'generator_function_declaration', 'function_signature', 'interface_declaration', 'type_alias_declaration', 'enum_declaration', 'ambient_declaration', 'empty_statement', 'comment', 'hash_bang_line']);
 const CLASSES = new Set(['class_declaration', 'abstract_class_declaration', 'class']);
 const FIELDS = new Set(['public_field_definition', 'field_definition']);

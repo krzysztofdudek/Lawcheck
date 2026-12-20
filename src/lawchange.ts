@@ -16,10 +16,10 @@ import { decode } from './core/text/lines.js';
 import { bytesOfName } from './core/text/names.js';
 import { count, mib } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
-import { git, mergeBase, resolveCommit, splitZ } from './files.js';
+import { splitZ } from './adapters/git/git.js';
+import { mergeBase, resolveCommit } from './adapters/git/questions.js';
 import { keyEnvironment } from './keys.js';
-import { step } from './progress.js';
-import { guardedFolder, releaseFolder } from './programs.js';
+import { git, lifetime, record } from './thread.js';
 import { createProvider } from './providers/index.js';
 import { configErrors } from './setup.js';
 import { Unwritable } from './verdicts.js';
@@ -41,18 +41,18 @@ function parseEntries(output: Buffer): Map<string, string> {
 }
 
 function blobAt(root: string, commit: string, path: string): Buffer | null {
-  const listed = git(root, ['--literal-pathspecs', 'ls-tree', '-z', commit, '--', path]);
+  const listed = git.run(root, ['--literal-pathspecs', 'ls-tree', '-z', commit, '--', path]);
   const id = listed.status === 0 ? parseEntries(listed.stdout).get(path) : undefined;
   return id === undefined ? null : blobById(root, id);
 }
 
 function treeAt(root: string, commit: string): Map<string, string> {
-  const result = git(root, ['ls-tree', '-r', '-z', commit, '--', RULES_DIR.slice(0, -1)]);
+  const result = git.run(root, ['ls-tree', '-r', '-z', commit, '--', RULES_DIR.slice(0, -1)]);
   return result.status === 0 ? parseEntries(result.stdout) : new Map();
 }
 
 function blobById(root: string, id: string): Buffer | null {
-  const result = git(root, ['cat-file', 'blob', id]);
+  const result = git.run(root, ['cat-file', 'blob', id]);
   return result.status === 0 ? result.stdout : null;
 }
 
@@ -65,7 +65,7 @@ function fileNow(root: string, path: string): Buffer | null {
 }
 
 function lawOf(bytes: Buffer): Law | null {
-  step('reading the law');
+  record.step('reading the law');
   return parseLaw(bytes.toString('utf8')).law;
 }
 
@@ -108,8 +108,8 @@ export function lawChanges(root: string, base: string, files: string[], changed:
 }
 
 function forkOf(root: string, base: string): string | null {
-  const commit = resolveCommit(root, base);
-  return commit === null ? null : mergeBase(root, commit);
+  const commit = resolveCommit(git, root, base);
+  return commit === null ? null : mergeBase(git, root, commit);
 }
 
 const HEADER = /^[0-9a-f]{40}(?:[0-9a-f]{24})? (\S+) (\d+)$/;
@@ -124,7 +124,7 @@ function blobsAt(root: string, commit: string, paths: string[]): Map<string, Buf
     else batch.push({ path, bytes });
   }
   if (batch.length === 0) return out;
-  const result = git(root, ['cat-file', '--batch'], {}, Buffer.concat(batch.flatMap(({ bytes }) => [Buffer.from(`${commit}:./`), bytes, Buffer.from('\n')])));
+  const result = git.run(root, ['cat-file', '--batch'], {}, Buffer.concat(batch.flatMap(({ bytes }) => [Buffer.from(`${commit}:./`), bytes, Buffer.from('\n')])));
   const read = result.stdout;
   let at = 0;
   for (const { path } of batch) {
@@ -171,7 +171,7 @@ function unreachableLaw(message: string): Stop {
 const MANIFESTS = ['package.json', '.lawcheck/package.json'];
 
 function lawEntries(root: string, commit: string, paths = [LAW, CONFIG, RULES_DIR.slice(0, -1)]): Map<string, { mode: string; type: string; id: string }> {
-  const result = git(root, ['ls-tree', '-r', '-z', commit, '--', ...paths]);
+  const result = git.run(root, ['ls-tree', '-r', '-z', commit, '--', ...paths]);
   const found = new Map<string, { mode: string; type: string; id: string }>();
   if (result.status !== 0) return found;
   for (const entry of splitZ(result.stdout)) {
@@ -184,7 +184,7 @@ function lawEntries(root: string, commit: string, paths = [LAW, CONFIG, RULES_DI
 
 export function lawAt(root: string, ref: string): LawAt {
   const said = `, in the law of '${ref}' that --law-from names`;
-  const commit = resolveCommit(root, ref);
+  const commit = resolveCommit(git, root, ref);
   if (commit === null) throw unreachableLaw(`the ref '${ref}' that --law-from names is no commit here`);
   const entries = lawEntries(root, commit);
   const regular = [...entries].filter(([, entry]) => entry.type === 'blob' && FILE_MODES.has(entry.mode)).map(([path]) => path);
@@ -192,7 +192,7 @@ export function lawAt(root: string, ref: string): LawAt {
   const blobs = blobsAt(root, commit, regular);
   const lawBytes = blobs.get(LAW) ?? Buffer.alloc(0);
   if (lawBytes.length > LAW_BYTES) throw new Stop([{ code: 'file-too-large', file: LAW, line: 1, message: `the law holds ${count(lawBytes.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold${said}` }]);
-  step('reading the law');
+  record.step('reading the law');
   const parsed = parseLaw(decode(lawBytes));
   if (parsed.law === null) throw new Stop(parsed.problems.map((p): ErrorItem => ({ code: p.tooLarge ? 'file-too-large' : 'law-invalid', file: LAW, line: p.line, message: `${p.message}${said}` })));
   const configBytes = blobs.get(CONFIG);
@@ -258,7 +258,7 @@ export function localConfigOfChange(root: string, listed: Iterable<string>): voi
     if (name === '.lawcheck' && lstatSync(join(root, LOCAL_CONFIG), { throwIfNoEntry: false }) !== undefined) {
       stop(LOCAL_CONFIG, `this file lies in ${path}, which git lists as a link or a repository of its own, and the settings of one machine cannot come from the change`, `ask the user to remove ${LOCAL_CONFIG}, or to make .lawcheck a folder of this repository, then run lawcheck check`);
     }
-    if (name === LOCAL_CONFIG && path !== LOCAL_CONFIG && git(root, ['--literal-pathspecs', 'ls-files', '--error-unmatch', '--', path]).status === 0) {
+    if (name === LOCAL_CONFIG && path !== LOCAL_CONFIG && git.run(root, ['--literal-pathspecs', 'ls-files', '--error-unmatch', '--', path]).status === 0) {
       stop(path, `git tracks this file, which a file system that ignores case reads as ${LOCAL_CONFIG}, and the settings of one machine cannot come from the change`, `ask the user to take ${path} out of git, such as with git rm --cached ${path}, then run lawcheck check`);
     }
   }
@@ -284,7 +284,7 @@ export function writeRules(root: string, at: LawAt): { folder: string; release()
   if (!lstatSync(local).isDirectory()) throw cannot('it is no folder');
   let folder: string;
   try {
-    folder = guardedFolder('law-from-', local);
+    folder = lifetime.guardedFolder('law-from-', local);
   } catch (error) {
     throw cannot((error as NodeJS.ErrnoException).code ?? 'an error');
   }
@@ -309,7 +309,7 @@ export function writeRules(root: string, at: LawAt): { folder: string; release()
   return { folder, release };
 
   function release(): void {
-    releaseFolder(folder);
+    lifetime.releaseFolder(folder);
     if (!made) return;
     try {
       rmdirSync(local);

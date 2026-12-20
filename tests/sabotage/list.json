@@ -26,7 +26,7 @@
   {
     "id": "link-segment",
     "promise": "I-runner-1",
-    "file": "src/rules.ts",
+    "file": "src/adapters/rule-host/root.ts",
     "find": "path.startsWith(folder.endsWith(sep) ? folder : folder + sep)",
     "replace": "path.startsWith(folder)",
     "killedBy": "I-runner-1: a link whose target only shares the beginning of the root path is outside it"
@@ -34,15 +34,15 @@
   {
     "id": "runner-sqlite",
     "promise": "I-runner-1",
-    "file": "src/rules.ts",
-    "find": "`--allow-fs-read=${PACKAGE_DIR}`, '--no-experimental-sqlite']",
-    "replace": "`--allow-fs-read=${PACKAGE_DIR}`]",
+    "file": "src/adapters/processes/runner-program.ts",
+    "find": "`--allow-fs-read=${packageDir()}`, '--no-experimental-sqlite']",
+    "replace": "`--allow-fs-read=${packageDir()}`]",
     "killedBy": "R-98: a rule reads no SQLite database outside the root and writes none through node:sqlite, by any route to the module"
   },
   {
     "id": "runner-network-tcp",
     "promise": "test 772",
-    "file": "src/runner.ts",
+    "file": "src/runner/network.ts",
     "find": "['open', 'bind', 'bind6', 'listen', 'connect', 'connect6']",
     "replace": "[]",
     "killedBy": "test 772: a rule that binds, listens or connects through the class of a raw TCP handle, or binds a net.BoundSocket where Node has one, is rule-crashed, and reaches no listener"
@@ -50,7 +50,7 @@
   {
     "id": "runner-network",
     "promise": "test 770",
-    "file": "src/runner.ts",
+    "file": "src/runner/runner.ts",
     "find": "closeNetwork();",
     "replace": "void closeNetwork;",
     "killedBy": "test 770: a rule that connects through net.connect, fetch, dns.lookup, process.getBuiltinModule('node:http') or a dynamic import of node:https is rule-crashed, and reaches no listener"
@@ -58,7 +58,7 @@
   {
     "id": "runner-no-string-form",
     "promise": "I-rules-1",
-    "file": "src/runner.ts",
+    "file": "src/runner/error-text.ts",
     "find": "  } catch (reason) {",
     "replace": "  } catch (reason) { if (reason) throw reason;",
     "killedBy": "R-106: a throw in a call with an object without a prototype is rule-crashed at once, named by the reason the value has no string form"
@@ -66,7 +66,7 @@
   {
     "id": "safe-directory-quoted",
     "promise": "S7-15",
-    "file": "src/files.ts",
+    "file": "src/adapters/git/next-steps.ts",
     "find": "return /^[\\w@%+=:,./\\\\-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\\\''`)}'`;",
     "replace": "return path;",
     "killedBy": "S7-15: a repository owned by another user gives no-git with the safe.directory command of git, quoted for a POSIX shell, and that command run there lets check through"
@@ -234,7 +234,7 @@
   {
     "id": "runner-wasi-text",
     "promise": "R-42",
-    "file": "src/runner.ts",
+    "file": "src/runner/error-text.ts",
     "find": "return 'starts WASI, and a rule may not';",
     "replace": "return 'starts WASI';",
     "killedBy": "R-42: what a rule throws is told in the words of the runner, by the permission the error names"
@@ -242,7 +242,7 @@
   {
     "id": "runner-companion-entry",
     "promise": "R-42",
-    "file": "src/runner.ts",
+    "file": "src/runner/runner.ts",
     "find": "message.entry === 'companion' ? 'companion' : 'check'",
     "replace": "message.entry === 'companion' ? 'check' : 'check'",
     "killedBy": "R-42: a module that lacks the function asked of it fails to load, whichever of check and companion that is, and a companion answers with paths"
@@ -250,7 +250,7 @@
   {
     "id": "runner-tcp-bind6",
     "promise": "R-42",
-    "file": "src/runner.ts",
+    "file": "src/runner/network.ts",
     "find": "['open', 'bind', 'bind6', 'listen', 'connect', 'connect6']",
     "replace": "['open', 'bind', 'listen', 'connect', 'connect6']",
     "killedBy": "R-42: a rule reaches the network by none of the doors the runner shuts, and the error it meets says so"
@@ -274,7 +274,7 @@
   {
     "id": "runner-surrogate-count",
     "promise": "R-42",
-    "file": "src/runner.ts",
+    "file": "src/runner/error-text.ts",
     "find": "low <= 0xdfff",
     "replace": "low < 0xdfff",
     "killedBy": "R-42: a message holds at most 4,096 code points, a pair of surrogates counts as one, and any other surrogate counts by itself"
@@ -282,7 +282,7 @@
   {
     "id": "guard-runner-count",
     "promise": "test 1057",
-    "file": "src/guard.ts",
+    "file": "src/guard/records.ts",
     "find": "else if ((runners.get(pid) ?? 0) > 1) runners.set(pid, runners.get(pid)! - 1);",
     "replace": "else if ((runners.get(pid) ?? 0) > 2) runners.set(pid, runners.get(pid)! - 1);",
     "killedBy": "test 1057: outside Windows the guard of a killed tool ends a rule runner by its id when an earlier runner that had the same id was released after the later one started"
@@ -290,7 +290,7 @@
   {
     "id": "guard-runner-released",
     "promise": "test 1093",
-    "file": "src/guard.ts",
+    "file": "src/guard/records.ts",
     "find": "    else runners.delete(pid);",
     "replace": "    else runners.set(pid, 1);",
     "killedBy": "test 1093: the guard of a killed tool ends no process by the id of a rule runner released as often as it was registered"
@@ -298,7 +298,7 @@
   {
     "id": "guard-group-calls",
     "promise": "test 1050",
-    "file": "src/guard.ts",
+    "file": "src/guard/records.ts",
     "find": "      if (calls.length === 0) groups.delete(pid);",
     "replace": "      groups.delete(pid);",
     "killedBy": "test 1050: two program calls that get the same id each keep their own entry in the guard: the release of the earlier one neither ends the later one's program nor takes it from the guard of a killed tool"
@@ -322,7 +322,7 @@
   {
     "id": "limit-cgroup-slab",
     "promise": "R-79",
-    "file": "src/limits.ts",
+    "file": "src/adapters/machine/capacity.ts",
     "find": "key === 'inactive_file' || key === 'slab_reclaimable'",
     "replace": "key === 'inactive_file'",
     "killedBy": "R-79: the readings of a cgroup that charges slab, as the CI runner gives them, leave 450 MiB where only its page cache counted 127, and a kernel that charges no slab gives what the page cache alone gave"
@@ -474,7 +474,7 @@
   {
     "id": "programs-own-parent",
     "promise": "reviewer-slice §6",
-    "file": "src/programs.ts",
+    "file": "src/adapters/processes/process-table.ts",
     "find": "!Number.isInteger(parent) || child === parent) continue;",
     "replace": "!Number.isInteger(parent)) continue;",
     "killedBy": "reviewer-slice §6: the descendants of a process are read from the list of processes, its own id never among them"
@@ -562,7 +562,7 @@
   {
     "id": "runner-clean",
     "promise": "test 1397",
-    "file": "src/runner.ts",
+    "file": "src/runner/runner.ts",
     "find": "clean: !leftBehind() && clean() }",
     "replace": "clean: true }",
     "killedBy": "test 1397: after a rule that leaves something a later rule could meet, the next rule gets a fresh runner and meets none of it"
@@ -570,7 +570,7 @@
   {
     "id": "runner-own-modules",
     "promise": "test 1397",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "if (tag === null) return url;",
     "replace": "if (tag === null || url !== '') return url;",
     "killedBy": "test 1397: two rules that import the same helper each get their own copy of it, and the module of a rule has a URL that ends with its id and still names its file"
@@ -578,7 +578,7 @@
   {
     "id": "rules-again-alone",
     "promise": "test 1398",
-    "file": "src/rules.ts",
+    "file": "src/adapters/rule-host/rule-host.ts",
     "find": "!fresh && tried.timed !== true",
     "replace": "!fresh && tried.timed === true",
     "killedBy": "test 1398: the findings of a rule count toward the run once, whether it ran in a shared runner or again alone"
@@ -586,7 +586,7 @@
   {
     "id": "runner-console",
     "promise": "test 1402",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "shapeOf(process, true), shapeOf(console, false), ",
     "replace": "shapeOf(process, true), ",
     "killedBy": "test 1402: a rule that replaces a method of console or the write of an output stream, or sets a callback for uncaught exceptions, is the last rule of its runner, and the next rule meets none of it"
@@ -594,7 +594,7 @@
   {
     "id": "runner-streams",
     "promise": "test 1402",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "if (!sameMethods(before.streams[at]!, methodsOf(stream))) return false;",
     "replace": "if (stream === undefined) return false;",
     "killedBy": "test 1402: a rule that replaces a method of console or the write of an output stream, or sets a callback for uncaught exceptions, is the last rule of its runner, and the next rule meets none of it"
@@ -602,7 +602,7 @@
   {
     "id": "runner-capture",
     "promise": "test 1402",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "if (process.hasUncaughtExceptionCaptureCallback() || hooks",
     "replace": "if (before === null || hooks",
     "killedBy": "test 1402: a rule that replaces a method of console or the write of an output stream, or sets a callback for uncaught exceptions, is the last rule of its runner, and the next rule meets none of it"
@@ -610,7 +610,7 @@
   {
     "id": "runner-query-tag",
     "promise": "test 1402",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "  const bare = address.replace(TAG, '');",
     "replace": "  if (address.includes('?') || fragment !== '') return url;\n  const bare = address.replace(TAG, '');",
     "killedBy": "test 1402: two rules that import the same helper by a URL with a query or a fragment each get their own copy of it"
@@ -618,7 +618,7 @@
   {
     "id": "rules-fresh-once",
     "promise": "test 1403",
-    "file": "src/rules.ts",
+    "file": "src/adapters/rule-host/rule-host.ts",
     "find": "'crash' in tried.outcome && !fresh && tried.timed",
     "replace": "'crash' in tried.outcome && tried.timed",
     "killedBy": "test 1403: a rule that crashes as the first rule of a fresh runner runs once, and a rule that crashes after another rule of its runner runs again alone"
@@ -626,7 +626,7 @@
   {
     "id": "runner-stream-prototypes",
     "promise": "test 1422",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": ", inherited(process.stdout), inherited(process.stderr)]",
     "replace": "]",
     "killedBy": "test 1422: a rule that replaces write on a prototype that standard output or standard error inherits from is the last rule of its runner, and the next rule meets none of it"
@@ -634,7 +634,7 @@
   {
     "id": "runner-foreign-tag",
     "promise": "test 1423",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "  const bare = address.replace(TAG, '');",
     "replace": "  if (TAG.test(address)) return url;\n  const bare = address;",
     "killedBy": "test 1423: a rule that imports another rule's module by that rule's ending gets a copy of its own, not the other rule's live module"
@@ -642,7 +642,7 @@
   {
     "id": "runner-buffer",
     "promise": "test 1425",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "shapeOf(Buffer, true), shapeOf(process, true)",
     "replace": "shapeOf(process, true)",
     "killedBy": "test 1425: a rule that sets a property of Buffer, adds a hook for the loading of modules or turns source maps on is the last rule of its runner, and the next rule meets none of it"
@@ -650,7 +650,7 @@
   {
     "id": "runner-module-hooks",
     "promise": "test 1425",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": "|| hooks !== before.hooks ||",
     "replace": "||",
     "killedBy": "test 1425: a rule that sets a property of Buffer, adds a hook for the loading of modules or turns source maps on is the last rule of its runner, and the next rule meets none of it"
@@ -658,7 +658,7 @@
   {
     "id": "runner-source-maps",
     "promise": "test 1425",
-    "file": "src/runner-trace.ts",
+    "file": "src/runner/trace.ts",
     "find": " || sourceMaps() !== before.maps) return false;",
     "replace": ") return false;",
     "killedBy": "test 1425: a rule that sets a property of Buffer, adds a hook for the loading of modules or turns source maps on is the last rule of its runner, and the next rule meets none of it"

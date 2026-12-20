@@ -74,7 +74,7 @@ Every run of the tool in a test passes the checks of `harness/invariants.ts`: `h
 
 Two things show a place where a fault would turn no test red, and neither is a threshold.
 
-- The coverage list names the lines of `src/` that ran in no process of the commit set. The Weekly workflow writes it once a week, on the page of its run and as the artifact `coverage-list`. A line on it is either dead or untested, and a person reads it to tell which. A line counts as reached when any part of it ran. The rule runner starts with an empty environment and no right to write, so the list says of `src/runner.ts` that it is counted only in part. A process that a test kills writes nothing.
+- The coverage list names the lines of `src/` that ran in no process of the commit set. The Weekly workflow writes it once a week, on the page of its run and as the artifact `coverage-list`. A line on it is either dead or untested, and a person reads it to tell which. A line counts as reached when any part of it ran. The rule runner starts with an empty environment and no right to write, so the list says of each file of `src/runner/` that it is counted only in part. A process that a test kills writes nothing.
 - The sabotage list, `sabotage/list.json`, plants one fault at a time and expects the test its entry names to turn red. A reached line can still be unheld: a test may run it and assert nothing about it. A new entry is shown with `node tests/sabotage/run.ts <entry id>`, which first runs the test on the unbroken code and takes only a green there.
 
 ## The labels in test names

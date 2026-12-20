@@ -1,6 +1,6 @@
 import { bare } from './lib/code.mjs';
 
-const PROGRAMS = ['tool', 'runner', 'runner-unmoved', 'guard'];
+const PROGRAMS = ['tool', 'runner', 'guard'];
 const MEMBERS = ['stdout', 'stderr', 'stdin', 'argv', 'exit', 'exitCode', 'cwd', 'chdir', 'env', 'on', 'once', 'off', 'send'];
 const MEMBER = new RegExp(String.raw`(?:(?<![\w$.])|(?<=\.\.\.))process\s*\??\.\s*(${MEMBERS.join('|')})(?![\w$])`, 'g');
 const WHOLE = /(?<=(?:[=(,:?[]|\.\.\.|=>|\breturn)\s*)process(?=\s*(?:[;,)}\]]|as\b|$))/;
