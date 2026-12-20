@@ -36,7 +36,7 @@ export function isFolder(path: string | Buffer): boolean {
   try {
     return statSync(path).isDirectory();
   } catch {
-    // A missing or unreadable path is no folder the run can walk.
+    // stat throws for a missing path and for one this user may not look at, and the caller walks neither.
     return false;
   }
 }
@@ -78,7 +78,7 @@ export function standingAt(path: string): Standing | null {
   try {
     link = lstatSync(path).isSymbolicLink();
   } catch {
-    // Nothing stands where lstat reaches nothing.
+    // lstat throws for a missing path and for one this user may not look at, and of neither can anything be said.
     return null;
   }
   try {

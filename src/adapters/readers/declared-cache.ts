@@ -89,7 +89,7 @@ function isTrusted(root: string, files: string[]): boolean {
     }
     return true;
   } catch {
-    // A folder that cannot be read is not trusted, so the cache stays unused.
+    // The cache only saves time, and a folder this run cannot inspect could hold declarations someone else wrote.
     return false;
   }
 }
@@ -128,7 +128,7 @@ export class DeclaredCache {
       if (digest === undefined || extractor === undefined) return null;
       return JSON.stringify([PACK_FORMAT, runes.identity(), extractor.rev, digest, language]);
     } catch {
-      // A language whose grammar cannot be named gets no cache, and its files are read afresh.
+      // The cache only saves time, so a grammar that cannot be named costs a fresh read, never a wrong answer.
       return null;
     }
   }
@@ -162,7 +162,7 @@ export class DeclaredCache {
       const stat = lstatSync(path);
       return stat.isFile() && stat.size <= PACK_BYTES ? declarationsIn(readFileSync(path, 'utf8')) : new Map();
     } catch {
-      // A pack that cannot be read counts as empty, and its files are read afresh.
+      // The cache only saves time, so a pack that is gone or broken costs a fresh read, never a wrong answer.
       return new Map();
     }
   }

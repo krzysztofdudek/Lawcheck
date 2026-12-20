@@ -21,7 +21,7 @@ function canRun(file: string): boolean {
     accessSync(file, constants.X_OK);
     return true;
   } catch {
-    // A file that is gone, or that this user may not run, is no program to start.
+    // stat and access throw for a file that is gone or that this user may not run, and the search goes on along PATH as a shell's would.
     return false;
   }
 }
