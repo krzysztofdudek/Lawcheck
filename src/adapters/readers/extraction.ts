@@ -9,13 +9,7 @@ import { loadGrammar } from './grammars.js';
 import type { Parse } from './parse-plan.js';
 import type { Host, Runes } from './runes.js';
 import { readerFailure, ReadStopped } from './unreadable.js';
-
-// A file past the limit of a file whose uses are read: one the run judges (uses), or one read only for what it declares.
-export interface Skipped {
-  path: string;
-  bytes: number;
-  uses: boolean;
-}
+import type { Skipped } from '../../core/doors/readers.js';
 
 interface With {
   runes: Runes;

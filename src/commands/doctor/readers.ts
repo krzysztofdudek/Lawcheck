@@ -47,16 +47,16 @@ function configsRow(configs: UnreadableConfig[], first: string): Row {
   return note(`${first}; ${message}`, stepTo(`${next}, then run lawcheck doctor again`), configs.map((config) => config.message));
 }
 
-export async function readersRow({ tools: { record, hide }, grammarDir }: Inputs, found: Found): Promise<Row> {
-  const { failure, count } = await tryGrammars(grammarDir);
+export async function readersRow({ tools: { readers, hide }, grammarDir }: Inputs, found: Found): Promise<Row> {
+  const { failure, count } = await tryGrammars(readers, grammarDir);
   if (failure !== null) return fail(failure.message, stepTo(failure.next!));
   const grammars = `the ${count} grammars load`;
   if (!hasMayUse(found.law!)) return ok(`no type has may_use, so no use is read; ${grammars}`);
   const { files, typed } = found;
-  const { toRead, unread } = usesToRead(files, typed);
+  const { toRead, unread } = usesToRead(readers, files, typed);
   let configs: UnreadableConfig[] = [];
   if (toRead.length > 0) {
-    const tried = await tryUses(record, { root: found.root!, files, read: found.read!, typed, toRead, grammarDir });
+    const tried = await tryUses(readers, { root: found.root!, files, read: found.read!, typed, toRead, grammarDir });
     if ('error' in tried) return failOf([tried.error], hide);
     configs = tried.unreadable;
   }

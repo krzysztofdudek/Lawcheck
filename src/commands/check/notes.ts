@@ -30,7 +30,7 @@ export function addNotes(tools: RunTools, report: Report, { options, front, chan
   }
   const addedLine = addedWaiversLine(report.waivers, shownWith(tools.hide));
   if (addedLine !== null) notes.push(addedLine);
-  const unseen = chosen === null ? unseenRepositories(root, listed, law) : null;
+  const unseen = chosen === null ? unseenRepositories(tools.git, root, listed, law) : null;
   if (unseen !== null) notes.push(unseen);
   notes.push(...elsewhere);
   report.note = notes.length === 0 ? null : notes.join('\n');

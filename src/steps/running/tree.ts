@@ -1,7 +1,4 @@
-import type { StepRecord } from '../../adapters/machine/step-record.js';
-import { ownersOf } from '../../adapters/readers/owners.js';
-import { wholeTree } from '../../adapters/readers/whole-tree.js';
-import type { WholeTree } from '../../adapters/readers/whole-tree.js';
+import type { ReadersDoor, RuleFileText, WholeTree } from '../../core/doors/readers.js';
 import type { Read } from '../../core/law/typing.js';
 
 export interface TreeAsked {
@@ -10,6 +7,6 @@ export interface TreeAsked {
   read: Read;
 }
 
-export function treeOfFile(record: StepRecord, { root, files, read }: TreeAsked, file: { path: string; text: string }): Promise<WholeTree> {
-  return wholeTree({ root, files, record, ...ownersOf(files, read, []) }, file);
+export function treeOfFile(readers: ReadersDoor, { root, files, read }: TreeAsked, file: RuleFileText): Promise<WholeTree> {
+  return readers.wholeTree({ root, files, read, typed: [] }, file);
 }

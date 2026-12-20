@@ -1,5 +1,6 @@
 import { siblingsOf } from './choose-reader.js';
-import type { Reads, RuleReadsInput } from './rule-asks.js';
+import type { Reads } from '../../core/doors/readers.js';
+import type { RuleReadsInput } from './rule-asks.js';
 import { RUNES } from './runes.js';
 import type { Runes } from './runes.js';
 import { TreeReads } from './tree-reads.js';

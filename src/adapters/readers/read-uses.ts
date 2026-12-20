@@ -1,44 +1,26 @@
 import { listedFileView } from '@chrisdudek/runes/relations';
-import type { ErrorItem } from '../../core/report/shapes.js';
 import { decode } from '../../core/text/lines.js';
 import { comparePaths } from '../../core/text/order.js';
 import type { Use } from '../../core/uses/use.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { GRAMMARS } from '../own-files/package.js';
-import type { ScriptView } from './choose-reader.js';
 import { DeclaredCache } from './declared-cache.js';
 import { Extraction } from './extraction.js';
-import type { Skipped } from './extraction.js';
 import { parsesOf } from './parse-plan.js';
 import type { Parse } from './parse-plan.js';
 import { Resolution } from './resolution.js';
-import type { UnreadableConfig } from './resolution.js';
 import { RUNES } from './runes.js';
 import type { Runes } from './runes.js';
 import { readerFailure, ReadStopped, Unreadable } from './unreadable.js';
+import type { ReadOutcome, UsesFound, UsesInput } from '../../core/doors/readers.js';
 
-export interface ReadInput {
-  root: string;
-  files: string[];
-  bytes: (path: string) => Uint8Array;
-  ownerOf: (path: string) => string | undefined;
-  read: { path: string; view: ScriptView | null }[];
+export interface ReadInput extends UsesInput {
   record: StepRecord;
-  grammarDir?: string;
-  cacheWrites?: boolean;
   // Who asked for the read, such as the script rule no-todo, when a rule did; the steps name it, so memory-too-large names a step that fits the read.
   asker?: string;
   // A rule's read is shared by every rule of the run, so a file whose use reaches a file that cannot be read fails alone, and the other files keep the uses they get read alone.
   ownFailures?: boolean;
 }
-
-interface UsesRead {
-  uses: Map<string, Use[]>;
-  skipped: Skipped[];
-  unreadable: UnreadableConfig[];
-}
-
-export type ReadOutcome = UsesRead | { error: ErrorItem };
 
 export async function readUses(input: ReadInput, runes: Runes = RUNES): Promise<ReadOutcome> {
   try {
@@ -49,7 +31,7 @@ export async function readUses(input: ReadInput, runes: Runes = RUNES): Promise<
   }
 }
 
-async function readAll(input: ReadInput, runes: Runes): Promise<UsesRead> {
+async function readAll(input: ReadInput, runes: Runes): Promise<UsesFound> {
   const uses = new Map<string, Use[]>(input.read.map(({ path }) => [path, []]));
   const parses = parsesOf(input);
   if (parses.size === 0) return { uses, skipped: [], unreadable: [] };

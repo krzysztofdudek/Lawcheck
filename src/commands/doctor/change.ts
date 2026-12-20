@@ -6,9 +6,10 @@ import { workFiles } from '../../steps/opening/work-files.js';
 import { failOf, note, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
 
-export function baseRow({ tools: { git, hide }, base: option, env }: Inputs, found: Found): Row {
+export function baseRow({ tools, base: option, env }: Inputs, found: Found): Row {
+  const { git, hide } = tools;
   const root = found.root!;
-  const files = found.files.length > 0 ? found.files : workFiles(git, root).files;
+  const files = found.files.length > 0 ? found.files : workFiles(tools, root).files;
   try {
     found.change = theChange(git, { root, files, option, env });
   } catch (error) {

@@ -1,5 +1,4 @@
-import { keptFailure } from '../../adapters/verdicts/failures.js';
-import type { Passes } from '../../adapters/verdicts/passes.js';
+import type { Passes } from '../../core/doors/verdicts.js';
 import type { Law } from '../../core/law/law.js';
 import type { ReviewerRule } from '../../core/law/rule-files.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -69,7 +68,7 @@ export function reviewOf(run: ReviewRun, file: ReviewedFile, rule: string): Revi
   };
   const state = (passes: Passes, again = false): ReviewState => {
     if (passes.has(pair)) return { state: 'reviewed' };
-    const findings = again ? null : keptFailure(run.root, key, rule, splitLines(file.text).length);
+    const findings = again ? null : passes.keptFailure(key, rule, splitLines(file.text).length);
     if (findings !== null) return { state: 'failed', findings };
     const { ask, characters } = asked();
     if (characters > config.maxChars) {

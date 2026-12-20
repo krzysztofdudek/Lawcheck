@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL } from '../../core/report/paths.js';
-import { Unwritable } from '../disk/unwritable.js';
+import { Unwritable } from '../../core/doors/disk.js';
 import { writing } from './errors.js';
 import { hasEnded, textOrNull } from './local-folder.js';
 

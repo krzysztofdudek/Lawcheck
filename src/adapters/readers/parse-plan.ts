@@ -1,6 +1,6 @@
 import { decode, isBinary } from '../../core/text/lines.js';
 import { groupOf, isComponent, languageOfPath, siblingsOf } from './choose-reader.js';
-import type { ScriptView } from './choose-reader.js';
+import type { ScriptView } from '../../core/doors/readers.js';
 
 export interface Parse {
   path: string;

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { RuleTask } from '../../adapters/rule-host/rule-host.js';
+import type { RuleTask } from '../../core/doors/rules.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { Stop } from '../../core/report/errors.js';
 import { RULES_DIR } from '../../core/report/paths.js';
@@ -58,10 +58,11 @@ export async function runScripts({ rules }: RunningTools, run: RulesRun, bound: 
   return raw;
 }
 
-export async function runScript({ git, rules }: RunningTools, view: RuleView, one: BoundRule): Promise<RawFinding[]> {
-  guardRunner(git, view.root);
+export async function runScript(tools: RunningTools, view: RuleView, one: BoundRule): Promise<RawFinding[]> {
+  const { rules } = tools;
+  guardRunner(tools, view.root);
   const budget = new FindingBudget();
-  const outcome = await withinRulesTime((signal) => rules.runRule(taskOf({ view, modules: view.root, signal }, one, budget).run));
+  const outcome = await withinRulesTime(rules, (signal) => rules.runRule(taskOf({ view, modules: view.root, signal }, one, budget).run));
   if (!('findings' in outcome)) throw new Stop([outcomeError(ruleFileOf(one.rule), outcome)]);
   if (budget.passed()) throw new Stop(tooManyFindings(budget));
   return outcome.findings;

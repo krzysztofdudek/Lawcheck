@@ -1,8 +1,4 @@
-import type { StepRecord } from '../../adapters/machine/step-record.js';
-import { LANGUAGES, loadGrammars } from '../../adapters/readers/grammars.js';
-import { ownersOf } from '../../adapters/readers/owners.js';
-import { readUses } from '../../adapters/readers/read-uses.js';
-import type { ReadInput, ReadOutcome } from '../../adapters/readers/read-uses.js';
+import type { ReadersDoor, ReadOutcome, UsesInput } from '../../core/doors/readers.js';
 import type { Read, TypedFile } from '../../core/law/typing.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 
@@ -11,8 +7,8 @@ export interface GrammarsTried {
   failure: ErrorItem | null;
 }
 
-export async function tryGrammars(grammarDir?: string): Promise<GrammarsTried> {
-  return { count: LANGUAGES.length, failure: await loadGrammars(grammarDir) };
+export async function tryGrammars(readers: ReadersDoor, grammarDir?: string): Promise<GrammarsTried> {
+  return { count: readers.languages.length, failure: await readers.loadGrammars(grammarDir) };
 }
 
 export interface UsesTried {
@@ -20,12 +16,12 @@ export interface UsesTried {
   files: string[];
   read: Read;
   typed: TypedFile[];
-  toRead: ReadInput['read'];
+  toRead: UsesInput['read'];
   grammarDir?: string;
 }
 
-export function tryUses(record: StepRecord, { root, files, read, typed, toRead, grammarDir }: UsesTried): Promise<ReadOutcome> {
-  const { bytes, ownerOf } = ownersOf(files, read, typed);
+export function tryUses(readers: ReadersDoor, { root, files, read, typed, toRead, grammarDir }: UsesTried): Promise<ReadOutcome> {
+  const { bytes, ownerOf } = readers.ownersOf(files, read, typed);
   const grammars = grammarDir === undefined ? {} : { grammarDir };
-  return readUses({ root, files, bytes, ownerOf, record, read: toRead, cacheWrites: false, ...grammars });
+  return readers.readUses({ root, files, bytes, ownerOf, read: toRead, cacheWrites: false, ...grammars });
 }

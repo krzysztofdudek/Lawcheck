@@ -1,18 +1,18 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { isFolder, realPath } from '../../adapters/disk/places.js';
-import { nestedReason, repositoryHolding } from '../../adapters/git/nested.js';
+import type { DiskDoor } from '../../core/doors/disk.js';
 import { compileList, patternProblem } from '../../core/law/glob.js';
 import { usage } from '../../core/report/errors.js';
 import { canonicalName, onDisk } from '../../core/text/names.js';
 import { comparePaths } from '../../core/text/order.js';
+import type { RunTools } from './run-tools.js';
 
 function repoPath(root: string, path: string): string {
   return relative(root, path).split(sep).join('/');
 }
 
-export function fromCwd(root: string, cwd: string, word: string): string {
+export function fromCwd(disk: DiskDoor, root: string, cwd: string, word: string): string {
   if (word === '') throw usage('an empty path names no file');
-  const path = repoPath(root, resolve(realPath(resolve(cwd)), word));
+  const path = repoPath(root, resolve(disk.realPath(resolve(cwd)), word));
   if (path === '..' || path.startsWith('../') || isAbsolute(path)) throw usage(`the path '${word}' lies outside the root of the law`);
   return path === '' ? '.' : canonicalName(path);
 }
@@ -22,22 +22,23 @@ export function isPattern(word: string): boolean {
 }
 
 export interface Typed {
+  tools: Pick<RunTools, 'git' | 'disk'>;
   root: string;
   cwd: string;
   files: string[];
 }
 
-export function isListedFile({ root, cwd, files }: Typed, word: string): boolean {
+export function isListedFile({ tools, root, cwd, files }: Typed, word: string): boolean {
   try {
-    return files.includes(fromCwd(root, cwd, word));
+    return files.includes(fromCwd(tools.disk, root, cwd, word));
   } catch {
     return false;
   }
 }
 
-export function isNamedFolder({ root, cwd, files }: Typed, word: string): boolean {
-  const path = fromCwd(root, cwd, word);
-  return !files.includes(path) && (path === '.' || isFolder(onDisk(root, path)));
+export function isNamedFolder({ tools, root, cwd, files }: Typed, word: string): boolean {
+  const path = fromCwd(tools.disk, root, cwd, word);
+  return !files.includes(path) && (path === '.' || tools.disk.isFolder(onDisk(root, path)));
 }
 
 export interface Choice extends Typed {
@@ -54,22 +55,23 @@ function picked(files: string[]): Picked {
   return files.length === 0 ? { none: NO_MATCH } : { files };
 }
 
-function byPattern({ root, cwd, files, binary }: Choice, word: string): Picked {
+function byPattern({ tools, root, cwd, files, binary }: Choice, word: string): Picked {
   const problem = patternProblem(word);
   if (problem !== null) throw usage(`the pattern '${word}' ${problem}`);
-  const here = repoPath(root, realPath(resolve(cwd)));
+  const here = repoPath(root, tools.disk.realPath(resolve(cwd)));
   const matches = compileList([here === '' ? word : `${here}/${word}`]);
   return picked(files.filter((file) => matches(file) && !binary(file)));
 }
 
-function byPath({ root, cwd, files, binary, listed = new Set() }: Choice, word: string): Picked {
-  const path = fromCwd(root, cwd, word);
+function byPath({ tools, root, cwd, files, binary, listed = new Set() }: Choice, word: string): Picked {
+  const { git, disk } = tools;
+  const path = fromCwd(disk, root, cwd, word);
   if (files.includes(path)) return binary(path) ? { none: 'it is binary' } : { files: [path] };
-  if (path === '.' || isFolder(onDisk(root, path))) {
+  if (path === '.' || disk.isFolder(onDisk(root, path))) {
     return picked(files.filter((file) => (path === '.' || file.startsWith(`${path}/`)) && !binary(file)));
   }
-  const nested = repositoryHolding(root, path, listed);
-  return { none: nested === null ? 'git ignores it or it does not exist' : nestedReason(nested) };
+  const nested = git.repositoryHolding(root, path, listed);
+  return { none: nested === null ? 'git ignores it or it does not exist' : git.nestedReason(nested) };
 }
 
 export function selectTargets(choice: Choice, words: string[]): string[] {

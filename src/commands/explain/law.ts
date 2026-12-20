@@ -14,9 +14,9 @@ import type { RunningTools } from '../../steps/running/running-tools.js';
 import { companionsFor } from './companions.js';
 import { chainOf, ruleItems } from './typed.js';
 
-export function folderAnswer({ record }: RunTools, opened: Opened, path: string): FolderAnswer {
+export function folderAnswer(tools: RunTools, opened: Opened, path: string): FolderAnswer {
   const below = path === '.' ? opened.files : opened.files.filter((file) => file.startsWith(`${path}/`));
-  const { typed } = typeAll(record, { ...opened, files: below });
+  const { typed } = typeAll(tools, { ...opened, files: below });
   const counts = new Map<string, number>();
   for (const file of typed) counts.set(file.type.id, (counts.get(file.type.id) ?? 0) + 1);
   const types: FolderAnswer['types'] = [];
@@ -28,15 +28,15 @@ export function folderAnswer({ record }: RunTools, opened: Opened, path: string)
   return { path: path === '.' ? './' : `${path}/`, files: below.length, types };
 }
 
-export function typeAnswer({ record }: RunTools, opened: Opened, id: string): TypeAnswer {
+export function typeAnswer(tools: RunTools, opened: Opened, id: string): TypeAnswer {
   const type = opened.law.byId.get(id)!;
-  const { typed } = typeAll(record, opened);
+  const { typed } = typeAll(tools, opened);
   const chain = chainOf(type);
   return { type, chain, rules: ruleItems(opened, chain, null), files: filesOfTypes(typed, opened.law).get(id) ?? [] };
 }
 
 async function reviewedCount(tools: RunningTools, opened: Opened, id: string, bound: TypedFile[]): Promise<number> {
-  const passes = recordedPasses(opened);
+  const passes = recordedPasses(tools, opened);
   const rules = waivable(opened.law);
   const run = { ...opened, reviewers: opened.kinds.reviewers, companions: await companionsFor(tools, opened, [id], bound) };
   return bound.filter((file) => {
@@ -48,7 +48,7 @@ async function reviewedCount(tools: RunningTools, opened: Opened, id: string, bo
 export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string): Promise<RuleAnswer> {
   const { law, config: { provider, model }, from, kinds } = opened;
   const kind = ruleKind(kinds, id);
-  const { typed } = typeAll(tools.record, opened);
+  const { typed } = typeAll(tools, opened);
   const onTypes: string[] = [];
   walk(law.types, (type) => {
     if (type.rules.includes(id)) onTypes.push(type.id);

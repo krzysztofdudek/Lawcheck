@@ -2,6 +2,7 @@ import { lstatSync, realpathSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { onDisk } from '../../core/text/names.js';
+import type { Kind, Standing } from '../../core/doors/disk.js';
 
 export function realPath(path: string): string {
   return realpathSync(path);
@@ -47,8 +48,6 @@ export function isLink(root: string, path: string): boolean {
   }
 }
 
-export type Kind = 'file' | 'folder' | 'link' | 'other';
-
 function kindOfStats(stat: Stats): Kind {
   if (stat.isSymbolicLink()) return 'link';
   if (stat.isDirectory()) return 'folder';
@@ -63,11 +62,6 @@ export function kindAt(root: string, path: string): Kind | null {
     if (code === 'ENOENT' || code === 'ENOTDIR') return null;
     throw error;
   }
-}
-
-export interface Standing {
-  link: boolean;
-  leadsTo: Kind | null;
 }
 
 export function standingAt(path: string): Standing | null {

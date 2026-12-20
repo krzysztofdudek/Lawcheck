@@ -1,33 +1,32 @@
 import { dirname, join, resolve } from 'node:path';
-import { mayBeThere, realPath } from '../../adapters/disk/places.js';
-import { GitFailed, NoGit } from '../../adapters/git/git.js';
-import type { Git } from '../../adapters/git/git.js';
-import { gitNext, lawLeftOut } from '../../adapters/git/next-steps.js';
-import { listedPaths, showPrefix, workTreeProblem } from '../../adapters/git/questions.js';
+import type { DiskDoor } from '../../core/doors/disk.js';
+import { GitFailed, NoGit } from '../../core/doors/git.js';
+import type { GitDoor } from '../../core/doors/git.js';
 import { Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
+import type { RunTools } from './run-tools.js';
 
 const GIT_FATAL = 128;
 
 // A folder or a link to nothing at the law's place is a law that cannot be read, which the run then says; taking it for no law sends init and doctor to each other.
-export function findRoot(cwd: string): string | null {
+export function findRoot(disk: DiskDoor, cwd: string): string | null {
   let dir = resolve(cwd);
   for (;;) {
-    if (mayBeThere(join(dir, LAW))) return realPath(dir);
+    if (disk.mayBeThere(join(dir, LAW))) return disk.realPath(dir);
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;
   }
 }
 
-export function realFolder(cwd: string): string {
-  return realPath(resolve(cwd));
+export function realFolder(disk: DiskDoor, cwd: string): string {
+  return disk.realPath(resolve(cwd));
 }
 
-export function lawsBelow(git: Git, cwd: string): string[] {
+export function lawsBelow(git: GitDoor, cwd: string): string[] {
   try {
-    return [...listedPaths(git, cwd)].filter((path) => path.endsWith(`/${LAW}`)).map((path) => path.slice(0, -LAW.length - 1)).sort();
+    return [...git.listedPaths(cwd)].filter((path) => path.endsWith(`/${LAW}`)).map((path) => path.slice(0, -LAW.length - 1)).sort();
   } catch {
     return [];
   }
@@ -40,11 +39,11 @@ export function belowPart(folders: string[]): string {
   return `; the laws below it are in ${shown}`;
 }
 
-export function notInitialized(git: Git, cwd?: string): ErrorItem {
+export function notInitialized(git: GitDoor, cwd?: string): ErrorItem {
   const below = cwd === undefined ? [] : lawsBelow(git, cwd);
   const message = `no ${LAW} in this directory or any above it`;
   const none: ErrorItem = { code: 'not-initialized', file: null, line: null, message };
-  const left = cwd === undefined ? null : lawLeftOut(git, cwd, LAW);
+  const left = cwd === undefined ? null : git.lawLeftOut(cwd, LAW);
   if (left !== null) {
     const sparse = `${message}, though git's index lists ${left.path}: the sparse checkout leaves it out of the work tree`;
     return { ...none, message: sparse, next: left.next, command: left.command };
@@ -53,35 +52,35 @@ export function notInitialized(git: Git, cwd?: string): ErrorItem {
   return { ...none, message: message + belowPart(below), next: `cd ${below[0]}, where a law is, then run lawcheck check` };
 }
 
-export function locate(git: Git, cwd: string): string {
-  const root = findRoot(cwd);
+export function locate({ git, disk }: Pick<RunTools, 'git' | 'disk'>, cwd: string): string {
+  const root = findRoot(disk, cwd);
   if (root === null) throw new Stop([notInitialized(git, cwd)]);
   return root;
 }
 
-export function requireGit(git: Git, root: string): void {
-  const problem = workTreeProblem(git, root);
-  if (problem !== null) throw new Stop([noGit(root, problem)]);
+export function requireGit(git: GitDoor, root: string): void {
+  const problem = git.workTreeProblem(root);
+  if (problem !== null) throw new Stop([noGit(git, root, problem)]);
 }
 
-export function noGit(dir: string, problem: string): ErrorItem {
-  const fix = gitNext(dir, problem);
+export function noGit(git: GitDoor, dir: string, problem: string): ErrorItem {
+  const fix = git.gitNext(dir, problem);
   return { code: 'no-git', file: null, line: null, message: problem, ...(fix === undefined ? {} : fix) };
 }
 
-export function workTreeFault(git: Git, dir: string): ErrorItem | null {
+export function workTreeFault(git: GitDoor, dir: string): ErrorItem | null {
   let problem: string | null;
   try {
-    problem = workTreeProblem(git, dir);
+    problem = git.workTreeProblem(dir);
   } catch (error) {
     if (!(error instanceof NoGit)) throw error;
     problem = error.message;
   }
-  return problem === null ? null : noGit(dir, problem);
+  return problem === null ? null : noGit(git, dir, problem);
 }
 
-export function belowTop(git: Git, dir: string): string {
-  return showPrefix(git, dir);
+export function belowTop(git: GitDoor, dir: string): string {
+  return git.showPrefix(dir);
 }
 
 // git's own exit for a repository it cannot read, as with a corrupt index; any other exit of git is a call Lawcheck got wrong.

@@ -13,7 +13,7 @@ import { bytesOf, loadRuleFiles as loadRuleFilesWith, ruleFileErrors as ruleFile
 import { lawErrors as lawErrorsWith, loadLaw as loadLawWith } from '../../dist/steps/opening/work-law.js';
 import { stopped } from '../../dist/steps/running/stopped.js';
 import { isFolder as isDirectory, isReadThroughLink as linked } from '../../dist/adapters/disk/places.js';
-import { Unwritable } from '../../dist/adapters/disk/unwritable.js';
+import { Unwritable } from '../../dist/core/doors/disk.js';
 import { onceReader } from '../../dist/adapters/disk/once-reader.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { ruleKind, ruleKinds } from '../../dist/core/law/rule-files.js';
@@ -23,8 +23,8 @@ import { isBinary } from '../../dist/core/text/lines.js';
 import { nearPart } from '../../dist/core/text/near.js';
 import { hide, useKeys } from '../../dist/keys.js';
 import { tools } from '../../dist/thread.js';
-import { NoGit, GitFailed } from '../../dist/adapters/git/git.js';
-import { FULL_NEXT, VerdictsUnreadable } from '../../dist/adapters/verdicts/errors.js';
+import { NoGit, GitFailed } from '../../dist/core/doors/git.js';
+import { FULL_NEXT, VerdictsUnreadable } from '../../dist/core/doors/verdicts.js';
 import { GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
 
@@ -33,31 +33,31 @@ type ToType = Parameters<typeof typingErrorsWith>[1];
 type Read = ToType['read'];
 type Extra = NonNullable<ToType['unreadable']>;
 
-const { git: toolGit, record } = tools;
-const locate = (cwd: string) => locateWith(toolGit, cwd);
+const { git: toolGit, disk } = tools;
+const locate = (cwd: string) => locateWith(tools, cwd);
 const lawsBelow = (cwd: string) => lawsBelowWith(toolGit, cwd);
 const notInitialized = (cwd?: string) => notInitializedWith(toolGit, cwd);
-const lawErrors = (root: string) => lawErrorsWith(record, root);
-const loadLaw = (root: string) => loadLawWith(record, root);
+const lawErrors = (root: string) => lawErrorsWith(tools, root);
+const loadLaw = (root: string) => loadLawWith(tools, root);
 const configErrors = (root: string) => configErrorsWith(tools, root);
 const loadConfig = (root: string) => loadConfigured(tools, root).config;
-const ruleFileErrors = (root: string, law: Law) => ruleFileErrorsWith(toolGit, root, law);
-const loadRuleFiles = (root: string, law: Law, withContext?: boolean) => loadRuleFilesWith(toolGit, root, law, withContext);
-const typingErrors = (root: string, law: Law, files: string[], read: Read, unreadable?: Extra) => typingErrorsWith(record, { root, law, files, read, unreadable });
-const typeAll = (root: string, law: Law, files: string[], read: Read, unreadable?: Extra) => typeAllWith(record, { root, law, files, read, unreadable }).typed;
+const ruleFileErrors = (root: string, law: Law) => ruleFileErrorsWith(tools, root, law);
+const loadRuleFiles = (root: string, law: Law, withContext?: boolean) => loadRuleFilesWith(tools, root, law, withContext);
+const typingErrors = (root: string, law: Law, files: string[], read: Read, unreadable?: Extra) => typingErrorsWith(tools, { root, law, files, read, unreadable });
+const typeAll = (root: string, law: Law, files: string[], read: Read, unreadable?: Extra) => typeAllWith(tools, { root, law, files, read, unreadable }).typed;
 const theChange = (root: string, files: string[], option: string | null, env: Record<string, string | undefined>, full?: boolean) => changeWith(toolGit, { root, files, option, env, full });
-const listedFile = (root: string, cwd: string, word: string, files: string[]) => isListedFile({ root, cwd, files }, word);
-const selectTargets = (root: string, cwd: string, targets: string[], files: string[], binary: (path: string) => boolean, lenient?: boolean, listed?: Set<string>) => selectWith({ root, cwd, files, binary, lenient, listed }, targets);
+const listedFile = (root: string, cwd: string, word: string, files: string[]) => isListedFile({ tools, root, cwd, files }, word);
+const selectTargets = (root: string, cwd: string, targets: string[], files: string[], binary: (path: string) => boolean, lenient?: boolean, listed?: Set<string>) => selectWith({ tools, root, cwd, files, binary, lenient, listed }, targets);
 
 test('commands-slice §2: a path typed from a directory below the root is made relative to the root, and one outside is usage', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-setup-')));
   try {
     mkdirSync(join(dir, 'src/core'), { recursive: true });
-    assert.equal(fromCwd(dir, join(dir, 'src/core'), 'price.ts'), 'src/core/price.ts');
-    assert.equal(fromCwd(dir, join(dir, 'src'), '..'), '.');
-    assert.equal(fromCwd(dir, dir, 'src/'), 'src');
+    assert.equal(fromCwd(disk, dir, join(dir, 'src/core'), 'price.ts'), 'src/core/price.ts');
+    assert.equal(fromCwd(disk, dir, join(dir, 'src'), '..'), '.');
+    assert.equal(fromCwd(disk, dir, dir, 'src/'), 'src');
     for (const word of ['../x', '/etc/passwd']) {
-      assert.throws(() => fromCwd(dir, dir, word), (error: unknown) => error instanceof Stop && error.errors[0]!.code === 'usage');
+      assert.throws(() => fromCwd(disk, dir, dir, word), (error: unknown) => error instanceof Stop && error.errors[0]!.code === 'usage');
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -387,14 +387,14 @@ test('R-43: a path from the root of the law names a file, and the root itself, a
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-setup-')));
   try {
     mkdirSync(join(dir, 'src'));
-    const usage = (word: string, message: string) => assert.throws(() => fromCwd(dir, join(dir, 'src'), word), (error: unknown) => error instanceof Stop && error.errors.length === 1 && error.errors[0]!.code === 'usage' && error.errors[0]!.message === message);
+    const usage = (word: string, message: string) => assert.throws(() => fromCwd(disk, dir, join(dir, 'src'), word), (error: unknown) => error instanceof Stop && error.errors.length === 1 && error.errors[0]!.code === 'usage' && error.errors[0]!.message === message);
     usage('', 'an empty path names no file');
     usage('../..', "the path '../..' lies outside the root of the law");
     usage('../../x', "the path '../../x' lies outside the root of the law");
-    assert.throws(() => fromCwd(dir, dir, '..'), (error: unknown) => error instanceof Stop && error.errors[0]!.message === "the path '..' lies outside the root of the law");
-    assert.equal(fromCwd(dir, dir, '..hidden/x'), '..hidden/x');
-    assert.equal(fromCwd(dir, join(dir, 'src'), '.'), 'src');
-    assert.equal(fromCwd(dir, dir, '.'), '.');
+    assert.throws(() => fromCwd(disk, dir, dir, '..'), (error: unknown) => error instanceof Stop && error.errors[0]!.message === "the path '..' lies outside the root of the law");
+    assert.equal(fromCwd(disk, dir, dir, '..hidden/x'), '..hidden/x');
+    assert.equal(fromCwd(disk, dir, join(dir, 'src'), '.'), 'src');
+    assert.equal(fromCwd(disk, dir, dir, '.'), '.');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -415,13 +415,13 @@ test('R-43: the root of the law is the nearest folder above that holds something
 });
 
 test('R-43: a git that cannot see the work tree is no-git, with the repair git itself asks for when there is one', () => {
-  assert.deepEqual(noGit('/x', 'git does not see a work tree here: fatal: not a git repository (or any of the parent directories): .git'), {
+  assert.deepEqual(noGit(toolGit, '/x', 'git does not see a work tree here: fatal: not a git repository (or any of the parent directories): .git'), {
     code: 'no-git',
     file: null,
     line: null,
     message: 'git does not see a work tree here: fatal: not a git repository (or any of the parent directories): .git',
   });
-  assert.deepEqual(noGit('/x', "git does not see a work tree here: fatal: detected dubious ownership in repository at '/x'"), {
+  assert.deepEqual(noGit(toolGit, '/x', "git does not see a work tree here: fatal: detected dubious ownership in repository at '/x'"), {
     code: 'no-git',
     file: null,
     line: null,
@@ -814,8 +814,8 @@ test('R-43: a law file that this user may not look at is still the law of that f
     chmodSync(join(inner, '.lawcheck'), 0o000);
     try {
       assert.throws(() => statSync(join(inner, '.lawcheck/law.yaml')), (error: unknown) => (error as NodeJS.ErrnoException).code === 'EACCES');
-      assert.equal(findRoot(inner), realpathSync(inner));
-      assert.equal(findRoot(top), realpathSync(top));
+      assert.equal(findRoot(disk, inner), realpathSync(inner));
+      assert.equal(findRoot(disk, top), realpathSync(top));
     } finally {
       chmodSync(join(inner, '.lawcheck'), 0o755);
     }

@@ -177,6 +177,26 @@
     "tests/acceptance/plugin.test.ts",
     "tests/contract/plugin-copies.test.ts"
   ],
+  "src/adapters/disk/door.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/acceptance/targets.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/config.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/setup.test.ts",
+    "tests/unit/verdicts.test.ts"
+  ],
   "src/adapters/disk/new-file.ts": [
     "tests/acceptance/first-law-docs.test.ts",
     "tests/acceptance/init.test.ts",
@@ -213,12 +233,6 @@
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts"
   ],
-  "src/adapters/disk/unwritable.ts": [
-    "tests/acceptance/reviewer.test.ts",
-    "tests/limits/reviews.test.ts",
-    "tests/unit/setup.test.ts",
-    "tests/unit/verdicts.test.ts"
-  ],
   "src/adapters/git/blobs.ts": [
     "tests/acceptance/law-change.test.ts",
     "tests/properties/names.test.ts"
@@ -246,6 +260,23 @@
     "tests/properties/git-states.test.ts",
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
+  ],
+  "src/adapters/git/door.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
   ],
   "src/adapters/git/git.ts": [
     "tests/acceptance/changes.test.ts",
@@ -316,10 +347,32 @@
     "tests/limits/sizes.test.ts",
     "tests/unit/runner.test.ts"
   ],
+  "src/adapters/machine/door.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/readers.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
   "src/adapters/machine/step-record.ts": [
     "tests/limits/signals.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/readers.test.ts"
+  ],
+  "src/adapters/own-files/door.ts": [
+    "tests/acceptance/ci-docs.test.ts",
+    "tests/acceptance/docs.test.ts",
+    "tests/acceptance/first-law-docs.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/unit/docs.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts"
   ],
   "src/adapters/own-files/package.ts": [
     "tests/acceptance/ci-docs.test.ts",
@@ -433,6 +486,16 @@
     "tests/acceptance/stability.test.ts",
     "tests/unit/providers-copilot-cli.test.ts"
   ],
+  "src/adapters/providers/door.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/security/key-forms.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/providers-index.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
   "src/adapters/providers/env.ts": [
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/providers.test.ts",
@@ -514,6 +577,19 @@
     "tests/acceptance/uses.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/readers.test.ts"
+  ],
+  "src/adapters/readers/door.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/readers.test.ts",
+    "tests/unit/runner.test.ts"
   ],
   "src/adapters/readers/extraction.ts": [
     "tests/acceptance/languages.test.ts",
@@ -657,6 +733,22 @@
     "tests/unit/rules.test.ts",
     "tests/unit/runner.test.ts"
   ],
+  "src/adapters/rule-host/door.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
   "src/adapters/rule-host/root.ts": [
     "tests/acceptance/rule-results.test.ts",
     "tests/acceptance/rules.test.ts",
@@ -708,6 +800,18 @@
     "tests/security/runner.test.ts",
     "tests/unit/rules.test.ts",
     "tests/unit/runner.test.ts"
+  ],
+  "src/adapters/verdicts/door.ts": [
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/verdicts.test.ts"
   ],
   "src/adapters/verdicts/errors.ts": [
     "tests/acceptance/reviewer-law.test.ts",
@@ -1056,6 +1160,73 @@
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/try.test.ts"
+  ],
+  "src/core/doors/disk.ts": [
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/acceptance/targets.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/config.test.ts",
+    "tests/unit/setup.test.ts",
+    "tests/unit/verdicts.test.ts"
+  ],
+  "src/core/doors/git.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
+  "src/core/doors/machine.ts": [
+    "tests/limits/signals.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/core/doors/own-files.ts": [
+    "tests/acceptance/ci-docs.test.ts",
+    "tests/acceptance/docs.test.ts",
+    "tests/acceptance/first-law-docs.test.ts",
+    "tests/unit/docs.test.ts"
+  ],
+  "src/core/doors/providers.ts": [
+    "tests/security/key-forms.test.ts",
+    "tests/unit/providers-index.test.ts"
+  ],
+  "src/core/doors/readers.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/core/doors/rules.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/core/doors/verdicts.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/limits/reviews.test.ts",
+    "tests/unit/verdicts.test.ts"
   ],
   "src/core/judgement/judge.ts": [
     "tests/acceptance/changes.test.ts",

@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { checkAnswer } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -6,6 +5,8 @@ import type { Asked, Provider } from '../../core/review/provider.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import type { RunTools } from '../opening/run-tools.js';
 import type { Ask } from './review-state.js';
+
+type CallTools = Pick<RunTools, 'record' | 'hide' | 'machine'>;
 
 export interface Recorder {
   pass(key: string, rule: string): Promise<void>;
@@ -90,7 +91,7 @@ class CallLoop {
   private stopped = false;
 
   constructor(
-    private readonly tools: Pick<RunTools, 'record' | 'hide'>,
+    private readonly tools: CallTools,
     private readonly job: CallJob,
   ) {}
 
@@ -113,14 +114,15 @@ class CallLoop {
 
   private async request(prompt: string): Promise<Asked> {
     const { provider, options } = this.job;
-    const deadline = Date.now() + (options.timeoutSeconds ?? Infinity) * 1000;
+    const { machine } = this.tools;
+    const deadline = machine.now() + (options.timeoutSeconds ?? Infinity) * 1000;
     this.sent++;
     const asked = await provider.ask(prompt);
     if (!('failure' in asked) || asked.resend === false || !this.mayResend()) return asked;
     const wait = asked.resend === 'after-2s' ? (options.resendDelayMs ?? RESEND_DELAY_MS) : 0;
-    if (deadline - Date.now() - wait <= 0) return asked;
-    if (wait > 0) await sleep(wait);
-    const left = (deadline - Date.now()) / 1000;
+    if (deadline - machine.now() - wait <= 0) return asked;
+    if (wait > 0) await machine.sleep(wait);
+    const left = (deadline - machine.now()) / 1000;
     if (left <= 0 || !this.mayResend()) return asked;
     this.sent++;
     return provider.ask(prompt, left);
@@ -163,6 +165,6 @@ function noVerdict({ rule }: Ask, first: string | null, problem: string): string
   return `${rule}: the answer is no verdict twice (${first}; then ${problem})`;
 }
 
-export function callAll(tools: Pick<RunTools, 'record' | 'hide'>, job: CallJob): Promise<Calls> {
+export function callAll(tools: CallTools, job: CallJob): Promise<Calls> {
   return new CallLoop(tools, job).run();
 }

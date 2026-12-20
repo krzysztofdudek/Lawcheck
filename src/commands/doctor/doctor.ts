@@ -45,7 +45,8 @@ async function rowOf(step: CheckStep, inputs: Inputs, found: Found): Promise<Row
 }
 
 export async function runChecks(inputs: Inputs): Promise<Check[]> {
-  const found: Found = { root: findRoot(inputs.cwd), law: null, kinds: null, files: [], read: null, config: null, typed: [], change: null };
+  const root = findRoot(inputs.tools.disk, inputs.cwd);
+  const found: Found = { root, law: null, kinds: null, files: [], read: null, config: null, typed: [], change: null };
   const passed = new Set(found.root === null ? [] : [LAW_FILE]);
   const checks: Check[] = [];
   for (const { id, needs, step } of CHECKS) {

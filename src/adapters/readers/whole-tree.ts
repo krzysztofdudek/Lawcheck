@@ -1,13 +1,8 @@
 import { readNodes } from '../../protocol/flat-tree.js';
-import type { Absent, FlatNode, TreeAnswer } from '../../protocol/flat-tree.js';
+import type { TreeAnswer } from '../../protocol/flat-tree.js';
 import type { RuleReadsInput } from './rule-asks.js';
 import { ruleReads } from './rule-reads.js';
-
-export interface WholeTree {
-  language: string | null;
-  absent: Absent | null;
-  nodes: FlatNode[] | null;
-}
+import type { WholeTree } from '../../core/doors/readers.js';
 
 export async function wholeTree(input: RuleReadsInput, file: { path: string; text: string }): Promise<WholeTree> {
   const { language, absent, tree } = (await ruleReads(input)([])('tree', file)) as TreeAnswer;

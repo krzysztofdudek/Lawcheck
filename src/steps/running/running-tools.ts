@@ -1,6 +1,6 @@
-import type { RuleHost } from '../../adapters/rule-host/rule-host.js';
+import type { RulesDoor } from '../../core/doors/rules.js';
 import type { RunTools } from '../opening/run-tools.js';
 
 export interface RunningTools extends RunTools {
-  rules: RuleHost;
+  rules: RulesDoor;
 }

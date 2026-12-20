@@ -3,12 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { nameOf } from '../../core/text/names.js';
 import { outputText } from './git.js';
 import type { Git } from './git.js';
-
-export interface LeftOut {
-  path: string;
-  next: string;
-  command: string;
-}
+import type { LeftOut, Fetch } from '../../core/doors/git.js';
 
 export function lawLeftOut(git: Git, cwd: string, law: string): LeftOut | null {
   try {
@@ -45,12 +40,6 @@ function repositoryAbove(dir: string): string | null {
     if (existsSync(join(at, '.git'))) return at;
     if (dirname(at) === at) return null;
   }
-}
-
-export interface Fetch {
-  remote: string;
-  branch: string;
-  shallow: boolean;
 }
 
 // The fetch of one branch, for a base that a CI variable or a flag may have named. It is printed only when git accepts both refs and a POSIX shell reads it as one git fetch: a name with a character that the output escapes, or a remote that git would read as an option, gives none.

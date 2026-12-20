@@ -3,7 +3,7 @@ import { closeSync, openSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { readFailure } from '../../core/report/errors.js';
 import { VERDICTS } from '../../core/report/paths.js';
-import { VerdictsUnreadable } from './errors.js';
+import { VerdictsUnreadable } from '../../core/doors/verdicts.js';
 import { readVerdictLine, verdictLines } from './lines.js';
 import type { VerdictLine } from './lines.js';
 import { textOrNull } from './local-folder.js';

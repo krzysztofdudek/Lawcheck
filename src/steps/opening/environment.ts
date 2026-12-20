@@ -1,4 +1,4 @@
-import type { Git } from '../../adapters/git/git.js';
+import type { GitDoor } from '../../core/doors/git.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 
 export const OLDEST_NODE = 24;
@@ -60,7 +60,7 @@ export function gitRefusal(text: string): ErrorItem | null {
 }
 
 // A git that cannot start, or prints no version, is left to the command, which names it as no-git.
-export function gitNow(git: Git, cwd: string): string | null {
+export function gitNow(git: Pick<GitDoor, 'run'>, cwd: string): string | null {
   try {
     const result = git.run(cwd, ['--version']);
     return result.status === 0 ? result.stdout.toString('utf8') : null;

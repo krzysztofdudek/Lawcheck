@@ -1,7 +1,4 @@
-import { changedPaths } from '../../adapters/git/change.js';
-import type { Git } from '../../adapters/git/git.js';
-import { fetchCommand } from '../../adapters/git/next-steps.js';
-import { defaultBase, fetchesEveryBranch, hasHead, isShallow, mergeBase, remoteNames, resolveCommit } from '../../adapters/git/questions.js';
+import type { GitDoor } from '../../core/doors/git.js';
 import { Stop } from '../../core/report/errors.js';
 import { ciBase, inCI } from './ci.js';
 import type { CiBaseVariable, Environment } from './ci.js';
@@ -39,12 +36,12 @@ function unreachable(message: string, fix: Fix = {}): Stop {
   return new Stop([{ code: 'base-unreachable', file: null, line: null, message, ...fix }]);
 }
 
-function chosenBase(git: Git, { root, option, env }: ChangeAsked): Base | null {
+function chosenBase(git: GitDoor, { root, option, env }: ChangeAsked): Base | null {
   if (option !== null) return { base: option, from: '--base' };
   if (env.LAWCHECK_BASE) return { base: env.LAWCHECK_BASE, from: 'LAWCHECK_BASE' };
   const given = ciBase(env);
   if (given !== null) return given;
-  const base = defaultBase(git, root);
+  const base = git.defaultBase(root);
   return base === null ? null : { base, from: 'origin/HEAD' };
 }
 
@@ -58,18 +55,18 @@ function fixOfHead({ from }: Base): Fix {
   return { next: `pass --base with a branch or a commit that exists here, or point origin/HEAD at one with ${SET_HEAD}`, command: SET_HEAD };
 }
 
-function fetchOf(git: Git, root: string, base: string, shallow: boolean): string | null {
-  const remote = remoteNames(git, root).find((name) => base.startsWith(`${name}/`) && base.length > name.length + 1);
-  if (remote === undefined || (!shallow && fetchesEveryBranch(git, root, remote))) return null;
-  return fetchCommand(git, root, { remote, branch: base.slice(remote.length + 1), shallow });
+function fetchOf(git: GitDoor, root: string, base: string, shallow: boolean): string | null {
+  const remote = git.remoteNames(root).find((name) => base.startsWith(`${name}/`) && base.length > name.length + 1);
+  if (remote === undefined || (!shallow && git.fetchesEveryBranch(root, remote))) return null;
+  return git.fetchCommand(root, { remote, branch: base.slice(remote.length + 1), shallow });
 }
 
-function historyFix(git: Git, root: string, base: string): Fix {
+function historyFix(git: GitDoor, root: string, base: string): Fix {
   const command = fetchOf(git, root, base, true) ?? 'git fetch --unshallow';
   return { next: `fetch the history: ${command} (${FETCH_ALL}), then run lawcheck check`, command };
 }
 
-function noCommit(git: Git, root: string, named: Base): Stop {
+function noCommit(git: GitDoor, root: string, named: Base): Stop {
   const { base } = named;
   if (/^0{40}(0{24})?$/.test(base)) {
     const next = 'pass --base with the branch the new one was made from, such as origin/main, then run lawcheck check';
@@ -80,25 +77,25 @@ function noCommit(git: Git, root: string, named: Base): Stop {
     return unreachable(`the base '${base}' names no commit here: ${why}`, { next: 'pass --base with a branch or a commit that exists here' });
   }
   const message = `${shownBase(named)} names no commit here`;
-  if (isShallow(git, root)) return unreachable(`${message}, and this clone is shallow`, historyFix(git, root, base));
+  if (git.isShallow(root)) return unreachable(`${message}, and this clone is shallow`, historyFix(git, root, base));
   const fetch = fetchOf(git, root, base, false);
   if (fetch === null) return unreachable(message, fixOfHead(named));
   return unreachable(`${message}; this clone did not fetch that branch`, { next: `fetch the branch: ${fetch} (${FETCH_ALL}), then run lawcheck check`, command: fetch });
 }
 
-function forkWith(git: Git, root: string, named: Base): string {
-  const commit = resolveCommit(git, root, named.base);
+function forkWith(git: GitDoor, root: string, named: Base): string {
+  const commit = git.resolveCommit(root, named.base);
   if (commit === null) throw noCommit(git, root, named);
-  const fork = mergeBase(git, root, commit);
+  const fork = git.mergeBase(root, commit);
   if (fork !== null) return fork;
   const message = `${shownBase(named)} shares no history with HEAD`;
-  if (isShallow(git, root)) throw unreachable(`${message} in this clone, which is shallow`, historyFix(git, root, named.base));
+  if (git.isShallow(root)) throw unreachable(`${message} in this clone, which is shallow`, historyFix(git, root, named.base));
   throw unreachable(message, fixOfHead(named));
 }
 
-export function theChange(git: Git, asked: ChangeAsked): Change {
+export function theChange(git: GitDoor, asked: ChangeAsked): Change {
   const { root, files, env, full = false } = asked;
-  const head = hasHead(git, root);
+  const head = git.hasHead(root);
   const named = chosenBase(git, asked);
   if (named === null) {
     if (!full && inCI(env)) {
@@ -112,5 +109,5 @@ export function theChange(git: Git, asked: ChangeAsked): Change {
   if (!head) throw unreachable(`the repository has no commit yet, so the base '${named.base}' cannot be reached`);
   const fork = forkWith(git, root, named);
   const known = new Set(files);
-  return { ...named, changed: new Set(changedPaths(git, root, fork).filter((path) => known.has(path))) };
+  return { ...named, changed: new Set(git.changedPaths(root, fork).filter((path) => known.has(path))) };
 }

@@ -1,0 +1,70 @@
+export class NoGit extends Error {}
+
+export class GitFailed extends Error {
+  constructor(message: string, readonly status: number | null = null, readonly printed = '') {
+    super(message);
+  }
+}
+
+export interface GitResult {
+  status: number;
+  stdout: Buffer;
+  stderr: Buffer;
+}
+
+export interface TreeEntry {
+  mode: string;
+  type: string;
+  id: string;
+}
+
+export interface Nested {
+  dir: string;
+  submodule: boolean;
+}
+
+export interface LeftOut {
+  path: string;
+  next: string;
+  command: string;
+}
+
+export interface Fetch {
+  remote: string;
+  branch: string;
+  shallow: boolean;
+}
+
+export interface TrackedLink {
+  name: string;
+  bytes: Buffer;
+}
+
+export interface GitDoor {
+  run(cwd: string, args: string[]): GitResult;
+  workTreeProblem(root: string): string | null;
+  workTreeTop(root: string): string;
+  showPrefix(dir: string): string;
+  listedPaths(root: string): Set<string>;
+  listFiles(root: string, listed: Set<string>): string[];
+  ignoresPath(root: string, path: string): boolean;
+  hasHead(root: string): boolean;
+  defaultBase(root: string): string | null;
+  mergeBase(root: string, commit: string): string | null;
+  resolveCommit(root: string, base: string): string | null;
+  remoteNames(root: string): string[];
+  fetchesEveryBranch(root: string, remote: string): boolean;
+  isShallow(root: string): boolean;
+  changedPaths(root: string, base: string): string[];
+  treeAt(root: string, commit: string, paths: string[]): Map<string, TreeEntry>;
+  blobAt(root: string, commit: string, path: string): Buffer | null;
+  blobById(root: string, id: string): Buffer | null;
+  blobsAt(root: string, commit: string, paths: string[]): Map<string, Buffer | null>;
+  trackedLinks(root: string): TrackedLink[];
+  nestedRepositories(root: string, listed: Set<string>): Nested[];
+  repositoryHolding(root: string, path: string, listed: Set<string>): Nested | null;
+  nestedReason(nested: Nested): string;
+  lawLeftOut(cwd: string, law: string): LeftOut | null;
+  fetchCommand(root: string, fetch: Fetch): string | null;
+  gitNext(dir: string, problem: string): { next: string; command?: string } | undefined;
+}

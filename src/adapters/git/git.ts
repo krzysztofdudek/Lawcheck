@@ -8,20 +8,8 @@ import type { Env } from '../processes/find-program.js';
 import type { Lifetime } from '../processes/lifetime.js';
 import { runAndWait } from '../processes/run-program.js';
 import { askMainThread } from './channel.js';
-
-export class NoGit extends Error {}
-
-export class GitFailed extends Error {
-  constructor(message: string, readonly status: number | null = null, readonly printed = '') {
-    super(message);
-  }
-}
-
-export interface GitResult {
-  status: number;
-  stdout: Buffer;
-  stderr: Buffer;
-}
+import { NoGit, GitFailed } from '../../core/doors/git.js';
+import type { GitResult } from '../../core/doors/git.js';
 
 const loose = new TextDecoder('utf-8', { ignoreBOM: true });
 

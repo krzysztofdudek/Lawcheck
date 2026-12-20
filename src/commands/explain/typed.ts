@@ -1,3 +1,4 @@
+import type { ReadersDoor, RuleFileText } from '../../core/doors/readers.js';
 import { compilePattern } from '../../core/law/glob.js';
 import type { TypeDef } from '../../core/law/law.js';
 import { listInForce } from '../../core/law/may-use.js';
@@ -30,6 +31,6 @@ export function ruleItems({ law, kinds }: Opened, chain: TypeDef[], review: ((ru
   });
 }
 
-export function usesOfType({ files }: Opened, type: TypeDef, path: string, text: string): FileAnswer['uses'] {
-  return listInForce(type) === null ? null : languageRead(files, path, text);
+export function usesOfType(readers: ReadersDoor, { files }: Opened, type: TypeDef, { path, text }: RuleFileText): FileAnswer['uses'] {
+  return listInForce(type) === null ? null : languageRead(readers, files, path, text);
 }

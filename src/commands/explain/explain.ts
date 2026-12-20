@@ -15,6 +15,7 @@ import type { Arguments } from '../../steps/opening/args.js';
 import { isBehindLink, kindOfNamed, namedPath, otherRepositoryReason } from '../../steps/opening/named-path.js';
 import { openLaw } from '../../steps/opening/open-law.js';
 import type { Opened } from '../../steps/opening/open-law.js';
+import type { RunTools } from '../../steps/opening/run-tools.js';
 import { bytesOf } from '../../steps/opening/work-files.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { recordedPasses } from '../../steps/running/review-passes.js';
@@ -78,8 +79,8 @@ async function lawPart(asked: Asked, context: CommandContext): Promise<string> {
 async function placePart({ cwd, json, tools }: CommandContext, opened: Opened, word: string): Promise<string> {
   const { hide } = tools;
   const { root, listed } = opened;
-  const path = namedPath({ root, cwd, listed, word });
-  const kind = path === '.' ? 'folder' : kindOfNamed(root, path, word);
+  const path = namedPath({ tools, root, cwd, listed, word });
+  const kind = path === '.' ? 'folder' : kindOfNamed(tools.disk, root, path, word);
   if (kind === 'folder') {
     const answer = folderAnswer(tools, opened, path);
     return json ? folderJson(answer) : folderText(answer, hide);
@@ -88,10 +89,10 @@ async function placePart({ cwd, json, tools }: CommandContext, opened: Opened, w
   return json ? fileJson(answer) : fileText(answer, hide);
 }
 
-function unseenReason({ root, law, listed }: Opened, path: string, kind: 'file' | 'link' | 'other'): string | null {
+function unseenReason({ git, disk }: RunTools, { root, law, listed }: Opened, path: string, kind: 'file' | 'link' | 'other'): string | null {
   if (kind === 'other') return 'it is no regular file, which has no type';
-  if (isBehindLink(root, path)) return BEHIND;
-  const reason = otherRepositoryReason(root, path, listed);
+  if (isBehindLink(disk, root, path)) return BEHIND;
+  const reason = otherRepositoryReason(git, root, path, listed);
   if (reason !== null) return reason;
   if (!listed.has(path)) return 'git ignores it, so Lawcheck never sees it';
   if (kind === 'link') return 'it is a symbolic link, which has no type';
@@ -100,7 +101,7 @@ function unseenReason({ root, law, listed }: Opened, path: string, kind: 'file' 
 }
 
 async function presentAnswer(tools: RunningTools, ctx: Opened, path: string, kind: 'file' | 'link' | 'other'): Promise<FileAnswer> {
-  const unseen = unseenReason(ctx, path, kind);
+  const unseen = unseenReason(tools, ctx, path, kind);
   if (unseen !== null) return untypedAnswer(path, true, unseen);
   if (!ctx.law.types.some((type) => type.matches(path))) {
     return underRequired(ctx, untypedAnswer(path, true, "no type's paths match it, so no rule judges it"));
@@ -122,7 +123,7 @@ async function presentAnswer(tools: RunningTools, ctx: Opened, path: string, kin
   const file: RuleFile = { path, type, text, lines: splitLines(text) };
   const { waivers } = waiversIn(file, waivable(ctx.law));
   const companions = await companionsFor(tools, ctx, [...new Set(chain.flatMap((t) => t.rules))], [file]);
-  const passes = recordedPasses(ctx);
+  const passes = recordedPasses(tools, ctx);
   const run = { ...ctx, reviewers: ctx.kinds.reviewers, companions };
   const review = (rule: string): Review => reviewOf(run, { path, text, waivers }, rule).state(passes).state;
   return {
@@ -134,7 +135,7 @@ async function presentAnswer(tools: RunningTools, ctx: Opened, path: string, kin
     matched: matchedBy(chain, path),
     notMatched: byPath.map((t) => ({ type: t.id, content: t.expression! })),
     then: null,
-    uses: usesOfType(ctx, type, path, text),
+    uses: usesOfType(tools.readers, ctx, type, { path, text }),
     rules: ruleItems(ctx, chain, review),
     waivers: waivers.map(({ line, rule, reason }) => ({ line, rule, reason })),
   };

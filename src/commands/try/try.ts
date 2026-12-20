@@ -63,15 +63,15 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
 
 async function byScript(tools: RunningTools, { options: { id }, opened, targets, waiversOf, severity }: Trying): Promise<Outcome> {
   const files = targets.chosen;
-  const found = await runScript(tools, ruleView(tools.record, opened, targets.typed), { rule: id, files });
+  const found = await runScript(tools, ruleView(tools.readers, opened, targets.typed), { rule: id, files });
   return { runs: scriptRuns({ id, files, waiversOf, severity }, found), calls: 0 };
 }
 
 async function companionsOf(tools: RunningTools, { options: { id }, opened, targets }: Trying): Promise<Companions> {
   const { root, kinds: { reviewers } } = opened;
   if (reviewers.get(id)!.companion === null) return new Map();
-  guardRunner(tools.git, root);
-  const view = ruleView(tools.record, opened, targets.typed);
+  guardRunner(tools, root);
+  const view = ruleView(tools.readers, opened, targets.typed);
   return resolveCompanions(tools, { view, reviewers }, [{ rule: id, files: targets.chosen }]);
 }
 

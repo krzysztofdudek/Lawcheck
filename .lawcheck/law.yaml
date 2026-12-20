@@ -107,6 +107,10 @@ types:
             about: Everything a run found goes in, the report comes out.
             paths: ["src/core/judgement/**"]
             may_use: [judgement, core]
+          doors:
+            about: The shape of each door to the outside that the program hands to the steps, what passes through it and how it fails. It declares and does nothing.
+            paths: ["src/core/doors/**"]
+            may_use: [doors, law-model, settings, review, rule-answers, uses, report, text, protocol]
 
       output:
         about: Everything that becomes standard output, as text, as JSON and as SARIF. It takes data and returns a string.
@@ -158,25 +162,25 @@ types:
             may_use: [providers, processes, core]
 
       step:
-        about: The steps of a run that commands share. Each joins core with the adapters it needs.
+        about: The steps of a run that commands share. Each joins core with the doors to the outside it is handed, and reaches no adapter itself.
         paths: ["src/steps/**"]
         may_use: []
-        rules: [errors-name-the-fix, next-keeps-the-users-word]
+        rules: [pure-layers, errors-name-the-fix, next-keeps-the-users-word]
         types:
           opening:
             about: Opens a run, with its root, its law from the work tree or a commit, the settings, the files, the change and the targets.
             paths: ["src/steps/opening/**"]
-            may_use: [opening, own-files, machine, disk, git, core]
+            may_use: [opening, core]
           running:
             about: Runs the rules, reads the uses and asks the reviewer for the files a run judges.
             paths: ["src/steps/running/**"]
-            may_use: [running, opening, rule-host, readers, verdict-store, providers, own-files, machine, disk, git, core]
+            may_use: [running, opening, core]
 
       command:
         about: One folder for each command. A command takes arguments and a context, calls the steps in order, and returns an exit code and text.
         paths: ["src/commands/*/**"]
         may_use: [command, step, output, core]
-        rules: [commands-stay-apart, errors-name-the-fix, next-keeps-the-users-word]
+        rules: [commands-stay-apart, pure-layers, errors-name-the-fix, next-keeps-the-users-word]
 
   plugin:
     about: The plugin's code. It starts Lawcheck as a program and shares no code with it.

@@ -7,7 +7,8 @@ import { delimiter, dirname, join } from 'node:path';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { git, inTemp, newRepository, ROOT, write } from '../acceptance/helpers.ts';
 import * as change from '../../dist/adapters/git/change.js';
-import { GitFailed, splitZ } from '../../dist/adapters/git/git.js';
+import { GitFailed } from '../../dist/core/doors/git.js';
+import { splitZ } from '../../dist/adapters/git/git.js';
 import * as questions from '../../dist/adapters/git/questions.js';
 import { killGroup } from '../../dist/adapters/processes/end-program.js';
 import { absoluteEntry, absolutePath, findProgram, variableOf } from '../../dist/adapters/processes/find-program.js';
@@ -24,7 +25,7 @@ import { addedWaiversLine } from '../../dist/output/check-notes.js';
 import { renderErrors } from '../../dist/output/errors.js';
 import { NO_REVIEWER } from '../../dist/output/prime.js';
 import { findRoot } from '../../dist/steps/opening/root.js';
-import { git as toolGit } from '../../dist/thread.js';
+import { git as toolGit, tools } from '../../dist/thread.js';
 import { addedWaivers, MARKER, parseWaivers } from '../../dist/core/waivers/waivers.js';
 import { Deadline } from '../../plugin/hooks/lib/deadline.mjs';
 import * as hookLawcheck from '../../plugin/hooks/lib/lawcheck.mjs';
@@ -291,7 +292,7 @@ test('test 1521: the plugin finds the root of a law where the tool does, or diff
     const at = (root: string | null) => (root === null ? null : join(base, root));
     for (const { start, hook, tool, why } of rows) {
       assert.equal(hook !== tool, why !== undefined, start);
-      assert.deepEqual({ hook: hookRepository.findRoot(join(base, start)), tool: findRoot(join(base, start)) }, { hook: at(hook), tool: at(tool) }, start);
+      assert.deepEqual({ hook: hookRepository.findRoot(join(base, start)), tool: findRoot(tools.disk, join(base, start)) }, { hook: at(hook), tool: at(tool) }, start);
     }
   });
 });

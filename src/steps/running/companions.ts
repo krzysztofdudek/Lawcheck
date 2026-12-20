@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { RuleTask } from '../../adapters/rule-host/rule-host.js';
+import type { RuleTask } from '../../core/doors/rules.js';
 import type { ReviewerRule } from '../../core/law/rule-files.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { Stop, readError } from '../../core/report/errors.js';
@@ -80,7 +80,7 @@ function taskFor({ view, reviewers, modules = view.root }: CompanionRun, { rule,
 export async function resolveCompanions({ rules }: RunningTools, run: CompanionRun, bound: BoundRule[]): Promise<Companions> {
   if (bound.length === 0) return new Map();
   const within = (signal: AbortSignal) => rules.runRules(bound.map((one) => taskFor(run, one, signal)));
-  const ran = await (run.signal === undefined ? withinRulesTime(within) : within(run.signal));
+  const ran = await (run.signal === undefined ? withinRulesTime(rules, within) : within(run.signal));
   const companions: Companions = new Map();
   const errors: ErrorItem[] = [];
   for (const [at, one] of bound.entries()) {
