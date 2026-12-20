@@ -206,6 +206,14 @@ function readList(text: string | null): Entry[] | null {
   }
 }
 
+// Why an entry that names another file does more than follow its code there, or null when it only follows it.
+function notFollowed(entry: Entry, kept: Entry, after: Tree): string | null {
+  if (JSON.stringify({ ...kept, file: entry.file }) !== JSON.stringify(entry)) return 'more than its file changed';
+  if (after.read(entry.file)?.includes(entry.find)) return `${entry.file} still holds its find text`;
+  const hits = (after.read(kept.file) ?? '').split(entry.find).length - 1;
+  return hits === 1 ? null : `its find text occurs ${hits} times in ${kept.file}, not once`;
+}
+
 function platformReasons(tree: Tree, config: Config): { reasons: Set<string>; parts: Set<string>; found: boolean; wholeSkips: Array<{ file: string; test: string; platform: string }> } {
   const text = tree.read(config.platformReasons.file);
   const out = { reasons: new Set<string>(), parts: new Set<string>(), found: false, wholeSkips: [] as Array<{ file: string; test: string; platform: string }> };
@@ -499,7 +507,9 @@ export function judge(repo: string, baseRev: string, headRev: string, config: Co
     for (const entry of listBefore) {
       const kept = now.get(entry.id);
       if (kept) {
-        if (JSON.stringify(kept) !== JSON.stringify(entry)) add({ kind: 'sabotage-changed', subject: entry.id, where: config.sabotage, detail: `entry changed: ${JSON.stringify(entry)} -> ${JSON.stringify(kept)}` });
+        if (JSON.stringify(kept) === JSON.stringify(entry)) continue;
+        const why = notFollowed(entry, kept, after);
+        if (why !== null) add({ kind: 'sabotage-changed', subject: entry.id, where: config.sabotage, detail: `entry changed: ${JSON.stringify(entry)} -> ${JSON.stringify(kept)}; it does not only follow its code to another file: ${why}` });
         continue;
       }
       const promise = keyOf(entry.promise);
