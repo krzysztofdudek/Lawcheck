@@ -360,7 +360,7 @@ const wide = (width: number): string => `export const wide = [${'1'.repeat(width
 const BREAKS: Break[] = [
   { rule: 'layer-imports', path: 'src/core/text/imports.ts', line: 1, clean: "import { join } from 'node:path';\n", broken: "import { readFileSync } from 'node:fs';\n" },
   { rule: 'pure-layers', path: 'src/core/report/clock.ts', line: 1, clean: 'export const at = (now: number) => now;\n', broken: 'export const at = () => Date.now();\n' },
-  { rule: 'programs-own-the-process', path: 'src/steps/opening/home.ts', line: 1, clean: 'export const home = (env: { HOME: string }) => env.HOME;\n', broken: 'export const home = () => process.env.HOME;\n' },
+  { rule: 'programs-own-the-process', path: 'src/adapters/disk/home.ts', line: 1, clean: 'export const home = (env: { HOME: string }) => env.HOME;\n', broken: 'export const home = () => process.env.HOME;\n' },
   { rule: 'modules-only-declare', path: 'src/steps/opening/count.ts', line: 1, clean: 'export const count = 1;\n', broken: 'export let count = 1;\n' },
   { rule: 'modules-only-declare', path: 'src/steps/opening/server.ts', line: 1, clean: 'export const server = () => createServer().listen(3000);\n', broken: 'export const server = createServer().listen(3000);\n' },
   { rule: 'modules-only-declare', path: 'src/steps/opening/digest.ts', line: 1, clean: "export const digest = 'b a'.split(' ').sort().join(' ');\n", broken: "export const digest = createHash('sha256').update('x').digest('hex');\n" },
