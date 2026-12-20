@@ -1,5 +1,6 @@
 import type { Resend } from '../provider.js';
 import { hide } from '../keys.js';
+import { keyFix } from './env.js';
 
 export type Posted = { body: unknown } | { failure: string; resend: Resend; fix: string };
 
@@ -140,5 +141,5 @@ export async function get(url: string, timeoutSeconds: number, base: string): Pr
 }
 
 function keyFixFor(name: string | null): string {
-  return name === null ? 'take the character out of the header' : `set ${name} to the key alone, with no space or line break`;
+  return name === null ? 'take the character out of the header' : keyFix(name);
 }

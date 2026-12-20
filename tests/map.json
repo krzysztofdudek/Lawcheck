@@ -344,6 +344,11 @@
     "tests/acceptance/stability.test.ts",
     "tests/unit/providers-copilot-cli.test.ts"
   ],
+  "src/providers/env.ts": [
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/unit/providers-index.test.ts"
+  ],
   "src/providers/gemini-cli.ts": [
     "tests/acceptance/program-providers.test.ts",
     "tests/unit/providers-gemini-cli.test.ts"

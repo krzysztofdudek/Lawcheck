@@ -1,8 +1,8 @@
 import type { ReviewerConfig } from '../config.js';
 import { post } from './http.js';
 import type { Where } from './http.js';
-import { ENDPOINT_FIX, endpointOf, headerProblem, keyFix, variable } from './index.js';
-import type { Env } from './index.js';
+import { ENDPOINT_FIX, endpointOf, headerProblem, keyFix, variable } from './env.js';
+import type { Env } from './env.js';
 import type { Asked, Provider } from '../provider.js';
 
 export async function chatCompletion(url: string, key: string | null, config: ReviewerConfig, prompt: string, where: Where): Promise<Asked> {

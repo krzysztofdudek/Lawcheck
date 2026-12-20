@@ -48,7 +48,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/verdicts.ts` | the review key, `.lawcheck/verdicts`, `.lawcheck/.gitattributes`, the failure cache |
 | `src/prompt.ts` | the prompt a reviewer gets, and the reading of its answer |
 | `src/review.ts` | the state of each review, the checks before the first call, and the calls |
-| `src/providers/` | one file per provider, `http.ts` for the HTTP request, `program.ts` for a program call, `index.ts` for the choice by name |
+| `src/providers/` | one file per provider, `http.ts` for the HTTP request, `program.ts` for a program call, `env.ts` for the endpoint and the key from the environment, `index.ts` for the choice by name |
 | `src/keys.ts` | the key written as `[key]` in everything Lawcheck prints or writes |
 | `src/programs.ts` | finds and starts programs, and ends their process trees |
 | `src/guard.ts` | the process that ends what outlives the tool |

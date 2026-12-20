@@ -15,7 +15,7 @@ import type { ErrorItem } from './output.js';
 import { checkAnswer } from './prompt.js';
 import { createProvider } from './providers/index.js';
 import { hide } from './keys.js';
-import type { Env } from './providers/index.js';
+import type { Env } from './providers/env.js';
 import type { Provider } from './provider.js';
 import { LANGUAGES, loadGrammars, ownersOf, readerOf, readUses, siblingsOf } from './readers.js';
 import type { ScriptView } from './readers.js';
