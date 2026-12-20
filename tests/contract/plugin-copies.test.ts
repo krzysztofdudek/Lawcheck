@@ -21,7 +21,7 @@ import * as names from '../../dist/core/text/names.js';
 import { comparePaths } from '../../dist/core/text/order.js';
 import * as output from '../../dist/output.js';
 import { NO_REVIEWER } from '../../dist/prime.js';
-import * as setup from '../../dist/setup.js';
+import { findRoot } from '../../dist/steps/opening/root.js';
 import { git as toolGit } from '../../dist/thread.js';
 import { addedWaivers, MARKER, parseWaivers } from '../../dist/core/waivers/waivers.js';
 import { Deadline } from '../../plugin/hooks/lib/deadline.mjs';
@@ -288,7 +288,7 @@ test('test 1521: the plugin finds the root of a law where the tool does, or diff
     const at = (root: string | null) => (root === null ? null : join(base, root));
     for (const { start, hook, tool, why } of rows) {
       assert.equal(hook !== tool, why !== undefined, start);
-      assert.deepEqual({ hook: hookRepository.findRoot(join(base, start)), tool: setup.findRoot(join(base, start)) }, { hook: at(hook), tool: at(tool) }, start);
+      assert.deepEqual({ hook: hookRepository.findRoot(join(base, start)), tool: findRoot(join(base, start)) }, { hook: at(hook), tool: at(tool) }, start);
     }
   });
 });

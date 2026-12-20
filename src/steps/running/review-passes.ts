@@ -1,0 +1,43 @@
+import { FULL_NEXT, VerdictsUnreadable } from '../../adapters/verdicts/errors.js';
+import { countPasses, readPasses } from '../../adapters/verdicts/passes.js';
+import type { Passes } from '../../adapters/verdicts/passes.js';
+import type { TypedFile } from '../../core/law/typing.js';
+import { Stop } from '../../core/report/errors.js';
+import { VERDICTS } from '../../core/report/paths.js';
+import { count, plural } from '../../core/text/numbers.js';
+import { waivable, waiversIn } from '../../core/waivers/waivers.js';
+import { pairedWith, resolveCompanions } from './companions.js';
+import type { CompanionRun } from './companions.js';
+import { reviewOf } from './review-state.js';
+import type { ReviewRun } from './review-state.js';
+import type { RunningTools } from './running-tools.js';
+import { guardRunner } from './script-guard.js';
+
+export async function verdictRoom(tools: RunningTools, reviews: ReviewRun, run: CompanionRun, typed: TypedFile[]): Promise<string> {
+  const { root, law, reviewers } = reviews;
+  const paired = pairedWith(reviewers, typed);
+  // The run guarded the runner only for the files it judges, and this counts every file of the law, so a run that judged none of a companion's files has not guarded it.
+  if (paired.length > 0) guardRunner(tools.git, root);
+  const every = { ...reviews, companions: await resolveCompanions(tools, run, paired) };
+  const needed = new Set<string>();
+  const ids = waivable(law);
+  for (const file of typed) {
+    const bound = file.rules.filter((rule) => reviewers.has(rule));
+    if (bound.length === 0) continue;
+    const reviewed = { path: file.path, text: file.text, waivers: waiversIn(file, ids).waivers };
+    for (const rule of bound) needed.add(reviewOf(every, reviewed, rule).pair);
+  }
+  const counted = countPasses(root, needed);
+  const held = `of its ${count(counted.held)} ${counted.held === 1 ? 'pass' : 'passes'} the files of this tree need ${count(counted.needed)}`;
+  return `${held}, and a review of every file of this law would take ${plural(needed.size, 'reviewer call')}`;
+}
+
+export async function passesWith({ root, law }: ReviewRun, roomOf: () => Promise<string>): Promise<Passes> {
+  try {
+    return readPasses(root, law.signers);
+  } catch (error) {
+    if (!(error instanceof VerdictsUnreadable) || !error.cause.startsWith('it holds more')) throw error;
+    const message = `the file cannot be read (${error.cause}); ${await roomOf()}`;
+    throw new Stop([{ code: 'file-unreadable', file: VERDICTS, line: null, message, next: FULL_NEXT }]);
+  }
+}

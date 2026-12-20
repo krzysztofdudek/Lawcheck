@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { COMMANDS, readArguments } from '../../dist/args.js';
+import { COMMANDS, readArguments } from '../../dist/steps/opening/args.js';
 import { PROVIDERS } from '../../dist/core/settings/settings.js';
 import { RUNNERS } from '../../dist/core/settings/runners.js';
 import { CODES } from '../../dist/core/report/codes.js';
@@ -105,7 +105,7 @@ function itemsOf(read: Read): Item[] {
   const groups: Record<string, string[]> = {
     command: [...arrayOf(read, argsFile, 'COMMANDS'), ...[...sources.matchAll(/argv\[0\] === '(--[a-z-]+)'/g)].map((m) => m[1]!)],
     flag: strings(flags).filter((word) => word.startsWith('--')),
-    'exit code': [...args.matchAll(/Exit (\d+):/g)].map((m) => m[1]!),
+    'exit code': [...source(read, declaring(read, 'USAGE')).matchAll(/Exit (\d+):/g)].map((m) => m[1]!),
     'law key': ['TOP_KEYS', 'RULE_KEYS', 'TYPE_KEYS'].flatMap((name) => arrayOf(read, lawFile, name)),
     'config key': ['TOP_KEYS', 'REVIEWER_KEYS'].flatMap((name) => arrayOf(read, configFile, name)),
     runner: arrayOf(read, declaring(read, 'RUNNERS'), 'RUNNERS'),

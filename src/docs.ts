@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { DOCS_DIR } from './adapters/own-files/package.js';
 import { documentOf, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
+import type { CheckContext, Result } from './args.js';
 import { nearestKey } from './core/text/near.js';
 import { renderErrors } from './output.js';
+import type { Arguments } from './steps/opening/args.js';
 
 export interface Topic {
   id: string;

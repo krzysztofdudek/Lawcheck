@@ -12,10 +12,17 @@ import { plural } from './core/text/numbers.js';
 import { readWhole } from './adapters/disk/read-file.js';
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
-import { documentOf, noWords, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
+import { documentOf, usageError } from './args.js';
+import type { CheckContext, Result } from './args.js';
 import { renderErrors, shown } from './output.js';
-import { configErrors, findRoot, loadLaw, loadRuleFiles, requireGit, stopped } from './setup.js';
+import { noWords } from './steps/opening/args.js';
+import type { Arguments } from './steps/opening/args.js';
+import { configErrors } from './steps/opening/configured.js';
+import { findRoot, requireGit } from './steps/opening/root.js';
+import { loadRuleFiles } from './steps/opening/work-files.js';
+import { loadLaw } from './steps/opening/work-law.js';
+import { stopped } from './steps/running/stopped.js';
+import { tools } from './thread.js';
 
 const PLAIN_PLAN = 'the file types and the rules each type keeps';
 const PLAN_WITH_USES = 'the file types, the rules each type keeps, and which types may use which';
@@ -148,7 +155,7 @@ export function startPart(root: string): string {
 
 export function reviewerUnset(root: string): boolean {
   try {
-    const read = configErrors(root);
+    const read = configErrors(tools, root);
     return 'config' in read && read.config.provider === null;
   } catch {
     return false;
@@ -205,9 +212,9 @@ export async function prime(args: Arguments, context: CheckContext, json: boolea
   });
   if (root === null) return answer(NO_LAW, null);
   const outcome = await stopped(() => {
-    requireGit(root);
-    const law = loadLaw(root);
-    const { kinds, files } = loadRuleFiles(root, law);
+    requireGit(tools.git, root);
+    const law = loadLaw(tools.record, root);
+    const { kinds, files } = loadRuleFiles(tools.git, root, law);
     // git lists nothing beyond a symbolic link, so a .lawcheck that is one says nothing of what git ignores.
     return { law, kinds, ignoredByGit: !files.includes(LAW) && !lstatSync(join(root, '.lawcheck')).isSymbolicLink() };
   });

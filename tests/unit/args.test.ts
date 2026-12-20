@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COMMANDS, readArguments, USAGE, PROGRAM_USAGE } from '../../dist/args.js';
+import { USAGE, PROGRAM_USAGE } from '../../dist/args.js';
+import { COMMANDS, readArguments } from '../../dist/steps/opening/args.js';
 
 const ok = (argv: string[]) => {
   const read = readArguments(argv);

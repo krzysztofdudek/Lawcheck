@@ -1,13 +1,9 @@
-import { join } from 'node:path';
 import { ruleKind } from './core/law/rule-files.js';
-import { filesOfTypes } from './core/law/typing.js';
+import type { Law } from './core/law/law.js';
 import { CODES } from './core/report/codes.js';
 import { Stop, usage } from './core/report/errors.js';
-import { RULES_DIR } from './core/report/paths.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { cleanMessage } from './core/review/answer.js';
-import { FindingBudget, tooManyFindings } from './core/rule-answers/budget.js';
-import { outcomeError } from './core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile } from './core/rule-answers/shapes.js';
 import { decode, isBinary, splitLines } from './core/text/lines.js';
 import { onDisk } from './core/text/names.js';
@@ -15,18 +11,26 @@ import { nearPart } from './core/text/near.js';
 import { plural } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
 import { waivable, waive, waiversIn } from './core/waivers/waivers.js';
-import { rulesDeadline } from './adapters/rule-host/clock.js';
-import { documentOf, errorResult, number, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
+import { isFolder } from './adapters/disk/places.js';
+import { documentOf, errorResult, usageError } from './args.js';
+import type { CheckContext, Result } from './args.js';
 import { shown } from './output.js';
-import { call, NO_RECORD, preflight, remaining, reviewOf } from './review.js';
-import type { Ask } from './review.js';
-import { ownersOf } from './adapters/readers/owners.js';
-import { ruleReads } from './adapters/readers/rule-reads.js';
-import { guardRunner, resolveCompanions, runRule } from './rules.js';
-import type { Companions } from './rules.js';
-import { record } from './thread.js';
-import { bytesOf, fromCwd, isDirectory, isPattern, listedFile, loadConfig, loadLaw, loadRuleFiles, locate, providerOf, requireGit, selectTargets, stopped, typeAll } from './setup.js';
+import { numberFlag } from './steps/opening/args.js';
+import type { Arguments } from './steps/opening/args.js';
+import { openLaw } from './steps/opening/open-law.js';
+import { fromCwd, isListedFile, isPattern, selectTargets } from './steps/opening/targets.js';
+import { bytesOf, typeAll } from './steps/opening/work-files.js';
+import { resolveCompanions } from './steps/running/companions.js';
+import type { Companions } from './steps/running/companions.js';
+import { providerOf } from './steps/running/provider.js';
+import { callAll, NO_RECORD, preflight, remaining } from './steps/running/review-calls.js';
+import { reviewOf } from './steps/running/review-state.js';
+import type { Ask } from './steps/running/review-state.js';
+import { guardRunner } from './steps/running/script-guard.js';
+import { runScript } from './steps/running/script-rules.js';
+import { ruleView } from './steps/running/script-view.js';
+import { stopped } from './steps/running/stopped.js';
+import { tools } from './thread.js';
 
 const LIMIT = 50;
 
@@ -63,20 +67,18 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
   const id = args.words[0];
   if (id === undefined) return usageError('try takes the id of a rule: lawcheck try <rule> [<path or pattern>...]', json, 'try');
   const targets = args.words.slice(1);
-  const times = number(args, '--times');
-  const maxCalls = number(args, '--max-calls');
+  const times = numberFlag(args, '--times');
+  const maxCalls = numberFlag(args, '--max-calls');
   const dryRun = args.flags.has('--dry-run');
   if (times === 0) return usageError('the flag --times takes a number of at least 1', json, 'try');
   const outcome = await stopped(async (): Promise<Outcome> => {
-    const root = locate(context.cwd);
-    requireGit(root);
-    const law = loadLaw(root);
-    if (!law.rules.has(id)) {
+    const named = (law: Law) => {
+      if (law.rules.has(id)) return;
       if (CODES.has(id)) throw usage(`'${id}' is a code of Lawcheck and no rule of the law; lawcheck check judges it`);
       throw usage(`the law has no rule '${id}'${nearPart(id, [...law.rules.keys()])}`);
-    }
-    const config = loadConfig(root);
-    const { listed, files, read, kinds } = loadRuleFiles(root, law);
+    };
+    const opened = openLaw(tools, { cwd: context.cwd, named });
+    const { root, law, config, listed, files, read, kinds } = opened;
     const kind = ruleKind(kinds, id);
     if (kind === 'script' && (times !== null || dryRun || maxCalls !== null)) {
       throw usage(`--times, --dry-run and --max-calls go only with a reviewer rule, and ${id} is a script rule`);
@@ -85,14 +87,14 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     if (kind === 'reviewer') {
       if (targets.length === 0) throw usage(`a reviewer rule is tried on the files you name, one call each: lawcheck try ${id} <file>...`);
       for (const word of targets) {
-        if (isPattern(word) && !listedFile(root, context.cwd, word, files)) throw usage(`a reviewer rule takes files one by one, and '${word}' is a pattern`);
+        if (isPattern(word) && !isListedFile({ root, cwd: context.cwd, files }, word)) throw usage(`a reviewer rule takes files one by one, and '${word}' is a pattern`);
         const path = fromCwd(root, context.cwd, word);
-        if (!files.includes(path) && (path === '.' || isDirectory(onDisk(root, path)))) throw usage(`a reviewer rule takes files one by one, and '${word}' is a directory`);
+        if (!files.includes(path) && (path === '.' || isFolder(onDisk(root, path)))) throw usage(`a reviewer rule takes files one by one, and '${word}' is a directory`);
       }
     }
     const binary = (path: string) => isBinary(bytesOf(read, path));
-    let chosen = selectTargets(root, context.cwd, targets, files, binary, false, listed);
-    const typed = typeAll(root, law, files, read);
+    let chosen = selectTargets({ root, cwd: context.cwd, files, binary, listed }, targets);
+    const { typed } = typeAll(tools.record, opened);
     const typeOf = new Map(typed.map((file) => [file.path, file.type]));
     if (targets.length === 0) {
       chosen = typed.filter((file) => file.rules.includes(id)).map((file) => file.path);
@@ -109,16 +111,8 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     const result: Outcome = { rule: id, kind, status: rule.status, why: rule.why, files: chosen, times: times ?? 1, dryRun, runs: [], calls: 0, maxChars: config.maxChars };
 
     if (kind === 'script') {
-      guardRunner(root);
-      const budget = new FindingBudget();
-      const deadline = rulesDeadline();
-      const reads = ruleReads({ root, files, record, ...ownersOf(files, read, typed) });
-      const ran = await runRule({ root, rule: id, ruleFile: join(root, `${RULES_DIR}${id}.mjs`), files: ruleFiles, filesOf: filesOfTypes(typed, law), budget, signal: deadline.signal, serve: reads(ruleFiles, `the script rule ${id}`) });
-      deadline.clear();
-      if (!('findings' in ran)) throw new Stop([outcomeError(`${RULES_DIR}${id}.mjs`, ran)]);
-      if (budget.passed()) throw new Stop(tooManyFindings(budget));
       const byFile = new Map<string, RawFinding[]>();
-      for (const item of ran.findings) {
+      for (const item of await runScript(tools, ruleView(tools.record, opened, typed), { rule: id, files: ruleFiles })) {
         const list = byFile.get(item.file);
         if (list === undefined) byFile.set(item.file, [item]);
         else list.push(item);
@@ -140,8 +134,8 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
     const reviewer = kinds.reviewers.get(id)!;
     let companions: Companions = new Map();
     if (reviewer.companion !== null) {
-      guardRunner(root);
-      companions = await resolveCompanions({ root, files, read, filesOf: filesOfTypes(typed, law), serve: ruleReads({ root, files, record, ...ownersOf(files, read, typed) }) }, kinds.reviewers, [{ rule: id, files: ruleFiles }]);
+      guardRunner(tools.git, root);
+      companions = await resolveCompanions(tools, { view: ruleView(tools.record, opened, typed), reviewers: kinds.reviewers }, [{ rule: id, files: ruleFiles }]);
     }
     const run = { root, law, config, reviewers: kinds.reviewers, companions };
     const prompts = ruleFiles.map((file) => ({ file, ...reviewOf(run, { path: file.path, text: file.text, waivers: waiversOf.get(file.path)! }, id).asked() }));
@@ -165,8 +159,8 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
       }));
     if (tooLarge.length > 0) throw new Stop(tooLarge);
     const cap = maxCalls ?? config.maxCalls;
-    const provider = providerOf(config, context.env);
-    const blocked = preflight(provider, config, cap, prompts.length * attempts, 'lawcheck check');
+    const provider = providerOf(tools, config, context.env);
+    const blocked = preflight({ provider, config, cap, count: prompts.length * attempts, again: 'lawcheck check' });
     if (blocked.length > 0) throw new Stop(blocked);
     context.warn?.(`lawcheck: ${plural(prompts.length * attempts, 'reviewer call')} to ${config.provider}`);
     const asks: Ask[] = [];
@@ -178,7 +172,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
         meta.set(ask, { attempt, characters: item.characters });
       }
     }
-    const answered = await call(asks, provider!, NO_RECORD, { cap, parallel: config.parallel, timeoutSeconds: config.timeout });
+    const answered = await callAll(tools, { asks, provider: provider!, writer: NO_RECORD, options: { cap, parallel: config.parallel, timeoutSeconds: config.timeout } });
     if (answered.failed.length > 0) {
       const again = 'run the same command again; try keeps no answer, so it makes every call again';
       throw new Stop(answered.failed.map((f) => ({ code: f.code, file: f.ask.file, line: null, message: f.message, next: f.fix === undefined ? again : `${f.fix}, then ${again}` })), answered.sent);

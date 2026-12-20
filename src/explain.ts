@@ -4,26 +4,23 @@ import { patternFor, takesWaivers, walk } from './core/law/law.js';
 import type { Law, TypeDef } from './core/law/law.js';
 import { listInForce, mayUsePart } from './core/law/may-use.js';
 import { ruleKind } from './core/law/rule-files.js';
-import type { Kinds } from './core/law/rule-files.js';
 import { filesOfTypes, walkPath } from './core/law/typing.js';
-import type { Read } from './core/law/typing.js';
 import { Stop, readError, usage } from './core/report/errors.js';
 import { USES_FILE_BYTES } from './core/report/limits.js';
 import { RULES_DIR, WRITTEN } from './core/report/paths.js';
 import type { RuleFile } from './core/rule-answers/shapes.js';
-import type { ReviewerConfig, Sources } from './core/settings/settings.js';
 import { decode, isBinary, splitLines } from './core/text/lines.js';
 import { cannotExist, onDisk } from './core/text/names.js';
 import { nearPart } from './core/text/near.js';
 import { plural } from './core/text/numbers.js';
 import { waivable, waiversIn } from './core/waivers/waivers.js';
 import type { Waiver } from './core/waivers/waivers.js';
-import { documentOf, errorResult, text as flagText, usageError } from './args.js';
-import type { Arguments, CheckContext, Result } from './args.js';
+import { documentOf, errorResult, usageError } from './args.js';
+import type { CheckContext, Result } from './args.js';
 import { nestedReason, repositoryHolding } from './adapters/git/nested.js';
 import { ignoresPath, listedPaths, listFiles } from './adapters/git/questions.js';
 import { shown } from './output.js';
-import { git, record } from './thread.js';
+import { git, record, tools } from './thread.js';
 import { readNodes } from './protocol/flat-tree.js';
 import type { Absent, FlatNode, TreeAnswer } from './protocol/flat-tree.js';
 import { onceReader } from './adapters/disk/once-reader.js';
@@ -31,11 +28,20 @@ import { readerOf, siblingsOf } from './adapters/readers/choose-reader.js';
 import { ownersOf } from './adapters/readers/owners.js';
 import { ruleReads } from './adapters/readers/rule-reads.js';
 import { readPasses } from './adapters/verdicts/passes.js';
-import { reviewOf } from './review.js';
-import type { ReviewState } from './review.js';
-import { guardRunner, resolveCompanions } from './rules.js';
-import type { Companions } from './rules.js';
-import { loadConfigured, reviewerInForce, loadLaw, loadRuleFiles, locate, fromCwd, requireGit, stopped, typeAll, typingErrors } from './setup.js';
+import { textFlag } from './steps/opening/args.js';
+import type { Arguments } from './steps/opening/args.js';
+import { reviewerInForce } from './steps/opening/configured.js';
+import { openLaw, openRoot } from './steps/opening/open-law.js';
+import type { Opened } from './steps/opening/open-law.js';
+import { fromCwd } from './steps/opening/targets.js';
+import { typeAll } from './steps/opening/work-files.js';
+import { resolveCompanions } from './steps/running/companions.js';
+import type { Companions } from './steps/running/companions.js';
+import { reviewOf } from './steps/running/review-state.js';
+import type { ReviewState } from './steps/running/review-state.js';
+import { guardRunner } from './steps/running/script-guard.js';
+import { ruleView } from './steps/running/script-view.js';
+import { stopped } from './steps/running/stopped.js';
 
 type Review = ReviewState['state'];
 
@@ -78,17 +84,6 @@ export interface FileAnswer {
   waivers: { line: number; rule: string; reason: string }[];
 }
 
-interface Ctx {
-  root: string;
-  law: Law;
-  config: ReviewerConfig;
-  from: Sources;
-  listed: Set<string>;
-  files: string[];
-  read: Read;
-  kinds: Kinds;
-}
-
 export function names(ids: string[]): string {
   return ids.length <= 1 ? (ids[0] ?? '') : `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}`;
 }
@@ -107,7 +102,7 @@ function chainOf(type: TypeDef): TypeDef[] {
   return chain;
 }
 
-function rulesOf(ctx: Ctx, chain: TypeDef[], review: ((rule: string) => Review) | null): RuleItem[] {
+function rulesOf(ctx: Opened, chain: TypeDef[], review: ((rule: string) => Review) | null): RuleItem[] {
   const out: RuleItem[] = [];
   for (const type of chain) {
     for (const id of type.rules) {
@@ -120,7 +115,7 @@ function rulesOf(ctx: Ctx, chain: TypeDef[], review: ((rule: string) => Review) 
   return out;
 }
 
-function usesOf(ctx: Ctx, type: TypeDef, path: string, text: string): FileAnswer['uses'] {
+function usesOf(ctx: Opened, type: TypeDef, path: string, text: string): FileAnswer['uses'] {
   if (listInForce(type) === null) return null;
   const reader = readerOf(path, text, siblingsOf(ctx.files));
   if (!reader.reader) return { read: false, language: null };
@@ -128,16 +123,15 @@ function usesOf(ctx: Ctx, type: TypeDef, path: string, text: string): FileAnswer
 }
 
 // A companion is code of the repository, so explain runs it, in the runner of script rules, only for a rule that has one.
-async function companionsFor(ctx: Ctx, rules: string[], files: RuleFile[]): Promise<Companions> {
+async function companionsFor(ctx: Opened, rules: string[], files: RuleFile[]): Promise<Companions> {
   const paired = rules.filter((rule) => ctx.kinds.reviewers.get(rule)?.companion != null);
   if (paired.length === 0 || files.length === 0) return new Map();
-  guardRunner(ctx.root);
-  const typed = typeAll(ctx.root, ctx.law, ctx.files, ctx.read);
-  const run = { root: ctx.root, files: ctx.files, read: ctx.read, filesOf: filesOfTypes(typed, ctx.law), serve: ruleReads({ root: ctx.root, files: ctx.files, record, ...ownersOf(ctx.files, ctx.read, typed) }) };
-  return resolveCompanions(run, ctx.kinds.reviewers, paired.map((rule) => ({ rule, files })));
+  guardRunner(git, ctx.root);
+  const view = ruleView(record, ctx, typeAll(record, ctx).typed);
+  return resolveCompanions(tools, { view, reviewers: ctx.kinds.reviewers }, paired.map((rule) => ({ rule, files })));
 }
 
-function reviewState(ctx: Ctx, file: { path: string; text: string; waivers: Waiver[] }, companions: Companions): (rule: string) => Review {
+function reviewState(ctx: Opened, file: { path: string; text: string; waivers: Waiver[] }, companions: Companions): (rule: string) => Review {
   const passes = readPasses(ctx.root, ctx.law.signers);
   const run = { ...ctx, reviewers: ctx.kinds.reviewers, companions };
   return (id) => reviewOf(run, file, id).state(passes).state;
@@ -163,7 +157,7 @@ function ignoredReason(law: Law, path: string): string | null {
 }
 
 // A file that no type takes, under required, is a finding of check, so the answer says so.
-function guarded(ctx: Ctx, answer: FileAnswer): FileAnswer {
+function guarded(ctx: Opened, answer: FileAnswer): FileAnswer {
   const pattern = patternFor(ctx.law.required, answer.path);
   if (pattern === null) return answer;
   const part = `it lies under required (${pattern}), so check reports it as untyped-file`;
@@ -171,7 +165,7 @@ function guarded(ctx: Ctx, answer: FileAnswer): FileAnswer {
   return { ...answer, then: `${answer.then}; with no type, ${part}` };
 }
 
-async function existing(ctx: Ctx, path: string, symlink: boolean): Promise<FileAnswer> {
+async function existing(ctx: Opened, path: string, symlink: boolean): Promise<FileAnswer> {
   if (behindLink(ctx.root, path)) return untyped(path, true, BEHIND);
   const nested = repositoryHolding(ctx.root, path, ctx.listed);
   if (nested !== null) return untyped(path, true, nestedReason(nested));
@@ -227,7 +221,7 @@ export function alternatives(hits: TypeDef[], deepest: TypeDef | null): { then: 
   return { then: `${parts.join('; ')}; otherwise ${deepest?.id ?? 'none'}`, overlap: false };
 }
 
-function absent(ctx: Ctx, path: string): FileAnswer {
+function absent(ctx: Opened, path: string): FileAnswer {
   if (behindLink(ctx.root, path)) return untyped(path, false, BEHIND);
   const nested = repositoryHolding(ctx.root, path, ctx.listed);
   if (nested !== null) return untyped(path, false, nestedReason(nested));
@@ -321,10 +315,9 @@ function list(lines: string[], files: string[]): void {
   if (files.length > LIMIT) lines.push(`    ... ${files.length - LIMIT} more (--json lists all)`);
 }
 
-function directory(ctx: Ctx, path: string, json: boolean): string {
+function directory(ctx: Opened, path: string, json: boolean): string {
   const below = path === '.' ? ctx.files : ctx.files.filter((file) => file.startsWith(`${path}/`));
-  const { typed, errors } = typingErrors(ctx.root, ctx.law, below, ctx.read);
-  if (errors.length > 0) throw new Stop(errors);
+  const { typed } = typeAll(record, { ...ctx, files: below });
   const counts = new Map<string, number>();
   for (const file of typed) counts.set(file.type.id, (counts.get(file.type.id) ?? 0) + 1);
   const types: { type: string | null; files: number }[] = [];
@@ -339,9 +332,9 @@ function directory(ctx: Ctx, path: string, json: boolean): string {
   return lines.join('\n') + '\n';
 }
 
-function typeAnswer(ctx: Ctx, id: string, json: boolean): string {
+function typeAnswer(ctx: Opened, id: string, json: boolean): string {
   const type = ctx.law.byId.get(id)!;
-  const typed = typeAll(ctx.root, ctx.law, ctx.files, ctx.read);
+  const { typed } = typeAll(record, ctx);
   const files = filesOfTypes(typed, ctx.law).get(id) ?? [];
   const chain = chainOf(type);
   const rules = rulesOf(ctx, chain, null);
@@ -371,10 +364,10 @@ function typeAnswer(ctx: Ctx, id: string, json: boolean): string {
   return lines.join('\n') + '\n';
 }
 
-async function ruleAnswer(ctx: Ctx, id: string, json: boolean): Promise<string> {
+async function ruleAnswer(ctx: Opened, id: string, json: boolean): Promise<string> {
   const rule = ctx.law.rules.get(id)!;
   const kind = ruleKind(ctx.kinds, id);
-  const typed = typeAll(ctx.root, ctx.law, ctx.files, ctx.read);
+  const { typed } = typeAll(record, ctx);
   const onTypes: string[] = [];
   walk(ctx.law.types, (type) => {
     if (type.rules.includes(id)) onTypes.push(type.id);
@@ -526,22 +519,20 @@ function givenPath(root: string, cwd: string, word: string): string {
 }
 
 export async function explain(args: Arguments, context: CheckContext, json: boolean): Promise<Result> {
-  const typeId = flagText(args, '--type');
-  const ruleId = flagText(args, '--rule');
+  const typeId = textFlag(args, '--type');
+  const ruleId = textFlag(args, '--rule');
   const given = args.words.length + (typeId === null ? 0 : 1) + (ruleId === null ? 0 : 1);
   const tree = args.flags.has('--tree');
   if (tree && (args.words.length !== 1 || given !== 1)) return usageError('explain --tree takes the path of one file', json, 'explain');
   if (given !== 1) return usageError('explain takes exactly one of a path, --type <id> and --rule <id>', json, 'explain');
   const outcome = await stopped(async () => {
-    const root = locate(context.cwd);
-    requireGit(root);
-    if (tree) return await treeAnswer(root, context.cwd, args.words[0]!, json);
-    const law = loadLaw(root);
-    if (typeId !== null && !law.byId.has(typeId)) throw usage(`the law has no type '${typeId}'${nearPart(typeId, [...law.byId.keys()])}`);
-    if (ruleId !== null && !law.rules.has(ruleId)) throw usage(`the law has no rule '${ruleId}'${nearPart(ruleId, [...law.rules.keys()])}`);
-    const { config, from } = loadConfigured(root);
-    const { listed, files, read, kinds } = loadRuleFiles(root, law);
-    const ctx: Ctx = { root, law, config, from, listed, files, read, kinds };
+    if (tree) return await treeAnswer(openRoot(tools, context.cwd), context.cwd, args.words[0]!, json);
+    const named = (law: Law) => {
+      if (typeId !== null && !law.byId.has(typeId)) throw usage(`the law has no type '${typeId}'${nearPart(typeId, [...law.byId.keys()])}`);
+      if (ruleId !== null && !law.rules.has(ruleId)) throw usage(`the law has no rule '${ruleId}'${nearPart(ruleId, [...law.rules.keys()])}`);
+    };
+    const ctx = openLaw(tools, { cwd: context.cwd, named });
+    const { root, listed } = ctx;
     if (typeId !== null) return typeAnswer(ctx, typeId, json);
     if (ruleId !== null) return await ruleAnswer(ctx, ruleId, json);
     const path = spelledAsListed(root, givenPath(root, context.cwd, args.words[0]!), listed);

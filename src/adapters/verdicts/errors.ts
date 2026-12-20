@@ -2,20 +2,11 @@ import { readFailure } from '../../core/report/errors.js';
 import { FILE_TEXT_BYTES } from '../../core/report/limits.js';
 import { VERDICTS } from '../../core/report/paths.js';
 import { mib } from '../../core/text/numbers.js';
+import { Unwritable } from '../disk/unwritable.js';
 
 export class VerdictsUnreadable extends Error {
   constructor(readonly cause: string) {
     super(`${VERDICTS} cannot be read (${cause})`);
-  }
-}
-
-export class Unwritable extends Error {
-  constructor(
-    readonly path: string,
-    readonly cause: string,
-    readonly next: string | null = null,
-  ) {
-    super(`${path} cannot be written (${cause})`);
   }
 }
 

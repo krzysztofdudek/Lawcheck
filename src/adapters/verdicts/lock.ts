@@ -1,7 +1,8 @@
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL } from '../../core/report/paths.js';
-import { Unwritable, writing } from './errors.js';
+import { Unwritable } from '../disk/unwritable.js';
+import { writing } from './errors.js';
 import { hasEnded, textOrNull } from './local-folder.js';
 
 const LOCK_WAIT_MS = 10_000;

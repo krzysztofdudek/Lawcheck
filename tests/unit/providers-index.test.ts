@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { endpointOf, ownKey, variable } from '../../dist/adapters/providers/env.js';
 import { hide, useKeys } from '../../dist/keys.js';
-import { providerOf as createProvider } from '../../dist/setup.js';
+import { providerOf } from '../../dist/steps/running/provider.js';
+import { tools } from '../../dist/thread.js';
+
+const createProvider = (config: Parameters<typeof providerOf>[1], env: Parameters<typeof providerOf>[2]) => providerOf(tools, config, env);
 
 test('test 64: the endpoint: http or https, trailing slashes removed, empty counts as absent', () => {
   assert.equal(endpointOf({}), null);

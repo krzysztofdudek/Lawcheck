@@ -11,7 +11,6 @@ import { askPoolToEnd, progressBuffer } from './adapters/machine/step-record.js'
 import { absolutePath } from './adapters/processes/find-program.js';
 import { serveGuard } from './adapters/processes/guard-process.js';
 import { NO_CURRENT_FOLDER } from './adapters/processes/start-program.js';
-import { COMMANDS } from './args.js';
 import { MEMORY_CHECK_MS, MEMORY_RESERVE_BYTES, STEP_MEMORY_BYTES, STEP_MS, memoryCase, runBound } from './core/report/limits.js';
 import type { MemoryCase } from './core/report/limits.js';
 import type { ErrorItem } from './core/report/shapes.js';
@@ -22,6 +21,7 @@ import { renderErrors } from './output.js';
 import { readFromCommand } from './protocol/command-thread.js';
 import type { CommandStart } from './protocol/command-thread.js';
 import { lastStep } from './protocol/progress-layout.js';
+import { COMMANDS } from './steps/opening/args.js';
 
 // How long the reader of trees has to give back its kept trees and its threads once the memory guard asked, and the process to let that memory go, before the run ends as it would without them.
 const GIVE_BACK_MS = 3_000;

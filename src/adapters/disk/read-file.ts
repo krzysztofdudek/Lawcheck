@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { FileTooLarge, NotRegular } from '../../core/report/errors.js';
 import { FILE_LINES, FILE_TEXT_BYTES } from '../../core/report/limits.js';
 import { HEAD_BYTES } from '../../core/text/lines.js';
@@ -92,4 +92,13 @@ function lineEnds(bytes: Uint8Array): number {
 
 export function readWhole(full: string | Buffer, path: string): Uint8Array {
   return readBounded(full, path, false).bytes;
+}
+
+// For a comparison with the same file in a commit, which git gives whole, so no limit of a text file stands here.
+export function fileNow(full: string): Buffer | null {
+  try {
+    return readFileSync(full);
+  } catch {
+    return null;
+  }
 }

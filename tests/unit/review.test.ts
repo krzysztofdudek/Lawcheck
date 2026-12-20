@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, preflight, remaining } from '../../dist/review.js';
+import { callAll, preflight as preflightOf, remaining } from '../../dist/steps/running/review-calls.js';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
+import { tools } from '../../dist/thread.js';
+
+type Job = Parameters<typeof callAll>[1];
+type Asked = Parameters<typeof preflightOf>[0];
+
+const call = (asks: Job['asks'], provider: Job['provider'], writer: Job['writer'], options: Job['options']) => callAll(tools, { asks, provider, writer, options });
+const preflight = (provider: Asked['provider'], config: Asked['config'], cap: number, count: number, again: string) => preflightOf({ provider, config, cap, count, again });
 
 const PASS = '{"verdict":"pass","findings":[]}';
 const FAIL = '{"verdict":"fail","findings":[{"line":1,"message":"m"}]}';

@@ -9,8 +9,11 @@ import { memoryError } from '../../dist/cli.js';
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { RUNNER } from '../../dist/adapters/own-files/package.js';
 import { lastStep } from '../../dist/protocol/progress-layout.js';
-import { runRule, runRules } from '../../dist/rules.js';
-import { record } from '../../dist/thread.js';
+import { tools } from '../../dist/thread.js';
+
+const { record, rules } = tools;
+const runRule = rules.runRule.bind(rules);
+const runRules = rules.runRules.bind(rules);
 
 function file(path: string, lines: string[]) {
   return { path, type: { id: 'source' }, rules: [], text: lines.join('\n') + '\n', lines } as never;
