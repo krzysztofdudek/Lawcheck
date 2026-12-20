@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
-import { cut, firstPart, length, NO_LAW, NO_REVIEWER, primeText } from '../../dist/prime.js';
+import { points as length } from '../../dist/core/text/numbers.js';
+import { cutTo60 as cut, firstPart, NO_LAW, NO_REVIEWER, primeText as made } from '../../dist/output/prime.js';
+
+type Primed = Parameters<typeof made>[0];
+const primeText = (law: Primed['law'], kinds: Primed['kinds'], budget: number, start = '', noReviewer = false) => made({ law, kinds, hide: (text) => text, budget, start, noReviewer });
 
 const FIRST_PART = firstPart(false, false);
 

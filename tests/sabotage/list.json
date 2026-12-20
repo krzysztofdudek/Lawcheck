@@ -2,7 +2,7 @@
   {
     "id": "limit-50",
     "promise": "test 45",
-    "file": "src/output.ts",
+    "file": "src/output/check.ts",
     "find": "const limit = 50;",
     "replace": "const limit = 51;",
     "killedBy": "test 45: at most 50 finding lines"
@@ -10,7 +10,7 @@
   {
     "id": "pass-nothing-changed",
     "promise": "test 1",
-    "file": "src/output.ts",
+    "file": "src/output/check.ts",
     "find": "nothing changed against ${shown(report.base)}",
     "replace": "nothing changed since ${shown(report.base)}",
     "killedBy": "test 1: nothing changed"
@@ -370,7 +370,7 @@
   {
     "id": "prime-cut-60",
     "promise": "commands-slice §4",
-    "file": "src/prime.ts",
+    "file": "src/output/prime.ts",
     "find": "points.length > 60 ? points.slice(0, 59)",
     "replace": "points.length > 61 ? points.slice(0, 59)",
     "killedBy": "commands-slice §4: a text longer than 60 characters is cut to 59 and an ellipsis, counted in code points"

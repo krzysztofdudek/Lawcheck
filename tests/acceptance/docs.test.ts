@@ -9,7 +9,7 @@ import { WHY } from '../../dist/core/report/codes.js';
 import { parseConfig } from '../../dist/core/settings/layers.js';
 import { readArguments } from '../../dist/steps/opening/args.js';
 import { parseArguments } from '../../dist/cli.js';
-import { fitChangelog } from '../../dist/docs.js';
+import { fitChangelog } from '../../dist/output/docs.js';
 import { example } from '../harness/examples.ts';
 
 const DOC_PAGES = readdirSync(join(ROOT, 'docs')).filter((name) => name.endsWith('.md')).length;

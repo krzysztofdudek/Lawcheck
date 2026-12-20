@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderErrors, renderReport } from '../../dist/output.js';
+import { renderReport as madeReport } from '../../dist/output/check.js';
+import { renderErrors as madeErrors } from '../../dist/output/errors.js';
 import { plural } from '../../dist/core/text/numbers.js';
+
+const hide = (text: string) => text;
+const renderReport = (report: Parameters<typeof madeReport>[0], json: boolean) => madeReport(report, { json, hide });
+const renderErrors = (errors: Parameters<typeof madeErrors>[0], json: boolean, command: string | null = 'check', limit = Infinity, calls = 0) => madeErrors(errors, { json, hide, command, limit, calls });
 
 function finding(file: string, line: number | undefined, debt = false) {
   const f: Record<string, unknown> = { code: 'r', rule: 'r', severity: debt ? 'warning' : 'error', debt, file, type: 't', message: 'm', why: 'w' };

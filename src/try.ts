@@ -12,9 +12,11 @@ import { plural } from './core/text/numbers.js';
 import { comparePaths } from './core/text/order.js';
 import { waivable, waive, waiversIn } from './core/waivers/waivers.js';
 import { isFolder } from './adapters/disk/places.js';
-import { documentOf, errorResult, usageError } from './args.js';
+import { errorResult, usageError } from './args.js';
 import type { CheckContext, Result } from './args.js';
-import { shown } from './output.js';
+import { hide } from './keys.js';
+import { tryJson, tryText } from './output/try.js';
+import type { Tried, TriedRun } from './output/try.js';
 import { numberFlag } from './steps/opening/args.js';
 import type { Arguments } from './steps/opening/args.js';
 import { openLaw } from './steps/opening/open-law.js';
@@ -32,37 +34,6 @@ import { ruleView } from './steps/running/script-view.js';
 import { stopped } from './steps/running/stopped.js';
 import { tools } from './thread.js';
 
-const LIMIT = 50;
-
-interface Found {
-  line?: number;
-  message: string;
-  severity: 'error' | 'warning';
-}
-
-interface Run {
-  file: string;
-  attempt: number;
-  verdict: 'pass' | 'fail' | null;
-  findings: Found[];
-  waived: number;
-  answer: string | null;
-  prompt_chars: number | null;
-}
-
-interface Outcome {
-  rule: string;
-  kind: 'script' | 'reviewer';
-  status: string;
-  why: string;
-  files: string[];
-  times: number;
-  dryRun: boolean;
-  runs: Run[];
-  calls: number;
-  maxChars: number;
-}
-
 export async function tryRule(args: Arguments, context: CheckContext, json: boolean): Promise<Result> {
   const id = args.words[0];
   if (id === undefined) return usageError('try takes the id of a rule: lawcheck try <rule> [<path or pattern>...]', json, 'try');
@@ -71,7 +42,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
   const maxCalls = numberFlag(args, '--max-calls');
   const dryRun = args.flags.has('--dry-run');
   if (times === 0) return usageError('the flag --times takes a number of at least 1', json, 'try');
-  const outcome = await stopped(async (): Promise<Outcome> => {
+  const outcome = await stopped(async (): Promise<Tried> => {
     const named = (law: Law) => {
       if (law.rules.has(id)) return;
       if (CODES.has(id)) throw usage(`'${id}' is a code of Lawcheck and no rule of the law; lawcheck check judges it`);
@@ -108,7 +79,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
       return { path, type: typeOf.get(path) ?? null, text, lines: splitLines(text) };
     });
     const waiversOf = new Map(ruleFiles.map((file) => [file.path, waiversIn(file, ruleIds).waivers]));
-    const result: Outcome = { rule: id, kind, status: rule.status, why: rule.why, files: chosen, times: times ?? 1, dryRun, runs: [], calls: 0, maxChars: config.maxChars };
+    const result: Tried = { rule: id, kind, status: rule.status, why: rule.why, files: chosen, times: times ?? 1, dryRun, runs: [], calls: 0, maxChars: config.maxChars };
 
     if (kind === 'script') {
       const byFile = new Map<string, RawFinding[]>();
@@ -118,7 +89,7 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
         else list.push(item);
       }
       for (const file of ruleFiles) {
-        const run: Run = { file: file.path, attempt: 1, verdict: null, findings: [], waived: 0, answer: null, prompt_chars: null };
+        const run: TriedRun = { file: file.path, attempt: 1, verdict: null, findings: [], waived: 0, answer: null, prompt_chars: null };
         for (const item of byFile.get(file.path) ?? []) {
           if (item.line !== undefined && waive(waiversOf.get(file.path)!, id, item.line)) {
             run.waived++;
@@ -198,83 +169,5 @@ export async function tryRule(args: Arguments, context: CheckContext, json: bool
   for (const run of outcome.runs) run.findings.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
   const findings = outcome.runs.reduce((sum, run) => sum + run.findings.length, 0);
   const code = outcome.dryRun || findings === 0 ? 0 : 1;
-  return { code, stdout: json ? tryJson(outcome) : tryText(outcome) };
-}
-
-function tryJson(outcome: Outcome): string {
-  const withFindings = new Set(outcome.runs.filter((run) => run.findings.length > 0).map((run) => run.file));
-  return documentOf({
-    schema: 'lawcheck-try/0',
-    rule: outcome.rule,
-    files: outcome.files.length,
-    summary: {
-      findings: outcome.runs.reduce((sum, run) => sum + run.findings.length, 0),
-      files_with_findings: withFindings.size,
-      waived: outcome.runs.reduce((sum, run) => sum + run.waived, 0),
-      calls_made: outcome.calls,
-    },
-    runs: outcome.runs,
-    next: null,
-  });
-}
-
-export function tryText(outcome: Outcome): string {
-  const n = outcome.files.length;
-  const findings = outcome.runs.reduce((sum, run) => sum + run.findings.length, 0);
-  const waived = outcome.runs.reduce((sum, run) => sum + run.waived, 0);
-  const withFindings = new Set(outcome.runs.filter((run) => run.findings.length > 0).map((run) => run.file)).size;
-  let counts: string;
-  if (outcome.dryRun) {
-    const calls = outcome.runs.filter((run) => run.prompt_chars! <= outcome.maxChars).length;
-    counts = `dry run: ${plural(calls, 'reviewer call')}, none made`;
-  } else if (outcome.times > 1) {
-    const fails = outcome.runs.filter((run) => run.verdict === 'fail').length;
-    counts = `${plural(outcome.runs.length, 'answer')} for ${plural(n, 'file')}: ${fails} fail, ${outcome.runs.length - fails} pass`;
-  } else if (findings > 0) {
-    counts = `${plural(findings, 'finding')} in ${withFindings} of ${plural(n, 'file')}`;
-  } else {
-    counts = `nothing found in ${plural(n, 'file')}`;
-  }
-  const lines = [
-    `lawcheck: try ${outcome.rule} (${outcome.kind} rule, ${outcome.status})  ${counts}${waived === 0 ? '' : `, ${waived} waived`}${outcome.calls === 0 ? '' : `, ${plural(outcome.calls, 'reviewer call')}`}`,
-  ];
-  if (outcome.dryRun) {
-    lines.push('');
-    for (const run of outcome.runs.filter((r) => r.attempt === 1)) {
-      const chars = run.prompt_chars!;
-      lines.push(
-        chars > outcome.maxChars
-          ? `${shown(run.file)}  too large: a prompt of ${chars} characters; reviewer.max_chars is ${outcome.maxChars}`
-          : `${shown(run.file)}  ${plural(outcome.times, 'call')}, a prompt of ${chars} characters`,
-      );
-    }
-    return lines.join('\n') + '\n';
-  }
-  let printed = 0;
-  let why = false;
-  let cutOff = false;
-  const print = (run: Run, found: Found) => {
-    if (printed === LIMIT) {
-      cutOff = true;
-      return;
-    }
-    printed++;
-    lines.push(`${shown(run.file)}${found.line === null || found.line === undefined ? '' : `:${found.line}`}  ${found.severity}[${outcome.rule}]  ${shown(found.message)}`);
-    if (!why) {
-      why = true;
-      lines.push(`  why:  ${outcome.why}`);
-    }
-  };
-  if (outcome.times > 1) {
-    lines.push('');
-    for (const run of outcome.runs) {
-      if (!cutOff) lines.push(`${shown(run.file)}  answer ${run.attempt} of ${outcome.times}: ${run.verdict}`);
-      for (const found of run.findings) print(run, found);
-    }
-  } else if (findings > 0) {
-    lines.push('');
-    for (const run of outcome.runs) for (const found of run.findings) print(run, found);
-  }
-  if (findings > printed) lines.push(`... ${plural(findings - printed, 'more finding')} (--json lists all)`);
-  return lines.join('\n') + '\n';
+  return { code, stdout: json ? tryJson(outcome) : tryText(outcome, hide) };
 }

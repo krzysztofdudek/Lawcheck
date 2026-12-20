@@ -279,7 +279,7 @@ When the law has a reviewer rule and `.lawcheck/config.yaml` sets no reviewer, `
 
 The `PostToolUse` hook forgets the last law error it handed over after a check that Lawcheck could run, with exit 0 or 1, so a law broken, fixed and broken again the same way reaches the agent again.
 
-Why: the hook reads no YAML, and a second reader of `.lawcheck/config.yaml` in the hook could disagree with Lawcheck about what is set, so it takes the answer from `prime`. A change of the wording of that line in `src/prime.ts` must change `PRIME_NO_REVIEWER` with it; test S6-5 runs the real `prime` and fails on a mismatch. The message goes at the start of the session, because a check of named files reports `not-reviewed` as a warning, and the hook at the end of a turn lets such a check pass in silence. Forgetting the error on a pass keeps the purpose of handing it over once: the user editing a broken law does not repeat it to the agent at every edit.
+Why: the hook reads no YAML, and a second reader of `.lawcheck/config.yaml` in the hook could disagree with Lawcheck about what is set, so it takes the answer from `prime`. A change of the wording of that line in `src/output/prime.ts` must change `PRIME_NO_REVIEWER` with it; test S6-5 runs the real `prime` and fails on a mismatch. The message goes at the start of the session, because a check of named files reports `not-reviewed` as a warning, and the hook at the end of a turn lets such a check pass in silence. Forgetting the error on a pass keeps the purpose of handing it over once: the user editing a broken law does not repeat it to the agent at every edit.
 
 ## 180. One read of the uses serves every rule of a run, and no call pays for another rule's read
 

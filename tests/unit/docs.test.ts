@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DOCS_DIR } from '../../dist/adapters/own-files/package.js';
-import { fitChangelog, forTerminal, page, topicList, topics } from '../../dist/docs.js';
+import { page, topics } from '../../dist/docs.js';
+import { fitChangelog, forTerminal, topicList } from '../../dist/output/docs.js';
 
 test('commands-slice §7: every topic has its page, whose first line is its title', () => {
   assert.equal(topics().length, readdirSync(DOCS_DIR).filter((name) => name.endsWith('.md')).length);

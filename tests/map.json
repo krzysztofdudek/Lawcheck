@@ -1168,19 +1168,90 @@
     "tests/limits/signals.test.ts",
     "tests/unit/cli.test.ts"
   ],
-  "src/output.ts": [
-    "tests/acceptance/cli.test.ts",
-    "tests/acceptance/docs.test.ts",
+  "src/output/check-notes.ts": [
     "tests/acceptance/law-change.test.ts",
     "tests/acceptance/waivers.test.ts",
+    "tests/contract/plugin-copies.test.ts"
+  ],
+  "src/output/check.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/waivers.test.ts",
+    "tests/contract/plugin-copies.test.ts",
     "tests/environments/ci-shapes.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/limits/writes.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/output/docs.ts": [
+    "tests/acceptance/ci-docs.test.ts",
+    "tests/acceptance/docs.test.ts",
+    "tests/acceptance/first-law-docs.test.ts",
+    "tests/unit/docs.test.ts"
+  ],
+  "src/output/doctor.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/unit/doctor.test.ts"
+  ],
+  "src/output/errors.ts": [
+    "tests/acceptance/agent-result.test.ts",
+    "tests/acceptance/cli.test.ts",
+    "tests/contract/plugin-copies.test.ts",
     "tests/environments/refusal.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/limits/writes.test.ts",
     "tests/unit/output.test.ts"
   ],
+  "src/output/explain-file.ts": [
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/unit/explain.test.ts"
+  ],
+  "src/output/explain-law.ts": [
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/limits/sizes.test.ts"
+  ],
+  "src/output/explain-tree.ts": [
+    "tests/acceptance/explain.test.ts",
+    "tests/limits/sizes.test.ts"
+  ],
+  "src/output/init.ts": [
+    "tests/acceptance/first-law-docs.test.ts",
+    "tests/acceptance/init.test.ts"
+  ],
+  "src/output/next.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/doctor.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/unit/doctor.test.ts",
+    "tests/unit/output.test.ts"
+  ],
+  "src/output/prime.ts": [
+    "tests/acceptance/prime.test.ts",
+    "tests/contract/plugin-copies.test.ts",
+    "tests/unit/prime.test.ts"
+  ],
+  "src/output/safe.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/security/key-everywhere.test.ts",
+    "tests/security/output.test.ts",
+    "tests/unit/output.test.ts"
+  ],
   "src/output/sarif.ts": [
     "tests/acceptance/sarif.test.ts"
+  ],
+  "src/output/try.ts": [
+    "tests/acceptance/try.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/unit/try.test.ts"
+  ],
+  "src/output/usage.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/docs.test.ts",
+    "tests/unit/args.test.ts"
   ],
   "src/parser/parse-thread.ts": [
     "tests/acceptance/languages.test.ts",

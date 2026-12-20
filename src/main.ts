@@ -10,14 +10,15 @@ import { bytesOfName } from './core/text/names.js';
 import { git, record } from './thread.js';
 import { check } from './check.js';
 import type { CheckOptions, CheckOutcome } from './check.js';
-import { renderErrors, renderReport } from './output.js';
+import { renderReport } from './output/check.js';
+import { PROGRAM_USAGE, USAGE } from './output/usage.js';
 import { sarifLog } from './output/sarif.js';
 import { showPrefix } from './adapters/git/questions.js';
 import { COMMANDS, numberFlag, readArguments, textFlag } from './steps/opening/args.js';
 import type { Arguments, CommandName } from './steps/opening/args.js';
 import { locate } from './steps/opening/root.js';
 import { hiddenJson, hide, useKeys } from './keys.js';
-import { errorResult, PROGRAM_USAGE, usageError, USAGE } from './args.js';
+import { errorResult, usageError } from './args.js';
 import type { CheckContext, Result } from './args.js';
 
 export { version };
@@ -90,13 +91,13 @@ async function run(argv: string[], context: CheckContext, command: Command): Pro
     const args = read.arguments;
     if (args.command !== 'docs' && args.command !== 'doctor') {
       const refused = environmentRefusal(context.runtime ?? runtimeNow(), () => gitNow(context.cwd));
-      if (refused !== null) return { code: 2, stdout: renderErrors([refused], json, args.command) };
+      if (refused !== null) return errorResult([refused], json, args.command);
     }
     if (args.command !== 'check') return await HANDLERS[args.command](args, context, json);
     const parsed = checkOptions(args);
     if ('problem' in parsed) return usageError(parsed.problem, json, 'check');
     const outcome = await command(parsed.options, context);
-    if ('errors' in outcome) return { code: 2, stdout: renderErrors(outcome.errors, json, 'check', Infinity, outcome.calls) };
+    if ('errors' in outcome) return errorResult(outcome.errors, json, 'check', outcome.calls);
     const sarif = textFlag(args, '--sarif');
     if (sarif !== null) {
       record.step('writing the SARIF file');
@@ -104,9 +105,9 @@ async function run(argv: string[], context: CheckContext, command: Command): Pro
       if (unwritten !== null) return errorResult([unwritten], json, 'check', outcome.report.reviews?.calls_made ?? 0);
     }
     record.step('writing the report');
-    const rendered = renderReport(outcome.report, json);
+    const rendered = renderReport(outcome.report, { json, hide });
     return { code: blocking(outcome.report).length > 0 ? 1 : 0, stdout: rendered };
   } catch (error) {
-    return { code: 2, stdout: renderErrors([internal(error)], json, named) };
+    return errorResult([internal(error)], json, named);
   }
 }

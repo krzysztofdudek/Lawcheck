@@ -1,16 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { DOCS_DIR } from './adapters/own-files/package.js';
-import { documentOf, usageError } from './args.js';
+import { errorResult, usageError } from './args.js';
 import type { CheckContext, Result } from './args.js';
 import { nearestKey } from './core/text/near.js';
-import { renderErrors } from './output.js';
+import { pageJson, pageText, topicList, topicsJson } from './output/docs.js';
+import type { Topic } from './output/docs.js';
 import type { Arguments } from './steps/opening/args.js';
-
-export interface Topic {
-  id: string;
-  title: string;
-  section: string;
-}
 
 class Missing extends Error {}
 
@@ -31,54 +26,12 @@ export function page(id: string): string {
   return packaged(`${id}.md`);
 }
 
-export function topicList(list: Topic[]): string {
-  const lines = [`lawcheck docs: ${list.length} topics; lawcheck docs <topic> prints one`];
-  for (const section of new Set(list.map((t) => t.section))) {
-    lines.push('', section, ...list.filter((t) => t.section === section).map((t) => `  ${t.id}  ${t.title}`));
-  }
-  return lines.join('\n') + '\n';
-}
-
-export function forTerminal(text: string, ids: string[]): string {
-  let fenced = false;
-  return text
-    .split('\n')
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-      if (fenced) return line;
-      return line.replace(/(`+)[\s\S]*?\1|\[([^\]]+)\]\(([a-z0-9-]+)\.md(#[^)\s]*)?\)/g, (found, code: string | undefined, label: string, id: string) => (code === undefined && ids.includes(id) ? `${label} (lawcheck docs ${id})` : found));
-    })
-    .join('\n');
-}
-
-// Claude Code reads 30,000 characters of one command's output back into the result; past that an agent gets a file and its first 2 KB.
-export const PRINTED_CHARS = 30_000;
-const WHOLE_CHANGELOG = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://docs.lawcheck.dev/changelog.html.';
-
-export function fitChangelog(text: string, limit: number = PRINTED_CHARS): string {
-  if ([...text].length <= limit) return text;
-  const lines = text.split('\n');
-  const starts: number[] = [];
-  let fenced = false;
-  lines.forEach((line, at) => {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    else if (!fenced && line.startsWith('## ')) starts.push(at);
-  });
-  const next = /\n(Next: [^\n]+)\n*$/.exec(text);
-  const end = next === null ? '' : `\n${next[1]}\n`;
-  const cut = (sections: number): string => `${lines.slice(0, starts[sections]).join('\n').replace(/\n*$/, '')}\n\n${WHOLE_CHANGELOG}\n${end}`;
-  if (starts.length < 2) return text;
-  let kept = 1;
-  while (kept + 1 < starts.length && [...cut(kept + 1)].length <= limit) kept += 1;
-  return cut(kept);
-}
-
 export async function docs(args: Arguments, context: CheckContext, json: boolean): Promise<Result> {
   try {
     return await show(args, context, json);
   } catch (error) {
     if (!(error instanceof Missing)) throw error;
-    return { code: 2, stdout: renderErrors([{ code: 'internal', file: null, line: null, message: error.message, next: 'reinstall Lawcheck, then run lawcheck check' }], json, 'docs') };
+    return errorResult([{ code: 'internal', file: null, line: null, message: error.message, next: 'reinstall Lawcheck, then run lawcheck check' }], json, 'docs');
   }
 }
 
@@ -87,7 +40,7 @@ async function show(args: Arguments, _context: CheckContext, json: boolean): Pro
   const list = topics();
   const id = args.words[0];
   if (id === undefined) {
-    return { code: 0, stdout: json ? documentOf({ schema: 'lawcheck-docs/0', topics: list.map((t) => ({ id: t.id, title: t.title })) }) : topicList(list) };
+    return { code: 0, stdout: json ? topicsJson(list) : topicList(list) };
   }
   const topic = list.find((t) => t.id === id);
   if (topic === undefined) {
@@ -95,7 +48,5 @@ async function show(args: Arguments, _context: CheckContext, json: boolean): Pro
     return usageError(`there is no topic '${id}'${near === null ? '' : ` (did you mean '${near}'?)`}; lawcheck docs lists them`, json, 'docs');
   }
   const text = page(id);
-  if (json) return { code: 0, stdout: documentOf({ schema: 'lawcheck-docs/0', id, title: topic.title, text }) };
-  const printed = forTerminal(text, list.map((t) => t.id));
-  return { code: 0, stdout: id === 'changelog' ? fitChangelog(printed) : printed };
+  return { code: 0, stdout: json ? pageJson(topic, text) : pageText(topic, text, list) };
 }

@@ -1,6 +1,6 @@
 import { entryOf, fixPlace, isCode } from '../report/codes.js';
 import type { Finding, Next, Report } from '../report/shapes.js';
-import { hidden } from '../review/masking.js';
+import type { Hide } from '../review/masking.js';
 import type { ReviewerConfig } from '../settings/settings.js';
 import { plural } from '../text/numbers.js';
 
@@ -8,8 +8,8 @@ export function blocking(report: Report): Finding[] {
   return [...report.findings, ...report.debt].filter((f) => f.severity === 'error');
 }
 
-export function fixNext({ code, file, line, message }: Finding, keys: string[]): string {
-  const found = { file: hidden(file, keys), line, message, command: 'check' };
+export function fixNext({ code, file, line, message }: Finding, hide: Hide): string {
+  const found = { file: hide(file), line, message, command: 'check' };
   return isCode(code) ? entryOf(code).next(found) : fixPlace(found);
 }
 
@@ -19,14 +19,14 @@ export interface Reviewing {
   cap: number;
   // The command that asks the reviewer what this run left open.
   review: string;
-  keys: string[];
+  hide: Hide;
 }
 
-export function nextOf(report: Report, { config, cap, review, keys }: Reviewing): Next | null {
+export function nextOf(report: Report, { config, cap, review, hide }: Reviewing): Next | null {
   const stopping = blocking(report);
   if (stopping.length === 0) return null;
   const other = stopping.find((f) => f.code !== 'not-reviewed');
-  if (other !== undefined) return { command: null, text: fixNext(other, keys) };
+  if (other !== undefined) return { command: null, text: fixNext(other, hide) };
   const count = stopping.length;
   if (config.provider === null) {
     return { command: null, text: `ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run ${review}` };
