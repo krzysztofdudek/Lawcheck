@@ -117,7 +117,6 @@ function header({ law, ignoredByGit = false }: Primed, shown: Shown): string {
 }
 
 interface Parts {
-  // The working rules and the head of the law, which every step prints whole.
   top: string;
   types: string[];
   rules: string[];
@@ -128,7 +127,6 @@ function assemble({ top, types, rules, last }: Parts): string {
   return [top, ...types, '', 'Rules', ...rules, '', last, ''].join('\n');
 }
 
-// What a runner other than the global one adds to the first line.
 export function startLine(runner: string): string {
   if (runner === 'global' || !Object.hasOwn(RUNNER_COMMANDS, runner)) return '';
   return ` Start it here as: ${RUNNER_COMMANDS[runner as Runner].words.join(' ')}`;
@@ -160,7 +158,6 @@ function topOf(primed: Primed, shown: Shown): string {
   return `${withStart(firstPart(reviewers, mayUse, folders, noReviewer), start)}\n${header(primed, shown)}`;
 }
 
-// Past the third step the types are the roots alone and the rules their ids alone, as many of each as fit.
 function rootsThatFit(top: string, roots: string[], ids: string[], fits: (text: string) => boolean): string {
   const render = (count: number, idsLine: string) => {
     const types = roots.slice(0, count);
@@ -197,12 +194,10 @@ export function primeText(primed: Primed): { text: string; step: number } {
   return { text: rootsThatFit(top, roots, ids, fits), step: 4 };
 }
 
-// step is how far the law was shortened to fit, or null when there is no law.
 export function primeJson(text: string, step: number | null): string {
   return documentOf({ schema: 'lawcheck-prime/0', text, step, characters: points(text) });
 }
 
-// The primer of a law that could not be read: the working rules of a law with every part, then the errors.
 export function unreadLawText(start: string, errors: string): string {
   return `${withStart(firstPart(true, true), start)}\n${errors}`;
 }
