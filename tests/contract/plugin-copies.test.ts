@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } fro
 import { delimiter, join } from 'node:path';
 import { inTemp, ROOT } from '../acceptance/helpers.ts';
 import * as config from '../../dist/config.js';
+import { firstLine as toolFirstLine } from '../../dist/law.js';
 import * as limits from '../../dist/limits.js';
 import * as names from '../../dist/names.js';
 import * as output from '../../dist/output.js';
@@ -18,7 +19,7 @@ import * as hookNames from '../../plugin/hooks/lib/names.mjs';
 import * as hookPrograms from '../../plugin/hooks/lib/programs.mjs';
 import * as hookRepository from '../../plugin/hooks/lib/repository.mjs';
 import { OWN } from '../../plugin/hooks/lib/snapshot.mjs';
-import { plainText } from '../../plugin/hooks/lib/text.mjs';
+import { firstLine, plainText } from '../../plugin/hooks/lib/text.mjs';
 import * as hookTurn from '../../plugin/hooks/lib/turn.mjs';
 
 interface Difference {
@@ -64,6 +65,13 @@ const COPIES: Copy[] = [
     equal: TEXTS.map((text) => [text]),
     differs: [{ why: 'the hook gives it one line at a time, so it leaves a line break as it is', given: ['a\nb'], hook: 'a\nb', tool: 'a\\nb' }],
   },
+  {
+    piece: 'firstLine',
+    hook: firstLine,
+    tool: toolFirstLine,
+    equal: [...TEXTS, 'a\nb', '\na', new Error('x').message].map((text) => [text]),
+    differs: [{ why: 'the hook ends a line at the line feed alone, and plainText then writes the carriage return as \\r', given: ['a\r\nb'], hook: 'a\r', tool: 'a' }],
+  },
   { piece: 'RUNNERS', hook: () => hookRepository.RUNNERS, tool: () => config.RUNNER_COMMANDS, equal: ONCE },
   { piece: 'runnerValue', hook: hookRepository.runnerValue, tool: config.runnerOf, equal: CONFIGS.map((text) => [text]) },
   { piece: 'CONFIG_BYTES', hook: () => hookRepository.CONFIG_BYTES, tool: () => limits.CONFIG_BYTES, equal: ONCE },
@@ -78,13 +86,8 @@ const COPIES: Copy[] = [
   { piece: 'LARGEST', hook: () => hookTurn.LARGEST, tool: () => limits.FILE_TEXT_BYTES, equal: ONCE },
   { piece: 'OWN', hook: () => OWN, tool: () => `${LOCAL}/`, equal: ONCE },
   { piece: 'isLaw', hook: hookTurn.isLaw, tool: (path: string) => path === setup.LAW || path === config.CONFIG || path.startsWith(setup.RULES_DIR), equal: [[setup.LAW], [config.CONFIG], [`${setup.RULES_DIR}a.mjs`], ['.lawcheck/verdicts'], ['src/a.ts']] },
-  {
-    piece: 'PRIME_NO_REVIEWER',
-    hook: () => NO_REVIEWER.startsWith(PRIME_NO_REVIEWER),
-    tool: () => true,
-    equal: ONCE,
-    differs: [{ why: 'the hook looks for the line by its start, and an older Lawcheck ends it in other words', given: [], hook: PRIME_NO_REVIEWER, tool: NO_REVIEWER }],
-  },
+  // The hook knows the line by its start alone.
+  { piece: 'PRIME_NO_REVIEWER', hook: () => PRIME_NO_REVIEWER, tool: () => NO_REVIEWER.slice(0, PRIME_NO_REVIEWER.length), equal: ONCE },
   {
     piece: 'ANSWERS',
     hook: () => hookLawcheck.ANSWERS,
@@ -100,6 +103,7 @@ const COPIES: Copy[] = [
 
 // A name that the tool and the plugin both export, where the plugin's is no copy.
 const APART: Record<string, string> = {
+  call: "the tool's asks a reviewer, and the hook's starts a program",
   findRoot: 'it reads the disk, and the test below holds it',
   startProgram: "the hook's looks the program up on PATH, and the tool's takes the path it found",
   killGroup: "the tool's also says whether a process ended",
@@ -111,7 +115,7 @@ test('plugin-slice §5: each piece the plugin copies from the tool gives what th
     for (const given of equal) assert.deepEqual(hook(...(given as never[])), tool(...(given as never[])), `${piece}(${JSON.stringify(given)})`);
     for (const { why, given, ...wanted } of differs) {
       assert.notDeepEqual(wanted.hook, wanted.tool, `${piece}: ${why}`);
-      if (given.length > 0) assert.deepEqual({ hook: hook(...(given as never[])), tool: tool(...(given as never[])) }, wanted, `${piece}: ${why}`);
+      assert.deepEqual({ hook: hook(...(given as never[])), tool: tool(...(given as never[])) }, wanted, `${piece}: ${why}`);
     }
   }
 });

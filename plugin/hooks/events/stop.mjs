@@ -99,7 +99,9 @@ async function checkFiles(found, runner, input, run) {
   const { turn, changed } = found;
   const paths = changed.filter((path) => isRegular(turn.root, path));
   if (paths.length === 0) return ended(turn, withTurn(null, found));
-  if (paths.length > MOST_FILES) return ended(turn, withTurn({ systemMessage: say.tooManyFiles(paths.length, MOST_FILES, runner.cmd) }, found));
+  if (paths.length > MOST_FILES) {
+    return ended(turn, withTurn({ systemMessage: say.tooManyFiles(paths.length, MOST_FILES, runner.cmd) }, found));
+  }
   const result = await runLawcheck(runner, ['check', ...paths.map((path) => `./${path}`)], turn.root, run);
   if (!result.ran) {
     ended(turn, null);
