@@ -13,7 +13,7 @@ const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
 const UNRESOLVED = [{ file: 'scripts/grammars.ts', what: '..', answer: 'none', reason: 'unfollowed' }];
-const UNSORTED = new Set(['args', 'check', 'cli', 'docs', 'doctor', 'environment', 'explain', 'init', 'main', 'prime', 'try', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']));
+const UNSORTED = new Set(['tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']);
 
 interface Finding {
   code: string;
@@ -144,10 +144,29 @@ test('question 160: the files the law names as not moved yet are exactly those l
   assert.deepEqual(listProblems(law, UNSORTED, left), [`${moved} is left out by the law and is no file`]);
   assert.deepEqual(listProblems(law, shorter, files), [`${moved} is left out by the law and not listed here`]);
   const without = changed((types) => {
-    types.source!.paths = types.source!.paths.flatMap(expanded).filter((pattern) => pattern !== `!${moved}`);
+    types['test-code']!.types!['test-harness']!.paths = types['test-code']!.types!['test-harness']!.paths.flatMap(expanded).filter((pattern) => pattern !== `!${moved}`);
   });
   assert.deepEqual(listProblems(without, UNSORTED, left), [`${moved} is listed here and the law leaves it out no more`]);
   assert.deepEqual(listProblems(without, shorter, left), []);
+});
+
+function sourceProblems(lawText: string): string[] {
+  const { source } = (parse(lawText) as { types: Record<string, LawType> }).types;
+  const below = (types: Record<string, LawType>): string[] => Object.values(types).flatMap((type) => [...type.paths, ...below(type.types ?? {})]);
+  return [
+    ...(source!.paths.join() === 'src/**' ? [] : [`source takes ${source!.paths.join(' ')}`]),
+    ...below(source!.types!).filter((pattern) => pattern.startsWith('!')).map((pattern) => `a type below source leaves out ${pattern.slice(1)}`),
+  ];
+}
+
+test('test 1532: no file of src is left out of the law of this repository, so source has the one pattern src/** and no type below it leaves a file out', () => {
+  seeRepository();
+  const law = git(ROOT, 'show', 'HEAD:.lawcheck/law.yaml');
+  assert.deepEqual(sourceProblems(law), []);
+  const widened = parse(law) as { types: Record<string, LawType> };
+  widened.types.source!.paths.push('!src/cli.ts');
+  widened.types.source!.types!.adapter!.types!.git!.paths.push('!src/adapters/git/git.ts');
+  assert.deepEqual(sourceProblems(stringify(widened)), ['source takes src/** !src/cli.ts', 'a type below source leaves out src/adapters/git/git.ts']);
 });
 
 test('question 160: a committed break of each script rule and a forbidden use are found by the same check', async () => {

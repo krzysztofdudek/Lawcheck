@@ -4,7 +4,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { parseConfig } from '../../dist/core/settings/layers.js';
-import { GITIGNORE } from '../../dist/init.js';
+import { GITIGNORE } from '../../dist/commands/init/law-text.js';
 import { anthropic, defaultAnswer, withFake } from '../acceptance/fake-reviewer.ts';
 import { git, GIT_ENV, inTemp, lawcheck, newRepository, write } from '../acceptance/helpers.ts';
 import { SCENARIO } from '../contract/docs-blocks.ts';

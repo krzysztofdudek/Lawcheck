@@ -6,11 +6,11 @@ import type { FromCommand } from './protocol/command-thread.js';
 import { git, lifetime, record } from './thread.js';
 
 const start = readCommandStart<MessagePort>(workerData);
-const post = (message: FromCommand, transfer: ArrayBuffer[] = []) => parentPort!.postMessage(message, transfer);
+const toMain = (message: FromCommand, transfer: ArrayBuffer[] = []) => parentPort!.postMessage(message, transfer);
 record.attach(start.progress);
 // The worker's own standard error reaches the main thread by another channel than its result, so a line written just before the end could be lost; on the channel of the result it comes first.
 process.stderr.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
-  post({ kind: 'stderr', text: typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk) });
+  toMain({ kind: 'stderr', text: typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk) });
   const done = rest.find((item) => typeof item === 'function') as (() => void) | undefined;
   done?.();
   return true;
@@ -19,8 +19,8 @@ git.throughMainThread(start.git, start.gitFlag);
 lifetime.guardThroughMainThread(start.guard, start.guardWritten);
 record.step('starting');
 setInterval(() => record.alive(), 1000).unref();
-const warn = (line: string) => post({ kind: 'warn', line });
+const warn = (line: string) => toMain({ kind: 'warn', line });
 const result = await main(start.argv, { cwd: start.cwd, env: process.env, warn });
 record.step('writing the result');
 const stdout = new TextEncoder().encode(result.stdout);
-post({ kind: 'done', code: result.code, stdout }, [stdout.buffer]);
+toMain({ kind: 'done', code: result.code, stdout }, [stdout.buffer]);

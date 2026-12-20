@@ -5,11 +5,14 @@ import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runChecks } from '../../dist/doctor.js';
+import { findProgram } from '../../dist/adapters/processes/find-program.js';
+import { runChecks as checksOf } from '../../dist/commands/doctor/doctor.js';
 import { doctorText as made } from '../../dist/output/doctor.js';
 import { openai, ollama, withFake } from '../acceptance/fake-reviewer.ts';
 import { append, inTemp, lawcheck, makeR, makeSample, newRepository, write } from '../acceptance/helpers.ts';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { runtimeNow } from '../../dist/runtime.js';
+import { tools } from '../../dist/thread.js';
 
 const SAMPLE = fileURLToPath(new URL('../sample', import.meta.url));
 const ENV = { GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@e', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@e', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
@@ -22,6 +25,14 @@ function sample(body: (dir: string) => Promise<void>): Promise<void> {
   git('add', '-A');
   git('commit', '-q', '-m', 's');
   return body(dir).finally(() => rmSync(dir, { recursive: true, force: true }));
+}
+
+type Asked = Pick<Parameters<typeof checksOf>[0], 'cwd' | 'env' | 'base' | 'reviewer' | 'grammarDir' | 'gitText'> & { nodeVersion?: string };
+
+// What the program passes to the command: its tools, its runtime and the search of its PATH.
+function runChecks({ nodeVersion, ...asked }: Asked): ReturnType<typeof checksOf> {
+  const runtime = { ...runtimeNow(), ...(nodeVersion === undefined ? {} : { node: nodeVersion }) };
+  return checksOf({ ...asked, tools, runtime, programAt: (name) => findProgram(name, asked.env) });
 }
 
 const states = (checks: { id: string; state: string }[]) => Object.fromEntries(checks.map((c) => [c.id, c.state]));

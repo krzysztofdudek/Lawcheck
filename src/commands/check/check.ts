@@ -1,0 +1,225 @@
+import { judge } from '../../core/judgement/judge.js';
+import type { BuiltIn } from '../../core/judgement/judge.js';
+import { nextOf } from '../../core/judgement/next.js';
+import type { TypedFile } from '../../core/law/typing.js';
+import { Stop, usage } from '../../core/report/errors.js';
+import type { Report } from '../../core/report/shapes.js';
+import { cleanMessage } from '../../core/review/answer.js';
+import type { AnswerFinding } from '../../core/review/answer.js';
+import { FindingBudget } from '../../core/rule-answers/budget.js';
+import type { RawFinding } from '../../core/rule-answers/shapes.js';
+import { comparePaths } from '../../core/text/order.js';
+import { textFlag } from '../../steps/opening/args.js';
+import type { Arguments } from '../../steps/opening/args.js';
+import { theChange } from '../../steps/opening/change.js';
+import type { Change } from '../../steps/opening/change.js';
+import { atBase } from '../../steps/opening/law-changes.js';
+import type { Answer, CommandContext } from '../../steps/running/command.js';
+import { pairedWith, resolveCompanions } from '../../steps/running/companions.js';
+import type { Companions, CompanionRun } from '../../steps/running/companions.js';
+import { providerOf } from '../../steps/running/provider.js';
+import { askReviewer } from '../../steps/running/review-ask.js';
+import type { ReviewsMade } from '../../steps/running/review-ask.js';
+import { passesWith, verdictRoom } from '../../steps/running/review-passes.js';
+import type { Passes } from '../../steps/running/review-passes.js';
+import { reviewOf } from '../../steps/running/review-state.js';
+import type { Ask, ReviewRun } from '../../steps/running/review-state.js';
+import { rulesOfCommit } from '../../steps/running/rules-copy.js';
+import type { RunningTools } from '../../steps/running/running-tools.js';
+import { guardRunner, withinRulesTime } from '../../steps/running/script-guard.js';
+import { boundTo, runScripts } from '../../steps/running/script-rules.js';
+import { ruleView } from '../../steps/running/script-view.js';
+import { spendAt, spendByFile } from '../../steps/running/spending.js';
+import { stopped } from '../../steps/running/stopped.js';
+import { untypedFindings } from '../../steps/running/untyped.js';
+import { readTheUses, usesFindings } from '../../steps/running/uses.js';
+import { readWaivers, waiversOfChange } from '../../steps/running/waivers-read.js';
+import type { WaiversOf } from '../../steps/running/waivers-read.js';
+import { printedReport } from './answer.js';
+import { loadsRules, openFront } from './front.js';
+import type { Front } from './front.js';
+import { addNotes } from './notes.js';
+import { againCommand, checkOptions, reviewCommand } from './options.js';
+import type { CheckOptions } from './options.js';
+
+export async function check(args: Arguments, context: CommandContext): Promise<Answer> {
+  return stopped(async () => {
+    const read = checkOptions(args);
+    if ('problem' in read) throw usage(read.problem);
+    return printedReport(await reportOf(read.options, context), textFlag(args, '--sarif'), context);
+  });
+}
+
+async function reportOf(options: CheckOptions, context: CommandContext): Promise<Report> {
+  const { git, hide } = context.tools;
+  const front = openFront(options, context);
+  if (front.at === null || !loadsRules(front)) return judgeFront(options, context, front);
+  const { modules, copy, release } = rulesOfCommit(git, front.root, front.at, againCommand(options, hide));
+  try {
+    return await judgeFront(options, context, { ...front, modules, copy });
+  } finally {
+    release();
+  }
+}
+
+function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { root, files, chosen }: Front): Change {
+  if (chosen !== null) return { base: null, from: null, changed: new Set(chosen) };
+  return theChange(git, { root, files, option: base, env, full });
+}
+
+// Every step ends the run by throwing Stop, so the first fault met is the one the run reports. The steps also spend one budget of findings, so their order decides which file an error about it names.
+async function judgeFront(options: CheckOptions, context: CommandContext, front: Front): Promise<Report> {
+  const { tools } = context;
+  const { root, law, config, files, read, kinds: { reviewers }, typed, modules, copy } = front;
+  const change = changeOf(options, tools, front);
+  const { base, changed } = change;
+  const run = options.full ? typed : typed.filter((file) => changed.has(file.path));
+  run.sort((a, b) => comparePaths(a.path, b.path));
+  const untyped = untypedFindings(law, options.full ? front.untyped : front.untyped.filter((path) => changed.has(path)));
+  const budget = new FindingBudget();
+
+  const companionRun: CompanionRun = { view: ruleView(tools.record, front, typed), reviewers, modules, copy };
+  const { raw, companions } = await runRules(tools, front, { companionRun, run, budget });
+  const uses = await readTheUses(tools.record, { root, files, read, typed, run, changed });
+  spendByFile(budget, [...usesFindings(uses), ...untyped]);
+  const waiversOf = readWaivers(law, run, budget);
+
+  const reviews: ReviewRun = { root, law, config, reviewers, companions };
+  const roomOf = () => verdictRoom(tools, reviews, companionRun, typed);
+  const reviewed = await review(options, context, { reviews, run, waiversOf, roomOf, budget });
+
+  tools.record.step('judging the findings');
+  const before = base === null ? null : atBase(tools.git, root, base);
+  const added = before === null ? null : waiversOfChange(law, run.filter((file) => changed.has(file.path)), waiversOf, before);
+  const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
+  const report = judge(
+    { law, files: run, reviewers, changed, base, mode, strict: options.strict },
+    { raw: [...raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
+  );
+  const missing = [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length;
+  report.reviews = { missing, calls_made: reviewed.sent, passes_recorded: reviewed.passesRecorded };
+  const { hide } = tools;
+  report.next = nextOf(report, { config, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
+  addNotes(tools, report, { options, front, change });
+  return report;
+}
+
+interface RulesOfRun {
+  companionRun: CompanionRun;
+  run: TypedFile[];
+  budget: FindingBudget;
+}
+
+interface RulesFound {
+  raw: RawFinding[];
+  companions: Companions;
+}
+
+async function runRules(tools: RunningTools, front: Front, { companionRun, run, budget }: RulesOfRun): Promise<RulesFound> {
+  const { root, kinds, modules, copy } = front;
+  const scripts = boundTo(kinds.scripts, run);
+  const paired = pairedWith(kinds.reviewers, run);
+  if (scripts.length > 0 || paired.length > 0) guardRunner(tools.git, root);
+  return withinRulesTime(async (signal) => {
+    const raw = await runScripts(tools, { view: companionRun.view, modules, copy, signal }, scripts, budget);
+    const companions = await resolveCompanions(tools, { ...companionRun, signal }, paired);
+    return { raw, companions };
+  });
+}
+
+function capOf({ maxCalls }: CheckOptions, { config }: ReviewRun): number {
+  return maxCalls ?? config.maxCalls;
+}
+
+interface ToReview {
+  reviews: ReviewRun;
+  run: TypedFile[];
+  waiversOf: WaiversOf;
+  roomOf: () => Promise<string>;
+  budget: FindingBudget;
+}
+
+interface Reviewed {
+  raw: RawFinding[];
+  builtIn: BuiltIn[];
+  sent: number;
+  passesRecorded: number;
+}
+
+async function review(options: CheckOptions, { tools, warn }: CommandContext, toReview: ToReview): Promise<Reviewed> {
+  const { reviews, run, waiversOf, roomOf, budget } = toReview;
+  const passes = await passesWith(reviews, roomOf);
+  const { raw, builtIn, asks } = reviewStates(reviews, { run, waiversOf, passes, again: options.again }, budget);
+  if (!options.review || asks.length === 0) {
+    return { raw, builtIn: [...builtIn, ...missingReviews(asks, passes, budget)], sent: 0, passesRecorded: 0 };
+  }
+  const { env, hide } = tools;
+  const provider = providerOf(tools, reviews.config, env);
+  const again = reviewCommand(options, hide);
+  const made = await askReviewer(tools, { reviews, asks, provider, cap: capOf(options, reviews), env, again, roomOf, warn });
+  return { raw: [...raw, ...answersOf(made, budget)], builtIn, sent: made.sent, passesRecorded: made.passesRecorded };
+}
+
+interface Judged {
+  run: TypedFile[];
+  waiversOf: WaiversOf;
+  passes: Passes;
+  again: boolean;
+}
+
+interface AnswerOf {
+  file: string;
+  rule: string;
+  findings: AnswerFinding[];
+  // The reviewer calls the run has made by now.
+  sent?: number;
+}
+
+function takeFindings(raw: RawFinding[], { file, rule, findings, sent }: AnswerOf, budget: FindingBudget): void {
+  spendAt(budget, file, findings.map(({ message }) => message), sent);
+  for (const { line, message } of findings) raw.push({ rule, file, message: cleanMessage(message), ...(line === null ? {} : { line }) });
+}
+
+interface ReviewStates {
+  raw: RawFinding[];
+  builtIn: BuiltIn[];
+  asks: Ask[];
+}
+
+function reviewStates(reviews: ReviewRun, { run, waiversOf, passes, again }: Judged, budget: FindingBudget): ReviewStates {
+  const { reviewers, config } = reviews;
+  const states: ReviewStates = { raw: [], builtIn: [], asks: [] };
+  for (const { path: file, text, rules } of run) {
+    const reviewed = { path: file, text, waivers: waiversOf.get(file)!.waivers };
+    for (const rule of rules.filter((id) => reviewers.has(id)).sort(comparePaths)) {
+      const found = reviewOf(reviews, reviewed, rule).state(passes, again);
+      if (found.state === 'failed') takeFindings(states.raw, { file, rule, findings: found.findings }, budget);
+      if (found.state === 'not-reviewed') states.asks.push(found.ask);
+      if (found.state === 'too-large') {
+        const message = `the prompt for ${rule} holds ${found.characters} characters; reviewer.max_chars is ${config.maxChars}`;
+        states.builtIn.push({ code: 'too-large-to-review', rule, file, message });
+      }
+    }
+  }
+  return states;
+}
+
+function answersOf({ answered, failed, sent }: ReviewsMade, budget: FindingBudget): RawFinding[] {
+  if (failed.length > 0) {
+    const again = 'run the same command again; what was answered is kept, so it asks only the rest';
+    const fixOf = (fix: string | undefined) => (fix === undefined ? {} : { next: `${fix}, then ${again}` });
+    throw new Stop(failed.map(({ code, ask, message, fix }) => ({ code, file: ask.file, line: null, message, ...fixOf(fix) })), sent);
+  }
+  const raw: RawFinding[] = [];
+  for (const { ask, findings } of answered) takeFindings(raw, { file: ask.file, rule: ask.rule, findings, sent }, budget);
+  return raw;
+}
+
+function missingReviews(asks: Ask[], passes: Passes, budget: FindingBudget): BuiltIn[] {
+  return asks.map(({ key, rule, file }) => {
+    const isUnsigned = passes.uncounted(`${key} ${rule}`);
+    const message = isUnsigned ? `${rule} has a pass for this content that no signer of the law signed` : `${rule} has no verdict for this content`;
+    spendAt(budget, file, [message]);
+    return { code: 'not-reviewed', rule, file, message };
+  });
+}

@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check } from '../../dist/check.js';
+import { findProgram } from '../../dist/adapters/processes/find-program.js';
+import { check } from '../../dist/commands/check/check.js';
+import { runtimeNow } from '../../dist/runtime.js';
 import { findRoot } from '../../dist/steps/opening/root.js';
+import { tools } from '../../dist/thread.js';
 
 test('check-slice §2: the root is the nearest directory above that holds .lawcheck/law.yaml, as its real path', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-root-')));
@@ -28,7 +31,7 @@ test('check-slice §2: the root is the nearest directory above that holds .lawch
 test('check-slice §2: no law here or above is not-initialized', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lawcheck-none-'));
   try {
-    const outcome = await check({ full: false, base: null }, { cwd: dir, env: {} });
+    const outcome = await check({ command: 'check', flags: new Map(), words: [] }, { cwd: dir, json: false, tools, runtime: runtimeNow(), version: () => '0.1.0', programAt: (name) => findProgram(name, {}) });
     assert.ok('errors' in outcome);
     assert.equal(outcome.errors[0]!.code, 'not-initialized');
   } finally {
