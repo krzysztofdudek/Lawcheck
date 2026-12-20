@@ -1,8 +1,11 @@
-import type { Asked, Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
-import type { Env } from './env.js';
-import { failure, programProvider } from './program.js';
-import type { Ended } from './program.js';
+import type { Hide } from '../../core/review/masking.js';
+import type { Asked, Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
+import type { Env } from '../processes/find-program.js';
+import { programFailure } from './program-answer.js';
+import type { Ended } from './program-answer.js';
+import { programProvider } from './program.js';
+import type { OfRun } from './program.js';
 
 export function claudeArguments(model: string | null): string[] {
   return [
@@ -22,8 +25,8 @@ export function claudeArguments(model: string | null): string[] {
   ];
 }
 
-export function readOutput(code: number | null, signal: string | null, stdout: string, stderr: string): Asked {
-  const ended: Ended = { code, signal, stdout, stderr };
+export function readOutput(ended: Ended, hide: Hide): Asked {
+  const { code, stdout } = ended;
   let envelope: Record<string, unknown> | null = null;
   try {
     const value: unknown = JSON.parse(stdout.trim());
@@ -32,18 +35,17 @@ export function readOutput(code: number | null, signal: string | null, stdout: s
     envelope = null;
   }
   const result = envelope !== null && typeof envelope.result === 'string' ? envelope.result : null;
-  if (code !== 0 || envelope?.is_error === true) return failure('claude', ended, result);
+  if (code !== 0 || envelope?.is_error === true) return programFailure('claude', ended, hide, result);
   return { answer: envelope?.type === 'result' && result !== null ? result : stdout };
 }
 
-export function claudeCode(config: ReviewerConfig, env: Env): Provider {
+export function claudeCode(config: ReviewerConfig, env: Env, run: OfRun): Provider {
   return programProvider(
     {
       name: 'claude',
       args: () => claudeArguments(config.model),
-      read: ({ code, signal, stdout, stderr }) => readOutput(code, signal, stdout, stderr),
+      read: (ended) => readOutput(ended, run.hide),
     },
-    env,
-    config.timeout,
+    { ...run, env, timeoutSeconds: config.timeout },
   );
 }

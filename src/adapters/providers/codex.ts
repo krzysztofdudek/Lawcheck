@@ -1,8 +1,9 @@
-import type { Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
-import type { Env } from './env.js';
-import { plainOutput, programProvider } from './program.js';
-import type { Prepared } from './program.js';
+import type { Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
+import type { Env } from '../processes/find-program.js';
+import { plainOutput } from './program-answer.js';
+import { programProvider } from './program.js';
+import type { OfRun, Prepared } from './program.js';
 
 // codex reads the key of -c as a path split at every dot, quotes included, so only such names can be switched off one by one.
 const SERVER_NAME = /^[A-Za-z0-9_-]+$/;
@@ -64,19 +65,18 @@ export function codexServers(listed: string): Prepared {
   return { args: names };
 }
 
-export function codex(config: ReviewerConfig, env: Env): Provider {
+export function codex(config: ReviewerConfig, env: Env, run: OfRun): Provider {
   return programProvider(
     {
       name: 'codex',
       args: (_aside, servers) => codexArguments(config.model, servers),
-      read: plainOutput('codex'),
+      read: plainOutput('codex', run.hide),
       prepare: async (list) => {
         const listed = await list(['mcp', 'list', '--json']);
         if ('failure' in listed) return { failure: `codex could not list its MCP servers: ${listed.failure}`, resend: false, fix: listed.fix };
         return codexServers(listed.answer);
       },
     },
-    env,
-    config.timeout,
+    { ...run, env, timeoutSeconds: config.timeout },
   );
 }

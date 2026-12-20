@@ -1,8 +1,10 @@
 import { join } from 'node:path';
-import type { Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
-import type { Env } from './env.js';
-import { plainOutput, programProvider } from './program.js';
+import type { Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
+import type { Env } from '../processes/find-program.js';
+import { plainOutput } from './program-answer.js';
+import { programProvider } from './program.js';
+import type { OfRun } from './program.js';
 
 export const POLICY_FILE = 'no-tools.toml';
 export const NO_TOOLS_POLICY = '[[rule]]\ntoolName = "*"\ndecision = "deny"\npriority = 999\n';
@@ -26,15 +28,14 @@ export function geminiArguments(model: string | null, aside: string): string[] {
   ];
 }
 
-export function geminiCli(config: ReviewerConfig, env: Env): Provider {
+export function geminiCli(config: ReviewerConfig, env: Env, run: OfRun): Provider {
   return programProvider(
     {
       name: 'gemini',
       args: (aside) => geminiArguments(config.model, aside!),
-      read: plainOutput('gemini'),
+      read: plainOutput('gemini', run.hide),
       aside: { [POLICY_FILE]: NO_TOOLS_POLICY },
     },
-    env,
-    config.timeout,
+    { ...run, env, timeoutSeconds: config.timeout },
   );
 }

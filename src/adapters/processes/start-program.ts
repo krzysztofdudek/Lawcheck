@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
-import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import type { ChildProcess, ChildProcessWithoutNullStreams, SpawnOptions } from 'node:child_process';
 import { join, normalize } from 'node:path';
 import { variableOf } from './find-program.js';
 import type { Env } from './find-program.js';
+
+export type PipedProgram = ChildProcessWithoutNullStreams;
 
 const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
 

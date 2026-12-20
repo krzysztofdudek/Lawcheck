@@ -1,14 +1,17 @@
-import type { Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
+import type { Hide } from '../../core/review/masking.js';
+import type { Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { post } from './http.js';
 import { ownKey } from './env.js';
-import type { Env } from './env.js';
+import type { Env } from '../processes/find-program.js';
 
 const OWN_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta';
 
-type Part = { text?: unknown; thought?: unknown };
+function hasText(part: { text?: unknown; thought?: unknown } | null): part is { text: string; thought?: unknown } {
+  return typeof part === 'object' && part !== null && typeof part.text === 'string';
+}
 
-export function google(config: ReviewerConfig, env: Env): Provider {
+export function google(config: ReviewerConfig, env: Env, hide: Hide): Provider {
   const owned = ownKey(env, 'google', OWN_ENDPOINT, 'GOOGLE_API_KEY');
   const { problem, keyed } = owned;
   return {
@@ -22,13 +25,14 @@ export function google(config: ReviewerConfig, env: Env): Provider {
         generationConfig: { temperature: config.temperature, responseMimeType: 'application/json' },
       };
       const url = `${keyed.url}/models/${encodeURIComponent(config.model ?? '')}:generateContent`;
-      const posted = await post(url, { 'x-goog-api-key': keyed.key }, body, config.timeout, { base: owned.base, keyName: owned.keyName, seconds });
+      const posted = await post(
+        { url, headers: { 'x-goog-api-key': keyed.key }, body },
+        { timeoutSeconds: config.timeout, hide, base: owned.base, keyName: owned.keyName, seconds },
+      );
       if ('failure' in posted) return posted;
       const parts = (posted.body as { candidates?: { content?: { parts?: unknown } }[] } | null)?.candidates?.[0]?.content?.parts;
       if (!Array.isArray(parts)) return { answer: '' };
-      const texts = parts
-        .filter((part: Part): part is { text: string } => typeof part === 'object' && part !== null && typeof part.text === 'string' && part.thought !== true)
-        .map((part) => part.text);
+      const texts = parts.filter((part) => hasText(part) && part.thought !== true).map((part) => part.text);
       return { answer: texts.join('') };
     },
   };

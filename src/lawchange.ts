@@ -20,9 +20,8 @@ import { splitZ } from './adapters/git/git.js';
 import { mergeBase, resolveCommit } from './adapters/git/questions.js';
 import { keyEnvironment } from './keys.js';
 import { git, lifetime, record } from './thread.js';
-import { createProvider } from './providers/index.js';
 import { configErrors } from './setup.js';
-import { Unwritable } from './verdicts.js';
+import { Unwritable } from './adapters/verdicts/errors.js';
 
 function parseEntries(output: Buffer): Map<string, string> {
   const found = new Map<string, string>();

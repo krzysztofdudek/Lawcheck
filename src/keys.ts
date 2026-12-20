@@ -1,10 +1,7 @@
-import { hidden, hiddenInJson } from './core/review/masking.js';
+import { SIGNING_KEY, hidden, hiddenInJson } from './core/review/masking.js';
 
 // The environment key goes to whichever HTTP provider is configured, so it is hidden in every run; the configured provider adds the keys it would send or pass on once the config is read.
 export const KEY_VARIABLES = ['LAWCHECK_REVIEWER_KEY'];
-
-// The private key that signs the passes a review records, when the law names signers.
-export const SIGNING_KEY = 'LAWCHECK_SIGNING_KEY';
 
 let known: string[] = [];
 let environment: Record<string, string | undefined> = {};

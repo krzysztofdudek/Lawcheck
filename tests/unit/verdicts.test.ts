@@ -5,7 +5,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync, existsSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { example } from '../harness/examples.ts';
-import { countPasses, readFailure, readPasses, readVerdicts, SIGNED_PASS, signingKey, verdictLines, VerdictWriter } from '../../dist/verdicts.js';
+import { keptFailure as readFailure } from '../../dist/adapters/verdicts/failures.js';
+import { verdictLines } from '../../dist/adapters/verdicts/lines.js';
+import { countPasses, readPasses, readVerdicts } from '../../dist/adapters/verdicts/passes.js';
+import { SIGNED_PASS, signingKey } from '../../dist/adapters/verdicts/signatures.js';
+import { VerdictWriter } from '../../dist/adapters/verdicts/writer.js';
+import { hide } from '../../dist/keys.js';
 import { reviewKey } from '../../dist/core/review/review-key.js';
 
 const FRAME = example('reviewer-frame');
@@ -70,7 +75,7 @@ test('reviewer-slice §5: a recorded pass sorts, drops lines that do not match, 
   await withRoot(async (root) => {
     writeFileSync(join(root, '.lawcheck/verdicts'), 'garbage\r\nffffffffffffffffffffffffffffffff z\r\n');
     writeFileSync(join(root, '.lawcheck/.gitattributes'), '* text=auto');
-    const writer = new VerdictWriter(root);
+    const writer = new VerdictWriter(root, hide);
     await writer.failure('0000000000000000000000000000000a', 'r', [{ line: 1, message: 'm' }]);
     assert.ok(existsSync(join(root, '.lawcheck/.local/failures/0000000000000000000000000000000a.json')));
     assert.equal(readFileSync(join(root, '.lawcheck/.local/.gitignore'), 'utf8'), '*\n');
@@ -116,7 +121,7 @@ test('R-38: a signed pass is the pair, the signer and the signature of the pair 
     assert.equal(own.publicKey, x);
     for (const text of ['', `${d}A`, `${d.slice(0, 42)}B`, Buffer.from(d, 'base64url').toString('base64')]) assert.equal(signingKey(text), null, text);
     writeFileSync(join(root, '.lawcheck/verdicts'), 'ffffffffffffffffffffffffffffffff z\n');
-    const writer = new VerdictWriter(root, { name: 'alice', key: own.key });
+    const writer = new VerdictWriter(root, hide, { name: 'alice', key: own.key });
     writer.ready(['r']);
     await writer.pass('00000000000000000000000000000001', 'r');
     assert.equal(writer.added, 1);

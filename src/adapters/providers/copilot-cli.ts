@@ -1,9 +1,10 @@
-import type { Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
-import { findProgram, variableOf } from '../adapters/processes/find-program.js';
-import type { Env } from './env.js';
-import { plainOutput, programProvider } from './program.js';
-import type { Prepared } from './program.js';
+import type { Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
+import { findProgram, variableOf } from '../processes/find-program.js';
+import type { Env } from '../processes/find-program.js';
+import { plainOutput } from './program-answer.js';
+import { programProvider } from './program.js';
+import type { OfRun, Prepared } from './program.js';
 
 // The VS Code Copilot extension puts a program named copilot on PATH that only asks, interactively, to install the CLI.
 const EXTENSION_STUB = /github\.copilot-chat[\\/]copilotCli/i;
@@ -34,7 +35,8 @@ export function copilotServers(listed: string): Prepared {
   }
   const servers = (value as { mcpServers?: unknown } | null)?.mcpServers;
   if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return { failure: 'copilot mcp list --json printed no mcpServers', resend: false, fix };
-  return { args: Object.entries(servers as Record<string, { enabled?: unknown }>).filter(([, server]) => server?.enabled !== false).map(([name]) => name) };
+  const enabled = Object.entries(servers as Record<string, { enabled?: unknown }>).filter(([, server]) => server?.enabled !== false);
+  return { args: enabled.map(([name]) => name) };
 }
 
 export function findCopilot(env: Env, platform: NodeJS.Platform = process.platform): string | null {
@@ -47,12 +49,12 @@ export function findCopilot(env: Env, platform: NodeJS.Platform = process.platfo
   return findProgram('copilot', { ...env, [key]: path }, platform);
 }
 
-export function copilotCli(config: ReviewerConfig, env: Env): Provider {
+export function copilotCli(config: ReviewerConfig, env: Env, run: OfRun): Provider {
   return programProvider(
     {
       name: 'copilot',
       args: (_aside, servers) => copilotArguments(config.model, servers),
-      read: plainOutput('copilot'),
+      read: plainOutput('copilot', run.hide),
       find: (e) => findCopilot(e),
       prepare: async (list) => {
         const listed = await list(['mcp', 'list', '--json']);
@@ -60,7 +62,6 @@ export function copilotCli(config: ReviewerConfig, env: Env): Provider {
         return copilotServers(listed.answer);
       },
     },
-    env,
-    config.timeout,
+    { ...run, env, timeoutSeconds: config.timeout },
   );
 }

@@ -26,13 +26,16 @@ import { shown } from './output.js';
 import { git, record } from './thread.js';
 import { readNodes } from './protocol/flat-tree.js';
 import type { Absent, FlatNode, TreeAnswer } from './protocol/flat-tree.js';
-import { ownersOf, readerOf, ruleReads, siblingsOf } from './readers.js';
+import { onceReader } from './adapters/disk/once-reader.js';
+import { readerOf, siblingsOf } from './adapters/readers/choose-reader.js';
+import { ownersOf } from './adapters/readers/owners.js';
+import { ruleReads } from './adapters/readers/rule-reads.js';
+import { readPasses } from './adapters/verdicts/passes.js';
 import { reviewOf } from './review.js';
 import type { ReviewState } from './review.js';
 import { guardRunner, resolveCompanions } from './rules.js';
 import type { Companions } from './rules.js';
-import { loadConfigured, reviewerInForce, loadLaw, loadRuleFiles, locate, fromCwd, onceReader, requireGit, stopped, typeAll, typingErrors } from './setup.js';
-import { readPasses } from './verdicts.js';
+import { loadConfigured, reviewerInForce, loadLaw, loadRuleFiles, locate, fromCwd, requireGit, stopped, typeAll, typingErrors } from './setup.js';
 
 type Review = ReviewState['state'];
 
@@ -130,7 +133,7 @@ async function companionsFor(ctx: Ctx, rules: string[], files: RuleFile[]): Prom
   if (paired.length === 0 || files.length === 0) return new Map();
   guardRunner(ctx.root);
   const typed = typeAll(ctx.root, ctx.law, ctx.files, ctx.read);
-  const run = { root: ctx.root, files: ctx.files, read: ctx.read, filesOf: filesOfTypes(typed, ctx.law), serve: ruleReads({ root: ctx.root, files: ctx.files, ...ownersOf(ctx.files, ctx.read, typed) }) };
+  const run = { root: ctx.root, files: ctx.files, read: ctx.read, filesOf: filesOfTypes(typed, ctx.law), serve: ruleReads({ root: ctx.root, files: ctx.files, record, ...ownersOf(ctx.files, ctx.read, typed) }) };
   return resolveCompanions(run, ctx.kinds.reviewers, paired.map((rule) => ({ rule, files })));
 }
 
@@ -503,7 +506,7 @@ async function treeAnswer(root: string, cwd: string, word: string, json: boolean
   }
   if (isBinary(bytes)) throw usage(`'${word}' is binary, and a rule never judges a binary file, so it has no tree`);
   const text = decode(bytes);
-  const answer = (await ruleReads({ root, files, ...ownersOf(files, read, []) })([])('tree', { path, text })) as TreeAnswer;
+  const answer = (await ruleReads({ root, files, record, ...ownersOf(files, read, []) })([])('tree', { path, text })) as TreeAnswer;
   // A step that names no file: the JSON of a tree near 512 KiB grows the run by more than the memory one file's read may add, so under the read's step it ended with memory-too-large; the bound of the whole run still holds.
   record.step(`printing the tree of ${path}`);
   const nodes = answer.tree === null ? null : readNodes(answer.tree, (node) => node);

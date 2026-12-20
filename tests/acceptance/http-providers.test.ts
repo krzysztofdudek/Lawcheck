@@ -191,7 +191,7 @@ interface Case {
 
 const baseOf = (http: Http, fake: Fake) => (http.provider === 'ollama' ? fake.base : fake.url);
 const keyFixOf = (http: Http, fake: Fake) =>
-  http.provider === 'ollama' ? `the server at ${fake.base} wants a key, which this provider never sends; reach it as openai-compatible with LAWCHECK_REVIEWER_KEY` : 'check the key in LAWCHECK_REVIEWER_KEY';
+  http.provider === 'ollama' ? `the server at ${fake.base} wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key` : 'check the key in LAWCHECK_REVIEWER_KEY';
 
 function badTwice(result: { stdout: string; code: number | null }, fake: Fake) {
   const line = result.stdout.split('\n')[2]!;

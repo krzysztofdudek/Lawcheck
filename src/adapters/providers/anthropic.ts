@@ -1,12 +1,17 @@
-import type { Provider } from '../core/review/provider.js';
-import type { ReviewerConfig } from '../core/settings/settings.js';
+import type { Hide } from '../../core/review/masking.js';
+import type { Provider } from '../../core/review/provider.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { post } from './http.js';
 import { ownKey } from './env.js';
-import type { Env } from './env.js';
+import type { Env } from '../processes/find-program.js';
 
 const OWN_ENDPOINT = 'https://api.anthropic.com/v1';
 
-export function anthropic(config: ReviewerConfig, env: Env): Provider {
+function isTextItem(item: { type?: unknown; text?: unknown } | null): item is { type: 'text'; text: string } {
+  return typeof item === 'object' && item !== null && item.type === 'text' && typeof item.text === 'string';
+}
+
+export function anthropic(config: ReviewerConfig, env: Env, hide: Hide): Provider {
   const owned = ownKey(env, 'anthropic', OWN_ENDPOINT, 'ANTHROPIC_API_KEY');
   const { problem, keyed } = owned;
   return {
@@ -22,13 +27,14 @@ export function anthropic(config: ReviewerConfig, env: Env): Provider {
         temperature: config.temperature,
         messages: [{ role: 'user', content: prompt }],
       };
-      const posted = await post(`${keyed.url}/messages`, headers, body, config.timeout, { base: owned.base, keyName: owned.keyName, seconds });
+      const posted = await post(
+        { url: `${keyed.url}/messages`, headers, body },
+        { timeoutSeconds: config.timeout, hide, base: owned.base, keyName: owned.keyName, seconds },
+      );
       if ('failure' in posted) return posted;
       const content = (posted.body as { content?: unknown } | null)?.content;
       if (!Array.isArray(content)) return { answer: '' };
-      const texts = content
-        .filter((item): item is { type: string; text: string } => typeof item === 'object' && item !== null && item.type === 'text' && typeof item.text === 'string')
-        .map((item) => item.text);
+      const texts = content.filter(isTextItem).map((item) => item.text);
       return { answer: texts.join('') };
     },
   };

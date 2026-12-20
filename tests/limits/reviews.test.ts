@@ -13,7 +13,7 @@ const REVIEW = ['check', '--review', '--base', 'main'];
 
 const LOCK_TOUCH_MS = 250;
 
-// The review calls a verdicts lock stale ten seconds after its folder's time (LOCK_WAIT_MS in src/verdicts.ts), however long its holder lives, so a test that holds the lock while a slow review gets to it touches the folder as it waits.
+// The review calls a verdicts lock stale ten seconds after its folder's time (LOCK_WAIT_MS in src/adapters/verdicts/lock.ts), however long its holder lives, so a test that holds the lock while a slow review gets to it touches the folder as it waits.
 function keepLock(lock: string): () => void {
   const timer = setInterval(() => {
     try {

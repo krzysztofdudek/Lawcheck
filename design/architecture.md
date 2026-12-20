@@ -10,12 +10,12 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things. A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output and exits with its code.
 3. `src/main.ts` runs in the worker. It answers `--version` and `--help`, reads the arguments (`src/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
 4. `src/check.ts` is the command `check`. Its steps:
-   - `src/setup.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/config.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
+   - `src/setup.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`);
    - `src/setup.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service or `origin/HEAD`, and the files that differ from the merge base;
    - the script rules run (`src/rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
-   - the readers find each file's uses of other files (`src/readers.ts`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
-   - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/verdicts.ts`). With `--review`, `src/review.ts` asks the provider for what is missing, through `src/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
+   - the readers find each file's uses of other files (`src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
+   - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/review.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
    - the waivers drop the findings they cover (`src/core/waivers/waivers.ts`), and `src/core/judgement/` splits the findings into the change and the debt and picks the next step;
    - `src/lawchange.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
 5. `src/output.ts` renders the report as text or as JSON, and escapes every character that `I-out-1` keeps out of the output. Exit 0 is a pass, 1 a failure, 2 an error.
@@ -33,13 +33,8 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/args.ts` | the arguments of every command |
 | `src/environment.ts` | the supported Node and git, and the refusal of the rest |
 | `src/setup.ts` | the front of a run that commands share: finding the root, loading the law, the config and the rule files, typing from disk, the change |
-| `src/config.ts` | reads the files of the settings from disk |
-| `src/limits.ts` | the reading of a file within its limits |
 | `src/rules.ts` | what a run of the script rules starts with: the guard of the root and the companion files of each rule |
-| `src/readers.ts` | the uses of each file, and the reader cache |
-| `src/verdicts.ts` | `.lawcheck/verdicts`, `.lawcheck/.gitattributes`, the failure cache |
 | `src/review.ts` | the state of each review, the checks before the first call, and the calls |
-| `src/providers/` | one file per provider, `http.ts` for the HTTP request, `program.ts` for a program call, `env.ts` for the endpoint and the key from the environment, `index.ts` for the choice by name |
 | `src/keys.ts` | the keys of a run, which Lawcheck writes as `[key]` in everything it prints or writes |
 | `src/thread.ts` | what a thread of the tool holds once: the record of the step, what must not outlive the tool, and git |
 | `src/lawchange.ts` | the law of another commit, read through git, and the files of the law that a change edits |
@@ -109,8 +104,11 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/own-files/package.ts` | the paths of Lawcheck's own programs, grammars and docs, and its version |
 | `src/adapters/machine/capacity.ts` | the processors and the memory a run may use |
 | `src/adapters/machine/step-record.ts` | the current step of the run, shared with the main thread |
+| `src/adapters/disk/read-file.ts`, `src/adapters/disk/once-reader.ts` | reads one file within its limits, and the files of a run within the limit of its text |
+| `src/adapters/disk/settings-files.ts` | reads the files of the settings |
 | `src/adapters/processes/find-program.ts`, `src/adapters/processes/start-program.ts`, `src/adapters/processes/run-program.ts` | finds a program on `PATH`, starts it, and runs a git command to its end |
 | `src/adapters/processes/runner-program.ts`, `src/adapters/processes/guard-process.ts` | starts the runner and the guard |
+| `src/adapters/processes/marked-processes.ts` | finds the processes that inherited the mark of a program call |
 | `src/adapters/processes/lifetime.ts` | what a run started or made and must not leave behind |
 | `src/adapters/processes/end-program.ts`, `src/adapters/processes/process-table.ts`, `src/adapters/processes/process-lists.ts` | ends a process tree, and finds one in the process list of Windows |
 | `src/adapters/git/git.ts`, `src/adapters/git/channel.ts` | one git command, and both ends of its channel between the threads |
@@ -120,8 +118,20 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/rule-host/clock.ts` | the time of each call |
 | `src/adapters/rule-host/root.ts` | whether a runner can take the root, and the links that lead out of it |
 | `src/adapters/rule-host/copy-of-rules.ts` | the rules of another commit, named by their place in it |
+| `src/adapters/readers/choose-reader.ts`, `src/adapters/readers/grammars.ts`, `src/adapters/readers/runes.ts` | the reader of a file, the grammars, and what Lawcheck takes from Runes |
+| `src/adapters/readers/read-uses.ts` | the uses of the files a run judges: `parse-plan.ts` says which files are parsed, `extraction.ts` parses them, `resolution.ts` finds the file each use reaches |
+| `src/adapters/readers/declared-cache.ts` | the reader cache |
+| `src/adapters/readers/rule-reads.ts` | the trees and the uses the script rules ask for: `tree-reads.ts` with the kept trees and the threads of `parse-pool.ts`, and `uses-reads.ts` |
+| `src/adapters/readers/owners.ts`, `src/adapters/readers/unreadable.ts`, `src/adapters/readers/own-line.ts` | the type of each file a use reaches, the failures of a read, and the lines as Lawcheck counts them |
+| `src/adapters/verdicts/passes.ts`, `src/adapters/verdicts/lines.ts`, `src/adapters/verdicts/signatures.ts` | reads the passes of `.lawcheck/verdicts`, the form of its lines, and their signatures |
+| `src/adapters/verdicts/writer.ts`, `src/adapters/verdicts/lock.ts`, `src/adapters/verdicts/local-folder.ts` | adds a pass to `.lawcheck/verdicts` and the merge line to `.lawcheck/.gitattributes`, under a lock in `.lawcheck/.local` |
+| `src/adapters/verdicts/failures.ts`, `src/adapters/verdicts/errors.ts` | the failure cache, and the errors of reading and writing |
+| `src/adapters/providers/index.ts` | the choice of a provider by name; each provider has a file of its own beside it |
+| `src/adapters/providers/http.ts`, `src/adapters/providers/env.ts` | the HTTP request, and the endpoint and the key from the environment |
+| `src/adapters/providers/program.ts`, `src/adapters/providers/program-call.ts` | a provider that is a program, and one call of it |
+| `src/adapters/providers/program-environment.ts`, `src/adapters/providers/program-answer.ts` | the variables a program gets, and what its output says |
 
-`.lawcheck/law.yaml` draws the folders the code moves to: `core`, `output`, `adapters`, `steps`, `commands`, `protocol`, `runner`, `guard` and `parser` under `src/`, with a type for each folder of `core`, `adapters` and `steps`. The files that lie in `src/` itself and in `src/providers/` have not moved yet, and the law names each of them ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
+`.lawcheck/law.yaml` draws the folders the code moves to: `core`, `output`, `adapters`, `steps`, `commands`, `protocol`, `runner`, `guard` and `parser` under `src/`, with a type for each folder of `core`, `adapters` and `steps`. The files that lie in `src/` itself have not moved yet, and the law names each of them ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 
 ## The plugin
 

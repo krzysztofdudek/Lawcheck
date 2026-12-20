@@ -9,8 +9,19 @@ import { availableToSize, cores, memoryTotal, runnerLimit, spare } from '../../d
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
 import { lastStep } from '../../dist/protocol/progress-layout.js';
-import { ownLine, readerOf, readUses, ruleReads, RUNES, siblingsOf, Unreadable } from '../../dist/readers.js';
+import { readerOf, siblingsOf } from '../../dist/adapters/readers/choose-reader.js';
+import { ownLine } from '../../dist/adapters/readers/own-line.js';
+import { readUses as readWith } from '../../dist/adapters/readers/read-uses.js';
+import type { ReadInput } from '../../dist/adapters/readers/read-uses.js';
+import type { RuleReadsInput } from '../../dist/adapters/readers/rule-asks.js';
+import { ruleReads as readsWith } from '../../dist/adapters/readers/rule-reads.js';
+import { RUNES } from '../../dist/adapters/readers/runes.js';
+import type { Runes } from '../../dist/adapters/readers/runes.js';
+import { Unreadable } from '../../dist/adapters/readers/unreadable.js';
 import { record } from '../../dist/thread.js';
+
+const readUses = (input: Omit<ReadInput, 'record'>, runes?: Runes) => readWith({ record, ...input }, runes);
+const ruleReads = (input: Omit<RuleReadsInput, 'record'>, runes?: Runes) => readsWith({ record, ...input }, runes);
 
 type Hint = { kind: 'path'; specifier: string } | { kind: 'symbol'; symbolKey: string };
 type Kind =
