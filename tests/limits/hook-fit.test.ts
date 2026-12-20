@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fit } from '../../plugin/hooks/fit.mjs';
+import { fit } from '../../plugin/hooks/lib/fit.mjs';
 
 const HEADER = 'Lawcheck: after this edit, a.ts breaks the law of this repository. lawcheck check ./a.ts printed:';
 const cutTo = (line: string) => `${line.slice(0, 1960)}... (${line.length - 1960} more characters)`;

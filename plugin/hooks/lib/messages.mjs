@@ -64,7 +64,7 @@ export function stillFails(cmd) {
   return `Lawcheck: the turn ended while the check of its files still fails. ${cmd} check shows why.`;
 }
 
-export function turnMessage(waivers, law, gone) {
+export function turnText(waivers, law, gone) {
   const parts = [];
   if (waivers.count > 0) parts.push(`added ${waivers.count === 1 ? '1 waiver' : `${waivers.count} waivers`} (${waivers.named})`);
   if (law !== null) parts.push(`changed ${law}`);

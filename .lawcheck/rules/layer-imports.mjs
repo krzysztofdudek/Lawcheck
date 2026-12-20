@@ -40,13 +40,12 @@ const ROWS = {
   'plugin-program': [NODE],
   'plugin-event': [NODE],
   'plugin-part': [NODE],
-  'plugin-unmoved': [NODE],
   'build-script': [NODE, '@chrisdudek/runes/grammars'],
   'law-code': ['node:fs', 'node:path'],
   'law-rule': ['node:fs', 'node:path'],
   'law-part': ['node:fs', 'node:path'],
 };
-const BESIDE_SOURCE = ['plugin', 'plugin-program', 'plugin-event', 'plugin-part', 'plugin-unmoved', 'build-script', 'law-code', 'law-rule', 'law-part'];
+const BESIDE_SOURCE = ['plugin', 'plugin-program', 'plugin-event', 'plugin-part', 'build-script', 'law-code', 'law-rule', 'law-part'];
 const DOORS = [
   { what: /^node:child_process$/, types: ['processes'] },
   { what: /^node:worker_threads$/, types: ['tool', 'parser', 'processes', 'git', 'readers'] },
