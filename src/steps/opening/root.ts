@@ -80,7 +80,6 @@ export function workTreeFault(git: Git, dir: string): ErrorItem | null {
   return problem === null ? null : noGit(dir, problem);
 }
 
-// The path of the folder below the top of its work tree, with a slash at its end, or nothing at the top.
 export function belowTop(git: Git, dir: string): string {
   return showPrefix(git, dir);
 }

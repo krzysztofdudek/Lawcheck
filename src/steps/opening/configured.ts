@@ -76,7 +76,6 @@ export function configText(root: string): string | null {
   return fileNow(join(root, CONFIG))?.toString('utf8') ?? null;
 }
 
-// The runner config.yaml names, read even where its other settings are wrong, or null where the file cannot be read.
 export function runnerNamed(root: string): string | null {
   try {
     const bytes = readWhole(join(root, CONFIG), CONFIG);
