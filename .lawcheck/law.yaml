@@ -186,7 +186,7 @@ types:
 
   plugin:
     about: The plugin's code. It starts Lawcheck as a program and shares no code with it.
-    paths: ["plugin/**/*.{mjs,js,cjs,ts}", "!plugin/hooks/{fit,hosts,lawcheck-hook,messages,names,snapshot,start,state,turn}.mjs"]
+    paths: ["plugin/**/*.{mjs,js,cjs,ts}"]
     may_use: []
     rules: [layer-imports, modules-only-declare, no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
     types:
@@ -202,12 +202,6 @@ types:
         about: What the events share, such as the state of a session, the snapshot of a turn, programs and texts.
         paths: ["plugin/hooks/lib/**"]
         may_use: [plugin-part]
-
-  plugin-unmoved:
-    about: The plugin's code, until it moves into the folders of the plugin's types. It starts Lawcheck as a program and shares no code with it.
-    paths: ["plugin/hooks/{fit,hosts,lawcheck-hook,messages,names,snapshot,start,state,turn}.mjs"]
-    may_use: [plugin-unmoved]
-    rules: [layer-imports, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
 
   plugin-settings:
     about: The plugin's manifests and its hook settings, which the agents' hosts read.

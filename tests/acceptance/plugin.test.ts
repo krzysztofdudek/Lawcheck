@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, relative, sep } from 'node:path';
+import { delimiter, dirname, join, posix, relative, sep } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
 import { alive, append, atOnce, CLI, D, D_PATH, F, F_PATH, git, GIT_ENV, inTemp, LAW, lawcheck, makeR, makeSample, newRepository, read, ROOT, write } from './helpers.ts';
 import { FILES as SETUP_FILES } from '../docs/agent-setup.ts';
@@ -12,8 +12,9 @@ import { example } from '../harness/examples.ts';
 import { DEADLINES_VARIABLE, fakeWrites, platformSkip, startHook, startProgram, testFolder } from '../harness/tool.ts';
 import { fakeGit, installedLawcheck, removeFakeGit } from '../harness/fakes.ts';
 import { PAST_USER_SET_MS, TEST_HOOK_DEADLINES, USER_SET_DEADLINE_S } from '../numbers.ts';
-import { LIMIT } from '../../plugin/hooks/fit.mjs';
-import { DEADLINES, LINE_LIMIT } from '../../plugin/hooks/start.mjs';
+import { LIMIT } from '../../plugin/hooks/lib/fit.mjs';
+import { DEADLINES } from '../../plugin/hooks/lib/deadline.mjs';
+import { LINE_LIMIT } from '../../plugin/hooks/lib/text.mjs';
 import { Bench, CodexSession, CopilotSession, CursorSession, deadlineScenario, edited, ended, EVENT_NAMES, GIT_DIR, hook, json, NODE_DIR, nothing, patchOf, PLUGIN, Session, startAndPromptScenario, SYSTEM_ENV, where, withBench, withBenches } from './plugin-bench.ts';
 import type { HookRun } from './plugin-bench.ts';
 
@@ -76,12 +77,12 @@ test('test 152: the files of the plugin', () => {
   assert.deepEqual(files.filter((file) => !file.endsWith('.mjs')), ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.plugin/plugin.json', 'LICENSE', 'hooks/codex.json', 'hooks/copilot.json', 'hooks/hooks.json', 'skills/setup/SKILL.md', 'skills/setup/agents/openai.yaml', 'skills/setup/references/advice.md', 'skills/setup/references/target.md']);
   assert.ok(modules.includes('hooks/lawcheck-hook.mjs'));
   for (const file of modules) {
-    assert.equal(dirname(file), 'hooks', file);
+    assert.ok(file === 'hooks/lawcheck-hook.mjs' || ['hooks/events', 'hooks/lib'].includes(dirname(file)), file);
     const source = readFileSync(join(PLUGIN, file), 'utf8');
     const specifiers = [...source.matchAll(/^\s*(?:import|export)\s[^'"]*?from\s+['"]([^'"]+)['"]|^\s*import\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/gm)].map((m) => m[1] ?? m[2] ?? m[3]!);
     assert.ok(specifiers.length > 0 || !/\b(import|export\s[^\n]*\sfrom)\b/.test(source), file);
     for (const specifier of specifiers) {
-      const ok = specifier.startsWith('node:') || (specifier.startsWith('./') && !specifier.slice(2).includes('/') && modules.includes(`hooks/${specifier.slice(2)}`));
+      const ok = specifier.startsWith('node:') || (/^\.\.?\//.test(specifier) && modules.includes(posix.join(dirname(file), specifier)));
       assert.ok(ok, `${file} imports ${specifier}`);
     }
     assert.doesNotMatch(source, /\brequire\(/, file);
@@ -423,9 +424,9 @@ test('test 1001: the limits docs/plugin.md states are the ones the hooks hold: 1
     assert.ok(found, `plugin/hooks/${name} has no code that matches ${pattern}`);
     return found.slice(1).map(Number).reduce((product, factor) => product * factor, 1);
   };
-  assert.equal(stated(/the turn changed more than ([\d,]+) files/), held('lawcheck-hook.mjs', /^const MOST_FILES = (\d+);$/m));
-  assert.equal(stated(/sends the agent back at most (\w+) times in a turn/), held('lawcheck-hook.mjs', /blocks >= (\d+)\)/));
-  assert.equal(stated(/older than (\d+) days/) * 24 * 60 * 60 * 1000, held('state.mjs', /^const WEEK = (\d+) \* (\d+) \* (\d+) \* (\d+) \* (\d+);$/m));
+  assert.equal(stated(/the turn changed more than ([\d,]+) files/), held('events/stop.mjs', /^const MOST_FILES = (\d+);$/m));
+  assert.equal(stated(/sends the agent back at most (\w+) times in a turn/), held('events/stop.mjs', /blocks >= (\d+)\)/));
+  assert.equal(stated(/older than (\d+) days/) * 24 * 60 * 60 * 1000, held('lib/state.mjs', /^const WEEK = (\d+) \* (\d+) \* (\d+) \* (\d+) \* (\d+);$/m));
   assert.equal(stated(/at most ([\d,]+) characters/), LIMIT);
   assert.equal(stated(/each line longer than ([\d,]+) characters/), LINE_LIMIT);
 });

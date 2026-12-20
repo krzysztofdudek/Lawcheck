@@ -93,47 +93,89 @@
   "plugin/hooks/copilot.json": [
     "tests/acceptance/plugin.test.ts"
   ],
-  "plugin/hooks/fit.mjs": [
-    "tests/limits/hook-fit.test.ts"
+  "plugin/hooks/events/edit.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/environments/hook-shapes.test.ts"
+  ],
+  "plugin/hooks/events/prompt.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/environments/hook-shapes.test.ts",
+    "tests/properties/arguments.test.ts"
+  ],
+  "plugin/hooks/events/session-start.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/environments/hook-shapes.test.ts"
+  ],
+  "plugin/hooks/events/stop.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/environments/hook-shapes.test.ts"
   ],
   "plugin/hooks/hooks.json": [
     "tests/acceptance/plugin.test.ts",
     "tests/contract/docs-inventory.test.ts"
   ],
-  "plugin/hooks/hosts.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/environments/hook-shapes.test.ts"
-  ],
   "plugin/hooks/lawcheck-hook.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/environments/hook-shapes.test.ts"
   ],
-  "plugin/hooks/messages.mjs": [
+  "plugin/hooks/lib/call.mjs": [
     "tests/acceptance/plugin.test.ts",
+    "tests/properties/arguments.test.ts"
+  ],
+  "plugin/hooks/lib/deadline.mjs": [
+    "tests/acceptance/plugin.test.ts"
+  ],
+  "plugin/hooks/lib/fit.mjs": [
+    "tests/limits/hook-fit.test.ts"
+  ],
+  "plugin/hooks/lib/hosts.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/environments/hook-shapes.test.ts"
+  ],
+  "plugin/hooks/lib/lawcheck.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts",
+    "tests/properties/arguments.test.ts"
+  ],
+  "plugin/hooks/lib/messages.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts",
     "tests/environments/hook-shapes.test.ts",
     "tests/limits/hook-fit.test.ts"
   ],
-  "plugin/hooks/names.mjs": [
+  "plugin/hooks/lib/names.mjs": [
     "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts",
     "tests/properties/names.test.ts"
   ],
-  "plugin/hooks/snapshot.mjs": [
+  "plugin/hooks/lib/programs.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts",
+    "tests/security/path-entries.test.ts"
+  ],
+  "plugin/hooks/lib/repository.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/arguments.test.ts"
+  ],
+  "plugin/hooks/lib/snapshot.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/environments/hook-shapes.test.ts",
     "tests/properties/arguments.test.ts"
   ],
-  "plugin/hooks/start.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/limits/hook-fit.test.ts",
-    "tests/limits/sizes.test.ts",
-    "tests/properties/arguments.test.ts"
-  ],
-  "plugin/hooks/state.mjs": [
+  "plugin/hooks/lib/state.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/properties/arguments.test.ts"
   ],
-  "plugin/hooks/turn.mjs": [
-    "tests/acceptance/plugin.test.ts"
+  "plugin/hooks/lib/text.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts",
+    "tests/limits/hook-fit.test.ts"
+  ],
+  "plugin/hooks/lib/turn.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/contract/plugin-copies.test.ts"
   ],
   "src/args.ts": [
     "tests/acceptance/cli.test.ts",
