@@ -7,7 +7,7 @@ Every command below runs inside the dev container, except `npm run agent-trial` 
 | Command | What it runs |
 |---|---|
 | `npm test` | builds, then runs the commit set: the tests CI runs on every push |
-| `npm run t -- <file or test id>` | the tests of the files you name, or of the source files you changed; `tests/map.json` maps each file of `src/` to its tests |
+| `npm run t -- <file or test id>` | the tests of the files you name, or of the source files you changed; `tests/map.json` maps each file of `src/` and of `plugin/hooks/` to its tests |
 | `npm run nightly` | builds, then runs the nightly set |
 | `npm run build && node tests/coverage/run.ts` | builds, then runs the commit set once and writes `coverage-list.md`: the lines of `src/` that ran in no process of the run; after `--out <file>` it takes the arguments of `tests/run.ts`, such as `loop src/glob.ts` |
 | `npm run gate -- --base origin/main` | `npm test`, then the suite guard of the base, and the reviewer's pack: test ids added, changed and removed, and which of them fail on the base |
@@ -125,10 +125,11 @@ A finding id may also follow an acceptance test number: `test 240: S8-8, R-82, a
 
 ## The suite guard
 
-Agents write most of this code, and an agent under pressure makes a red test green by weakening it. The suite guard, in `guard/`, compares a change with its base and finds what makes the suite weaker: a removed or renamed test, a changed expected output, a removed sabotage entry, a changed harness, a raised time budget, a changed guard or CI file, a changed law of the repository. Each such weakening passes only with a row in `weakenings.md` that gives its reason, an anchor and an approver. The change adds that row itself, except for the four kinds the owner approves: their row lands on `main` first, in a change of its own, and names the change it approves with `approves <hash>`.
+Agents write most of this code, and an agent under pressure makes a red test green by weakening it. The suite guard, in `guard/`, compares a change with its base and finds what makes the suite weaker: a removed or renamed test, a changed expected output, a changed or removed sabotage entry, a changed harness, a raised time budget, a changed guard or CI file, a changed law of the repository. Each such weakening passes only with a row in `weakenings.md` that gives its reason, an anchor and an approver. The change adds that row itself, except for the four kinds the owner approves: their row lands on `main` first, in a change of its own, and names the change it approves with `approves <hash>`.
 
 - The rows of `weakenings.md` are only ever added. The guard refuses a change that edits or removes one.
 - A changed or removed row of [design/promises.md](../design/promises.md), a changed example block of `docs/codes.md` or `docs/json.md`, and a changed or removed row of the code table of `docs/codes.md` or of a field table of `docs/json.md` (read by its first cell, under its heading), is `promise-changed`; an added row is no weakening. A removed or renamed test needs an anchor: the test number (`test <n>`; an older row writes `row <n>` for the same number) or the `S<r>-<n>` finding its name leads with, a promise it names whose row the same change changes, `ruling <n>` of design/decisions.md, or `Runes <version>`.
+- A sabotage entry that only follows its code to another file is no weakening and needs no row: nothing but its `file` changed, the old file no longer holds its `find` text, and the new file holds it once. Any other change of an entry is `sabotage-changed`.
 - `guard/config.json` says who approves each kind. A fresh reviewer agent approves most kinds. The owner approves `promise-changed`, `guard-changed`, `ci-changed` and `threshold-lowered` ([decision 76](../design/decisions.md#76-who-may-weaken-the-suite)).
 - The guard that judges a change is always the one on the base, never the one on the branch. CI runs it from `.github/workflows/guard.yml`, and `npm run gate` runs it locally.
 - When the guard refuses, it prints the row it needs. Run the guard of the base alone with `node tests/guard/from-base.ts --base origin/main`.

@@ -82,27 +82,41 @@ function arrayOf(read: Read, path: string, name: string): string[] {
   return strings(block(source(read, path), new RegExp(`const ${name}\\b[^=]*=\\s*\\[([^\\]]*)\\]`), path));
 }
 
+const sourceFiles = (): string[] => walk(join(ROOT, 'src'), (name) => name.endsWith('.ts'));
+
+// Found by what it declares, so that moving a file of src/ changes nothing here.
+function declaring(read: Read, name: string): string {
+  const found = sourceFiles().filter((path) => new RegExp(`^(export )?const ${name}\\b`, 'm').test(source(read, path)));
+  if (found.length !== 1) throw new Error(`const ${name} is declared in ${found.length} files of src/, not one${found.length === 0 ? '' : `: ${found.join(', ')}`}`);
+  return found[0]!;
+}
+
 function itemsOf(read: Read): Item[] {
-  const args = source(read, 'src/args.ts');
-  const flags = block(args, /const FLAGS[^=]*=\s*\{([\s\S]*?)\n\};/, 'src/args.ts');
-  const sources = walk(join(ROOT, 'src'), (name) => name.endsWith('.ts')).map((path) => source(read, path)).join('\n');
-  const programs = block(source(read, 'src/providers/program.ts'), /const SIGN_IN_VARIABLES[^=]*=\s*\{([\s\S]*?)\};/, 'src/providers/program.ts');
+  const argsFile = declaring(read, 'FLAGS');
+  const lawFile = declaring(read, 'TYPE_KEYS');
+  const configFile = declaring(read, 'REVIEWER_KEYS');
+  const args = source(read, argsFile);
+  const flags = block(args, /const FLAGS[^=]*=\s*\{([\s\S]*?)\n\};/, argsFile);
+  const sources = sourceFiles().map((path) => source(read, path)).join('\n');
+  const programsFile = declaring(read, 'SIGN_IN_VARIABLES');
+  const programs = block(source(read, programsFile), /const SIGN_IN_VARIABLES[^=]*=\s*\{([\s\S]*?)\};/, programsFile);
+  const whyFile = declaring(read, 'WHY');
   const schemas = readdirSync(join(ROOT, 'tests/harness/schemas')).filter((file) => file.endsWith('.json')).sort();
   const groups: Record<string, string[]> = {
-    command: [...arrayOf(read, 'src/args.ts', 'COMMANDS'), ...[...source(read, 'src/main.ts').matchAll(/argv\[0\] === '(--[a-z-]+)'/g)].map((m) => m[1]!)],
+    command: [...arrayOf(read, argsFile, 'COMMANDS'), ...[...sources.matchAll(/argv\[0\] === '(--[a-z-]+)'/g)].map((m) => m[1]!)],
     flag: strings(flags).filter((word) => word.startsWith('--')),
     'exit code': [...args.matchAll(/Exit (\d+):/g)].map((m) => m[1]!),
-    'law key': ['TOP_KEYS', 'RULE_KEYS', 'TYPE_KEYS'].flatMap((name) => arrayOf(read, 'src/law.ts', name)),
-    'config key': ['TOP_KEYS', 'REVIEWER_KEYS'].flatMap((name) => arrayOf(read, 'src/config.ts', name)),
-    runner: arrayOf(read, 'src/config.ts', 'RUNNERS'),
+    'law key': ['TOP_KEYS', 'RULE_KEYS', 'TYPE_KEYS'].flatMap((name) => arrayOf(read, lawFile, name)),
+    'config key': ['TOP_KEYS', 'REVIEWER_KEYS'].flatMap((name) => arrayOf(read, configFile, name)),
+    runner: arrayOf(read, declaring(read, 'RUNNERS'), 'RUNNERS'),
     variable: [
       ...[...sources.matchAll(/['"`](LAWCHECK_[A-Z0-9_]+)['"`]|\benv\.([A-Z][A-Z0-9_]*)\b/g)].map((m) => (m[1] ?? m[2])!).filter((name) => !INTERNAL_VARIABLES.includes(name)),
       ...[...sources.matchAll(/ownKey\(env, '[^']+', [^,]+, '([A-Z0-9_]+)'\)/g)].map((m) => m[1]!),
       ...strings(programs),
     ],
-    provider: arrayOf(read, 'src/config.ts', 'PROVIDERS'),
-    language: arrayOf(read, 'src/readers.ts', 'LANGUAGES'),
-    code: [...block(source(read, 'src/output.ts'), /const WHY[^=]*=\s*\{([\s\S]*?)\n\};/, 'src/output.ts').matchAll(/^\s+'?([a-z][a-z-]*)'?:/gm)].map((m) => m[1]!),
+    provider: arrayOf(read, declaring(read, 'PROVIDERS'), 'PROVIDERS'),
+    language: arrayOf(read, declaring(read, 'LANGUAGES'), 'LANGUAGES'),
+    code: [...block(source(read, whyFile), /const WHY[^=]*=\s*\{([\s\S]*?)\n\};/, whyFile).matchAll(/^\s+'?([a-z][a-z-]*)'?:/gm)].map((m) => m[1]!),
     'JSON document': schemas.map((file) => file.replace(/-(\d+)\.json$/, '/$1')),
     'JSON field': schemas.flatMap((file) => {
       const schema = JSON.parse(source(read, `tests/harness/schemas/${file}`)) as Schema;
@@ -181,12 +195,9 @@ test('question 95: what the rail reads from the source text is what the built co
 });
 
 test('question 95: a flag planted in the argument parser and a code planted in the codes registry, held by no page, are named (control)', () => {
-  const planted: Read = (path) => {
-    const text = readRepo(path);
-    if (path === 'src/args.ts') return text!.replace("check: { '--full': 'switch',", "check: { '--planted-flag': 'switch', '--full': 'switch',");
-    if (path === 'src/output.ts') return text!.replace("  usage: 'the tool", "  'planted-code': 'a planted code',\n  usage: 'the tool");
-    return text;
-  };
+  const planted: Read = (path) => readRepo(path)
+    ?.replace("check: { '--full': 'switch',", "check: { '--planted-flag': 'switch', '--full': 'switch',")
+    .replace("  usage: 'the tool", "  'planted-code': 'a planted code',\n  usage: 'the tool") ?? null;
   const items = itemsOf(planted);
   assert.ok(items.some((i) => i.kind === 'flag' && i.name === '--planted-flag'));
   assert.ok(items.some((i) => i.kind === 'code' && i.name === 'planted-code'));

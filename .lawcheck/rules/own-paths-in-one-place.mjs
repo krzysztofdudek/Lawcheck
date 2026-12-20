@@ -1,15 +1,10 @@
 import { bare } from './lib/code.mjs';
 
-const HOME = 'src/adapters/package.ts';
-const ALSO = ['cli', 'own-files'];
+const READERS = ['tool', 'own-files'];
+const META = /(?<![\w$.])import\s*\.\s*meta(?![\w$])/;
+const message = "reads import.meta; src/adapters/own-files/ computes every path into Lawcheck's own folder, so ask it";
 
-export function check({ files }) {
-  const findings = [];
-  for (const file of files) {
-    if (ALSO.includes(file.type)) continue;
-    file.lines.forEach((text, index) => {
-      if (/(?<![\w$.])import\s*\.\s*meta(?![\w$])/.test(bare(text))) findings.push({ line: index + 1, message: `reads import.meta; ${HOME} computes every path into Lawcheck's own folder, so ask it` });
-    });
-  }
-  return findings;
+export function check({ files: [file] }) {
+  if (READERS.includes(file.type)) return [];
+  return file.lines.flatMap((text, index) => (META.test(bare(text)) ? [{ line: index + 1, message }] : []));
 }

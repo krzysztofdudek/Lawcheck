@@ -540,12 +540,13 @@ test('test 1402: a rule that replaces a method of console or the write of an out
     ['a callback for uncaught exceptions', 'process.setUncaughtExceptionCaptureCallback(() => {});'],
   ];
   for (const [what, code] of leaves) {
-    await withRules({ 'before.mjs': SAYS_PID, 'leaves.mjs': `export function check() { ${code} return [{ message: String(process.pid) }]; }\n`, 'after.mjs': sees }, async (_root, task) => {
+    await withRules({ 'before.mjs': sees, 'leaves.mjs': `export function check() { ${code} return [{ message: String(process.pid) }]; }\n`, 'after.mjs': sees }, async (_root, task) => {
       const [before, leaving, after] = (await runRules([task('before'), task('leaves'), task('after')], 1)).map((outcome) => messages(outcome));
-      assert.deepEqual(leaving, before, `${what}: the rule runs in the runner of the rule before it`);
+      const [shared, , , out, err] = before![0]!.split(' ');
+      assert.deepEqual(leaving, [shared], `${what}: the rule runs in the runner of the rule before it`);
       const [pid, ...seen] = after![0]!.split(' ');
-      assert.notEqual(pid, before![0], `${what}: the next rule has a fresh runner`);
-      assert.deepEqual(seen, ['log', 'error', '', '', 'false'], what);
+      assert.notEqual(pid, shared, `${what}: the next rule has a fresh runner`);
+      assert.deepEqual(seen, ['log', 'error', out, err, 'false'], what);
     });
   }
 });
@@ -572,12 +573,13 @@ test('test 1422: a rule that replaces write on a prototype that standard output 
     ['a prototype further up the chain of standard output', 'Object.getPrototypeOf(Object.getPrototypeOf(process.stdout)).write = function left() { return true; };'],
   ];
   for (const [what, code] of leaves) {
-    await withRules({ 'before.mjs': SAYS_PID, 'leaves.mjs': `export function check() { ${code} return [{ message: String(process.pid) }]; }\n`, 'after.mjs': sees }, async (_root, task) => {
+    await withRules({ 'before.mjs': sees, 'leaves.mjs': `export function check() { ${code} return [{ message: String(process.pid) }]; }\n`, 'after.mjs': sees }, async (_root, task) => {
       const [before, leaving, after] = (await runRules([task('before'), task('leaves'), task('after')], 1)).map((outcome) => messages(outcome));
-      assert.deepEqual(leaving, before, `${what}: the rule runs in the runner of the rule before it`);
+      const [shared, ...writes] = before![0]!.split(' ');
+      assert.deepEqual(leaving, [shared], `${what}: the rule runs in the runner of the rule before it`);
       const [pid, ...seen] = after![0]!.split(' ');
-      assert.notEqual(pid, before![0], `${what}: the next rule has a fresh runner`);
-      assert.deepEqual(seen, ['', ''], what);
+      assert.notEqual(pid, shared, `${what}: the next rule has a fresh runner`);
+      assert.deepEqual(seen, writes, what);
     });
   }
 });

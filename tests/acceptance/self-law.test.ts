@@ -2,17 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { parse } from 'yaml';
+import { join, posix } from 'node:path';
+import { parse, stringify } from 'yaml';
 import { git, GIT_ENV, inTemp, lawcheck, read, ROOT, write } from './helpers.ts';
 import { judge, loadConfig, render } from '../guard/guard.ts';
+import { matchesAny } from '../guard/glob.ts';
 
 const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 // The suite guard reads every test file of both trees with one git process each, which is most of this test's time on a slow runner. The tests are left out before the commits it judges, so no test changes between them and the verdict on the law file depends on none of them; the clone keeps the guard, which judges by the base's own copy, the harness, and the ledgers the guard reads on every run.
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
 const UNRESOLVED = [{ file: 'scripts/grammars.ts', what: '..', answer: 'none', reason: 'unfollowed' }];
-const UNSORTED = new Set(['args', 'check', 'cli', 'config', 'docs', 'doctor', 'environment', 'explain', 'files', 'glob', 'guard', 'init', 'keys', 'law', 'lawchange', 'limits', 'main', 'names', 'output', 'prime', 'programs', 'progress', 'prompt', 'readers', 'review', 'rules', 'setup', 'try', 'types', 'uses', 'verdicts', 'waivers', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['anthropic', 'claude-code', 'codex', 'copilot-cli', 'gemini-cli', 'google', 'http', 'index', 'ollama', 'openai', 'openai-compatible', 'program'].map((name) => `src/providers/${name}.ts`)));
+const UNSORTED = new Set(['args', 'check', 'cli', 'config', 'docs', 'doctor', 'environment', 'explain', 'files', 'glob', 'guard', 'init', 'keys', 'law', 'lawchange', 'limits', 'main', 'names', 'output', 'prime', 'programs', 'progress', 'prompt', 'readers', 'review', 'rules', 'setup', 'try', 'types', 'uses', 'verdicts', 'waivers', 'work'].map((name) => `src/${name}.ts`).concat(['src/bin.cts'], ['anthropic', 'claude-code', 'codex', 'copilot-cli', 'gemini-cli', 'google', 'http', 'index', 'ollama', 'openai', 'openai-compatible', 'program'].map((name) => `src/providers/${name}.ts`), ['src/provider.ts', 'src/runner.ts', 'src/runner-trace.ts', 'plugin/hooks/fit.mjs', 'plugin/hooks/hosts.mjs', 'plugin/hooks/lawcheck-hook.mjs', 'plugin/hooks/messages.mjs', 'plugin/hooks/names.mjs', 'plugin/hooks/snapshot.mjs', 'plugin/hooks/start.mjs', 'plugin/hooks/state.mjs', 'plugin/hooks/turn.mjs', 'brand/css.mjs', 'site/check-docs-card.mjs', 'site/.vitepress/config.ts', 'site/landing/check.mjs', 'site/landing/phone.mjs', 'site/landing/facts.ts', 'site/landing/fragments.ts', 'site/landing/Landing.vue', 'site/landing/.vitepress/config.ts', 'site/landing/hero/hero.mjs', 'site/theme/card.mjs', 'site/theme/seo.mjs', 'site/theme/describe.ts', 'site/theme/film.ts', 'tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']));
 
 interface Finding {
   code: string;
@@ -85,87 +86,182 @@ test('question 160: the files of src that the law leaves without a type are only
   seeRepository();
   const law = git(ROOT, 'show', 'HEAD:.lawcheck/law.yaml');
   assert.deepEqual(exempted(law).filter((name) => !UNSORTED.has(name)), []);
-  assert.ok(law.includes('"!src/{args,'));
-  assert.ok(law.includes('"!src/providers/{anthropic,'));
-  assert.equal(law.split('}.ts"]').length, 2);
-  const widened = law.replace('"!src/{args,', '"!src/{args,law-set,').replace('{anthropic,', '{anthropic,sneak,').replace('}.ts"]', '}.ts", "!src/steps/**"]');
-  assert.deepEqual(exempted(widened).filter((name) => !UNSORTED.has(name)), ['src/law-set.ts', 'src/providers/sneak.ts', 'src/steps/**']);
+  const widened = parse(law) as { types: { source: { paths: string[] } } };
+  widened.types.source.paths.push('!src/{law-set}.ts', '!src/providers/{sneak}.ts', '!src/steps/**');
+  assert.deepEqual(exempted(stringify(widened)).filter((name) => !UNSORTED.has(name)), ['src/law-set.ts', 'src/providers/sneak.ts', 'src/steps/**']);
+});
+
+interface LawType {
+  paths: string[];
+  types?: Record<string, LawType>;
+}
+
+function expanded(pattern: string): string[] {
+  const brace = /^([^{]*)\{([^}]*)\}(.*)$/.exec(pattern);
+  return brace === null ? [pattern] : brace[2]!.split(',').flatMap((part) => expanded(`${brace[1]}${part}${brace[3]}`));
+}
+
+// Every file the law leaves out of a type of any level, and every file of a type that only holds files until they move.
+function unmoved(lawText: string): string[] {
+  const of = (types: Record<string, LawType>): string[] =>
+    Object.entries(types).flatMap(([id, type]) => [
+      ...type.paths.filter((pattern) => id.endsWith('-unmoved') || pattern.startsWith('!')).map((pattern) => pattern.replace(/^!/, '')),
+      ...of(type.types ?? {}),
+    ]);
+  return [...new Set(of((parse(lawText) as { types: Record<string, LawType> }).types).flatMap(expanded))];
+}
+
+function listProblems(lawText: string, list: ReadonlySet<string>, files: string[]): string[] {
+  const held = unmoved(lawText);
+  return [
+    ...held.filter((name) => !list.has(name)).map((name) => `${name} is left out by the law and not listed here`),
+    ...[...list].filter((name) => !held.includes(name)).map((name) => `${name} is listed here and the law leaves it out no more`),
+    ...held.filter((name) => !files.includes(name)).map((name) => `${name} is left out by the law and is no file`),
+  ].sort();
+}
+
+test('question 160: the files the law names as not moved yet are exactly those listed here and each is there, so no name comes in and none comes back', () => {
+  seeRepository();
+  const law = git(ROOT, 'show', 'HEAD:.lawcheck/law.yaml');
+  const files = git(ROOT, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
+  assert.deepEqual(listProblems(law, UNSORTED, files), []);
+  const changed = (change: (types: Record<string, LawType>) => void): string => {
+    const doc = parse(law) as { types: Record<string, LawType> };
+    change(doc.types);
+    return stringify(doc);
+  };
+  // A name comes in: in the list of src/, in a type below another, and in a type that only holds files until they move.
+  const grown = changed((types) => {
+    types.source!.paths.push('!src/main.cts');
+    types.source!.types!.output!.paths.push('!src/output/{sarif}.ts');
+    types['late-unmoved'] = { paths: ['scripts/grammars.ts'] };
+  });
+  assert.deepEqual(listProblems(grown, UNSORTED, [...files, 'src/main.cts']), ['scripts/grammars.ts', 'src/main.cts', 'src/output/sarif.ts'].map((name) => `${name} is left out by the law and not listed here`));
+  // A file moves: its name has to leave the law and the list, and once it left the list the law cannot take it back.
+  const [moved] = UNSORTED;
+  const left = files.filter((name) => name !== moved);
+  const shorter = new Set([...UNSORTED].filter((name) => name !== moved));
+  assert.deepEqual(listProblems(law, UNSORTED, left), [`${moved} is left out by the law and is no file`]);
+  assert.deepEqual(listProblems(law, shorter, files), [`${moved} is left out by the law and not listed here`]);
+  const without = changed((types) => {
+    types.source!.paths = types.source!.paths.flatMap(expanded).filter((pattern) => pattern !== `!${moved}`);
+  });
+  assert.deepEqual(listProblems(without, UNSORTED, left), [`${moved} is listed here and the law leaves it out no more`]);
+  assert.deepEqual(listProblems(without, shorter, left), []);
 });
 
 test('question 160: a committed break of each script rule and a forbidden use are found by the same check', async () => {
   await inTemp(async (dir) => {
     const repo = cloneOfHead(dir);
-    write(repo, 'src/core/break.ts', ["import { readFileSync } from 'node:fs';", "import { step } from '../steps/break.js';", 'export const now = (): number => Date.now() + step() + readFileSync.length;', ''].join('\n'));
-    write(repo, 'src/steps/break.ts', ["import { other } from './cycle.js';", 'export let count = other;', 'export const step = (): number => Number(process.env.N);', 'export const here = (): string => import.meta.url;', ''].join('\n'));
-    write(repo, 'src/steps/cycle.ts', ["import { count } from './break.js';", 'export const other = (): number => count;', ''].join('\n'));
+    write(repo, 'src/core/law/break.ts', ["import { readFileSync } from 'node:fs';", "import { step } from '../../steps/opening/break.js';", 'export const now = (): number => Date.now() + step() + readFileSync.length;', ''].join('\n'));
+    write(repo, 'src/steps/opening/break.ts', ["import { other } from './cycle.js';", 'export let count = other;', 'export const step = (): number => Number(process.env.N);', 'export const here = (): string => import.meta.url;', ''].join('\n'));
+    write(repo, 'src/steps/opening/cycle.ts', ["import { count } from './break.js';", 'export const other = (): number => count;', ''].join('\n'));
+    write(repo, 'src/commands/one/break.ts', ["import { two } from '../two/break.js';", `export const one = (a: 1, b: 2, c: 3, d: 4, e: 5) => [two, a, b, c, d, e, ${'1'.repeat(80)}];`, ...Array.from({ length: 399 }, () => '// a line'), ''].join('\n'));
+    write(repo, 'src/commands/two/break.ts', 'export const two = 2;\nexport const other = () => two;\n');
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'break');
     const { found } = await blocking(repo);
-    const review = 'comments-say-why has no verdict for this content';
-    const word = 'next-keeps-the-users-word has no verdict for this content';
+    const unread = (file: string) => ['comments-say-why', 'next-keeps-the-users-word'].map((rule) => `${file}: warning[not-reviewed] ${rule} has no verdict for this content`);
+    const twin = (file: string) => `warning[names-have-one-home] defines the function other, and so does ${file}; keep one and import it, or name what differs`;
     assert.deepEqual(found, [
-      'src/core/break.ts: warning[not-reviewed] ' + review,
-      "src/core/break.ts:1 warning[layer-imports] imports node:fs, which core may not; it may import from outside: yaml, node:crypto",
-      'src/core/break.ts:2 warning[forbidden-use] core may not use steps (src/steps/break.ts); its may_use is [core]',
-      'src/core/break.ts:3 warning[pure-layers] reads the clock; a core module takes what it needs as an argument',
-      'src/steps/break.ts: warning[not-reviewed] ' + review,
-      'src/steps/break.ts: warning[not-reviewed] ' + word,
-      'src/steps/break.ts:1 warning[no-import-cycles] imports src/steps/cycle.ts, which imports this file back; move what both need into a module that imports neither',
-      'src/steps/break.ts:2 warning[modules-only-declare] keeps the variable count between calls; pass the state in, or hold it in an object the caller creates',
-      'src/steps/break.ts:3 warning[programs-own-the-process] uses process.env outside the programs; take it from the context the program passes',
-      "src/steps/break.ts:4 warning[own-paths-in-one-place] reads import.meta; src/adapters/package.ts computes every path into Lawcheck's own folder, so ask it",
-      'src/steps/cycle.ts: warning[not-reviewed] ' + review,
-      'src/steps/cycle.ts: warning[not-reviewed] ' + word,
-      'src/steps/cycle.ts:1 warning[no-import-cycles] imports src/steps/break.ts, which imports this file back; move what both need into a module that imports neither',
+      ...['src/core/law/break.ts', 'src/steps/opening/break.ts', 'src/steps/opening/cycle.ts', 'src/commands/one/break.ts', 'src/commands/two/break.ts'].flatMap(unread),
+      'src/core/law/break.ts:1 warning[layer-imports] imports node:fs, which law-model may not; it may import from outside: yaml',
+      'src/core/law/break.ts:2 warning[forbidden-use] law-model may not use opening (src/steps/opening/break.ts); its may_use is [law-model, report, text]',
+      'src/core/law/break.ts:3 warning[pure-layers] reads the clock; a law-model module takes what it needs as an argument',
+      'src/steps/opening/break.ts:1 warning[no-import-cycles] imports src/steps/opening/cycle.ts, which imports this file back; move what both need into a module that imports neither',
+      'src/steps/opening/break.ts:2 warning[modules-only-declare] keeps the variable count between calls; pass the state in, or hold it in an object the caller creates',
+      'src/steps/opening/break.ts:3 warning[programs-own-the-process] uses process.env outside the programs; take it from the context the program passes',
+      "src/steps/opening/break.ts:4 warning[own-paths-in-one-place] reads import.meta; src/adapters/own-files/ computes every path into Lawcheck's own folder, so ask it",
+      'src/steps/opening/cycle.ts:1 warning[no-import-cycles] imports src/steps/opening/break.ts, which imports this file back; move what both need into a module that imports neither',
+      `src/steps/opening/cycle.ts:2 ${twin('src/commands/two/break.ts')}`,
+      'src/commands/one/break.ts: warning[files-stay-small] has 401 lines, and the most is 400; move one of its jobs into a module of its own',
+      'src/commands/one/break.ts:1 warning[commands-stay-apart] uses src/commands/two/break.ts of the command two; move what both commands need into src/steps/',
+      'src/commands/one/break.ts:2 warning[functions-stay-small] one has 5 parameters, and the most is 4; pass what belongs together as one object',
+      'src/commands/one/break.ts:2 warning[lines-stay-readable] has 156 characters of code, its strings and comments left out, and the most is 140; break the line, or give a part of it a name',
+      `src/commands/two/break.ts:2 ${twin('src/steps/opening/cycle.ts')}`,
     ].sort());
   });
 });
 
-const LAYERING = [
-  'lawcheck: 0.1.0',
-  '',
-  'types:',
-  '  commands:',
-  '    paths: ["src/{check,docs,doctor,explain,init,prime,try}.ts"]',
-  '    may_use: [review, providers, rule-runs, provider-contract, rest]',
-  '  review:',
-  '    paths: ["src/review.ts"]',
-  '    may_use: [rule-runs, provider-contract, rest]',
-  '  providers:',
-  '    paths: ["src/providers/**"]',
-  '    may_use: [providers, provider-contract, rest]',
-  '  rule-runs:',
-  '    paths: ["src/rules.ts"]',
-  '  provider-contract:',
-  '    paths: ["src/provider.ts"]',
-  '  rest:',
-  '    paths: ["**", "!src/{check,docs,doctor,explain,init,prime,provider,review,rules,try}.ts", "!src/providers/**"]',
-  '',
-].join('\n');
+const COMMANDS = ['check', 'docs', 'doctor', 'explain', 'init', 'prime', 'try'];
+
+// Each entry names where the code lies before and after its move into the folder of its layer, so a move changes nothing here. One type per command: a command may import its own folder and no other command.
+function layering(commands: string[]): string {
+  const calls = ['src/review.ts', 'src/steps/running/review*.ts', 'src/steps/running/review*/**'];
+  const providers = ['src/providers/**', 'src/adapters/providers/**'];
+  const runs = ['src/rules.ts', 'src/steps/running/script*.ts', 'src/steps/running/companion*.ts', 'src/adapters/rule-host/**'];
+  const contract = ['src/provider.ts'];
+  const rest = ['**', ...[...calls, ...providers, ...runs, ...contract, `src/{${commands.join(',')}}.ts`, 'src/commands/**'].map((path) => `!${path}`)];
+  const types = Object.fromEntries(commands.map((name) => [`command-${name}`, { paths: [`src/${name}.ts`, `src/commands/${name}.ts`, `src/commands/${name}/**`], may_use: [`command-${name}`, 'review', 'providers', 'rule-runs', 'provider-contract', 'rest'] }]));
+  return stringify({
+    lawcheck: '0.1.0',
+    types: {
+      ...types,
+      review: { paths: calls, may_use: ['review', 'rule-runs', 'provider-contract', 'rest'] },
+      providers: { paths: providers, may_use: ['providers', 'provider-contract', 'rest'] },
+      'rule-runs': { paths: runs },
+      'provider-contract': { paths: contract },
+      rest: { paths: rest },
+    },
+  });
+}
+
+async function forbidden(repo: string, law: string, message: string): Promise<string[]> {
+  rmSync(join(repo, '.lawcheck/rules'), { recursive: true, force: true });
+  write(repo, '.lawcheck/law.yaml', law);
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', message);
+  const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--json']);
+  assert.equal(run.stderr, '');
+  assert.equal(run.code, 0, run.stdout);
+  const report = JSON.parse(run.stdout) as Report;
+  return report.findings.filter((f) => f.code === 'forbidden-use').map((f) => `${f.file}:${f.line ?? ''} ${f.message}`).sort();
+}
 
 test('R-5: no command imports another, the call loop of the reviewer takes the contract of a provider and no provider, and no provider uses the runs of script rules', async () => {
   await inTemp(async (dir) => {
-    const repo = cloneOfHead(dir);
-    rmSync(join(repo, '.lawcheck/rules'), { recursive: true, force: true });
-    write(repo, '.lawcheck/law.yaml', LAYERING);
-    git(repo, 'add', '-A');
-    git(repo, 'commit', '-q', '-m', 'the layers of R-5');
-    const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--json']);
-    assert.equal(run.stderr, '');
-    assert.equal(run.code, 0, run.stdout);
-    const report = JSON.parse(run.stdout) as Report;
-    const found = report.findings.filter((f) => f.code === 'forbidden-use').map((f) => `${f.file}:${f.line ?? ''} ${f.message}`).sort();
-    assert.deepEqual(found, []);
+    assert.deepEqual(await forbidden(cloneOfHead(dir), layering(COMMANDS), 'the layers of R-5'), []);
   });
 });
 
-test('R-81: src/runner.ts has the type rule-runner, so the runner of script rules using a module of Lawcheck is a forbidden-use', async () => {
+test('R-5: control, the same layers find a command that imports a command with either or both in src/commands/, and a use planted in the folders of the call loop and the providers', async () => {
   await inTemp(async (dir) => {
     const repo = cloneOfHead(dir);
-    write(repo, 'src/runner.ts', `import { count } from './limits.js';\n${read(repo, 'src/runner.ts')}`);
-    git(repo, 'commit', '-q', '-a', '-m', 'the runner uses the limits');
-    const { found } = await blocking(repo);
-    assert.deepEqual(found.filter((line) => line.includes('[forbidden-use]')), ['src/runner.ts:1 warning[forbidden-use] rule-runner may not use src/limits.ts, which has no type; its may_use is [rule-runner]']);
+    write(repo, 'src/r5old.ts', "import './commands/r5new/own.js';\n");
+    write(repo, 'src/commands/r5new/own.ts', 'export const own = 1;\n');
+    write(repo, 'src/commands/r5new/beside.ts', "import './own.js';\n");
+    write(repo, 'src/commands/r5late/takes-old.ts', "import '../../r5old.js';\n");
+    write(repo, 'src/commands/r5late/takes-new.ts', "import '../r5new/own.js';\n");
+    write(repo, 'src/adapters/rule-host/r5runs.ts', 'export const runs = 1;\n');
+    write(repo, 'src/adapters/providers/r5provider.ts', "import '../rule-host/r5runs.js';\n");
+    write(repo, 'src/steps/running/review-r5.ts', "import '../../adapters/providers/r5provider.js';\n");
+    const found = await forbidden(repo, layering([...COMMANDS, 'r5old', 'r5new', 'r5late']), 'the layers of R-5 and the uses they forbid');
+    assert.deepEqual(found.map((line) => line.split(' ')[0]), [
+      'src/adapters/providers/r5provider.ts:1',
+      'src/commands/r5late/takes-new.ts:1',
+      'src/commands/r5late/takes-old.ts:1',
+      'src/r5old.ts:1',
+      'src/steps/running/review-r5.ts:1',
+    ], found.join('\n'));
+  });
+});
+
+test('R-81: the runner of script rules has a type of its own, so its using a module of Lawcheck is a forbidden-use', async () => {
+  await inTemp(async (dir) => {
+    const repo = cloneOfHead(dir);
+    const { types } = parse(read(repo, '.lawcheck/law.yaml')) as { types: Record<string, LawType> };
+    const files = git(repo, 'ls-files', 'src').split('\n');
+    const [found] = Object.entries({ 'runner-unmoved': types['runner-unmoved'], runner: types.source!.types!.runner }).flatMap(([type, law]) => files.filter((path) => law !== undefined && matchesAny(path, law.paths)).map((path) => ({ type, path })));
+    assert.ok(found !== undefined, 'no file of src/ has the type of the runner');
+    const { type, path: runner } = found;
+    const used = posix.relative(posix.dirname(runner), 'src/core/law/r81.js');
+    write(repo, 'src/core/law/r81.ts', 'export const count = 1;\n');
+    write(repo, runner, `import { count } from '${used.startsWith('.') ? used : `./${used}`}';\n${read(repo, runner)}`);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'the runner uses a module of Lawcheck');
+    const { found: findings } = await blocking(repo);
+    const mayUse = { 'runner-unmoved': 'runner-unmoved', runner: 'runner, protocol' }[type];
+    assert.deepEqual(findings.filter((line) => line.includes('[forbidden-use]')), [`${runner}:1 warning[forbidden-use] ${type} may not use law-model (src/core/law/r81.ts); its may_use is [${mayUse}]`]);
   });
 });
 
@@ -176,7 +272,7 @@ test("R-10: a commit that takes the rules off a type of Lawcheck's own law and b
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'the tests left out');
     const law = read(repo, '.lawcheck/law.yaml');
-    const widened = law.replace(/(\n {2}build-scripts:\n(?: {4}.*\n)*?) {4}rules: \[layer-imports, comments-say-why\]\n/, '$1    rules: []\n');
+    const widened = law.replace(/(\n {2}build-script:\n(?: {4}.*\n)*?) {4}rules: \[.*\]\n/, '$1    rules: []\n');
     assert.notEqual(widened, law);
     write(repo, '.lawcheck/law.yaml', widened);
     write(repo, 'scripts/sneak.ts', "import { parse } from 'yaml';\nexport const read = parse;\n");
@@ -190,7 +286,7 @@ test("R-10: a commit that takes the rules off a type of Lawcheck's own law and b
     assert.equal(refused.passed, false, render(refused));
     assert.deepEqual(refused.findings.filter((f) => !f.cleared).map((f) => `${f.kind} ${f.subject}`), ['law-changed .lawcheck/law.yaml']);
     const today = new Date().toISOString().slice(0, 10);
-    write(repo, 'tests/weakenings.md', `${read(repo, 'tests/weakenings.md')}| ${today} | .lawcheck/law.yaml | law-changed | build-scripts keeps no rule | .lawcheck/law.yaml | reviewer the fresh reviewer of this change |\n`);
+    write(repo, 'tests/weakenings.md', `${read(repo, 'tests/weakenings.md')}| ${today} | .lawcheck/law.yaml | law-changed | build-script keeps no rule | .lawcheck/law.yaml | reviewer the fresh reviewer of this change |\n`);
     git(repo, 'commit', '-q', '-a', '-m', 'the row of the change of the law');
     const cleared = judge(repo, 'HEAD~2', 'HEAD', loadConfig());
     assert.equal(cleared.passed, true, render(cleared));

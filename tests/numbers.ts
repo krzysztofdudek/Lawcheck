@@ -463,7 +463,7 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/security/secrets.test.ts > S3-2: a reply of anthropic that echoes the key shows it as [key] in every output and file, for pass with the key in prose (I-secret-1)': { fixed: 0, measured: { win32: 6_149 } },
   'tests/security/secrets.test.ts > S3-2: the key of anthropic appears in no output, file, temporary file or request but its own header, for a reply that is pass (I-secret-1)': { fixed: 0, measured: { win32: 6_142 } },
   'tests/limits/sizes.test.ts > test 231: S1-4, S5-2, a text file of 600 MB is file-too-large with its path, in check, doctor, explain and try': { fixed: 0, measured: { win32: 6_140 } },
-  'tests/acceptance/self-law-rules.test.ts > question 160: own-paths-in-one-place, import.meta outside src/adapters/package.ts and src/cli.ts is found': { fixed: 0, measured: { win32: 6_132 } },
+  'tests/acceptance/self-law-rules.test.ts > question 160: own-paths-in-one-place, import.meta outside src/adapters/own-files/ and the tool is found': { fixed: 0, measured: { win32: 6_132 } },
   'tests/acceptance/prime.test.ts > test 100: prime in S, its JSON, and from a subdirectory': { fixed: 0, measured: { win32: 6_130 } },
   'tests/acceptance/paths.test.ts > test 144: paths with the flags of a change, and a path outside the root': { fixed: 0, measured: { win32: 6_064 } },
   'tests/acceptance/uses.test.ts > test 91: may_use: [] forbids every file, the own type included': { fixed: 0, measured: { win32: 6_037 } },
@@ -575,8 +575,8 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/security/frame-review.test.ts > S3-1: check --review records no pass for close-why.ts with a reviewer that takes every separator for a line end': { fixed: 0, measured: { win32: 4_026 } },
   'tests/guard/guard.test.ts > question 95: the suite guard, case accepted-test-removed-with-row': { fixed: 0, measured: { win32: 4_025 } },
   'tests/guard/guard.test.ts > question 95: the suite guard, case refused-self-law-waiver-added': { fixed: 0, measured: { win32: 4_001 } },
-  // Measured on Nightly run 43965209262 (seven entries of the list): each entry builds the broken code and runs its test; the run took 8.2 s with five.
-  'tests/sabotage/sabotage.nightly.test.ts > question 95: the sabotage list, every break of the list turns its test red': { fixed: 0, measured: { linux: 21_000 } },
+  // Not the longest time measured, which is 384 s for 83 entries on Nightly run 45817348237, 4.6 s each: the test grows with the list, and SLOW_MARGIN times that would let it hang for two hours. This gives 840 s, the time of about 180 entries.
+  'tests/sabotage/sabotage.nightly.test.ts > question 95: the sabotage list, every break of the list turns its test red': { fixed: 0, measured: { linux: 42_000 } },
 
   // The longest time on the Windows three-times jobs: for the CI page, of the Nightly 45057543660, the first where its scenario passed its assertions on Windows; for the adopt page, of the Nightlies 45049413622 and 45057543660. Every round included.
   'tests/contract/docs-examples.test.ts > test 432: the scenario of docs/ci.md runs the blocks it claims, and each output the page shows is the one the tool prints, byte for byte': { fixed: 0, measured: { win32: 30_216 } },

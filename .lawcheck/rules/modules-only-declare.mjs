@@ -1,52 +1,58 @@
-import { bare } from './lib/code.mjs';
+import { changesOf, computes, KEEP, keeps, unwrapped } from './lib/state.mjs';
+import { fieldOf, rootOf } from './lib/tree.mjs';
 
-const PROGRAMS = ['cli', 'rule-runner', 'guard', 'plugin-entry'];
-const STATEMENT = /^(?:if|for|while|do|try|switch|await|new|void|throw)\b|^[(\[!;]|^[A-Za-z_$][\w$]*(?:\s*\.\s*[\w$]+)*\s*(?:\(|\[|=(?!=)|\+\+|--)/;
-const DECLARES = /^(?:import|export|const|let|var|function|async|class|interface|type|enum|declare|abstract)\b/;
-const STATE = /^(?:export\s+)?(?:let|var)\s+([\w$]+)/;
-const CONSTANT = /^(?:export\s+)?const\s+([\w$]+)[^=]*=\s*(.*)$/;
-const FUNCTION = /^(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]*)?=>|[\w$]+\s*=>)/;
-const EMPTY_STORE = /^new\s+(Set|Map|WeakMap|WeakSet)\s*(?:<[^(]*>)?\(\s*\)/;
-const EMPTY_LITERAL = /^(\{\s*\}|\[\s*\])\s*(?:as\s[^;]*)?;?\s*$/;
-const READS_AT_LOAD = /(?<![\w$])([\w$]+Sync)\s*\(/;
-const CREATES = /^(?:new\s+)?((?:[\w$]+\s*\.\s*)*(?:create|make|start|open|register|init|spawn|connect)[\w$]*)\s*\(/;
-const STATIC = /^\s*static\s+(readonly\s+)?(#?[\w$]+)[^=(]*=(?![=>])\s*(.*)$/;
-const KEEP = '; pass the state in, or hold it in an object the caller creates';
-const AT_LOAD = 'when the module loads; make it a function';
+// A program and a thread start when they load.
+const PROGRAMS = ['tool', 'runner', 'runner-unmoved', 'guard', 'parser', 'plugin-program'];
+const DECLARES = new Set(['import_statement', 'export_statement', 'function_declaration', 'generator_function_declaration', 'function_signature', 'interface_declaration', 'type_alias_declaration', 'enum_declaration', 'ambient_declaration', 'empty_statement', 'comment', 'hash_bang_line']);
+const CLASSES = new Set(['class_declaration', 'abstract_class_declaration', 'class']);
+const FIELDS = new Set(['public_field_definition', 'field_definition']);
+const RUNS = 'runs a statement when the module loads; put it in a function that a program calls';
 
-function constant(name, value) {
-  let match;
-  if ((match = value.match(EMPTY_STORE)) !== null) return `keeps the ${match[1]} ${name} between calls${KEEP}`;
-  if ((match = value.match(EMPTY_LITERAL)) !== null) return `keeps the empty ${match[1].startsWith('{') ? 'object' : 'array'} ${name} between calls${KEEP}`;
-  if (/^\(\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]*)?=>|[\w$]+\s*=>)/.test(value)) return `computes ${name} by running a function ${AT_LOAD}`;
-  if (FUNCTION.test(value)) return null;
-  if (/^await\b/.test(value)) return `computes ${name} with await ${AT_LOAD}`;
-  if ((match = value.match(READS_AT_LOAD)) !== null) return `computes ${name} with ${match[1]} ${AT_LOAD}`;
-  if ((match = value.match(CREATES)) !== null) return `creates ${name} with ${match[1].replace(/\s+/g, '')} ${AT_LOAD}`;
-  return null;
-}
-
-export function check({ files }) {
+function ofClass(node, text) {
   const findings = [];
-  for (const file of files) {
-    if (PROGRAMS.includes(file.type)) continue;
-    file.lines.forEach((text, index) => {
-      const code = bare(text);
-      const line = index + 1;
-      let match;
-      if ((match = code.match(STATIC)) !== null) {
-        if (match[1] === undefined || EMPTY_STORE.test(match[3]) || EMPTY_LITERAL.test(match[3])) {
-          findings.push({ line, message: `keeps the static field ${match[2]} between calls${KEEP}` });
-        }
-        return;
-      }
-      if (!DECLARES.test(code) && STATEMENT.test(code)) findings.push({ line, message: 'runs a statement when the module loads; put it in a function that a program calls' });
-      else if ((match = code.match(STATE)) !== null) findings.push({ line, message: `keeps the variable ${match[1]} between calls${KEEP}` });
-      else if ((match = code.match(CONSTANT)) !== null) {
-        const message = constant(match[1], match[2]);
-        if (message !== null) findings.push({ line, message });
-      }
-    });
+  for (const member of fieldOf(node, 'body').children) {
+    if (member.type === 'class_static_block') findings.push({ line: member.line, message: RUNS });
+    if (!FIELDS.has(member.type) || !member.children.some((child) => child.type === 'static')) continue;
+    const name = fieldOf(member, 'name') ?? fieldOf(member, 'property');
+    const value = fieldOf(member, 'value');
+    const fixed = member.children.some((child) => child.type === 'readonly');
+    const keptEmpty = value !== undefined && keeps(unwrapped(value), text) !== null;
+    if (!fixed || keptEmpty) findings.push({ line: member.line, message: `keeps the static field ${text.slice(name.start, name.end)} between calls${KEEP}` });
   }
   return findings;
+}
+
+function ofVariables(node, text, changes) {
+  const constant = node.children.some((child) => child.type === 'const');
+  return node.children.filter((child) => child.type === 'variable_declarator').flatMap((declared) => {
+    const at = fieldOf(declared, 'name');
+    const name = text.slice(at.start, at.end);
+    const value = fieldOf(declared, 'value');
+    const message = constant && value !== undefined ? constantProblem(name, unwrapped(value), text, changes) : `keeps the variable ${name} between calls${KEEP}`;
+    return message === null ? [] : [{ line: declared.line, message }];
+  });
+}
+
+function constantProblem(name, value, text, changes) {
+  const kept = keeps(value, text);
+  if (kept !== null) return `keeps the ${kept} ${name} between calls${KEEP}`;
+  const computed = computes(value, text);
+  if (computed !== null) return computed.replace('NAME', name);
+  return changes.has(name) ? `keeps ${name}, which line ${changes.get(name)} changes, between calls${KEEP}` : null;
+}
+
+function statement(node) {
+  return node.type === 'export_statement' ? (fieldOf(node, 'declaration') ?? node) : node;
+}
+
+export async function check({ files: [file] }) {
+  if (PROGRAMS.includes(file.type)) return [];
+  const root = await rootOf(file);
+  if (root === null) return [];
+  const changes = changesOf(root, file.text);
+  return root.children.map(statement).flatMap((node) => {
+    if (CLASSES.has(node.type)) return ofClass(node, file.text);
+    if (node.type === 'lexical_declaration' || node.type === 'variable_declaration') return ofVariables(node, file.text, changes);
+    return DECLARES.has(node.type) ? [] : [{ line: node.line, message: RUNS }];
+  });
 }
