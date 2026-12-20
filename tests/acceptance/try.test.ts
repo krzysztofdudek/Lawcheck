@@ -396,7 +396,7 @@ const tryingReviewer = (args: string[]) => ['try', 'clear-errors', ...(args.incl
 const contextUnread: Fault = {
   name: 'a context file too large to read',
   plant: (r) => sparse(r, 'docs/errors.md', textHead('# Errors\n'), 16 * MiB + 1),
-  says: ['lawcheck: ERROR  1 error', 'docs/errors.md  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: leave docs/errors.md out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run lawcheck try again'],
+  says: ['lawcheck: ERROR  1 error', 'docs/errors.md  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: make docs/errors.md smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck try again'],
 };
 const tooLarge: Fault = {
   name: 'a prompt past its limit',
@@ -409,7 +409,7 @@ const tooMany: Fault = {
   says: [
     'lawcheck: ERROR  1 error',
     '.lawcheck/rules/no-console.mjs  error[too-many-findings]  returns 4,097 findings with 16,781,312 characters of message in this run; the rules of a run may return 200,000 findings with 16,777,216 characters of message in all, and they returned 4,097 with 16,781,312',
-    'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck try again',
+    'next: make the rules return fewer findings, or ask the user to narrow the types that list them, then run lawcheck try again',
   ],
 };
 const MOVE = 'next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again';

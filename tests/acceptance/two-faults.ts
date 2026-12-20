@@ -168,7 +168,7 @@ export const tooLargeToType = (run: string): Fault => ({
   says: [
     'lawcheck: ERROR  1 error',
     'src/core/big.ts  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold',
-    `next: leave src/core/big.ts out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run ${run}`,
+    `next: make src/core/big.ts smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run ${run}`,
   ],
 });
 
@@ -214,6 +214,6 @@ export const withSlowRule = (run: string, module: string, source: string, spinsO
       name: 'a rule still running when the time of the rules is over',
       cli,
       plant: (r) => write(r, module, source),
-      says: ['lawcheck: ERROR  1 error', `${module}  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the slow rules faster, or narrow the types that list them, then run ${run}`],
+      says: ['lawcheck: ERROR  1 error', `${module}  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the slow rules faster, or ask the user to narrow the types that list them, then run ${run}`],
     }),
   );

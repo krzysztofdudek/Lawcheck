@@ -950,7 +950,7 @@ const ruleReturnsTooMany: Fault = {
   says: [
     'lawcheck: ERROR  1 error',
     '.lawcheck/rules/no-console.mjs  error[too-many-findings]  returns 4,097 findings with 16,781,312 characters of message in this run; the rules of a run may return 200,000 findings with 16,777,216 characters of message in all, and they returned 4,097 with 16,781,312',
-    'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck check',
+    'next: make the rules return fewer findings, or ask the user to narrow the types that list them, then run lawcheck check',
   ],
 };
 // The uses of App.java need what every Java file declares, and no type takes the one that is too large to read.
@@ -961,7 +961,7 @@ const usesUnread: Fault = {
     write(r, 'jvm/App.java', 'class App { }\n');
     sparse(r, 'gen/Big.java', textHead('class Big { }\n'), 16 * MiB + 1);
   },
-  says: ['lawcheck: ERROR  1 error', 'gen/Big.java  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: leave gen/Big.java out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run lawcheck check'],
+  says: ['lawcheck: ERROR  1 error', 'gen/Big.java  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: make gen/Big.java smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check'],
 };
 const untypedPastTheLimit: Fault = {
   name: 'an untyped file past the limit of findings',

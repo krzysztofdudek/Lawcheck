@@ -409,7 +409,7 @@ A type's `paths` match a generated file, a bundle or a data dump.
 
 **Fix**
 
-Add a pattern that starts with `!` to the type's `paths`, such as `"!src/core/edge.ts"`. You can make the file smaller instead. For a law or a config over 1 MiB, shorten that file.
+Make the file smaller. For a law or a config over 1 MiB, shorten that file. A file that has to stay this large can be left out of the type: add a pattern that starts with `!` to the type's `paths`, such as `"!src/core/edge.ts"`. Leaving a file out is the user's decision.
 
 **Example**
 
@@ -420,7 +420,7 @@ lawcheck: ERROR  1 error
 src/core/edge.ts  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold
   why:  a run holds every file it reads as text in memory, so one file may hold only so much
 
-next: leave src/core/edge.ts out of the types with a pattern that starts with ! in .lawcheck/law.yaml, or make it smaller than 16 MiB, then run lawcheck check
+next: make src/core/edge.ts smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check
 ```
 
 ## text-too-large
@@ -435,7 +435,7 @@ The types match large files whose text adds up to more than 128 MiB, such as a f
 
 **Fix**
 
-Add `!` patterns to the `paths` of the types, so the files they match hold at most 128 MiB of text.
+Make the files that the types match smaller, so that together they hold at most 128 MiB of text. You can add `!` patterns to the `paths` of the types instead. Leaving files out is the user's decision.
 
 **Example**
 
@@ -446,7 +446,7 @@ lawcheck: ERROR  1 error
 src/core/big/t9.ts  error[text-too-large]  the text of the files read in this run reaches 141,557,827 bytes with this file, more than the 128 MiB one run may read
   why:  a run holds the text it reads in memory, so all of it may hold only so much
 
-next: narrow the paths of the types in .lawcheck/law.yaml, so that the files they match hold at most 128 MiB of text, then run lawcheck check
+next: make the files that the types match smaller, so that together they hold at most 128 MiB of text, or ask the user to narrow the paths of the types in .lawcheck/law.yaml, then run lawcheck check
 ```
 
 ## file-unwritable
@@ -761,7 +761,7 @@ A rule reports every line of a file, or a type that matches generated code lists
 
 **Fix**
 
-Edit the rule so it returns one finding for each line that breaks it, or narrow the `paths` of the types that list it.
+Edit the rule so it returns one finding for each line that breaks it. You can narrow the `paths` of the types that list it instead. Narrowing a type is the user's decision.
 
 **Example**
 
@@ -772,7 +772,7 @@ lawcheck: ERROR  1 error
 .lawcheck/rules/no-console.mjs  error[too-many-findings]  returns 200,001 findings with 200,001 characters of message in this run; the rules of a run may return 200,000 findings with 16,777,216 characters of message in all, and they returned 200,001 with 200,001
   why:  a run holds every finding in memory, so it may hold only so many
 
-next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck check
+next: make the rules return fewer findings, or ask the user to narrow the types that list them, then run lawcheck check
 ```
 
 ## rules-too-slow
@@ -789,7 +789,7 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 **Fix**
 
-Edit the rules the error names so each file takes less time, or narrow the `paths` of the types that list them.
+Edit the rules the error names so each file takes less time. You can narrow the `paths` of the types that list them instead. Narrowing a type is the user's decision.
 
 **Example**
 
@@ -802,7 +802,7 @@ lawcheck: ERROR  3 errors
 .lawcheck/rules/slow-b.mjs  error[rules-too-slow]  had not finished on src/core/f21.ts when the script rules of this run passed the 600 seconds they may take together
 .lawcheck/rules/slow-c.mjs  error[rules-too-slow]  had not finished on src/core/f21.ts when the script rules of this run passed the 600 seconds they may take together
 
-next: make the slow rules faster, or narrow the types that list them, then run lawcheck check
+next: make the slow rules faster, or ask the user to narrow the types that list them, then run lawcheck check
 ```
 
 ## parser-failed

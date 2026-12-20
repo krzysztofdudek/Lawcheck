@@ -55,7 +55,7 @@ test('test 236: S2-1, 200,001 and 1,000,000 findings from one rule, and 300,000 
         const result = await run(fresh, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
         assert.equal(
           result.stdout,
-          ['lawcheck: ERROR  1 error', '', line, '  why:  a run holds every finding in memory, so it may hold only so many', '', 'next: make the rules return fewer findings, or narrow the types that list them, then run lawcheck check', ''].join('\n'),
+          ['lawcheck: ERROR  1 error', '', line, '  why:  a run holds every finding in memory, so it may hold only so many', '', 'next: make the rules return fewer findings, or ask the user to narrow the types that list them, then run lawcheck check', ''].join('\n'),
         );
         assert.equal(result.stderr, '');
         assert.equal(result.code, 2);
