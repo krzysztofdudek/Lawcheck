@@ -398,7 +398,7 @@ next: make src/core/price.ts readable, then run lawcheck check
 
 **Meaning**
 
-A file changed while the run read it. A run can read a file more than once: to give it its [type](concepts.md#type), to judge it, and to send it to the reviewer. Lawcheck compares the size of the file and the times of its last change with what it found first. When they differ, or the file is gone, the run stops.
+A file changed while the run read it. A run can read a file more than once: to give it its [type](concepts.md#type), to judge it, and to send it to the reviewer. Lawcheck compares the size of the file and the times of its last change with what it found first. When they differ, or the file is gone, the run stops. Before it sends a file to the reviewer, it also compares the text of the file, and of the files its companion names, with the text it judged. The message then names each of these files.
 
 **Typical cause**
 

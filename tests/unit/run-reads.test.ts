@@ -20,8 +20,8 @@ interface Seen {
   whole: string[];
 }
 
-// The disk of a run, which counts what the run asks for. before is told of each read of a whole file and which read of that file it is.
-function counting(seen: Seen, before: (path: string, time: number) => void = () => undefined): (doors: Doors) => Partial<Doors> {
+// The disk of a run, which counts what the run asks for. before is told of each read of a whole file and which read of that file it is, and can answer it in place of the disk.
+function counting(seen: Seen, before: (path: string, time: number) => unknown = () => undefined): (doors: Doors) => Partial<Doors> {
   return ({ disk }) => ({
     disk: {
       ...disk,
@@ -30,8 +30,8 @@ function counting(seen: Seen, before: (path: string, time: number) => void = () 
         const own = disk.onceReader(root);
         const read = (path: string) => {
           seen.read.push(path);
-          before(path, seen.read.filter((one) => one === path).length);
-          return own(path);
+          const given = before(path, seen.read.filter((one) => one === path).length);
+          return given instanceof Uint8Array ? given : own(path);
         };
         return Object.assign(read, { startsBinary: (path: string) => (seen.looked.push(path), own.startsBinary(path)) });
       },
@@ -213,5 +213,46 @@ test('test 1646: another text of the same size under the old time of its content
       syncBuiltinESMExports();
     }
     assert.ok(writes > 0);
+  });
+});
+
+// The disk gives another text of the same size and says nothing of a change, as one whose clock did not tick between the two writes.
+test('test 1662: a review is not asked about a text that changed without a sign from the disk, so no pass is kept for a text the reviewer never saw, whether the judged file or its companion changed', async () => {
+  const cases: [string, string, string][] = [
+    ['src/a.ts', 'export const a = 1;\n', 'export const a = 2;\n'],
+    ['docs/a.ts', 'About a.\n', 'About b.\n'],
+  ];
+  for (const [path, first, then] of cases) {
+    await inTemp(async (dir) => {
+      const repo = newRepository(dir, REVIEWED);
+      append(repo, 'src/a.ts', '\n');
+      const text = path === 'src/a.ts' ? `${then}\n` : then;
+      assert.equal(readFileSync(join(repo, path), 'utf8').length, text.length, first);
+      const asked: string[] = [];
+      const counted = { providers: { createProvider: () => ({ keys: [], ready: () => null, fix: () => 'fix it', ask: async (prompt: string) => (asked.push(prompt), { answer: '{"verdict": "pass", "findings": []}' }) }) } as never };
+      const silent = (one: string, time: number) => (one === path && time === 2 ? Buffer.from(text) : undefined);
+      const result = await inside(repo, [...CHECK, '--review'], GIT_ENV, (doors) => ({ ...counted, ...counting(nothing(), silent)(doors) }));
+      assert.equal(result.code, 2, result.stdout);
+      assert.match(result.stdout, /^src\/a\.ts {2}error\[file-changed\] {2}the file, or one that goes into its prompt \(docs\/a\.ts\), changed while the run read it$/m);
+      assert.match(result.stdout, /^next: run lawcheck check again once nothing writes to src\/a\.ts$/m);
+      assert.deepEqual(asked, [], path);
+      const after = await inside(repo, CHECK, GIT_ENV);
+      assert.match(after.stdout, /^src\/a\.ts {2}error\[not-reviewed\]/m, path);
+    });
+  }
+});
+
+test('test 1663: what the reader cache keeps of a file is what the text its entry is named after declares, so a text that changes between two reads leaves no wrong entry', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, JAVA);
+    append(repo, 'app/Shop.java', '\n');
+    const other = JAVA['lib/Price.java'].replace('Price', 'Prize');
+    // Each read but the first gets another text, so a second read would name the entry after one text and fill it from the other.
+    const later = (path: string, time: number) => (path === 'lib/Price.java' && time > 1 ? Buffer.from(other) : undefined);
+    const forbidden = /^app\/Shop\.java:\d+ {2}error\[forbidden-use\] {2}app may not use lib \(lib\/Price\.java\); its may_use is \[app\]$/m;
+    const seen = nothing();
+    assert.match((await inside(repo, CHECK, GIT_ENV, counting(seen, later))).stdout, forbidden);
+    assert.equal(seen.read.filter((path) => path === 'lib/Price.java').length, 1);
+    assert.match((await inside(repo, CHECK, GIT_ENV)).stdout, forbidden);
   });
 });

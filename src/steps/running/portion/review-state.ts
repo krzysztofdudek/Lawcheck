@@ -2,10 +2,12 @@ import type { Passes } from '../../../core/doors/verdicts.js';
 import type { Law } from '../../../core/law/law.js';
 import type { ReviewerRule } from '../../../core/law/rule-files.js';
 import type { Read } from '../../../core/law/typing.js';
+import { fileChanged, Stop } from '../../../core/report/errors.js';
 import type { AnswerFinding } from '../../../core/review/answer.js';
 import { buildPrompt, FRAME, size } from '../../../core/review/prompt.js';
 import type { PromptInput } from '../../../core/review/prompt.js';
 import { reviewKey } from '../../../core/review/review-key.js';
+import type { KeyInput } from '../../../core/review/review-key.js';
 import type { ReviewerConfig } from '../../../core/settings/settings.js';
 import { decode, splitLines } from '../../../core/text/lines.js';
 import { waivedLines } from '../../../core/waivers/waivers.js';
@@ -56,25 +58,37 @@ export interface Review {
   state(passes: Passes, again?: boolean): ReviewState;
 }
 
+type Named = Omit<PromptInput, 'context' | 'fileText'> & Pick<KeyInput, 'ruleId' | 'companion'>;
+
 interface PromptSources {
   // What the run holds anyway.
-  named: Omit<PromptInput, 'context' | 'fileText'>;
+  named: Named;
   own: ContextFile[];
   // What is read again.
   companions: string[];
+  // The key of the texts the run judged.
+  key: string;
 }
 
-// Outside the function that holds the texts, since a function made there would keep them for as long as the review waits.
-function promptLater(read: Read, { named, own, companions }: PromptSources): () => string {
+type Parts = Named & Pick<PromptInput, 'context' | 'fileText'>;
+
+function keyOf(parts: Parts): string {
+  return reviewKey({ ...parts, frame: FRAME });
+}
+
+function promptOf(parts: Parts): string {
+  return buildPrompt(parts);
+}
+
+// Outside the function that holds the texts, since a function made there would keep them for as long as the review waits. A change of the same size within one tick of the file system's clock leaves the size and the times as they were, and a verdict on it must not be kept for the text before it, so the key is worked out again from what goes into the prompt.
+function promptLater(read: Read, { named, own, companions, key }: PromptSources): () => string {
   const textOf = (path: string) => decode(bytesOf(read, path));
   return () => {
     const context = [...own, ...companions.map((path) => ({ path, text: textOf(path) }))];
-    return promptOf({ ...named, context, fileText: textOf(named.filePath) });
+    const parts = { ...named, context, fileText: textOf(named.filePath) };
+    if (keyOf(parts) !== key) throw new Stop([fileChanged(named.filePath, companions)]);
+    return promptOf(parts);
   };
-}
-
-function promptOf(parts: PromptInput): string {
-  return buildPrompt(parts);
 }
 
 // The one place that puts together what the reviewer judges: the same parts make the key of a verdict and the prompt, so no command can hold a file reviewed that another holds not reviewed.
@@ -82,15 +96,16 @@ export function reviewOf(run: PortionReviews, file: ReviewedFile, rule: string):
   const reviewer = present(run.reviewers.get(rule));
   const { config } = run;
   const { why } = present(run.law.rules.get(rule));
-  const named = { why, ruleText: reviewer.text, filePath: file.path, waived: waivedLines(file.waivers, rule) };
+  const waived = waivedLines(file.waivers, rule);
+  const named = { why, ruleId: rule, ruleText: reviewer.text, companion: reviewer.companion, filePath: file.path, waived };
   const context = contextOf(reviewer, run.companions, rule, file.path);
   const parts = { ...named, context, fileText: file.text };
-  const key = reviewKey({ ...parts, frame: FRAME, ruleId: rule, companion: reviewer.companion });
+  const key = keyOf(parts);
   const pair = `${key} ${rule}`;
   const asked = () => {
     const companions = context.slice(reviewer.context.length).map(({ path }) => path);
-    const prompt = promptLater(run.read, { named, own: reviewer.context, companions });
-    const ask: Ask = { file: file.path, rule, key, prompt, lineCount: splitLines(file.text).length, waived: new Set(parts.waived) };
+    const prompt = promptLater(run.read, { named, own: reviewer.context, companions, key });
+    const ask: Ask = { file: file.path, rule, key, prompt, lineCount: splitLines(file.text).length, waived: new Set(waived) };
     return { ask, characters: size(promptOf(parts)) };
   };
   const state = (passes: Passes, again = false): ReviewState => {
