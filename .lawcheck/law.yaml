@@ -36,7 +36,6 @@ rules:
   errors-name-the-fix:
     why: An agent acts on the text Lawcheck prints, so each message names the thing, the fact and the next step.
     status: advisory
-    context: ["docs/codes.md"]
   docs-state-facts:
     why: A page of lawcheck docs says what this version does; a promise, praise or a hedge there is read as a fact.
     status: advisory
