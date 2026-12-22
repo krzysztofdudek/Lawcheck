@@ -2,7 +2,7 @@
 const LINE = /^([0-9a-f]{32} [a-z0-9]+(?:-[a-z0-9]+)*)(?: ([a-z0-9]+(?:-[a-z0-9]+)*) ([A-Za-z0-9_-]{85}[AQgw]))?$/;
 
 export interface VerdictLine {
-  // The key of the review and its rule.
+  // The review hash and the rule id with one space between: the line without its signer, and what a signature covers.
   pair: string;
   signature: { name: string; text: string } | null;
 }
