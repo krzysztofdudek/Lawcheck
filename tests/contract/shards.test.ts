@@ -27,6 +27,15 @@ test('question 95: a plan that leaves a file out, names one twice, or names a fi
   assert.deepEqual(planProblems(changed(at, [...shards[at]!, 'tests/unit/none.test.ts'])).filter((p) => p.startsWith('linux:')), [`linux: shard ${at + 1} names tests/unit/none.test.ts, which is not a test file of the commit set`]);
 });
 
+test('test 1710: at most ten test files of each system\'s per-push set have no measured time in tests/harness/shards.json', () => {
+  const set = commitFiles();
+  const plan = readPlan();
+  for (const system of SYSTEMS) {
+    const unmeasured = set.filter((file) => plan.measured[system]?.cost[file] === undefined);
+    assert.ok(unmeasured.length <= 10, `${system}: ${unmeasured.length} files have no measured time, so tests/harness/shards.ts places them blind; measure them with a run of CI: ${unmeasured.join(', ')}`);
+  }
+});
+
 type Step = { id?: string; shell?: string; 'working-directory'?: string; name?: string; uses?: string; if?: string; env?: Record<string, string>; run?: string; with?: Record<string, unknown>; 'continue-on-error'?: unknown };
 
 type CiJob = { 'continue-on-error'?: unknown; permissions?: Record<string, string>; needs?: string | string[]; if?: string; 'runs-on'?: string; outputs?: Record<string, string>; strategy?: { matrix?: { include?: unknown } }; steps?: Step[] };
