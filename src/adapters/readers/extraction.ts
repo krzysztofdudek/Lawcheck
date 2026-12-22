@@ -48,7 +48,7 @@ export class Extraction {
     const { path, uses } = planned;
     const what = uses ? `reading the uses of ${path}${asked}` : `reading what ${path} declares${asked}`;
     record.step(what);
-    // The view is looked at once here, and what follows takes this copy.
+    // Each look at the view of a planned file can read the disk again, so what follows takes this copy.
     const parse = { ...planned };
     const { view } = parse;
     const bytes = Buffer.byteLength(view.content, 'utf8');

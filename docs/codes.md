@@ -406,7 +406,7 @@ A program writes files during the check, such as an editor, a formatter, a build
 
 **Fix**
 
-Wait until nothing writes to the file that the error names. Then run the command again.
+Run the command again once nothing writes to the file that the error names.
 
 **Example**
 

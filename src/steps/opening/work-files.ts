@@ -76,7 +76,6 @@ export function typeAll(tools: Pick<RunTools, 'disk' | 'record'>, toType: ToType
   return { typed, untyped };
 }
 
-// Reads one file, its text or whether it is binary, and ends the run when it cannot be read.
 export function bytesOf<T>(read: (path: string) => T, path: string): T {
   try {
     return read(path);
