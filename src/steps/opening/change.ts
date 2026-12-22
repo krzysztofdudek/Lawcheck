@@ -64,7 +64,7 @@ function fixOfHead({ from }: Base): Fix {
   return { next: thenCheck(`run ${SET_HEAD}, which points origin/HEAD at the main branch of the remote`), command: SET_HEAD };
 }
 
-// git remote set-head changes nothing here: origin/HEAD already leads to a commit, and HEAD grew apart from it.
+// git remote set-head leaves origin/HEAD as it is here, unless the remote changed its main branch, so it is no way out.
 function fixOfNoHistory({ from }: Base): Fix {
   const next = 'pass --base with a branch that shares history with HEAD';
   if (from === SETTING) return { next: `${next}, or ask the user to correct base in ${CONFIG}` };
