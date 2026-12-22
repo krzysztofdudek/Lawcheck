@@ -144,7 +144,7 @@ Lawcheck names only the waivers it counts: those with a known rule and a reason,
 
 Lawcheck reads each path and pattern relative to the folder you run it in. A folder selects its files at any depth. A path that selects nothing, such as a missing file, a file that git does not track and `.gitignore` names or a binary file, adds nothing to the run. The root is the folder that holds `.lawcheck/`. A path outside the root stops the run with the error [`usage`](codes.md#usage). Write a file whose name starts with `-` with `./` before it, as in `./-x.ts`.
 
-This form prints no debt, no law-change note and no note of added waivers. It takes one flag, `--json`. In this form, `not-reviewed` and `too-large-to-review` are warnings. So a missing review never makes this form exit 1. The Claude Code plugin checks files this way (`lawcheck docs plugin`).
+This form prints no debt, no law-change note and no note of added waivers. It takes one flag, `--json`. In this form, `not-reviewed` and `too-large-to-review` are warnings. So a missing review never makes this form exit 1.
 
 ## Exit codes
 

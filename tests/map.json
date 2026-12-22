@@ -116,7 +116,6 @@
   "plugin/hooks/codex.json": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -126,62 +125,15 @@
   "plugin/hooks/copilot.json": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
     "tests/acceptance/plugin-copilot.test.ts",
     "tests/acceptance/plugin-cursor.test.ts"
   ],
-  "plugin/hooks/events/edit.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts"
-  ],
-  "plugin/hooks/events/prompt.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts",
-    "tests/properties/arguments.test.ts"
-  ],
-  "plugin/hooks/events/session-start.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts"
-  ],
-  "plugin/hooks/events/stop.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts"
-  ],
   "plugin/hooks/hooks.json": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -192,7 +144,6 @@
   "plugin/hooks/lawcheck-hook.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -204,7 +155,6 @@
     "tests/acceptance/plugin-program-ids.test.ts",
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -221,7 +171,6 @@
   "plugin/hooks/lib/hosts.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -232,7 +181,6 @@
   "plugin/hooks/lib/lawcheck.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -244,7 +192,6 @@
   "plugin/hooks/lib/messages.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -254,22 +201,9 @@
     "tests/environments/hook-shapes.test.ts",
     "tests/limits/hook-fit.test.ts"
   ],
-  "plugin/hooks/lib/names.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/contract/plugin-copies.test.ts",
-    "tests/properties/names.test.ts"
-  ],
   "plugin/hooks/lib/programs.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -281,7 +215,6 @@
   "plugin/hooks/lib/repository.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -291,33 +224,9 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/arguments.test.ts"
   ],
-  "plugin/hooks/lib/snapshot.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts",
-    "tests/properties/arguments.test.ts"
-  ],
-  "plugin/hooks/lib/state.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/properties/arguments.test.ts"
-  ],
   "plugin/hooks/lib/text.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
     "tests/acceptance/plugin-setup.test.ts",
     "tests/acceptance/plugin-codex.test.ts",
@@ -325,17 +234,6 @@
     "tests/acceptance/plugin-cursor.test.ts",
     "tests/contract/plugin-copies.test.ts",
     "tests/limits/hook-fit.test.ts"
-  ],
-  "plugin/hooks/lib/turn.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-turns.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/contract/plugin-copies.test.ts"
   ],
   "src/adapters/disk/door.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -2415,7 +2313,6 @@
     "tests/unit/run.test.ts"
   ],
   "src/memory-error.ts": [
-    "tests/acceptance/agent-result.test.ts",
     "tests/limits/memory.test.ts",
     "tests/unit/cli.test.ts",
     "tests/unit/runner.test.ts",
@@ -2451,7 +2348,6 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/output/errors.ts": [
-    "tests/acceptance/agent-result.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/contract/plugin-copies.test.ts",
     "tests/environments/refusal.test.ts",
@@ -3091,5 +2987,15 @@
   ],
   "src/work.ts": [
     "tests/limits/signals.test.ts"
+  ],
+  "plugin/hooks/lib/session-start.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/acceptance/plugin-session.test.ts",
+    "tests/acceptance/plugin-notices.test.ts",
+    "tests/acceptance/plugin-setup.test.ts",
+    "tests/acceptance/plugin-codex.test.ts",
+    "tests/acceptance/plugin-copilot.test.ts",
+    "tests/acceptance/plugin-cursor.test.ts",
+    "tests/environments/hook-shapes.test.ts"
   ]
 }

@@ -27,7 +27,6 @@ const PAGES: Record<string, string[]> = {
   'JSON document': ['json'],
   'JSON field': ['json'],
   hook: ['plugin'],
-  setting: ['plugin'],
   file: ['files'],
 };
 
@@ -124,7 +123,6 @@ function itemsOf(read: Read): Item[] {
     }),
     hook: Object.keys((JSON.parse(source(read, 'plugin/hooks/hooks.json')) as { hooks: object }).hooks),
     file: [...sources.matchAll(/const [A-Z_]+ = '(\.lawcheck\/[^']*)'/g)].map((m) => m[1]!),
-    setting: Object.keys((JSON.parse(source(read, 'plugin/.claude-plugin/plugin.json')) as { userConfig: object }).userConfig),
   };
   groups['waiver code'] = groups.code!.filter((code) => code.startsWith('waiver-'));
   const out: Item[] = [];
@@ -236,18 +234,6 @@ test('test 1310: every text about Cursor says that no session of Cursor has run 
     assert.match(text, /[Nn]o session of Cursor (has|ran)/, `${page} says that no session of Cursor has run the plugin`);
     assert.ok(!text.includes('.cursor/hooks.json'), `${page} claims nothing of the entries that Cursor's hooks need`);
   }
-  assert.ok(!readText('docs/cursor.md').includes('| `PostToolUse` |'), 'docs/cursor.md has no table of what each hook does in Cursor');
   assert.ok(readText('docs/cursor.md').includes('Cursor loads a plugin only when `enabledPlugins` holds `true` for it'));
   for (const page of ['README.md', 'docs/index.md']) assert.ok(!readText(page).includes('Cursor'), `${page} leaves Cursor to docs/cursor.md, so it is no text about Cursor`);
-});
-
-test('test 1311: the Copilot CLI texts of docs/copilot-cli.md and other-tools say that the check after an edit never ran in the recorded sessions, the README and the docs home leave it to that page, and the record shows it (control)', () => {
-  const record = JSON.parse(readText('tests/agent/result-copilot.json')) as { arms: Record<string, { list: Array<{ log: Array<{ caller: string }> }> }> };
-  const callers = new Set(Object.values(record.arms).flatMap((arm) => arm.list.flatMap((session) => session.log.map((call) => call.caller))));
-  assert.ok(callers.has('stop'), 'the record holds sessions in which the check before the end of a turn ran');
-  assert.ok(!callers.has('edit'), 'no recorded Copilot CLI session ran the check after an edit');
-  assert.ok(readText('docs/copilot-cli.md').includes('The trial below had 24 sessions with the check after an edit. In each of them, the agent wrote every file with a shell command, so that check never ran.'));
-  assert.ok(readText('docs/copilot-cli.md').includes('In the 24 sessions with the hook after an edit, the agent wrote every file with a shell command, so that hook never ran a check.'));
-  for (const page of ['README.md', 'docs/index.md']) assert.ok(!readText(page).includes('24 recorded sessions'), `${page} leaves the 24 sessions to docs/copilot-cli.md`);
-  assert.ok(readText('docs/other-tools.md').includes('and in Copilot CLI before the agent ends its turn'));
 });

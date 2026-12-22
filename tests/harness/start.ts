@@ -17,9 +17,9 @@ export type { Expect, Observer };
 export const ROOT = ROOT_DIR + sep;
 export const CLI = join(ROOT_DIR, 'dist', 'cli.js');
 export const HOOK = join(ROOT_DIR, 'plugin', 'hooks', 'lawcheck-hook.mjs');
-// The hooks with shorter deadlines that a test sets: it sets them in the plugin's own table and then imports lawcheck-hook.mjs, which runs as it ships.
-export const HOOK_WITH_DEADLINES = join(ROOT_DIR, 'tests', 'harness', 'hook-with-deadlines.mjs');
-export const DEADLINES_VARIABLE = 'LAWCHECK_TEST_DEADLINES';
+// The hook with a shorter deadline that a test sets: it sets it in the plugin's own object and then imports lawcheck-hook.mjs, which runs as it ships.
+export const HOOK_WITH_DEADLINE = join(ROOT_DIR, 'tests', 'harness', 'hook-with-deadline.mjs');
+export const DEADLINE_VARIABLE = 'LAWCHECK_TEST_DEADLINE';
 // The built tool with shorter limits that a test sets: it sets them in the tool's own table and then imports dist/bin.cjs, which runs as it ships.
 export const TOOL_WITH_LIMITS = join(ROOT_DIR, 'tests', 'harness', 'tool-with-limits.mjs');
 export const LIMITS_VARIABLE = 'LAWCHECK_TEST_LIMITS';
@@ -322,19 +322,19 @@ export interface HookOptions extends Expect {
   hook?: string;
   cwd?: string;
   host?: string;
-  // Deadlines in seconds by event, each shorter than the one the plugin ships, for a test of what happens at a deadline.
-  deadlines?: Record<string, number>;
+  // A deadline in seconds, shorter than the one the plugin ships, for a test of what happens at the deadline.
+  deadline?: number;
 }
 
 export function startHook(event: string, input: string, env: NodeJS.ProcessEnv, options: HookOptions = {}): Running {
-  if (options.deadlines !== undefined && options.hook !== undefined) throw new Error('harness: a hook started with deadlines of the test is the plugin\'s own hook');
-  const hook = options.deadlines === undefined ? (options.hook ?? HOOK) : HOOK_WITH_DEADLINES;
-  const all = options.deadlines === undefined ? env : { ...env, [DEADLINES_VARIABLE]: JSON.stringify(options.deadlines) };
+  if (options.deadline !== undefined && options.hook !== undefined) throw new Error('harness: a hook started with a deadline of the test is the plugin\'s own hook');
+  const hook = options.deadline === undefined ? (options.hook ?? HOOK) : HOOK_WITH_DEADLINE;
+  const all = options.deadline === undefined ? env : { ...env, [DEADLINE_VARIABLE]: String(options.deadline) };
   const args = options.host === undefined ? [event] : [event, '--host', options.host];
   return launch({ kind: 'hook', argv: [hook, ...args], cwd: options.cwd ?? ROOT_DIR, env: all, own: env, stdin: input, args }, options);
 }
 
-const TOOL_FILES = [CLI, HOOK, HOOK_WITH_DEADLINES, TOOL_WITH_LIMITS, join(ROOT_DIR, 'plugin', 'hooks')];
+const TOOL_FILES = [CLI, HOOK, HOOK_WITH_DEADLINE, TOOL_WITH_LIMITS, join(ROOT_DIR, 'plugin', 'hooks')];
 
 export function startProgram([script, ...args]: string[], cwd: string, base: NodeJS.ProcessEnv, options: Expect & { env?: NodeJS.ProcessEnv } = {}): Running {
   const path = real(script!);

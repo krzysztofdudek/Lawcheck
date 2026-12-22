@@ -67,7 +67,7 @@ function foldersScene() {
 }
 
 function statedScene() {
-  return { len: 8.6, flow: null, caption: (t) => (t < 3.4 ? 'You can state the rule in CLAUDE.md, in your linter, or in the law.' : 'Lawcheck\'s plugin checks while your agent works. Lawcheck checks again in CI.'), draw: (t) => {
+  return { len: 8.6, flow: null, caption: (t) => (t < 3.4 ? 'You can state the rule in CLAUDE.md, in your linter, or in the law.' : 'Lawcheck checks the code against the law in a git hook and in CI.'), draw: (t) => {
     const broke = t >= 3.4;
     return `
     <div class="three-col">
@@ -79,20 +79,20 @@ function statedScene() {
       <div class="card" ${show(t, 0.3)}>
         <div class="h fname">Your linter</div>
         <div class="txt">eslint-plugin-boundaries for TypeScript, import-linter for Python: one tool per language.</div>
-        ${broke ? `<div class="outcome quiet" ${show(t, 3.8, 0.3)}><span class="dot"></span>Checks in CI. Inside the agent's turn, only with a hook you write.</div>` : ''}
+        ${broke ? `<div class="outcome quiet" ${show(t, 3.8, 0.3)}><span class="dot"></span>Checks in CI.</div>` : ''}
       </div>
       <div class="card law" ${show(t, 0.6)}>
         <div class="h fname">.lawcheck/law.yaml</div>
         <div class="mono" style="font-size:clamp(13px,1.15vw,17px)">${['core:', '  paths: ["src/core/**"]', '  may_use: [core]', '  rules: [no-clock]'].map((l) => `<div>${yamlLine(l)}</div>`).join('')}</div>
         <div class="txt" style="margin-top:6px">One law reads imports and other uses in 12 languages.</div>
-        ${broke ? `<div class="outcome loud" ${show(t, 4.1, 0.3)}><span class="dot"></span>Checks while the agent writes code, again before it finishes, and in CI.</div>` : ''}
+        ${broke ? `<div class="outcome loud" ${show(t, 4.1, 0.3)}><span class="dot"></span>Checks in a git hook and in CI.</div>` : ''}
       </div>
     </div>`;
   } };
 }
 
 function brokenScene(mark) {
-  return { len: 9.0, flow: (t) => (t < 1.0 ? [0] : [1]), bad: true, flash: 1.0, caption: 'After each edit, Lawcheck tells your agent what broke the rules.', draw: (t) => {
+  return { len: 9.0, flow: (t) => (t < 1.0 ? [0] : [1]), bad: true, flash: 1.0, caption: 'lawcheck check names each line that breaks a rule.', draw: (t) => {
     const one = t >= 1.0;
     const two = t >= 3.2;
     const row = (no, code, on) => `<div class="ln ${on ? 'err' : ''}"><span class="no">${no}</span><span class="src">${tsLine(code)}</span></div>`;
@@ -103,7 +103,7 @@ function brokenScene(mark) {
       <div class="code mono">${row(1, 'import { formatMoney } from "../api/format.ts";', one)}<div class="ln gap"><span class="no"></span><span class="src">…</span></div>${row(9, '  const today = new Date();', two)}</div>
     </div>
     ${one ? `<div class="verdict" ${show(t, 1.0, 0.2)}>
-      <div class="by">${mark} Lawcheck, after the edit</div>
+      <div class="by">${mark} Lawcheck</div>
       ${err(1.0, 'src/core/loyalty.ts:1  <b>error[forbidden-use]</b>  core may not use api (src/api/format.ts); its may_use is [core]', 'imports the HTTP layer')}
       ${two ? err(3.2, 'src/core/loyalty.ts:9  <b>error[no-clock]</b>  reads the clock', 'calls new Date()') : ''}
     </div>` : ''}
@@ -119,7 +119,7 @@ function fixedScene(mark) {
       <div class="h" style="margin-top:14px">After</div>
       <div class="mono" style="font-size:clamp(14px,1.5vw,22px)"><div class="ins-line">${tsLine('import { formatMoney } from "./money.ts";')}</div><div class="ins-line" style="margin-top:6px">${tsLine('  const today = now;')}</div></div>
     </div>
-    ${t > 1.0 ? `<div class="verdict ok" ${show(t, 1.0, 0.2)}><div class="by">${mark} Lawcheck, after the edit <span class="chip green">runs on your machine, no AI, free</span></div><div class="head pass">lawcheck: PASS</div></div>` : ''}` };
+    ${t > 1.0 ? `<div class="verdict ok" ${show(t, 1.0, 0.2)}><div class="by">${mark} Lawcheck <span class="chip green">runs on your machine, no AI, free</span></div><div class="head pass">lawcheck: PASS</div></div>` : ''}` };
 }
 
 const CHECKED = '<span class="pass" style="width:24px;text-align:center;font-weight:800">✓</span>';
@@ -157,8 +157,8 @@ function endScene() {
   return { len: 9.0, flow: null, caption: '', mid: true, draw: (t) => `
     <div class="end">
       <div class="what" style="font-size:clamp(24px,2.9vw,42px);font-weight:800;max-width:1000px;line-height:1.2" ${show(t, 0)}>Write a rule once. Stop having to remember it.</div>
-      <div class="lbl" style="font-size:clamp(16px,1.5vw,22px);color:var(--lc-brand);font-weight:700" ${show(t, 0.2)}>One law. 12 languages. In your agent's turn and in CI.</div>
-      <div class="enforce" ${show(t, 0.3)}><span><b>While it writes</b> file and line to the agent</span><span><b>Before the agent finishes</b> sent back to fix it, up to 3 times</span><span><b>Pull request</b> fails in CI</span></div>
+      <div class="lbl" style="font-size:clamp(16px,1.5vw,22px);color:var(--lc-brand);font-weight:700" ${show(t, 0.2)}>One law. 12 languages. In a git hook and in CI.</div>
+      <div class="enforce" ${show(t, 0.3)}><span><b>Session start</b> the agent gets the law</span><span><b>Commit</b> stopped by a git hook</span><span><b>Pull request</b> fails in CI</span></div>
       <ol class="steps3">
         <li ${show(t, 0.5)}><span class="n">1</span><span>Install the tool</span><code>${INSTALL}</code></li>
         <li ${show(t, 0.9)}><span class="n">2</span><span>Add the plugin to your agent, then start a new session</span><code>claude plugin marketplace add krzysztofdudek/Lawcheck</code><code>claude plugin install lawcheck@lawcheck-marketplace</code></li>

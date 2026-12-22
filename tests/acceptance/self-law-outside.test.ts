@@ -122,3 +122,17 @@ test('test 1584: the composition reaches no adapter, the programs no command, an
     'forbidden-use src/shortcut.ts:1 tool may not use command (src/commands/check/check.ts); its may_use is [tool, app, step, adapter, output, core, protocol]',
   ]);
 });
+
+test('test 1590: the hook of the plugin uses its parts, and no part uses the hook or the tool', async () => {
+  const findings = await found(null, {
+    'src/core/text/words.ts': 'export const words = 1;\n',
+    'plugin/hooks/lib/part.mjs': 'export const part = 1;\n',
+    'plugin/hooks/hook.mjs': "import { part } from './lib/part.mjs';\nexport const hook = part;\n",
+    'plugin/hooks/lib/back.mjs': "import { hook } from '../hook.mjs';\nexport const back = hook;\n",
+    'plugin/hooks/lib/tool.mjs': "import { words } from '../../../src/core/text/words.ts';\nexport const tool = words;\n",
+  });
+  assert.deepEqual(findings.map(({ code, file, line, message }) => `${code} ${file}:${line} ${message}`).sort(), [
+    'forbidden-use plugin/hooks/lib/back.mjs:1 plugin-part may not use plugin-program (plugin/hooks/hook.mjs); its may_use is [plugin-part]',
+    'forbidden-use plugin/hooks/lib/tool.mjs:1 plugin-part may not use text (src/core/text/words.ts); its may_use is [plugin-part]',
+  ]);
+});

@@ -72,9 +72,6 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 
 - [use Lawcheck with Claude Code](claude-code.md#_1-install-lawcheck)
 - [give the agent the law at the start of each session](claude-code.md#_3-start-a-session)
-- [have each edit of the agent checked at once](claude-code.md#_4-see-the-check-after-an-edit)
-- [send the agent back while the files it changed for my prompt break the law](claude-code.md#_5-see-the-check-before-the-agent-finishes)
-- [switch off one of the plugin's checks](claude-code.md#_6-switch-off-one-of-the-checks)
 - [use Lawcheck with Codex](codex-cli.md#_1-install-lawcheck)
 - [use Lawcheck with GitHub Copilot CLI](copilot-cli.md#_1-install-lawcheck)
 - [use Lawcheck with Cursor](cursor.md#_2-add-the-plugin)

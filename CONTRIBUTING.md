@@ -51,7 +51,7 @@ The Nightly does not run by itself. Before a release it runs by hand, whole, on 
 
 The release goes out in this order, because the marketplace names the plugin by the tag of its release, and no agent can install the plugin while `main` names a tag that GitHub does not have ([decision 242](design/decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)):
 
-1. The version commit, on a branch of its own, sets the new version in `package.json`, `package-lock.json` and the three manifests of the plugin, and the new tag in the `ref` of `.claude-plugin/marketplace.json`. The commit set is red when the version and the `ref` differ.
+1. The version commit, on a branch of its own, sets the new version in `package.json`, `package-lock.json` and the three manifests of the plugin, and the new tag in the `ref` of `.claude-plugin/marketplace.json`. It also moves the two descriptions there to the block `marketplace-manifest-next` of `tests/expected/examples.md`, since until then they describe the plugin of the release before. The commit set is red when the version and the `ref` differ, and when the text stays behind.
 2. I push the tag of that commit, `git push origin vX.Y.Z`, before the branch is merged. Until then the job `plugin` of CI is red on the pull request.
 3. When the release workflow has published to npm, I run the job `plugin` of the pull request again and merge it. From then on the agents install the plugin of the new release.
 

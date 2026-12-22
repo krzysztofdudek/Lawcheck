@@ -1,18 +1,13 @@
-import { edit } from './events/edit.mjs';
-import { prompt } from './events/prompt.mjs';
-import { sessionStart } from './events/session-start.mjs';
-import { stop } from './events/stop.mjs';
 import { killCurrent } from './lib/call.mjs';
-import { Deadline, DEADLINES } from './lib/deadline.mjs';
+import { Deadline, DEADLINE } from './lib/deadline.mjs';
 import { CURSOR, HOSTS } from './lib/hosts.mjs';
 import * as say from './lib/messages.mjs';
 import { absolutePath, NO_CURRENT_FOLDER } from './lib/programs.mjs';
+import { sessionStart } from './lib/session-start.mjs';
 import { firstLine, plainText } from './lib/text.mjs';
 
 absolutePath(process.env);
 if (process.platform === 'win32') process.env[NO_CURRENT_FOLDER] = '1';
-
-const EVENTS = { 'session-start': sessionStart, prompt, edit, stop };
 
 function readInput() {
   return new Promise((done, fail) => {
@@ -50,16 +45,15 @@ function endOnSignals(run) {
 
 async function main() {
   const [event = '', ...words] = process.argv.slice(2);
-  const handler = Object.hasOwn(EVENTS, event) ? EVENTS[event] : null;
-  const run = { host: hostOf(words), deadline: handler === null ? null : new Deadline(DEADLINES[event]), child: null };
+  const run = { host: hostOf(words), deadline: new Deadline(DEADLINE.seconds), child: null };
   endOnSignals(run);
   const text = await readInput();
-  if (handler === null) throw new Error(say.unknownEvent(event));
+  if (event !== 'session-start') throw new Error(say.unknownEvent(event));
   if (run.host === null) throw new Error(say.unknownHost(words.join(' ')));
   const input = inputOf(text);
   if (words.length === 0 && typeof input.cursor_version === 'string') run.host = CURSOR;
-  const output = await handler(input, run);
-  if (output !== null) await new Promise((done) => process.stdout.write(JSON.stringify(output) + '\n', done));
+  const output = await sessionStart(input, run);
+  await new Promise((done) => process.stdout.write(JSON.stringify(output) + '\n', done));
 }
 
 main().then(

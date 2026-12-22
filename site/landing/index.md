@@ -1,19 +1,18 @@
 ---
 title: "Lawcheck: architecture and rule checks for coding agents"
-summary: "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks them in the hooks of coding agents and in CI."
+summary: "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks them in a git hook and in CI."
 skip: Skip to content
 heroNote: "The animation shows real output of Lawcheck 0.1.0 on a sample repository. The agent's code in it is an example."
 facts:
-  - { label: When it checks, text: "While the agent writes code, again before it finishes, and in CI." }
+  - { label: When it checks, text: "In a git hook, in CI, and when you or your agent run `lawcheck check`." }
   - { label: Where, text: "One law reads imports and other uses in twelve languages, from TypeScript and Python to Go and Java. Limits names the forms it misses." }
   - { label: Price, text: "Free and open source under the MIT license. It runs on your machine." }
   - { label: AI model, text: "Only for rules written in prose, when you run `--review`, through a provider you pick and pay for, or a local Ollama." }
 why:
-  heading: "Three places can state a rule. One checks it inside the agent's turn."
+  heading: "Three places can state a rule. One checks it in twelve languages."
   head: ["`CLAUDE.md` or `AGENTS.md`", "Your linter", "The law of Lawcheck"]
   rows:
     - { label: States the rule, cells: [{ pro: The agent reads it }, { pro: For one language }, { pro: "For twelve languages, in one file" }] }
-    - { label: Checks while the agent works, cells: [{ con: Claude Code does not check the code against it }, { con: "Only through a hook you write; the Lawcheck plugin is such a hook" }, { pro: "While it writes code, and before it finishes it sends the agent back, up to three times" }] }
     - { label: Checks in CI, cells: [{ con: "No" }, { pro: "Yes" }, { pro: "Yes, with no key and no network unless you set it up to review" }] }
   note: "Linters named in the docs: eslint-plugin-boundaries, import-linter, ArchUnit and others ({link})."
   link: { text: the whole comparison, page: other-tools }
@@ -31,14 +30,14 @@ try:
   notes:
     claude: The plugin gives the agent the law when a session starts.
     codex: "Codex runs the hooks of a plugin after you trust them in /hooks."
-    copilot: Copilot CLI checks before the agent ends its turn.
-    other: Any other agent gets one line in its instructions file, and then nothing sends it back.
+    copilot: The plugin gives the agent the law when a session starts.
+    other: Any other agent gets one line in its instructions file.
   law: "Create the law: your agent describes your folders as types"
   lawCommands: ["lawcheck init", "/lawcheck:setup"]
   lawNote: "`lawcheck init` creates an empty law. Then type `/lawcheck:setup` to your agent (`$lawcheck:setup` in Codex). It starts from your `CLAUDE.md`, `AGENTS.md` and linter config, asks before it forbids a use the code already makes, and changes nothing outside `.lawcheck/`. To practise by hand on a new repository first: `lawcheck docs quick-start`."
   check: Check
   checkCommand: lawcheck check --base main
-  hooks: "The hooks are plain scripts in [plugin/hooks](https://github.com/krzysztofdudek/Lawcheck/tree/main/plugin/hooks)."
+  hooks: "The plugin's hook is a plain script in [plugin/hooks](https://github.com/krzysztofdudek/Lawcheck/tree/main/plugin/hooks)."
   checkNote: "It judges the files your branch changed; `lawcheck check --full` lists older breaches as debt that does not fail the run. If your code already keeps the law, the check passes: to see a finding, import a file the law forbids, such as an HTTP handler into the business logic."
 ci:
   heading: The same law stops the pull request.
@@ -55,7 +54,7 @@ holds:
     - { title: Script rules, text: "A JavaScript file that gets one file and returns findings. It can read the syntax tree.", page: script-rules }
     - { title: Rules in prose, text: "A model you pick judges them on `--review`. A recorded verdict saves the next call.", page: reviewer-rules }
     - { title: Debt, text: "A check judges the change. `--full` lists older breaches as debt, which does not fail the run.", page: adopt-in-an-existing-repository }
-    - { title: Waivers, text: "One rule off on one line, with the reason in the code. The plugin tells you when the agent adds one.", page: waivers }
+    - { title: Waivers, text: "One rule off on one line, with the reason in the code. A check notes those a change adds.", page: waivers }
 measured:
   before: "In a small pilot, with no rule written down, Claude Code made the business logic import the HTTP handlers in"
   count: 8 of 20

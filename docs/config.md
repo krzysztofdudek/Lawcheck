@@ -196,7 +196,7 @@ Under `--law-from`, Lawcheck takes `.lawcheck/config.yaml` from the commit. The 
 | `NODE_OPTIONS` | refuses every command when it holds `--permission`, under which Lawcheck cannot read its own files |
 | `TMPDIR` | makes the folder of a reviewer program there; `TEMP` on Windows |
 
-Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-in variables of its own rows in the table, and none of the other rows. Lawcheck passes `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_REVIEWER_ENDPOINT` to no program. The plugin reads two variables of its own, which `lawcheck docs plugin` lists.
+Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-in variables of its own rows in the table, and none of the other rows. Lawcheck passes `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_REVIEWER_ENDPOINT` to no program.
 
 ## Limits
 

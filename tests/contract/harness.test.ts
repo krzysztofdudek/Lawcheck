@@ -246,7 +246,7 @@ test('harness-1: a hook the test stops exits 0 and prints nothing, as question 5
     mkdirSync(join(dir, 'data'));
     fakeWrites(dir, ['data/']);
     const stopHook = async (body: string) => {
-      const running = startHook('edit', JSON.stringify({ cwd: dir }), env, { hook: fake(dir, body) });
+      const running = startHook('session-start', JSON.stringify({ cwd: dir }), env, { hook: fake(dir, body) });
       await (await import('../harness/tool.ts')).waitUntil(() => existsSyncOf(join(dir, 'data', 'ready')), 'FAKE_STARTED_MS');
       rmSync(join(dir, 'data', 'ready'));
       running.kill('SIGTERM');
