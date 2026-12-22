@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { STARTED_VARIABLE } from '../harness/inside.ts';
 import { type Event } from '../harness/merge.ts';
 import { continueOnErrorProblems } from '../harness/workflows.ts';
 import { groupDirs, perPushFiles, PLATFORM_TESTS, ROOT, setFiles } from '../harness/sets.ts';
@@ -112,9 +113,11 @@ function shardProblems(shard: CiJob, system: string): string[] {
   if (shard['runs-on'] !== '${{ matrix.os }}') problems.push(`ci.yml: shard-${system} does not run on the system of its run`);
   if (shard.if !== SHARD_IF[system]) problems.push(shard.if === undefined ? `ci.yml: shard-${system} runs on every run` : `ci.yml: shard-${system} runs only if ${shard.if}`);
   const runsShard = (shard.steps ?? []).filter((s) => (s.run ?? '').includes('npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}'));
-  if (runsShard.length === 0 || runsShard.some((s) => s.env?.LAWCHECK_RECORD !== '${{ runner.temp }}/shard')) problems.push(`ci.yml: shard-${system} does not run and record its shard`);
-  const upload = (shard.steps ?? []).find((s) => s.uses?.startsWith('actions/upload-artifact@') && s.with?.name === 'shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}');
+  if (runsShard.length === 0 || runsShard.some((s) => s.env?.LAWCHECK_RECORD !== '${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}')) problems.push(`ci.yml: shard-${system} does not run and record its shard`);
+  const upload = (shard.steps ?? []).find((s) => s.uses?.startsWith('actions/upload-artifact@') && s.with?.name === 'shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}');
   if (upload?.if !== 'always()') problems.push(`ci.yml: shard-${system} does not upload its recording whatever its result`);
+  const tried = (shard.steps ?? []).find((s) => (s.run ?? '').includes('tried-${{ matrix.shard }}'));
+  if (tried?.if !== 'always()') problems.push(`ci.yml: shard-${system} does not leave the mark of its attempt whatever its result`);
   return problems;
 }
 
@@ -357,4 +360,19 @@ test('question 95: a file\'s cost is its time in the shard from node:test\'s sum
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// Every way to start the suite, so a new job that runs it another way does not stay inside unseen.
+const SUITE = /npm (run )?(test|t|nightly|gate)\b|tests\/run\.ts/;
+
+test('test 1607: only a pull request runs the listed test files inside their own process; a push to main, a release, a CI run by hand and the Nightly run every test on the built program', () => {
+  const lines = Object.values(ciFile().jobs).flatMap((job) => (job.steps ?? []).flatMap((s) => commandLines(s.run))).filter((line) => SUITE.test(line));
+  assert.equal(lines.length, 4);
+  for (const line of lines) assert.ok(line.endsWith("npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}"), line);
+  const nightly = parse(readFileSync(join(ROOT, '.github', 'workflows', 'nightly.yml'), 'utf8')) as Ci & { env: Record<string, string> };
+  assert.equal(nightly.env[STARTED_VARIABLE], '1');
+  // env -i and docker start a command with nothing of the job's environment but what the line passes on.
+  const cut = Object.values(nightly.jobs).flatMap((job) => job.steps ?? []).map((s) => s.run ?? '').filter((run) => SUITE.test(run) && /env -i|docker run/.test(run));
+  assert.equal(cut.length, 5);
+  for (const run of cut) assert.ok(run.includes(`${STARTED_VARIABLE}="$${STARTED_VARIABLE}"`) || run.includes(` -e ${STARTED_VARIABLE} `), run);
 });

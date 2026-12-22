@@ -214,7 +214,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 
 ## The plugin
 
-The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it. It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. `plugin/hooks/hooks.json` maps four events to `plugin/hooks/lawcheck-hook.mjs`:
+The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it as it stands at the tag of the last release ([decision 242](decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)). It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. `plugin/hooks/hooks.json` maps four events to `plugin/hooks/lawcheck-hook.mjs`:
 
 - at the session start, the hook gives the agent the output of `lawcheck prime`;
 - when the user sends a prompt, it records the state of the turn;

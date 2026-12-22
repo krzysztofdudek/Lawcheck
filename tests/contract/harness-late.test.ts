@@ -162,3 +162,64 @@ test('test 1508: a late test does not run alone, and the run stays red, when a t
     await redForMore(dir, [madeUp(dir, 'late', [timed(dir, 0, LATE_FIRST, { slow: 'first' })]), inside]);
   });
 });
+
+test('test 1602: a test red inside a describe, at any depth, is named, counted and given its command to run it again, in the run and in the merge of its record', async () => {
+  await inTemp(async (dir) => {
+    const file = madeUp(dir, 'described', [[
+      "describe('test 8: a describe', () => {",
+      "  test('red with no id of its own', () => assert.equal(1, 2));",
+      "  test('green beside it', () => assert.ok(true));",
+      "  describe('deeper', () => { test('test 9: red further down', () => assert.equal(3, 4)); });",
+      '});',
+      "test('test 10: a test with a red test inside', async (t) => { await t.test('inside', () => assert.equal(5, 6)); });",
+    ]]);
+    const { red, out, events } = round(dir, [file]);
+    assert.equal(red, true, out);
+    const merged = await judgedAlone(recorded(events));
+    for (const text of [out, merged.text]) {
+      assert.match(text, /^ran 1 test files, 3 tests: 0 passed, 3 failed/m);
+      assert.match(text, /^RED {6}test 8 {2}.*described\.test\.mjs\n(.*\n)*?rerun {4}npm run t -- 'test 8'$/m);
+      assert.match(text, /^RED {6}test 9 {2}.*described\.test\.mjs\n(.*\n)*?rerun {4}npm run t -- 'test 9'$/m);
+      assert.match(text, /^RED {6}test 10 {2}.*described\.test\.mjs\n(.*\n)*?got {6}1 subtest failed$/m);
+    }
+    assert.equal(failedTests(recorded(events)), 3);
+    const helper = join(dir, 'helper.mjs');
+    writeFileSync(helper, "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nexport const declared = () => test('test 12: red in a helper', () => assert.equal(1, 2));\n");
+    const hooked = round(dir, [
+      madeUp(dir, 'hooked', [["describe('test 13: its hook fails too', () => { after(() => { throw new Error('the hook'); }); test('test 14: red beside it', () => assert.equal(1, 2)); });"]]),
+      madeUp(dir, 'elsewhere', [["import { declared } from './helper.mjs';", "describe('test 15: declares through a helper', () => { declared(); });"]]),
+    ]);
+    const judged = await judgedAlone(recorded(hooked.events));
+    for (const text of [hooked.out, judged.text]) for (const id of ['test 13', 'test 14', 'test 15']) assert.match(text, new RegExp(`^RED {6}${id} {2}`, 'm'));
+    assert.equal(judged.red, true);
+    assert.equal(failedTests(recorded(hooked.events)), 3);
+  });
+});
+
+test('test 1603: a test past its budget that also fails another check of the harness is red at once and never runs alone', async () => {
+  await inTemp(async (dir) => {
+    const lines = timed(dir, 0, 'test 11: slow and asserting nothing', { slow: 'first' }).filter((line) => !line.includes('assert.'));
+    const { red, out, events } = round(dir, [madeUp(dir, 'unasserted', [lines])]);
+    assert.equal(red, true, out);
+    assert.equal(runsOf(dir, 0), 1, out);
+    assert.match(out, /got {6}harness-count: the test made no assertion\n {9}the test took \d+ ms, past its budget of 1000 ms/);
+    assert.doesNotMatch(out, /LATE |once more alone|not run alone/);
+    assert.equal(recorded(events).filter((e) => e.type === ALONE).length, 0);
+  });
+});
+
+test('test 1604: with --repeat, a second run alone that is red in any round stays red in the record, whatever a later round says', async () => {
+  await inTemp(async (dir) => {
+    const { events } = round(dir, [madeUp(dir, 'repeated', [timed(dir, 0, LATE_FIRST, { slow: 'first' })])]);
+    const all = recorded(events);
+    const green = all.find((e) => e.type === ALONE)!;
+    const red = { type: ALONE, data: { ...green.data, passed: false, error: 'red in this round' } };
+    const rest = all.filter((e) => e !== green);
+    for (const rounds of [[red, green], [green, red], [green, red, green]]) {
+      const merged = await judgedAlone([...rest, ...rounds]);
+      assert.equal(merged.red, true, merged.text);
+      assert.match(merged.text, /^alone {4}red in this round$/m);
+    }
+    assert.equal((await judgedAlone([...rest, green, green])).red, false);
+  });
+});

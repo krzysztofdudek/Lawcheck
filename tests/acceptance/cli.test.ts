@@ -10,13 +10,20 @@ import {
   D_PATH,
   findingLines,
   git,
+  GIT_ENV,
   inTemp,
   LAW,
   lawcheck,
+  newRepository,
+  NO_TODO,
   NOTHING_CHANGED,
+  setRule,
   withSample,
   write,
 } from './helpers.ts';
+import { runInside } from '../harness/inside.ts';
+import { startTool } from '../harness/tool.ts';
+import type { Expect } from '../harness/tool.ts';
 
 const BASE_NOPE = [
   'lawcheck: ERROR  1 error',
@@ -296,4 +303,36 @@ test('R-19: next.command of an error document is the command of a next line that
     git(s, 'commit', '-q', '-m', 'move the law');
     assert.deepEqual(await nextOf(s, ['check']), { command: null, text: 'cd pkg, where a law is, then run lawcheck check' });
   });
+});
+
+test('test 1606: each command started as a program gives the output, the standard error and the exit code it gives inside the process of the test, in text and in JSON, also where a rule prints and git lists more than 64 KB', async () => {
+  const both = async (started: string, inside: string, args: string[], expect: Expect = {}) => {
+    const runs = [await startTool(started, args, GIT_ENV, expect).ended, await runInside(inside, args, GIT_ENV, expect)];
+    const [program, own] = runs.map(({ code, stdout, stderr }) => ({ code, stdout, stderr }));
+    assert.deepEqual(program, own, args.join(' '));
+    return program!;
+  };
+  await withSample(async (s) => {
+    setRule(s, 'no-todo', `console.log('printed by the rule');\n${NO_TODO}`);
+    write(s, D_PATH, D);
+    for (let at = 100; at < 500; at++) write(s, `notes/${'a long name '.repeat(15)}${at}.md`, '# Note\n');
+    assert.ok(git(s, 'ls-files', '--others').length > 64 * 1024);
+    const prints = { stderr: /^printed by the rule\n/ };
+    const commands: [string[], number, Expect?][] = [
+      [['prime'], 0],
+      [['check', '--base', 'main'], 1, prints],
+      [['explain', '.'], 0],
+      [['try', 'no-todo', D_PATH], 1, prints],
+      [['docs', 'law'], 0],
+      [['doctor', '--base', 'main'], 0],
+    ];
+    for (const [args, code, expect] of commands) {
+      const ended = await Promise.all([[], ['--json']].map((more) => both(s, s, [...args, ...more], expect)));
+      assert.deepEqual(ended.map((run) => run.code), [code, code], args.join(' '));
+    }
+  });
+  await Promise.all([[], ['--json']].map((more) => inTemp(async (dir) => {
+    const [started, inside] = ['a', 'b'].map((name) => newRepository(join(dir, name)));
+    assert.equal((await both(started!, inside!, ['init', ...more])).code, 0);
+  })));
 });

@@ -34,6 +34,9 @@ export const STABILITY_RUN_BUDGET_MS = 900_000;
 export const ONE_FILE_CHECK_MS = 500;
 export const SPEED_RUNS = 5;
 
+// tests/real/beside: a candidate that takes this many times the time, the memory or the programs of the released version is red. The owner's limit for a release.
+export const BESIDE_RED_RATIO = 2;
+
 // Test 67: reviewer.timeout of 1 second, then SIGTERM and SIGKILL 5 seconds later.
 export const CLAUDE_TIMEOUT_RUN_MS = 15_000;
 export const FAKE_STARTED_MS = 20_000;
@@ -179,6 +182,7 @@ export const stronger: Record<string, 'higher' | 'lower' | 'fixed'> = {
   REAL_RUN_BUDGET_MS: 'lower',
   STABILITY_RUN_BUDGET_MS: 'lower',
   ONE_FILE_CHECK_MS: 'lower',
+  BESIDE_RED_RATIO: 'lower',
   SPEED_RUNS: 'higher',
   CLAUDE_TIMEOUT_RUN_MS: 'lower',
   FAKE_STARTED_MS: 'lower',

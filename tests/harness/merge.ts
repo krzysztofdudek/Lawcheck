@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, wr
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMMIT_TARGET_MS } from '../numbers.ts';
-import { judgeRun } from './reporter.ts';
+import { failuresOf, judgeRun, type Held } from './reporter.ts';
 import { PLATFORM_TESTS, perPushFiles, perPushTests, ROOT, type System } from './sets.ts';
 import { readPlan, repoPath, SYSTEMS, type Plan } from './shards.ts';
 import { PLATFORM_SKIPS } from './skips.ts';
@@ -18,13 +18,31 @@ function inCheckout(events: Event[], root: string | undefined): Event[] {
 
 const rel = (file: string): string => repoPath(file, ROOT);
 
+// A shard run again records into attempt-<n> beside its earlier attempts, and ci.yml leaves tried-<shard> there even when the run recorded nothing: the last attempt of each shard is the one that counts. A recording outside such a folder is a first attempt.
+function lastAttempts(dir: string): [number, { attempt: number; folder: string }][] {
+  const last = new Map<number, { attempt: number; folder: string }>();
+  const folders = [{ attempt: 1, folder: dir }, ...readdirSync(dir).flatMap((name) => {
+    const m = /^attempt-([1-9]\d*)$/.exec(name);
+    return m === null ? [] : [{ attempt: Number(m[1]), folder: join(dir, name) }];
+  })];
+  for (const at of folders) for (const name of readdirSync(at.folder)) {
+    const m = /^(?:meta-(\d+)\.json|events-(\d+)\.jsonl|tried-(\d+))$/.exec(name);
+    if (m === null) continue;
+    const shard = Number(m[1] ?? m[2] ?? m[3]);
+    if (at.attempt >= (last.get(shard)?.attempt ?? 0)) last.set(shard, at);
+  }
+  return [...last].sort(([a], [b]) => a - b);
+}
+
 export function readShards(dir: string): { shards: Shard[]; problems: string[] } {
   const shards: Shard[] = [];
   const problems: string[] = [];
   if (!existsSync(dir)) return { shards, problems: [`no recordings in ${dir}`] };
-  for (const name of readdirSync(dir).filter((n) => /^meta-\d+\.json$/.test(n)).sort()) {
-    const meta = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Meta;
-    const events = join(dir, `events-${meta.shard}.jsonl`);
+  for (const [shard, { attempt, folder }] of lastAttempts(dir)) {
+    const path = join(folder, `meta-${shard}.json`);
+    if (!existsSync(path)) { problems.push(`shard ${shard} wrote no recording in attempt ${attempt}, its last one`); continue; }
+    const meta = JSON.parse(readFileSync(path, 'utf8')) as Meta;
+    const events = join(folder, `events-${meta.shard}.jsonl`);
     if (!existsSync(events)) { problems.push(`shard ${meta.shard} wrote no events`); continue; }
     shards.push({ meta, events: inCheckout(readFileSync(events, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Event), meta.root) });
   }
@@ -38,12 +56,9 @@ function ranFiles(events: Event[]): Set<string> {
 }
 
 export function failedTests(events: Event[]): number {
+  const held: Held = new Map();
   let n = 0;
-  for (const e of events) {
-    if (e.type !== 'test:fail') continue;
-    if (e.data.details?.type === 'suite' && e.data.details.error?.failureType === 'subtestsFailed') continue;
-    if (e.data.nesting === 0 || e.data.details?.type === 'suite') n++;
-  }
+  for (const e of events) if (e.type === 'test:pass' || e.type === 'test:fail') n += failuresOf(held, e.type, e.data).length;
   return n;
 }
 

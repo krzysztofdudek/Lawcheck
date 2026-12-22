@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { build, copyWorkingTree, linkShared, runTests, tempDir } from '../gate/copy.ts';
 import { readTap, verdictOf, type Verdict } from '../gate/tap.ts';
 import { namePattern, readSource } from '../guard/source.ts';
+import { STARTED_VARIABLE } from '../harness/inside.ts';
 
 export type Entry = { id: string; promise: string; file: string; find: string; replace: string; killedBy: string };
 export type Outcome = { entry: Entry; result: 'killed' | 'SURVIVED' | 'error'; detail: string };
@@ -28,10 +29,19 @@ export function readEntries(text: string): Entry[] {
   });
 }
 
+// The tests of a file by its text: a list of many entries asks for the same files once for each.
+const read = new Map<string, ReturnType<typeof readSource>['tests']>();
+
+function testsIn(text: string): ReturnType<typeof readSource>['tests'] {
+  const known = read.get(text) ?? readSource(text).tests;
+  read.set(text, known);
+  return known;
+}
+
 export function findTest(dir: string, id: string): string | null {
   for (const file of globSync('tests/**/*.test.ts', { cwd: dir }).sort()) {
     const path = file.replace(/\\/g, '/');
-    if (readSource(readFileSync(join(dir, path), 'utf8')).tests.some((t) => t.id === id || (t.dynamic && namePattern(t.id, true).test(id)))) return path;
+    if (testsIn(readFileSync(join(dir, path), 'utf8')).some((t) => t.id === id || (t.dynamic && namePattern(t.id, true).test(id)))) return path;
   }
   return null;
 }
@@ -170,8 +180,12 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
       else root = resolvePath(argv[++i]!);
       continue;
     }
+    if (arg === '--started') {
+      process.env[STARTED_VARIABLE] = '1';
+      continue;
+    }
     if (arg.startsWith('--')) {
-      process.stderr.write(`sabotage: unknown argument '${arg}'\nusage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [<entry id>...]\n`);
+      process.stderr.write(`sabotage: unknown argument '${arg}'\nusage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [<entry id>...]\n`);
       process.exit(2);
     }
     only.push(arg);

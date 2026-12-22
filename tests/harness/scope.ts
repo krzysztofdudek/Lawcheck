@@ -179,3 +179,20 @@ export function runFolder(base: string | null): { dir: string; home: string; tem
   mkdirSync(temp);
   return { dir, home, temp };
 }
+
+// The environment of a run, with a home and a temporary folder of its own where the test names none.
+export function placed(env: NodeJS.ProcessEnv, own: NodeJS.ProcessEnv, home: string, temp: string): NodeJS.ProcessEnv {
+  const out = { ...env };
+  const set = (names: string[], value: string) => {
+    if (names.some((name) => name in own)) return;
+    for (const name of names) out[name] = value;
+  };
+  set(['TMPDIR', 'TMP', 'TEMP'], temp);
+  set(['HOME', 'USERPROFILE'], home);
+  // Windows programs keep their caches under LOCALAPPDATA (the guard's PowerShell writes its startup data there), so it stays the machine's; APPDATA, where a program keeps what it was told, moves into the home.
+  if (process.platform === 'win32') set(['APPDATA'], join(home, 'AppData', 'Roaming'));
+  set(['XDG_CONFIG_HOME'], join(home, '.config'));
+  set(['XDG_CACHE_HOME'], join(home, '.cache'));
+  set(['XDG_DATA_HOME'], join(home, '.local', 'share'));
+  return out;
+}

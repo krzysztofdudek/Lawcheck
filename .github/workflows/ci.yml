@@ -94,23 +94,32 @@ jobs:
           name: dist
           path: dist
       # Through npm, so the tests that pack the tarball start npm by its own script on every system.
+      # A pull request runs the files of tests/harness/inside.ts inside the tests' own process. Every other run gets --started, and then each of them runs the built program.
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
         if: ${{ !matrix.offline }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
       # In a network namespace that holds only a loopback device, as the runner's user with no supplementary group (so not the docker group, whose socket reaches the network), so a test that reaches the network outside the suites named for it fails here.
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}, with the network closed
         if: ${{ matrix.offline }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
         run: |
           sudo unshare --net -- sh -c 'ip link set lo up && u=$1 g=$2 && shift 2 && exec setpriv --reuid="$u" --regid="$g" --clear-groups env -i "$@"' \
-            sh "$(id -u)" "$(id -g)" PATH="$PATH" HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" LAWCHECK_RECORD="$LAWCHECK_RECORD" npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+            sh "$(id -u)" "$(id -g)" PATH="$PATH" HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" LAWCHECK_RECORD="$LAWCHECK_RECORD" npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
+      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
+      - name: This attempt of the shard
+        if: always()
+        shell: bash
+        env:
+          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: |
+          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}
+          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
           retention-days: 3
@@ -143,12 +152,20 @@ jobs:
           path: dist
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
+      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
+      - name: This attempt of the shard
+        if: always()
+        shell: bash
+        env:
+          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: |
+          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}
+          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
           retention-days: 3
@@ -179,12 +196,20 @@ jobs:
           path: dist
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
+      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
+      - name: This attempt of the shard
+        if: always()
+        shell: bash
+        env:
+          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: |
+          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}
+          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
           retention-days: 3
@@ -346,6 +371,14 @@ jobs:
         run: npm install --global @anthropic-ai/claude-code@2.1.322
       - name: Marketplace manifest
         run: claude plugin validate .
+      # claude plugin validate accepts a tag that does not exist, and while main names one, no agent can install the plugin. So a version commit stays red here until its tag is on GitHub, and merges after it.
+      - name: The release that the marketplace names has its tag
+        run: |
+          REF=$(jq -r '.plugins[] | select(.name == "lawcheck").source | .ref? // "no tag"' .claude-plugin/marketplace.json)
+          if ! git ls-remote --exit-code origin "refs/tags/${REF}"; then
+            echo "::error::.claude-plugin/marketplace.json names ${REF}, and GitHub has no such tag. Push the tag of the version commit first, and merge the commit after its release."
+            exit 1
+          fi
       - name: Plugin manifest
         run: claude plugin validate ./plugin
 

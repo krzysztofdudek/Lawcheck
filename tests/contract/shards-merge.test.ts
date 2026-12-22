@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { failedTests, judge, judgeShards, mergeProblems, parseRunStarted, profile, readShards, summary, tied, type Event, type Judge, type Shard } from '../harness/merge.ts';
 import { judgeRun } from '../harness/reporter.ts';
@@ -210,4 +210,28 @@ test('question 95: the run-time tie of tests/contract/tie.ts judges only the mer
   }
   assert.deepEqual(seen, { linux: '1', win32: undefined, darwin: undefined });
   assert.deepEqual(SYSTEMS.map((system) => tied(system, perPushFiles(system))), [true, false, false]);
+});
+
+test('test 1601: a shard run again counts by its last attempt, and a shard whose last attempt recorded nothing is red', async () => {
+  const files = ['tests/unit/a.test.ts'];
+  const meta = { system: 'linux', node: 'v24', shard: 1, of: 1, files, started: 0, ended: 1 };
+  const red: Event = { type: 'test:fail', data: { file: join(ROOT, files[0]!), name: 'test 1: a', nesting: 0, details: { error: { failureType: 'testCodeFailure' } } } };
+  const first = recorded([{ meta: { ...meta, status: 1 }, events: [red] }]);
+  const second = recorded([{ meta: { ...meta, status: 0 }, events: [ok(files[0]!, 'test 1: a')] }]);
+  const dir = testFolder('lawcheck-attempts-').dir;
+  try {
+    cpSync(first, join(dir, 'attempt-1'), { recursive: true });
+    cpSync(second, join(dir, 'attempt-2'), { recursive: true });
+    const again = readShards(dir);
+    assert.deepEqual(again.problems, []);
+    assert.deepEqual(again.shards.map((s) => [s.meta.status, s.events.map((e) => e.type)]), [[0, ['test:pass']]]);
+    mkdirSync(join(dir, 'attempt-10'));
+    writeFileSync(join(dir, 'attempt-10', 'tried-1'), '');
+    assert.deepEqual(readShards(dir), { shards: [], problems: ['shard 1 wrote no recording in attempt 10, its last one'] });
+    const judged = await judge(dir, 'linux');
+    assert.equal(judged.failed, true);
+    assert.match(judged.text, /^got {6}shard 1 wrote no recording in attempt 10, its last one$/m);
+  } finally {
+    for (const folder of [first, second, dir]) rmSync(folder, { recursive: true, force: true });
+  }
 });
