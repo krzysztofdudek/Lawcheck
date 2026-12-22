@@ -1,4 +1,3 @@
-import { present } from './present.js';
 // Promise I-out-1 of design/promises.md and the escapes of docs/codes.md: no text output holds these, and no JSON document holds them raw. Format characters (Unicode category Cf) all count but the joiners U+200C and U+200D, which scripts and emoji sequences need.
 const FORBIDDEN = /[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]|(?![\u200c\u200d])\p{Cf}/gu;
 const RAW_IN_JSON = /[\x7f-\x9f\u2028\u2029]|(?![\u200c\u200d])\p{Cf}/gu;
@@ -42,7 +41,7 @@ const UNSAFE = /[\\\p{Cc}\p{Cf}\u2028\u2029]/gu;
 export function named(path: string): string {
   return path.replace(UNSAFE, (c) => {
     if (c === '\\') return '\\\\';
-    const code = present(c.codePointAt(0));
+    const code = c.codePointAt(0) ?? 0;
     if (code === 0x200c || code === 0x200d) return c;
     return code > 0xffff ? `\\u{${code.toString(16)}}` : `\\u${code.toString(16).padStart(4, '0')}`;
   });

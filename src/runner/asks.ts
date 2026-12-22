@@ -15,7 +15,7 @@ interface TreeNode {
 
 function treeOf(answer: TreeAnswer): { language: string | null; root: TreeNode | null; absent: Absent | null } {
   if (answer.tree === null) return { language: answer.language, root: null, absent: answer.absent };
-  const nodes = readNodes<TreeNode>(answer.tree, ({ type, named, field, start, end, line, column }, over) => {
+  const nodes = readNodes<TreeNode>(answer.tree, ({ type, named, field, start, end, line, column }, _made, over) => {
     const node: TreeNode = { type, named, field, start, end, line, column, children: [] };
     over?.children.push(node);
     return node;

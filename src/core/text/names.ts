@@ -1,5 +1,4 @@
 import { join, sep } from 'node:path';
-import { present } from './present.js';
 
 const strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const PLAIN = /^[^\\\n\r]*$/;
@@ -25,7 +24,7 @@ function fourBytes(lead: number, continued: Continued): number {
 }
 
 function sequence(bytes: Uint8Array, at: number): number {
-  const lead = present(bytes[at]);
+  const lead = (bytes[at] ?? 0);
   if (lead < 0x80) return 1;
   const continued: Continued = (index, low = 0x80, high = 0xbf) => {
     const byte = bytes[at + index];
@@ -47,7 +46,7 @@ export function nameOf(bytes: Uint8Array): string {
   for (let at = 0; at < bytes.length; ) {
     const length = sequence(bytes, at);
     if (length === 0) {
-      out += hex(present(bytes[at]));
+      out += hex((bytes[at] ?? 0));
       at++;
       continue;
     }
@@ -78,7 +77,7 @@ export function bytesOfName(name: string): Buffer {
     const next = name[i + 1];
     if (next !== undefined && Object.hasOwn(NAMED, next)) {
       flush();
-      parts.push(Buffer.from([present(NAMED[next])]));
+      parts.push(Buffer.from([NAMED[next] ?? 0]));
       i++;
     } else if (next === 'x' && /^[0-9a-fA-F]{2}$/.test(name.slice(i + 2, i + 4))) {
       flush();

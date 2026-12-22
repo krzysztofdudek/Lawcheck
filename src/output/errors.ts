@@ -6,7 +6,6 @@ import { plural } from '../core/text/numbers.js';
 import { commandIn, nextOfErrors } from './next.js';
 import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Printing, Shown } from './safe.js';
-import { present } from '../core/text/present.js';
 
 export interface PrintingErrors extends Printing {
   // The command that ran, or null when the program was started without one.
@@ -23,7 +22,7 @@ function errorLines(errors: ErrorItem[], limit: number, shown: Shown): string[] 
   const listed = errors.slice(0, limit);
   for (const { code, file, line, message } of listed) {
     const place = placeOf(file, line);
-    lines.push(`${place === null ? '' : shownPlace(present(file), line, shown) + '  '}error[${code}]  ${shown(message)}`);
+    lines.push(`${place === null || file === null ? '' : shownPlace(file, line, shown) + '  '}error[${code}]  ${shown(message)}`);
     if (seen.has(code)) continue;
     seen.add(code);
     lines.push(`  why:  ${WHY[code]}`);
@@ -40,7 +39,7 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       schema: 'lawcheck-error/1',
       errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
       ...(calls === 0 ? {} : { calls_made: calls }),
-      next: { command: commandIn(next, present(errors[0]).command), text: next },
+      next: { command: commandIn(next, errors[0]?.command), text: next },
     });
   }
   const shown = shownWith(hide);
