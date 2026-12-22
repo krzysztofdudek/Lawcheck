@@ -1038,5 +1038,77 @@
     "find": "for (const [opens, closes] of HEADER_BLOCKS)",
     "replace": "for (const [opens, closes] of HEADER_BLOCKS.slice(0, 1))",
     "killedBy": "test 1789: a licence header is no shared text in any form of a comment"
+  },
+  {
+    "id": "try-times-zero-taken",
+    "promise": "test 122",
+    "file": "src/commands/try/options.ts",
+    "find": "times === 0",
+    "replace": "times === -1",
+    "killedBy": "test 122: usage"
+  },
+  {
+    "id": "try-waived-not-counted",
+    "promise": "test 119",
+    "file": "src/commands/try/script.ts",
+    "find": "waived: all.length - left.length",
+    "replace": "waived: 0",
+    "killedBy": "test 119: waivers count, and nothing is written"
+  },
+  {
+    "id": "try-pattern-for-reviewer-taken",
+    "promise": "test 118",
+    "file": "src/commands/try/targets.ts",
+    "find": "if (isPattern(word) && !isListedFile(named, word)) throw",
+    "replace": "if (isPattern(word) && !isListedFile(named, word) && isNamedFolder(named, word)) throw",
+    "killedBy": "test 118: a reviewer rule takes files alone"
+  },
+  {
+    "id": "docs-link-not-a-command",
+    "promise": "test 417",
+    "file": "src/output/docs.ts",
+    "find": "code === undefined && ids.includes(id) ?",
+    "replace": "code === undefined && ids.includes(id) && label === '' ?",
+    "killedBy": "test 417: lawcheck docs prints a link to another page as the command that prints it, and --json gives the page as written"
+  },
+  {
+    "id": "docs-changelog-uncut",
+    "promise": "test 1414",
+    "file": "src/output/docs.ts",
+    "find": "if (starts.length < 2) return text;",
+    "replace": "if (starts.length < 200) return text;",
+    "killedBy": "test 1414: lawcheck docs changelog prints a changelog over 30000 characters as Unreleased whole and the newest releases that fit, ends with the line that names the whole changelog and the Next line of the page, and --json gives the page whole"
+  },
+  {
+    "id": "doctor-note-not-counted",
+    "promise": "test 131",
+    "file": "src/output/doctor.ts",
+    "find": "const notePart = notes === 0 ? '' :",
+    "replace": "const notePart = notes < 2 ? '' :",
+    "killedBy": "test 131: doctor in S with a base, and its JSON"
+  },
+  {
+    "id": "doctor-next-of-a-fail-lost",
+    "promise": "test 134",
+    "file": "src/output/doctor.ts",
+    "find": "(check.state === 'note' || check.state === 'fail')",
+    "replace": "check.state === 'note'",
+    "killedBy": "test 134: doctor with a law that cannot be read"
+  },
+  {
+    "id": "usage-why-reworded",
+    "promise": "test 232",
+    "file": "src/core/report/codes.ts",
+    "find": "why: 'the tool does only what its usage line says'",
+    "replace": "why: 'the tool does what its usage line says'",
+    "killedBy": "check-slice §6: usage, not-initialized, already-initialized, no-git and unsupported-environment, in text and in JSON, and the commands their next lines name"
+  },
+  {
+    "id": "doctor-row-of-a-page-reshaped",
+    "promise": "test 432",
+    "file": "src/output/doctor.ts",
+    "find": "lines.push(`${check.state}  ${check.id}",
+    "replace": "lines.push(`${check.state} ${check.id}",
+    "killedBy": "test 432: the scenario of docs/install.md runs the blocks it claims, and each output the page shows is the one the tool prints, byte for byte"
   }
 ]
