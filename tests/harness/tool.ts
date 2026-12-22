@@ -9,6 +9,7 @@ import { afterEach, beforeEach } from 'node:test';
 import { budgetNamed, testBudget } from '../numbers.ts';
 import { Broken } from './invariants.ts';
 import { FIRST_RUN_VARIABLE, lateMark } from './alone.ts';
+import { kindOf, none, programsMark } from './programs.ts';
 import { skipReason } from './skips.ts';
 import { CLI, gate, HOOK, HOOK_WITH_DEADLINE, observe, ROOT_DIR, TOOL_WITH_LIMITS } from './start.ts';
 import { real, tree, treeChanges } from './state.ts';
@@ -89,16 +90,20 @@ function handStartAllowed(): boolean {
   return current !== null && HAND_STARTS.some((entry) => entry.file === current!.file && entry.test === current!.name);
 }
 
+let programs = none();
+
 function guardStarts(): void {
   const require = createRequire(import.meta.url);
   const cp = require('node:child_process') as Record<string, (...args: unknown[]) => unknown>;
   for (const name of ['spawn', 'spawnSync', 'execFile', 'execFileSync', 'exec', 'execSync', 'fork']) {
     const original = cp[name]!;
     cp[name] = function guarded(this: unknown, ...args: unknown[]) {
-      if (gate.open === 0) {
-        const named = namesTool([args[0], ...(Array.isArray(args[1]) ? args[1] : [])]) ?? shellLines(name, args).find(namesToolInLine) ?? null;
-        if (named !== null) throw new Error(`harness: a test started Lawcheck by hand (${named}); start it with startTool, startHook or unpackTarball of tests/harness/tool.ts, which check every run`);
+      const named = namesTool([args[0], ...(Array.isArray(args[1]) ? args[1] : [])]) ?? shellLines(name, args).find(namesToolInLine) ?? null;
+      if (gate.open === 0 && named !== null) {
+        throw new Error(`harness: a test started Lawcheck by hand (${named}); start it with startTool, startHook or unpackTarball of tests/harness/tool.ts, which check every run`);
       }
+      // exec goes on through execFile of the same module, which counts it.
+      if (name !== 'exec') programs[kindOf(args[0], named !== null)]++;
       return original.apply(this, args);
     };
   }
@@ -174,6 +179,8 @@ if (!registry[REGISTERED]) {
     current = null;
     if (state === null) return;
     await Promise.allSettled([...state.pending]);
+    if (firstRun) t.diagnostic(programsMark(programs));
+    programs = none();
     const open = state.failures.find((f) => !f.consumed);
     if (open !== undefined) throw open.error;
     const problems: string[] = [];
@@ -223,6 +230,9 @@ export async function waitUntil(condition: () => boolean, budget: string): Promi
   }
   return true;
 }
+
+// Empty while no test runs, as in a hook of a file.
+export const currentFile = (): string => current?.file ?? '';
 
 export function currentTest(): { file: string; name: string } {
   if (current === null) throw new Error('harness: called outside a test');

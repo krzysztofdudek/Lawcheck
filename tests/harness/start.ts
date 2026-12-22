@@ -6,7 +6,7 @@ import { budgetNamed, KILLED_GRACE_MS, LEFTOVER_GRACE_MS, RUN_BUDGET_MS, WINDOWS
 import { Broken } from './invariants.ts';
 import { killAll, MARK, Tracker } from './processes.ts';
 import { caughtSignal, resultProblems, type Ended, type Problem } from './result.ts';
-import { close, inside, open, ROOT_DIR, runFolder, type Expect, type Observer, type Scope, type Start } from './scope.ts';
+import { close, inside, open, placed, ROOT_DIR, runFolder, type Expect, type Observer, type Scope, type Start } from './scope.ts';
 import { harnessSkip } from './skips.ts';
 import { real, tree } from './state.ts';
 import { Streams } from './streams.ts';
@@ -80,22 +80,6 @@ function observed(raw: { code: number | null; signal: NodeJS.Signals | null; std
   return run;
 }
 
-function placed(env: NodeJS.ProcessEnv, own: NodeJS.ProcessEnv, home: string, temp: string): NodeJS.ProcessEnv {
-  const out = { ...env };
-  const set = (names: string[], value: string) => {
-    if (names.some((name) => name in own)) return;
-    for (const name of names) out[name] = value;
-  };
-  set(['TMPDIR', 'TMP', 'TEMP'], temp);
-  set(['HOME', 'USERPROFILE'], home);
-  // Windows programs keep their caches under LOCALAPPDATA (the guard's PowerShell writes its startup data there), so it stays the machine's; APPDATA, where a program keeps what it was told, moves into the home.
-  if (WINDOWS) set(['APPDATA'], join(home, 'AppData', 'Roaming'));
-  set(['XDG_CONFIG_HOME'], join(home, '.config'));
-  set(['XDG_CACHE_HOME'], join(home, '.cache'));
-  set(['XDG_DATA_HOME'], join(home, '.local', 'share'));
-  return out;
-}
-
 function waitEmpty(dir: string, until: number): Promise<string[]> {
   return new Promise((done) => {
     const look = () => {
@@ -144,7 +128,7 @@ function spawnRun(start: Start, env: NodeJS.ProcessEnv): ChildProcessWithoutNull
 }
 
 // What the test did to the run, and whether the run ended.
-interface State {
+export interface State {
   sent: NodeJS.Signals | null;
   overran: boolean;
   closed: boolean;
@@ -166,17 +150,24 @@ function budgetTimer(child: ChildProcessWithoutNullStreams, budget: number, stat
   }, budget);
 }
 
-interface Launched {
+// A run whose folders are made and whose surroundings are recorded, before anything of it runs.
+interface Prepared {
   start: Start;
   expect: Expect;
   scope: Scope;
   own: { dir: string; home: string; temp: string };
+  budget: number;
+  mark: string;
+  env: NodeJS.ProcessEnv;
+}
+
+interface Launched extends Prepared {
   tracker: Tracker;
   streams: Streams;
   state: State;
   began: number;
-  budget: number;
-  timer: NodeJS.Timeout;
+  // What a run inside the test's process has not let go of at its end.
+  holds?: string[];
 }
 
 async function leftProcesses(tracker: Tracker, grace: number, alone: boolean): Promise<Problem[]> {
@@ -207,15 +198,28 @@ function broken(problems: Problem[], { start, code, signal, stdout, stderr }: En
   return new Broken(problems[0]![0], detail.slice(detail.indexOf(':') + 2));
 }
 
+export function prepared(start: Start, expect: Expect): Prepared {
+  const budget = expect.budget !== undefined ? budgetNamed(expect.budget) : (observer?.budget() ?? RUN_BUDGET_MS);
+  const scope = open(start, expect, observer);
+  const own = runFolder(scope.folder);
+  const mark = randomBytes(8).toString('hex');
+  return { start, expect, scope, own, budget, mark, env: { ...placed(start.env, start.own, own.home, own.temp), [MARK]: mark } };
+}
+
+// Looks for the processes of a run by its mark and its folders, and, below the process of a started program, by their parents.
+export function trackerOf({ mark, own, scope }: Prepared, pid: number | null): Tracker {
+  return new Tracker(pid, mark, [own.dir, ...(scope.folder ? [scope.folder] : []), ...(scope.top ? [scope.top] : [])], !harnessSkip('no process of the run is left alive'));
+}
+
 // Every check of a run once it ended, in the order its problems are reported: processes left, the budget, what it printed and exited with, and what it left on disk.
 async function finish(run: Launched, code: number | null, signal: NodeJS.Signals | null): Promise<Run | Broken> {
   const { start, expect, scope, own, tracker, streams, state } = run;
-  clearTimeout(run.timer);
   const ms = Date.now() - run.began;
   tracker.stop();
   streams.end(start, WINDOWS);
   const grace = state.sent !== null || state.overran ? KILLED_GRACE : LEFTOVER_GRACE_MS;
   const problems = await leftProcesses(tracker, grace, scope.runs === 1);
+  if (run.holds !== undefined && run.holds.length > 0) problems.push(['harness-6', `the run ended and still held ${run.holds.join(', ')}`]);
   if (state.overran) problems.push(['harness-6', `the run did not end within its budget of ${run.budget} ms`]);
   const ended: Ended = { start, expect, code, signal, stdout: streams.stdout, stderr: streams.stderr, bytes: streams.bytes, sent: state.sent, caught: caughtSignal(state.sent), overran: state.overran };
   const checked = resultProblems(ended);
@@ -226,52 +230,53 @@ async function finish(run: Launched, code: number | null, signal: NodeJS.Signals
   return observed({ code, signal, stdout: streams.stdout, stderr: streams.stderr, json: start.kind === 'hook' ? (checked.document ?? null) : checked.document, ms });
 }
 
-function settled(run: Launched, child: ChildProcessWithoutNullStreams): Promise<Run> {
+// The run as the test gets it. A broken invariant also fails the test that never looks at its run.
+export async function checked(run: Launched, code: number | null, signal: NodeJS.Signals | null): Promise<Run> {
+  const result = await finish(run, code, signal).catch((error: unknown) => new Error(`harness: finishing the run failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`));
+  if (!(result instanceof Error)) return result;
+  observer?.failed(result);
+  throw result;
+}
+
+// Tells the test that a run of the tool is on, and holds the end of the test until the run has ended.
+export function underway(ended: Promise<Run>): void {
+  observer?.started();
+  ended.catch(() => {});
+  observer?.pending(ended);
+}
+
+function settled(run: Launched, child: ChildProcessWithoutNullStreams, timer: NodeJS.Timeout): Promise<Run> {
   return new Promise<Run>((resolve, reject) => {
     child.on('error', (error) => {
-      clearTimeout(run.timer);
+      clearTimeout(timer);
       run.tracker.stop();
       reject(error);
     });
     child.on('close', (code, signal) => {
       run.state.closed = true;
-      finish(run, code, signal).then(
-        (result) => {
-          if (!(result instanceof Broken)) return resolve(result);
-          observer?.failed(result);
-          reject(result);
-        },
-        (error: unknown) => {
-          const failed = new Error(`harness: finishing the run failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
-          observer?.failed(failed);
-          reject(failed);
-        },
-      );
+      clearTimeout(timer);
+      checked(run, code, signal).then(resolve, reject);
     });
   });
 }
 
-function launched(start: Start, expect: Expect): { run: Launched; child: ChildProcessWithoutNullStreams } {
-  const budget = expect.budget !== undefined ? budgetNamed(expect.budget) : (observer?.budget() ?? RUN_BUDGET_MS);
-  const scope = open(start, expect, observer);
-  const own = runFolder(scope.folder);
-  const mark = randomBytes(8).toString('hex');
-  const env = { ...placed(start.env, start.own, own.home, own.temp), [MARK]: mark };
+function launched(start: Start, expect: Expect): { run: Launched; child: ChildProcessWithoutNullStreams; timer: NodeJS.Timeout } {
+  const made = prepared(start, expect);
   const began = Date.now();
-  const child = spawnRun(start, env);
+  const child = spawnRun(start, made.env);
   if (child.pid === undefined) {
-    close(scope);
+    close(made.scope);
     throw new Error(`harness: ${start.argv.join(' ')} did not start`);
   }
-  const tracker = new Tracker(child.pid, mark, [own.dir, ...(scope.folder ? [scope.folder] : []), ...(scope.top ? [scope.top] : [])], !harnessSkip('no process of the run is left alive'));
+  const tracker = trackerOf(made, child.pid);
   const streams = new Streams();
   const state: State = { sent: null, overran: false, closed: false };
   child.stdout.on('data', (chunk: Buffer) => streams.take('stdout', chunk));
   child.stderr.on('data', (chunk: Buffer) => streams.take('stderr', chunk));
   child.stdin.on('error', () => {});
   child.stdin.end(start.stdin ?? '');
-  const timer = budgetTimer(child, budget, state);
-  return { run: { start, expect, scope, own, tracker, streams, state, began, budget, timer }, child };
+  const timer = budgetTimer(child, made.budget, state);
+  return { run: { ...made, tracker, streams, state, began }, child, timer };
 }
 
 function launch(start: Start, expect: Expect): Running {
@@ -279,11 +284,9 @@ function launch(start: Start, expect: Expect): Running {
     const cli = start.argv[start.argv.length - start.args.length - 1]!;
     if (!existsSync(cli)) throw new CouldNotRun(`${cli} is missing; run npm run build`);
   }
-  const { run, child } = launched(start, expect);
-  observer?.started();
-  const ended = settled(run, child);
-  ended.catch(() => {});
-  observer?.pending(ended);
+  const { run, child, timer } = launched(start, expect);
+  const ended = settled(run, child, timer);
+  underway(ended);
   const { streams, state } = run;
   return {
     pid: child.pid!,

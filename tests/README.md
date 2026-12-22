@@ -8,19 +8,23 @@ Every command below runs inside the dev container, except `node tests/live/run.t
 |---|---|
 | `npm test` | builds, then runs the commit set: the tests CI runs on every push |
 | `npm run t -- <file or test id>` | the tests of the files you name, or of the source files you changed; `tests/map.json` maps each file of `src/` and of `plugin/hooks/` to its tests |
+| `npm run t -- --started <file or test id>` | the same tests, each of them on the built program ([The tool inside a test](#the-tool-inside-a-test)); `npm test`, `npm run nightly` and `node tests/sabotage/run.ts` take `--started` too |
 | `npm run nightly` | builds, then runs the nightly set |
 | `npm run build && node tests/coverage/run.ts` | builds, then runs the commit set once and writes `coverage-list.md`: the lines of `src/` that ran in no process of the run; after `--out <file>` it takes the arguments of `tests/run.ts`, such as `loop src/core/law/glob.ts` |
 | `npm run gate -- --base origin/main` | `npm test`, then the suite guard of the base, and the reviewer's pack: test ids added, changed and removed, and which of them fail on the base |
 | `npm run real` | builds, then checks two real repositories, hono and gson, against their expected results; needs the network |
 | `npm run build && node tests/real/speed.ts` | builds, then checks one changed file in guava and in Newtonsoft.Json with the reader cache and without it: the outputs must be the same, and the median of five checks with the cache must stay under `ONE_FILE_CHECK_MS`; needs the network |
+| `node tests/real/beside/run.ts --candidate <package file>` | installs the released version and a candidate, runs both in turn on t3code, guava and Newtonsoft.Json, and prints one table that ends with PASS or FAIL ([The released version beside a candidate](#the-released-version-beside-a-candidate)); needs Linux and the network |
 | `npm run stability` | builds, then asks a real reviewer the same questions ten times and writes `tests/stability/result.json`; needs `LAWCHECK_STABILITY_MODEL` and a reviewer that answers |
 | `node tests/live/run.ts` | the attack files through the real reviewer, `claude-code` on the host; writes `tests/live/result.json` |
+
+On a pull request and on a push to `main`, CI runs the commit set on Linux alone. The required check `commit set` accepts the jobs of Windows and macOS as skipped there. They run before a release, where `release.yml` asks `ci.yml` for all three systems on the commit of the tag, and in a run of CI started by hand, whose input `systems` is `all` (the default), `windows`, `macos` or `linux` ([decision 240](../design/decisions.md#240-windows-and-macos-run-before-a-release-not-before-a-merge)).
 
 CI runs `npm run real` in its job `real` ([decision 58](../design/decisions.md#58-acceptance-tests-that-run-outside-npm-test)). `npm run stability` and `node tests/live/run.ts` run when the prompt, the providers or the plugin changed since their last result ([decision 75](../design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
 Two checks stand around a release ([design/decisions.md](../design/decisions.md), "The release gate moves from the release before, and each publish is followed by an install from npm"). The nightly test `environments/upgrade.nightly.test.ts` installs the release before from npm, lets it work in a repository, and runs the build of the checkout on what it left; it needs the network. After a publish, the release workflow installs the new version from npm on Linux, macOS and Windows and runs `node tests/environments/published.ts <version>`, the first steps of the quick start with the `lawcheck` on `PATH`. For a version already on npm, `gh workflow run published.yml -f version=<version>` runs the same.
 
-The Weekly workflow installs the plugin from the marketplace in the newest Claude Code, Codex CLI and Copilot CLI with `harness/agent-install.ts`, and compares what each agent holds with `main`. It needs the network, those programs on `PATH`, and no sign-in ([design/decisions.md](../design/decisions.md), "The weekly run installs the plugin in the newest agents").
+The Weekly workflow installs two plugins in the newest Claude Code, Codex CLI and Copilot CLI with `harness/agent-install.ts`: the one of `main`, from a marketplace that the program makes, and with `--released` the one of the last release, from the marketplace on GitHub. It compares what each agent holds with `main` and with the tag of that release. It needs the network, those programs on `PATH`, and no sign-in ([design/decisions.md](../design/decisions.md), "The weekly run installs the plugin in the newest agents").
 
 ## The Nightly by hand
 
@@ -41,7 +45,7 @@ To prove one fix, choose what runs:
 
 The job `nightly chosen inputs` turns the run red for a job or a test that does not exist, for a chosen job that holds none of the tests, and for a test that no chosen job holds. The tests reach `tests/run.ts` in `LAWCHECK_ONLY`, which narrows a step to those of them it runs, so you can set it on your machine too. A step that runs none of them says so and runs nothing. A step in which one of its chosen tests does not run is red and names that test.
 
-A run with any of these inputs is named `Nightly of chosen parts`, and a run with none `Nightly, whole`. The release workflow counts only the second: before a tag, one whole run on the tagged commit must be green ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)).
+A run with any of these inputs is named `Nightly of chosen parts`, and a run with none `Nightly, whole`. Only the second counts for a release: before a tag, one whole run on the tagged commit must be green, and today a person checks that it is ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)).
 
 ## The layers
 
@@ -60,7 +64,7 @@ A run with any of these inputs is named `Nightly of chosen parts`, and a run wit
 | `docs/` | one file per page of `docs/`, named as the page, and `README.ts` for `README.md`: each fenced block of the page claimed by the file's scenario or by an existing test that checks it; `contract/docs-examples.test.ts` runs them and fails on a block no one claims |
 | `sabotage/` | breaks the code on purpose, one entry of `sabotage/list.json` at a time, and expects the test the entry names to fail |
 | `coverage/` | the code of the coverage list; it holds no tests, and `contract/coverage-list.test.ts` tests it |
-| `harness/` | the code that starts the tool in tests and checks every run |
+| `harness/` | the code that runs the tool in tests, as a program or inside, and checks every run |
 | `real/`, `stability/`, `live/` | the runs outside `npm test`, and their committed results: `real/` runs in its own CI job, the others by hand |
 | `agent/samples/` | what Codex and Copilot CLI gave the hook at the start of a real session |
 
@@ -68,12 +72,55 @@ The folders `sample/`, `reviewer-sample/`, `uses-sample/` and `languages-sample/
 
 Every run of the tool in a test passes the checks of `harness/invariants.ts`: `harness-1` to `harness-8` and `harness-count`. Among them, the exit code is 0, 1 or 2, standard error is empty unless the test expects text there, no process outlives the run, and git is unchanged.
 
+## The tool inside a test
+
+A test asks for a run of the tool with `lawcheck()` of `acceptance/helpers.ts`. In the files that `INSIDE_FILES` of `harness/inside.ts` lists, that run stays in the process of the test: it calls `run()` of `src/app/run.ts` and hands it the real disk, git, readers and providers. In every other file it starts the built program. The two ways take the same tests and the same checks of `harness/invariants.ts`.
+
+With `--started` every run is the built program again. CI gives `--started` to each run but that of a pull request: a push to `main`, a release, a run started by hand and the Nightly. The weekly coverage list, which judges nothing, follows the list of files, as `npm test` on a computer does.
+
+- A call that gives Node arguments, another copy of the tool, limits of its own, standard input or a variable of Node's own starts the program in a listed file too.
+- Runs inside take turns, because the process has one temporary folder. A test that holds one run open while it waits for another needs the program.
+- A run inside does not pass the threads and the exit of `src/cli.ts` and `src/work.ts`. The tests of signals, limits, output, installation and the rule runner stay off the list for that reason, and so does `acceptance/cli.test.ts`, where test 1606 compares both ways command by command.
+- A rule that ends its process, or a fault that does, ends the test file with it inside.
+- The list may only grow.
+
+After a run, the reporter prints how many programs the test files started, and how many of them were the tool and git. What a started program starts itself is not in that number.
+
+## The released version beside a candidate
+
+`node tests/real/beside/run.ts --candidate <package file>` stands a candidate beside the latest version on npm, on one machine, over public repositories pinned at a commit. `--old` names another version or package file. `--cache <folder>` keeps the fetched repositories for the next run. Exit 0 is PASS, 1 is FAIL, and 2 means the check could not run, for example without the network.
+
+`tests/real/beside/container.sh` runs the same in a throwaway container, with the package of this checkout as the candidate.
+
+| `--part` | What it runs | Red when |
+|---|---|---|
+| `light` | every file of t3code, both versions in turn, twice each | see below |
+| `heavy` | the candidate alone on t3code under a law of 139 types and 18 rules, twice: one changed file over 512 KiB, then every file | a run ends without an answer, the two answers differ, the break planted in the changed file is not found, or the output of every file is 8 MiB or less |
+| `pair` | guava and Newtonsoft.Json: every file twice, then one changed file five times | see below |
+
+In `light` and `pair` a candidate is red in these cases:
+
+- it takes twice the time, the memory or the number of programs of the released version, by `BESIDE_RED_RATIO` of `numbers.ts`;
+- it loses or adds a finding that `real/beside/allowed-differences.json` does not name;
+- a run of either version ends without an answer, or a version answers differently the second time;
+- the released version finds nothing, because a law that reaches no file makes any two builds agree.
+
+In every part a run is red when its exit code is not the one its findings call for: 1 when one of them has `blocking: true`, else 0.
+
+A smaller difference is a note: a quarter more time or memory, or one program more. A time under 100 ms and a memory under 128 MB in the candidate are never red and never a note, however many times more they are, because a person does not feel them. Of the runs of one version the shortest time counts and the highest memory.
+
+An entry of `allowed-differences.json` has four keys: `repository`, `change` (`new` or `gone`), `finding` (a regular expression over the line of the finding) and `changelog` (the line of `CHANGELOG.md` that tells the user, word for word). The line must stand above the heading of the released version that the check installed: an entry ends with the release that brings its difference, and the check then stops until the entry is taken out.
+
+The first line of the output names the two versions that were installed, each with a short hash of its files, because a candidate can carry the number of the released version. When both packages hold the same files, a note says so, and the run stays green.
+
+The laws in `real/beside/laws/` are artificial.
+
 ## Whether the tests hold the code
 
 Two things show a place where a fault would turn no test red, and neither is a threshold.
 
 - The coverage list names the lines of `src/` that ran in no process of the commit set. The Weekly workflow writes it once a week, on the page of its run and as the artifact `coverage-list`. A line on it is either dead or untested, and a person reads it to tell which. A line counts as reached when any part of it ran. The rule runner starts with an empty environment and no right to write, so the list says of each file of `src/runner/` that it is counted only in part. A process that a test kills writes nothing.
-- The sabotage list, `sabotage/list.json`, plants one fault at a time and expects the test its entry names to turn red. A reached line can still be unheld: a test may run it and assert nothing about it. A new entry is shown with `node tests/sabotage/run.ts <entry id>`, which first runs the test on the unbroken code and takes only a green there.
+- The sabotage list, `sabotage/list.json`, plants one fault at a time and expects the test its entry names to turn red. A reached line can still be unheld: a test may run it and assert nothing about it. A new entry is shown with `node tests/sabotage/run.ts <entry id>`, and once more with `--started` when its test runs the tool inside. It first runs the test on the unbroken code and takes only a green there.
 
 ## The labels in test names
 

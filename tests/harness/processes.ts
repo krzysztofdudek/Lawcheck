@@ -109,11 +109,12 @@ export class Tracker {
   readonly tracks: boolean;
   private readonly began = Date.now();
 
-  constructor(pid: number, mark: string, folders: string[], tracks: boolean) {
+  // A run inside the test's own process has no process of its own to sample below, so there pid is null.
+  constructor(pid: number | null, mark: string, folders: string[], tracks: boolean) {
     this.mark = mark;
     this.folders = folders;
     this.tracks = tracks && (PROC || PS);
-    if (!this.tracks) return;
+    if (!this.tracks || pid === null) return;
     this.seen.set(pid, '');
     this.take(list(null));
     this.timer = setInterval(() => this.sample(), PROC ? 50 : 500);

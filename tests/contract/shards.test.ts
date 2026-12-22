@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { STARTED_VARIABLE } from '../harness/inside.ts';
 import { type Event } from '../harness/merge.ts';
 import { continueOnErrorProblems } from '../harness/workflows.ts';
 import { groupDirs, perPushFiles, PLATFORM_TESTS, ROOT, setFiles } from '../harness/sets.ts';
@@ -29,7 +30,9 @@ type Step = { id?: string; shell?: string; 'working-directory'?: string; name?: 
 
 type CiJob = { 'continue-on-error'?: unknown; permissions?: Record<string, string>; needs?: string | string[]; if?: string; 'runs-on'?: string; outputs?: Record<string, string>; strategy?: { matrix?: { include?: unknown } }; steps?: Step[] };
 
-type Ci = { concurrency?: unknown; jobs: Record<string, CiJob> };
+type Ci = { on?: Record<string, { inputs?: Record<string, unknown> } | null>; concurrency?: unknown; jobs: Record<string, CiJob> };
+
+type Release = { on: Record<string, unknown>; jobs: Record<string, CiJob & { uses?: string; with?: Record<string, unknown> }> };
 
 // One group per pull request, whose older run a new push cancels; every other run is a group of its own, so nothing cancels or holds back a run on main or a release's verify.
 const CONCURRENCY = { group: "ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}", 'cancel-in-progress': "${{ github.event_name == 'pull_request' }}" };
@@ -43,6 +46,38 @@ const START_STEP_KEYS = ['env', 'id', 'name', 'run'];
 const isStartStep = (s: Step): boolean => s.id !== undefined && JSON.stringify(Object.keys(s).sort()) === JSON.stringify(START_STEP_KEYS) && s.name === 'The start of the run' && JSON.stringify(s.env) === JSON.stringify({ GH_TOKEN: '${{ github.token }}' }) && JSON.stringify(commandLines(s.run)) === JSON.stringify(START_STEP);
 
 const commandLines = (run: string | undefined): string[] => (run ?? '').split('\n').filter((line) => line.trim() !== '');
+
+// Linux runs on every run; Windows and macOS only when the run asks for them, which a pull request and a push to main do not.
+const asked = (system: string): string => `inputs.systems == 'all' || inputs.systems == '${system}'`;
+
+const SHARD_IF: Record<string, string | undefined> = { win32: asked('windows'), darwin: asked('macos') };
+
+const MERGE_IF: Record<string, string> = { linux: '${{ !cancelled() }}', win32: `\${{ !cancelled() && (${asked('windows')}) }}`, darwin: `\${{ !cancelled() && (${asked('macos')}) }}` };
+
+const SYSTEMS_CALL = { description: 'all, windows, macos or linux. Linux runs whatever is asked for.', type: 'string', default: 'all' };
+
+const SYSTEMS_BY_HAND = { description: 'The systems to run. Linux runs with each choice.', type: 'choice', options: ['all', 'windows', 'macos', 'linux'], default: 'all' };
+
+const GATE_ENV = { NEEDS: '${{ toJSON(needs) }}', SYSTEMS: "${{ inputs.systems || 'linux' }}" };
+
+const GATE_STEP = [
+  `echo "$NEEDS" | jq -r 'to_entries[] | "\\(.key): \\(.value.result)"'`,
+  'case "$SYSTEMS" in',
+  `  linux) skipped='["merge-darwin", "merge-win32", "shard-darwin", "shard-win32"]' ;;`,
+  `  windows) skipped='["merge-darwin", "shard-darwin"]' ;;`,
+  `  macos) skipped='["merge-win32", "shard-win32"]' ;;`,
+  "  *) skipped='[]' ;;",
+  'esac',
+  `if [ "$skipped" != '[]' ]; then`,
+  '  echo "commit set: this run is for $SYSTEMS and does not judge the other systems; Windows and macOS run before a release"',
+  'fi',
+  `if echo "$NEEDS" | jq -e --argjson skipped "$skipped" 'to_entries | all(.value.result == "success" or (.value.result == "skipped" and (.key | IN($skipped[]))))' > /dev/null; then`,
+  '  echo "commit set: PASS  every job this run asked for is green"',
+  'else',
+  `  echo "commit set: FAIL  a job is not green: $(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | "\\(.key) \\(.value.result)"] | join(", ")')"`,
+  '  exit 1',
+  'fi',
+];
 
 const needsOf = (job: CiJob | undefined): string[] => [job?.needs ?? []].flat().sort();
 
@@ -76,11 +111,13 @@ function shardProblems(shard: CiJob, system: string): string[] {
   if (!needsOf(shard).includes('build')) problems.push(`ci.yml: shard-${system} does not wait for the build`);
   if (shard.strategy?.matrix?.include !== `\${{ fromJSON(needs.build.outputs.shards_${system}) }}`) problems.push(`ci.yml: shard-${system} does not run the shards the plan has for ${system}`);
   if (shard['runs-on'] !== '${{ matrix.os }}') problems.push(`ci.yml: shard-${system} does not run on the system of its run`);
-  if (shard.if !== undefined) problems.push(`ci.yml: shard-${system} runs only if ${shard.if}`);
+  if (shard.if !== SHARD_IF[system]) problems.push(shard.if === undefined ? `ci.yml: shard-${system} runs on every run` : `ci.yml: shard-${system} runs only if ${shard.if}`);
   const runsShard = (shard.steps ?? []).filter((s) => (s.run ?? '').includes('npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}'));
-  if (runsShard.length === 0 || runsShard.some((s) => s.env?.LAWCHECK_RECORD !== '${{ runner.temp }}/shard')) problems.push(`ci.yml: shard-${system} does not run and record its shard`);
-  const upload = (shard.steps ?? []).find((s) => s.uses?.startsWith('actions/upload-artifact@') && s.with?.name === 'shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}');
+  if (runsShard.length === 0 || runsShard.some((s) => s.env?.LAWCHECK_RECORD !== '${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}')) problems.push(`ci.yml: shard-${system} does not run and record its shard`);
+  const upload = (shard.steps ?? []).find((s) => s.uses?.startsWith('actions/upload-artifact@') && s.with?.name === 'shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}');
   if (upload?.if !== 'always()') problems.push(`ci.yml: shard-${system} does not upload its recording whatever its result`);
+  const tried = (shard.steps ?? []).find((s) => (s.run ?? '').includes('tried-${{ matrix.shard }}'));
+  if (tried?.if !== 'always()') problems.push(`ci.yml: shard-${system} does not leave the mark of its attempt whatever its result`);
   return problems;
 }
 
@@ -97,7 +134,7 @@ function mergeStepProblems(merge: CiJob, system: string): string[] {
 function mergeJobProblems(merge: CiJob, system: string): string[] {
   const problems: string[] = [];
   if (JSON.stringify(needsOf(merge)) !== JSON.stringify(['build', `shard-${system}`].sort())) problems.push(`ci.yml: merge-${system} waits for ${needsOf(merge).join(', ')}, not for the build and the shards of ${system} alone`);
-  if (merge.if !== '${{ !cancelled() }}') problems.push(`ci.yml: merge-${system} does not run exactly when its run is not cancelled, so a failed shard goes unmerged or a cancelled run waits for its merge`);
+  if (merge.if !== MERGE_IF[system]) problems.push(`ci.yml: merge-${system} does not run exactly when its run is not cancelled, so a failed shard goes unmerged or a cancelled run waits for its merge`);
   if (merge.strategy?.matrix?.include !== `\${{ fromJSON(needs.build.outputs.runs_${system}) }}`) problems.push(`ci.yml: merge-${system} does not merge each run of ${system}`);
   problems.push(...mergeStepProblems(merge, system));
   if (JSON.stringify(Object.entries(merge.permissions ?? {}).sort()) !== JSON.stringify([['actions', 'read'], ['contents', 'read']])) problems.push(`ci.yml: merge-${system} has permissions other than read of the contents and of the actions`);
@@ -122,10 +159,27 @@ function gateProblems(ci: Ci): string[] {
   if (gate.if !== 'always()') problems.push('ci.yml: commit-set does not run when a job failed, was cancelled or skipped');
   const others = Object.keys(ci.jobs).filter((name) => name !== 'commit-set').sort();
   if (JSON.stringify(needsOf(gate)) !== JSON.stringify(others)) problems.push(`ci.yml: commit-set waits for ${needsOf(gate).join(', ')}, not for every other job`);
+  const steps = gate.steps ?? [];
+  if (steps.length !== 1 || JSON.stringify(steps[0]!.env) !== JSON.stringify(GATE_ENV) || JSON.stringify(commandLines(steps[0]!.run)) !== JSON.stringify(GATE_STEP)) problems.push('ci.yml: commit-set does not fail every job that is not green, but those of a system the run did not ask for');
   return problems;
 }
 
-// Each system runs per push in the shards of the plan and is merged on its own: the build prints the matrix from tests/harness/shards.json, one shard job per system reads it, the merge of a system waits for that system's shards only, and the one required check waits for every job.
+function inputProblems(ci: Ci): string[] {
+  const given = [ci.on?.workflow_call?.inputs, ci.on?.workflow_dispatch?.inputs];
+  if (JSON.stringify(given) === JSON.stringify([{ systems: SYSTEMS_CALL }, { systems: SYSTEMS_BY_HAND }])) return [];
+  return ['ci.yml: a release and a run started by hand do not ask for all three systems by default'];
+}
+
+// A release waits for the whole of ci.yml on all three systems before it packs or publishes, on the tag's own commit, which a called workflow checks out.
+function releaseProblems(release: Release): string[] {
+  const problems: string[] = [];
+  const { verify, pack } = release.jobs;
+  if (verify?.uses !== './.github/workflows/ci.yml' || verify.with?.systems !== 'all' || verify.if !== undefined) problems.push('release.yml: verify does not run ci.yml on all three systems');
+  if (!needsOf(pack).includes('verify') || pack?.if !== undefined) problems.push('release.yml: pack does not wait for a green verify');
+  return problems;
+}
+
+// Each system runs in the shards of the plan and is merged on its own: the build prints the matrix from tests/harness/shards.json, one shard job per system reads it, the merge of a system waits for that system's shards only, and the one required check waits for every job.
 function ciProblems(ci: Ci, plan: Plan): string[] {
   const build = ci.jobs.build;
   const step = build?.steps?.find((s) => /^set -o pipefail\nnode tests\/harness\/shards\.ts matrix "\$RUNS" --event "\$EVENT" \| tee -a "\$GITHUB_OUTPUT"\n?$/.test(s.run ?? ''));
@@ -138,13 +192,14 @@ function ciProblems(ci: Ci, plan: Plan): string[] {
     ...runProblems(ci, runs),
     ...SYSTEMS.flatMap((system) => systemProblems(ci, made, system)),
     ...gateProblems(ci),
+    ...inputProblems(ci),
     ...continueOnErrorProblems('ci.yml', ci.jobs),
   ];
 }
 
 const ciFile = (): Ci => parse(readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')) as Ci;
 
-test('question 95: each of the three systems runs per push in the shards of tests/harness/shards.json, each system\'s merge waits for its own shards only, and the one required check waits for every job', () => {
+test('question 95: each of the three systems runs in the shards of tests/harness/shards.json, each system\'s merge waits for its own shards only, and the one required check waits for every job', () => {
   const ci = ciFile();
   const plan = readPlan();
   assert.deepEqual(ciProblems(ci, plan), []);
@@ -171,9 +226,19 @@ test('question 95: a pull request runs Linux on Node 24 alone, a push to main an
   for (const event of ['push', 'workflow_dispatch']) assert.deepEqual(linux(event), ['24', '24.0.0', 'newest'], event);
   for (const system of ['win32', 'darwin'] as const) for (const event of ['push', 'pull_request']) assert.deepEqual((matrix(plan, runs, event).outputs[`runs_${system}`] as Run[]).map((run) => run.node), ['24'], `${system} on ${event}`);
   // release.yml calls ci.yml on the push of a tag, so the event its verify sees is push.
-  const release = parse(readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')) as { on: Record<string, unknown>; jobs: Record<string, { uses?: string }> };
+  const release = parse(readFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8')) as Release;
   assert.deepEqual(Object.keys(release.on), ['push']);
-  assert.equal(release.jobs.verify!.uses, './.github/workflows/ci.yml');
+  assert.deepEqual(releaseProblems(release), []);
+  for (const [edit, said] of [
+    [(jobs: Release['jobs']) => { delete jobs.verify!.with; }, 'release.yml: verify does not run ci.yml on all three systems'],
+    [(jobs: Release['jobs']) => { jobs.verify!.with = { systems: 'linux' }; }, 'release.yml: verify does not run ci.yml on all three systems'],
+    [(jobs: Release['jobs']) => { jobs.pack!.if = 'always()'; }, 'release.yml: pack does not wait for a green verify'],
+    [(jobs: Release['jobs']) => { delete jobs.pack!.needs; }, 'release.yml: pack does not wait for a green verify'],
+  ] as const) {
+    const changed = structuredClone(release);
+    edit(changed.jobs);
+    assert.deepEqual(releaseProblems(changed), [said]);
+  }
   assert.deepEqual(ci.concurrency, CONCURRENCY);
 });
 
@@ -208,6 +273,10 @@ test('question 95: a ci.yml that drops the runs of a system, merges a system aft
   assert.deepEqual(changed((ci) => { ci.jobs['shard-win32']!.strategy!.matrix!.include = [{ os: 'windows-latest', node: '24', system: 'win32', shard: 1, of: 1 }]; }), ['ci.yml: shard-win32 does not run the shards the plan has for win32']);
   assert.deepEqual(changed((ci) => { delete ci.jobs['merge-darwin']; ci.jobs['commit-set']!.needs = needsOf(ci.jobs['commit-set']).filter((n) => n !== 'merge-darwin'); }), ['ci.yml: no job merge-darwin']);
   assert.deepEqual(changed((ci) => { ci.jobs['commit-set']!.needs = needsOf(ci.jobs['commit-set']).filter((n) => n !== 'shard-darwin'); }), [`ci.yml: commit-set waits for ${needsOf(ciFile().jobs['commit-set']).filter((n) => n !== 'shard-darwin').join(', ')}, not for every other job`]);
+  assert.deepEqual(changed((ci) => { delete ci.jobs['shard-darwin']!.if; }), ['ci.yml: shard-darwin runs on every run']);
+  assert.deepEqual(changed((ci) => { ci.jobs['merge-darwin']!.if = '${{ !cancelled() }}'; }), ['ci.yml: merge-darwin does not run exactly when its run is not cancelled, so a failed shard goes unmerged or a cancelled run waits for its merge']);
+  assert.deepEqual(changed((ci) => { ci.jobs['shard-linux']!.if = "inputs.systems == 'all'"; }), ["ci.yml: shard-linux runs only if inputs.systems == 'all'"]);
+  assert.deepEqual(changed((ci) => { const step = ci.jobs['commit-set']!.steps![0]!; step.run = step.run!.replace('"shard-darwin"', '"shard-darwin", "shard-linux"'); }), ['ci.yml: commit-set does not fail every job that is not green, but those of a system the run did not ask for']);
   for (const when of ['success()', 'always()', undefined]) assert.deepEqual(changed((ci) => { ci.jobs['merge-win32']!.if = when; }), ['ci.yml: merge-win32 does not run exactly when its run is not cancelled, so a failed shard goes unmerged or a cancelled run waits for its merge'], `merge-win32 if ${when}`);
   assert.deepEqual(changed((ci) => { ci.jobs['commit-set']!.if = '${{ !cancelled() }}'; }), ['ci.yml: commit-set does not run when a job failed, was cancelled or skipped']);
   assert.deepEqual(changed((ci) => { ci.jobs['shard-darwin']!.if = "github.event_name == 'push'"; }), ["ci.yml: shard-darwin runs only if github.event_name == 'push'"]);
@@ -291,4 +360,19 @@ test('question 95: a file\'s cost is its time in the shard from node:test\'s sum
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// Every way to start the suite, so a new job that runs it another way does not stay inside unseen.
+const SUITE = /npm (run )?(test|t|nightly|gate)\b|tests\/run\.ts/;
+
+test('test 1607: only a pull request runs the listed test files inside their own process; a push to main, a release, a CI run by hand and the Nightly run every test on the built program', () => {
+  const lines = Object.values(ciFile().jobs).flatMap((job) => (job.steps ?? []).flatMap((s) => commandLines(s.run))).filter((line) => SUITE.test(line));
+  assert.equal(lines.length, 4);
+  for (const line of lines) assert.ok(line.endsWith("npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}"), line);
+  const nightly = parse(readFileSync(join(ROOT, '.github', 'workflows', 'nightly.yml'), 'utf8')) as Ci & { env: Record<string, string> };
+  assert.equal(nightly.env[STARTED_VARIABLE], '1');
+  // env -i and docker start a command with nothing of the job's environment but what the line passes on.
+  const cut = Object.values(nightly.jobs).flatMap((job) => job.steps ?? []).map((s) => s.run ?? '').filter((run) => SUITE.test(run) && /env -i|docker run/.test(run));
+  assert.equal(cut.length, 5);
+  for (const run of cut) assert.ok(run.includes(`${STARTED_VARIABLE}="$${STARTED_VARIABLE}"`) || run.includes(` -e ${STARTED_VARIABLE} `), run);
 });

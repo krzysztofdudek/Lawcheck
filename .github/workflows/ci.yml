@@ -4,8 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A pull request and a push to main run Linux alone, as they give no systems. A release asks for all of them.
   workflow_call:
+    inputs:
+      systems:
+        description: 'all, windows, macos or linux. Linux runs whatever is asked for.'
+        type: string
+        default: all
   workflow_dispatch:
+    inputs:
+      systems:
+        description: 'The systems to run. Linux runs with each choice.'
+        type: choice
+        options: [all, windows, macos, linux]
+        default: all
 
 permissions:
   contents: read
@@ -82,23 +94,32 @@ jobs:
           name: dist
           path: dist
       # Through npm, so the tests that pack the tarball start npm by its own script on every system.
+      # A pull request runs the files of tests/harness/inside.ts inside the tests' own process. Every other run gets --started, and then each of them runs the built program.
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
         if: ${{ !matrix.offline }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
       # In a network namespace that holds only a loopback device, as the runner's user with no supplementary group (so not the docker group, whose socket reaches the network), so a test that reaches the network outside the suites named for it fails here.
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}, with the network closed
         if: ${{ matrix.offline }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
         run: |
           sudo unshare --net -- sh -c 'ip link set lo up && u=$1 g=$2 && shift 2 && exec setpriv --reuid="$u" --regid="$g" --clear-groups env -i "$@"' \
-            sh "$(id -u)" "$(id -g)" PATH="$PATH" HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" LAWCHECK_RECORD="$LAWCHECK_RECORD" npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+            sh "$(id -u)" "$(id -g)" PATH="$PATH" HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" LAWCHECK_RECORD="$LAWCHECK_RECORD" npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
+      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
+      - name: This attempt of the shard
+        if: always()
+        shell: bash
+        env:
+          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: |
+          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}
+          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
           retention-days: 3
@@ -106,6 +127,7 @@ jobs:
   shard-win32:
     name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: build
+    if: inputs.systems == 'all' || inputs.systems == 'windows'
     runs-on: ${{ matrix.os }}
     # Three times the slowest green run of this job in the last 20 green CI runs, rounded up to 5 minutes.
     timeout-minutes: 20
@@ -130,12 +152,20 @@ jobs:
           path: dist
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
+      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
+      - name: This attempt of the shard
+        if: always()
+        shell: bash
+        env:
+          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: |
+          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}
+          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
           retention-days: 3
@@ -143,6 +173,7 @@ jobs:
   shard-darwin:
     name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: build
+    if: inputs.systems == 'all' || inputs.systems == 'macos'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -165,12 +196,20 @@ jobs:
           path: dist
       - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
         env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}
+          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
+      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
+      - name: This attempt of the shard
+        if: always()
+        shell: bash
+        env:
+          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
+        run: |
+          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}
+          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/shard
           if-no-files-found: error
           retention-days: 3
@@ -223,7 +262,7 @@ jobs:
   merge-win32:
     name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: [build, shard-win32]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (inputs.systems == 'all' || inputs.systems == 'windows') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -265,7 +304,7 @@ jobs:
   merge-darwin:
     name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: [build, shard-darwin]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (inputs.systems == 'all' || inputs.systems == 'macos') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -332,6 +371,14 @@ jobs:
         run: npm install --global @anthropic-ai/claude-code@2.1.322
       - name: Marketplace manifest
         run: claude plugin validate .
+      # claude plugin validate accepts a tag that does not exist, and while main names one, no agent can install the plugin. So a version commit stays red here until its tag is on GitHub, and merges after it.
+      - name: The release that the marketplace names has its tag
+        run: |
+          REF=$(jq -r '.plugins[] | select(.name == "lawcheck").source | .ref? // "no tag"' .claude-plugin/marketplace.json)
+          if ! git ls-remote --exit-code origin "refs/tags/${REF}"; then
+            echo "::error::.claude-plugin/marketplace.json names ${REF}, and GitHub has no such tag. Push the tag of the version commit first, and merge the commit after its release."
+            exit 1
+          fi
       - name: Plugin manifest
         run: claude plugin validate ./plugin
 
@@ -390,7 +437,7 @@ jobs:
       - name: The head, the 404 page and the files beside them
         run: node site/landing/check.mjs site/landing/.vitepress/dist package.json
 
-  # The one required check: green only when every job above is green; a cancelled, skipped or missing job is red.
+  # The one required check: green only when every job above is green; a cancelled, skipped or missing job is red. The one exception is the jobs of a system the run did not ask for.
   # It keeps always() in a cancelled run too: GitHub counts a skipped required check as passed.
   commit-set:
     name: commit set
@@ -401,10 +448,20 @@ jobs:
       - name: Every job green
         env:
           NEEDS: ${{ toJSON(needs) }}
+          SYSTEMS: ${{ inputs.systems || 'linux' }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success")' > /dev/null; then
-            echo "commit set: PASS  every job is green"
+          case "$SYSTEMS" in
+            linux) skipped='["merge-darwin", "merge-win32", "shard-darwin", "shard-win32"]' ;;
+            windows) skipped='["merge-darwin", "shard-darwin"]' ;;
+            macos) skipped='["merge-win32", "shard-win32"]' ;;
+            *) skipped='[]' ;;
+          esac
+          if [ "$skipped" != '[]' ]; then
+            echo "commit set: this run is for $SYSTEMS and does not judge the other systems; Windows and macOS run before a release"
+          fi
+          if echo "$NEEDS" | jq -e --argjson skipped "$skipped" 'to_entries | all(.value.result == "success" or (.value.result == "skipped" and (.key | IN($skipped[]))))' > /dev/null; then
+            echo "commit set: PASS  every job this run asked for is green"
           else
             echo "commit set: FAIL  a job is not green: $(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | "\(.key) \(.value.result)"] | join(", ")')"
             exit 1

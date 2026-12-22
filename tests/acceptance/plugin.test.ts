@@ -13,6 +13,7 @@ import { LINE_LIMIT } from '../../plugin/hooks/lib/text.mjs';
 import { ended, json, PLUGIN, Session, withBench } from './plugin-bench.ts';
 import { deadlineScenario } from './plugin-deadlines.ts';
 import { started } from './plugin-shared.ts';
+import { isAhead } from '../../site/landing/fragments.ts';
 
 function specBlock(id: string): string {
   return example(id);
@@ -32,9 +33,13 @@ test('test 152: the files of the plugin', () => {
   expectedPlugin.version = manifest.version;
   assert.deepEqual(plugin, expectedPlugin);
   const marketplace = JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
-  const expectedMarketplace = JSON.parse(specBlock('marketplace-manifest'));
-  assert.deepEqual(marketplace, expectedMarketplace);
-  assert.equal(marketplace.plugins[0].description, plugin.description.replace('Its skill, /lawcheck:setup, writes', 'Its skill writes').replace(/\.$/, '; you start it with /lawcheck:setup in Claude Code and in Copilot CLI, and with $lawcheck:setup in Codex.'));
+  const next = JSON.parse(specBlock('marketplace-manifest-next'));
+  assert.equal(next.plugins[0].description, plugin.description.replace('Its skill, /lawcheck:setup, writes', 'Its skill writes').replace(/\.$/, '; you start it with /lawcheck:setup in Claude Code and in Copilot CLI, and with $lawcheck:setup in Codex.'));
+  // The entry offers the plugin of the last release, so its text changes only in the version commit, which leaves nothing under Unreleased (design/decisions.md, 242).
+  const released = JSON.parse(specBlock('marketplace-manifest'));
+  if (!isAhead(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'))) assert.deepEqual(released, next, 'the version commit moves the text of the marketplace to the plugin it releases: copy marketplace-manifest-next to marketplace-manifest and to .claude-plugin/marketplace.json');
+  released.plugins[0].source.ref = `v${manifest.version}`;
+  assert.deepEqual(marketplace, released);
   assert.deepEqual(JSON.parse(readFileSync(join(PLUGIN, 'hooks', 'hooks.json'), 'utf8')), JSON.parse(specBlock('hooks-manifest')));
   const files = walk(PLUGIN).sort();
   const modules = files.filter((file) => file.endsWith('.mjs'));

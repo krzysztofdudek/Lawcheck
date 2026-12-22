@@ -1,0 +1,20 @@
+# The changed file of the check lies in the type inner, whose list allows only itself, so it holds uses that the law forbids.
+lawcheck: 0.1.0
+
+rules:
+  todo-names-an-issue:
+    why: A TODO without an issue is never done.
+  no-empty-catch:
+    why: A dropped error hides the next fault.
+
+types:
+  code:
+    about: Every file of the language.
+    paths: ["**/*.java"]
+    rules: [todo-names-an-issue, no-empty-catch]
+    may_use: [code]
+    types:
+      inner:
+        about: One folder.
+        paths: ["guava/src/com/google/common/base/**"]
+        may_use: [inner]

@@ -68,3 +68,27 @@ test('question 95: tests/map.json names only files that exist, and test files th
   }
   assert.deepEqual(missing, []);
 });
+
+// A file of src/ a tool of the suite names, as src/<path> or as its build under dist/.
+const sourceOf = (name: string): string => name.replace(/^dist\//, 'src/').replace(/\.([cm]?)js$/, '.$1ts');
+
+function goneNames(texts: Record<string, string>, held: (path: string) => boolean): string[] {
+  const gone: string[] = [];
+  for (const [file, text] of Object.entries(texts)) {
+    const joined = [...text.matchAll(/'(?:src|dist)'(?:, *'[\w.-]+')+/g)].map((m) => [...m[0].matchAll(/[\w.-]+/g)].map((part) => part[0]).join('/'));
+    const written = [...text.matchAll(/(?<![\w./-])(?:\.\.\/\.\.\/)?((?:src|dist)\/[\w./-]+)/g)].map((m) => m[1]!);
+    for (const name of [...joined, ...written]) if (/\.[cm]?[jt]s$/.test(name) && !held(sourceOf(name))) gone.push(`${file}: ${name}`);
+  }
+  return gone;
+}
+
+test('test 1600: the tools of the suite, its nightly sabotage tests among them, name no file of src/ that is gone, and one that does is named (control)', () => {
+  // The lists of test names quote the files of the made-up repositories those tests build, and other rails hold those names to the tests.
+  const lists = /^tests\/harness\/(?:sets|skips|slow-[a-z]+)\.ts$/;
+  const tools = [...['harness', 'gate', 'coverage', 'sabotage'].flatMap((dir) => files(join(ROOT, 'tests', dir))), ...files(join(ROOT, 'scripts')), 'tests/run.ts'].filter((path) => /\.(?:ts|mjs)$/.test(path) && !lists.test(path));
+  const texts = Object.fromEntries(tools.map((path) => [path, readFileSync(join(ROOT, path), 'utf8')]));
+  const held = (path: string) => existsSync(join(ROOT, path));
+  assert.ok(tools.includes('tests/sabotage/sabotage.nightly.test.ts'), tools.join(', '));
+  assert.deepEqual(goneNames(texts, held), []);
+  assert.deepEqual(goneNames({ 'a.ts': "'| src/gone.ts |' join(at, 'dist', 'gone', 'rule.js') 'src/cli.ts' 'dist/cli.js' '../../dist/cli.js' '../../dist/gone.js'" }, held), ['a.ts: dist/gone/rule.js', 'a.ts: src/gone.ts', 'a.ts: dist/gone.js']);
+});

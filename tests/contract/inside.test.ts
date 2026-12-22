@@ -1,0 +1,129 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { append, F_PATH, F_PRIME, GIT_ENV, inTemp, newRepository, NO_CONSOLE, pathWith, programDir, setRule, withR, withSample, write } from '../acceptance/helpers.ts';
+import { defaultResponder, withFake } from '../acceptance/fake-reviewer.ts';
+import type { Reply } from '../acceptance/fake-reviewer.ts';
+import { INSIDE_FILES, runInside, runsInside, STARTED_VARIABLE } from '../harness/inside.ts';
+import { expectBroken, platformSkip, ROOT } from '../harness/tool.ts';
+import type { ToolOptions } from '../harness/tool.ts';
+
+const [LISTED] = INSIDE_FILES;
+
+test('test 1608: a run stays inside only in a file of the list, only when it asks for nothing a program alone has, and never with --started', () => {
+  const before = process.env[STARTED_VARIABLE];
+  try {
+    delete process.env[STARTED_VARIABLE];
+    const only: ToolOptions[] = [{ node: ['--max-old-space-size=100'] }, { cli: 'dist/cli.js' }, { limits: {} }, { stdin: '' }, { env: { NODE_OPTIONS: '--no-warnings' } }];
+    for (const options of only) assert.equal(runsInside(LISTED!, options), false, JSON.stringify(options));
+    const either: ToolOptions[] = [{}, { node: [], env: { LAWCHECK_BASE: 'main' }, stderr: 'x', budget: 'RUN_BUDGET_MS' }];
+    for (const options of either) assert.equal(runsInside(LISTED!, options), true, JSON.stringify(options));
+    assert.equal(runsInside('tests/acceptance/cli.test.ts', {}), false);
+    process.env[STARTED_VARIABLE] = '1';
+    assert.equal(runsInside(LISTED!, {}), false);
+  } finally {
+    if (before === undefined) delete process.env[STARTED_VARIABLE];
+    else process.env[STARTED_VARIABLE] = before;
+  }
+  assert.deepEqual(INSIDE_FILES, [...new Set(INSIDE_FILES)].sort());
+  assert.deepEqual(INSIDE_FILES.filter((file) => !existsSync(join(ROOT, file))), []);
+});
+
+test('test 1609: tests/run.ts runs a listed file with no program of the tool, and with --started starts one for each run, and says how many', () => {
+  const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_RECORD: '', LAWCHECK_ONLY: '' };
+  delete env.NODE_TEST_CONTEXT;
+  delete env[STARTED_VARIABLE];
+  const ran = (...extra: string[]): string => {
+    const run = spawnSync(process.execPath, [join(ROOT, 'tests', 'run.ts'), 'commit', 'test 102', ...extra], { cwd: ROOT, encoding: 'utf8', env });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /1 tests: 1 passed/);
+    return run.stdout;
+  };
+  const inside = ran();
+  assert.match(inside, /the tool 0, git [1-9]/);
+  assert.doesNotMatch(inside, /^every run of the tool/m);
+  const started = ran('--started');
+  assert.match(started, /the tool 2, git/);
+  assert.match(started, /^every run of the tool is the started program$/m);
+});
+
+test('test 1610: a run inside keeps the checks of a run: standard error, the repository, the temporary folder and the budget', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', NO_CONSOLE.replace('export function check(', "console.log('from the rule');\nexport function check("));
+    append(s, 'src/core/price.ts', 'export const more = 1;\n');
+    const broken = await expectBroken('harness-4', () => runInside(s, ['check', '--base', 'main'], GIT_ENV));
+    assert.match(broken.message, /from the rule/);
+    assert.equal((await runInside(s, ['check', '--base', 'main'], GIT_ENV, { stderr: /^from the rule\n/ })).code, 1);
+  });
+  let meanwhile = () => {};
+  await withFake(
+    async (fake) => {
+      await withR(async (r) => {
+        let texts = 0;
+        // A file that passed is not asked about again, so each review gets a text of its own.
+        const review = (options: ToolOptions = {}) => {
+          write(r, F_PATH, `${F_PRIME}// ${texts++}\n`);
+          return runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { ...options, env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url } });
+        };
+        meanwhile = () => write(r, 'beside.txt', 'x\n');
+        assert.match((await expectBroken('harness-7', () => review())).message, /beside\.txt/);
+        meanwhile = () => writeFileSync(join(tmpdir(), 'left.txt'), 'x\n');
+        assert.match((await expectBroken('harness-8', () => review())).message, /left left\.txt in its temporary directory/);
+        meanwhile = () => process.emitWarning('said by Node');
+        assert.match((await expectBroken('harness-4', () => review())).message, /Warning: said by Node/);
+        // Refused once the run was given up, so nothing of it goes on for longer.
+        const refused = Promise.withResolvers<Reply>();
+        fake.respond = () => refused.promise;
+        assert.match((await expectBroken('harness-6', () => review({ budget: 'LEFTOVER_GRACE_MS' }))).message, /did not end within its budget of 2000 ms/);
+        refused.resolve({ status: 401, body: '{}' });
+      });
+    },
+    (request, fake) => {
+      meanwhile();
+      return defaultResponder(request, fake);
+    },
+  );
+});
+
+test('test 1611: a process that a run inside leaves alive fails it', async () => {
+  if (platformSkip('the whole test') !== null) return;
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir);
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'git'), `#!/bin/sh\n(cd / && exec sleep 25) >/dev/null 2>&1 </dev/null &\nexec '${join(programDir('git'), 'git')}' "$@"\n`);
+    chmodSync(join(bin, 'git'), 0o755);
+    const broken = await expectBroken('harness-6', () => runInside(repo, ['init'], GIT_ENV, { env: { PATH: pathWith(bin) } }));
+    assert.match(broken.message, /alive .* after the run ended: \d+ \(sleep 25\)/);
+  });
+});
+
+test('test 1605: runs inside that are asked for at once take turns, each with a temporary folder of its own, and leave the environment of the process as it was', async () => {
+  const before = { ...process.env };
+  await inTemp(async (dir) => {
+    const repos = ['a', 'b'].map((name) => newRepository(join(dir, name)));
+    const runs = await Promise.all(repos.map((repo) => runInside(repo, ['init'], GIT_ENV)));
+    assert.deepEqual(runs.map((run) => run.code), [0, 0]);
+    assert.deepEqual(repos.map((repo) => readFileSync(join(repo, '.lawcheck', 'law.yaml'), 'utf8') !== ''), [true, true]);
+    const seen: string[] = [];
+    await withFake(
+      async (fake) => {
+        const review = () => withR(async (r) => {
+          write(r, F_PATH, F_PRIME);
+          return runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url } });
+        });
+        assert.deepEqual((await Promise.all([review(), review()])).map((run) => run.code), [0, 0]);
+      },
+      (request, fake) => {
+        seen.push(tmpdir());
+        return defaultResponder(request, fake);
+      },
+    );
+    assert.equal(new Set(seen).size, 2, seen.join(', '));
+    assert.ok(!seen.includes(before.TMPDIR ?? '/tmp'), seen.join(', '));
+  });
+  assert.deepEqual({ ...process.env }, before);
+});

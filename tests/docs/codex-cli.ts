@@ -16,7 +16,7 @@ const read = (path: string): any => JSON.parse(readFileSync(new URL(`../../${pat
 export async function scenario(page: Page): Promise<void> {
   const manifest = read('package.json');
   const marketplace = read('.claude-plugin/marketplace.json');
-  const plugin = marketplace.plugins.find((entry: { source: string }) => entry.source === './plugin');
+  const plugin = marketplace.plugins.find((entry: { source: { path: string } }) => entry.source.path === 'plugin');
   assert.equal(read('plugin/.codex-plugin/plugin.json').name, plugin.name);
   assert.equal(page.text('block 1 under "1. Install Lawcheck"'), `$ npm install --global ${manifest.name}`);
   const repository = /github\.com\/([^/]+\/[^/]+?)\.git$/.exec(manifest.repository.url)?.[1];
