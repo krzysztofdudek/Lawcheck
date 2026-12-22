@@ -4,8 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A pull request and a push to main run Linux alone, as they give no systems. A release asks for all of them.
   workflow_call:
+    inputs:
+      systems:
+        description: 'all, windows, macos or linux. Linux runs whatever is asked for.'
+        type: string
+        default: all
   workflow_dispatch:
+    inputs:
+      systems:
+        description: 'The systems to run. Linux runs with each choice.'
+        type: choice
+        options: [all, windows, macos, linux]
+        default: all
 
 permissions:
   contents: read
@@ -106,6 +118,7 @@ jobs:
   shard-win32:
     name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: build
+    if: inputs.systems == 'all' || inputs.systems == 'windows'
     runs-on: ${{ matrix.os }}
     # Three times the slowest green run of this job in the last 20 green CI runs, rounded up to 5 minutes.
     timeout-minutes: 20
@@ -143,6 +156,7 @@ jobs:
   shard-darwin:
     name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: build
+    if: inputs.systems == 'all' || inputs.systems == 'macos'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -223,7 +237,7 @@ jobs:
   merge-win32:
     name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: [build, shard-win32]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (inputs.systems == 'all' || inputs.systems == 'windows') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -265,7 +279,7 @@ jobs:
   merge-darwin:
     name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: [build, shard-darwin]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (inputs.systems == 'all' || inputs.systems == 'macos') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -390,7 +404,7 @@ jobs:
       - name: The head, the 404 page and the files beside them
         run: node site/landing/check.mjs site/landing/.vitepress/dist package.json
 
-  # The one required check: green only when every job above is green; a cancelled, skipped or missing job is red.
+  # The one required check: green only when every job above is green; a cancelled, skipped or missing job is red. The one exception is the jobs of a system the run did not ask for.
   # It keeps always() in a cancelled run too: GitHub counts a skipped required check as passed.
   commit-set:
     name: commit set
@@ -401,10 +415,20 @@ jobs:
       - name: Every job green
         env:
           NEEDS: ${{ toJSON(needs) }}
+          SYSTEMS: ${{ inputs.systems || 'linux' }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success")' > /dev/null; then
-            echo "commit set: PASS  every job is green"
+          case "$SYSTEMS" in
+            linux) skipped='["merge-darwin", "merge-win32", "shard-darwin", "shard-win32"]' ;;
+            windows) skipped='["merge-darwin", "shard-darwin"]' ;;
+            macos) skipped='["merge-win32", "shard-win32"]' ;;
+            *) skipped='[]' ;;
+          esac
+          if [ "$skipped" != '[]' ]; then
+            echo "commit set: this run is for $SYSTEMS and does not judge the other systems; Windows and macOS run before a release"
+          fi
+          if echo "$NEEDS" | jq -e --argjson skipped "$skipped" 'to_entries | all(.value.result == "success" or (.value.result == "skipped" and (.key | IN($skipped[]))))' > /dev/null; then
+            echo "commit set: PASS  every job this run asked for is green"
           else
             echo "commit set: FAIL  a job is not green: $(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | "\(.key) \(.value.result)"] | join(", ")')"
             exit 1
