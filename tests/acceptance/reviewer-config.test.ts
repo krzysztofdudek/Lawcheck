@@ -307,9 +307,9 @@ test('test 1773: after a timeout that config.local.yaml set, the step asks the u
   assert.equal(next, `next: run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now 1) in ${LOCAL}, ${AGAIN}`);
 });
 
-test('test 1774: a prompt over a max_chars that LAWCHECK_REVIEWER_MAX_CHARS set asks for a higher value of the variable', async () => {
+test('test 1774: a prompt over a max_chars that LAWCHECK_REVIEWER_MAX_CHARS set asks the user for a higher value of the variable', async () => {
   const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MAX_CHARS: '10' } });
-  assert.match(next, /^next: split src\/core\/refund\.ts, or raise LAWCHECK_REVIEWER_MAX_CHARS to \d+ or more$/);
+  assert.match(next, /^next: split src\/core\/refund\.ts, or ask the user to raise LAWCHECK_REVIEWER_MAX_CHARS to \d+ or more$/);
 });
 
 test('test 1775: a prompt over a max_chars that config.local.yaml set names that file, and over the default it asks the user to set one in config.yaml', async () => {

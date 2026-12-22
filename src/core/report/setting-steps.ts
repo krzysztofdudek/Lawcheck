@@ -4,14 +4,14 @@ import { CONFIG, LOCAL_CONFIG } from './paths.js';
 export type SettingPlaces = Partial<Record<string, string>>;
 
 export interface Place {
-  // Who takes a step on the setting: the files are the user's, and so is the limit of calls, which is money; another variable is the reader's own.
+  // Who takes a step on the setting: the files are the user's, and so are the limits of calls and of a prompt's size, which are money; another variable is the reader's own.
   ask: '' | 'ask the user to ';
   name: string;
 }
 
 export function placeOfSetting(key: string, from: SettingPlaces | undefined, note = ''): Place {
   const set = from?.[key];
-  if (set !== undefined && set !== CONFIG && set !== LOCAL_CONFIG) return { ask: key === 'max_calls' ? 'ask the user to ' : '', name: `${set}${note}` };
+  if (set !== undefined && set !== CONFIG && set !== LOCAL_CONFIG) return { ask: key === 'max_calls' || key === 'max_chars' ? 'ask the user to ' : '', name: `${set}${note}` };
   return { ask: 'ask the user to ', name: `reviewer.${key}${note} in ${set ?? CONFIG}` };
 }
 
