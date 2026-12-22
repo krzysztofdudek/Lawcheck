@@ -79,7 +79,9 @@ async function byScript(tools: RunningTools, { options: { id }, targets, view, w
     const run = { view, runners, modules: view.root, signal: time.signal, faults };
     return inPortions({ record: tools.record, source: view }, targets.chosen, async (files) => {
       const found = await time.during(() => runScripts(run, [{ rule: id, files }], budget));
-      runs.push(...scriptRuns({ id, files, waiversOf: new Map(files.map((file) => [file.path, waiversOf(file)])), severity }, found));
+      const tried = scriptRuns({ id, files, waiversOf: new Map(files.map((file) => [file.path, waiversOf(file)])), severity }, found);
+      // One by one, since a portion can hold more small files than the arguments a call may have.
+      for (const one of tried) runs.push(one);
     });
   });
   faults.end(budget);
