@@ -66,7 +66,7 @@ types:
         paths: ["src/guard/**"]
         may_use: [guard, processes, protocol]
       parser:
-        about: The thread that parses a file into a flat tree.
+        about: The thread that parses a file once and gives its tree, its uses and the names it declares.
         paths: ["src/parser/**"]
         may_use: [parser, protocol]
       protocol:
@@ -147,7 +147,7 @@ types:
             paths: ["src/adapters/machine/**"]
             may_use: [machine, protocol, core]
           disk:
-            about: The files of the repository, read once and within their limits.
+            about: The files of the repository, and the refusal of one that changed during the run.
             paths: ["src/adapters/disk/**"]
             may_use: [disk, machine, core]
           processes:
@@ -189,6 +189,11 @@ types:
             about: Runs the rules, reads the uses and asks the reviewer for the files a run judges.
             paths: ["src/steps/running/**"]
             may_use: [running, opening, core]
+            types:
+              portion:
+                about: What a run does with one portion of its files. These steps alone hold the text of a file, and let it go with the portion.
+                paths: ["src/steps/running/portion/**"]
+                may_use: [portion, opening, core]
 
       command:
         about: One folder for each command. A command takes arguments and a context, calls the steps in order, and returns an exit code and text.

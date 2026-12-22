@@ -122,3 +122,21 @@ test('test 1584: the composition reaches no adapter, the programs no command, an
     'forbidden-use src/shortcut.ts:1 tool may not use command (src/commands/check/check.ts); its may_use is [tool, app, step, adapter, output, core, protocol]',
   ]);
 });
+
+test('test 1640: a step of a portion reaches the steps that open a run and no step of the whole run', async () => {
+  const findings = await found(null, {
+    'src/steps/opening/work-files.ts': 'export const files = 1;\n',
+    'src/steps/running/review-calls.ts': 'export const calls = 1;\n',
+    'src/steps/running/portion/calls.ts': "import { calls } from '../review-calls.js';\nexport const more = calls;\n",
+    'src/steps/running/portion/texts.ts': "import { files } from '../../opening/work-files.js';\nexport const texts = files;\n",
+  });
+  assert.deepEqual(findings.map(({ code, file, line, message }) => `${code} ${file}:${line} ${message}`), [
+    'forbidden-use src/steps/running/portion/calls.ts:1 portion may not use running (src/steps/running/review-calls.ts); its may_use is [portion, opening, core]',
+  ]);
+  await judge('layer-imports', {
+    'src/steps/running/portion/probe.ts': [
+      ["import { join } from 'node:path';"],
+      ["import { readFileSync } from 'node:fs';", 'imports node:fs, which portion may not; it may import from outside: node:path'],
+    ],
+  });
+});

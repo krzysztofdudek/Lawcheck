@@ -38,6 +38,7 @@ const ROWS = {
   step: [],
   opening: ['node:path'],
   running: ['node:path'],
+  portion: ['node:path'],
   command: ['node:path'],
   plugin: [NODE],
   'plugin-program': [NODE],
