@@ -996,7 +996,7 @@
     "promise": "T7",
     "file": "src/adapters/disk/folder-files.ts",
     "find": "if (stat.isSymbolicLink()) return [{ path, bytes: null }];",
-    "replace": "",
+    "replace": "if (stat.isSymbolicLink()) return [];",
     "killedBy": "test 1955: under --law a rule file that is a symbolic link is not read"
   },
   {
