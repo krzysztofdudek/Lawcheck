@@ -195,6 +195,7 @@ Lawcheck refuses these patterns with `law-invalid`:
 - `**` beside other characters in one segment;
 - `!` alone;
 - a brace that is nested, unclosed or unopened, or that holds an empty alternative;
+- a pattern with a `/` or a `**` inside a brace that makes a `**` of two `*` at the edge of a brace, such as `src/{a/*,b}*`;
 - a pattern that writes out more than 256 patterns.
 
 ## The type of a file

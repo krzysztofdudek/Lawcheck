@@ -159,6 +159,9 @@ test('test 1741: a pattern a slash brace writes out is refused for what the writ
     '{../a,b}': "holds the segment '..'",
     '{a/.,b}': "holds the segment '.'",
     'a{**,b}': 'holds ** beside other characters in one segment',
+    'src/{a/*,b}*': 'makes a ** of two * that meet at the edge of a brace',
+    '*{*,a}/{b/c,d}': 'makes a ** of two * that meet at the edge of a brace',
+    '{b/c,d}/{*,a}{*,b}': 'makes a ** of two * that meet at the edge of a brace',
     '{a/b,{c}}': 'nests a brace',
     '{a/b,}': 'holds an empty alternative',
   };

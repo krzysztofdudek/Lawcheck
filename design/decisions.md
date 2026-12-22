@@ -893,7 +893,7 @@ Why a name with no ending and not every unread file: the README and the settings
 
 ## 251. A brace may hold a slash
 
-A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. A `**` as a whole part of an alternative is written out the same way. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused.
+A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. A `**` as a whole part of an alternative is written out the same way. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused. So is a `**` that two `*` make at the edge of a brace, because nobody wrote it and it would match any depth.
 
 ## 252. `check --tap` gives every rule a result
 
