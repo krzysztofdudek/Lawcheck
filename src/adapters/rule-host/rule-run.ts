@@ -192,7 +192,8 @@ export class RuleInRunner {
   private load(): void {
     const { ruleFile, rule, filesOf, entry = 'check' } = this.run;
     const limits = { messageChars: MESSAGE_CHARS, findings: RUN_FINDINGS, chars: RUN_MESSAGE_CHARS };
-    this.ask({ kind: 'load', file: ruleFile, rule, filesOf, entry, limits }, (answer) => {
+    if (!this.shared.runners.isTold(this.child, filesOf)) this.post({ kind: 'types', filesOf });
+    this.ask({ kind: 'load', file: ruleFile, rule, entry, limits }, (answer) => {
       if (answer.kind === 'load-failed') {
         const { missing } = answer;
         return this.end({ crash: `fails to load: ${answer.message}`, ...(missing === undefined ? {} : { missing }) });

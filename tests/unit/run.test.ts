@@ -1,16 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { StepRecord } from '../../dist/adapters/machine/step-record.js';
-import { openDoors } from '../../dist/adapters/open-doors.js';
-import { version } from '../../dist/adapters/own-files/package.js';
-import { findProgram } from '../../dist/adapters/processes/find-program.js';
-import { Lifetime } from '../../dist/adapters/processes/lifetime.js';
-import { Keys } from '../../dist/app/keys.js';
-import { run } from '../../dist/app/run.js';
-import type { Doors } from '../../dist/app/run.js';
-import { runtimeNow } from '../../dist/runtime.js';
 import { append, git, GIT_ENV, inTemp, lawcheck, newRepository } from '../acceptance/helpers.ts';
+import { inside } from './run-inside.ts';
 
 const KEY = 'key-of-the-first-run-123456';
 
@@ -20,25 +12,6 @@ const law = (word: string) => ({
   [`.lawcheck/rules/no-${word}.mjs`]: `export function check({ files: [file] }) {\n  return file.lines.flatMap((text, index) => {\n    if (!text.includes('${word}')) return [];\n    console.log('found ' + text);\n    return [{ line: index + 1, message: 'holds ' + text }];\n  });\n}\n`,
   'src/a.ts': 'export const a = 1;\n',
 });
-
-interface Inside {
-  code: number;
-  stdout: string;
-  printed: string[];
-}
-
-async function inside(cwd: string, argv: string[], env: NodeJS.ProcessEnv, own: Partial<Doors> = {}): Promise<Inside> {
-  const keys = new Keys(env);
-  const lifetime = new Lifetime(env);
-  const printed: string[] = [];
-  const { doors } = openDoors({ env, record: new StepRecord(), lifetime, print: (lines) => void printed.push(keys.hide(lines)) });
-  try {
-    const result = await run(argv, { cwd, doors: { ...doors, ...own }, keys, runtime: runtimeNow(), version, programAt: (name) => findProgram(name, env) });
-    return { ...result, printed };
-  } finally {
-    lifetime.endAll();
-  }
-}
 
 test('test 1585: the composition takes its doors from its caller and answers for two repositories in one process as the program does for each, with the keys, the law and the findings of one run unknown to the next', async () => {
   await inTemp(async (dir) => {

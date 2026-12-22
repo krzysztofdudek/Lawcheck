@@ -2,33 +2,35 @@ import type { Read } from '../../core/law/typing.js';
 import { TextTooLarge } from '../../core/report/errors.js';
 import { RUN_TEXT_BYTES } from '../../core/report/limits.js';
 import { onDisk } from '../../core/text/names.js';
-import { readBounded } from './read-file.js';
+import { lookAt, readAsSeen } from './read-file.js';
+import type { Look } from './read-file.js';
 
 const BINARY = Uint8Array.of(0);
 
-// A text file is read again each time it is asked for, and counted once, so a run never holds its bytes beside its text.
+// A run keeps what its first look at a file found and no text: a text file is read again each time it is asked for, and counted once.
 export function onceReader(root: string): Read {
-  const known = new Map<string, typeof BINARY | Error | number>();
+  const looks = new Map<string, Look | Error>();
   let total = 0;
-  return (path) => {
-    const entry = known.get(path);
-    if (entry instanceof Error) throw entry;
-    if (entry === BINARY) return BINARY;
+  const firstLook = (path: string): Look => {
+    const seen = looks.get(path);
+    if (seen instanceof Error) throw seen;
+    if (seen !== undefined) return seen;
     try {
-      const read = readBounded(onDisk(root, path), path);
-      if (read.binary) {
-        known.set(path, BINARY);
-        return BINARY;
-      }
-      if (entry === undefined) {
-        total += read.bytes.length;
+      const look = lookAt(onDisk(root, path), path);
+      if (!look.binary) {
+        total += look.size;
         if (total > RUN_TEXT_BYTES) throw new TextTooLarge(path, total);
-        known.set(path, read.bytes.length);
       }
-      return read.bytes;
+      looks.set(path, look);
+      return look;
     } catch (error) {
-      known.set(path, error as Error);
+      looks.set(path, error as Error);
       throw error;
     }
   };
+  const read = (path: string) => {
+    const look = firstLook(path);
+    return look.binary ? BINARY : readAsSeen(onDisk(root, path), path, look);
+  };
+  return Object.assign(read, { startsBinary: (path: string) => firstLook(path).binary });
 }

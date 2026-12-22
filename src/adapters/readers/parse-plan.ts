@@ -1,17 +1,19 @@
-import { decode, isBinary } from '../../core/text/lines.js';
+import type { Read } from '../../core/law/typing.js';
+import { decode } from '../../core/text/lines.js';
 import { groupOf, isComponent, languageOfPath, siblingsOf } from './choose-reader.js';
 import type { ScriptView } from '../../core/doors/readers.js';
 
 export interface Parse {
   path: string;
-  view: ScriptView;
+  // Of a file read only for what it declares, the disk is read anew at each look at the view, so the plan holds no text of a whole language.
+  readonly view: ScriptView;
   declarations: boolean;
   uses: boolean;
 }
 
 interface ToRead {
   files: string[];
-  bytes: (path: string) => Uint8Array;
+  bytes: Read;
   read: { path: string; view: ScriptView | null }[];
 }
 
@@ -33,9 +35,15 @@ export function parsesOf({ files, bytes, read }: ToRead): Map<string, Parse> {
       known.declarations = true;
       continue;
     }
-    const read = bytes(path);
-    if (isBinary(read)) continue;
-    parses.set(path, { path, view: { language, parsePath: path, content: decode(read) }, declarations: true, uses: false });
+    if (bytes.startsBinary(path)) continue;
+    parses.set(path, {
+      path,
+      get view() {
+        return { language, parsePath: path, content: decode(bytes(path)) };
+      },
+      declarations: true,
+      uses: false,
+    });
   }
   return parses;
 }

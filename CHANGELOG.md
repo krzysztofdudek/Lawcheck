@@ -6,6 +6,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Before you upgrade
 
+- `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
+- `file-changed` is now a code of Lawcheck, so a law with a rule of that id stops with `law-invalid`. Give the rule another id, and rename its file in `.lawcheck/rules/`.
 - The plugins for Claude Code, Codex and GitHub Copilot CLI no longer check your code. In 0.1.0 they ran `lawcheck check` after an edit and before the agent finished, and sent the agent back while its files broke the law. If you have the plugin and no git hook or CI job that runs `lawcheck check`, nothing checks the code after the update unless you or the agent run that command. Set up one of the two before you update the plugin: `lawcheck docs ci` has both.
 - The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
 - In Codex, open `/hooks` after the update and trust the hook of Lawcheck again. Codex does not run a changed hook until you do.
@@ -13,6 +15,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - The agent plugins now come from the last release of Lawcheck. Until now, Claude Code, Codex and GitHub Copilot CLI took the plugin from the newest code on GitHub, so your plugin could be newer than your `lawcheck`. You do not have to install the plugin again.
+- `lawcheck check` of a change needs less memory, because it no longer keeps the text of the files that did not change. For one changed file in a large TypeScript repository, 0.1.0 took 430 MB and this version takes 225 MB.
 - The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
 
 ### Removed

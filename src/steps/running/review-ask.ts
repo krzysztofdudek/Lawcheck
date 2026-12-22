@@ -9,7 +9,7 @@ import type { RunTools } from '../opening/run-tools.js';
 import { callAll, preflight } from './review-calls.js';
 import type { Calls } from './review-calls.js';
 import { signerOf } from './review-signer.js';
-import type { Ask, ReviewRun } from './review-state.js';
+import type { Ask, ReviewRun } from './portion/review-state.js';
 import { present } from '../../core/text/present.js';
 
 export interface ReviewsAsked {

@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { filesOfTypes, typeFiles as typeFilesFrom } from '../../dist/core/law/typing.js';
-import type { Read } from '../../dist/core/law/typing.js';
 import type { Law } from '../../dist/core/law/law.js';
 import { TextTooLarge } from '../../dist/core/report/errors.js';
 import { decode, isBinary, splitLines } from '../../dist/core/text/lines.js';
 
-const typeFiles = (_root: string, paths: string[], law: Law, { read, binaryAt = () => false }: { read: Read; binaryAt?: (path: string) => boolean }) => typeFilesFrom(paths, law, { read, binaryAt, step: () => {} });
+const typeFiles = (_root: string, paths: string[], law: Law, { read, binaryAt = () => false }: { read: (path: string) => Uint8Array; binaryAt?: (path: string) => boolean }) => typeFilesFrom(paths, law, { read: Object.assign((path: string) => read(path), { startsBinary: (path: string) => isBinary(read(path)) }), binaryAt, step: () => {} });
 
 const SAMPLE = readFileSync(new URL('../sample/.lawcheck/law.yaml', import.meta.url), 'utf8');
 
@@ -157,4 +156,9 @@ test('R-44: a file keeps each rule of its types once, in the order they come dow
   assert.deepEqual(of.get('inner'), ['src/in/a.ts']);
   const unordered = filesOfTypes(typeFiles('/nowhere', ['src/in/a.ts', 'src/c.ts', 'src/b.ts'], law, { read: () => bytes('x\n') }).typed, law);
   assert.deepEqual(unordered.get('top'), ['src/b.ts', 'src/c.ts', 'src/in/a.ts']);
+});
+
+test('test 1661: a content pattern that overflows on a long text ends the typing with its own error, and is no fault of the file', () => {
+  const law = lawOf('types:\n  all:\n    paths: ["src/**"]\n    content: "^(?:(a)|(b))*z"\n');
+  assert.throws(() => typeFiles('/nowhere', ['src/a.ts'], law, { read: () => Buffer.alloc(15 * 1024 * 1024, 'a') }), RangeError);
 });

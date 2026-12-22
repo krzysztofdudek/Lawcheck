@@ -51,6 +51,8 @@ export interface Ready {
   hint?: string;
   leads?: string;
   inProcess?: boolean;
+  // The files of the work tree that the case's own programs write while the first run lasts.
+  writes?: string[];
   // A line of standard error the run prints once it is under way; the run is then sent SIGTERM.
   stop?: RegExp;
   follow?: Follow;

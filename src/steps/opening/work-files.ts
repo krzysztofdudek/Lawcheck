@@ -76,7 +76,7 @@ export function typeAll(tools: Pick<RunTools, 'disk' | 'record'>, toType: ToType
   return { typed, untyped };
 }
 
-export function bytesOf(read: Read, path: string): Uint8Array {
+export function bytesOf<T>(read: (path: string) => T, path: string): T {
   try {
     return read(path);
   } catch (error) {

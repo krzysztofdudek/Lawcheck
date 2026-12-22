@@ -6,6 +6,7 @@ import { Unwritable } from '../../dist/core/doors/disk.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { ruleKinds } from '../../dist/core/law/rule-files.js';
 import { Internal, Stop } from '../../dist/core/report/errors.js';
+import { isBinary } from '../../dist/core/text/lines.js';
 import { NoGit, GitFailed } from '../../dist/core/doors/git.js';
 import { FULL_NEXT, VerdictsUnreadable } from '../../dist/core/doors/verdicts.js';
 import { tools } from '../../dist/thread.js';
@@ -15,13 +16,15 @@ type Law = Parameters<typeof loadRuleFilesWith>[2];
 
 type ToType = Parameters<typeof typingErrorsWith>[1];
 
-type Read = ToType['read'];
-
 type Extra = NonNullable<ToType['unreadable']>;
 
-const typingErrors = (root: string, law: Law, files: string[], { read, unreadable }: { read: Read; unreadable?: Extra }) => typingErrorsWith(tools, { root, law, files, read, unreadable });
+type ReadBytes = (path: string) => Uint8Array;
 
-const typeAll = (root: string, law: Law, files: string[], { read, unreadable }: { read: Read; unreadable?: Extra }) => typeAllWith(tools, { root, law, files, read, unreadable }).typed;
+const asRead = (read: ReadBytes) => Object.assign((path: string) => read(path), { startsBinary: (path: string) => isBinary(read(path)) });
+
+const typingErrors = (root: string, law: Law, files: string[], { read, unreadable }: { read: ReadBytes; unreadable?: Extra }) => typingErrorsWith(tools, { root, law, files, read: asRead(read), unreadable });
+
+const typeAll = (root: string, law: Law, files: string[], { read, unreadable }: { read: ReadBytes; unreadable?: Extra }) => typeAllWith(tools, { root, law, files, read: asRead(read), unreadable }).typed;
 
 const RULE_LAW = `lawcheck: 0.1.0
 rules:

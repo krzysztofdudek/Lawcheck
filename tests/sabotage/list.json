@@ -346,7 +346,7 @@
   {
     "id": "check-max-chars",
     "promise": "test 62",
-    "file": "src/steps/running/review-state.ts",
+    "file": "src/steps/running/portion/review-state.ts",
     "find": "if (characters > config.maxChars) {",
     "replace": "if (characters >= config.maxChars) {",
     "killedBy": "test 62: a prompt larger than reviewer.max_chars is never sent"
@@ -666,7 +666,7 @@
   {
     "id": "check-crash-before-count",
     "promise": "test 1517",
-    "file": "src/steps/running/script-rules.ts",
+    "file": "src/steps/running/portion/script-rules.ts",
     "find": "if (crashes.length > 0) {",
     "replace": "if (crashes.length > 0 && !budget.passed()) {",
     "killedBy": "test 1517: of two faults of neighbouring steps check reports the earlier one, with its text and with no call, from finding the law to reading the uses"
@@ -770,7 +770,7 @@
   {
     "id": "explain-failed-review",
     "promise": "test 111",
-    "file": "src/steps/running/review-state.ts",
+    "file": "src/steps/running/portion/review-state.ts",
     "find": "    if (findings !== null) return { state: 'failed', findings };\n",
     "replace": "\n",
     "killedBy": "test 111: the state of each review, and no request"
@@ -851,8 +851,8 @@
     "id": "disk-first-file-cut",
     "promise": "test 951",
     "file": "src/adapters/disk/once-reader.ts",
-    "find": "      return read.bytes;\n",
-    "replace": "      return known.size === 1 ? read.bytes.subarray(0, read.bytes.lastIndexOf(10, read.bytes.length - 2) + 1) : read.bytes;\n",
+    "find": "    return look.binary ? BINARY : readAsSeen(onDisk(root, path), path, look);\n",
+    "replace": "    const bytes = look.binary ? BINARY : readAsSeen(onDisk(root, path), path, look);\n    return looks.size === 1 ? bytes.subarray(0, bytes.lastIndexOf(10, bytes.length - 2) + 1) : bytes;\n",
     "killedBy": "test 951: explain --tree prints the named nodes of a file with their field, line and the text of a node with no named node below, and --json gives every node with its parent"
   },
   {

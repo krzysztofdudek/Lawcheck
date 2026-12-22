@@ -55,7 +55,7 @@ function resolveAll(uses: Map<string, Use[]>, parses: Map<string, Parse>, resolu
     try {
       uses.set(path, resolution.usesOf(parse));
     } catch (error) {
-      if (!ownFailures || !(error instanceof Unreadable)) throw readerFailure(parse.view.language, path, error);
+      if (!ownFailures || !(error instanceof Unreadable) || error.endsRun) throw readerFailure(parse.view.language, path, error);
       uses.delete(path);
       resolution.forget();
     }

@@ -27,6 +27,7 @@ function relay(stream: Readable | null, print: Print): void {
 
 export class Runners {
   private readonly closed = new WeakSet<RunnerProcess>();
+  private readonly told = new WeakMap<RunnerProcess, Map<string, string[]>>();
 
   constructor(
     private readonly lifetime: Lifetime,
@@ -48,6 +49,13 @@ export class Runners {
 
   hasClosed(child: RunnerProcess): boolean {
     return this.closed.has(child);
+  }
+
+  // Whether the runner has these paths of the types already. It keeps them for all its rules, and it has them from this call on.
+  isTold(child: RunnerProcess, filesOf: Map<string, string[]>): boolean {
+    const isKnown = this.told.get(child) === filesOf;
+    this.told.set(child, filesOf);
+    return isKnown;
   }
 
   // Windows refuses to remove the root while the killed runner, which works in it, is still ending; and a runner that has ended can still hold what it printed in its pipes, which the tool relays before the run goes on. A pipe can outlive the runner, so the wait ends DRAIN_MS after the runner has ended.

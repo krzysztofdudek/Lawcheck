@@ -43,11 +43,14 @@ export class Extraction {
     cache?.write(true);
   }
 
-  private async readOne(parse: Parse): Promise<void> {
+  private async readOne(planned: Parse): Promise<void> {
     const { host, cache, record, asked } = this.by;
-    const { path, uses, view } = parse;
+    const { path, uses } = planned;
     const what = uses ? `reading the uses of ${path}${asked}` : `reading what ${path} declares${asked}`;
     record.step(what);
+    // Each look at the view of a planned file can read the disk again, so what follows takes this copy.
+    const parse = { ...planned };
+    const { view } = parse;
     const bytes = Buffer.byteLength(view.content, 'utf8');
     if (bytes > USES_FILE_BYTES) {
       this.skipped.push({ path, bytes, uses });

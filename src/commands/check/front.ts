@@ -1,5 +1,4 @@
 import type { CopyOfRules } from '../../core/rule-answers/outcome-error.js';
-import { isBinary } from '../../core/text/lines.js';
 import { openLaw } from '../../steps/opening/open-law.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import { inOtherRepositories } from '../../steps/opening/other-repositories.js';
@@ -20,10 +19,10 @@ export interface Front extends Opened, TypedFiles {
 
 export function openFront({ lawFrom, paths }: CheckOptions, { cwd, tools }: CommandContext): Front {
   const opened = openLaw(tools, { cwd, lawFrom, withContext: false });
-  const { root, law, listed, files, read, kinds } = opened;
-  const binary = (path: string) => isBinary(bytesOf(read, path));
+  const { root, listed, files, read, kinds } = opened;
+  const binary = (path: string) => bytesOf(read.startsBinary, path);
   const chosen = paths.length === 0 ? null : selectTargets({ tools, root, cwd, files, binary, lenient: true }, paths);
-  const types = typeAll(tools, { root, law, files, read, unreadable: kinds.unreadable });
+  const types = typeAll(tools, { ...opened, unreadable: kinds.unreadable });
   const elsewhere = chosen === null ? [] : inOtherRepositories(tools, { root, cwd, listed, words: paths }, chosen);
   return { ...opened, ...types, chosen, elsewhere, modules: root };
 }

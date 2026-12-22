@@ -1,12 +1,15 @@
 import { walk } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
+import { listInForce } from '../../core/law/may-use.js';
 import type { TypedFile } from '../../core/law/typing.js';
+import { Stop } from '../../core/report/errors.js';
 import { thenAgain } from '../../core/report/next-steps.js';
 import { plural } from '../../core/text/numbers.js';
 import { extensionOf } from '../../core/uses/not-read.js';
 import { tryGrammars, tryUses } from '../../steps/running/readers-tried.js';
-import { usesToRead } from '../../steps/running/uses.js';
-import type { UsesToRead } from '../../steps/running/uses.js';
+import { textsOf } from '../../steps/running/portion/texts.js';
+import { usesToRead } from '../../steps/running/portion/uses.js';
+import type { UsesToRead } from '../../steps/running/portion/uses.js';
 import { fail, failOf, note, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
 import { present } from '../../core/text/present.js';
@@ -49,20 +52,31 @@ function configsRow(configs: UnreadableConfig[], first: string): Row {
   return note(`${first}; ${message}`, stepTo(thenAgain(next, 'doctor')), configs.map((config) => config.message));
 }
 
-export async function readersRow({ tools: { readers, hide }, grammarDir }: Inputs, found: Found): Promise<Row> {
+export async function readersRow(inputs: Inputs, found: Found): Promise<Row> {
+  try {
+    return await usesRow(inputs, found);
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    return failOf(error.errors, inputs.tools.hide);
+  }
+}
+
+async function usesRow({ tools: { readers, hide, record }, grammarDir }: Inputs, found: Found): Promise<Row> {
   const { failure, count } = await tryGrammars(readers, grammarDir);
   if (failure !== null) return fail(failure.message, stepTo(present(failure.next)));
   const grammars = `the ${count} grammars load`;
   if (!hasMayUse(present(found.law))) return ok(`no type has may_use, so no use is read; ${grammars}`);
   const { files, typed } = found;
-  const { toRead, unread } = usesToRead(readers, files, typed);
+  const read = present(found.read);
+  const listed = textsOf(record, read, typed.filter(({ type }) => listInForce(type) !== null));
+  const { toRead, unread } = usesToRead(readers, files, listed);
   let configs: UnreadableConfig[] = [];
   if (toRead.length > 0) {
-    const tried = await tryUses(readers, { root: present(found.root), files, read: present(found.read), typed, toRead, grammarDir });
+    const tried = await tryUses(readers, { root: present(found.root), files, read, typed, toRead, grammarDir });
     if ('error' in tried) return failOf([tried.error], hide);
     configs = tried.unreadable;
   }
-  const read = `${readPart(toRead)}; ${grammars}`;
-  if (configs.length > 0) return configsRow(configs, unread.length > 0 ? unreadPart(unread) : read);
-  return unread.length > 0 ? note(unreadPart(unread), stepTo('lawcheck docs languages')) : ok(read);
+  const readSaid = `${readPart(toRead)}; ${grammars}`;
+  if (configs.length > 0) return configsRow(configs, unread.length > 0 ? unreadPart(unread) : readSaid);
+  return unread.length > 0 ? note(unreadPart(unread), stepTo('lawcheck docs languages')) : ok(readSaid);
 }

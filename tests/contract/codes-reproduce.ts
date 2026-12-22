@@ -23,7 +23,8 @@ export interface Repro {
 }
 
 export function runnerOf(ready: Ready): Go {
-  const expecting = ready.stderr === undefined ? {} : { stderr: ready.stderr };
+  const { stderr, writes } = ready;
+  const expecting = { ...(stderr === undefined ? {} : { stderr }), ...(writes === undefined ? {} : { writes }) };
   const stopped = async (argv: string[]) => {
     const running = startLawcheck(ready.cwd, argv, { env: ready.env ?? {}, ...expecting });
     await running.output(ready.stop!, 'stderr');

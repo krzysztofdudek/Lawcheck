@@ -62,6 +62,7 @@ const CODE_TABLE = {
   'rule-missing-file': { kind: 'exit 2', why: 'a rule without its file would never be checked', next: () => thenCheck('ask the user to write the rule files the law names or to take their rules out of the law') },
   'rule-file-without-entry': { kind: 'exit 2', why: 'a rule file that the law does not name never runs', next: ({ file }) => thenCheck(`add a rule for ${file} to the law, or move the file to .lawcheck/rules/lib/`) },
   'file-unreadable': { kind: 'exit 2', why: 'a file that cannot be read cannot be typed or judged', next: ({ file }) => thenCheck(`make ${file} readable`) },
+  'file-changed': { kind: 'exit 2', why: 'findings over two versions of a file hold for neither', next: (at) => `run lawcheck ${nameOfCommand(at)} again once nothing writes to ${at.file ?? 'the file named'}` },
   'type-overlap': { kind: 'exit 2', why: 'a file has one type, so the rules that bind it are never in doubt', next: () => thenCheck('narrow the paths or content of the types that overlap in .lawcheck/law.yaml') },
   'base-unreachable': { kind: 'exit 2', why: 'without its base a change cannot be told from debt', next: () => 'pass --base with a branch or a commit that exists here' },
   'law-from-unreachable': { kind: 'exit 2', why: 'a change judged by the law of a commit needs that law', next: report },

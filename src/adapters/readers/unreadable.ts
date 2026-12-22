@@ -14,6 +14,11 @@ export class Unreadable extends Error {
     super(`${path}: ${item.message}`);
     this.item = item;
   }
+
+  // What a run says of a file that changed under it holds for neither version, so not even the read of one rule may go on.
+  get endsRun(): boolean {
+    return this.item.code === 'file-changed';
+  }
 }
 
 export class ReadStopped extends Error {
