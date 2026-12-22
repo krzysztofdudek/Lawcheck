@@ -77,13 +77,16 @@ test('test 1885: explain of a binary file under required says that no rule judge
 
 test('test 1886: try and explain read the declarations check keeps, and write none', async () => {
   await withSample(async (s) => {
-    write(s, '.lawcheck/law.yaml', 'lawcheck: 0.1.0\nrules:\n  reads:\n    why: A rule that reads the uses of its files.\ntypes:\n  java:\n    about: The classes.\n    paths: ["java/**"]\n    rules: [reads]\n');
+    write(s, '.lawcheck/law.yaml', 'lawcheck: 0.1.0\nrules:\n  reads:\n    why: A rule that reads the uses of its files.\n  paired:\n    why: A rule whose companion reads the uses of the judged file.\n    companion: .lawcheck/rules/lib/used.mjs\ntypes:\n  java:\n    about: The classes.\n    paths: ["java/**"]\n    rules: [reads, paired]\n');
     for (const rule of ['no-console', 'no-todo']) rmSync(join(s, `.lawcheck/rules/${rule}.mjs`));
     setRule(s, 'reads', 'export async function check({ files }) {\n  for (const file of files) await file.uses();\n  return [];\n}\n');
+    write(s, '.lawcheck/rules/paired.md', 'The class fits the classes it uses.\n');
+    write(s, '.lawcheck/rules/lib/used.mjs', 'export async function companion({ file }) {\n  await file.uses();\n  return [];\n}\n');
+    write(s, '.lawcheck/config.yaml', 'reviewer:\n  provider: ollama\n  model: none\n');
     write(s, 'java/A.java', 'package a;\nclass A { B b; }\n');
     write(s, 'java/B.java', 'package a;\nclass B {}\n');
     git(s, 'add', '-A');
-    for (const args of [['try', 'reads', 'java'], ['explain', '--rule', 'reads']]) {
+    for (const args of [['try', 'reads', 'java'], ['try', 'paired', 'java/A.java', '--dry-run'], ['explain', 'java/A.java'], ['explain', '--rule', 'paired']]) {
       const run = await lawcheck(s, args);
       assert.equal(run.code, 0, run.stdout);
       assert.equal(existsSync(join(s, '.lawcheck/.local/readers')), false, args.join(' '));
