@@ -32,7 +32,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - After a companion returned, `tree()` or `uses()` on a file it had kept said that its call of `check` had ended. It now names `companion`.
-- A script rule that wrote a broken message to the channel of its process could end the run with `internal`. It now stops with `rule-crashed`.
+- A script rule that wrote a message with a missing part to the channel of its process could end the run with `internal`. It now stops with `rule-crashed`.
 - On Windows, a hook of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hook now ends a run by its id only while it is still running.
 - On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
 
