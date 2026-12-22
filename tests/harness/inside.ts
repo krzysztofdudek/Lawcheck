@@ -12,6 +12,16 @@ export const INSIDE_FILES = [
   'tests/acceptance/explain.test.ts',
   'tests/acceptance/init.test.ts',
   'tests/acceptance/prime.test.ts',
+  'tests/environments/ci-shapes.test.ts',
+  'tests/environments/shapes.test.ts',
+  'tests/properties/answer.test.ts',
+  'tests/properties/arguments.test.ts',
+  'tests/properties/contents.test.ts',
+  'tests/properties/git-states.test.ts',
+  'tests/properties/glob.test.ts',
+  'tests/properties/law.test.ts',
+  'tests/properties/names.test.ts',
+  'tests/properties/rules.test.ts',
 ];
 
 // Set to 1 by --started of tests/run.ts and of tests/sabotage/run.ts: every run of the tool is then the built program again, in each file of the list.
