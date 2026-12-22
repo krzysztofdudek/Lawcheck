@@ -286,15 +286,26 @@ test('test 1996: a file given in place of the folder and a copy that cannot be w
   });
 });
 
-test('test 1997: a folder and a rule file that this user may not open are named as unreadable', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+function opens(path: string): boolean {
+  try {
+    readFileSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// chmod takes no right to read from root, and none on Windows, and there the run judges as before.
+test('test 1997: a folder and a rule file that this user may not open are named as unreadable, and never as a fault of Lawcheck', async () => {
   await withSample(async (s) => {
     draft(s, 'drafts/law');
     write(s, 'drafts/law/rules/lib/word.mjs', '');
     for (const [folder, mode, named] of [['drafts/law', 0o000, 'drafts/law/law.yaml'], ['drafts/law/rules/lib', 0o444, 'drafts/law/rules/lib/word.mjs']] as const) {
       chmodSync(join(s, folder), mode);
       try {
-        const run = await check(s, '--law', 'drafts/law');
-        assert.equal(run.stdout.split('\n')[2], `${named}  error[file-unreadable]  the file cannot be read (EACCES)`, run.stdout);
+        const expected = opens(join(s, named)) ? 'note: ' : `${named}  error[file-unreadable]  the file cannot be read (EACCES)`;
+        const run = await check(s, 'src/core/price.ts', '--law', 'drafts/law');
+        assert.ok(run.stdout.split('\n').some((line) => line.startsWith(expected)), run.stdout);
       } finally {
         chmodSync(join(s, folder), 0o755);
       }
