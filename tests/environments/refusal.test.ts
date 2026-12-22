@@ -84,14 +84,14 @@ const POSED: [string, string[], string, string][] = [
 test('R-18: I-env-1, every command but --version, --help and docs refuses an unsupported runtime in its first line, naming it, and doctor leads with the same line', async () => {
   await inTemp(async (dir) => {
     const s = sampleWithD(dir);
-    for (const [, nodeArgs, message, next] of POSED) await refusedEverywhere((argv) => lawcheck(s, argv, {}, nodeArgs), message, next, 'node');
+    for (const [, nodeArgs, message, next] of POSED) await refusedEverywhere((argv) => lawcheck(s, argv, {}, { nodeArgs }), message, next, 'node');
   });
 });
 
 test('I-env-1: control, posed as Node 24 the same commands answer', async () => {
   await inTemp(async (dir) => {
     const s = sampleWithD(dir);
-    const run = await lawcheck(s, ['check', '--base', 'main'], {}, posing('node', '24.0.0'));
+    const run = await lawcheck(s, ['check', '--base', 'main'], {}, { nodeArgs: posing('node', '24.0.0') });
     assert.equal(run.stdout, TEST4);
     assert.equal(run.code, 1);
   });
@@ -99,7 +99,7 @@ test('I-env-1: control, posed as Node 24 the same commands answer', async () => 
 
 async function refusesCheck(nodeArgs: string[], message: string, next: string, env: NodeJS.ProcessEnv = {}): Promise<void> {
   await inTemp(async (dir) => {
-    const run = await lawcheck(sampleWithD(dir), ['check', '--base', 'main'], env, nodeArgs);
+    const run = await lawcheck(sampleWithD(dir), ['check', '--base', 'main'], env, { nodeArgs });
     assert.equal(run.stdout, refusal(message, next, 'check'));
     assert.doesNotMatch(run.stdout, /rule-crashed|\.lawcheck\/rules\//);
     assert.equal(run.stderr, '');
@@ -156,7 +156,7 @@ test('S8-1: a Lawcheck served from an archive of Yarn PnP refuses every command 
   await inTemp(async (dir) => {
     const s = sampleWithD(dir);
     const cli = zippedCopy(dir, 'lawcheck-npm-0.1.0-4f9d.zip');
-    await refusedEverywhere((argv) => lawcheckAt(cli, s, argv, PNP_ENV), PNP, PNP_NEXT, 'node');
+    await refusedEverywhere((argv) => lawcheckAt(cli, s, argv, { env: PNP_ENV }), PNP, PNP_NEXT, 'node');
   });
 });
 
@@ -189,12 +189,12 @@ test('R-32: I-env-1, Node with --permission in NODE_OPTIONS, given the entry by 
     const entry = join(ROOT, 'dist', 'bin.cjs');
     for (const [command, argv] of [...COMMANDS, ['doctor', ['doctor']] as [string, string[]], ['check', ['--version']] as [string, string[]]]) {
       if (ENTRY_UNREADABLE) {
-        const run = await lawcheckAt(entry, s, argv, { NODE_OPTIONS: '--permission' }, { stderr: /ERR_ACCESS_DENIED[\s\S]*resource: '.*bin\.cjs'/ });
+        const run = await lawcheckAt(entry, s, argv, { env: { NODE_OPTIONS: '--permission' }, expect: { stderr: /ERR_ACCESS_DENIED[\s\S]*resource: '.*bin\.cjs'/ } });
         assert.equal(run.stdout, '', argv.join(' '));
         assert.equal(run.code, 1, argv.join(' '));
         continue;
       }
-      const run = await lawcheckAt(entry, s, argv, { NODE_OPTIONS: '--permission' });
+      const run = await lawcheckAt(entry, s, argv, { env: { NODE_OPTIONS: '--permission' } });
       assert.equal(run.stdout, refusal('Node runs with --permission, set in NODE_OPTIONS, and under it Lawcheck cannot read its own files', 'start Lawcheck with NODE_OPTIONS free of --permission, then run lawcheck check', command), argv.join(' '));
       assert.equal(run.stderr, '', argv.join(' '));
       assert.equal(run.code, 2);
@@ -254,8 +254,8 @@ test('test 201: a runner Node cannot start with its flags is runner-failed, with
       const s = sampleWithD(dir);
       // Node prints why it cannot start the runner on the tool's standard error, where the rule's own output goes.
       const said = { stderr: /^(.*: bad option: --no-such-flag\n)+$/ };
-      runnerFailed(await lawcheckAt(copy.cli, s, ['check', '--base', 'main'], {}, said), /bad option: --no-such-flag$/, 'check');
-      runnerFailed(await lawcheckAt(copy.cli, s, ['try', 'no-console', 'src/core/discount.ts'], {}, said), /bad option: --no-such-flag$/, 'try');
+      runnerFailed(await lawcheckAt(copy.cli, s, ['check', '--base', 'main'], { expect: said }), /bad option: --no-such-flag$/, 'check');
+      runnerFailed(await lawcheckAt(copy.cli, s, ['try', 'no-console', 'src/core/discount.ts'], { expect: said }), /bad option: --no-such-flag$/, 'try');
     });
   });
 });
@@ -274,8 +274,8 @@ test('R-47: test 201, a runner that says why it did not start in a line ended wi
     await inTemp(async (dir) => {
       const s = sampleWithD(dir);
       const said = { stderr: /^(node: bad option: --no-such-flag\n)+$/ };
-      runnerFailed(await lawcheckAt(copy.cli, s, ['check', '--base', 'main'], {}, said), /did not start: node: bad option: --no-such-flag$/, 'check');
-      runnerFailed(await lawcheckAt(copy.cli, s, ['try', 'no-console', 'src/core/discount.ts'], {}, said), /did not start: node: bad option: --no-such-flag$/, 'try');
+      runnerFailed(await lawcheckAt(copy.cli, s, ['check', '--base', 'main'], { expect: said }), /did not start: node: bad option: --no-such-flag$/, 'check');
+      runnerFailed(await lawcheckAt(copy.cli, s, ['try', 'no-console', 'src/core/discount.ts'], { expect: said }), /did not start: node: bad option: --no-such-flag$/, 'try');
     });
   });
 });
@@ -292,7 +292,7 @@ test('R-114: test 201, what a runner that did not start printed reaches standard
     assert.ok(sound.includes('fork(RUNNER, [], {') && sound.includes('execArgv: runnerArgs(run.root),'));
     writeFileSync(rules, sound.replace('fork(RUNNER, [], {', `fork(${JSON.stringify(late)}, [], {`).replace('execArgv: runnerArgs(run.root),', 'execArgv: [],'));
     await inTemp(async (dir) => {
-      const run = await lawcheckAt(copy.cli, sampleWithD(dir), ['check', '--base', 'main'], {}, { stderr: /^(the runner said this late\n)+$/ });
+      const run = await lawcheckAt(copy.cli, sampleWithD(dir), ['check', '--base', 'main'], { expect: { stderr: /^(the runner said this late\n)+$/ } });
       runnerFailed(run, /it ended with 9 before it started$/, 'check');
     });
   });
@@ -317,7 +317,7 @@ test('test 201: a runner file that cannot be read is runner-failed, naming the f
     chmodSync(runner, 0o000);
     try {
       await inTemp(async (dir) => {
-        runnerFailed(await lawcheckAt(copy.cli, sampleWithD(dir), ['check', '--base', 'main'], {}, { stderr: /Error: EACCES: permission denied, open / }), new RegExp(`EACCES: permission denied, open '${runner.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'$`), 'check');
+        runnerFailed(await lawcheckAt(copy.cli, sampleWithD(dir), ['check', '--base', 'main'], { expect: { stderr: /Error: EACCES: permission denied, open / } }), new RegExp(`EACCES: permission denied, open '${runner.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'$`), 'check');
       });
     } finally {
       chmodSync(runner, 0o644);

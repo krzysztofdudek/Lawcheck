@@ -1,20 +1,19 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { StringDecoder } from 'node:string_decoder';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { budgetNamed, KILLED_GRACE_MS, LEFTOVER_GRACE_MS, RUN_BUDGET_MS, WINDOWS_KILLED_GRACE_MS } from '../numbers.ts';
-import { Broken, hasInternal, jsonProblem, outputProblem, stringsOf } from './invariants.ts';
+import { Broken } from './invariants.ts';
 import { killAll, MARK, Tracker } from './processes.ts';
+import { caughtSignal, resultProblems, type Ended, type Problem } from './result.ts';
+import { close, inside, open, ROOT_DIR, runFolder, type Expect, type Observer, type Scope, type Start } from './scope.ts';
 import { harnessSkip } from './skips.ts';
-import { gitChanges, gitState, gitTop, real, tree, treeChanges } from './state.ts';
-import type { GitState } from './state.ts';
+import { real, tree } from './state.ts';
+import { Streams } from './streams.ts';
 import { withoutTypeStrippingWarning } from './warnings.ts';
-export { withoutTypeStrippingWarning };
+export { withoutTypeStrippingWarning, ROOT_DIR };
+export type { Expect, Observer };
 
-export const ROOT_DIR = real(fileURLToPath(new URL('../..', import.meta.url)));
 export const ROOT = ROOT_DIR + sep;
 export const CLI = join(ROOT_DIR, 'dist', 'cli.js');
 export const HOOK = join(ROOT_DIR, 'plugin', 'hooks', 'lawcheck-hook.mjs');
@@ -35,17 +34,6 @@ export class CouldNotRun extends Error {
   }
 }
 
-export interface Expect {
-  stderr?: string | RegExp;
-  internal?: boolean;
-  // Paths relative to the top of the work tree.
-  writes?: (string | RegExp)[];
-  // Paths relative to the test's temporary folder, outside the repository, that the test's own fakes write while the run lasts.
-  outside?: (string | RegExp)[];
-  repo?: string;
-  budget?: string;
-}
-
 export interface Run {
   readonly code: number | null;
   readonly signal: NodeJS.Signals | null;
@@ -62,31 +50,6 @@ export interface Running {
   output(pattern: RegExp, where?: 'stdout' | 'stderr'): Promise<RegExpExecArray>;
   kill(signal?: NodeJS.Signals): void;
   readonly ended: Promise<Run>;
-}
-
-// A program is a test program of this repository (the stability measurement, the agent trial, the real repositories): it reports on standard error in its own words, and invariants 2 to 5 are promises of Lawcheck's own output.
-type Kind = 'cli' | 'hook' | 'program';
-
-interface Start {
-  kind: Kind;
-  // A shell that starts the installed lawcheck by its name; without one, Node runs argv.
-  shell?: { program: string; verbatim: boolean };
-  argv: string[];
-  cwd: string;
-  env: NodeJS.ProcessEnv;
-  own: NodeJS.ProcessEnv;
-  stdin?: string;
-  args: string[];
-}
-
-export interface Observer {
-  budget(): number;
-  folders(): string[];
-  fakes(folder: string): (string | RegExp)[];
-  started(): void;
-  compared(): void;
-  failed(error: Error): void;
-  pending(ended: Promise<unknown>): void;
 }
 
 let observer: Observer | null = null;
@@ -115,145 +78,6 @@ function observed(raw: { code: number | null; signal: NodeJS.Signals | null; std
   }
   Object.defineProperty(run, 'ms', { enumerable: true, value: raw.ms });
   return run;
-}
-
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-function lawRoot(cwd: string, top: string): string {
-  for (let dir = cwd; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.lawcheck', 'law.yaml'))) return dir;
-    if (dir === top || dirname(dir) === dir) return cwd;
-  }
-}
-
-function prefixOf(dir: string, top: string): string {
-  const rel = relative(top, dir).split(sep).join('/');
-  return rel === '' ? '' : `${rel}/`;
-}
-
-const READERS = '\\.lawcheck/\\.local/(\\.gitignore|readers/(jvm|csharp|ruby|rust))';
-
-// The files and folders each command writes by contract: init, docs/files.md; check --review, the verdicts of docs/reviewer-rules.md; check and the hooks that start it, the reader cache of docs/files.md.
-function contractWrites(start: Start, top: string): (string | RegExp)[] {
-  if (start.kind === 'hook') return [new RegExp(`^(.*/)?${READERS}$`)];
-  if (start.kind !== 'cli') return [];
-  const cwd = real(start.cwd);
-  const command = start.args[0];
-  if (command === 'init') {
-    const p = prefixOf(cwd, top);
-    return [new RegExp(`^${escape(p)}\\.lawcheck/(law\\.yaml|\\.gitignore)$`), `=${p}.lawcheck/`];
-  }
-  if (command === 'check') {
-    const p = prefixOf(lawRoot(cwd, top), top);
-    const readers = new RegExp(`^${escape(p)}${READERS}$`);
-    if (!start.args.includes('--review')) return [readers];
-    return [new RegExp(`^${escape(p)}\\.lawcheck/(verdicts|\\.gitattributes|\\.local/\\.gitignore|\\.local/failures/[0-9a-f]{32}\\.json)$`), readers, `=${p}.lawcheck/.local/`, `=${p}.lawcheck/.local/failures/`];
-  }
-  return [];
-}
-
-// Decision 18 of design/decisions.md: before its calls the tool writes one line to standard error with the number of calls and the provider, in fixed words.
-const CALLS_LINE = /^(lawcheck: \d+ reviewer calls? to (anthropic|openai|google|openai-compatible|ollama|claude-code|codex|gemini-cli|copilot-cli)\n)?$/;
-
-function contractStderr(start: Start): RegExp | null {
-  if (start.kind !== 'cli') return null;
-  if ((start.args[0] === 'check' && start.args.includes('--review')) || start.args[0] === 'try') return CALLS_LINE;
-  return null;
-}
-
-// A rule is a path, a folder ending in / and everything in it, a pattern, or = and a folder that may appear itself, empty or not.
-function allowed(path: string, rules: (string | RegExp)[]): boolean {
-  return rules.some((rule) => (typeof rule !== 'string' ? rule.test(path) : rule.startsWith('=') ? rule.slice(1) === path : rule === path || (rule.endsWith('/') && path.startsWith(rule))));
-}
-
-function inside(path: string, folder: string): boolean {
-  return path === folder || path.startsWith(folder + sep);
-}
-
-// A hook works in the folder its input names, or, when that is no folder of the test (cwd "/"), beside its plugin data.
-function folderOf(start: Start, expect: Expect): string {
-  if (expect.repo !== undefined) return expect.repo;
-  if (start.kind !== 'hook') return start.cwd;
-  const candidates: string[] = [];
-  try {
-    const input = JSON.parse(start.stdin ?? '') as { cwd?: unknown };
-    if (typeof input.cwd === 'string') candidates.push(input.cwd);
-  } catch {
-    candidates.push(start.cwd);
-  }
-  if (start.env.CLAUDE_PLUGIN_DATA) candidates.push(dirname(start.env.CLAUDE_PLUGIN_DATA));
-  const existing = candidates.filter((path) => existsSync(path)).map(real);
-  return existing.find((path) => observer?.folders().some((f) => inside(path, f))) ?? existing[0] ?? start.cwd;
-}
-
-interface Scope {
-  folder: string | null;
-  top: string | null;
-  runs: number;
-  tree: Map<string, string> | null;
-  git: GitState | null;
-  writes: (string | RegExp)[];
-  outside: (string | RegExp)[];
-}
-
-const scopes = new Map<string, Scope>();
-
-// Every run folder made in this process stays known: on Windows a program the guard started may still write in one after its run.
-const runFolders = new Set<string>();
-// The walk of a test's folder leaves out the run folders, and the repository when it lies directly in the folder: gitState compares the repository's files, and close drops them from the folder's comparison.
-const notWalked = (root: string, top: string | null) => (name: string) => runFolders.has(join(root, name)) || join(root, name) === top;
-
-function open(start: Start, expect: Expect): Scope {
-  const where = real(folderOf(start, expect));
-  const folder = observer?.folders().find((f) => inside(where, f)) ?? null;
-  if (observer !== null && folder === null && !inside(where, ROOT_DIR)) throw new Error(`harness: the run works in ${where}, which is no folder of this test; make its folder with testFolder() of tests/harness/tool.ts`);
-  const found = gitTop(where);
-  const top = found === null || found === ROOT_DIR ? null : found;
-  const key = folder ?? top ?? `run ${randomBytes(4).toString('hex')}`;
-  let scope = scopes.get(key);
-  if (scope === undefined) {
-    scope = { folder, top, runs: 0, tree: folder === null ? null : tree(folder, notWalked(folder, top)), git: top === null ? null : gitState(top), writes: [], outside: [] };
-    scopes.set(key, scope);
-  }
-  scope.runs++;
-  if (top !== null) scope.writes.push(...contractWrites(start, top));
-  scope.writes.push(...(expect.writes ?? []));
-  scope.outside.push(...(expect.outside ?? []), ...(folder === null ? [] : (observer?.fakes(folder) ?? [])));
-  (scope as Scope & { key?: string }).key = key;
-  return scope;
-}
-
-function close(scope: Scope): [string, string][] {
-  scope.runs--;
-  if (scope.runs > 0) return [];
-  scopes.delete((scope as Scope & { key?: string }).key!);
-  const problems: [string, string][] = [];
-  if (scope.top !== null && scope.git !== null) {
-    const changes = gitChanges(scope.git, gitState(scope.top));
-    const files = changes.paths.filter((path) => !path.endsWith('/'));
-    const unexpected = files.filter((path) => !allowed(path, scope.writes));
-    const folders = changes.paths
-      .filter((path) => path.endsWith('/'))
-      .filter((dir) => !allowed(dir, scope.writes) && !files.some((file) => file.startsWith(dir) && allowed(file, scope.writes)));
-    const parts = [...changes.parts, ...unexpected, ...folders];
-    if (parts.length > 0) problems.push(['harness-7', `the run changed ${parts.slice(0, 10).join(', ')} in ${scope.top}`]);
-  }
-  if (scope.folder !== null && scope.tree !== null) {
-    const top = scope.top;
-    const outside = treeChanges(scope.tree, tree(scope.folder, notWalked(scope.folder, scope.top))).filter((path) => (top === null || !inside(join(scope.folder!, path), top)) && !allowed(path, scope.outside));
-    if (outside.length > 0) problems.push(['harness-8', `the run changed ${outside.slice(0, 10).join(', ')} in the test's folder ${scope.folder}, outside the repository`]);
-  }
-  return problems;
-}
-
-function runFolder(base: string | null): { dir: string; home: string; temp: string } {
-  const dir = real(mkdtempSync(base !== null ? join(base, '.run-') : join(tmpdir(), 'lawcheck-run-')));
-  runFolders.add(dir);
-  const home = join(dir, 'home');
-  const temp = join(dir, 'tmp');
-  mkdirSync(home);
-  mkdirSync(temp);
-  return { dir, home, temp };
 }
 
 function placed(env: NodeJS.ProcessEnv, own: NodeJS.ProcessEnv, home: string, temp: string): NodeJS.ProcessEnv {
@@ -310,191 +134,163 @@ function running(pid: number): boolean {
   }
 }
 
-const CATCHABLE: NodeJS.Signals[] = ['SIGTERM', 'SIGINT', 'SIGHUP'];
+function spawnRun(start: Start, env: NodeJS.ProcessEnv): ChildProcessWithoutNullStreams {
+  gate.open++;
+  try {
+    return spawn(start.shell?.program ?? process.execPath, start.argv, { cwd: start.cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: !WINDOWS, windowsVerbatimArguments: start.shell?.verbatim ?? false });
+  } finally {
+    gate.open--;
+  }
+}
+
+// What the test did to the run, and whether the run ended.
+interface State {
+  sent: NodeJS.Signals | null;
+  overran: boolean;
+  closed: boolean;
+}
+
+// The timer can fire late, after the run has ended, when the harness was busy with other runs; only a run still alive then has overrun.
+function budgetTimer(child: ChildProcessWithoutNullStreams, budget: number, state: State): NodeJS.Timeout {
+  const pid = child.pid!;
+  const overrun = () => {
+    state.overran = true;
+    killTree(pid);
+    child.stdout.destroy();
+    child.stderr.destroy();
+  };
+  return setTimeout(() => {
+    if (running(pid)) overrun();
+    else setTimeout(() => !state.closed && overrun(), KILLED_GRACE_MS).unref();
+  }, budget);
+}
+
+interface Launched {
+  start: Start;
+  expect: Expect;
+  scope: Scope;
+  own: { dir: string; home: string; temp: string };
+  tracker: Tracker;
+  streams: Streams;
+  state: State;
+  began: number;
+  budget: number;
+  timer: NodeJS.Timeout;
+}
+
+async function leftProcesses(tracker: Tracker, grace: number, alone: boolean): Promise<Problem[]> {
+  const until = Date.now() + grace;
+  let left = tracker.alive(alone);
+  while (left.length > 0 && Date.now() < until) {
+    await new Promise((done) => setTimeout(done, 20));
+    left = tracker.alive(alone);
+  }
+  if (left.length === 0) return [];
+  const problem: Problem = ['harness-6', `alive ${grace} ms after the run ended: ${tracker.describe(left)}`];
+  killAll(left);
+  return [problem];
+}
+
+async function leftFiles(own: Launched['own'], grace: number): Promise<Problem[]> {
+  const problems: Problem[] = [];
+  const leftTemp = await waitEmpty(own.temp, Date.now() + grace);
+  if (leftTemp.length > 0) problems.push(['harness-8', `the run left ${leftTemp.slice(0, 10).join(', ')} in its temporary directory`]);
+  // Windows makes the folders of a profile (AppData\\Local\\Microsoft\\...) for a program that asks where one is, PowerShell among them; there only a file in the home counts.
+  const written = [...tree(own.home).keys()].filter((path) => !WINDOWS || !path.endsWith('/'));
+  if (written.length > 0) problems.push(['harness-8', `the run wrote ${written.slice(0, 10).join(', ')} in its home folder`]);
+  return problems;
+}
+
+function broken(problems: Problem[], { start, code, signal, stdout, stderr }: Ended): Broken {
+  const detail = problems.map(([id, text]) => `${id}: ${text}`).join('\n') + `\nthe run: ${start.args.join(' ')} in ${start.cwd}\nexit ${code}${signal ? ` by ${signal}` : ''}\nstdout: ${JSON.stringify(stdout.slice(0, 2000))}\nstderr: ${JSON.stringify(stderr.slice(0, 2000))}`;
+  return new Broken(problems[0]![0], detail.slice(detail.indexOf(':') + 2));
+}
+
+// Every check of a run once it ended, in the order its problems are reported: processes left, the budget, what it printed and exited with, and what it left on disk.
+async function finish(run: Launched, code: number | null, signal: NodeJS.Signals | null): Promise<Run | Broken> {
+  const { start, expect, scope, own, tracker, streams, state } = run;
+  clearTimeout(run.timer);
+  const ms = Date.now() - run.began;
+  tracker.stop();
+  streams.end(start, WINDOWS);
+  const grace = state.sent !== null || state.overran ? KILLED_GRACE : LEFTOVER_GRACE_MS;
+  const problems = await leftProcesses(tracker, grace, scope.runs === 1);
+  if (state.overran) problems.push(['harness-6', `the run did not end within its budget of ${run.budget} ms`]);
+  const ended: Ended = { start, expect, code, signal, stdout: streams.stdout, stderr: streams.stderr, bytes: streams.bytes, sent: state.sent, caught: caughtSignal(state.sent), overran: state.overran };
+  const checked = resultProblems(ended);
+  problems.push(...checked.problems, ...(await leftFiles(own, grace)));
+  rmSync(own.dir, { recursive: true, force: true, maxRetries: 10 });
+  problems.push(...close(scope));
+  if (problems.length > 0) return broken(problems, ended);
+  return observed({ code, signal, stdout: streams.stdout, stderr: streams.stderr, json: start.kind === 'hook' ? (checked.document ?? null) : checked.document, ms });
+}
+
+function settled(run: Launched, child: ChildProcessWithoutNullStreams): Promise<Run> {
+  return new Promise<Run>((resolve, reject) => {
+    child.on('error', (error) => {
+      clearTimeout(run.timer);
+      run.tracker.stop();
+      reject(error);
+    });
+    child.on('close', (code, signal) => {
+      run.state.closed = true;
+      finish(run, code, signal).then(
+        (result) => {
+          if (!(result instanceof Broken)) return resolve(result);
+          observer?.failed(result);
+          reject(result);
+        },
+        (error: unknown) => {
+          const failed = new Error(`harness: finishing the run failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+          observer?.failed(failed);
+          reject(failed);
+        },
+      );
+    });
+  });
+}
+
+function launched(start: Start, expect: Expect): { run: Launched; child: ChildProcessWithoutNullStreams } {
+  const budget = expect.budget !== undefined ? budgetNamed(expect.budget) : (observer?.budget() ?? RUN_BUDGET_MS);
+  const scope = open(start, expect, observer);
+  const own = runFolder(scope.folder);
+  const mark = randomBytes(8).toString('hex');
+  const env = { ...placed(start.env, start.own, own.home, own.temp), [MARK]: mark };
+  const began = Date.now();
+  const child = spawnRun(start, env);
+  if (child.pid === undefined) {
+    close(scope);
+    throw new Error(`harness: ${start.argv.join(' ')} did not start`);
+  }
+  const tracker = new Tracker(child.pid, mark, [own.dir, ...(scope.folder ? [scope.folder] : []), ...(scope.top ? [scope.top] : [])], !harnessSkip('no process of the run is left alive'));
+  const streams = new Streams();
+  const state: State = { sent: null, overran: false, closed: false };
+  child.stdout.on('data', (chunk: Buffer) => streams.take('stdout', chunk));
+  child.stderr.on('data', (chunk: Buffer) => streams.take('stderr', chunk));
+  child.stdin.on('error', () => {});
+  child.stdin.end(start.stdin ?? '');
+  const timer = budgetTimer(child, budget, state);
+  return { run: { start, expect, scope, own, tracker, streams, state, began, budget, timer }, child };
+}
 
 function launch(start: Start, expect: Expect): Running {
   if (start.kind === 'cli' && start.shell === undefined) {
     const cli = start.argv[start.argv.length - start.args.length - 1]!;
     if (!existsSync(cli)) throw new CouldNotRun(`${cli} is missing; run npm run build`);
   }
-  const budget = expect.budget !== undefined ? budgetNamed(expect.budget) : (observer?.budget() ?? RUN_BUDGET_MS);
-  const scope = open(start, expect);
-  const own = runFolder(scope.folder);
-  const mark = randomBytes(8).toString('hex');
-  const env = { ...placed(start.env, start.own, own.home, own.temp), [MARK]: mark };
-  const began = Date.now();
-  gate.open++;
-  let child;
-  try {
-    child = spawn(start.shell?.program ?? process.execPath, start.argv, { cwd: start.cwd, env, stdio: ['pipe', 'pipe', 'pipe'], detached: !WINDOWS, windowsVerbatimArguments: start.shell?.verbatim ?? false });
-  } finally {
-    gate.open--;
-  }
-  if (child.pid === undefined) {
-    close(scope);
-    throw new Error(`harness: ${start.argv.join(' ')} did not start`);
-  }
-  const pid = child.pid;
-  const tracker = new Tracker(pid, mark, [own.dir, ...(scope.folder ? [scope.folder] : []), ...(scope.top ? [scope.top] : [])], !harnessSkip('no process of the run is left alive'));
-  let stdout = '';
-  let stderr = '';
-  const bytes: { stdout: Buffer[]; stderr: Buffer[] } = { stdout: [], stderr: [] };
-  const live = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') };
-  let sent: NodeJS.Signals | null = null;
-  let overran = false;
-  const waiting: { pattern: RegExp; where: 'stdout' | 'stderr'; done: (m: RegExpExecArray) => void }[] = [];
-  const notify = () => {
-    for (const w of [...waiting]) {
-      const m = w.pattern.exec(w.where === 'stdout' ? stdout : stderr);
-      if (m !== null) {
-        waiting.splice(waiting.indexOf(w), 1);
-        w.done(m);
-      }
-    }
-  };
-  child.stdout.on('data', (chunk: Buffer) => {
-    bytes.stdout.push(chunk);
-    stdout += live.stdout.write(chunk);
-    notify();
-  });
-  child.stderr.on('data', (chunk: Buffer) => {
-    bytes.stderr.push(chunk);
-    stderr += live.stderr.write(chunk);
-    notify();
-  });
-  child.stdin.on('error', () => {});
-  child.stdin.end(start.stdin ?? '');
-  // The timer can fire late, after the run has ended, when the harness was busy with other runs; only a run still alive then has overrun.
-  let closed = false;
-  const overrun = () => {
-    overran = true;
-    killTree(pid);
-    child.stdout.destroy();
-    child.stderr.destroy();
-  };
-  const timer = setTimeout(() => {
-    if (running(pid)) overrun();
-    else setTimeout(() => !closed && overrun(), KILLED_GRACE_MS).unref();
-  }, budget);
+  const { run, child } = launched(start, expect);
   observer?.started();
-  const ended = new Promise<Run>((resolve, reject) => {
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      tracker.stop();
-      reject(error);
-    });
-    child.on('close', (code, signal) => {
-      closed = true;
-      finish(code, signal).catch((error: unknown) => {
-        const broken = new Error(`harness: finishing the run failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
-        observer?.failed(broken);
-        reject(broken);
-      });
-    });
-    const finish = async (code: number | null, signal: NodeJS.Signals | null) => {
-      clearTimeout(timer);
-      const ms = Date.now() - began;
-      tracker.stop();
-      stdout += live.stdout.end();
-      stderr += live.stderr.end();
-      if (start.kind === 'program' && start.argv[0]!.endsWith('.ts')) stderr = withoutTypeStrippingWarning(stderr);
-      // PowerShell writes the lines of a program it runs with CRLF; the tool wrote LF, and only those bytes are its output.
-      if (start.shell !== undefined && WINDOWS) {
-        stdout = stdout.replace(/\r\n/g, '\n');
-        stderr = stderr.replace(/\r\n/g, '\n');
-      }
-      for (const w of waiting.splice(0)) w.done(Object.assign([''], { index: -1, input: '' }) as RegExpExecArray);
-      const problems: [string, string][] = [];
-      const killed = sent !== null || overran;
-      const until = Date.now() + (killed ? KILLED_GRACE : LEFTOVER_GRACE_MS);
-      const alone = scope.runs === 1;
-      let left = tracker.alive(alone);
-      while (left.length > 0 && Date.now() < until) {
-        await new Promise((done) => setTimeout(done, 20));
-        left = tracker.alive(alone);
-      }
-      if (left.length > 0) {
-        problems.push(['harness-6', `alive ${killed ? KILLED_GRACE : LEFTOVER_GRACE_MS} ms after the run ended: ${tracker.describe(left)}`]);
-        killAll(left);
-      }
-      if (overran) problems.push(['harness-6', `the run did not end within its budget of ${budget} ms`]);
-      const caught = sent !== null && CATCHABLE.includes(sent) && !harnessSkip('a signal the test sent ends the run as docs/codes.md says (stopped, exit 2) and as decision 56 says (a hook, exit 0)');
-      if (signal !== null && !overran && !(sent === 'SIGKILL' && signal === 'SIGKILL') && !(sent !== null && signal === sent && !caught)) problems.push(['harness-1', `the run died by ${signal}${caught ? `; a caught ${sent} ends the run with an exit code` : ''}`]);
-      if (code !== null && ![0, 1, 2].includes(code)) problems.push(['harness-1', `exit code ${code}`]);
-      if (caught && signal === null) {
-        if (start.kind === 'cli' && code !== 2) problems.push(['harness-1', `after ${sent} the tool exited with ${code}; a caught signal ends the tool as stopped, exit 2`]);
-        if (start.kind === 'hook' && (code !== 0 || stdout !== '')) problems.push(['harness-1', `after ${sent} the hook exited with ${code} and printed ${JSON.stringify(stdout.slice(0, 100))}; decision 56 of design/decisions.md says it exits 0 with nothing printed`]);
-      }
-      let document: unknown;
-      if (start.kind === 'cli' && start.args.includes('--json') && !overran && signal === null && !caught) {
-        const found = jsonProblem(stdout, code);
-        document = found.document;
-        if (found.problem !== null) problems.push(['harness-3', found.problem]);
-      }
-      if (start.kind === 'hook' && stdout !== '') {
-        try {
-          document = JSON.parse(stdout);
-          if (document === null || typeof document !== 'object' || Array.isArray(document)) problems.push(['harness-3', 'the hook printed JSON that is not an object']);
-        } catch {
-          problems.push(['harness-3', `the hook printed something other than one JSON document: ${JSON.stringify(stdout.slice(0, 120))}`]);
-        }
-      }
-      if (start.kind !== 'program') {
-        for (const where of ['stdout', 'stderr'] as const) {
-          try {
-            new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(bytes[where]));
-          } catch {
-            problems.push(['harness-2', `standard ${where === 'stdout' ? 'output' : 'error'} is not valid UTF-8`]);
-          }
-        }
-        const texts: [string, string][] = [['standard error', stderr]];
-        if (start.kind === 'cli' && document === undefined) texts.push(['standard output', stdout]);
-        if (start.kind === 'hook' && document !== undefined) for (const text of stringsOf(document)) texts.push(['a string of the hook output', text]);
-        for (const [where, text] of texts) {
-          const problem = outputProblem(text);
-          if (problem !== null) problems.push(['harness-2', `${where}: ${problem}`]);
-        }
-        const internal = start.kind === 'cli' ? hasInternal(stdout, document) : stringsOf(document).some((text) => hasInternal(text, undefined)) || hasInternal(stderr, undefined);
-        if (internal && !expect.internal && !(caught && start.kind === 'cli')) problems.push(['harness-5', `the run ended with internal: ${JSON.stringify((document === undefined ? stdout : JSON.stringify(document)).slice(0, 300))}`]);
-      }
-      const byContract = contractStderr(start);
-      const matches = (expected: string | RegExp) => (typeof expected === 'string' ? stderr === expected : expected.test(stderr));
-      if (expect.stderr !== undefined) {
-        if (!matches(expect.stderr)) problems.push(['harness-4', `standard error is ${JSON.stringify(stderr.slice(0, 300))}, expected ${expect.stderr}`]);
-      } else if (start.kind !== 'program' && stderr !== '' && !(byContract !== null && byContract.test(stderr))) {
-        problems.push(['harness-4', `standard error is not empty: ${JSON.stringify(stderr.slice(0, 300))}`]);
-      }
-      const leftTemp = await waitEmpty(own.temp, Date.now() + (killed ? KILLED_GRACE : LEFTOVER_GRACE_MS));
-      if (leftTemp.length > 0) problems.push(['harness-8', `the run left ${leftTemp.slice(0, 10).join(', ')} in its temporary directory`]);
-      // Windows makes the folders of a profile (AppData\\Local\\Microsoft\\...) for a program that asks where one is, PowerShell among them; there only a file in the home counts.
-      const written = [...tree(own.home).keys()].filter((path) => !WINDOWS || !path.endsWith('/'));
-      if (written.length > 0) problems.push(['harness-8', `the run wrote ${written.slice(0, 10).join(', ')} in its home folder`]);
-      rmSync(own.dir, { recursive: true, force: true, maxRetries: 10 });
-      problems.push(...close(scope));
-      const raw = { code, signal, stdout, stderr, json: start.kind === 'hook' ? (document ?? null) : document, ms };
-      if (problems.length > 0) {
-        const detail = problems.map(([id, text]) => `${id}: ${text}`).join('\n') + `\nthe run: ${start.args.join(' ')} in ${start.cwd}\nexit ${code}${signal ? ` by ${signal}` : ''}\nstdout: ${JSON.stringify(stdout.slice(0, 2000))}\nstderr: ${JSON.stringify(stderr.slice(0, 2000))}`;
-        const error = new Broken(problems[0]![0], detail.slice(detail.indexOf(':') + 2));
-        observer?.failed(error);
-        reject(error);
-        return;
-      }
-      resolve(observed(raw));
-    };
-  });
+  const ended = settled(run, child);
   ended.catch(() => {});
   observer?.pending(ended);
+  const { streams, state } = run;
   return {
-    pid,
-    stdout: () => stdout,
-    stderr: () => stderr,
-    output(pattern: RegExp, where: 'stdout' | 'stderr' = 'stderr') {
-      const m = pattern.exec(where === 'stdout' ? stdout : stderr);
-      if (m !== null) return Promise.resolve(m);
-      return new Promise((done) => waiting.push({ pattern, where, done }));
-    },
+    pid: child.pid!,
+    stdout: () => streams.stdout,
+    stderr: () => streams.stderr,
+    output: (pattern: RegExp, where: 'stdout' | 'stderr' = 'stderr') => streams.wait(pattern, where),
     kill(signal: NodeJS.Signals = 'SIGTERM') {
-      sent = signal;
+      state.sent = signal;
       child.kill(signal);
     },
     ended,
@@ -536,8 +332,8 @@ export function startHook(event: string, input: string, env: NodeJS.ProcessEnv, 
 
 const TOOL_FILES = [CLI, HOOK, HOOK_WITH_DEADLINES, TOOL_WITH_LIMITS, join(ROOT_DIR, 'plugin', 'hooks')];
 
-export function startProgram(script: string, args: string[], cwd: string, base: NodeJS.ProcessEnv, options: Expect & { env?: NodeJS.ProcessEnv } = {}): Running {
-  const path = real(script);
+export function startProgram([script, ...args]: string[], cwd: string, base: NodeJS.ProcessEnv, options: Expect & { env?: NodeJS.ProcessEnv } = {}): Running {
+  const path = real(script!);
   if (TOOL_FILES.some((file) => inside(path, file)) || /[\\/]dist[\\/]/.test(path) || path.endsWith('.tgz')) throw new Error(`harness: ${script} is Lawcheck itself; start it with startTool or startHook`);
   const own = options.env ?? {};
   return launch({ kind: 'program', argv: [path, ...args], cwd, env: { ...base, ...own }, own, args: [path, ...args] }, options);
@@ -553,7 +349,7 @@ function shellOf(shell: Shell, line: string): { program: string; argv: string[];
 }
 
 // The installed lawcheck started by its bare name from a shell, as a user types the line, with every check of a run of the tool.
-export function startShell(shell: Shell, line: string, cwd: string, base: NodeJS.ProcessEnv, options: Expect & { env?: NodeJS.ProcessEnv } = {}): Running {
+export function startShell({ shell, line }: { shell: Shell; line: string }, cwd: string, base: NodeJS.ProcessEnv, options: Expect & { env?: NodeJS.ProcessEnv } = {}): Running {
   const words = line.split(' ');
   if (words[0] !== 'lawcheck') throw new Error(`harness: a shell line starts lawcheck by its name, and "${line}" does not`);
   const { program, argv, verbatim } = shellOf(shell, line);

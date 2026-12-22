@@ -87,6 +87,39 @@ function promptOf(json: any): string {
   return typeof content === 'string' ? content : '';
 }
 
+function recordedOf(req: IncomingMessage, body: string, index: number): Recorded {
+  let json: any = null;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    json = null;
+  }
+  return { index, method: req.method ?? '', path: req.url ?? '', headers: { ...req.headers }, body, json, prompt: promptOf(json), start: Date.now(), end: 0 };
+}
+
+async function send(reply: Reply, { req, res, recorded, ended }: { req: IncomingMessage; res: ServerResponse; recorded: Recorded; ended: () => void }): Promise<void> {
+  if ('hang' in reply) {
+    req.socket.on('close', () => (recorded.end = Date.now()));
+    return;
+  }
+  if ('close' in reply) {
+    ended();
+    req.socket.destroy();
+    return;
+  }
+  if ('cut' in reply) {
+    res.writeHead(200, { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(reply.cut) * 2) });
+    res.write(reply.cut, () => {
+      ended();
+      req.socket.destroy();
+    });
+    return;
+  }
+  if (reply.delayMs) await new Promise((done) => setTimeout(done, reply.delayMs));
+  res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', ...reply.headers });
+  res.end(reply.body, ended);
+}
+
 export async function startFake(respond: Responder = defaultResponder): Promise<Fake> {
   const requests: Recorded[] = [];
   const open = new Set<import('node:net').Socket>();
@@ -108,53 +141,15 @@ export async function startFake(respond: Responder = defaultResponder): Promise<
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', async () => {
-      const body = Buffer.concat(chunks).toString('utf8');
-      let json: any = null;
-      try {
-        json = JSON.parse(body);
-      } catch {
-        json = null;
-      }
-      const recorded: Recorded = {
-        index: requests.length,
-        method: req.method ?? '',
-        path: req.url ?? '',
-        headers: { ...req.headers },
-        body,
-        json,
-        prompt: promptOf(json),
-        start: Date.now(),
-        end: 0,
-      };
+      const recorded = recordedOf(req, Buffer.concat(chunks).toString('utf8'), requests.length);
       requests.push(recorded);
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
-      const reply = await fake.respond(recorded, fake);
-      if ('hang' in reply) {
-        req.socket.on('close', () => (recorded.end = Date.now()));
-        return;
-      }
-      if ('close' in reply) {
+      const ended = (): void => {
         inFlight--;
         recorded.end = Date.now();
-        req.socket.destroy();
-        return;
-      }
-      if ('cut' in reply) {
-        res.writeHead(200, { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(reply.cut) * 2) });
-        res.write(reply.cut, () => {
-          inFlight--;
-          recorded.end = Date.now();
-          req.socket.destroy();
-        });
-        return;
-      }
-      if (reply.delayMs) await new Promise((done) => setTimeout(done, reply.delayMs));
-      res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', ...reply.headers });
-      res.end(reply.body, () => {
-        inFlight--;
-        recorded.end = Date.now();
-      });
+      };
+      await send(await fake.respond(recorded, fake), { req, res, recorded, ended });
     });
   });
   server.on('connection', (socket) => {
@@ -185,8 +180,7 @@ const ECHOED: Record<string, string[]> = {
   copilot: ['COPILOT_GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_PROVIDER_API_KEY', 'COPILOT_PROVIDER_BEARER_TOKEN'],
 };
 
-function fakeScript(name: string): string {
-  const upper = name.toUpperCase();
+function fakeStart(name: string, upper: string): string {
   return `#!/usr/bin/env node
 const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
@@ -220,7 +214,11 @@ if (mode === 'expired') {
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => (stdin += chunk));
 process.stdin.on('end', () => {
-  if (process.env.FAKE_${upper}_ASKED) require('node:fs').appendFileSync(process.env.FAKE_${upper}_ASKED, 'asked\\n');
+`;
+}
+
+function fakeAnswer(upper: string): string {
+  return `  if (process.env.FAKE_${upper}_ASKED) require('node:fs').appendFileSync(process.env.FAKE_${upper}_ASKED, 'asked\\n');
   const lines = [];
   const start = stdin.lastIndexOf('\\n<file path=');
   const end = stdin.lastIndexOf('\\n</file>');
@@ -245,7 +243,11 @@ process.stdin.on('end', () => {
     else process.stderr.write('starting\\nNot logged in\\n');
     process.exit(1);
   }
-  // A program gets its own sign-in variables and never LAWCHECK_REVIEWER_KEY (docs/config.md, Variables), so each fake echoes the keys among its own.
+`;
+}
+
+function fakeKeys(name: string, upper: string): string {
+  return `  // A program gets its own sign-in variables and never LAWCHECK_REVIEWER_KEY (docs/config.md, Variables), so each fake echoes the keys among its own.
   const keys = ${JSON.stringify(ECHOED[name] ?? [])}.map((variable) => process.env[variable]).filter((value, i) => envelope || value !== undefined).join(' and ');
   if (mode === 'echo-error') {
     if (envelope) process.stdout.write(JSON.stringify({ type: 'result', is_error: true, result: 'Invalid API key: ' + keys }));
@@ -261,7 +263,11 @@ process.stdin.on('end', () => {
     process.stdout.write((envelope ? JSON.stringify({ type: 'result', is_error: false, result: echoed }) : echoed) + '\\n');
     return;
   }
-  if (mode === 'boom') {
+`;
+}
+
+function fakeModes(upper: string): string {
+  return `  if (mode === 'boom') {
     process.stderr.write('boom\\n');
     process.exit(3);
   }
@@ -311,6 +317,11 @@ process.stdin.on('end', () => {
   process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: answer }) + '\\n');
 });
 `;
+}
+
+function fakeScript(name: string): string {
+  const upper = name.toUpperCase();
+  return fakeStart(name, upper) + fakeAnswer(upper) + fakeKeys(name, upper) + fakeModes(upper);
 }
 
 export function writeFakeProgram(dir: string, name: 'claude' | 'codex' | 'gemini' | 'copilot'): string {

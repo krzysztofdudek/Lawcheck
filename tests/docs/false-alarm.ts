@@ -41,17 +41,17 @@ export async function scenario(page: Page): Promise<void> {
     git(repo, 'checkout', '-q', '-b', 'work');
     const format = page.text('block 2 under "A finding you believe is wrong"') + '\n';
     write(repo, 'src/core/format.ts', format);
-    await walk(page, repo, '1. Read the finding', 1);
-    await walk(page, repo, '2. Check the type', 0);
-    await walk(page, repo, '3. Check the rule alone', 1);
+    await walk(page, repo, '1. Read the finding', { code: 1 });
+    await walk(page, repo, '2. Check the type', { code: 0 });
+    await walk(page, repo, '3. Check the rule alone', { code: 1 });
     write(repo, '.lawcheck/rules/no-console.mjs', page.text('block 1 under "5. Fix the rule"') + '\n');
-    await walk(page, repo, '5. Fix the rule', 1, {}, 2);
+    await walk(page, repo, '5. Fix the rule', { code: 1, block: 2 });
     const waived = page.text('block 1 under "6. Waive the one line"') + '\n';
     assert.deepEqual(waived.split('\n').filter((line, at) => line !== format.split('\n')[at]).length, 1, 'step 6 edits one line');
     write(repo, 'src/core/format.ts', waived);
-    await walk(page, repo, '6. Waive the one line', 0, {}, 2);
-    await walk(page, repo, '7. Find the waivers that waive nothing', 0);
+    await walk(page, repo, '6. Waive the one line', { code: 0, block: 2 });
+    await walk(page, repo, '7. Find the waivers that waive nothing', { code: 0 });
     write(repo, 'src/core/round.ts', round);
-    await walk(page, repo, '8. Remove it', 0, {}, 2);
+    await walk(page, repo, '8. Remove it', { code: 0, block: 2 });
   });
 }

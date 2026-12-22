@@ -45,24 +45,30 @@ function provider(): string[] {
   return ['-c', 'model_provider=trial', '-c', `model_providers.trial={name="trial",base_url=${JSON.stringify(base)},wire_api="responses",env_key="LAWCHECK_TRIAL_API_KEY"}`];
 }
 
-export function readCodex(stdout: string, rollouts: string[]): Session {
-  const out: Session = { completed: false, errors: [], shell: [], reply: '', primed: false };
+function parsedLines(stdout: string): any[] {
+  const out: any[] = [];
   for (const line of stdout.split('\n')) {
     if (line.trim() === '') continue;
-    let event: any;
     try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
+      out.push(JSON.parse(line));
+    } catch {}
+  }
+  return out;
+}
+
+function takeItem(out: Session, item: any): void {
+  if (item.type === 'error' && typeof item.message === 'string' && !item.message.startsWith(TRUST_NOTICE)) out.errors.push(item.message);
+  if (item.type === 'command_execution' && typeof item.command === 'string') out.shell.push(item.command);
+  if (item.type === 'agent_message' && typeof item.text === 'string') out.reply = item.text;
+}
+
+export function readCodex(stdout: string, rollouts: string[]): Session {
+  const out: Session = { completed: false, errors: [], shell: [], reply: '', primed: false };
+  for (const event of parsedLines(stdout)) {
     if (event.type === 'turn.completed') out.completed = true;
     if (event.type === 'turn.failed') out.errors.push(String(event.error?.message ?? 'turn.failed'));
     if (event.type === 'error') out.errors.push(String(event.message ?? 'error'));
-    if (event.type !== 'item.completed') continue;
-    const item = event.item ?? {};
-    if (item.type === 'error' && typeof item.message === 'string' && !item.message.startsWith(TRUST_NOTICE)) out.errors.push(item.message);
-    if (item.type === 'command_execution' && typeof item.command === 'string') out.shell.push(item.command);
-    if (item.type === 'agent_message' && typeof item.text === 'string') out.reply = item.text;
+    if (event.type === 'item.completed') takeItem(out, event.item ?? {});
   }
   out.primed = rollouts.some((text) => text.includes(PRIMER));
   return out;

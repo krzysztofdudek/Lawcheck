@@ -236,19 +236,22 @@ export function platformSkip(part: string): string | null {
   return reason;
 }
 
+// The expected break counts as the test's assertion, and its failure no longer fails the test.
+function consume(error: Broken): void {
+  if (current !== null) {
+    current.compared++;
+    current.asserted.n++;
+  }
+  for (const failure of current?.failures ?? []) if (failure.error === error) failure.consumed = true;
+}
+
 export async function expectBroken(invariant: string, body: () => Promise<unknown>): Promise<Broken> {
   try {
     await body();
   } catch (error) {
-    if (error instanceof Broken && error.invariant === invariant) {
-      if (current !== null) {
-        current.compared++;
-        current.asserted.n++;
-      }
-      for (const failure of current?.failures ?? []) if (failure.error === error) failure.consumed = true;
-      return error;
-    }
-    throw error;
+    if (!(error instanceof Broken && error.invariant === invariant)) throw error;
+    consume(error);
+    return error;
   }
   throw new Error(`the run broke no invariant; ${invariant} was expected`);
 }

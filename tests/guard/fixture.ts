@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Config } from './guard.ts';
 import { loadConfig } from './guard.ts';
 
@@ -205,4 +206,16 @@ export function applyCase(repo: Repo, diffPath: string): void {
   sh(repo.dir, ['apply', '--recount', '--whitespace=nowarn', '-'], diff);
   sh(repo.dir, ['add', '-A']);
   sh(repo.dir, ['commit', '-q', '--allow-empty', '-m', 'case']);
+}
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+
+export function ownGuard(): { [path: string]: string } {
+  const own: { [path: string]: string } = {};
+  for (const file of readdirSync(HERE)) {
+    if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+    own[`tests/guard/${file}`] = readFileSync(join(HERE, file), 'utf8');
+  }
+  own['tests/guard/config.json'] = `${JSON.stringify({ ...JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')), ratchets: [RATCHET] }, null, 2)}\n`;
+  return own;
 }

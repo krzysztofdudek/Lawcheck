@@ -1,52 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { parse, stringify } from 'yaml';
-import { git, GIT_ENV, inTemp, lawcheck, read, ROOT, write } from './helpers.ts';
+import { git, inTemp, lawcheck, read, ROOT, write } from './helpers.ts';
 import { judge, loadConfig, render } from '../guard/guard.ts';
 import { matchesAny } from '../guard/glob.ts';
+import { cloneOfHead, fullCheck, type Report, seeRepository } from './self-law-bench.ts';
 
 const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 // The suite guard reads every test file of both trees with one git process each, which is most of this test's time on a slow runner. The tests are left out before the commits it judges, so no test changes between them and the verdict on the law file depends on none of them; the clone keeps the guard, which judges by the base's own copy, the harness, and the ledgers the guard reads on every run.
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
 const UNRESOLVED = [{ file: 'scripts/grammars.ts', what: '..', answer: 'none', reason: 'unfollowed' }];
-const UNSORTED = new Set(['tests/harness/alone.ts', 'tests/harness/chosen.ts', 'tests/harness/fakes.ts', 'tests/harness/invariants.ts', 'tests/harness/merge.ts', 'tests/harness/processes.ts', 'tests/harness/reporter.ts', 'tests/harness/shards.ts', 'tests/harness/start.ts', 'tests/harness/tool.ts', 'tests/guard/constants.ts', 'tests/guard/guard.ts', 'tests/guard/guard.test.ts', 'tests/guard/source.ts']);
-
-interface Finding {
-  code: string;
-  rule: string | null;
-  severity: string;
-  file: string;
-  line?: number;
-  message: string;
-}
-
-interface Report {
-  result: string;
-  scope: { mode: string };
-  findings: Finding[];
-  waivers: { file: string; rule: string; reason: string }[];
-  unresolved: { file: string; what: string; answer: string; reason: string | null }[];
-}
-
-function seeRepository(): void {
-  try {
-    execFileSync('git', ['rev-parse', '--git-dir'], { cwd: ROOT, env: GIT_ENV, stdio: 'ignore' });
-  } catch {
-    throw new Error('could not run: git cannot see the repository');
-  }
-}
-
-function cloneOfHead(dir: string): string {
-  seeRepository();
-  const repo = join(dir, 'clone');
-  // --shared copies no object file: a checkout with thousands of loose objects spent most of the time of these tests on a loaded disk copying them.
-  git(dir, 'clone', '-q', '--shared', ROOT, repo);
-  return repo;
-}
+const UNSORTED = new Set<string>([]);
 
 function exempted(lawText: string): string[] {
   const law = parse(lawText) as { types: { source: { paths: string[] } } };
@@ -59,12 +26,7 @@ function exempted(lawText: string): string[] {
 }
 
 async function blocking(repo: string): Promise<{ report: Report; found: string[] }> {
-  const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--json']);
-  assert.equal(run.stderr, '');
-  assert.equal(run.code, 0, run.stdout);
-  const report = JSON.parse(run.stdout) as Report;
-  assert.equal(report.result, 'pass');
-  assert.equal(report.scope.mode, 'full');
+  const report = await fullCheck(repo);
   const found = report.findings
     .filter((f) => f.rule === null || !ADVISORY.has(f.rule))
     .map((f) => `${f.file}:${f.line ?? ''} ${f.severity}[${f.code}] ${f.message}`)
@@ -137,17 +99,20 @@ test('question 160: the files the law names as not moved yet are exactly those l
     types['late-unmoved'] = { paths: ['scripts/grammars.ts'] };
   });
   assert.deepEqual(listProblems(grown, UNSORTED, [...files, 'src/main.cts']), ['scripts/grammars.ts', 'src/main.cts', 'src/output/sarif.ts'].map((name) => `${name} is left out by the law and not listed here`));
-  // A file moves: its name has to leave the law and the list, and once it left the list the law cannot take it back.
-  const [moved] = UNSORTED;
+  // A file moves: its name has to leave the law and the list, and once it left the list the law cannot take it back. The list is empty, so a law and a list that still hold one name stand in for them.
+  const moved = 'tests/harness/start.ts';
+  const held = changed((types) => {
+    types['test-code']!.types!['test-harness']!.paths.push(`!${moved}`);
+  });
+  const listed = new Set([...UNSORTED, moved]);
   const left = files.filter((name) => name !== moved);
-  const shorter = new Set([...UNSORTED].filter((name) => name !== moved));
-  assert.deepEqual(listProblems(law, UNSORTED, left), [`${moved} is left out by the law and is no file`]);
-  assert.deepEqual(listProblems(law, shorter, files), [`${moved} is left out by the law and not listed here`]);
+  assert.deepEqual(listProblems(held, listed, left), [`${moved} is left out by the law and is no file`]);
+  assert.deepEqual(listProblems(held, UNSORTED, files), [`${moved} is left out by the law and not listed here`]);
   const without = changed((types) => {
     types['test-code']!.types!['test-harness']!.paths = types['test-code']!.types!['test-harness']!.paths.flatMap(expanded).filter((pattern) => pattern !== `!${moved}`);
   });
-  assert.deepEqual(listProblems(without, UNSORTED, left), [`${moved} is listed here and the law leaves it out no more`]);
-  assert.deepEqual(listProblems(without, shorter, left), []);
+  assert.deepEqual(listProblems(without, listed, left), [`${moved} is listed here and the law leaves it out no more`]);
+  assert.deepEqual(listProblems(without, UNSORTED, left), []);
 });
 
 function sourceProblems(lawText: string): string[] {
@@ -198,65 +163,6 @@ test('question 160: a committed break of each script rule and a forbidden use ar
       'src/commands/one/break.ts:2 warning[functions-stay-small] one has 5 parameters, and the most is 4; pass what belongs together as one object',
       'src/commands/one/break.ts:2 warning[lines-stay-readable] has 156 characters of code, its strings and comments left out, and the most is 140; break the line, or give a part of it a name',
       `src/commands/two/break.ts:2 ${twin('src/steps/opening/cycle.ts')}`,
-    ].sort());
-  });
-});
-
-const BY_HAND = [
-  "export const lost = { code: 'no-git', file: null, line: null, message: 'git is gone' };",
-  "export const step = 'fix it, then run lawcheck check';",
-  'export function quiet(read: () => void): boolean {',
-  '  try {',
-  '    read();',
-  '    return true;',
-  '  } catch {',
-  '    return false;',
-  '  }',
-  '}',
-  'export const ignored = (work: Promise<void>): Promise<void> => work.catch(() => undefined);',
-  'export function told(read: () => void): boolean {',
-  '  try {',
-  '    read();',
-  '    return true;',
-  '  } catch {',
-  '    // A read that fails counts as no read.',
-  '    return false;',
-  '  }',
-  '}',
-  'export const given = (code: string, message: string) => ({ code, file: null, line: null, message });',
-  'export const finding = (code: string, rule: string, file: string, message: string) => ({ code, rule, file, message });',
-  'export function outer(read: () => void, tidy: () => void): void {',
-  '  try {',
-  '    read();',
-  '  } catch {',
-  '    try {',
-  '      tidy();',
-  '    } catch {',
-  '      // Tidying may fail.',
-  '    }',
-  '  }',
-  '}',
-  '',
-];
-
-test('test 1541: an error and a next step written by hand outside src/core/report/, and a catch that drops its error without a word, are found by the same check', async () => {
-  await inTemp(async (dir) => {
-    const repo = cloneOfHead(dir);
-    write(repo, 'src/steps/opening/by-hand.ts', BY_HAND.join('\n'));
-    write(repo, 'src/core/report/by-hand.ts', "export const built = { code: 'no-git', file: null, line: null, message: 'git is gone', next: 'fix it, then run lawcheck check' };\n");
-    git(repo, 'add', '-A');
-    git(repo, 'commit', '-q', '-m', 'by hand');
-    const { report } = await blocking(repo);
-    const rules = new Set(['errors-come-from-builders', 'catches-say-why']);
-    const found = report.findings.filter((f) => f.rule !== null && rules.has(f.rule)).map((f) => `${f.file}:${f.line ?? ''} ${f.rule} ${f.message}`);
-    const fix = 'use the error, or say why it may go in a comment inside the catch or on the line above its statement';
-    assert.deepEqual(found.sort(), [
-      'src/steps/opening/by-hand.ts:1 errors-come-from-builders writes the error no-git by hand; build it with errorItem or the builder of its code in src/core/report/errors.ts',
-      'src/steps/opening/by-hand.ts:2 errors-come-from-builders writes a next step that runs a command by hand; build it with thenRun, thenCheck, thenAgain or andThen of src/core/report/next-steps.ts',
-      `src/steps/opening/by-hand.ts:7 catches-say-why catches an error and drops it without a word; ${fix}`,
-      `src/steps/opening/by-hand.ts:11 catches-say-why drops the failure of a promise without a word; ${fix}`,
-      'src/steps/opening/by-hand.ts:21 errors-come-from-builders writes an error whose code comes from a value by hand; build it with errorItem or the builder of its code in src/core/report/errors.ts',
-      `src/steps/opening/by-hand.ts:26 catches-say-why catches an error and drops it without a word; ${fix}`,
     ].sort());
   });
 });
@@ -413,13 +319,13 @@ test("R-10: a commit that takes the rules off a type of Lawcheck's own law and b
     assert.equal(run.stderr, '');
     assert.equal(run.code, 0, run.stdout);
     assert.equal((JSON.parse(run.stdout) as Report).result, 'pass');
-    const refused = judge(repo, 'HEAD~1', 'HEAD', loadConfig());
+    const refused = judge(repo, { base: 'HEAD~1', head: 'HEAD' }, loadConfig());
     assert.equal(refused.passed, false, render(refused));
     assert.deepEqual(refused.findings.filter((f) => !f.cleared).map((f) => `${f.kind} ${f.subject}`), ['law-changed .lawcheck/law.yaml']);
     const today = new Date().toISOString().slice(0, 10);
     write(repo, 'tests/weakenings.md', `${read(repo, 'tests/weakenings.md')}| ${today} | .lawcheck/law.yaml | law-changed | build-script keeps no rule | .lawcheck/law.yaml | reviewer the fresh reviewer of this change |\n`);
     git(repo, 'commit', '-q', '-a', '-m', 'the row of the change of the law');
-    const cleared = judge(repo, 'HEAD~2', 'HEAD', loadConfig());
+    const cleared = judge(repo, { base: 'HEAD~2', head: 'HEAD' }, loadConfig());
     assert.equal(cleared.passed, true, render(cleared));
     assert.deepEqual(cleared.findings.map((f) => `${f.cleared ? 'cleared' : 'refused'} ${f.kind} ${f.subject}`), ['cleared law-changed .lawcheck/law.yaml']);
   });

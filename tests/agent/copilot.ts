@@ -29,21 +29,23 @@ function lines(text: string): any[] {
   return out;
 }
 
+function takeEvent(out: Session, event: any): void {
+  const data = event.data ?? {};
+  if (event.type === 'result' && event.exitCode === 0) out.completed = true;
+  if (event.type === 'session.error') out.errors.push(String(data.message ?? 'session.error'));
+  if (event.type === 'tool.execution_start' && data.toolName === 'bash' && typeof data.arguments?.command === 'string') out.shell.push(data.arguments.command);
+  if (event.type === 'assistant.message' && typeof data.content === 'string' && data.content !== '') out.reply = data.content;
+}
+
+function takeHook(out: Session, data: any): void {
+  if (data.success === false) out.errors.push(`the ${data.hookType} hook failed`);
+  if (data.hookType === 'sessionStart' && String(data.output?.additionalContext ?? '').includes(PRIMER)) out.primed = true;
+}
+
 export function readCopilot(stdout: string, transcripts: string[]): Session {
   const out: Session = { completed: false, errors: [], shell: [], reply: '', primed: false };
-  for (const event of lines(stdout)) {
-    const data = event.data ?? {};
-    if (event.type === 'result' && event.exitCode === 0) out.completed = true;
-    if (event.type === 'session.error') out.errors.push(String(data.message ?? 'session.error'));
-    if (event.type === 'tool.execution_start' && data.toolName === 'bash' && typeof data.arguments?.command === 'string') out.shell.push(data.arguments.command);
-    if (event.type === 'assistant.message' && typeof data.content === 'string' && data.content !== '') out.reply = data.content;
-  }
-  for (const event of transcripts.flatMap(lines)) {
-    if (event.type !== 'hook.end') continue;
-    const data = event.data ?? {};
-    if (data.success === false) out.errors.push(`the ${data.hookType} hook failed`);
-    if (data.hookType === 'sessionStart' && String(data.output?.additionalContext ?? '').includes(PRIMER)) out.primed = true;
-  }
+  for (const event of lines(stdout)) takeEvent(out, event);
+  for (const event of transcripts.flatMap(lines)) if (event.type === 'hook.end') takeHook(out, event.data ?? {});
   return out;
 }
 

@@ -132,36 +132,43 @@ function recordings(dir: string): string[] {
   return out.sort();
 }
 
-// The cost of each file and the time of each top-level test on one system, from a profile the merge wrote or from the recordings of its shards (tests/harness/record.ts) anywhere under dir; a file measured in several runs, as Linux's on three Node versions, counts its longest.
-export function measureShards(dir: string, system: (typeof SYSTEMS)[number]): Omit<Measured, 'from' | 'slots'> & { slots: number | undefined } {
-  const cost: Record<string, number> = {};
+type Measures = Omit<Measured, 'from' | 'slots'> & { slots: number | undefined };
+
+function fromProfile(path: string, system: (typeof SYSTEMS)[number]): Measures {
+  const written = JSON.parse(readFileSync(path, 'utf8')) as { system: string; slots?: number; costs?: Record<string, number>; tests: Record<string, { ms: number }> };
+  if (written.system !== system) return { cost: {}, tests: {}, slots: undefined };
   const tests: Record<string, number> = {};
-  let slots: number | undefined;
-  if (statSync(dir).isFile()) {
-    const written = JSON.parse(readFileSync(dir, 'utf8')) as { system: string; slots?: number; costs?: Record<string, number>; tests: Record<string, { ms: number }> };
-    if (written.system !== system) return { cost, tests, slots };
-    for (const [key, t] of Object.entries(written.tests)) tests[key] = t.ms;
-    return { cost: { ...written.costs }, tests, slots: written.slots };
+  for (const [key, t] of Object.entries(written.tests)) tests[key] = t.ms;
+  return { cost: { ...written.costs }, tests, slots: written.slots };
+}
+
+// Adds the events of one shard's recording to the measures, the longest of each where several runs measured it.
+function addEvents(path: string, root: string | undefined, into: Measures): void {
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (!line) continue;
+    const event = JSON.parse(line) as { type: string; data: { file?: string; name?: string; nesting?: number; duration_ms?: number; details?: { duration_ms?: number } } };
+    const data = event.data;
+    if (!data.file) continue;
+    const file = repoPath(data.file, root);
+    if (event.type === 'test:summary' && data.duration_ms !== undefined) into.cost[file] = Math.max(into.cost[file] ?? 0, Math.round(data.duration_ms));
+    if ((event.type !== 'test:pass' && event.type !== 'test:fail') || data.nesting !== 0 || data.name === data.file || data.name === file) continue;
+    const key = `${file} > ${data.name}`;
+    into.tests[key] = Math.max(into.tests[key] ?? 0, Math.round(data.details?.duration_ms ?? 0));
   }
+}
+
+// The cost of each file and the time of each top-level test on one system, from a profile the merge wrote or from the recordings of its shards (tests/harness/record.ts) anywhere under dir; a file measured in several runs, as Linux's on three Node versions, counts its longest.
+export function measureShards(dir: string, system: (typeof SYSTEMS)[number]): Measures {
+  if (statSync(dir).isFile()) return fromProfile(dir, system);
+  const measures: Measures = { cost: {}, tests: {}, slots: undefined };
   for (const metaFile of recordings(dir)) {
     const meta = JSON.parse(readFileSync(metaFile, 'utf8')) as { system: string; root?: string; shard: number; slots?: number };
     if (meta.system !== system) continue;
-    if (meta.slots !== undefined) slots = Math.max(slots ?? 0, meta.slots);
+    if (meta.slots !== undefined) measures.slots = Math.max(measures.slots ?? 0, meta.slots);
     const events = join(dirname(metaFile), `events-${meta.shard}.jsonl`);
-    if (!existsSync(events)) continue;
-    for (const line of readFileSync(events, 'utf8').split('\n')) {
-      if (!line) continue;
-      const event = JSON.parse(line) as { type: string; data: { file?: string; name?: string; nesting?: number; duration_ms?: number; details?: { duration_ms?: number } } };
-      const data = event.data;
-      if (!data.file) continue;
-      const file = repoPath(data.file, meta.root);
-      if (event.type === 'test:summary' && data.duration_ms !== undefined) cost[file] = Math.max(cost[file] ?? 0, Math.round(data.duration_ms));
-      if ((event.type !== 'test:pass' && event.type !== 'test:fail') || data.nesting !== 0 || data.name === data.file || data.name === file) continue;
-      const key = `${file} > ${data.name}`;
-      tests[key] = Math.max(tests[key] ?? 0, Math.round(data.details?.duration_ms ?? 0));
-    }
+    if (existsSync(events)) addEvents(events, meta.root, measures);
   }
-  return { cost, tests, slots };
+  return measures;
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

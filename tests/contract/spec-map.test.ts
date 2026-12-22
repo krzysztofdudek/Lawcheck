@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { invariantsOf, loadInputs, problemsOf, rowsOf, scanTests, sectionLabels, sharedNumberProblems, sharedNumbers, sourcesOf, type Inputs, type SharedNumber } from './spec-map.ts';
+import { invariantsOf, loadInputs, problemsOf, rowsOf, sectionLabels, sharedNumberProblems, sharedNumbers, sourcesOf, type Inputs, type SharedNumber } from './spec-map.ts';
+import { scanTests } from './test-scan.ts';
 import { leadingRows } from '../guard/guard.ts';
 import { testIds } from '../harness/promises.ts';
 import { SECTION_ONLY_TESTS } from '../numbers.ts';

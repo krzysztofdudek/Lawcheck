@@ -151,7 +151,7 @@ test('S5-7: init and doctor where .lawcheck is a symbolic link to a folder write
     const repo = newRepository(dir);
     mkdirSync(join(repo, 'shared'));
     symlinkSync(join(repo, 'shared'), join(repo, '.lawcheck'), process.platform === 'win32' ? 'junction' : 'dir');
-    const run = await lawcheck(repo, ['init'], {}, [], { writes: [/^shared\/(law\.yaml|\.gitignore)$/] });
+    const run = await lawcheck(repo, ['init'], {}, { expect: { writes: [/^shared\/(law\.yaml|\.gitignore)$/] } });
     assert.equal(run.stdout, CREATED, run.stdout);
     assert.equal(run.code, 0);
     assert.equal(existsSync(join(repo, 'shared/law.yaml')), true);

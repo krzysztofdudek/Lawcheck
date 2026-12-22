@@ -165,7 +165,7 @@ export function read(repo: string, path: string): string {
   return readFileSync(join(repo, path), 'utf8');
 }
 
-export function lawcheck(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}, nodeArgs: string[] = [], expect: Expect = {}): Promise<Run> {
+export function lawcheck(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}, { nodeArgs = [], expect = {} }: { nodeArgs?: string[]; expect?: Expect } = {}): Promise<Run> {
   return startTool(cwd, args, GIT_ENV, { ...expect, env, node: nodeArgs }).ended;
 }
 
@@ -236,8 +236,8 @@ export const SECOND = exampleText('reviewer-second');
 
 export const THIRD = exampleText('reviewer-third');
 
-export function run(cwd: string, fake: { url: string } | null, args: string[], env: NodeJS.ProcessEnv = {}, expect: Expect = {}) {
-  return lawcheck(cwd, ['check', ...args], { ...(fake ? { LAWCHECK_REVIEWER_ENDPOINT: fake.url } : {}), ...env }, [], expect);
+export function run(cwd: string, fake: { url: string } | null, args: string[], { env = {}, expect = {} }: { env?: NodeJS.ProcessEnv; expect?: Expect } = {}) {
+  return lawcheck(cwd, ['check', ...args], { ...(fake ? { LAWCHECK_REVIEWER_ENDPOINT: fake.url } : {}), ...env }, { expect });
 }
 
 
@@ -286,7 +286,7 @@ export async function withCopy<T>(body: (copy: Copy) => Promise<T> | T): Promise
   }
 }
 
-export function lawcheckAt(cli: string, cwd: string, args: string[], env: NodeJS.ProcessEnv = {}, expect: Expect = {}): Promise<Run> {
+export function lawcheckAt(cli: string, cwd: string, args: string[], { env = {}, expect = {} }: { env?: NodeJS.ProcessEnv; expect?: Expect } = {}): Promise<Run> {
   return startTool(cwd, args, GIT_ENV, { ...expect, env, cli }).ended;
 }
 

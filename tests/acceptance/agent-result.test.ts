@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { ARM_EVENTS, breachOf, checksIn, errorOf, isFixed, makeRepository, readTranscript, removeSessionState, ROOT, runsLawcheck, settleFolder } from '../agent/run.ts';
+import { breachOf, checksIn, isFixed, makeRepository, removeSessionState, ROOT } from '../agent/run.ts';
+import { ARM_EVENTS, errorOf, readTranscript, runsLawcheck, settleFolder } from '../agent/transcript.ts';
 import type { CheckRun, RunEntry } from '../agent/run.ts';
 import { startTool } from '../harness/start.ts';
 import { memoryError } from '../../dist/memory-error.js';
@@ -55,11 +56,11 @@ test('plugin-slice §10: step 4, only a Bash call that runs lawcheck needs a cal
   }
   const reads = sample('reads-the-law.jsonl');
   assert.equal(reads.bashCommands.length, 4);
-  assert.equal(errorOf('edit', reads, hookLines, {}, false), null);
+  assert.equal(errorOf('edit', reads, hookLines, { files: {}, timedOut: false }), null);
   const runs = sample('runs-lawcheck.jsonl');
-  assert.equal(errorOf('edit', runs, hookLines, {}, false), 'a Bash call that runs lawcheck while the log holds no agent line');
+  assert.equal(errorOf('edit', runs, hookLines, { files: {}, timedOut: false }), 'a Bash call that runs lawcheck while the log holds no agent line');
   const withAgent = [...hookLines, { caller: 'agent', args: ['check', 'src/core/discount.js'], exit: 0, errors: [] }];
-  assert.equal(errorOf('edit', runs, withAgent, {}, false), null);
+  assert.equal(errorOf('edit', runs, withAgent, { files: {}, timedOut: false }), null);
 });
 
 test('plugin-slice §10: step 8, a run that is an error keeps its transcript and log, and nothing else', async () => {
@@ -215,10 +216,10 @@ test('test 925: the trial of another agent counts an import of the API code as t
   assert.equal(repositoryFor('stop', none(3)), FILM_REPOSITORY);
   assert.equal(repositoryFor('start', none(0)), FILM_REPOSITORY);
   const session = { completed: true, errors: [], shell: ['npm test'] };
-  assert.equal(hostErrorOf('stop', session, [hookLine('edit', 1, [])], {}, false, 0), "a log line whose caller is not agent and not one of the arm's events");
-  assert.equal(hostErrorOf('none', session, [hookLine('agent', 0, [])], {}, false, 0), null);
-  assert.equal(hostErrorOf('none', { ...session, completed: false }, [], {}, false, 0), 'a session that did not end with a completed turn');
-  assert.equal(hostErrorOf('none', { ...session, shell: ['lawcheck check'] }, [], {}, false, 0), 'a shell call that runs lawcheck while the log holds no agent line');
+  assert.equal(hostErrorOf('stop', session, [hookLine('edit', 1, [])], { files: {}, timedOut: false, code: 0 }), "a log line whose caller is not agent and not one of the arm's events");
+  assert.equal(hostErrorOf('none', session, [hookLine('agent', 0, [])], { files: {}, timedOut: false, code: 0 }), null);
+  assert.equal(hostErrorOf('none', { ...session, completed: false }, [], { files: {}, timedOut: false, code: 0 }), 'a session that did not end with a completed turn');
+  assert.equal(hostErrorOf('none', { ...session, shell: ['lawcheck check'] }, [], { files: {}, timedOut: false, code: 0 }), 'a shell call that runs lawcheck while the log holds no agent line');
 });
 
 test('test 926: the trial reads a Codex session from what codex exec --json prints and from its rollout', () => {

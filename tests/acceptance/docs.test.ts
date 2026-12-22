@@ -125,7 +125,7 @@ test('test 128: the list of topics, its JSON, and one page, outside git', async 
     assert.deepEqual(JSON.parse(json.stdout), { schema: 'lawcheck-docs/0', topics: TOPICS });
     assert.equal(json.code, 0);
     await atOnce(TOPICS, PAGES_AT_ONCE, ({ id }) => id, async ({ id }) => {
-      const result = await lawcheck(dir, ['docs', id], env, [], { internal: id === 'codes' });
+      const result = await lawcheck(dir, ['docs', id], env, { expect: { internal: id === 'codes' } });
       assert.equal(result.stdout, printed(id), id);
       assert.equal(result.code, 0);
       if (id === 'law') assert.equal(result.stdout.split('\n')[0], '# The law file');
@@ -133,28 +133,30 @@ test('test 128: the list of topics, its JSON, and one page, outside git', async 
   });
 });
 
+function realExample(id: string, fence: Fence): void {
+  if (fence.info === 'yaml' && fence.lines[0]?.startsWith('lawcheck:')) {
+    const read = parseLaw(fence.lines.join('\n'));
+    assert.deepEqual(read.problems, [], `${id}: ${fence.lines.join('\n')}`);
+  }
+  if (fence.info === 'yaml' && (id === 'config' || id === 'providers')) {
+    const read = parseConfig(fence.lines.join('\n'));
+    assert.ok('config' in read, `${id}: ${fence.lines.join('\n')}`);
+  }
+  for (const line of fence.lines.filter((l) => l.startsWith('$ lawcheck '))) {
+    const argv = words(line.slice('$ lawcheck '.length));
+    const read = readArguments(argv);
+    assert.ok('arguments' in read, `${id}: ${line}`);
+    if (argv[0] === 'check') assert.ok('options' in parseArguments(argv), `${id}: ${line}`);
+  }
+}
+
 test('test 129: every page holds what section 7 asks, and its examples are real', async () => {
   assert.equal(TOPICS.length, DOC_PAGES);
   for (const { id, title } of TOPICS) {
     const text = page(id);
     assert.equal(text.split('\n')[0], `# ${title}`, id);
     if (id !== 'codes') assert.ok([...printed(id)].length <= 30000, `lawcheck docs ${id} prints ${[...printed(id)].length} characters${id === 'changelog' ? '; its first section is never cut, so that section alone must fit: rewrite it shorter and keep every fact' : ''}`);
-    for (const fence of fences(text)) {
-      if (fence.info === 'yaml' && fence.lines[0]?.startsWith('lawcheck:')) {
-        const read = parseLaw(fence.lines.join('\n'));
-        assert.deepEqual(read.problems, [], `${id}: ${fence.lines.join('\n')}`);
-      }
-      if (fence.info === 'yaml' && (id === 'config' || id === 'providers')) {
-        const read = parseConfig(fence.lines.join('\n'));
-        assert.ok('config' in read, `${id}: ${fence.lines.join('\n')}`);
-      }
-      for (const line of fence.lines.filter((l) => l.startsWith('$ lawcheck '))) {
-        const argv = words(line.slice('$ lawcheck '.length));
-        const read = readArguments(argv);
-        assert.ok('arguments' in read, `${id}: ${line}`);
-        if (argv[0] === 'check') assert.ok('options' in parseArguments(argv), `${id}: ${line}`);
-      }
-    }
+    for (const fence of fences(text)) realExample(id, fence);
   }
   const codes = page('codes');
   const rows = codes.split('\n').filter((line) => /^\| `[a-z-]+` \|/.test(line));
@@ -255,17 +257,17 @@ test('S5-16: a Lawcheck whose page or topic list is missing says so and sends th
     for (const entry of ['package.json', 'dist']) cpSync(join(ROOT, entry), join(copy, entry), { recursive: true });
     symlinkSync(join(ROOT, 'node_modules'), join(copy, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
     const cli = join(copy, 'dist', 'cli.js');
-    const noList = await lawcheckAt(cli, dir, ['docs'], {}, { internal: true });
+    const noList = await lawcheckAt(cli, dir, ['docs'], { expect: { internal: true } });
     assert.equal(noList.code, 2);
     assert.equal(noList.stdout.split('\n')[2], 'error[internal]  topics.json is missing from this installation of Lawcheck');
     assert.ok(noList.stdout.endsWith('\nnext: reinstall Lawcheck, then run lawcheck docs again\n'), noList.stdout);
     mkdirSync(join(copy, 'docs'));
     cpSync(join(ROOT, 'docs', 'topics.json'), join(copy, 'docs', 'topics.json'));
-    const noPage = await lawcheckAt(cli, dir, ['docs', 'law'], {}, { internal: true });
+    const noPage = await lawcheckAt(cli, dir, ['docs', 'law'], { expect: { internal: true } });
     assert.equal(noPage.code, 2);
     assert.equal(noPage.stdout.split('\n')[2], 'error[internal]  law.md is missing from this installation of Lawcheck');
     assert.ok(!noPage.stdout.includes('ENOENT'), noPage.stdout);
-    const json = JSON.parse((await lawcheckAt(cli, dir, ['docs', 'law', '--json'], {}, { internal: true })).stdout);
+    const json = JSON.parse((await lawcheckAt(cli, dir, ['docs', 'law', '--json'], { expect: { internal: true } })).stdout);
     assert.deepEqual(json.next, { command: null, text: 'reinstall Lawcheck, then run lawcheck docs again' });
   });
 });

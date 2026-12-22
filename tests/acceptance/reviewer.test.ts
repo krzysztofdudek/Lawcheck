@@ -35,7 +35,7 @@ test('test 46: a plain run asks nothing and needs no reviewer', async () => {
     await withR(async (r) => {
       write(r, F_PATH, F);
       for (const env of [{}, { LAWCHECK_REVIEWER_ENDPOINT: fake.url }]) {
-        const result = await run(r, null, ['--base', 'main'], env);
+        const result = await run(r, null, ['--base', 'main'], { env });
         assert.equal(result.stdout, FIRST);
         assert.equal(result.code, 1);
       }
@@ -347,11 +347,11 @@ test('S3-9: an error that comes before any reviewer call says nothing of calls',
   await withFake(async (fake) => {
     await withR(async (r) => {
       write(r, F_PATH, F);
-      const result = await run(r, fake, ['--review', '--base', 'main', '--json'], { LAWCHECK_REVIEWER_ENDPOINT: undefined });
+      const result = await run(r, fake, ['--review', '--base', 'main', '--json'], { env: { LAWCHECK_REVIEWER_ENDPOINT: undefined } });
       assert.equal(result.code, 2, result.stdout);
       assert.equal(fake.requests.length, 0);
       assert.deepEqual(Object.keys(JSON.parse(result.stdout)), ['schema', 'errors', 'next']);
-      const text = await run(r, fake, ['--review', '--base', 'main'], { LAWCHECK_REVIEWER_ENDPOINT: undefined });
+      const text = await run(r, fake, ['--review', '--base', 'main'], { env: { LAWCHECK_REVIEWER_ENDPOINT: undefined } });
       assert.equal(text.stdout.split('\n')[0], 'lawcheck: ERROR  1 error');
     });
   });

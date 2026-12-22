@@ -312,7 +312,7 @@ test('I-out-1: a line a rule prints with CRLF reaches standard error as that lin
   await inTemp(async (dir) => {
     const s = makeSample(dir, { onMain: (repo) => setRule(repo, 'no-console', "export function check() { process.stderr.write('first\\r\\nsecond\\n'); process.stdout.write('third\\r\\n'); return []; }\n") });
     write(s, D_PATH, D);
-    const run = await lawcheck(s, BASE, {}, [], { stderr: /^(first\nsecond\nthird\n|third\nfirst\nsecond\n)$/ });
+    const run = await lawcheck(s, BASE, {}, { expect: { stderr: /^(first\nsecond\nthird\n|third\nfirst\nsecond\n)$/ } });
     assert.ok(run.stderr === 'first\nsecond\nthird\n' || run.stderr === 'third\nfirst\nsecond\n', JSON.stringify(run.stderr));
     assert.equal(run.code, 0);
   });

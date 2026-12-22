@@ -58,7 +58,7 @@ export async function scenario(page: Page): Promise<void> {
         assert.equal(doctor.code, 0, doctor.stdout);
         assert.deepEqual(doctor.stdout.split('\n').filter((line) => line.startsWith('ok  readers  ')), [page.text('block 2 under "4. See which files are read for uses"')]);
       };
-      await Promise.all([walk(page, repo, '1. See what the run judges', 1, env), walk(page, repo, '2. Check one file', 0, env), walk(page, repo, '3. Run each script rule alone', 0, env), usesRead()]);
+      await Promise.all([walk(page, repo, '1. See what the run judges', { code: 1, env }), walk(page, repo, '2. Check one file', { code: 0, env }), walk(page, repo, '3. Run each script rule alone', { code: 0, env }), usesRead()]);
       write(repo, '.lawcheck/config.yaml', config);
       const withoutBase = async () => {
         const [noBase, ...more] = commands(page.text('block 3 under "6. Give the check its base"'));
@@ -69,7 +69,7 @@ export async function scenario(page: Page): Promise<void> {
         assert.ok(at >= 0, doctorWithout.stdout);
         assert.equal(lines.slice(at, /^\s+next: /.test(lines[at + 1] ?? '') ? at + 2 : at + 1).join('\n'), page.text('block 4 under "6. Give the check its base"'), doctorWithout.stdout);
       };
-      await Promise.all([walk(page, repo, '5. Bound the reviewer', 2, env, 2), walk(page, repo, '6. Give the check its base', 1, env), withoutBase()]);
+      await Promise.all([walk(page, repo, '5. Bound the reviewer', { code: 2, env, block: 2 }), walk(page, repo, '6. Give the check its base', { code: 1, env }), withoutBase()]);
       assert.equal(fake.requests.filter((request) => request.path === '/api/chat').length, 0, 'a run past its cap sends nothing');
     });
   }, (request) => (request.path === '/api/version' ? { body: '{"version":"0.12.6"}' } : { status: 500, body: '{}' }));

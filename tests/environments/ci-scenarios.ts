@@ -14,10 +14,6 @@ export interface Outcome {
   problems: string[];
 }
 
-function last(steps: Ran[]): Ran {
-  return steps[steps.length - 1]!;
-}
-
 function same(actual: unknown, expected: unknown, what: string, problems: string[]): void {
   if (actual !== expected) problems.push(`${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
 }
@@ -49,7 +45,7 @@ function put(cell: Cell, o: Origin, path: string, text: string): void {
   writeFileSync(file, text);
 }
 
-function edit(cell: Cell, o: Origin, path: string, from: string, to: string): void {
+function edit(cell: Cell, o: Origin, path: string, { from, to }: { from: string; to: string }): void {
   const file = join(o.builder, at(cell, path));
   const text = readFileSync(file, 'utf8');
   if (!text.includes(from)) throw new Error(`${path} has no "${from}"`);
@@ -66,7 +62,9 @@ function breaching(cell: Cell, o: Origin, message: string): void {
   commitAll(o, message);
 }
 
-function pr(cell: Cell, name: string, change: (o: Origin) => void, check: (steps: Ran[], o: Origin, problems: string[]) => void, depth: number | null = null): Outcome {
+type Check = (steps: Ran[], o: Origin, problems: string[]) => void;
+
+function pr(cell: Cell, name: string, { change, check, depth = null }: { change: (o: Origin) => void; check: Check; depth?: number | null }): Outcome {
   const problems: string[] = [];
   const o = pullRequest(cell, change);
   const there = checkout(cell, o, 'pr-merge', depth);
@@ -76,7 +74,7 @@ function pr(cell: Cell, name: string, change: (o: Origin) => void, check: (steps
   return { name: `${cell.kind}: pull request, ${name}`, problems };
 }
 
-function pushed(cell: Cell, name: string, build: (o: Origin) => string, before: (o: Origin) => string, check: (steps: Ran[], o: Origin, problems: string[]) => void, depth: number | null = null): Outcome {
+function pushed(cell: Cell, name: string, { build, before, check, depth = null }: { build: (o: Origin) => string; before: (o: Origin) => string; check: Check; depth?: number | null }): Outcome {
   const problems: string[] = [];
   const o = newOrigin(cell);
   const earlier = before(o);
@@ -89,7 +87,7 @@ function pushed(cell: Cell, name: string, build: (o: Origin) => string, before: 
 }
 
 function passes(steps: Ran[], expected: string, problems: string[]): void {
-  const result = last(steps);
+  const result = steps.at(-1)!;
   same(result.code, 0, 'the exit code', problems);
   same(result.stdout, expected, 'the standard output', problems);
   same(result.stderr, '', 'the standard error', problems);
@@ -98,19 +96,19 @@ function passes(steps: Ran[], expected: string, problems: string[]): void {
 const PASS = (files: string, base: string) => `lawcheck: PASS  ${files} (against ${base})\n`;
 const TWICE = (files: string, base: string) => PASS(files, base) + AGAIN(base) + PASS(files, base);
 
-function prScenarios(cell: Cell): Outcome[] {
+type PrChanges = Record<'clean' | 'breach' | 'loosen' | 'comment' | 'addRule' | 'waiver', (o: Origin) => void>;
+
+function prChanges(cell: Cell): PrChanges {
   const clean = (o: Origin) => commit(o, at(cell, 'src/cli/main.ts'), '// a comment\n', 'a comment');
   const breach = (o: Origin) => breaching(cell, o, 'a breach');
   const loosen = (o: Origin) => {
-    edit(cell, o, '.lawcheck/law.yaml', '        rules: [no-console]\n', '        rules: []\n');
+    edit(cell, o, '.lawcheck/law.yaml', { from: '        rules: [no-console]\n', to: '        rules: []\n' });
     breaching(cell, o, 'a breach, and the rule off the type');
   };
-  const comment = (o: Origin) => {
-    commit(o, at(cell, '.lawcheck/law.yaml'), '# a note\n', 'a note in the law');
-  };
+  const comment = (o: Origin) => commit(o, at(cell, '.lawcheck/law.yaml'), '# a note\n', 'a note in the law');
   const addRule = (o: Origin) => {
     put(cell, o, '.lawcheck/rules/extra.mjs', 'export function check() {\n  return [];\n}\n');
-    edit(cell, o, '.lawcheck/law.yaml', '  no-todo:\n', '  extra:\n    why: An extra rule.\n  no-todo:\n');
+    edit(cell, o, '.lawcheck/law.yaml', { from: '  no-todo:\n', to: '  extra:\n    why: An extra rule.\n  no-todo:\n' });
     commitAll(o, 'a rule');
   };
   const waiver = (o: Origin) => {
@@ -118,61 +116,68 @@ function prScenarios(cell: Cell): Outcome[] {
     commit(o, at(cell, '.lawcheck/law.yaml'), '# a note\n', 'a note in the law');
     commitAll(o, 'a waiver');
   };
+  return { clean, breach, loosen, comment, addRule, waiver };
+}
+
+function prFirst(cell: Cell, { clean, breach, loosen }: PrChanges): Outcome[] {
   const against = 'origin/main';
   const out: Outcome[] = [];
-  out.push(pr(cell, 'a clean change', clean, (steps, _o, problems) => passes(steps, TWICE('1 changed file', against), problems)));
+  out.push(pr(cell, 'a clean change', { change: clean, check: (steps, _o, problems) => passes(steps, TWICE('1 changed file', against), problems) }));
   out.push(
-    pr(cell, 'a breach fails the job', breach, (steps, _o, problems) => {
-      const result = last(steps);
+    pr(cell, 'a breach fails the job', { change: breach, check: (steps, _o, problems) => {
+      const result = steps.at(-1)!;
       same(result.code, 1, 'the exit code', problems);
       const first = result.stdout.split('\n');
       same(first[0], `lawcheck: FAIL  1 error in 1 changed file (against ${against})`, 'the first line', problems);
       if (!first.includes(`${at(cell, 'src/core/shipping.ts')}:1  error[no-console]  ${NO_CONSOLE}`)) problems.push(`no finding line in ${result.stdout}`);
       same(result.stderr, '', 'the standard error', problems);
-    }),
+    } }),
   );
   out.push(
-    pr(cell, 'a breach and the rule taken off its type fails the second check, which says whose law it uses', loosen, (steps, _o, problems) => {
-      const result = last(steps);
+    pr(cell, 'a breach and the rule taken off its type fails the second check, which says whose law it uses', { change: loosen, check: (steps, _o, problems) => {
+      const result = steps.at(-1)!;
       same(result.code, 1, 'the exit code', problems);
       const found = result.stdout.split('\n');
       same(found[0], `lawcheck: PASS  2 changed files (against ${against})`, 'the first check passes', problems);
       if (!found.includes(`${NOTE_LAW}takes the rule no-console off the type library`)) problems.push(`the law-change line is missing: ${result.stdout}`);
       const label = found.indexOf(AGAIN(against).trim());
       if (label < 0 || found[label + 1] !== `lawcheck: FAIL  1 error in 2 changed files (against ${against})`) problems.push(`the second check is not labelled and failing: ${result.stdout}`);
-    }),
+    } }),
   );
+  return out;
+}
+
+function prLater(cell: Cell, { clean, comment, addRule, waiver }: PrChanges): Outcome[] {
+  const out: Outcome[] = [];
   out.push(
-    pr(cell, 'a note in the law passes both checks', comment, (steps, _o, problems) => {
-      const result = last(steps);
+    pr(cell, 'a note in the law passes both checks', { change: comment, check: (steps, _o, problems) => {
+      const result = steps.at(-1)!;
       same(result.code, 0, 'the exit code', problems);
       same(result.stdout.split('\n').filter((line) => line.startsWith('lawcheck: PASS')).length, 2, 'the checks that passed', problems);
       if (!result.stdout.includes(`${NOTE_LAW}edits .lawcheck/law.yaml without changing a rule or a type`)) problems.push(`the law-change line is missing: ${result.stdout}`);
-    }),
+    } }),
   );
   out.push(
-    pr(cell, 'a pull request that adds a rule passes both checks', addRule, (steps, _o, problems) => {
-      const result = last(steps);
+    pr(cell, 'a pull request that adds a rule passes both checks', { change: addRule, check: (steps, _o, problems) => {
+      const result = steps.at(-1)!;
       same(result.code, 0, 'the exit code', problems);
       same(result.stdout.split('\n').filter((line) => line.startsWith('lawcheck: PASS')).length, 2, 'the checks that passed', problems);
       if (!result.stdout.includes(`${NOTE_LAW}adds the rule extra; adds .lawcheck/rules/extra.mjs`)) problems.push(`the law-change line is missing: ${result.stdout}`);
-    }),
+    } }),
   );
   out.push(
-    pr(cell, 'a waiver the change adds is named', waiver, (steps, _o, problems) => {
-      const result = last(steps);
+    pr(cell, 'a waiver the change adds is named', { change: waiver, check: (steps, _o, problems) => {
+      const result = steps.at(-1)!;
       same(result.code, 0, 'the exit code', problems);
       const lines = `${NOTE_LAW}edits .lawcheck/law.yaml without changing a rule or a type\nnote: this change adds 1 waiver: no-console at ${at(cell, 'src/core/shipping.ts')}:1`;
       if (!result.stdout.includes(lines)) problems.push(`the waiver is not named: ${result.stdout}`);
-    }),
+    } }),
   );
   out.push(
     pr(
       cell,
-      'a shallow checkout with no base is refused by name',
-      clean,
-      (steps, _o, problems) => {
-        const result = last(steps);
+      'a shallow checkout with no base is refused by name', { change: clean, check: (steps, _o, problems) => {
+        const result = steps.at(-1)!;
         same(result.code, 2, 'the exit code', problems);
         same(
           result.stdout,
@@ -189,14 +194,18 @@ function prScenarios(cell: Cell): Outcome[] {
           problems,
         );
         same(result.stderr, '', 'the standard error', problems);
-      },
-      1,
+      }, depth: 1 },
     ),
   );
   return out;
 }
 
-function pushScenarios(cell: Cell): Outcome[] {
+function prScenarios(cell: Cell): Outcome[] {
+  const changes = prChanges(cell);
+  return [...prFirst(cell, changes), ...prLater(cell, changes)];
+}
+
+function pushSince(cell: Cell): Outcome[] {
   const out: Outcome[] = [];
   let before = '';
   let parent = '';
@@ -209,54 +218,47 @@ function pushScenarios(cell: Cell): Outcome[] {
   out.push(
     pushed(
       cell,
-      'the commits since the one before',
-      advance,
-      (o) => {
+      'the commits since the one before', { build: advance, before: (o) => {
         before = sha(o, 'main');
         return before;
-      },
-      (steps, _o, problems) => passes(steps, TWICE('1 changed file', before), problems),
+      }, check: (steps, _o, problems) => passes(steps, TWICE('1 changed file', before), problems) },
     ),
   );
   out.push(
     pushed(
       cell,
-      'a force-push that removed the commit before is judged by its last commit',
-      advance,
-      () => 'b'.repeat(40),
-      (steps, _o, problems) => passes(steps, TWICE('1 changed file', parent), problems),
+      'a force-push that removed the commit before is judged by its last commit', { build: advance, before: () => 'b'.repeat(40), check: (steps, _o, problems) => passes(steps, TWICE('1 changed file', parent), problems) },
     ),
   );
   out.push(
     pushed(
       cell,
-      'an all-zero before falls back to the parent',
-      advance,
-      () => zeros(),
-      (steps, _o, problems) => passes(steps, TWICE('1 changed file', parent), problems),
+      'an all-zero before falls back to the parent', { build: advance, before: () => zeros(), check: (steps, _o, problems) => passes(steps, TWICE('1 changed file', parent), problems) },
     ),
   );
   out.push(
     pushed(
       cell,
-      'a direct push that takes a rule off its type and breaks it fails the second check',
-      (o) => {
+      'a direct push that takes a rule off its type and breaks it fails the second check', { build: (o) => {
         parent = sha(o, 'main');
-        edit(cell, o, '.lawcheck/law.yaml', '        rules: [no-console]\n', '        rules: []\n');
+        edit(cell, o, '.lawcheck/law.yaml', { from: '        rules: [no-console]\n', to: '        rules: []\n' });
         breaching(cell, o, 'a breach, and the rule off the type');
         push(o, 'main');
         return sha(o, 'main');
-      },
-      (o) => sha(o, 'main'),
-      (steps, _o, problems) => {
-        const result = last(steps);
+      }, before: (o) => sha(o, 'main'), check: (steps, _o, problems) => {
+        const result = steps.at(-1)!;
         same(result.code, 1, 'the exit code', problems);
         const found = result.stdout.split('\n');
         if (!found.includes(`${NOTE_LAW}takes the rule no-console off the type library`)) problems.push(`the law-change line is missing: ${result.stdout}`);
         if (!found.includes(`lawcheck: FAIL  1 error in 2 changed files (against ${parent})`)) problems.push(`the second check did not fail: ${result.stdout}`);
-      },
+      } },
     ),
   );
+  return out;
+}
+
+function pushRoots(cell: Cell): Outcome[] {
+  const out: Outcome[] = [];
   let files = 0;
   const root = (breach: boolean) => (o: Origin) => {
     branch(o, 'checkout', '-q', '--orphan', 'root');
@@ -271,26 +273,24 @@ function pushScenarios(cell: Cell): Outcome[] {
   out.push(
     pushed(
       cell,
-      'a root commit has no parent and is judged whole',
-      root(false),
-      () => zeros(),
-      (steps, _o, problems) => passes(steps, `lawcheck: PASS  ${files} files (no base: every file counts as changed)\n\ndebt (outside this change): none\n`, problems),
+      'a root commit has no parent and is judged whole', { build: root(false), before: () => zeros(), check: (steps, _o, problems) => passes(steps, `lawcheck: PASS  ${files} files (no base: every file counts as changed)\n\ndebt (outside this change): none\n`, problems) },
     ),
   );
   out.push(
     pushed(
       cell,
-      'a root commit with a breach fails',
-      root(true),
-      () => zeros(),
-      (steps, _o, problems) => {
-        const result = last(steps);
+      'a root commit with a breach fails', { build: root(true), before: () => zeros(), check: (steps, _o, problems) => {
+        const result = steps.at(-1)!;
         same(result.code, 1, 'the exit code', problems);
         same(result.stdout.split('\n')[0], `lawcheck: FAIL  1 error in ${files} files (no base: every file counts as changed)`, 'the first line', problems);
-      },
+      } },
     ),
   );
   return out;
+}
+
+function pushScenarios(cell: Cell): Outcome[] {
+  return [...pushSince(cell), ...pushRoots(cell)];
 }
 
 function queue(cell: Cell): Outcome {
@@ -364,19 +364,16 @@ function hooks(cell: Cell): Outcome[] {
 }
 
 function subfolder(cell: Cell): Outcome[] {
-  const loosen = (o: Origin) => {
-    edit(cell, o, '.lawcheck/law.yaml', '        rules: [no-console]\n', '        rules: []\n');
-    breaching(cell, o, 'a breach, and the rule off the type');
-  };
+  const { loosen } = prChanges(cell);
   return [
-    pr(cell, 'a law below the top, a breach and the rule taken off its type fails the second check', loosen, (steps, _o, problems) => {
-      const result = last(steps);
+    pr(cell, 'a law below the top, a breach and the rule taken off its type fails the second check', { change: loosen, check: (steps, _o, problems) => {
+      const result = steps.at(-1)!;
       same(result.code, 1, 'the exit code', problems);
       const found = result.stdout.split('\n');
       same(found[0], 'lawcheck: PASS  2 changed files (against origin/main)', 'the first check passes', problems);
       if (!found.includes('Checking again with the law of origin/main')) problems.push(`the second check did not run: ${result.stdout}`);
       if (!found.includes('lawcheck: FAIL  1 error in 2 changed files (against origin/main)')) problems.push(`the second check did not fail: ${result.stdout}`);
-    }),
+    } }),
   ];
 }
 

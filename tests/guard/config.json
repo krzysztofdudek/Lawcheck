@@ -17,7 +17,11 @@
     "docs/**/*.md",
     "README.md"
   ],
-  "numbers": "tests/numbers.ts",
+  "numbers": [
+    "tests/numbers.ts",
+    "tests/harness/slow-acceptance.ts",
+    "tests/harness/slow-other.ts"
+  ],
   "sabotage": "tests/sabotage/list.json",
   "runes": "@chrisdudek/runes",
   "platformReasons": {

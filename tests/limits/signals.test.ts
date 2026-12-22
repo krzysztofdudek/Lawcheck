@@ -363,7 +363,7 @@ test('test 1354: a signal while a rule spins, after it printed megabytes its cal
     await withSample(
       async (s) => {
         write(s, 'src/core/discount.ts', 'export const d = 1;\n');
-        const running = startProgram(LATE_READER, [CLI, 'line', 'check', '--base', 'main'], s, GIT_ENV, { stderr: /^ready\n/ });
+        const running = startProgram([LATE_READER, CLI, 'line', 'check', '--base', 'main'], s, GIT_ENV, { stderr: /^ready\n/ });
         await running.output(/^ready$/m, 'stderr');
         await stop(running, signal);
         assert.ok((await running.ended).stderr.length < NOISE_LINE.length * 20_000, signal);
@@ -381,7 +381,7 @@ test('test 1354: a signal while Lawcheck waits for its caller to take standard e
     await withSample(
       async (s) => {
         write(s, 'src/core/discount.ts', 'export const d = 1;\n');
-        const running = startProgram(LATE_READER, [CLI, 'exit', 'check', '--base', 'main', '--json'], s, GIT_ENV, { stderr: /^noise / });
+        const running = startProgram([LATE_READER, CLI, 'exit', 'check', '--base', 'main', '--json'], s, GIT_ENV, { stderr: /^noise / });
         await running.output(/\n\}\n$/, 'stdout');
         const sent = Date.now();
         running.kill(signal);
