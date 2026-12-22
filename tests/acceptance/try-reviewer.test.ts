@@ -149,6 +149,7 @@ test('test 126: JSON of a reviewer rule asked twice', async () => {
         law: null,
         files: 1,
         summary: { findings: 2, files_with_findings: 1, waived: 2, calls_made: 2 },
+        types: null,
         runs: [item(1), item(2)],
         next: null,
       });
