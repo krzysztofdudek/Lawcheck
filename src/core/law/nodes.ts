@@ -2,7 +2,6 @@ import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, visit } fr
 import type { Document, Node as YamlNode, Pair } from 'yaml';
 import { nearPart } from '../text/near.js';
 
-// The YAML library finds a repeated key by comparing it with every key before it, which takes minutes for a law of 200,000 rules; a set finds the same keys in one pass.
 interface YamlError {
   pos: number;
   message: string;
@@ -10,6 +9,7 @@ interface YamlError {
   whole?: boolean;
 }
 
+// The YAML library finds a repeated key by comparing it with every key before it, which takes minutes for a law of 200,000 rules; a map finds the same keys in one pass.
 export function parseUnique(text: string, counter: LineCounter): { doc: Document; errors: YamlError[] } {
   const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false, uniqueKeys: false });
   const errors: YamlError[] = doc.errors.map((error) => ({ pos: error.pos[0], message: error.message }));
