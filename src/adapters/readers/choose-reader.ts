@@ -1,7 +1,6 @@
 import { extname, posix } from 'node:path';
 import { getLanguageForExtension, relationLanguageForPath } from '@chrisdudek/runes/grammars';
 import { sfcScriptView } from '@chrisdudek/runes/relations';
-import { USES_FILE_BYTES } from '../../core/report/limits.js';
 import { RUNES } from './runes.js';
 import type { Runes } from './runes.js';
 import type { ScriptView, Reader, Siblings } from '../../core/doors/readers.js';
@@ -42,10 +41,6 @@ export function readerOf(path: string, text: string, siblings: Siblings, runes: 
   const language = languageOfPath(path, siblings);
   if (language === null || runes.extractorForLanguage(language) === undefined) return { reader: false };
   return { reader: true, view: { language, parsePath: path, content: text } };
-}
-
-export function isTooLarge(view: ScriptView): boolean {
-  return Buffer.byteLength(view.content, 'utf8') > USES_FILE_BYTES;
 }
 
 // Runes picks the grammar by the ending of the path, and the header of a C++ file ends as one of C does.

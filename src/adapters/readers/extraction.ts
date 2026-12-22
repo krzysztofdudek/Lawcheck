@@ -1,37 +1,45 @@
 import type { CsharpExtract, DetectedDep, ParsedFile } from '@chrisdudek/runes/relations';
-import { USES_FILE_BYTES } from '../../core/report/limits.js';
+import { isLarge } from '../../core/report/limits.js';
+import { Stop } from '../../core/report/errors.js';
 import { comparePaths } from '../../core/text/order.js';
+import { foundIn } from '../../parser/found-in.js';
+import type { FoundInFile } from '../../parser/found-in.js';
 import type { StepRecord } from '../machine/step-record.js';
-import { groupOf, languageBesideEnding } from './choose-reader.js';
-import type { Declared, DeclaredCache, Entry, GlobalFacts } from './declared-cache.js';
+import { languageBesideEnding } from './choose-reader.js';
+import type { Declared, DeclaredCache, Entry } from './declared-cache.js';
 import { loadGrammar } from './grammars.js';
+import type { OwnThread } from './own-thread.js';
 import type { Parse } from './parse-plan.js';
 import type { Host, Runes } from './runes.js';
 import { readerFailure, ReadStopped } from './unreadable.js';
 import type { DeclaredIn } from './run-names.js';
-import type { Skipped } from '../../core/doors/readers.js';
 
 interface With {
   runes: Runes;
   host: Host;
   cache: DeclaredCache | null;
   record: StepRecord;
+  // Reads the large files, unless the readers cannot cross to a thread.
+  own: OwnThread | null;
   // The end of a step's name, which says who asked for the read.
   asked: string;
+}
+
+// The large file whose uses are read, which has a portion of its own.
+function largeOf(parses: Parse[]): string {
+  // The view of a file read only for its names reads the disk, so it is not looked at.
+  return parses.find((parse) => parse.uses && isLarge(parse.view.content))?.path ?? '';
 }
 
 export class Extraction {
   readonly declared: DeclaredIn[] = [];
   readonly detected = new Map<string, DetectedDep[]>();
   readonly csharp = new Map<string, CsharpExtract>();
-  readonly skipped: Skipped[] = [];
-  // The skipped files that were to be read for what they declare.
-  readonly undeclared: { path: string; group: string | undefined }[] = [];
   private readonly loaded = new Set<string>();
 
   constructor(private readonly by: With) {}
 
-  async read(parses: Iterable<Parse>): Promise<void> {
+  async read(parses: Parse[]): Promise<void> {
     const { cache, record, asked } = this.by;
     try {
       for (const parse of [...parses].sort((a, b) => comparePaths(a.path, b.path))) await this.readOne(parse);
@@ -39,25 +47,19 @@ export class Extraction {
       cache?.write(false);
       throw error;
     }
-    // From here no file is parsed, so the memory the run gains belongs to no file, and a file found in the cache must not change which file the last parse leaves named.
-    record.step(`resolving the uses${asked}`);
+    // From here no file is parsed, so the memory the run gains belongs to no file but a large one, which is read alone, and a file found in the cache must not change which file the last parse leaves named.
+    record.step(`resolving the uses${asked}`, largeOf(parses));
     cache?.write(true);
   }
 
   private async readOne(planned: Parse): Promise<void> {
-    const { host, cache, record, asked } = this.by;
+    const { cache, record, asked } = this.by;
     const { path, uses } = planned;
     const what = uses ? `reading the uses of ${path}${asked}` : `reading what ${path} declares${asked}`;
     record.step(what);
     // Each look at the view of a planned file can read the disk again, so what follows takes this copy.
     const parse = { ...planned };
     const { view } = parse;
-    const bytes = Buffer.byteLength(view.content, 'utf8');
-    if (bytes > USES_FILE_BYTES) {
-      this.skipped.push({ path, bytes, uses });
-      if (!uses) this.undeclared.push({ path, group: groupOf(view.language) });
-      return;
-    }
     const entry = cache?.entryOf(parse) ?? null;
     const known = entry === null || uses ? undefined : cache!.get(entry);
     if (known !== undefined) return this.takeKnown(parse, known);
@@ -65,10 +67,19 @@ export class Extraction {
     // The step names its file only from here, so the memory it may add counts from the parse and not from the grammar loaded before it.
     record.step(what, path);
     try {
-      await host.withParsedFile(view.parsePath, view.content, (tree) => this.take(parse, tree, entry), languageBesideEnding(view));
+      this.take(parse, await this.foundIn(parse, what), entry);
     } catch (error) {
-      throw readerFailure(view.language, path, error);
+      throw error instanceof Stop ? error : readerFailure(view.language, path, error);
     }
+  }
+
+  private foundIn({ path, view, uses, declarations }: Parse, what: string): Promise<FoundInFile> {
+    const { runes, host, own } = this.by;
+    const asked = { uses, declarations };
+    if (own !== null && isLarge(view.content)) return own.found({ what, file: path, view }, asked);
+    const { parsePath, content, language } = view;
+    const find = (tree: ParsedFile['tree']) => foundIn(runes, { path, content, tree, language, newParser: host.newParser }, asked);
+    return host.withParsedFile(parsePath, content, find, languageBesideEnding(view));
   }
 
   private takeKnown({ path, view: { language } }: Parse, known: Declared): void {
@@ -82,25 +93,11 @@ export class Extraction {
     this.loaded.add(language);
   }
 
-  private take(parse: Parse, tree: ParsedFile['tree'], entry: Entry | null): void {
-    const { runes, host, cache } = this.by;
-    const { path, view, uses } = parse;
-    const { language, content } = view;
-    const parsed: ParsedFile = { path, content, tree, language, newParser: host.newParser };
-    const extractor = runes.extractorForLanguage(language);
-    if (extractor === undefined) throw new Error(`no extractor for ${language}`);
-    const keys = parse.declarations ? [...extractor.declarations(parsed)].map(({ symbolKey }) => symbolKey) : [];
-    const csharp = language === 'csharp' ? this.takeCsharp(parsed, uses) : null;
-    if (csharp === null && uses) this.detected.set(path, extractor.uses(parsed));
-    if (parse.declarations) this.declared.push({ path, language, keys, csharp });
-    if (entry !== null) cache!.put(entry, { keys, csharp });
-  }
-
-  private takeCsharp(parsed: ParsedFile, uses: boolean): GlobalFacts {
-    const extract = this.by.runes.extractCsharpRefs(parsed);
-    const { globalPrefixes, globalAliases, globalStatics } = extract.scope;
-    const facts = { globalPrefixes, globalAliases: [...globalAliases.entries()], globalStatics };
-    if (uses) this.csharp.set(parsed.path, extract);
-    return facts;
+  private take({ path, view: { language }, declarations }: Parse, found: FoundInFile, entry: Entry | null): void {
+    const { keys, globals, detected, csharp } = found;
+    if (detected !== null) this.detected.set(path, detected);
+    if (csharp !== null) this.csharp.set(path, csharp);
+    if (declarations) this.declared.push({ path, language, keys, csharp: globals });
+    if (entry !== null) this.by.cache!.put(entry, { keys, csharp: globals });
   }
 }

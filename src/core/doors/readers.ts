@@ -25,12 +25,6 @@ export interface ToReadForUses {
   view: ScriptView | null;
 }
 
-export interface Skipped {
-  path: string;
-  bytes: number;
-  uses: boolean;
-}
-
 export interface UnreadableConfig {
   file: string;
   line: number | null;
@@ -39,7 +33,6 @@ export interface UnreadableConfig {
 
 export interface UsesFound {
   uses: Map<string, Use[]>;
-  skipped: Skipped[];
   unreadable: UnreadableConfig[];
 }
 

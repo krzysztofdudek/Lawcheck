@@ -1,4 +1,4 @@
-import { errorItem, readError, TextTooLarge } from '../report/errors.js';
+import { errorItem, readError } from '../report/errors.js';
 import type { ErrorItem } from '../report/shapes.js';
 import { decode } from '../text/lines.js';
 import type { Law, TypeDef } from './law.js';
@@ -7,6 +7,8 @@ import type { Law, TypeDef } from './law.js';
 export interface Read {
   (path: string): Uint8Array;
   startsBinary(path: string): boolean;
+  // The size the first look found, where the source has it before it reads the file.
+  sizeOf?(path: string): number;
 }
 
 export interface TypingSource {
@@ -105,7 +107,6 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
       if (!(thrown instanceof Unread)) throw thrown;
       const { cause: error } = thrown;
       unreadable.push(readError(path, error));
-      if (error instanceof TextTooLarge) break;
       continue;
     }
     const { chain, stop } = walked;

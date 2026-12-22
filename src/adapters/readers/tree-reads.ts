@@ -1,10 +1,11 @@
 import { extname } from 'node:path';
-import { PARSE_THREAD_BYTES, treeMemoryBound } from '../../core/report/limits.js';
+import { Stop } from '../../core/report/errors.js';
+import { isLarge, PARSE_THREAD_BYTES, treeMemoryBound } from '../../core/report/limits.js';
 import { flatten } from '../../parser/tree.js';
-import type { TreeAnswer } from '../../protocol/flat-tree.js';
+import type { FlatTree, TreeAnswer } from '../../protocol/flat-tree.js';
 import { cores, memoryTotal, spare } from '../machine/capacity.js';
 import { GRAMMARS } from '../own-files/package.js';
-import { isTooLarge, languageBesideEnding, readerOf } from './choose-reader.js';
+import { languageBesideEnding, readerOf } from './choose-reader.js';
 import type { ScriptView, RuleFileText } from '../../core/doors/readers.js';
 import { collectGarbage } from './collect-garbage.js';
 import { KeptTrees } from './kept-trees.js';
@@ -22,7 +23,8 @@ const POOL_THREADS = 4;
 export class TreeReads {
   private readonly grammarDir: string;
   private kept: KeptTrees;
-  private readonly pool: ParsePool | null;
+  private pool: ParsePool | null;
+  private readonly newPool: () => ParsePool | null;
   private readonly newKept: () => KeptTrees;
   private parsing = new Map<string, { text: string; answer: Promise<TreeAnswer> }>();
   private host: Host | null = null;
@@ -40,7 +42,8 @@ export class TreeReads {
     const threads = input.threads ?? Math.min(cores(), Math.floor(room / 4 / PARSE_THREAD_BYTES));
     const { grammarDir } = this;
     const size = Math.min(threads, POOL_THREADS);
-    this.pool = runes === RUNES && threads > 1 ? new ParsePool({ grammarDir, size, record, onStart: hold }) : null;
+    this.newPool = () => (runes === RUNES && threads > 1 ? new ParsePool({ grammarDir, size, record, onStart: hold }) : null);
+    this.pool = this.newPool();
   }
 
   forRule(bound: RuleFileText[], asker: string | undefined): (file: RuleFileText) => Promise<TreeAnswer> {
@@ -48,7 +51,7 @@ export class TreeReads {
     return async (file) => {
       const held = this.kept.get(file);
       if (held !== undefined) return held;
-      if (this.pool === null || this.pool.ended) return this.inTurn(file, asker);
+      if (this.pool === null || this.pool.ended || isLarge(file.text)) return this.inTurn(file, asker);
       places ??= new Map(bound.map((one, at) => [one.path, at]));
       const files = this.ahead(file, bound, places.get(file.path) ?? bound.length);
       if (files.length < POOL_FROM && !this.pool.knows(file.path) && !this.parsing.has(file.path)) return this.inTurn(file, asker);
@@ -65,6 +68,13 @@ export class TreeReads {
     collectGarbage();
   };
 
+  // A large file takes much of what the run may hold, so what the portion before it left goes first. The files after it get threads again, unless the run has come near its memory.
+  async makeRoom(): Promise<void> {
+    await this.pool?.end();
+    if (!this.gaveBack) this.pool = this.newPool();
+    collectGarbage();
+  }
+
   // The threads stay for the next portion. A file parsed ahead that no rule came to ask for may still be on its way, and it ends in the trees that are let go here.
   letGo(): void {
     this.kept = this.newKept();
@@ -74,7 +84,7 @@ export class TreeReads {
   private parsable(file: RuleFileText): TreeAnswer | ScriptView {
     const reader = readerOf(file.path, file.text, this.reading.siblings, this.reading.runes);
     if (!reader.reader || reader.view === null) return { language: null, tree: null, absent: 'no-reader' };
-    return isTooLarge(reader.view) ? { language: reader.view.language, tree: null, absent: 'too-large' } : reader.view;
+    return reader.view;
   }
 
   private inTurn(file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> {
@@ -86,15 +96,22 @@ export class TreeReads {
     if (held !== undefined) return held;
     const view = this.parsable(file);
     if ('absent' in view) return view;
-    this.host ??= this.reading.runes.createHost(this.grammarDir);
-    this.reading.input.record.step(`reading the tree of ${file.path}${asker === undefined ? '' : ` for ${asker}`}`, file.path);
     try {
-      const flat = await this.host.withParsedFile(view.parsePath, view.content, flatten, languageBesideEnding(view));
-      return this.kept.keep(file, view.language, flat);
-    } catch {
+      const flat = await this.flatTree(file, view, `reading the tree of ${file.path}${asker === undefined ? '' : ` for ${asker}`}`);
+      if (flat !== null) return this.kept.keep(file, view.language, flat);
+    } catch (error) {
+      if (error instanceof Stop) throw error;
       // A rule is promised reader-failed when the parser fails, and the parser's words are no part of that promise.
-      return { language: view.language, tree: null, absent: 'reader-failed' };
     }
+    return { language: view.language, tree: null, absent: 'reader-failed' };
+  }
+
+  private flatTree({ path }: RuleFileText, view: ScriptView, what: string): Promise<FlatTree | null> {
+    const { own, runes, input } = this.reading;
+    if (own !== null && isLarge(view.content)) return own.tree({ what, file: path, view });
+    this.host ??= runes.createHost(this.grammarDir);
+    input.record.step(what, path);
+    return this.host.withParsedFile(view.parsePath, view.content, flatten, languageBesideEnding(view));
   }
 
   private pooled(file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> {

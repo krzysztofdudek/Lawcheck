@@ -1,4 +1,4 @@
-import { MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
+import { isLarge, MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
@@ -204,15 +204,16 @@ export class RuleInRunner {
     });
   }
 
-  private judging(): void {
-    this.shared.record.step(`judging the files for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`);
+  // A large file is judged with no other beside it, so only then the memory of the run is that file's.
+  private judging({ path, text }: RuleFile): void {
+    this.shared.record.step(`judging the files for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`, isLarge(text) ? path : '');
   }
 
   private callNext(index: number): void {
     const file = this.run.files[index];
     if (file === undefined) return this.finish();
     this.stage = `on ${file.path}`;
-    this.judging();
+    this.judging(file);
     this.current = { file, serving: 0, asked: new Set() };
     const payload = { path: file.path, type: file.type?.id ?? null, text: file.text, lines: file.lines };
     this.ask({ kind: 'call', file: payload }, (answer) => {
@@ -274,7 +275,7 @@ export class RuleInRunner {
     this.shared.reads.during(() => serve(what, call.file)).then(
       (value) => {
         if (this.settled || this.current !== call) return;
-        this.judging();
+        this.judging(call.file);
         this.post({ kind: 'answer', id, value });
         if (--call.serving === 0) this.clock.goOn();
       },

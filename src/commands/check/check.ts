@@ -129,7 +129,7 @@ interface Found extends ReviewStates {
 }
 
 function nothingFound({ base }: Change): Found {
-  const uses = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
+  const uses = { forbidden: [], notRead: [], unresolved: [] };
   return { raw: [], builtIn: [], asks: [], uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
 
@@ -208,7 +208,6 @@ function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Foun
   append(found.uses.forbidden, own.forbidden);
   append(found.uses.unresolved, own.unresolved);
   append(found.uses.notRead, uses.notRead);
-  append(found.uses.tooLarge, uses.tooLarge);
 }
 
 // A list of findings can be longer than the arguments a call may have.

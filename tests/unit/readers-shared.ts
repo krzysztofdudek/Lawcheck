@@ -200,7 +200,7 @@ export async function readGroups(root: string, files: Record<string, string>, { 
     runes,
   );
   assert.ok('uses' in outcome, JSON.stringify(outcome));
-  return { uses: [...outcome.uses], skipped: outcome.skipped };
+  return { uses: [...outcome.uses] };
 }
 
 export async function uncached(files: Record<string, string>) {

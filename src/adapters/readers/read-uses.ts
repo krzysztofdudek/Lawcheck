@@ -8,6 +8,7 @@ import { DeclaredCache } from './declared-cache.js';
 import { Extraction } from './extraction.js';
 import { planOf } from './parse-plan.js';
 import type { Plan } from './parse-plan.js';
+import type { OwnThread } from './own-thread.js';
 import { Resolution } from './resolution.js';
 import { RunNames } from './run-names.js';
 import type { Host, Runes } from './runes.js';
@@ -21,6 +22,7 @@ export interface UsesOfRunInput extends Pick<Owners, 'bytes' | 'ownerOf'> {
   siblings: Siblings;
   grammarDir?: string;
   cacheWrites?: boolean;
+  own?: OwnThread | null;
 }
 
 export interface HowToRead {
@@ -62,23 +64,20 @@ export class UsesOfRun {
     const uses = new Map<string, Use[]>(read.map(({ path }) => [path, []]));
     const { files, bytes, siblings } = this.input;
     const plan = planOf({ files, bytes, read, siblings, isKnown: (group) => this.names.groups.has(group) });
-    if (plan.parses.size === 0) return { uses, skipped: [], unreadable: [] };
+    if (plan.parses.size === 0) return { uses, unreadable: [] };
     const extraction = await this.extracted(plan, asker);
-    const skipped = extraction.skipped.filter((file) => file.uses);
-    for (const group of plan.groups) skipped.push(...(this.names.groups.get(group) ?? []).filter(({ path }) => !uses.has(path)));
-    for (const file of skipped) uses.delete(file.path);
     const { resolution } = this;
     const from = resolution.unreadable.length;
     if (extraction.csharp.size > 0) resolution.resolveCsharp(extraction);
     this.resolveAll(uses, plan, extraction, ownFailures);
-    return { uses, skipped, unreadable: resolution.unreadable.slice(from) };
+    return { uses, unreadable: resolution.unreadable.slice(from) };
   }
 
   private async extracted({ parses, toLearn }: Plan, asker: string | undefined): Promise<Extraction> {
-    const { host, runes, input: { root, files, record, cacheWrites } } = this;
+    const { host, runes, input: { root, files, record, cacheWrites, own = null } } = this;
     const cache = toLearn.size > 0 ? DeclaredCache.open({ root, files, host, runes, writes: cacheWrites !== false }) : null;
-    const extraction = new Extraction({ runes, host, cache, record, asked: asker === undefined ? '' : ` for ${asker}` });
-    await extraction.read(parses.values());
+    const extraction = new Extraction({ runes, host, cache, record, own, asked: asker === undefined ? '' : ` for ${asker}` });
+    await extraction.read([...parses.values()]);
     this.names.take(toLearn, extraction);
     return extraction;
   }

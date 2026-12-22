@@ -1,5 +1,6 @@
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import type { RawFinding, RuleOutcome } from '../../core/rule-answers/shapes.js';
+import { isLarge } from '../../core/report/limits.js';
 import { points } from '../../core/text/numbers.js';
 import { runnerLimit } from '../machine/capacity.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -32,9 +33,12 @@ export class RuleHost {
     const held: Held = { idle: [], frugal: false };
     const closeIdle = async () => void (await Promise.all(held.idle.splice(0).map((runner) => this.shared.runners.close(runner))));
     return {
+      // Each runner holds the text and the tree of a file it judges, so a large file is judged by one runner at a time, and none keeps what it grew to.
       judge: async (tasks) => {
-        const outcomes = await new Lanes(this, this.shared, { tasks, limit, held }).outcomes();
-        if (held.frugal) await closeIdle();
+        const large = tasks.some(({ run }) => run.files.some(({ text }) => isLarge(text)));
+        if (large) await closeIdle();
+        const outcomes = await new Lanes(this, this.shared, { tasks, limit: large ? 1 : limit, held }).outcomes();
+        if (large || held.frugal) await closeIdle();
         return outcomes;
       },
       close: closeIdle,

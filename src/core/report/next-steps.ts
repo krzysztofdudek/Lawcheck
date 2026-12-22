@@ -22,3 +22,39 @@ export function forCommand(text: string, command: string): string {
   const at = text.indexOf(`then run ${CHECK}`);
   return at < 0 ? text : `${text.slice(0, at)}then run lawcheck ${command} again`;
 }
+
+interface Asker {
+  types: string;
+  keep: string;
+}
+
+function askerOf(what: string): Asker | null {
+  const asker = / for the (script rule|companion of the reviewer rule) ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(what);
+  if (asker === null) return null;
+  const script = asker[1] === 'script rule';
+  return {
+    types: `the types whose files the ${script ? 'script' : 'reviewer'} rule ${asker[2]} judges`,
+    keep: script ? 'keep the rule' : 'keep its companion',
+  };
+}
+
+// The types a step reads files for, as its name says it.
+export function typesOf(what: string): string {
+  return askerOf(what)?.types ?? 'the types whose may_use is in force';
+}
+
+// The next step where one file is too much for the step that reads it.
+export function withoutFile(file: string, what: string): string {
+  if (what.startsWith('reading what')) {
+    return `keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`;
+  }
+  if (what.startsWith('printing the tree')) return 'take a smaller file of the same language';
+  const asker = askerOf(what);
+  const call = /^(?:reading|resolving) the (tree|uses)\b/.exec(what)?.[1];
+  if (call === undefined) {
+    if (asker !== null) return `leave ${file} out of ${asker.types}`;
+    return `ask the user to leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml`;
+  }
+  if (asker === null) return `leave ${file} out of the types whose may_use is in force`;
+  return `leave ${file} out of ${asker.types}, or ${asker.keep} from calling ${call}() on it`;
+}

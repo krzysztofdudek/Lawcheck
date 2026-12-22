@@ -1,6 +1,6 @@
 import { SymbolTable } from '@chrisdudek/runes/relations';
-import type { Declared, GlobalFacts } from './declared-cache.js';
-import type { Skipped } from '../../core/doors/readers.js';
+import type { GlobalFacts } from '../../parser/found-in.js';
+import type { Declared } from './declared-cache.js';
 import type { Extraction } from './extraction.js';
 
 export interface DeclaredIn extends Declared {
@@ -12,19 +12,11 @@ export interface DeclaredIn extends Declared {
 export class RunNames {
   readonly symbolTable = new SymbolTable();
   readonly globals = new Map<string, GlobalFacts>();
-  // The files too large to be read for what they declare, by their group.
-  private readonly tooLarge = new Map<string, Skipped[]>();
-
-  get groups(): ReadonlyMap<string, Skipped[]> {
-    return this.tooLarge;
-  }
+  readonly groups = new Set<string>();
 
   // Taken only from a read that reached every file of these groups, so a read that failed leaves no half of a group behind.
-  take(groups: Iterable<string>, { declared, skipped, undeclared }: Extraction): void {
-    for (const group of groups) {
-      const paths = new Set(undeclared.filter((file) => file.group === group).map(({ path }) => path));
-      this.tooLarge.set(group, skipped.filter(({ path }) => paths.has(path)));
-    }
+  take(groups: Iterable<string>, { declared }: Extraction): void {
+    for (const group of groups) this.groups.add(group);
     // A name cut from a text keeps the whole text in memory, so the names are copied.
     for (const { path, language, keys, csharp } of structuredClone(declared)) {
       for (const symbolKey of keys) this.symbolTable.declare(language, symbolKey, path);

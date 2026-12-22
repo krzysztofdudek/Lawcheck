@@ -1,6 +1,5 @@
-import { errorItem } from './core/report/errors.js';
-import { totalmem } from 'node:os';
-import { availableNow } from './adapters/machine/capacity.js';
+import { stepTooSlow } from './core/report/errors.js';
+import { availableNow, memoryTotal } from './adapters/machine/capacity.js';
 import { askPoolToEnd } from './adapters/machine/step-record.js';
 import { MEMORY_CHECK_MS, STEP_MS, memoryCase } from './core/report/limits.js';
 import type { ErrorItem } from './core/report/shapes.js';
@@ -17,16 +16,15 @@ export function watchSteps(progress: SharedArrayBuffer, ending: RunEnding): void
     const last = lastStep(progress);
     if (ending.writing || Date.now() - last.at <= STEP_MS) return;
     clearInterval(watch);
-    const message = `one step of the run took more than ${STEP_MS / 1000} seconds without an end: ${last.what}`;
-    ending.fail(errorItem('step-too-slow', message));
+    ending.fail(stepTooSlow(last.what, last.file));
   }, 1000);
   watch.unref();
 }
 
 class MemoryReads {
-  private readonly total = totalmem();
-  private stepAt = -1;
-  private stepRss = 0;
+  private readonly total = memoryTotal();
+  private file: string | null = null;
+  private fileRss = 0;
   private askedAt = 0;
   private askedRss = 0;
 
@@ -38,11 +36,12 @@ class MemoryReads {
   next(): ErrorItem | null {
     const rss = process.memoryUsage.rss();
     const last = lastStep(this.progress);
-    if (last.at !== this.stepAt) {
-      this.stepAt = last.at;
-      this.stepRss = rss;
+    // Several steps in a row about one file count as one, since each adds to what the file takes.
+    if (last.file === null || last.file !== this.file) {
+      this.file = last.file;
+      this.fileRss = rss;
     }
-    const stepGrowth = last.file === null ? null : rss - this.stepRss;
+    const stepGrowth = last.file === null ? null : rss - this.fileRss;
     const found = memoryCase({ rss, stepGrowth, available: availableNow(), total: this.total });
     if (found === null || this.givesBack(rss)) return null;
     return memoryError(found, last.what, last.file, this.command);
