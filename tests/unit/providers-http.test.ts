@@ -125,7 +125,7 @@ test("test 1760: a status names LAWCHECK_REVIEWER_ENDPOINT only when the variabl
       assert.ok('failure' in posted);
       return posted.fix;
     };
-    assert.equal(await fixOf(404, true), 'check LAWCHECK_REVIEWER_ENDPOINT, B');
+    assert.equal(await fixOf(404, true), 'check LAWCHECK_REVIEWER_ENDPOINT, B; when the address is right, ask the user to check reviewer.model in .lawcheck/config.yaml');
     assert.equal(await fixOf(404, false), 'ask the user to check reviewer.model in .lawcheck/config.yaml');
     assert.equal(await fixOf(422, true), "the reply above is the provider's own; when it does not say what to change, ask the user");
   });

@@ -14,7 +14,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 - The agent plugins now come from the last release of Lawcheck. Until now, Claude Code, Codex and GitHub Copilot CLI took the plugin from the newest code on GitHub, so your plugin could be newer than your `lawcheck`. You do not have to install the plugin again.
 - The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
-- When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise `reviewer.timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand.
+- When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise the reviewer `timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand.
 - For `too-large-to-review`, the `next:` line says to split the file or to raise `reviewer.max_chars`, and gives the number of characters it takes.
 - For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
 - When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.

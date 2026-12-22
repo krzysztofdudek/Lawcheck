@@ -76,7 +76,10 @@ function statusFix(status: number, where: Where): string {
   if (status === 401 || status === 403) {
     return where.keyName === null ? `the server at ${where.base} wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key` : `check the key in ${where.keyName}`;
   }
-  if (status === 404) return where.fromVariable ? `check LAWCHECK_REVIEWER_ENDPOINT, ${where.base}` : 'ask the user to check reviewer.model in .lawcheck/config.yaml';
+  if (status === 404) {
+    const model = 'ask the user to check reviewer.model in .lawcheck/config.yaml';
+    return where.fromVariable ? `check LAWCHECK_REVIEWER_ENDPOINT, ${where.base}; when the address is right, ${model}` : model;
+  }
   if (status === 429) return "wait until the provider's rate limit allows another call";
   if (status >= 300 && status < 400) return 'set LAWCHECK_REVIEWER_ENDPOINT to the address that answers without a redirect';
   if (status >= 500) return `wait until the reviewer at ${where.base} works again`;
