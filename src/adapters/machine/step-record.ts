@@ -82,6 +82,7 @@ export class StepRecord {
   private giveBack(cell: Int32Array): void {
     const all = [...this.releases];
     this.releases.clear();
+    // A release that fails has still left the pool, so the cell is cleared all the same.
     void Promise.all(all.map((release) => release().catch(() => undefined))).then(() => Atomics.store(cell, 0, POOL_NONE));
   }
 }

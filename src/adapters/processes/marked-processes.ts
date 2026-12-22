@@ -13,6 +13,7 @@ function environmentHolds(pid: number, entry: string): boolean {
   try {
     return readFileSync(`/proc/${pid}/environ`, 'latin1').includes(entry);
   } catch {
+    // The process has ended, or belongs to another user, so it holds no mark of this run.
     return false;
   }
 }

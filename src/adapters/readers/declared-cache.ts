@@ -89,6 +89,7 @@ function isTrusted(root: string, files: string[]): boolean {
     }
     return true;
   } catch {
+    // The cache only saves time, and a folder this run cannot inspect could hold declarations someone else wrote.
     return false;
   }
 }
@@ -127,6 +128,7 @@ export class DeclaredCache {
       if (digest === undefined || extractor === undefined) return null;
       return JSON.stringify([PACK_FORMAT, runes.identity(), extractor.rev, digest, language]);
     } catch {
+      // The cache only saves time, so a grammar that cannot be named costs a fresh read, never a wrong answer.
       return null;
     }
   }
@@ -160,6 +162,7 @@ export class DeclaredCache {
       const stat = lstatSync(path);
       return stat.isFile() && stat.size <= PACK_BYTES ? declarationsIn(readFileSync(path, 'utf8')) : new Map();
     } catch {
+      // The cache only saves time, so a pack that is gone or broken costs a fresh read, never a wrong answer.
       return new Map();
     }
   }
@@ -188,6 +191,7 @@ export class DeclaredCache {
       writeFileSync(temporary, text);
       renameSync(temporary, path);
     } catch {
+      // The cache only saves time, so a pack that cannot be written costs the next run a fresh read, never a wrong answer.
       try {
         rmSync(temporary, { force: true });
       } catch {

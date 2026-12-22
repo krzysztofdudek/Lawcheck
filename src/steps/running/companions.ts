@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { RuleTask } from '../../adapters/rule-host/rule-host.js';
 import type { ReviewerRule } from '../../core/law/rule-files.js';
 import type { TypedFile } from '../../core/law/typing.js';
-import { Stop, readError } from '../../core/report/errors.js';
+import { errorItem, readError, Stop } from '../../core/report/errors.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { outcomeError, slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { CopyOfRules } from '../../core/rule-answers/outcome-error.js';
@@ -44,7 +44,7 @@ class FileRefused extends Error {
 function filesFor({ view }: CompanionRun, { context, companion }: ReviewerRule, file: RuleFile, paths: string[]): ContextFile[] {
   const refuse = (path: string, why: string) => {
     const message = `returns '${path}' for ${file.path}, which ${why}`;
-    return new FileRefused({ code: 'rule-crashed', file: companion!.path, line: null, message });
+    return new FileRefused(errorItem('rule-crashed', message, { file: companion!.path }));
   };
   const held = new Set([file.path, ...context.map(({ path }) => path)]);
   return [...new Set(paths)].filter((path) => !held.has(path)).map((path) => {

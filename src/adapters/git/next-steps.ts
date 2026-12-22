@@ -1,3 +1,4 @@
+import { thenCheck } from '../../core/report/next-steps.js';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { nameOf } from '../../core/text/names.js';
@@ -18,6 +19,7 @@ export function lawLeftOut(git: Git, cwd: string, law: string): LeftOut | null {
       if (existsSync(join(at, '.git')) || dirname(at) === at) return null;
     }
   } catch {
+    // This only sharpens a next step; when git cannot tell, the plain step stands.
     return null;
   }
 }
@@ -33,7 +35,7 @@ function sparseLaw(git: Git, cwd: string, path: string): LeftOut {
   // Below the top, git sparse-checkout refuses a path in no-cone mode and reads it from the folder in cone mode.
   const up = outputText(git.run(cwd, ['rev-parse', '--show-cdup']).stdout).trim().replace(/\/$/, '');
   const command = `git ${up === '' ? '' : `-C ${quoted(up)} `}sparse-checkout add ${quoted(path.slice(0, path.lastIndexOf('/')))}`;
-  return { path, command, next: `let the sparse checkout take the folder of the law: ${command}, then run lawcheck check` };
+  return { path, command, next: thenCheck(`let the sparse checkout take the folder of the law: ${command}`) };
 }
 
 function quoted(path: string): string {
@@ -67,9 +69,9 @@ export function gitNext(dir: string, problem: string): { next: string; command?:
   const dubious = /dubious ownership in repository at '(.*)'\s*$/.exec(problem);
   if (dubious !== null) {
     const command = `git config --global --add safe.directory ${quoted(dubious[1]!)}`;
-    return { next: `let git trust the repository: ${command}, then run lawcheck check`, command };
+    return { next: thenCheck(`let git trust the repository: ${command}`), command };
   }
   const repository = /not a git repository/.test(problem) ? repositoryAbove(dir) : null;
-  if (repository !== null) return { next: `repair the repository at ${repository}, so that git status works there, then run lawcheck check` };
+  if (repository !== null) return { next: thenCheck(`repair the repository at ${repository}, so that git status works there`) };
   return undefined;
 }

@@ -141,6 +141,7 @@ export class ProcessLists {
       removeLeft(temp);
       return mkdtempSync(join(temp, `lawcheck-guard-${process.pid}-`));
     } catch {
+      // A folder of its own only keeps the shell's leftovers apart from other programs', and the shell runs without it.
       return null;
     }
   }
@@ -155,6 +156,7 @@ function removeLeft(temp: string): void {
   try {
     names = readdirSync(temp);
   } catch {
+    // Removing what earlier runs left is tidying only, and the shell must start even where the folder cannot be listed.
     return;
   }
   for (const name of names) {

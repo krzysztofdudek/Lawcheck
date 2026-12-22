@@ -46,6 +46,7 @@ export function codexServers(listed: string): Prepared {
   try {
     value = JSON.parse(listed);
   } catch {
+    // The parser's own words give an agent nothing to act on; the failure names the command to run.
     return { failure: 'codex mcp list --json printed no JSON', resend: false, fix };
   }
   if (!Array.isArray(value)) return { failure: 'codex mcp list --json printed no list', resend: false, fix };

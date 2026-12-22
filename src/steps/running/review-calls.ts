@@ -1,3 +1,5 @@
+import { errorItem } from '../../core/report/errors.js';
+import { thenRun } from '../../core/report/next-steps.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { checkAnswer } from '../../core/review/answer.js';
@@ -55,9 +57,9 @@ export interface Preflight {
 
 export function preflight({ provider, config, cap, count, again }: Preflight): ErrorItem[] {
   const errors: ErrorItem[] = [];
-  const add = (code: ErrorItem['code'], message: string, next: string) => errors.push({ code, file: null, line: null, message, next });
+  const add = (code: Failed['code'] | 'reviewer-not-configured' | 'too-many-reviews', message: string, next: string) => errors.push(errorItem(code, message, { next }));
   if (provider === null) {
-    const next = `ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml, then run ${again}`;
+    const next = thenRun('ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml', again);
     add('reviewer-not-configured', 'no reviewer.provider is set in .lawcheck/config.yaml', next);
   }
   if (count > cap) {
@@ -65,7 +67,7 @@ export function preflight({ provider, config, cap, count, again }: Preflight): E
     add('too-many-reviews', `this run needs ${count} reviewer calls and may send ${cap}`, next);
   }
   const problem = provider?.ready() ?? null;
-  if (problem !== null) add('reviewer-unreachable', `${config.provider} cannot be called: ${problem}`, `${provider!.fix()}, then run ${again}`);
+  if (problem !== null) add('reviewer-unreachable', `${config.provider} cannot be called: ${problem}`, thenRun(provider!.fix(), again));
   return errors;
 }
 
