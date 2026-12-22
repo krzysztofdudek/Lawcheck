@@ -322,6 +322,7 @@ test('test 1566: on Windows the guard of a tool killed during a program call lea
     scene.holdLists();
     await scene.tool('runner', RUNNER);
     await scene.killTool();
+    await scene.guardFindsToolGone();
     await scene.lists([its]);
     assert.deepEqual(await scene.ended(), []);
   });
