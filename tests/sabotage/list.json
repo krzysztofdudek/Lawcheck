@@ -1113,11 +1113,11 @@
   },
   {
     "id": "provider-key-not-hidden",
-    "promise": "test 404",
-    "file": "src/app/keys.ts",
-    "find": "readonly hide = (text: string): string => hidden(text, this.known);",
-    "replace": "readonly hide = (text: string): string => text;",
-    "killedBy": "test 404: the key canary"
+    "promise": "I-secret-1",
+    "file": "src/core/review/masking.ts",
+    "find": "if (list.length === 0) return text;",
+    "replace": "if (list.length < 2) return text;",
+    "killedBy": "S3-2: a rule message that quotes a line holding the key shows [key], in text, JSON and try (I-secret-1)"
   },
   {
     "id": "rate-limit-not-asked-again",
