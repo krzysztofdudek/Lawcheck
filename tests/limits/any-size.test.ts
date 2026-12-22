@@ -24,6 +24,13 @@ function large(repo: string, path: string, parts: Iterable<string>): void {
 
 const CHECK = ['check', '--base', 'main'];
 
+// The run as a container of 300 MiB would have it, so a small file reaches its limit, and a loaded machine reaches it long before the 30 seconds of a step.
+function inContainer(dir: string): string[] {
+  const hook = join(dir, 'container.mjs');
+  writeFileSync(hook, `process.constrainedMemory = () => ${300 * MiB};\n`);
+  return ['--import', pathToFileURL(hook).href];
+}
+
 test('test 1920: the files of a run may hold more text together than the run may hold memory for at once', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\ntypes:\n  big:\n    paths: ["big/**"]\n' });
@@ -84,11 +91,11 @@ test('test 1926: 10 MB of open brackets end the run with the name of the file an
 });
 
 test('test 1923: a file of many small statements over 8 MiB, which its own thread reads, ends the run with its name', async () => {
-  await withSample(async (s) => {
+  await withSample(async (s, dir) => {
     setRule(s, 'no-console', TREE);
-    large(s, A, ['a;'.repeat(5e6)]);
-    const result = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
-    assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+    large(s, A, ['a;'.repeat(4.3e6)]);
+    const result = await run(s, CHECK, { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 255 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
   });
 });
 
@@ -114,8 +121,8 @@ test('test 1924: explain --tree prints a leaf as large as its file by its start'
 test('test 1928: explain --tree --json of a file whose nodes do not fit says to take a smaller file', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n' });
-    large(repo, 'many.ts', ['a;'.repeat(1.5e6)]);
-    const many = await run(repo, ['explain', 'many.ts', '--tree', '--json'], { budget: 'LIMITS_RUN_MS' });
+    large(repo, 'many.ts', ['a;'.repeat(5e5)]);
+    const many = await run(repo, ['explain', 'many.ts', '--tree', '--json'], { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
     assert.equal(many.code, 2, many.stdout.slice(0, 300));
     const { errors, next } = JSON.parse(many.stdout) as { errors: { code: string; file: string }[]; next: { text: string } };
     assert.deepEqual([errors.map(({ code, file }) => [code, file]), next.text], [[['memory-too-large', 'many.ts']], 'take a smaller file of the same language, then run lawcheck explain again']);
@@ -126,9 +133,7 @@ test('test 1929: the memory a container allows counts as the memory of the machi
   await withSample(async (s, dir) => {
     setRule(s, 'no-console', TODO);
     large(s, A, ['TODO', '\n'.repeat(50e6)]);
-    const hook = join(dir, 'container.mjs');
-    writeFileSync(hook, `process.constrainedMemory = () => ${300 * MiB};\n`);
-    const ends = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    const ends = await run(s, CHECK, { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
     assert.deepEqual([ends.code, errorLines(ends.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 255 MiB of memory it may hold while judging the files for the script rule no-console`]]);
   });
 });

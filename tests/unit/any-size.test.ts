@@ -197,6 +197,7 @@ test('test 1914: the next line of a step that is too slow or takes too much memo
   assert.equal(next('judging the files for the companion of the reviewer rule clear'), 'leave a.ts out of the types whose files the reviewer rule clear judges');
   assert.equal(next('resolving the uses'), 'leave a.ts out of the types whose may_use is in force');
   assert.equal(next('printing the tree of a.ts'), 'take a smaller file of the same language');
+  assert.equal(next('reading the tree of a.ts'), 'take a smaller file of the same language');
   const slow = (what: string, file: string | null) => entryOf('step-too-slow').next({ ...errorItem('step-too-slow', stepTooSlow(what, file).message), file, command: 'check' });
   assert.equal(slow('reading the uses of a.ts', 'a.ts'), 'leave a.ts out of the types whose may_use is in force, then run lawcheck check again');
   assert.equal(slow('reading what A.cs declares', 'A.cs'), 'keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again');

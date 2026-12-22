@@ -48,9 +48,10 @@ export function withoutFile(file: string, what: string): string {
   if (what.startsWith('reading what')) {
     return `keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`;
   }
-  if (what.startsWith('printing the tree')) return 'take a smaller file of the same language';
   const asker = askerOf(what);
   const call = /^(?:reading|resolving) the (tree|uses)\b/.exec(what)?.[1];
+  // Only explain --tree reads a tree no rule asked for, and it reads any file, whatever its type.
+  if (what.startsWith('printing the tree') || (call === 'tree' && asker === null)) return 'take a smaller file of the same language';
   if (call === undefined) {
     if (asker !== null) return `leave ${file} out of ${asker.types}`;
     return `ask the user to leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml`;
