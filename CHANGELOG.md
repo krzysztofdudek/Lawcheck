@@ -4,6 +4,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, the hooks of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hooks now end a run by its id only while it is still running.
+
 ## [0.1.0] - 2026-11-27
 
 0.1.0 judges your code as 0.1.0-alpha.6 does. It reads the same law, rules and settings, and it sends the reviewer the same prompt, so every pass in `.lawcheck/verdicts` stays valid.

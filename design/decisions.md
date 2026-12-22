@@ -40,7 +40,7 @@ Test 78 is the reviewer's reading of the committed result of `npm run stability`
 
 ## 56. A hook stopped by a signal
 
-A hook stopped by `SIGTERM`, `SIGINT` or `SIGHUP` kills the process group of a call in progress and exits with 0, printing nothing.
+A hook stopped by `SIGTERM`, `SIGINT` or `SIGHUP` kills the process group of a call in progress and exits with 0, printing nothing. On Windows the hook ends a program's tree by the program's id only while it has not seen the program end: after that it ends nothing by that id, not at a signal, not after its deadline and not when it cleans up the call, because Windows may have given the id to another process.
 
 Why: the hook was stopped and did not fail, and Claude Code has already given up on its output.
 
