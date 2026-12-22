@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { inTemp, newRepository, setRule, withSample, write } from '../acceptance/helpers.ts';
 import { errorLines, MiB, run, sparse, textHead } from './support.ts';
 
@@ -118,5 +119,16 @@ test('test 1928: explain --tree --json of a file whose nodes do not fit says to 
     assert.equal(many.code, 2, many.stdout.slice(0, 300));
     const { errors, next } = JSON.parse(many.stdout) as { errors: { code: string; file: string }[]; next: { text: string } };
     assert.deepEqual([errors.map(({ code, file }) => [code, file]), next.text], [[['memory-too-large', 'many.ts']], 'take a smaller file of the same language, then run lawcheck explain again']);
+  });
+});
+
+test('test 1929: the memory a container allows counts as the memory of the machine, in the limit of the run and in its message', async () => {
+  await withSample(async (s, dir) => {
+    setRule(s, 'no-console', TODO);
+    large(s, A, ['TODO', '\n'.repeat(50e6)]);
+    const hook = join(dir, 'container.mjs');
+    writeFileSync(hook, `process.constrainedMemory = () => ${300 * MiB};\n`);
+    const ends = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([ends.code, errorLines(ends.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 255 MiB of memory it may hold while judging the files for the script rule no-console`]]);
   });
 });

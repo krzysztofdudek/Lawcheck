@@ -8,6 +8,7 @@ import type { Worker } from 'node:worker_threads';
 import { lookAt, readWhole } from '../../dist/adapters/disk/read-file.js';
 import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
 import { OwnThread } from '../../dist/adapters/readers/own-thread.js';
+import { openReader } from '../../dist/adapters/readers/rule-reads.js';
 import { errorItem, FileTooLarge, Stop, stepTooSlow } from '../../dist/core/report/errors.js';
 import { entryOf } from '../../dist/core/report/codes.js';
 import { FILE_TEXT_BYTES, PORTION_BYTES } from '../../dist/core/report/limits.js';
@@ -159,6 +160,32 @@ test('test 1913: the read of a large file by a thread of its own ends after 30 s
   assert.deepEqual([room, lastStep(progress).what, lastStep(progress).file], [1, what, 'src/a.ts']);
   t.mock.timers.tick(30_000);
   await ended;
+});
+
+test('test 1918: a large file whose read passes 30 seconds ends the run, whether a rule asks for its tree or its uses or the law judges its uses, and is never an absence a rule could pass over', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const file = { path: 'src/a.ts', text: "'".repeat(PORTION_BYTES + 1) };
+  const bytes = Object.assign(() => Buffer.from(file.text), { startsBinary: () => false });
+  const view = { language: 'typescript', parsePath: file.path, content: file.text };
+  const asker = 'the script rule no-todo';
+  const reads = [
+    [`reading the tree of src/a.ts for ${asker}`, (reader: ReturnType<typeof openReader>) => reader.serve([file], asker)('tree', file)],
+    [`reading the uses of src/a.ts for ${asker}`, (reader: ReturnType<typeof openReader>) => reader.serve([file], asker)('uses', file)],
+    ['reading the uses of src/a.ts', (reader: ReturnType<typeof openReader>) => reader.uses([{ path: file.path, view }])],
+  ] as const;
+  for (const [what, read] of reads) {
+    const progress = progressBuffer();
+    record.attach(progress);
+    const reader = openReader({ root: '/nowhere', files: [file.path], bytes, ownerOf: () => 'app', typeOf: () => 'app', record });
+    const ended = read(reader).then(() => null, (error: unknown) => error);
+    // The step names the file from the moment its thread starts, and the time of the thread starts with it.
+    while (lastStep(progress).file !== file.path || lastStep(progress).what !== what) await new Promise(setImmediate);
+    await new Promise(setImmediate);
+    t.mock.timers.tick(30_000);
+    const error = await ended;
+    assert.ok(error instanceof Stop, what);
+    assert.deepEqual(error.errors, [stepTooSlow(what, file.path)]);
+  }
 });
 
 test('test 1914: the next line of a step that is too slow or takes too much memory fits what it was reading of the file', () => {
