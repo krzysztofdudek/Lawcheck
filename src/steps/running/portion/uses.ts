@@ -1,15 +1,15 @@
-import type { ReadersDoor, ReadOutcome, ScriptView } from '../../core/doors/readers.js';
-import type { UsesRead } from '../../core/judgement/judge.js';
-import { listInForce } from '../../core/law/may-use.js';
-import type { Read, TypedFile } from '../../core/law/typing.js';
-import { Stop } from '../../core/report/errors.js';
-import { USES_FILE_BYTES } from '../../core/report/limits.js';
-import { LAW } from '../../core/report/paths.js';
-import { count, mib } from '../../core/text/numbers.js';
-import { comparePaths } from '../../core/text/order.js';
-import { judgeUses } from '../../core/uses/judge-uses.js';
-import type { Target } from '../../core/uses/judge-uses.js';
-import { notRead } from '../../core/uses/not-read.js';
+import type { ReadersDoor, ReadOutcome, ScriptView } from '../../../core/doors/readers.js';
+import type { UsesRead } from '../../../core/judgement/judge.js';
+import { listInForce } from '../../../core/law/may-use.js';
+import type { Read, TypedFile } from '../../../core/law/typing.js';
+import { Stop } from '../../../core/report/errors.js';
+import { USES_FILE_BYTES } from '../../../core/report/limits.js';
+import { LAW } from '../../../core/report/paths.js';
+import { count, mib } from '../../../core/text/numbers.js';
+import { comparePaths } from '../../../core/text/order.js';
+import { judgeUses } from '../../../core/uses/judge-uses.js';
+import type { Target } from '../../../core/uses/judge-uses.js';
+import { notRead } from '../../../core/uses/not-read.js';
 
 export interface UsesToRead {
   toRead: { path: string; view: ScriptView | null }[];

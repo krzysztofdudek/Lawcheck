@@ -2916,7 +2916,7 @@
     "tests/acceptance/cli.test.ts",
     "tests/unit/cli.test.ts"
   ],
-  "src/steps/running/companions.ts": [
+  "src/steps/running/portion/companions.ts": [
     "tests/acceptance/reviewer-law.test.ts",
     "tests/acceptance/reviewer-verdicts.test.ts",
     "tests/acceptance/reviewer-companion.test.ts",
@@ -2924,6 +2924,62 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/reviewer.test.ts",
     "tests/acceptance/rule-results.test.ts"
+  ],
+  "src/steps/running/portion/review-state.ts": [
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/http-answers.test.ts",
+    "tests/acceptance/http-keys.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-config.test.ts",
+    "tests/acceptance/claude-code.test.ts",
+    "tests/acceptance/guard-killed.test.ts",
+    "tests/acceptance/guard-ids.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer-verdicts.test.ts",
+    "tests/acceptance/reviewer-companion.test.ts",
+    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-order.test.ts",
+    "tests/acceptance/reviewer.test.ts",
+    "tests/unit/review.test.ts"
+  ],
+  "src/steps/running/portion/script-rules.ts": [
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/links.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/runner-errors.test.ts",
+    "tests/unit/runner-shared.test.ts"
+  ],
+  "src/steps/running/portion/script-view.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/rules.test.ts"
+  ],
+  "src/steps/running/portion/spending.ts": [
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer-verdicts.test.ts",
+    "tests/acceptance/reviewer-companion.test.ts",
+    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-order.test.ts",
+    "tests/limits/findings.test.ts"
+  ],
+  "src/steps/running/portion/uses.ts": [
+    "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
+    "tests/limits/sizes.test.ts"
+  ],
+  "src/steps/running/portion/waivers-read.ts": [
+    "tests/acceptance/waiver-key.test.ts",
+    "tests/acceptance/waivers.test.ts",
+    "tests/limits/findings.test.ts"
   ],
   "src/steps/running/provider.ts": [
     "tests/security/key-forms.test.ts",
@@ -2972,23 +3028,6 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/reviewer.test.ts"
   ],
-  "src/steps/running/review-state.ts": [
-    "tests/acceptance/http-providers.test.ts",
-    "tests/acceptance/http-answers.test.ts",
-    "tests/acceptance/http-keys.test.ts",
-    "tests/acceptance/providers.test.ts",
-    "tests/acceptance/reviewer-config.test.ts",
-    "tests/acceptance/claude-code.test.ts",
-    "tests/acceptance/guard-killed.test.ts",
-    "tests/acceptance/guard-ids.test.ts",
-    "tests/acceptance/reviewer-law.test.ts",
-    "tests/acceptance/reviewer-verdicts.test.ts",
-    "tests/acceptance/reviewer-companion.test.ts",
-    "tests/acceptance/reviewer-signers.test.ts",
-    "tests/acceptance/reviewer-order.test.ts",
-    "tests/acceptance/reviewer.test.ts",
-    "tests/unit/review.test.ts"
-  ],
   "src/steps/running/rules-copy.ts": [
     "tests/acceptance/law-change.test.ts",
     "tests/acceptance/law-from.test.ts",
@@ -3014,34 +3053,6 @@
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts"
   ],
-  "src/steps/running/script-rules.ts": [
-    "tests/acceptance/rule-results.test.ts",
-    "tests/acceptance/rules.test.ts",
-    "tests/environments/refusal.test.ts",
-    "tests/environments/shapes.test.ts",
-    "tests/limits/findings.test.ts",
-    "tests/limits/rules-time.test.ts",
-    "tests/properties/rules.test.ts",
-    "tests/security/links.test.ts",
-    "tests/security/runner.test.ts",
-    "tests/unit/rules.test.ts",
-    "tests/unit/runner.test.ts",
-    "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts"
-  ],
-  "src/steps/running/script-view.ts": [
-    "tests/acceptance/languages.test.ts",
-    "tests/acceptance/languages-rules.test.ts",
-    "tests/acceptance/rules.test.ts"
-  ],
-  "src/steps/running/spending.ts": [
-    "tests/acceptance/reviewer-law.test.ts",
-    "tests/acceptance/reviewer-verdicts.test.ts",
-    "tests/acceptance/reviewer-companion.test.ts",
-    "tests/acceptance/reviewer-signers.test.ts",
-    "tests/acceptance/reviewer-order.test.ts",
-    "tests/limits/findings.test.ts"
-  ],
   "src/steps/running/stopped.ts": [
     "tests/environments/git-faults.test.ts",
     "tests/unit/setup.test.ts",
@@ -3057,17 +3068,6 @@
   ],
   "src/steps/running/untyped.ts": [
     "tests/acceptance/law.test.ts",
-    "tests/limits/findings.test.ts"
-  ],
-  "src/steps/running/uses.ts": [
-    "tests/acceptance/doctor.test.ts",
-    "tests/acceptance/uses.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
-    "tests/limits/sizes.test.ts"
-  ],
-  "src/steps/running/waivers-read.ts": [
-    "tests/acceptance/waiver-key.test.ts",
-    "tests/acceptance/waivers.test.ts",
     "tests/limits/findings.test.ts"
   ],
   "src/thread.ts": [

@@ -1,11 +1,11 @@
-import type { Law } from '../../core/law/law.js';
-import type { TypedFile } from '../../core/law/typing.js';
-import type { FindingBudget } from '../../core/rule-answers/budget.js';
-import { decode, isBinary, splitLines } from '../../core/text/lines.js';
-import { addedWaivers, parseWaivers, waivable, waiversIn } from '../../core/waivers/waivers.js';
-import type { Waiver, WaiversRead } from '../../core/waivers/waivers.js';
+import type { Law } from '../../../core/law/law.js';
+import type { TypedFile } from '../../../core/law/typing.js';
+import type { FindingBudget } from '../../../core/rule-answers/budget.js';
+import { decode, isBinary, splitLines } from '../../../core/text/lines.js';
+import { addedWaivers, parseWaivers, waivable, waiversIn } from '../../../core/waivers/waivers.js';
+import type { Waiver, WaiversRead } from '../../../core/waivers/waivers.js';
 import { spendAt } from './spending.js';
-import { present } from '../../core/text/present.js';
+import { present } from '../../../core/text/present.js';
 
 export type WaiversOf = Map<string, WaiversRead>;
 

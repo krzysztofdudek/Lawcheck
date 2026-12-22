@@ -13,8 +13,8 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
    - `src/steps/opening/open-law.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`);
    - `src/steps/opening/change.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service or `origin/HEAD`, and the files that differ from the merge base;
-   - the script rules run (`src/steps/running/script-rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
-   - the readers find each file's uses of other files (`src/steps/running/uses.ts`, through `src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
+   - the script rules run (`src/steps/running/portion/script-rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
+   - the readers find each file's uses of other files (`src/steps/running/portion/uses.ts`, through `src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
    - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/steps/running/review-ask.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
    - the waivers drop the findings they cover (`src/core/waivers/waivers.ts`), and `src/core/judgement/` splits the findings into the change and the debt and picks the next step;
    - `src/steps/opening/law-changes.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
@@ -200,26 +200,31 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | File | What it holds |
 |---|---|
 | `src/steps/running/command.ts` | what every command takes and gives |
-| `src/steps/running/script-rules.ts`, `src/steps/running/script-view.ts`, `src/steps/running/script-guard.ts` | the script rules of a run, what each rule sees of the repository, and the guard of the root and of the time they share |
-| `src/steps/running/companions.ts` | the companion files of each reviewer rule |
-| `src/steps/running/uses.ts`, `src/steps/running/untyped.ts`, `src/steps/running/waivers-read.ts` | the uses of the files judged, the files with no type, and the waivers with those the change adds |
+| `src/steps/running/script-guard.ts` | the guard of the root and of the time the rules of a run share |
+| `src/steps/running/untyped.ts` | the files with no type |
 | `src/steps/running/rules-copy.ts` | the rules of the commit that `--law-from` names, copied for the run |
 | `src/steps/running/tree.ts`, `src/steps/running/readers-tried.ts` | the syntax tree of one file, and the trial of the grammars and the readers that `doctor` makes |
-| `src/steps/running/spending.ts` | the budget of findings that the steps share |
-| `src/steps/running/review-state.ts`, `src/steps/running/review-passes.ts` | the state of each review, and the passes it is read from |
+| `src/steps/running/review-passes.ts` | the recorded passes the state of each review is read from |
 | `src/steps/running/review-ask.ts`, `src/steps/running/review-signer.ts`, `src/steps/running/review-calls.ts` | the checks before the first call, the signer of the passes, and the calls |
 | `src/steps/running/provider.ts`, `src/steps/running/running-tools.ts`, `src/steps/running/stopped.ts` | the provider in force, the door to the runners a step takes from its thread, and the errors of a run that a step ended |
 
-A check is to judge its files in portions of 8 MiB, so its memory does not grow with the repository ([decision 243](decisions.md#243-a-run-judges-its-files-in-portions)). `src/steps/running/portion/` is the place for what a run does with one portion. These steps alone hold the text of a file, they use no step of the whole run, and they let the text go with the portion:
+`src/steps/running/portion/` holds what a run does with one portion of its files. These steps alone hold the text of a file, and they use no step of the whole run. The whole run is one portion:
+
+| File | What it holds |
+|---|---|
+| `src/steps/running/portion/script-rules.ts`, `src/steps/running/portion/script-view.ts` | the script rules, and what each rule sees of the repository |
+| `src/steps/running/portion/companions.ts` | the companion files of each reviewer rule |
+| `src/steps/running/portion/uses.ts`, `src/steps/running/portion/waivers-read.ts` | the uses of the files judged, and the waivers with those the change adds |
+| `src/steps/running/portion/review-state.ts` | the state of each review, and what the reviewer is asked |
+| `src/steps/running/portion/spending.ts` | the budget of findings that the steps share |
+
+A check is to judge its files in portions of 8 MiB, so its memory does not grow with the repository ([decision 243](decisions.md#243-a-run-judges-its-files-in-portions)). This table says what each module gets on the way there:
 
 | Module | What it does | What it keeps |
 |---|---|---|
 | `src/core/law/typing.ts` | a typed file is a path, a type, its rules and its size, with no text (not built yet) | nothing |
 | `src/core/doors/disk.ts`, `src/adapters/disk/` | one reader of the repository's files, which tells a binary file by its first bytes, gives the size and the text, and refuses a file that changed during the run (not built yet) | three numbers for each file looked at, for the run |
 | `src/steps/running/portion/cut.ts` | cuts a list of typed files by their size (not built yet) | nothing |
-| `src/steps/running/portion/` | the script rules, what a rule sees, the companions, the uses, the waivers, the state of each review, the budget of findings, and the order of these steps for one portion (not built yet) | the texts of the portion |
-| `src/steps/running/script-guard.ts` | the guard of the runners and the 600 seconds of the rules belong to the run, so a step of a portion is handed the signal and starts neither (not built yet) | the time the rules have used |
-| `src/steps/opening/run-tools.ts` | takes in the type `RunningTools`, which both folders need (not built yet) | nothing |
 | `src/core/doors/readers.ts` | gives one reader for a run, and from it one for each portion that is let go with it (not built yet) | the declared names and the resolver, for the run |
 | `src/adapters/readers/` | one parse gives the tree and the uses, and `kept-trees.ts`, `uses-reads.ts` and the bound of the trees go (not built yet) | the trees and the uses of the portion |
 | `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, the uses, the names (not built yet) | the grammars of the thread |

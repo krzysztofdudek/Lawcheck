@@ -8,7 +8,7 @@ import type { CommandContext } from '../../steps/running/command.js';
 import { providerOf } from '../../steps/running/provider.js';
 import { callAll, NO_RECORD, preflight, remaining } from '../../steps/running/review-calls.js';
 import type { Answered, Calls } from '../../steps/running/review-calls.js';
-import type { Ask } from '../../steps/running/review-state.js';
+import type { Ask } from '../../steps/running/portion/review-state.js';
 import { present } from '../../core/text/present.js';
 
 export interface Prompted {

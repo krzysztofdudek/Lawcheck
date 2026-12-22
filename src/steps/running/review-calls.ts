@@ -6,7 +6,7 @@ import type { AnswerFinding } from '../../core/review/answer.js';
 import type { Asked, Provider } from '../../core/review/provider.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import type { RunTools } from '../opening/run-tools.js';
-import type { Ask } from './review-state.js';
+import type { Ask } from './portion/review-state.js';
 import { present } from '../../core/text/present.js';
 
 type CallTools = Pick<RunTools, 'record' | 'hide' | 'machine'>;

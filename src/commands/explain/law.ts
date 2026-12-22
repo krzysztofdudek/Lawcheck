@@ -7,10 +7,10 @@ import type { FolderAnswer, RuleAnswer, TypeAnswer } from '../../output/explain-
 import { reviewerInForce } from '../../steps/opening/configured.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
+import type { RunningTools } from '../../steps/running/running-tools.js';
 import { typeAll } from '../../steps/opening/work-files.js';
 import { recordedPasses } from '../../steps/running/review-passes.js';
-import { reviewOf } from '../../steps/running/review-state.js';
-import type { RunningTools } from '../../steps/running/running-tools.js';
+import { reviewOf } from '../../steps/running/portion/review-state.js';
 import { companionsFor } from './companions.js';
 import { chainOf, ruleItems } from './typed.js';
 import { present } from '../../core/text/present.js';

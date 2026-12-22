@@ -1,16 +1,16 @@
-import type { Passes } from '../../core/doors/verdicts.js';
-import type { Law } from '../../core/law/law.js';
-import type { ReviewerRule } from '../../core/law/rule-files.js';
-import type { AnswerFinding } from '../../core/review/answer.js';
-import { buildPrompt, FRAME, size } from '../../core/review/prompt.js';
-import { reviewKey } from '../../core/review/review-key.js';
-import type { ReviewerConfig } from '../../core/settings/settings.js';
-import { splitLines } from '../../core/text/lines.js';
-import { waivedLines } from '../../core/waivers/waivers.js';
-import type { Waiver } from '../../core/waivers/waivers.js';
+import type { Passes } from '../../../core/doors/verdicts.js';
+import type { Law } from '../../../core/law/law.js';
+import type { ReviewerRule } from '../../../core/law/rule-files.js';
+import type { AnswerFinding } from '../../../core/review/answer.js';
+import { buildPrompt, FRAME, size } from '../../../core/review/prompt.js';
+import { reviewKey } from '../../../core/review/review-key.js';
+import type { ReviewerConfig } from '../../../core/settings/settings.js';
+import { splitLines } from '../../../core/text/lines.js';
+import { waivedLines } from '../../../core/waivers/waivers.js';
+import type { Waiver } from '../../../core/waivers/waivers.js';
 import { contextOf } from './companions.js';
 import type { Companions } from './companions.js';
-import { present } from '../../core/text/present.js';
+import { present } from '../../../core/text/present.js';
 
 export interface ReviewRun {
   root: string;

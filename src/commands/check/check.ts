@@ -16,26 +16,26 @@ import { theChange } from '../../steps/opening/change.js';
 import type { Change } from '../../steps/opening/change.js';
 import { atBase } from '../../steps/opening/law-changes.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
-import { pairedWith, resolveCompanions } from '../../steps/running/companions.js';
-import type { Companions, CompanionRun } from '../../steps/running/companions.js';
+import { pairedWith, resolveCompanions } from '../../steps/running/portion/companions.js';
+import type { Companions, CompanionRun } from '../../steps/running/portion/companions.js';
 import { providerOf } from '../../steps/running/provider.js';
 import { askReviewer } from '../../steps/running/review-ask.js';
 import type { ReviewsMade } from '../../steps/running/review-ask.js';
 import { passesWith, verdictRoom } from '../../steps/running/review-passes.js';
 import type { Passes } from '../../core/doors/verdicts.js';
-import { reviewOf } from '../../steps/running/review-state.js';
-import type { Ask, ReviewRun } from '../../steps/running/review-state.js';
+import { reviewOf } from '../../steps/running/portion/review-state.js';
+import type { Ask, ReviewRun } from '../../steps/running/portion/review-state.js';
 import { rulesOfCommit } from '../../steps/running/rules-copy.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { guardRunner, withinRulesTime } from '../../steps/running/script-guard.js';
-import { boundTo, runScripts } from '../../steps/running/script-rules.js';
-import { ruleView } from '../../steps/running/script-view.js';
-import { spendAt, spendByFile } from '../../steps/running/spending.js';
+import { boundTo, runScripts } from '../../steps/running/portion/script-rules.js';
+import { ruleView } from '../../steps/running/portion/script-view.js';
+import { spendAt, spendByFile } from '../../steps/running/portion/spending.js';
 import { stopped } from '../../steps/running/stopped.js';
 import { untypedFindings } from '../../steps/running/untyped.js';
-import { readTheUses, usesFindings } from '../../steps/running/uses.js';
-import { readWaivers, waiversOfChange } from '../../steps/running/waivers-read.js';
-import type { WaiversOf } from '../../steps/running/waivers-read.js';
+import { readTheUses, usesFindings } from '../../steps/running/portion/uses.js';
+import { readWaivers, waiversOfChange } from '../../steps/running/portion/waivers-read.js';
+import type { WaiversOf } from '../../steps/running/portion/waivers-read.js';
 import { printedReport } from './answer.js';
 import { loadsRules, openFront } from './front.js';
 import type { Front } from './front.js';
@@ -80,7 +80,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const untyped = untypedFindings(law, options.full ? front.untyped : front.untyped.filter((path) => changed.has(path)));
   const budget = new FindingBudget();
 
-  const companionRun: CompanionRun = { view: ruleView(tools.readers, front, typed), reviewers, modules, copy };
+  const companionRun: Omit<CompanionRun, 'signal'> = { view: ruleView(tools.readers, front, typed), reviewers, modules, copy };
   const { raw, companions } = await runRules(tools, front, { companionRun, run, budget });
   const uses = await readTheUses(tools.readers, { root, files, read, typed, run, changed });
   spendByFile(budget, [...usesFindings(uses), ...untyped]);
@@ -107,7 +107,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
 }
 
 interface RulesOfRun {
-  companionRun: CompanionRun;
+  companionRun: Omit<CompanionRun, 'signal'>;
   run: TypedFile[];
   budget: FindingBudget;
 }

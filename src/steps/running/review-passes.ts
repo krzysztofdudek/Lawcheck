@@ -5,20 +5,23 @@ import { fileUnreadable, Stop } from '../../core/report/errors.js';
 import { VERDICTS } from '../../core/report/paths.js';
 import { count, plural } from '../../core/text/numbers.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
-import { pairedWith, resolveCompanions } from './companions.js';
-import type { CompanionRun } from './companions.js';
-import { reviewOf } from './review-state.js';
-import type { ReviewRun } from './review-state.js';
+import { pairedWith, resolveCompanions } from './portion/companions.js';
+import type { CompanionRun } from './portion/companions.js';
+import { reviewOf } from './portion/review-state.js';
+import type { ReviewRun } from './portion/review-state.js';
 import type { RunTools } from '../opening/run-tools.js';
 import type { RunningTools } from './running-tools.js';
-import { guardRunner } from './script-guard.js';
+import { guardRunner, withinRulesTime } from './script-guard.js';
 
-export async function verdictRoom(tools: RunningTools, reviews: ReviewRun, run: CompanionRun, typed: TypedFile[]): Promise<string> {
+type RoomRun = Omit<CompanionRun, 'signal'>;
+
+export async function verdictRoom(tools: RunningTools, reviews: ReviewRun, run: RoomRun, typed: TypedFile[]): Promise<string> {
   const { root, law, reviewers } = reviews;
   const paired = pairedWith(reviewers, typed);
   // The run guarded the runner only for the files it judges, and this counts every file of the law, so a run that judged none of a companion's files has not guarded it.
   if (paired.length > 0) guardRunner(tools, root);
-  const every = { ...reviews, companions: await resolveCompanions(tools, run, paired) };
+  const companions = await withinRulesTime(tools.rules, (signal) => resolveCompanions(tools, { ...run, signal }, paired));
+  const every = { ...reviews, companions };
   const needed = new Set<string>();
   const ids = waivable(law);
   for (const file of typed) {

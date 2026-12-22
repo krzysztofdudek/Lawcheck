@@ -5,7 +5,7 @@ import { listInForce } from '../../core/law/may-use.js';
 import { ruleKind } from '../../core/law/rule-files.js';
 import type { FileAnswer, Matched, Review, RuleItem } from '../../output/explain-file.js';
 import type { Opened } from '../../steps/opening/open-law.js';
-import { languageRead } from '../../steps/running/uses.js';
+import { languageRead } from '../../steps/running/portion/uses.js';
 import { present } from '../../core/text/present.js';
 
 export function chainOf(type: TypeDef): TypeDef[] {

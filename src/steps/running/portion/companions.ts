@@ -1,19 +1,17 @@
 import { join } from 'node:path';
-import type { RuleTask } from '../../core/doors/rules.js';
-import type { ReviewerRule } from '../../core/law/rule-files.js';
-import type { TypedFile } from '../../core/law/typing.js';
-import { errorItem, readError, Stop } from '../../core/report/errors.js';
-import type { ErrorItem } from '../../core/report/shapes.js';
-import { outcomeError, slowMessage } from '../../core/rule-answers/outcome-error.js';
-import type { CopyOfRules } from '../../core/rule-answers/outcome-error.js';
-import type { RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
-import { decode, isBinary } from '../../core/text/lines.js';
-import type { RunningTools } from './running-tools.js';
-import { withinRulesTime } from './script-guard.js';
+import type { RulesDoor, RuleTask } from '../../../core/doors/rules.js';
+import type { ReviewerRule } from '../../../core/law/rule-files.js';
+import type { TypedFile } from '../../../core/law/typing.js';
+import { errorItem, readError, Stop } from '../../../core/report/errors.js';
+import type { ErrorItem } from '../../../core/report/shapes.js';
+import { outcomeError, slowMessage } from '../../../core/rule-answers/outcome-error.js';
+import type { CopyOfRules } from '../../../core/rule-answers/outcome-error.js';
+import type { RuleFile, RuleOutcome } from '../../../core/rule-answers/shapes.js';
+import { decode, isBinary } from '../../../core/text/lines.js';
 import { boundTo } from './script-rules.js';
 import type { BoundRule } from './script-rules.js';
 import type { RuleView } from './script-view.js';
-import { present } from '../../core/text/present.js';
+import { present } from '../../../core/text/present.js';
 
 export interface ContextFile {
   path: string;
@@ -27,8 +25,8 @@ export interface CompanionRun {
   reviewers: Map<string, ReviewerRule>;
   modules?: string;
   copy?: CopyOfRules;
-  // The time the script rules of the run share; without it the companions have their own.
-  signal?: AbortSignal;
+  // The end of the time the script rules and the companions share.
+  signal: AbortSignal;
 }
 
 export function pairedWith(reviewers: Map<string, ReviewerRule>, files: TypedFile[]): BoundRule<TypedFile>[] {
@@ -67,7 +65,7 @@ function answered(run: CompanionRun, { rule, files }: BoundRule, outcome: RuleOu
   return new Map(files.map((file) => [file.path, filesFor(run, reviewer, file, outcome.paths?.get(file.path) ?? [])]));
 }
 
-function taskFor({ view, reviewers, modules = view.root }: CompanionRun, { rule, files }: BoundRule, signal: AbortSignal): RuleTask {
+function taskFor({ view, reviewers, modules = view.root, signal }: CompanionRun, { rule, files }: BoundRule): RuleTask {
   const { root, filesOf } = view;
   const ruleFile = join(modules, present(present(reviewers.get(rule)).companion).path);
   const serve = view.serve(files, `the companion of the reviewer rule ${rule}`);
@@ -78,10 +76,9 @@ function taskFor({ view, reviewers, modules = view.root }: CompanionRun, { rule,
 }
 
 // The caller first makes sure the runner can keep its limits (guardRunner). The module of each rule runs once over the files the rule judges, in a runner of its own as a script rule does, and gives each file the files that go into its prompt after the rule's context.
-export async function resolveCompanions({ rules }: RunningTools, run: CompanionRun, bound: BoundRule[]): Promise<Companions> {
+export async function resolveCompanions({ rules }: { rules: RulesDoor }, run: CompanionRun, bound: BoundRule[]): Promise<Companions> {
   if (bound.length === 0) return new Map();
-  const within = (signal: AbortSignal) => rules.runRules(bound.map((one) => taskFor(run, one, signal)));
-  const ran = await (run.signal === undefined ? withinRulesTime(rules, within) : within(run.signal));
+  const ran = await rules.runRules(bound.map((one) => taskFor(run, one)));
   const companions: Companions = new Map();
   const errors: ErrorItem[] = [];
   for (const [at, one] of bound.entries()) {

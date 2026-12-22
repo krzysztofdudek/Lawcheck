@@ -346,7 +346,7 @@
   {
     "id": "check-max-chars",
     "promise": "test 62",
-    "file": "src/steps/running/review-state.ts",
+    "file": "src/steps/running/portion/review-state.ts",
     "find": "if (characters > config.maxChars) {",
     "replace": "if (characters >= config.maxChars) {",
     "killedBy": "test 62: a prompt larger than reviewer.max_chars is never sent"
@@ -666,7 +666,7 @@
   {
     "id": "check-crash-before-count",
     "promise": "test 1517",
-    "file": "src/steps/running/script-rules.ts",
+    "file": "src/steps/running/portion/script-rules.ts",
     "find": "if (crashes.length > 0) {",
     "replace": "if (crashes.length > 0 && !budget.passed()) {",
     "killedBy": "test 1517: of two faults of neighbouring steps check reports the earlier one, with its text and with no call, from finding the law to reading the uses"
