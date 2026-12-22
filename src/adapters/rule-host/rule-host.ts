@@ -1,6 +1,6 @@
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import type { RawFinding, RuleOutcome } from '../../core/rule-answers/shapes.js';
-import { points } from '../../core/text/numbers.js';
+import { points, withAmount } from '../../core/text/numbers.js';
 import { runnerLimit } from '../machine/capacity.js';
 import type { StepRecord } from '../machine/step-record.js';
 import type { Lifetime } from '../processes/lifetime.js';
@@ -35,7 +35,7 @@ export class RuleHost {
 
 function kept(run: RuleRun, own: FindingBudget, findings: RawFinding[]): RawFinding[] {
   let chars = 0;
-  for (const finding of findings) chars += points(finding.message);
+  for (const finding of findings) chars += points(withAmount(finding.message, finding.amount));
   const into: RawFinding[] = [];
   const budget = run.budget ?? new FindingBudget();
   budget.take(run.rule, into, findings);

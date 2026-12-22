@@ -77,7 +77,7 @@ function isCount(value: unknown): boolean {
 function isWhole(read: FromRunner): boolean {
   if (read.kind === 'ask') return read.what === 'tree' || read.what === 'uses';
   if (read.kind === 'too-long') return isCount(read.count);
-  if (read.kind === 'too-many') return isCount(read.count) && (read.chars === undefined || isCount(read.chars));
+  if (read.kind === 'too-many') return isCount(read.count) && read.count > 0 && (read.chars === undefined || isCount(read.chars));
   if (read.kind === 'background' || read.kind === 'threw' || read.kind === 'uncloneable' || read.kind === 'load-failed') return typeof read.message === 'string';
   return true;
 }

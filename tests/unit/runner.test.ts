@@ -226,7 +226,7 @@ test('test 1851: the file a companion gets has is(), and tree() on a file it kep
 });
 
 test("test 1852: a message that a rule forges on the runner's channel without what its kind holds crashes the rule", async () => {
-  const forged = ["{ kind: 'too-long' }", "{ kind: 'too-many' }", "{ kind: 'too-many', count: 1, chars: 'x' }", "{ kind: 'threw' }", "{ kind: 'uncloneable', message: 7 }"];
+  const forged = ["{ kind: 'too-long' }", "{ kind: 'too-many', count: 0, chars: 1e15 }", "{ kind: 'load-failed' }", "{ kind: 'background' }", "{ kind: 'too-many' }", "{ kind: 'too-many', count: 1, chars: 'x' }", "{ kind: 'threw' }", "{ kind: 'uncloneable', message: 7 }"];
   for (const message of forged) {
     await withRule(
       `export function check() {\n  process._send(${message}, undefined, {}, () => {});\n  return new Promise(() => {});\n}\n`,
@@ -236,4 +236,14 @@ test("test 1852: a message that a rule forges on the runner's channel without wh
       },
     );
   }
+});
+
+test('test 1857: a long message that a rule writes past its runner crashes the rule before a number is written into it', async () => {
+  await withRule(
+    "export function check() {\n  process._send({ kind: 'result', value: [{ message: '{amount}'.repeat(2_000_000), amount: 1e308 }] }, undefined, {}, () => {});\n  return new Promise(() => {});\n}\n",
+    async (root, ruleFile) => {
+      const outcome = await runRule({ root, rule: 'r', ruleFile, files: [file('a.ts', ['x'])], filesOf, timeoutMs: 5000 });
+      assert.deepEqual(outcome, { crash: 'returns a message of 16,000,000 characters, and a message holds at most 4,096, for a.ts' });
+    },
+  );
 });

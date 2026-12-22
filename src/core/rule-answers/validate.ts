@@ -16,7 +16,10 @@ function valueName(value: unknown): string {
 
 function messageProblem(message: unknown): string | null {
   if (message === undefined || message === null || message === '') return 'a finding without a message';
-  return typeof message === 'string' ? null : `a finding whose message is ${valueName(message)}, not a string`;
+  if (typeof message !== 'string') return `a finding whose message is ${valueName(message)}, not a string`;
+  // The runner refuses a long message, but a rule can write past it, and a number written into each {amount} of a message of megabytes makes a text no string can hold.
+  const length = points(message);
+  return length > MESSAGE_CHARS ? `a message of ${count(length)} characters, and a message holds at most ${count(MESSAGE_CHARS)},` : null;
 }
 
 function placeProblem(path: unknown, file: RuleFile): string | null {
