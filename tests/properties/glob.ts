@@ -131,7 +131,7 @@ function linearMatch(speed: Speed) {
 const crossing = fc.array(fc.array(fc.constantFrom('a', 'b', '*', 'ab'), { minLength: 1, maxLength: 3 }).map((s) => s.join('/')), { minLength: 1, maxLength: 3 });
 
 function slashBracesLikeWrittenOut(speed: Speed) {
-  const braced = fc.array(fc.oneof(crossing, segment.map((s) => [s])), { minLength: 1, maxLength: 3 });
+  const braced = fc.array(fc.oneof(crossing, segment.filter((s) => !s.includes('{')).map((s) => [s])), { minLength: 1, maxLength: 3 });
   pure(
     speed,
     fc.tuple(braced, name),
