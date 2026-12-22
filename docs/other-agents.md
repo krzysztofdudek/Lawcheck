@@ -2,7 +2,7 @@
 
 Gemini CLI and other coding agents work with Lawcheck through one line in their instructions file. That line tells the agent to run `lawcheck prime` at the start of every session. The text that `lawcheck prime` prints is the primer. The primer lists the types and rules of the [law](concepts.md#law). It tells the agent to check its code with `lawcheck check` after each change.
 
-Lawcheck has a plugin for Claude Code, Codex and GitHub Copilot CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With the agents of this page, Lawcheck checks an edit only when the agent runs `lawcheck check`.
+Lawcheck has a plugin for Claude Code, Codex and GitHub Copilot CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With every agent, Lawcheck checks an edit only when the agent runs `lawcheck check`.
 
 The outputs below come from a repository with this law. Its [script rule](concepts.md#script-rule) `no-console` is the rule of [The first type and the first rule](first-law.md):
 
@@ -44,7 +44,7 @@ Lawcheck checks this repository's code against its law: the file types and the r
 
 How to work here
 - Before you create a file, or first edit a file of a type new to you: lawcheck explain <path>
-- After you change code: lawcheck check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- After you change code, run lawcheck check yourself: no plugin of Lawcheck runs it for you, and the gate of the repository, a git hook or CI, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
 - Exit 0: nothing blocks; warnings are advisory. Exit 1: the code breaks the law; fix the code. Exit 2: Lawcheck or the law is broken; fix what the error names, not the code.
 - Never report work as done while lawcheck check exits 1.
 - A failing run ends with a next line; do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
@@ -121,7 +121,7 @@ The agent describes the folders as types, writes down which type uses which toda
 ## If it goes wrong
 
 - The shell finds no `lawcheck` when the agent runs it, because the project keeps Lawcheck as a dev dependency. A dev dependency is not on the `PATH`. Write the command of your package manager, such as `pnpm exec lawcheck prime`, in the line of the instructions file ([Add one line to the instructions file](#_1-add-one-line-to-the-instructions-file)). When the `runner` setting names your package manager, the first line of the primer gives the same command.
-- The agent says it is done while `lawcheck check` exits 1. The primer forbids it. Lawcheck has no plugin that stops these agents. A CI job that runs `lawcheck check` fails the change ([Check in CI what the agent skips](#_4-check-in-ci-what-the-agent-skips)).
+- The agent says it is done while `lawcheck check` exits 1. The primer forbids it, and no plugin of Lawcheck stops an agent. A CI job that runs `lawcheck check` fails the change ([Check in CI what the agent skips](#_4-check-in-ci-what-the-agent-skips)).
 - `lawcheck check` says "no base". The primer tells the agent to pass `--base` with the branch it started from.
 - The law is not valid. `prime` prints the primer without its part about the law, then the errors. It exits 2.
 

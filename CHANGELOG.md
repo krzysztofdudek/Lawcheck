@@ -4,9 +4,24 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Before you upgrade
+
+- The plugins for Claude Code, Codex and GitHub Copilot CLI no longer check your code. In 0.1.0 they ran `lawcheck check` after an edit and before the agent finished, and sent the agent back while its files broke the law. If you have the plugin and no git hook or CI job that runs `lawcheck check`, nothing checks the code after the update unless you or the agent run that command. Set up one of the two before you update the plugin: `lawcheck docs ci` has both.
+- The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
+- In Codex, open `/hooks` after the update and trust the hook of Lawcheck again. Codex does not run a changed hook until you do.
+
+### Changed
+
+- The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
+
+### Removed
+
+- The plugin no longer tells you at the end of a turn that the agent added a waiver or changed the law. `lawcheck check` against a base still names both in its notes.
+- The plugin keeps no file for a session. The files of an older plugin stay in its data folder, and nothing reads them, so you can delete them.
+
 ### Fixed
 
-- On Windows, the hooks of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hooks now end a run by its id only while it is still running.
+- On Windows, a hook of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hook now ends a run by its id only while it is still running.
 - On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
 
 ## [0.1.0] - 2026-11-27

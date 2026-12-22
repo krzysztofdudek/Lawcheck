@@ -52,7 +52,7 @@ Lawcheck never judges a file that git does not track and `.gitignore` names, bec
 
 ## Another coding agent
 
-Add one line to the agent's instructions file: Run `lawcheck prime` at the start of every session and follow it. The text that `lawcheck prime` prints tells the agent to run `lawcheck check` after each change of code. With another agent, no hook checks a file after an edit. [Other coding agents](other-agents.md#_1-add-one-line-to-the-instructions-file) shows what the agent reads and what it skips.
+Add one line to the agent's instructions file: Run `lawcheck prime` at the start of every session and follow it. The text that `lawcheck prime` prints tells the agent to run `lawcheck check` after each change of code. [Other coding agents](other-agents.md#_1-add-one-line-to-the-instructions-file) shows what the agent reads and what it skips.
 
 ## The pages in the terminal
 

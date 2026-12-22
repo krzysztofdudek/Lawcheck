@@ -4,13 +4,9 @@ Lawcheck fits beside `AGENTS.md`, ArchUnit, eslint-plugin-boundaries, import-lin
 
 Lawcheck checks your code against a [law](concepts.md#law) you write in `.lawcheck/law.yaml`. The law names the [types](concepts.md#type) of your files, which types each type may [use](concepts.md#use), and the [rules](concepts.md#rule) each type keeps.
 
-In Claude Code, a turn is the work of the agent on one prompt, from your message to its answer. The Lawcheck plugin does three things there:
+In Claude Code, a turn is the work of the agent on one prompt, from your message to its answer. The Lawcheck plugin gives the agent the law when a session starts. It checks no file.
 
-- It gives the agent the law when a session starts.
-- It checks each file the agent edits.
-- It checks the files of the turn before the turn ends.
-
-A CI job checks the same law before the merge. It needs no key and no network.
+A git hook or a CI job checks the law before the merge. It needs no key and no network.
 
 ## `CLAUDE.md` and `AGENTS.md`
 
@@ -62,7 +58,7 @@ Lawcheck runs on Node 24 or later. A Java or Python build needs Node in its CI i
 
 | Your case | Use |
 |---|---|
-| One language, and the tool already holds your layers in the test suite or the linter | that tool; add Lawcheck for reviewer rules, or for the check inside the agent's turn in Claude Code, Codex or Copilot CLI |
+| One language, and the tool already holds your layers in the test suite or the linter | that tool; add Lawcheck for reviewer rules |
 | Two or more languages under one set of layers | Lawcheck: one law and one form of finding for all of them |
 | A cycle rule, a naming rule or another rule the tool checks in its language, in a repository that Lawcheck checks | both: the tool keeps that rule, and the law keeps `may_use` and the rules of the other languages |
 | Your code is in a language Lawcheck does not read, such as Swift | a tool of that language, such as Harmonize for Swift, or Semgrep and `ast-grep` for patterns of syntax |
@@ -82,7 +78,7 @@ The services among them charge per person, per review or in credits.
 
 A review bot reads the whole pull request. It comments on the change as a whole, with your rules or without them. The reviewer of Lawcheck is the model that judges a reviewer rule. Each call sends it one file and one rule. A rule can name more files in its `context` key for the reviewer to read beside that file. The reviewer sees nothing else of the repository. A reviewer rule cannot judge a requirement that spans the files of a change, such as a new handler that comes with its test.
 
-Lawcheck checks before the pull request exists. In Claude Code and Codex, it checks after each edit the agent makes with an edit tool and before the agent ends its turn, and in Copilot CLI before the agent ends its turn. A file the agent writes through the shell waits for the check before the end of the turn. Lawcheck checks uses and script rules with no model. A second check of the same code prints the same output.
+Lawcheck can check before the pull request exists, when the agent runs `lawcheck check` or in a git hook. Lawcheck checks uses and script rules with no model. A second check of the same code prints the same output.
 
 A reviewer rule needs a model. `lawcheck check --review` asks the model once for each file and each rule that binds it. You commit `.lawcheck/verdicts`, where Lawcheck records each pass as a [verdict](concepts.md#verdict). A later check reads the pass in place of a call. Lawcheck sends the file again only after the file, the rule, its `why` or its `context` changes. CI reads the committed verdicts, with no model and no key. When a changed file has no recorded pass of an enforced reviewer rule, CI fails the job with the error `not-reviewed`. You run `lawcheck check --review` before the push ([CI and git hooks](ci.md)).
 
@@ -99,7 +95,7 @@ Lawcheck writes no annotation into the pull request by itself. A review bot comm
 | You want comments on the whole change, including on what no rule names | a review bot |
 | A rule must hold in every file of a kind, and the agent must hear it before it opens a pull request | Lawcheck |
 | Your code may not go to a hosted model | Lawcheck with uses and script rules, which send nothing, and reviewer rules through `ollama` on a machine you run |
-| You want both of the above | both: the bot reviews the pull request, and Lawcheck holds the law at each edit and in CI |
+| You want both of the above | both: the bot reviews the pull request, and Lawcheck holds the law in a git hook and in CI |
 | Your architecture tool already prints annotations on the lines of the pull request, as `deptrac` does in GitHub Actions ([deptrac's page on formatters](https://deptrac.github.io/deptrac/formatters/), read on 2026-11-24) | that tool |
 | You want annotations on the lines of the pull request, and no tool of yours prints them | a review bot, or Lawcheck with the annotation script of `lawcheck docs ci-findings` or with `check --sarif` and GitHub code scanning |
 
@@ -107,33 +103,19 @@ Lawcheck writes no annotation into the pull request by itself. A review bot comm
 
 A Claude Code hook runs a script on an event of the session. Exit 2 from a hook blocks the action. Claude Code then hands the message of the hook to the agent. A hook of your own can run any program, such as your linter or your tests, on any event Claude Code has. The event `PreToolUse` comes before a tool runs.
 
-Your hook goes further than Lawcheck in two places:
-
-- A hook on `PreToolUse` can stop an edit before Claude Code writes it. The plugin checks a file after the write.
-- A hook can start any program, such as your linter. A script rule cannot start a program.
+Your hook goes further than the Lawcheck plugin: it can stop an edit before Claude Code writes it, or send the agent back before it ends its turn. The plugin does neither. Its one hook gives the agent the output of `lawcheck prime` when a session starts ([The Claude Code plugin](plugin.md)).
 
 Your linter, run from such a hook, checks only its own rules. It cannot check a `may_use` list across languages or run a reviewer rule.
 
-The Lawcheck plugin adds the law to the session ([The Claude Code plugin](plugin.md)):
+A hook of your own can run `lawcheck check <file>` too. Lawcheck exits 1 when the file breaks the law. It exits 2 when the law or the setup has an error. Claude Code blocks on exit 2 of a hook. So your hook turns the exit 1 of Lawcheck into exit 2. For an exit 2 of Lawcheck, your hook decides for itself what to do.
 
-- When a session starts, the agent gets the output of `lawcheck prime`.
-- After each `Write`, `Edit` or `NotebookEdit`, the plugin checks the edited file. The agent gets the output when the file breaks the law.
-- Before the agent ends its turn, the plugin checks the files that changed since the prompt and the files of the commits made during the turn. While they break the law, the plugin sends the agent back, three times at most. It does not send the agent back a second time in a row with the same output. After the last return, the plugin lets the agent finish. It tells you that the check still fails.
-- Each check has a deadline five seconds shorter than the time Claude Code gives the hook. Past the deadline, the plugin ends Lawcheck and its child processes.
-
-A hook of your own can run `lawcheck check <file>` too. Lawcheck exits 1 when the file breaks the law. It exits 2 when the law or the setup has an error. Claude Code blocks on exit 2 of a hook. So your hook turns the exit 1 of Lawcheck into exit 2. For an exit 2 of Lawcheck, your hook decides for itself what to do. Each of the two checks of the plugin has its own setting: `check_after_edit` and `check_before_stop`. You can turn off the check that your hook replaces.
-
-Cursor, Copilot, Codex and Gemini CLI have hooks on similar events. In each of them, exit 2 from a hook blocks the action. Lawcheck ships a plugin for Claude Code, Codex and Copilot CLI, and Cursor loads the one for Claude Code through its support for Claude Code plugins. In the other agents, a hook you write runs `lawcheck check`. Without such a hook, the agent checks only when it follows its instructions file. A CI job catches what the agent skips.
-
-Lawcheck sends the agent back before the end of its turn in Claude Code, Codex and Copilot CLI. No session of Cursor has run the plugin ([Lawcheck in Cursor](cursor.md)). In another agent, a hook of that agent that runs the linter of each language fits that loop better. Lawcheck can add the law in a CI job.
+Cursor, Copilot, Codex and Gemini CLI have hooks on similar events. In each of them, exit 2 from a hook blocks the action. Lawcheck ships a plugin for Claude Code, Codex and Copilot CLI. Cursor loads the one for Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). A CI job catches what the agent skips.
 
 | Your case | Use |
 |---|---|
 | Your hook runs the linter and the tests, and the linter already holds your layers | your hook |
-| You want the law checked inside the turn, on the files of the turn, with at most three returns | the Lawcheck plugin, in Claude Code, Codex or Copilot CLI |
-| Your hook runs the tests, and the law holds your layers | both: your hook runs the tests, and the plugin checks the law |
-| You work in Cursor, and you want the agent sent back after each edit | a Cursor hook of your own, since no session of Cursor has run the Lawcheck plugin; Lawcheck can add the law in CI |
-| You work in another agent that has hooks, and you want the agent sent back after each edit | the agent's own hook with the linter of each language, since the Lawcheck plugin runs only in Claude Code, Codex and Copilot CLI, and loads in Cursor; Lawcheck can add the law in CI |
-| You work in another agent, and the law holds rules that no linter knows, such as `may_use` across languages | a hook you write that runs `lawcheck check` before the agent finishes, and the same check in CI |
+| You want the law checked inside the turn, and the agent sent back | a hook you write that runs `lawcheck check` |
+| Your hook runs the tests, and the law holds your layers | both: your hook runs the tests, and a git hook or CI checks the law |
+| The law holds rules that no linter knows, such as `may_use` across languages | a hook you write that runs `lawcheck check` before the agent finishes, and the same check in CI |
 
 Next: [I want to](i-want-to.md)

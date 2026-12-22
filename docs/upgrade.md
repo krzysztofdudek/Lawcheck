@@ -122,12 +122,11 @@ In a project, start Lawcheck through the package manager, as in `pnpm exec lawch
 
 ## 3. Update the Claude Code plugin
 
-If you do not use the Claude Code plugin, skip this step. The plugin of 0.1.0 runs the same four hooks as the plugins of alpha.5 and alpha.6. The agent can now start its skill `/lawcheck:setup` itself when you ask it for a law ([The setup skill](plugin.md#the-setup-skill)). From alpha.5, the skill also follows the new steps of `lawcheck docs agent-setup`, which the [Changelog](changelog.md) lists.
+If you do not use the Claude Code plugin, skip this step. The plugin of 0.1.0 runs the same four hooks as the plugins of alpha.5 and alpha.6. A plugin newer than 0.1.0 has the hook of the session start alone and checks no file, so set up a git hook or a CI job before you update to it ([CI and git hooks](ci.md)). The agent can now start its skill `/lawcheck:setup` itself when you ask it for a law ([The setup skill](plugin.md#the-setup-skill)). From alpha.5, the skill also follows the new steps of `lawcheck docs agent-setup`, which the [Changelog](changelog.md) lists.
 
-From alpha.4, the plugin also adds the four things that alpha.5 brought ([The Claude Code plugin](plugin.md)):
+From alpha.4, the plugin also adds three things that alpha.5 brought ([The Claude Code plugin](plugin.md)):
 
 - the skill `/lawcheck:setup`, which writes the first law of a repository with you;
-- one message to you at the end of a turn in which the agent added a waiver, or changed or deleted a file of the law;
 - one message to you in each session, when the law has a reviewer rule and `.lawcheck/config.yaml` sets no reviewer;
 - the word `Lawcheck:` at the start of each of its messages, where alpha.4 started some with `lawcheck:`.
 
