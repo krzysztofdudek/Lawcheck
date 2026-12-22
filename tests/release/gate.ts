@@ -25,7 +25,7 @@ export interface Found {
 
 const took = (job: Job): number | null => (job.started_at === null || job.completed_at === null ? null : Date.parse(job.completed_at) - Date.parse(job.started_at));
 
-// The mark stands in only where GitHub gave no machine: a part that ran on one and did not end green stays red.
+// The mark stands in only where GitHub gave no machine: a part that ran on one in its last attempt and did not end green stays red.
 const unmanned = (job: Job): boolean => job.conclusion !== 'success' && !job.runner_name;
 
 function rowOf(name: string, os: string, { jobs, mark }: Found): Row {

@@ -55,10 +55,10 @@ On a commit whose version is on npm already, the same command is a rehearsal. It
 The release goes out in this order. The marketplace names the plugin by the tag of its release, and no agent can install the plugin while `main` names a tag that GitHub does not have ([decision 242](design/decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)).
 
 1. The rehearsal on `main` is green.
-2. The version commit goes on a branch `release/X.Y.Z`. It sets the new version in `package.json`, `package-lock.json` and the three manifests of the plugin, the new tag in the `ref` of `.claude-plugin/marketplace.json`, the section of the CHANGELOG, and the results of the four points below in `tests/release/results.json`. The push of the branch starts CI, whole on Linux. That run does not ask for the tag.
+2. The version commit goes on a branch `release/X.Y.Z`. It sets the new version in `package.json`, `package-lock.json` and the three manifests of the plugin, the new tag in the `ref` of `.claude-plugin/marketplace.json`, the section of the CHANGELOG, and the results of the four points below in `tests/release/results.json`. The push of the branch starts CI, whole on Linux. That run does not ask for the tag, so its check `commit set` can be green while the one of the pull request, which asks, is red. The gate reads the run of the push. Before the merge I look at the run of the pull request.
 3. I start the release gate on that branch. It waits for the run of CI and is green only when that run is.
 4. I push the tag of the commit, `git push origin vX.Y.Z`. The release workflow finds the green gate of that commit, compares the sha256 of its package and publishes that file. It builds nothing and tests nothing again.
-5. When npm has the version, I merge the pull request of the branch. Its job `plugin` was red until the tag was there, so I run it again first. From the merge on, the agents install the plugin of the new release.
+5. When npm has the version, I merge the pull request of the branch. Its job `plugin` was red until the tag was there, so I run it again first. The job looks only for the tag, not for the version on npm, so it can pass before the publish. From the merge on, the agents install the plugin of the new release.
 
 Until step 5, `main` names the release before, so a red at any earlier step changes nothing for the agents:
 
@@ -68,13 +68,15 @@ Until step 5, `main` names the release before, so a red at any earlier step chan
 
 Four points need a person or a model, so they are no part of the gate. The gate reads their results from `tests/release/results.json`, where each has the version it was run for and the word `green`. A release without them is red: `projects` (projects that already have a law get the same result from both versions), `reviewers` (each real reviewer rejects a bad file and passes a good one), `setup` (the setup skill writes laws that work) and `texts` (the README, the site, the plugin and the changed pages of `docs/` are true for this version).
 
+The gate compares only the version of a result. When the commit changes after a point was run, its result stays green, so I run the point again when the change touches what it checks.
+
     { "projects": { "version": "X.Y.Z", "result": "green" }, "reviewers": …, "setup": …, "texts": … }
 
 GitHub sometimes has no Mac for a run. Then I cancel the run once its other parts have ended, and run every macOS part on my own Mac, in a clean checkout of the same commit after `npm ci`:
 
     node tests/release/macos-set.ts <number of the run>
 
-When all of them are green, the command leaves the mark `macOS set` at the commit, and I run the job `release gate` again. It takes the mark in place of the parts that got no machine. A macOS part that ran on GitHub and was red stays red.
+When all of them are green, the command leaves the mark `macOS set` at the commit, and I run the job `release gate` again. It takes the mark in place of the parts that got no machine. A macOS part that got a machine in its last attempt and was red stays red.
 
 When `node film/check.mjs` failed on a change since the last release, the loop is rendered again with `node film/render.mjs` ([film/README.md](film/README.md)).
 

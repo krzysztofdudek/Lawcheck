@@ -789,6 +789,8 @@ Not taken: a branch `release` that the release workflow moves after the publish.
 
 Why: this is the owner's decision, 2026-12-22. The commit set ran again after the tag of every release and stopped none, for 7 to 11 minutes each. Of the 61 red jobs in 62 whole Nightlies of November, two showed a fault of the product.
 
+What it does not check yet: whether the code changed after one of the four points in `tests/release/results.json` was run. The gate compares the version of each result and nothing else, so a result written before a fix passes after it.
+
 What it gives up:
 
 - the commit set in shuffled order, so a test that leans on what another left is found only when the order changes for another reason. It says nothing of a release;
