@@ -13,6 +13,13 @@ export function readerGone(error: unknown): boolean {
   return code === 'EPIPE' || code === 'ENOTCONN';
 }
 
+// Bytes that a reader has not taken hold the process for as long as that reader likes, and Node has no public call that gives up on them: destroy() of a standard stream leaves its handle open. A run that leaves waits for no reader, so it closes the handle, and what was not taken is lost, as it is when process.exit ends the process.
+function letGo(stream: NodeJS.WriteStream): void {
+  if (stream.writableLength === 0) return;
+  stream.on('error', () => undefined);
+  Reflect.get(stream, '_handle')?.close?.();
+}
+
 export interface Started {
   json: boolean;
   command: string | null;
@@ -49,6 +56,7 @@ export class RunEnding {
     this.isWriting = true;
     process.stdout.on('error', () => undefined);
     process.stdout.write(bytes, (error) => {
+      if (this.isLeaving) return;
       if (!error || readerGone(error)) return this.end(code);
       const cause = codeOf(error) ?? 'an error';
       const { code: lost, message } = fileUnwritable(null, { message: `standard output cannot be written (${cause}), so the result is lost` });
@@ -86,9 +94,9 @@ export class RunEnding {
     void this.started.endWorker().then(() => this.leave(code));
   }
 
-  // What the reader of standard error has not taken holds the process for as long as that reader likes, so a run that does not wait for it still exits at once.
   private leave(code: number): void {
-    if (this.unwritten > 0) process.exit(code);
+    letGo(process.stdout);
+    letGo(process.stderr);
     setTimeout(() => process.exit(code), LEAVE_MS).unref();
   }
 }

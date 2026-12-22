@@ -911,7 +911,9 @@ Why: this is the owner's decision. On a law of 139 types the shortened text kept
 
 A run that has written its result ends the command's worker, sets the exit code and calls nothing more. Nothing of Lawcheck holds the process then, so Node ends it.
 
-Two cases still call `process.exit`. The first is a process that something else holds, such as a module of `NODE_OPTIONS` with a timer: the run calls it 1 second after the worker has ended. The second is a run that a signal or a limit ends while the reader of standard error has not taken every line: the run calls it at once, as before.
+A run that a signal or a limit ends does not wait for a reader that has stopped taking its output. It closes standard output and standard error, and what the reader has not taken is lost, as `process.exit` would lose it. Node has no public call for this, so the run closes the handle of the stream.
+
+One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
 
 Why: decision [232](#232-a-run-ends-the-commands-worker-before-it-exits) ended the worker first, and runs of 0.1.0 still wrote their whole result and never ended. The thread that waits needs no worker. V8 compiles functions of the main thread on background threads. When such a thread needs memory while a collection runs and the heap is far past its limit, it asks the main thread to collect and waits. `process.exit` ends the background threads before it lets go of the heap, so the main thread waits for the thread that waits for it. A large result makes this likely, because its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, and that frees the thread.
 
@@ -919,4 +921,8 @@ A native stack shows both sides: the main thread in `WorkerThreadsTaskRunner::Sh
 
 The 1 second for a worker that does not end is gone. `process.exit` waits for the same worker, so the call could end nothing sooner, and it could start the wait described here.
 
-What stays open: the two cases above can still meet the fault.
+What stays open:
+
+- A process that something else holds can still meet the fault.
+- In that second the module still runs. When it fails with an error nobody catches, Node ends the process with exit 1, also after a check that passed.
+- Node drops the listeners of signals while it lets go of the heap. A signal in those milliseconds ends the process as that signal does, with no exit code of Lawcheck. The result is whole by then.

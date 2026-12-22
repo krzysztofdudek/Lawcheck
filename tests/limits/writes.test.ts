@@ -183,3 +183,54 @@ test('test 1901: a run exits with its code although a module of the user holds t
     assert.equal(JSON.parse(result.stdout).result, 'fail');
   });
 });
+
+// The hook writes how the run left. In a process whose memory holds a large result, process.exit can wait forever for a thread of V8, but only now and then, so a call of it is red on every try.
+const LEFT_BY = [
+  "import { isMainThread } from 'node:worker_threads';",
+  "import { writeFileSync } from 'node:fs';",
+  "if (isMainThread && (process.argv[1] ?? '').endsWith('cli.js')) {",
+  '  const exit = process.exit;',
+  "  let left = 'by itself';",
+  "  process.exit = function (code) { left = 'by process.exit'; return exit.call(process, code); };",
+  "  process.on('exit', () => writeFileSync(process.env.LAWCHECK_TEST_EXIT, left));",
+  '}',
+  '',
+].join('\n');
+
+function leftBy(dir: string): { env: NodeJS.ProcessEnv; left: () => string } {
+  const hook = join(dir, 'left.mjs');
+  const seen = join(dir, 'exit.txt');
+  writeFileSync(hook, LEFT_BY);
+  return { env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}`, LAWCHECK_TEST_EXIT: seen }, left: () => readFileSync(seen, 'utf8') };
+}
+
+test('test 1902: a run that a signal ends while its caller has not taken the result or standard error ends by itself, without process.exit', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  const many = "export function check({ files: [file] }) { const out = []; for (let i = 0; i < 9000; i++) out.push({ line: 1, message: `${file.path} ${i} ${'x'.repeat(375)}` }); return out; }\n";
+  const flood = "export function check() { const line = 'noise '.repeat(100); for (let i = 0; i < 20000; i++) console.log(line); return [{ message: 'm' }]; }\n";
+  await withSample(
+    async (s, dir) => {
+      const { env, left } = leftBy(dir);
+      const result = await startProgram([LATE_READER, CLI, 'signal', 'check', '--full', '--json'], s, GIT_ENV, { env, stderr: /^error\[stopped\]  stopped by SIGTERM\n$/, outside: ['exit.txt'] }).ended;
+      assert.equal(result.code, 2);
+      assert.ok(result.stdout.length < 9_000_000, `the caller took ${result.stdout.length} characters`);
+      assert.equal(left(), 'by itself');
+    },
+    { onMain: (s) => setRule(s, 'no-console', many) },
+  );
+  await withSample(
+    async (s, dir) => {
+      write(s, 'src/core/discount.ts', 'export const d = 1;\n');
+      const { env, left } = leftBy(dir);
+      const running = startProgram([LATE_READER, CLI, 'exit', 'check', '--base', 'main', '--json'], s, GIT_ENV, { env, stderr: /^noise /, outside: ['exit.txt'] });
+      await running.output(/\n\}\n$/, 'stdout');
+      running.kill('SIGTERM');
+      const result = await running.ended;
+      assert.equal(result.code, 1);
+      assert.ok(result.stderr.length < 'noise '.repeat(100).length * 20_000);
+      assert.equal(left(), 'by itself');
+    },
+    { onMain: (s) => setRule(s, 'no-console', flood) },
+  );
+});
