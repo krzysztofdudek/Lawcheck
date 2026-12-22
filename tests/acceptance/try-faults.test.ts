@@ -50,7 +50,7 @@ const tooMany: Fault = {
   ],
 };
 
-const MOVE = 'next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again';
+const MOVE = 'next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root';
 
 const noTimes = usage('--times 0', ['--times', '0'], 'the flag --times takes a number of at least 1');
 

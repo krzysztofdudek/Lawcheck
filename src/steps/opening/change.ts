@@ -21,7 +21,7 @@ export interface ChangeAsked {
   option: string | null;
   env: Environment;
   // base of config.yaml.
-  setting: string | null;
+  setting?: string | null;
   full?: boolean;
 }
 
@@ -48,7 +48,7 @@ function chosenBase(git: GitDoor, { root, option, env, setting }: ChangeAsked): 
   if (env.LAWCHECK_BASE) return { base: env.LAWCHECK_BASE, from: 'LAWCHECK_BASE' };
   const given = ciBase(env);
   if (given !== null) return given;
-  if (setting !== null) return { base: setting, from: SETTING };
+  if (setting) return { base: setting, from: SETTING };
   const base = git.defaultBase(root);
   return base === null ? null : { base, from: 'origin/HEAD' };
 }

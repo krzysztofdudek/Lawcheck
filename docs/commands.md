@@ -506,7 +506,7 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 
 ### --base `<ref>`
 
-`--base` gives the base for the `base` and `law-change` checks. Without the flag, `doctor` takes `LAWCHECK_BASE`, then the variables of a CI service, then `base` in `.lawcheck/config.yaml`, then `origin/HEAD`, as `check` does. The `base` line names the place the base came from.
+`--base` gives the base for the `base` and `law-change` checks. Without the flag, `doctor` takes it as `check` does ([The base](change.md#the-base)) and names it.
 
 ### --reviewer
 

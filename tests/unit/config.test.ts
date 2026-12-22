@@ -82,7 +82,7 @@ test('reviewer-slice §6: each config-invalid message', () => {
     ['- reviewer\n', 1, /^the config takes a mapping, not a sequence$/],
     ['reviewer:\n  ~: x\n', 2, /^the key '~' is no string; write it in quotes$/],
     ['reviewer:\n  provider: [\n', 3, /^the config does not parse/],
-    [BASE + '  model: twice\n', 4, /does not parse/],
+    [BASE + '  model: twice\n', 4, /^the key 'model' stands twice, first on line 3; keep one of the two$/],
   ];
   for (const [text, line, message] of cases) {
     const found = problems(text);
@@ -116,19 +116,22 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
     assert.deepEqual(readSettings(root, {}), {
       config: { ...DEFAULT_CONFIG, provider: 'openai', model: 'm', temperature: 0.5, timeout: 10, maxCalls: 3 },
       from: { provider: '.lawcheck/config.yaml', model: '.lawcheck/config.yaml', temperature: '.lawcheck/config.yaml', timeout: '.lawcheck/config.yaml', max_calls: '.lawcheck/config.yaml' },
+      base: null,
     });
     writeFileSync(join(root, LOCAL), 'reviewer:\n  provider: copilot-cli\n  max_calls: 7\n');
     assert.deepEqual(readSettings(root, { LAWCHECK_REVIEWER_PARALLEL: '2', LAWCHECK_REVIEWER_MAX_CHARS: '' }), {
       config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', model: null, temperature: null, timeout: 10, parallel: 2, maxCalls: 7 },
       from: { provider: LOCAL, timeout: '.lawcheck/config.yaml', max_calls: LOCAL, parallel: 'LAWCHECK_REVIEWER_PARALLEL' },
+      base: null,
     });
     const env = { LAWCHECK_REVIEWER_PROVIDER: 'ollama', LAWCHECK_REVIEWER_MODEL: 'e', LAWCHECK_REVIEWER_TEMPERATURE: '0.25', LAWCHECK_REVIEWER_TIMEOUT: '5', LAWCHECK_REVIEWER_MAX_CHARS: '9', LAWCHECK_REVIEWER_MAX_CALLS: '0' };
     assert.deepEqual(readSettings(root, env), {
       config: { provider: 'ollama', model: 'e', temperature: 0.25, timeout: 5, maxChars: 9, parallel: 4, maxCalls: 0 },
       from: { provider: 'LAWCHECK_REVIEWER_PROVIDER', model: 'LAWCHECK_REVIEWER_MODEL', temperature: 'LAWCHECK_REVIEWER_TEMPERATURE', timeout: 'LAWCHECK_REVIEWER_TIMEOUT', max_chars: 'LAWCHECK_REVIEWER_MAX_CHARS', max_calls: 'LAWCHECK_REVIEWER_MAX_CALLS' },
+      base: null,
     });
     // The text of another commit stands in for the config.yaml on disk.
-    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, temperature: null, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL } });
+    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, temperature: null, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL }, base: null });
     for (const [variable, value, message] of [
       ['LAWCHECK_REVIEWER_PROVIDER', 'copilot', /^the provider 'copilot' is unknown/],
       ['LAWCHECK_REVIEWER_MODEL', ' ', /^LAWCHECK_REVIEWER_MODEL takes a non-empty string/],
