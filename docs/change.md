@@ -88,7 +88,7 @@ note: this change edits the law that judges it: takes the rule no-console off th
 The second note says what the change does to the law that judges it. A pull request can change that law. It can take a rule off a type, or make a script rule return nothing. Such a pull request then passes its own check. The note names each change that Lawcheck finds when it compares the law with the base:
 
 - a type or a rule added or removed;
-- a rule made advisory or enforced, taken off a type or put on one;
+- a rule made advisory or enforced, taken off a type or put on one. A type keeps the rules of the types above it, so the note names the highest type that gains or loses a rule. A rule moved from a type to its parent reads only as put on the parent;
 - a changed `why`, `context`, `about`, `paths`, `content`, `may_use` or `waivers`;
 - a `may_use` list that lets a type use more, such as `widens may_use of the type library by command`, or `widens may_use of the type library to any file` when no list is left in force;
 - a type whose waivers Lawcheck reads again, such as `reads waivers in the type library`;
