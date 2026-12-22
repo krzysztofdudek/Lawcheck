@@ -1000,7 +1000,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/rule-asks.ts": [
     "tests/acceptance/languages.test.ts",
@@ -1024,7 +1025,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/run-names.ts": [
     "tests/acceptance/languages.test.ts",
@@ -1036,7 +1038,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/runes.ts": [
     "tests/acceptance/languages.test.ts",

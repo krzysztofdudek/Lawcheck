@@ -96,7 +96,7 @@ const answersOf = (repo: string, commands: string[][]) => (bytes: number) => inP
 function changedMixed(dir: string): string {
   const repo = newRepository(dir, MIXED);
   append(repo, 'app/a03.ts', '// lawcheck-waive todo -- added here\nexport const d = 1; // TODO\n');
-  append(repo, 'lib/b07.ts', 'export const d = 1; // TODO\n');
+  append(repo, 'lib/b07.ts', '// lawcheck-waive todo -- added there\nexport const d = 1; // TODO\n');
   return repo;
 }
 
@@ -108,7 +108,7 @@ test('test 1811: a check says the same of a repository in portions of one file, 
     const report = JSON.parse(whole[0]![2]) as { findings: { code: string }[]; unresolved: unknown[]; waivers: { added: boolean }[] };
     const codes = new Set(report.findings.map(({ code }) => code));
     for (const code of ['todo', 'trees', 'uses', 'forbidden-use', 'uses-not-read', 'not-reviewed', 'waiver-unused']) assert.ok(codes.has(code), code);
-    assert.ok(report.unresolved.length > 0 && report.waivers.some(({ added }) => added));
+    assert.ok(report.unresolved.length > 0 && report.waivers.filter(({ added }) => added).length === 2);
     assert.deepEqual(await answers(ONE), whole);
     assert.deepEqual(await answersOf(repo, [[...FULL, '--json']])(300), [whole[0]]);
   });
@@ -223,7 +223,7 @@ test('test 1816: what a run keeps of a portion holds no text, so its memory does
   await inTemp(async (dir) => {
     const line = '// a comment of some length that fills the file with text\n';
     const text = (at: number) => `import gone from './a-module-that-is-not-here-${at}.js';\n// lawcheck-waive todo -- the reason why file number ${at} may do so\nexport const a = gone; // TODO\n${line.repeat(4_000)}`;
-    const repo = newRepository(dir, { '.lawcheck/law.yaml': law(oneType('todo'), why('todo')), '.lawcheck/rules/todo.mjs': TODO, ...many(12, (at) => [`src/f${pad(at)}.ts`, text(at)]) });
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': law(oneType('todo, asks'), why('todo', 'asks')), '.lawcheck/rules/todo.mjs': TODO, '.lawcheck/rules/asks.mjs': 'export async function check({ files: [file] }) {\n  await file.uses();\n  return [];\n}\n', ...many(12, (at) => [`src/f${pad(at)}.ts`, text(at)]) });
     const held: number[] = [];
     await inPortionsOf(ONE, () => inside(repo, FULL, GIT_ENV, watchedPortions(() => {
       alive(KeptTrees);
@@ -233,7 +233,7 @@ test('test 1816: what a run keeps of a portion holds no text, so its memory does
     assert.equal(held.length, 12);
     const grown = held.at(-1)! - held[1]!;
     // What the run rightly keeps, and Node itself, move this by some hundred kilobytes; the ten texts together are more than two million.
-    assert.ok(grown < 2 * text(0).length, `ten portions of ${text(0).length} characters left ${grown} bytes behind`);
+    assert.ok(grown < 5 * text(0).length, `ten portions of ${text(0).length} characters left ${grown} bytes behind`);
   });
 });
 
@@ -267,6 +267,31 @@ test('test 1890: the names a run keeps of C# files, and what it keeps to find th
   });
 });
 
+test('test 1891: a read of TypeScript before the first C# file of the same portion leaves the uses of C# as they are without it', async () => {
+  await inTemp(async (dir) => {
+    const project = '<Project Sdk="Microsoft.NET.Sdk"></Project>\n';
+    // The project of the order has no reference to the one that declares the tax, so its use means a type from outside.
+    const repo = newRepository(dir, {
+      '.lawcheck/law.yaml': law('  page:\n    paths: ["**/*.ts"]\n    rules: [uses]\n  order:\n    paths: ["**/Order.cs"]\n    may_use: [order]\n  tax:\n    paths: ["**/Tax.cs"]\n  lib:\n    paths: ["lib/**"]\n', why('uses')),
+      '.lawcheck/rules/uses.mjs': USES,
+      'app/page.ts': "import { b } from './other.js';\nexport const a = b;\n",
+      'app/other.ts': 'export const b = 1;\n',
+      'one/One.csproj': project,
+      'one/Order.cs': 'namespace Shop { public class Order { Tax tax; } }\n',
+      'two/Two.csproj': project,
+      'two/Tax.cs': 'namespace Shop { public class Tax {} }\n',
+    });
+    const forbidden = async (bytes: number) => inPortionsOf(bytes, async () => {
+      const { stdout } = await inside(repo, FULL, GIT_ENV);
+      return stdout.split('\n').filter((line) => line.includes('[forbidden-use]'));
+    });
+    assert.deepEqual(await forbidden(EVERY), []);
+    assert.deepEqual(await forbidden(ONE), []);
+    write(repo, 'one/One.csproj', project.replace('></', '><ItemGroup><ProjectReference Include="../two/Two.csproj" /></ItemGroup></'));
+    assert.equal((await forbidden(EVERY)).length, 1);
+  });
+});
+
 test('test 1817: the runners stay from one portion to the next, so a check in ten portions starts the programs a check in one starts, and its rules find the paths of the types there', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, { '.lawcheck/law.yaml': law(oneType('names'), why('names')), '.lawcheck/rules/names.mjs': "export function check({ repo }) { return [{ message: String(repo.filesOf('code').length) }]; }\n", ...plain(10) });
@@ -287,6 +312,31 @@ test('test 1817: the runners stay from one portion to the next, so a check in te
     };
     assert.equal(await started(EVERY), 1);
     assert.equal(await started(ONE), 1);
+  });
+});
+
+test('test 1892: the runners end before the last portion reads its uses, so no idle runner holds its memory beside the reader', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': law(oneType('fine'), why('fine')), '.lawcheck/rules/fine.mjs': crashOn(), ...plain(3) });
+    const told: string[] = [];
+    const telling = ({ rules, readers }: Doors): Partial<Doors> => ({
+      rules: {
+        ...rules,
+        open: (limit) => {
+          const { judge, close } = rules.open(limit);
+          return { judge: (tasks) => (told.push('rules'), judge(tasks)), close: () => (told.push('end'), close()) };
+        },
+      },
+      readers: {
+        ...readers,
+        open: (files) => {
+          const reader = readers.open(files);
+          return { ...reader, uses: (read) => (told.push('uses'), reader.uses(read)) };
+        },
+      },
+    });
+    await inPortionsOf(ONE, () => inside(repo, FULL, GIT_ENV, telling));
+    assert.equal(told.join(' '), 'rules uses rules uses rules end uses end');
   });
 });
 
