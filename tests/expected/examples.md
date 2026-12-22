@@ -368,7 +368,7 @@ usage: lawcheck init [--json]
 usage: lawcheck prime [--json]
 usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
 usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
-usage: lawcheck try <rule> [<path or pattern>...] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
 usage: lawcheck docs [<topic>] [--json]
 usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 ```
