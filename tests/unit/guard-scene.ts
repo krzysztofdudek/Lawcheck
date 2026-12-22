@@ -101,6 +101,7 @@ class Scene {
   private readonly dir: string;
   private readonly child: ChildProcess;
   private turn = 0;
+  private guardSeenDead = false;
   private last = Date.now();
 
   constructor(dir: string, child: ChildProcess) {
@@ -174,9 +175,11 @@ class Scene {
     return this.read('ended.txt').split('\n').filter(Boolean).map(Number).sort((a, b) => a - b);
   }
 
-  private guardEnds(): Promise<boolean> {
+  private async guardEnds(): Promise<boolean> {
+    if (this.guardSeenDead) return true;
     const guard = Number(this.read('guard.txt'));
-    return waitFor(() => guard === 0 || !runs(guard), GUARD_ENDS_MS);
+    this.guardSeenDead = await waitFor(() => guard === 0 || !runs(guard), GUARD_ENDS_MS);
+    return this.guardSeenDead;
   }
 
   async close(): Promise<void> {
