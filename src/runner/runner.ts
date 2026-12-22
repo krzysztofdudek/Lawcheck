@@ -18,6 +18,14 @@ type Check = (input: { files: RuleFile[]; repo: Repo }) => unknown;
 
 type Companion = (input: { file: RuleFile; repo: Repo }) => unknown;
 
+function isCheck(value: unknown): value is Check {
+  return typeof value === 'function';
+}
+
+function isCompanion(value: unknown): value is Companion {
+  return typeof value === 'function';
+}
+
 // Started without a channel, the runner only shows that Node can start it: the tool does this to learn why a runner did not start.
 if (process.send === undefined) process.exit(0);
 const channel = process.send.bind(process);
@@ -91,7 +99,7 @@ async function load({ file, rule, filesOf, limits: given }: ToRunner & { kind: '
       return [...list];
     },
   };
-  let module: { check?: Check; companion?: Companion };
+  let module: object;
   try {
     module = await import(`${pathToFileURL(file).href}?rule=${rule}`);
   } catch (error) {
@@ -102,12 +110,13 @@ async function load({ file, rule, filesOf, limits: given }: ToRunner & { kind: '
   await turn();
   loaded = true;
   if (reported) return;
-  if (typeof module[entry] !== 'function') {
+  const exported: unknown = Reflect.get(module, entry);
+  if (entry === 'check' && isCheck(exported)) check = exported;
+  else if (entry === 'companion' && isCompanion(exported)) companion = exported;
+  else {
     send({ kind: 'load-failed', message: `the module exports no function ${entry}` });
     return;
   }
-  if (entry === 'check') check = module.check ?? null;
-  else companion = module.companion ?? null;
   send({ kind: 'loaded' });
 }
 

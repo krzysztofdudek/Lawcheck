@@ -55,11 +55,7 @@ export class FlatTreeWriter {
   }
 }
 
-// make also gets the node above, which the preorder has made already.
-export function readNodes<Node>(
-  { types, fields, nodes }: FlatTree,
-  make: (node: FlatNode, made: Node[], over: Node | null) => Node,
-): Node[] {
+export function readNodes<Node>({ types, fields, nodes }: FlatTree, make: (node: FlatNode, made: Node[]) => Node): Node[] {
   const made: Node[] = [];
   for (let at = 0; at < nodes.length; at += NODE_INTS) {
     const parent = nodes[at]!;
@@ -74,7 +70,7 @@ export function readNodes<Node>(
       column: nodes[at + 7]!,
       parent: parent < 0 ? null : parent,
     };
-    made.push(make(node, made, parent < 0 ? null : made[parent]!));
+    made.push(make(node, made));
   }
   return made;
 }
