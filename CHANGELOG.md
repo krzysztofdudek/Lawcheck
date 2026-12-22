@@ -33,7 +33,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The `next:` lines for a missing base changed. In a CI job with no base, it now asks for `--base` and keeps `check --full` for a job that judges the whole code. When `origin/HEAD` names a branch that is not there, it gives the one command that repairs it.
 - When the same key stands twice in the law or in the config, the message names the key and the line of the first one.
 - For a law over its limits at the commit of `--law-from`, the `next:` line asks for another commit, and no longer for a smaller file.
-- A finding whose `file` is not a path now says what it is, such as an object, and names the path it may be.
+- A finding whose `file` is not a path now says what it is, such as an object.
 
 ### Removed
 

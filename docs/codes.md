@@ -207,7 +207,7 @@ The cause is one of these:
 
 - the folder is outside any git work tree;
 - git is not on the `PATH`;
-- the system refuses to start git, as with `E2BIG` for an argument such as `--base` that is too long;
+- the system refuses to start git, as with `E2BIG` when an argument such as `--base`, or the environment, is too long;
 - the repository is damaged;
 - git refuses the repository because another user owns it.
 

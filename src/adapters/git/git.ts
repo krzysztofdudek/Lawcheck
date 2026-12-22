@@ -61,7 +61,7 @@ const NOT_STARTED = ['E2BIG', 'ENAMETOOLONG', 'EAGAIN', 'EMFILE', 'ENFILE', 'ENO
 
 function notStarted(code: string): NoGit {
   // Windows names the refusal of a command line that is too long ENAMETOOLONG.
-  const why = code === 'E2BIG' || code === 'ENAMETOOLONG' ? '; E2BIG means that an argument such as --base is too long' : '';
+  const why = code === 'E2BIG' || code === 'ENAMETOOLONG' ? `; ${code} means that an argument such as --base, or the environment, is too long` : '';
   const step = thenCheck('run git --version here to see whether the system starts it');
   return new NoGit(`git cannot be started (${code})`, `${step} again${why}`);
 }

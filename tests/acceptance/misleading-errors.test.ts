@@ -6,7 +6,7 @@ import { append, git, inTemp, LAW, lawcheck, read, setRule, withSample, write } 
 import { eachBeforeTheNext, withUnsupportedPath } from './two-faults.ts';
 
 const nextOf = (stdout: string): string => stdout.split('\n').find((line) => line.startsWith('next: '))!.slice('next: '.length);
-const TOO_LONG = 'run git --version here to see whether the system starts it, then run lawcheck check again; E2BIG means that an argument such as --base is too long';
+const tooLong = (code: string): string => `run git --version here to see whether the system starts it, then run lawcheck check again; ${code} means that an argument such as --base, or the environment, is too long`;
 
 // A base this long passes what Linux, macOS and Windows each take for one program's arguments; Windows names its refusal ENAMETOOLONG.
 test('test 1880: a git that the system cannot start ends the run as no-git, in check and in doctor', async () => {
@@ -14,8 +14,9 @@ test('test 1880: a git that the system cannot start ends the run as no-git, in c
     write(s, '.lawcheck/config.yaml', `base: ${'a'.repeat(1_040_000)}\n`);
     const run = await lawcheck(s, ['check']);
     assert.equal(run.code, 2);
-    assert.match(run.stdout, /\nerror\[no-git\]  git cannot be started \((E2BIG|ENAMETOOLONG)\)\n/);
-    assert.equal(nextOf(run.stdout), TOO_LONG);
+    const said = /\nerror\[no-git\]  git cannot be started \((E2BIG|ENAMETOOLONG)\)\n/.exec(run.stdout);
+    assert.ok(said, run.stdout);
+    assert.equal(nextOf(run.stdout), tooLong(said[1]!));
     const doctor = await lawcheck(s, ['doctor']);
     assert.equal(doctor.code, 2);
     assert.match(doctor.stdout, /\nfail  base  git cannot be started \((E2BIG|ENAMETOOLONG)\)\n/);
@@ -56,11 +57,11 @@ test('test 1883: a law past its limits at the commit of --law-from sends the rea
   });
 });
 
-test('test 1884: a finding whose file is no path says what it is and names the path it may be', async () => {
+test('test 1884: a finding whose file is no path says what it is and which file it came for', async () => {
   await withSample(async (s) => {
     setRule(s, 'no-console', "export const check = () => [{ message: 'm', file: {} }];\n");
     const run = await lawcheck(s, ['check', '--full']);
-    assert.match(run.stdout, /error\[rule-crashed\]  returns a finding whose file is an object, not the path src\/\S+ for src\//);
+    assert.match(run.stdout, /error\[rule-crashed\]  returns a finding whose file is an object, not a path, for src\/\S+\n/);
   });
 });
 
