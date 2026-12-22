@@ -1,9 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { CODEX } from './codex.ts';
 import type { Host } from './codex.ts';
+import { marketOf } from '../harness/checkout-market.ts';
 import { COPILOT } from './copilot.ts';
 import { checksIn, CLI, gitIn, isFixed, makeRepository, newest, onPath, ROOT, stop } from './run.ts';
 import { points, readLog, replacePaths, settleFolder } from './transcript.ts';
@@ -74,10 +75,7 @@ function readOptions(argv: string[]): Options {
 }
 
 function marketFor(folder: string, host: Host, arm: Arm): string {
-  const market = join(folder, 'market');
-  mkdirSync(join(market, '.claude-plugin'), { recursive: true });
-  cpSync(join(ROOT, '.claude-plugin', 'marketplace.json'), join(market, '.claude-plugin', 'marketplace.json'));
-  cpSync(join(ROOT, 'plugin'), join(market, 'plugin'), { recursive: true });
+  const market = marketOf(ROOT, folder);
   const file = join(market, 'plugin', 'hooks', host.hooks);
   const hooks = JSON.parse(readFileSync(file, 'utf8'));
   const kept = (arm.events ?? []).map((event) => host.events[event]);

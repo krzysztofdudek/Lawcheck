@@ -49,6 +49,14 @@ The Nightly does not run by itself. Before a release it runs by hand, whole, on 
 - a person reads the README and the plugin's files for their wording and for names of other tools;
 - when `node film/check.mjs` failed on a change since the last release, the loop is rendered again with `node film/render.mjs` ([film/README.md](film/README.md)).
 
+The release goes out in this order, because the marketplace names the plugin by the tag of its release, and no agent can install the plugin while `main` names a tag that GitHub does not have ([decision 242](design/decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)):
+
+1. The version commit, on a branch of its own, sets the new version in `package.json`, `package-lock.json` and the three manifests of the plugin, and the new tag in the `ref` of `.claude-plugin/marketplace.json`. The commit set is red when the version and the `ref` differ.
+2. I push the tag of that commit, `git push origin vX.Y.Z`, before the branch is merged. Until then the job `plugin` of CI is red on the pull request.
+3. When the release workflow has published to npm, I run the job `plugin` of the pull request again and merge it. From then on the agents install the plugin of the new release.
+
+When the release workflow stops before it publishes, `main` still names the release before, so nothing changes for the agents. The pull request still waits, although the job `plugin` can now pass, because that job looks only for the tag. I delete the tag, mend the branch and push the tag again on its new commit.
+
 The tests with a live model, `npm run stability` and `node tests/live/run.ts`, run too when the prompt, the providers or the plugin changed since their last result ([decision 75](design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
 ## After the tag

@@ -23,11 +23,11 @@ export async function scenario(page: Page): Promise<void> {
   const text = readFileSync(new URL('../../docs/plugin.md', import.meta.url), 'utf8');
   const section = text.slice(text.indexOf('\n## The setup skill\n'), text.indexOf('\n## The settings\n'));
   for (const sentence of SETUP_SENTENCES) assert.ok(section.includes(sentence), `the part "The setup skill" lacks "${sentence}"`);
-  const marketplace = read('.claude-plugin/marketplace.json') as { name: string; plugins: { name: string; source: string }[] };
+  const marketplace = read('.claude-plugin/marketplace.json') as { name: string; plugins: { name: string; source: { path: string } }[] };
   const manifest = read('package.json') as { repository: { url: string } };
   const repository = /github\.com\/([^/]+\/[^/]+?)\.git$/.exec(manifest.repository.url)?.[1];
   assert.ok(repository, manifest.repository.url);
-  const plugin = marketplace.plugins.find((entry) => entry.source === './plugin');
+  const plugin = marketplace.plugins.find((entry) => entry.source.path === 'plugin');
   assert.ok(plugin, 'the marketplace lists the plugin of plugin/');
   assert.equal(page.text('block 1 under "The Claude Code plugin"'), [
     `claude plugin marketplace add ${repository}`,

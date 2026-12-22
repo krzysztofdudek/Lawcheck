@@ -54,6 +54,12 @@ jobs:
               exit 1
             fi
           done
+          # The agents install the plugin of the tag that the marketplace names, so a release that names another one would never reach them.
+          PIN=$(jq -r '.plugins[] | select(.name == "lawcheck").source | .ref? // "no tag"' .claude-plugin/marketplace.json)
+          if [ "${PIN}" != "${TAG}" ]; then
+            echo "::error::.claude-plugin/marketplace.json names ${PIN}, not ${TAG}. Set the ref of the plugin's source to ${TAG} in the version commit."
+            exit 1
+          fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           # A prerelease X.Y.Z-<id>.N publishes under <id> when <id> starts with a letter (alpha, beta, rc), except that an alpha goes under latest (see the publish job); a numeric prerelease such as X.Y.Z-1 publishes under 'next', because npm refuses a dist-tag that parses as a version range. A stable X.Y.Z publishes under 'latest'.
           if [[ "${VERSION}" == *-* ]]; then

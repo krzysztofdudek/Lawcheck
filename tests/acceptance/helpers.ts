@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { example, exampleText } from '../harness/examples.ts';
-import { CLI, ROOT, startTool, testFolder } from '../harness/tool.ts';
+import { runInside, runsInside } from '../harness/inside.ts';
+import { CLI, currentFile, ROOT, startTool, testFolder } from '../harness/tool.ts';
 import type { Expect, Run, Running, ToolOptions } from '../harness/tool.ts';
 
 export { CLI, ROOT } from '../harness/tool.ts';
@@ -166,7 +167,8 @@ export function read(repo: string, path: string): string {
 }
 
 export function lawcheck(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}, { nodeArgs = [], expect = {} }: { nodeArgs?: string[]; expect?: Expect } = {}): Promise<Run> {
-  return startTool(cwd, args, GIT_ENV, { ...expect, env, node: nodeArgs }).ended;
+  const options = { ...expect, env, node: nodeArgs };
+  return runsInside(currentFile(), options) ? runInside(cwd, args, GIT_ENV, options) : startTool(cwd, args, GIT_ENV, options).ended;
 }
 
 export function startLawcheck(cwd: string, args: string[], options: ToolOptions = {}): Running {

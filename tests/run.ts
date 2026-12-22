@@ -10,11 +10,12 @@ import { COMMIT_GROUPS, EMPTY_GROUPS, groupDirs, NIGHTLY_GROUPS, perPushFiles, p
 import type { System } from './harness/sets.ts';
 import { readPlan } from './harness/shards.ts';
 import { runRound } from './harness/alone.ts';
+import { STARTED_VARIABLE } from './harness/inside.ts';
 
 const REPORTER = pathToFileURL(join(TESTS, 'harness', 'reporter.ts')).href;
 const HARNESS = pathToFileURL(join(TESTS, 'harness', 'tool.ts')).href;
 const RECORDER = pathToFileURL(join(TESTS, 'harness', 'record.ts')).href;
-const USAGE = 'usage: node tests/run.ts <loop|commit|nightly> [--group <name> | --shard <i>/<n>] [--repeat <n>] [--shuffle[=<seed>]] [--skip <test id>]... [<test id or source file>...]';
+const USAGE = 'usage: node tests/run.ts <loop|commit|nightly> [--group <name> | --shard <i>/<n>] [--repeat <n>] [--shuffle[=<seed>]] [--started] [--skip <test id>]... [<test id or source file>...]';
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n${USAGE}\n`);
@@ -38,6 +39,8 @@ interface Parsed {
   repeat: number;
   skips: string[];
   shuffle: string | null;
+  // Every run of the tool is the built program, also in the files that tests/harness/inside.ts runs inside.
+  started: boolean;
   targets: string[];
   shard: { index: number; count: number } | null;
 }
@@ -66,12 +69,13 @@ const VALUED = new Map<string, (value: string | undefined, into: Options) => voi
 ]);
 
 function options(rest: string[]): Options {
-  const into: Options = { group: null, repeat: 1, shard: null, shuffle: null, targets: [], skips: [] };
+  const into: Options = { group: null, repeat: 1, shard: null, shuffle: null, started: false, targets: [], skips: [] };
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
     const valued = VALUED.get(arg);
     if (valued !== undefined) valued(rest[++i], into);
     else if (arg === '--shuffle' || /^--shuffle=\d+$/.test(arg)) into.shuffle = arg === '--shuffle' ? String(Math.floor(Math.random() * 2 ** 31)) : arg.slice('--shuffle='.length);
+    else if (arg === '--started') into.started = true;
     else if (arg.startsWith('--')) fail(`unknown option ${arg}`);
     else into.targets.push(arg);
   }
@@ -87,7 +91,7 @@ function parse(argv: string[]): Parsed {
   const ordered = process.env.LAWCHECK_ORDER_SEED;
   if (shuffle === null && ordered !== undefined && /^\d+$/.test(ordered)) shuffle = ordered;
   if (shard !== null && (speed !== 'commit' || group !== null || targets.length > 0 || repeat > 1)) fail('--shard splits the whole commit set, with no group, target or --repeat');
-  return { speed, group, repeat, shuffle, targets, shard, skips };
+  return { speed, group, repeat, shuffle, targets, shard, skips, started: read.started };
 }
 
 function changedFiles(): string[] {
@@ -252,6 +256,7 @@ function runEnv(parsed: Parsed, narrowed: boolean, patterns: string[], seed: str
   const target = narrowed ? null : parsed.speed === 'loop' ? LOOP_TARGET_MS : parsed.speed === 'commit' && all ? COMMIT_TARGET_MS : null;
   const whole = parsed.speed !== 'loop' && all && patterns.length === 0;
   const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_SPEED: parsed.speed, LAWCHECK_SEED: seed, LAWCHECK_TARGET_MS: target === null ? '' : String(target), LAWCHECK_TIE: whole ? '1' : '', LAWCHECK_SHUFFLE: parsed.shuffle ?? '' };
+  if (parsed.started) env[STARTED_VARIABLE] = '1';
   // A test that starts this runner itself must run all it names, whatever the run around it chose.
   delete env.LAWCHECK_ONLY;
   return env;
@@ -260,6 +265,7 @@ function runEnv(parsed: Parsed, narrowed: boolean, patterns: string[], seed: str
 function runRounds(parsed: Parsed, narrowed: (Plan & { wanted: string[] }) | null, { files, patterns }: { files: string[]; patterns: string[] }, began: number): boolean {
   const seed = process.env.LAWCHECK_SEED ?? String(SEED);
   process.stdout.write(`${describe(parsed)}: ${files.length} test files, seed ${seed}${parsed.repeat > 1 ? `, ${parsed.repeat} times` : ''}\n`);
+  if (parsed.started) process.stdout.write('every run of the tool is the started program\n');
   if (parsed.shuffle !== null) process.stdout.write(`order seed ${parsed.shuffle}\nrerun with --shuffle=${parsed.shuffle}\n`);
   const slowest = Math.max(testBudget(''), ...Object.keys(SLOW_TESTS).map((key) => testBudget(key)));
   const base = ['--test', `--import=${HARNESS}`, `--test-timeout=${slowest + TEST_BUDGET_MS}`];

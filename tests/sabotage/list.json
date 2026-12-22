@@ -742,5 +742,125 @@
     "find": "  if (line.about === 'alive') return records.sawTool(line.at);",
     "replace": "  if (line.about === 'alive') return;",
     "killedBy": "test 1571: on Windows the guard that did not look at the tool from a program's start to the tool's end ends what the program had started before the tool told of it"
+  },
+  {
+    "id": "explain-ignored-file",
+    "promise": "test 107",
+    "file": "src/commands/explain/explain.ts",
+    "find": "  if (!listed.has(path)) return 'git ignores it, so Lawcheck never sees it';\n",
+    "replace": "\n",
+    "killedBy": "test 107: ignored, symbolic links and binary files"
+  },
+  {
+    "id": "explain-link-as-file",
+    "promise": "test 107",
+    "file": "src/commands/explain/explain.ts",
+    "find": "  if (kind === 'link') return 'it is a symbolic link, which has no type';\n",
+    "replace": "\n",
+    "killedBy": "test 107: ignored, symbolic links and binary files"
+  },
+  {
+    "id": "typing-first-of-two",
+    "promise": "test 108",
+    "file": "src/core/law/typing.ts",
+    "find": "if (only === undefined || stop.length > 1 ||",
+    "replace": "if (only === undefined ||",
+    "killedBy": "test 108: an overlap is the answer for its file, and stops a directory"
+  },
+  {
+    "id": "explain-failed-review",
+    "promise": "test 111",
+    "file": "src/steps/running/review-state.ts",
+    "find": "    if (findings !== null) return { state: 'failed', findings };\n",
+    "replace": "\n",
+    "killedBy": "test 111: the state of each review, and no request"
+  },
+  {
+    "id": "explain-tree-reason",
+    "promise": "test 952",
+    "file": "src/output/explain-tree.ts",
+    "find": "no tree: ${absent}, ${NO_TREE[absent](language)}\\n",
+    "replace": "no tree: ${absent}\\n",
+    "killedBy": "test 952: explain --tree of a file with no tree prints why, as tree() gives it, and a path that is no text file is a usage error"
+  },
+  {
+    "id": "explain-required-note",
+    "promise": "test 831",
+    "file": "src/commands/explain/untyped.ts",
+    "find": "  if (pattern === null) return answer;",
+    "replace": "  if (pattern === null || answer.none !== null) return answer;",
+    "killedBy": "test 831: untyped-file in debt, a binary file, a file a type takes by path and not by content, a typed file under ignored, and what explain and prime say"
+  },
+  {
+    "id": "init-overwrites-gitignore",
+    "promise": "test 98",
+    "file": "src/commands/init/init.ts",
+    "find": "const isNew = writeNew(disk, join(dir, IGNORE), GITIGNORE, IGNORE);",
+    "replace": "const isNew = disk.writeOver(join(dir, IGNORE), GITIGNORE) === null;",
+    "killedBy": "test 98: a kept .gitignore, a law below the top, and no git"
+  },
+  {
+    "id": "init-law-below",
+    "promise": "test 97",
+    "file": "src/commands/init/init.ts",
+    "find": "  if (below !== undefined) throw alreadyBelow(below);",
+    "replace": "  if (below === '') throw alreadyBelow(below);",
+    "killedBy": "test 97: init refuses where a law already governs, and writes nothing"
+  },
+  {
+    "id": "init-ignored-law-note",
+    "promise": "S5-7",
+    "file": "src/output/init.ts",
+    "find": "  if (ignored) lines.push(",
+    "replace": "  if (ignored && kept.length > 0) lines.push(",
+    "killedBy": "S5-7: init where .gitignore names .lawcheck says that git ignores the law, in text and in JSON, and doctor says it too"
+  },
+  {
+    "id": "init-below-top-note",
+    "promise": "test 98",
+    "file": "src/output/init.ts",
+    "find": "  if (prefix !== '') lines.push(",
+    "replace": "  if (prefix === '/') lines.push(",
+    "killedBy": "test 98: a kept .gitignore, a law below the top, and no git"
+  },
+  {
+    "id": "prime-no-law-exit",
+    "promise": "test 102",
+    "file": "src/commands/prime/prime.ts",
+    "find": "  if (root === null) return answer(NO_LAW, null);",
+    "replace": "  if (root === null) return { ...answer(NO_LAW, null), code: 2 };",
+    "killedBy": "test 102: prime without a law"
+  },
+  {
+    "id": "prime-no-reviewer",
+    "promise": "test 1391",
+    "file": "src/commands/prime/prime.ts",
+    "find": "noReviewer: lacksReviewer(tools, root) }",
+    "replace": "noReviewer: root === '' && lacksReviewer(tools, root) }",
+    "killedBy": "test 1391: doctor and explain name the reviewer in force and the place of each value"
+  },
+  {
+    "id": "git-list-new-files",
+    "promise": "test 107",
+    "file": "src/adapters/git/questions.ts",
+    "find": "'--cached', '--others', '--exclude-standard'",
+    "replace": "'--cached'",
+    "killedBy": "test 107: ignored, symbolic links and binary files"
+  },
+  {
+    "id": "disk-first-file-cut",
+    "promise": "test 951",
+    "file": "src/adapters/disk/once-reader.ts",
+    "find": "      return read.bytes;\n",
+    "replace": "      return known.size === 1 ? read.bytes.subarray(0, read.bytes.lastIndexOf(10, read.bytes.length - 2) + 1) : read.bytes;\n",
+    "killedBy": "test 951: explain --tree prints the named nodes of a file with their field, line and the text of a node with no named node below, and --json gives every node with its parent"
+  },
+  {
+    "id": "app-output-unescaped",
+    "promise": "I-out-1",
+    "file": "src/app/run.ts",
+    "find": ": safeText(stdout) };",
+    "replace": ": stdout };",
+    "killedBy": "S1-5: file names cannot forge a line of check, explain or try, and each finding stays one line"
   }
 ]

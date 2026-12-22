@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { marketOf } from './checkout-market.ts';
 
 const MARKETPLACE = 'krzysztofdudek/Lawcheck';
 const PLUGIN = 'lawcheck@lawcheck-marketplace';
@@ -12,14 +13,29 @@ const MANIFESTS = { claude: '.claude-plugin/plugin.json', codex: '.codex-plugin/
 type Agent = keyof typeof MANIFESTS;
 type Listed = { version?: string; enabled?: boolean; errors?: unknown[] };
 
-const [name, checkout] = process.argv.slice(2);
-if (name === undefined || !Object.hasOwn(MANIFESTS, name) || checkout === undefined) {
-  console.error('usage: node tests/harness/agent-install.ts <claude|codex|copilot> <checkout whose plugin the agent must install>');
+const [name, checkout, flag] = process.argv.slice(2);
+if (name === undefined || !Object.hasOwn(MANIFESTS, name) || checkout === undefined || (flag !== undefined && flag !== '--released')) {
+  console.error('usage: node tests/harness/agent-install.ts <claude|codex|copilot> <checkout> [--released]\nThe agent must install the plugin of the checkout, and with --released the one of the release that the marketplace of the checkout names, from GitHub.');
   process.exit(2);
 }
 const agent = name as Agent;
-const expectedPlugin = resolve(checkout, 'plugin');
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+// A home of its own and nothing else of the environment, so no token or sign-in of the machine reaches the agent.
+const home = mkdtempSync(join(tmpdir(), 'lawcheck-agent-'));
+const project = join(home, 'project');
+const env = { PATH: process.env.PATH, HOME: home };
+process.on('exit', () => rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
+
+function released(): string {
+  const { url, path, ref } = json(join(checkout!, '.claude-plugin', 'marketplace.json')).plugins[0].source as { url: string; path: string; ref: string };
+  const clone = join(home, 'released');
+  const done = spawnSync('git', ['clone', '--quiet', '--depth', '1', '--branch', ref, url, clone], { stdio: 'inherit', timeout: COMMAND_MS });
+  if (done.status !== 0) throw new Error(`git did not clone ${url} at ${ref}`);
+  return join(clone, path);
+}
+
+const marketplace = flag === undefined ? marketOf(resolve(checkout), home) : MARKETPLACE;
+const expectedPlugin = flag === undefined ? resolve(checkout, 'plugin') : released();
 const manifest = json(join(expectedPlugin, MANIFESTS[agent])) as { version: string; hooks?: string };
 const handlers = json(join(expectedPlugin, manifest.hooks ?? 'hooks/hooks.json')).hooks as Record<string, unknown[]>;
 const skills = readdirSync(join(expectedPlugin, 'skills')).filter((dir) => existsSync(join(expectedPlugin, 'skills', dir, 'SKILL.md'))).sort();
@@ -31,11 +47,6 @@ function same(what: string, found: unknown, expected: unknown): void {
   console.log(`${ok ? 'ok ' : 'RED'}  ${what}: ${JSON.stringify(found)}${ok ? '' : `, expected ${JSON.stringify(expected)}`}`);
   if (!ok) problems.push(what);
 }
-
-// A home of its own and nothing else of the environment, so no token or sign-in of the machine reaches the agent.
-const home = mkdtempSync(join(tmpdir(), 'lawcheck-agent-'));
-const project = join(home, 'project');
-const env = { PATH: process.env.PATH, HOME: home };
 
 function run(args: string[], cwd = project): string {
   console.log(`\n$ ${agent} ${args.join(' ')}`);
@@ -66,7 +77,7 @@ function installed(root: string): void {
 }
 
 function claude(): void {
-  run(['plugin', 'marketplace', 'add', MARKETPLACE]);
+  run(['plugin', 'marketplace', 'add', marketplace]);
   run(['plugin', 'install', PLUGIN]);
   const entry = (JSON.parse(run(['plugin', 'list', '--json'])) as (Listed & { id: string; installPath: string })[]).find((p) => p.id === PLUGIN);
   listed(entry);
@@ -119,7 +130,7 @@ function appServer(): Promise<CodexLists> {
 }
 
 async function codex(): Promise<void> {
-  run(['plugin', 'marketplace', 'add', MARKETPLACE]);
+  run(['plugin', 'marketplace', 'add', marketplace]);
   run(['plugin', 'add', PLUGIN]);
   listed((JSON.parse(run(['plugin', 'list', '--json'])) as { installed: (Listed & { pluginId: string })[] }).installed.find((p) => p.pluginId === PLUGIN));
   const answers = await appServer();
@@ -135,7 +146,7 @@ async function codex(): Promise<void> {
 }
 
 function copilot(): void {
-  run(['plugin', 'marketplace', 'add', MARKETPLACE]);
+  run(['plugin', 'marketplace', 'add', marketplace]);
   run(['plugin', 'install', PLUGIN]);
   listed((JSON.parse(run(['plugin', 'list', '--json'])) as (Listed & { name: string; marketplace: string })[]).find((p) => `${p.name}@${p.marketplace}` === PLUGIN));
   const found = (JSON.parse(run(['skill', 'list', '--json'])) as { name: string; source: string; path: string; enabled: boolean }[]).filter((s) => s.source === 'plugin');
@@ -144,14 +155,10 @@ function copilot(): void {
   if (found[0] !== undefined) installed(dirname(dirname(found[0].path)));
 }
 
-try {
-  mkdirSync(project);
-  run(['--version']);
-  await { claude, codex, copilot }[agent]();
-  if (problems.length > 0) {
-    console.error(`\n${agent}: RED, ${problems.length} check(s) failed: ${problems.join('; ')}`);
-    process.exitCode = 1;
-  } else console.log(`\n${agent}: installed ${PLUGIN} ${manifest.version} from ${MARKETPLACE}, every check passed`);
-} finally {
-  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
-}
+mkdirSync(project);
+run(['--version']);
+await { claude, codex, copilot }[agent]();
+if (problems.length > 0) {
+  console.error(`\n${agent}: RED, ${problems.length} check(s) failed: ${problems.join('; ')}`);
+  process.exitCode = 1;
+} else console.log(`\n${agent}: installed ${PLUGIN} ${manifest.version} from ${marketplace}, every check passed`);
