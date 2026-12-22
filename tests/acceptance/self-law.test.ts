@@ -223,6 +223,19 @@ const BY_HAND = [
   '    return false;',
   '  }',
   '}',
+  'export const given = (code: string, message: string) => ({ code, file: null, line: null, message });',
+  'export const finding = (code: string, rule: string, file: string, message: string) => ({ code, rule, file, message });',
+  'export function outer(read: () => void, tidy: () => void): void {',
+  '  try {',
+  '    read();',
+  '  } catch {',
+  '    try {',
+  '      tidy();',
+  '    } catch {',
+  '      // Tidying may fail.',
+  '    }',
+  '  }',
+  '}',
   '',
 ];
 
@@ -242,6 +255,8 @@ test('test 1541: an error and a next step written by hand outside src/core/repor
       'src/steps/opening/by-hand.ts:2 errors-come-from-builders writes a next step that runs a command by hand; build it with thenRun, thenCheck, thenAgain or andThen of src/core/report/next-steps.ts',
       `src/steps/opening/by-hand.ts:7 catches-say-why catches an error and drops it without a word; ${fix}`,
       `src/steps/opening/by-hand.ts:11 catches-say-why drops the failure of a promise without a word; ${fix}`,
+      'src/steps/opening/by-hand.ts:21 errors-come-from-builders writes an error whose code comes from a value by hand; build it with errorItem or the builder of its code in src/core/report/errors.ts',
+      `src/steps/opening/by-hand.ts:26 catches-say-why catches an error and drops it without a word; ${fix}`,
     ].sort());
   });
 });

@@ -4,8 +4,10 @@ import { below, fieldOf, rootOf, textOf } from './lib/tree.mjs';
 const FIX = 'use the error, or say why it may go in a comment inside the catch or on the line above its statement';
 const STATEMENT = /_statement$|^lexical_declaration$/;
 
-function hasComment(node) {
-  return node !== undefined && [...below(node)].some(({ node: inner }) => inner.type === 'comment');
+function hasComment(node, text) {
+  if (node === undefined) return false;
+  const own = (inner) => inner.type !== 'catch_clause' && handlerOf(inner, text) === null;
+  return [...below(node, own)].some(({ node: inner }) => inner.type === 'comment');
 }
 
 function names(node, text) {
@@ -63,7 +65,7 @@ export async function check({ files: [file] }) {
   walk(root, [], (node, holders) => {
     const drop = dropped(node, file.text);
     const holder = holders.at(-1);
-    if (drop === null || hasComment(drop.inside) || (holder !== undefined && comments.has(holder.line - 1))) return;
+    if (drop === null || hasComment(drop.inside, file.text) || (holder !== undefined && comments.has(holder.line - 1))) return;
     found.push({ line: node.line, message: `${drop.what}; ${FIX}` });
   });
   return found;

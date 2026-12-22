@@ -191,6 +191,7 @@ export class DeclaredCache {
       writeFileSync(temporary, text);
       renameSync(temporary, path);
     } catch {
+      // The cache only saves time, so a pack that cannot be written costs the next run a fresh read, never a wrong answer.
       try {
         rmSync(temporary, { force: true });
       } catch {

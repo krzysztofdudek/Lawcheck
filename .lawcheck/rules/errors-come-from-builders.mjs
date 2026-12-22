@@ -20,13 +20,19 @@ function keyOf(part, text) {
   return key === undefined ? null : textOf(key, text).replace(/^['"]|['"]$/g, '');
 }
 
-function codeWritten(object, text, codes) {
+const ERROR_KEYS = new Set(['code', 'file', 'line', 'message', 'next', 'command']);
+
+function errorWritten(object, text, codes) {
   const parts = object.children.filter((child) => child.named);
-  if (!parts.some((part) => keyOf(part, text) === 'file')) return null;
+  const keys = parts.filter((part) => part.type !== 'spread_element' && part.type !== 'comment').map((part) => keyOf(part, text));
+  if (!keys.includes('file') || !keys.includes('code')) return null;
   const pair = parts.find((part) => part.type === 'pair' && keyOf(part, text) === 'code');
-  if (pair === undefined) return null;
-  const strings = [...below(fieldOf(pair, 'value'))].map(({ node }) => node).filter((node) => node.type === 'string_fragment');
-  return strings.map((node) => textOf(node, text)).find((code) => codes.has(code)) ?? null;
+  const value = pair === undefined ? null : fieldOf(pair, 'value');
+  const strings = value === null ? [] : [...below(value)].map(({ node }) => node).filter((node) => node.type === 'string_fragment');
+  const named = strings.map((node) => textOf(node, text)).find((code) => codes.has(code));
+  if (named !== undefined) return `the error ${named}`;
+  if (value?.type === 'string') return null;
+  return keys.includes('message') && keys.every((key) => ERROR_KEYS.has(key)) ? 'an error whose code comes from a value' : null;
 }
 
 export async function check({ files: [file] }) {
@@ -36,8 +42,8 @@ export async function check({ files: [file] }) {
   const codes = errorCodes();
   const found = [];
   for (const { node } of below(root)) {
-    const code = node.type === 'object' ? codeWritten(node, file.text, codes) : null;
-    if (code !== null) found.push({ line: node.line, message: `writes the error ${code} by hand; ${ERROR_FIX}` });
+    const error = node.type === 'object' ? errorWritten(node, file.text, codes) : null;
+    if (error !== null) found.push({ line: node.line, message: `writes ${error} by hand; ${ERROR_FIX}` });
     if ((node.type === 'string' || node.type === 'template_string') && textOf(node, file.text).includes('then run ')) {
       found.push({ line: node.line, message: `writes a next step that runs a command by hand; ${NEXT_FIX}` });
     }
