@@ -1,4 +1,5 @@
 import { Spans } from './spans.js';
+import { present } from '../text/present.js';
 
 export interface AnswerFinding {
   line: number | null;
@@ -85,15 +86,15 @@ const FAIL_VERDICT = new RegExp(`"${inAnySpelling('verdict')}"\\s*:\\s*"${inAnyS
 function unreadFail(answer: string, found: VerdictObject[]): boolean {
   let next = 0;
   for (const match of answer.matchAll(FAIL_VERDICT)) {
-    while (next < found.length && found[next]!.end < match.index) next++;
-    if (next >= found.length || found[next]!.start > match.index) return true;
+    while (next < found.length && present(found[next]).end < match.index) next++;
+    if (next >= found.length || present(found[next]).start > match.index) return true;
   }
   return false;
 }
 
 function findingLineProblem(line: unknown, lineCount: number): string | null {
   if (line === undefined || line === null) return null;
-  if (Number.isInteger(line) && (line as number) >= 1 && (line as number) <= lineCount) return null;
+  if (typeof line === 'number' && Number.isInteger(line) && line >= 1 && line <= lineCount) return null;
   if (typeof line === 'number' && (Number.isInteger(line) || !Number.isFinite(line))) {
     return `a finding is at line ${String(line)}, outside lines 1 to ${lineCount}`;
   }
@@ -104,13 +105,14 @@ function findingLineProblem(line: unknown, lineCount: number): string | null {
 export function checkFindings(findings: unknown, lineCount: number): AnswerFinding[] | { problem: string } {
   if (!Array.isArray(findings)) return { problem: 'its findings are no list' };
   const out: AnswerFinding[] = [];
-  for (const item of findings as unknown[]) {
+  const items: unknown[] = findings;
+  for (const item of items) {
     if (!isObject(item)) return { problem: 'a finding is no object' };
     const { line, message } = item;
     if (typeof message !== 'string' || message.trim() === '') return { problem: 'a finding has no message' };
     const problem = findingLineProblem(line, lineCount);
     if (problem !== null) return { problem };
-    out.push({ line: line === undefined || line === null ? null : (line as number), message });
+    out.push({ line: typeof line === 'number' ? line : null, message });
   }
   return out;
 }

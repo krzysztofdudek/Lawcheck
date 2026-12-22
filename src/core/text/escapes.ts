@@ -26,7 +26,7 @@ export function safeText(output: string): string {
       line
         .replace(FORBIDDEN, escaped)
         .replace(AZURE, '\\x23#vso[')
-        .replace(FORGED, (_, space: string, start: string) => space + escaped(start[0]!) + start.slice(1)),
+        .replace(FORGED, (_, space: string, start: string) => space + escaped(start.charAt(0)) + start.slice(1)),
     )
     .join('\n');
 }
@@ -41,7 +41,7 @@ const UNSAFE = /[\\\p{Cc}\p{Cf}\u2028\u2029]/gu;
 export function named(path: string): string {
   return path.replace(UNSAFE, (c) => {
     if (c === '\\') return '\\\\';
-    const code = c.codePointAt(0)!;
+    const code = c.codePointAt(0) ?? 0;
     if (code === 0x200c || code === 0x200d) return c;
     return code > 0xffff ? `\\u{${code.toString(16)}}` : `\\u${code.toString(16).padStart(4, '0')}`;
   });

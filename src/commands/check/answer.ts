@@ -11,8 +11,9 @@ import { belowTop, locate } from '../../steps/opening/root.js';
 import type { CommandContext, Result } from '../../steps/running/command.js';
 
 // GitHub places a result by its path from the top of the repository, and the report names each file from the folder that holds .lawcheck.
-function sarifOf(report: Report, { cwd, tools: { git, hide }, version }: CommandContext): string {
-  const prefix = Buffer.from(belowTop(git, locate(git, cwd)), 'utf8');
+function sarifOf(report: Report, { cwd, tools, version }: CommandContext): string {
+  const { hide } = tools;
+  const prefix = Buffer.from(belowTop(tools.git, locate(tools, cwd)), 'utf8');
   const all = [...report.findings, ...report.debt];
   const findings = all.map((finding) => ({ ...finding, message: hide(finding.message), why: hide(finding.why) }));
   const pathBytes = (file: string) => Buffer.concat([prefix, bytesOfName(hide(file))]);
@@ -20,10 +21,10 @@ function sarifOf(report: Report, { cwd, tools: { git, hide }, version }: Command
 }
 
 export function printedReport(report: Report, sarif: string | null, context: CommandContext): Result {
-  const { cwd, json, tools: { record, hide } } = context;
+  const { cwd, json, tools: { disk, record, hide } } = context;
   if (sarif !== null) {
     record.step('writing the SARIF file');
-    const cause = writeGiven(cwd, sarif, sarifOf(report, context));
+    const cause = writeGiven(disk, cwd, sarif, sarifOf(report, context));
     if (cause !== null) {
       throw new Stop([fileUnwritable(sarif, { cause })], report.reviews?.calls_made ?? 0);
     }

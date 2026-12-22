@@ -11,6 +11,7 @@ import type { Forbidden } from '../uses/judge-uses.js';
 import type { NotRead } from '../uses/not-read.js';
 import { waive } from '../waivers/waivers.js';
 import type { Waiver, WaiversRead } from '../waivers/waivers.js';
+import { present } from '../text/present.js';
 
 export interface BuiltIn {
   code: 'not-reviewed' | 'too-large-to-review';
@@ -63,7 +64,7 @@ export function judge(run: JudgedRun, found: FoundInRun): Report {
   placeRules(places, run, found);
   placeUses(places, run, found);
   const { waiversOf, added } = found;
-  const waivers = run.files.flatMap(({ path }) => placeWaivers(places, run, { file: path, read: waiversOf.get(path)!, added }));
+  const waivers = run.files.flatMap(({ path }) => placeWaivers(places, run, { file: path, read: present(waiversOf.get(path)), added }));
   return {
     mode: run.mode,
     base: run.base,
@@ -89,7 +90,7 @@ class Places {
   }
 
   place(placed: Placed): void {
-    const { code, rule, file, line, message, stops, type = this.typeOf.get(file)!, debt = this.isDebt(file) } = placed;
+    const { code, rule, file, line, message, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
     const why = placed.why === undefined ? WHY[placed.code] : placed.why;
     const severity = stops && (!debt || this.run.strict) ? 'error' : 'warning';
     const at = line === undefined ? { file } : { file, line };
@@ -98,17 +99,17 @@ class Places {
 }
 
 function placeRules(places: Places, { law, mode }: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
-  const enforced = (rule: string) => law.rules.get(rule)!.status === 'enforced';
+  const enforced = (rule: string) => present(law.rules.get(rule)).status === 'enforced';
   for (const { rule, file, line, message } of raw) {
-    if (line !== undefined && waive(waiversOf.get(file)!.waivers, rule, line)) continue;
-    places.place({ code: rule, rule, file, line, message, stops: enforced(rule), why: law.rules.get(rule)!.why });
+    if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
+    places.place({ code: rule, rule, file, line, message, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
   for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' });
 }
 
 function placeUses(places: Places, { mode }: JudgedRun, { uses, untyped, waiversOf }: FoundInRun): void {
   for (const { file, line, message } of uses.forbidden) {
-    if (waive(waiversOf.get(file)!.waivers, 'forbidden-use', line)) continue;
+    if (waive(present(waiversOf.get(file)).waivers, 'forbidden-use', line)) continue;
     places.place({ code: 'forbidden-use', rule: null, file, line, message, stops: true });
   }
   for (const { file, type, message } of uses.tooLarge) {

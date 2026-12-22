@@ -1,5 +1,6 @@
 import { takesWaivers } from '../law/law.js';
 import type { Law, TypeDef } from '../law/law.js';
+import { present } from '../text/present.js';
 
 // Written in two parts, since Lawcheck reads the whole word on a line of its own code as a waiver.
 export const MARKER = ['lawcheck', 'waive'].join('-');
@@ -41,7 +42,7 @@ function withoutClosing(rest: string): string {
 }
 
 function coveredBy(marks: (Marked | null)[], index: number): number | null {
-  if (!marks[index]!.alone) return index + 1;
+  if (!present(marks[index]).alone) return index + 1;
   for (let next = index + 1; next < marks.length; next++) if (!marks[next]?.alone) return next + 1;
   return null;
 }
@@ -53,7 +54,7 @@ export function parseWaivers(lines: string[], rules: Set<string>): WaiversRead {
   marks.forEach((mark, index) => {
     if (mark === null) return;
     const line = index + 1;
-    const after = lines[index]!.slice(mark.index + MARKER.length);
+    const after = present(lines[index]).slice(mark.index + MARKER.length);
     const id = after.match(/^\s+(\S+)/u);
     if (id === null) {
       const runOn = after.match(/^\S+/u);
@@ -61,7 +62,7 @@ export function parseWaivers(lines: string[], rules: Set<string>): WaiversRead {
       problems.push({ code: 'waiver-unknown-rule', line, message });
       return;
     }
-    const rule = id[1]!;
+    const rule = present(id[1]);
     if (!rules.has(rule)) {
       problems.push({ code: 'waiver-unknown-rule', line, message: `the waiver names '${rule}', which is no rule of the law` });
       return;
@@ -87,7 +88,7 @@ export function waiversIn(file: { type: TypeDef | null; lines: string[] }, rules
 }
 
 export function waivedLines(waivers: Waiver[], rule: string): number[] {
-  return [...new Set(waivers.filter((w) => w.rule === rule && w.covers !== null).map((w) => w.covers!))].sort((a, b) => a - b);
+  return [...new Set(waivers.filter((w) => w.rule === rule && w.covers !== null).map((w) => present(w.covers)))].sort((a, b) => a - b);
 }
 
 export function waive(waivers: Waiver[], rule: string, line: number): boolean {
@@ -104,7 +105,7 @@ export function waive(waivers: Waiver[], rule: string, line: number): boolean {
 export function addedWaivers(now: Waiver[], nowLines: string[], before: Waiver[], beforeLines: string[]): Set<Waiver> {
   const key = (waiver: Waiver) => `${waiver.rule}\u0000${waiver.reason}`;
   const held = new Map<string, string[]>();
-  for (const waiver of before) held.set(key(waiver), [...(held.get(key(waiver)) ?? []), beforeLines[waiver.line - 1]!.trim()]);
+  for (const waiver of before) held.set(key(waiver), [...(held.get(key(waiver)) ?? []), present(beforeLines[waiver.line - 1]).trim()]);
   const groups = new Map<string, Waiver[]>();
   for (const waiver of now) groups.set(key(waiver), [...(groups.get(key(waiver)) ?? []), waiver]);
   const added = new Set<Waiver>();
@@ -113,7 +114,7 @@ export function addedWaivers(now: Waiver[], nowLines: string[], before: Waiver[]
     const extra = group.length - texts.length;
     if (extra <= 0) continue;
     const fresh = group.filter((waiver) => {
-      const found = texts.indexOf(nowLines[waiver.line - 1]!.trim());
+      const found = texts.indexOf(present(nowLines[waiver.line - 1]).trim());
       if (found < 0) return true;
       texts.splice(found, 1);
       return false;

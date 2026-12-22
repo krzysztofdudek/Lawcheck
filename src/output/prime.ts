@@ -5,12 +5,12 @@ import { ruleKind } from '../core/law/rule-files.js';
 import type { Kinds } from '../core/law/rule-files.js';
 import { thenRun } from '../core/report/next-steps.js';
 import type { Hide } from '../core/review/masking.js';
-import { RUNNER_COMMANDS } from '../core/settings/runners.js';
-import type { Runner } from '../core/settings/runners.js';
+import { isRunner, RUNNER_COMMANDS } from '../core/settings/runners.js';
 import { plural, points } from '../core/text/numbers.js';
 import { MARKER } from '../core/waivers/waivers.js';
 import { documentOf, shownWith } from './safe.js';
 import type { Shown } from './safe.js';
+import { present } from '../core/text/present.js';
 
 const PLAIN_PLAN = 'the file types and the rules each type keeps';
 const PLAN_WITH_USES = 'the file types, the rules each type keeps, and which types may use which';
@@ -84,7 +84,7 @@ function listed(law: Law): Set<string> {
 }
 
 function ruleLine({ law, kinds }: Primed, id: string, onTypes: Set<string>, step: number): string {
-  const rule = law.rules.get(id)!;
+  const rule = present(law.rules.get(id));
   const parts = [id, ruleKind(kinds, id)];
   if (rule.status === 'advisory') parts.push('advisory');
   if (!onTypes.has(id)) parts.push('on no type');
@@ -129,8 +129,8 @@ function assemble({ top, types, rules, last }: Parts): string {
 }
 
 export function startLine(runner: string): string {
-  if (runner === 'global' || !Object.hasOwn(RUNNER_COMMANDS, runner)) return '';
-  return ` Start it here as: ${RUNNER_COMMANDS[runner as Runner].words.join(' ')}`;
+  if (runner === 'global' || !isRunner(runner)) return '';
+  return ` Start it here as: ${RUNNER_COMMANDS[runner].words.join(' ')}`;
 }
 
 function withStart(first: string, start: string): string {

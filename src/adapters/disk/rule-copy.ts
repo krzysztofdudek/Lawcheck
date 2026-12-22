@@ -1,17 +1,13 @@
 import { lstatSync, mkdirSync, rmdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LOCAL } from '../../core/report/paths.js';
-import { Unwritable } from './unwritable.js';
+import { Unwritable } from '../../core/doors/disk.js';
+import type { FolderCopy } from '../../core/doors/disk.js';
 
 // Makes a folder that is gone once the tool is, even when the tool is killed.
 export interface Folders {
   guardedFolder(prefix: string, parent?: string): string;
   releaseFolder(path: string): void;
-}
-
-export interface FolderCopy {
-  folder: string;
-  release(): void;
 }
 
 function cannot(cause: string): Unwritable {

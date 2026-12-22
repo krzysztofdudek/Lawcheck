@@ -2,11 +2,7 @@ import { existsSync } from 'node:fs';
 import { sep } from 'node:path';
 import { entriesZ, outputText } from './git.js';
 import type { Git } from './git.js';
-
-export interface TrackedLink {
-  name: string;
-  bytes: Buffer;
-}
+import type { TrackedLink } from '../../core/doors/git.js';
 
 const LINK = '120000 ';
 const SUBMODULE = '160000 ';

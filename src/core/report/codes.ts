@@ -105,7 +105,17 @@ export type ErrorCode = OfKind<'exit 2'> | 'too-large-to-review';
 
 export const CODES: ReadonlySet<string> = new Set(Object.keys(CODE_TABLE));
 
-export const WHY = Object.fromEntries(Object.entries(CODE_TABLE).map(([code, { why }]) => [code, why])) as Record<Code, string>;
+function isEveryWhy(table: Record<string, string>): table is Record<Code, string> {
+  return Object.keys(CODE_TABLE).every((code) => code in table);
+}
+
+function whyOfEveryCode(): Record<Code, string> {
+  const table = Object.fromEntries(Object.entries(CODE_TABLE).map(([code, { why }]) => [code, why]));
+  if (!isEveryWhy(table)) throw new Error('a code of the table has no why');
+  return table;
+}
+
+export const WHY = whyOfEveryCode();
 
 export function isCode(code: string): code is Code {
   return CODES.has(code);

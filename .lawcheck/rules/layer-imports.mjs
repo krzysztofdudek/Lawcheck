@@ -1,4 +1,6 @@
 import { bare, importsOf, isOutside } from './lib/code.mjs';
+import { outsideNames } from './lib/names.mjs';
+import { below, fieldOf, rootOf } from './lib/tree.mjs';
 
 const NODE = 'node:*';
 const RUNES = ['@chrisdudek/runes/ast', '@chrisdudek/runes/grammars', '@chrisdudek/runes/relations', 'web-tree-sitter'];
@@ -9,6 +11,7 @@ const ROWS = {
   guard: ['node:fs', 'node:path'],
   parser: ['node:fs', 'node:path', 'node:url', 'node:worker_threads', ...RUNES],
   protocol: [],
+  app: [],
   core: [],
   text: ['node:path'],
   report: [],
@@ -19,10 +22,12 @@ const ROWS = {
   'rule-answers': [],
   review: ['node:crypto'],
   judgement: [],
+  doors: ['node:crypto'],
   output: [],
   adapter: [],
+  'real-doors': [],
   'own-files': ['node:fs', 'node:path', 'node:url'],
-  machine: ['node:fs', 'node:os', 'node:path'],
+  machine: ['node:fs', 'node:os', 'node:path', 'node:timers/promises'],
   disk: ['node:fs', 'node:path'],
   processes: ['node:child_process', 'node:crypto', 'node:fs', 'node:os', 'node:path', 'node:url', 'node:worker_threads'],
   git: ['node:fs', 'node:os', 'node:path', 'node:worker_threads'],
@@ -32,7 +37,7 @@ const ROWS = {
   providers: ['node:crypto', 'node:fs', 'node:os', 'node:path'],
   step: [],
   opening: ['node:path'],
-  running: ['node:path', 'node:timers/promises'],
+  running: ['node:path'],
   command: ['node:path'],
   plugin: [NODE],
   'plugin-program': [NODE],
@@ -67,7 +72,6 @@ function refusal(module, typeOnly, type, row) {
 }
 
 function globalsUsed(file) {
-  if (BESIDE_SOURCE.includes(file.type)) return [];
   const closed = GLOBAL_DOORS.filter(({ types }) => !types.includes(file.type));
   return file.lines.flatMap((text, index) => {
     const code = bare(text);
@@ -76,10 +80,39 @@ function globalsUsed(file) {
   });
 }
 
-export function check({ files: [file] }) {
+// The line of code above finds a call of fetch by its own name; the tree finds it under another name and through the global object.
+function fetchTaken(file, root) {
+  const { types } = GLOBAL_DOORS.find(({ name }) => name === 'fetch');
+  if (types.includes(file.type)) return [];
+  const taken = outsideNames(root, file.text).filter(({ name }) => name === 'fetch');
+  return taken.map(({ node }) => ({ line: node.line, message: `calls fetch; ${holders(types)}` }));
+}
+
+function isWritten(name) {
+  return name?.type === 'string' || (name?.type === 'template_string' && !name.children.some((child) => child.type === 'template_substitution'));
+}
+
+function computedImports(file, root) {
+  // The runner loads the rule files the tool names.
+  if (file.type === 'runner') return [];
+  const calls = [...below(root)].map(({ node }) => node).filter((node) => node.type === 'call_expression' && fieldOf(node, 'function').type === 'import');
+  const computed = calls.filter((call) => !isWritten(fieldOf(call, 'arguments').children.find((child) => child.named && child.type !== 'comment')));
+  return computed.map(({ line }) => ({ line, message: 'imports a module by a computed name, which no row can judge; write its name out' }));
+}
+
+async function sourceFindings(file) {
+  if (BESIDE_SOURCE.includes(file.type)) return [];
+  const byName = globalsUsed(file);
+  const root = await rootOf(file);
+  if (root === null) return byName;
+  const all = [...byName, ...fetchTaken(file, root), ...computedImports(file, root)];
+  return [...new Map(all.map((finding) => [`${finding.line} ${finding.message}`, finding])).values()];
+}
+
+export async function check({ files: [file] }) {
   const row = ROWS[file.type];
   if (row === undefined) return [{ message: `the type ${file.type} has no row in .lawcheck/rules/layer-imports.mjs; add one that names what it may import from outside` }];
-  const findings = globalsUsed(file);
+  const findings = await sourceFindings(file);
   for (const { line, module, typeOnly } of importsOf(file.text)) {
     const message = isOutside(module) ? refusal(module, typeOnly, file.type, row) : null;
     if (message !== null) findings.push({ line, message });

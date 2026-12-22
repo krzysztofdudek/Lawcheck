@@ -11,6 +11,7 @@ import { isLawIgnored, ruleFileErrors, typingErrors } from '../../steps/opening/
 import { lawErrors } from '../../steps/opening/work-law.js';
 import { doctorStep, fail, failOf, note, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
+import { present } from '../../core/text/present.js';
 
 function rowOfNoLaw({ cwd, tools: { git } }: Inputs): Row {
   const left = notInitialized(git, cwd);
@@ -28,19 +29,19 @@ function summaryOf({ types, rules }: Law, { scripts, reviewers }: Kinds): string
 }
 
 export function lawRow(inputs: Inputs, found: Found): Row {
-  const { git, record, hide } = inputs.tools;
+  const { tools } = inputs;
   const { root } = found;
   if (root === null) return rowOfNoLaw(inputs);
-  const read = lawErrors(record, root);
-  if ('errors' in read) return failOf(read.errors, hide);
-  const rules = ruleFileErrors(git, root, read.law);
+  const read = lawErrors(tools, root);
+  if ('errors' in read) return failOf(read.errors, tools.hide);
+  const rules = ruleFileErrors(tools, root, read.law);
   found.files = rules.files;
   found.read = rules.read;
-  if (rules.errors.length > 0) return failOf(rules.errors, hide);
+  if (rules.errors.length > 0) return failOf(rules.errors, tools.hide);
   found.law = read.law;
   found.kinds = rules.kinds;
   const summary = summaryOf(read.law, rules.kinds);
-  if (!isLawIgnored(root, rules.files)) return ok(summary);
+  if (!isLawIgnored(tools.disk, root, rules.files)) return ok(summary);
   const next = thenAgain(`remove the line that ignores ${LAW}, as \`git check-ignore -v ${LAW}\` shows`, 'doctor');
   return note(`${summary}; git ignores it, so no other checkout has the law`, stepTo(next));
 }
@@ -49,13 +50,13 @@ export function lawRow(inputs: Inputs, found: Found): Row {
 const RUNNER_PROGRAMS: Record<string, string> = { global: 'lawcheck', npx: 'npx', pnpm: 'pnpm', yarn: 'yarn', bun: 'bun' };
 
 export function configRow({ tools, programAt }: Inputs, found: Found): Row {
-  const root = found.root!;
+  const root = present(found.root);
   const read = configErrors(tools, root);
   if ('errors' in read) return failOf(read.errors, tools.hide);
   found.config = read.config;
   const overridden = Object.values(read.from).some((source) => source !== CONFIG);
   const reviewer = reviewerInForce(read) ?? 'no reviewer set';
-  const text = configText(root);
+  const text = configText(tools.disk, root);
   if (text === null) return ok(`no .lawcheck/config.yaml; ${overridden ? reviewer : 'every setting has its default'}`);
   const named = runnerLine(text)?.value ?? '';
   const program = RUNNER_PROGRAMS[named];
@@ -69,9 +70,10 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
   return ok(`${overridden ? '' : '.lawcheck/config.yaml: '}${reviewer}${runner}`);
 }
 
-export function typesRow({ tools: { record, hide } }: Inputs, found: Found): Row {
+export function typesRow({ tools }: Inputs, found: Found): Row {
   const { files } = found;
-  const { typed, errors } = typingErrors(record, { root: found.root!, law: found.law!, files, read: found.read! });
+  const { hide } = tools;
+  const { typed, errors } = typingErrors(tools, { root: present(found.root), law: present(found.law), files, read: present(found.read) });
   if (errors.length > 0) return failOf(errors, hide);
   found.typed = typed;
   return ok(`${typed.length} of ${plural(files.length, 'file')} ${typed.length === 1 ? 'has' : 'have'} a type`);

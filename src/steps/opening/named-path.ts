@@ -1,13 +1,14 @@
-import { identityOf, isLink, kindAt } from '../../adapters/disk/places.js';
-import type { Kind } from '../../adapters/disk/places.js';
-import type { Git } from '../../adapters/git/git.js';
-import { nestedReason, repositoryHolding } from '../../adapters/git/nested.js';
-import { ignoresPath } from '../../adapters/git/questions.js';
-import { Stop, usage } from '../../core/report/errors.js';
+import type { Kind } from '../../core/doors/disk.js';
+import { codeOf, Stop, usage } from '../../core/report/errors.js';
 import { cannotExist } from '../../core/text/names.js';
+import type { RunTools } from './run-tools.js';
 import { fromCwd } from './targets.js';
+import { present } from '../../core/text/present.js';
+
+type Doors = Pick<RunTools, 'git' | 'disk' | 'machine'>;
 
 export interface PathNamed {
+  tools: Doors;
   root: string;
   cwd: string;
   listed: Set<string>;
@@ -19,40 +20,40 @@ function tooLong(word: string): Stop {
 }
 
 // A file system that ignores case finds SRC/core/price.ts at src/core/price.ts, which git lists under that spelling alone; the answer is about the file git lists.
-function spelledAsListed(root: string, path: string, listed: Set<string>): string {
+function spelledAsListed({ disk }: Doors, root: string, path: string, listed: Set<string>): string {
   if (listed.has(path)) return path;
-  const named = identityOf(root, path);
+  const named = disk.identityOf(root, path);
   if (named === null) return path;
   const lower = path.toLowerCase();
-  const same = [...listed].filter((other) => other.toLowerCase() === lower && identityOf(root, other) === named);
-  return same.length === 1 ? same[0]! : path;
+  const same = [...listed].filter((other) => other.toLowerCase() === lower && disk.identityOf(root, other) === named);
+  return same.length === 1 ? present(same[0]) : path;
 }
 
-export function namedPath({ root, cwd, listed, word }: PathNamed): string {
-  const given = fromCwd(root, cwd, word);
-  if (cannotExist(root, given, process.platform)) throw tooLong(word);
-  return spelledAsListed(root, given, listed);
+export function namedPath({ tools, root, cwd, listed, word }: PathNamed): string {
+  const given = fromCwd(tools.disk, root, cwd, word);
+  if (cannotExist(root, given, tools.machine.platform)) throw tooLong(word);
+  return spelledAsListed(tools, root, given, listed);
 }
 
-export function kindOfNamed(root: string, path: string, word: string): Kind | null {
+export function kindOfNamed(disk: Doors['disk'], root: string, path: string, word: string): Kind | null {
   try {
-    return kindAt(root, path);
+    return disk.kindAt(root, path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENAMETOOLONG') throw tooLong(word);
+    if (codeOf(error) === 'ENAMETOOLONG') throw tooLong(word);
     throw error;
   }
 }
 
-export function isBehindLink(root: string, path: string): boolean {
+export function isBehindLink(disk: Doors['disk'], root: string, path: string): boolean {
   const parts = path.split('/');
-  return parts.some((_, at) => at > 0 && isLink(root, parts.slice(0, at).join('/')));
+  return parts.some((_, at) => at > 0 && disk.isLink(root, parts.slice(0, at).join('/')));
 }
 
-export function otherRepositoryReason(root: string, path: string, listed: Set<string>): string | null {
-  const nested = repositoryHolding(root, path, listed);
-  return nested === null ? null : nestedReason(nested);
+export function otherRepositoryReason(git: Doors['git'], root: string, path: string, listed: Set<string>): string | null {
+  const nested = git.repositoryHolding(root, path, listed);
+  return nested === null ? null : git.nestedReason(nested);
 }
 
-export function isIgnoredByGit(git: Git, root: string, path: string): boolean {
-  return ignoresPath(git, root, path);
+export function isIgnoredByGit(git: Doors['git'], root: string, path: string): boolean {
+  return git.ignoresPath(root, path);
 }

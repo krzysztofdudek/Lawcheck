@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { selectTargets as selectWith } from '../../dist/steps/opening/targets.js';
 import { Stop } from '../../dist/core/report/errors.js';
+import { tools } from '../../dist/thread.js';
 
-const selectTargets = (root: string, cwd: string, targets: string[], { files, binary }: { files: string[]; binary: (path: string) => boolean }) => selectWith({ root, cwd, files, binary }, targets);
+const selectTargets = (root: string, cwd: string, targets: string[], { files, binary }: { files: string[]; binary: (path: string) => boolean }) => selectWith({ tools, root, cwd, files, binary }, targets);
 
 const FILES = ['README.md', 'src/cli/main.ts', 'src/core/blob.bin', 'src/core/price.ts', 'src/core/tax.ts'];
 const binary = (path: string) => path.endsWith('.bin');

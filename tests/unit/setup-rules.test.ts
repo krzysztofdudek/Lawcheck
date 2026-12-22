@@ -2,15 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadRuleFiles as loadRuleFilesWith, typeAll as typeAllWith, typingErrors as typingErrorsWith } from '../../dist/steps/opening/work-files.js';
 import { stopped } from '../../dist/steps/running/stopped.js';
-import { Unwritable } from '../../dist/adapters/disk/unwritable.js';
+import { Unwritable } from '../../dist/core/doors/disk.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { ruleKinds } from '../../dist/core/law/rule-files.js';
 import { Internal, Stop } from '../../dist/core/report/errors.js';
-import { NoGit, GitFailed } from '../../dist/adapters/git/git.js';
-import { FULL_NEXT, VerdictsUnreadable } from '../../dist/adapters/verdicts/errors.js';
+import { NoGit, GitFailed } from '../../dist/core/doors/git.js';
+import { FULL_NEXT, VerdictsUnreadable } from '../../dist/core/doors/verdicts.js';
 import { tools } from '../../dist/thread.js';
 
-const { record } = tools;
 
 type Law = Parameters<typeof loadRuleFilesWith>[2];
 
@@ -20,9 +19,9 @@ type Read = ToType['read'];
 
 type Extra = NonNullable<ToType['unreadable']>;
 
-const typingErrors = (root: string, law: Law, files: string[], { read, unreadable }: { read: Read; unreadable?: Extra }) => typingErrorsWith(record, { root, law, files, read, unreadable });
+const typingErrors = (root: string, law: Law, files: string[], { read, unreadable }: { read: Read; unreadable?: Extra }) => typingErrorsWith(tools, { root, law, files, read, unreadable });
 
-const typeAll = (root: string, law: Law, files: string[], { read, unreadable }: { read: Read; unreadable?: Extra }) => typeAllWith(record, { root, law, files, read, unreadable }).typed;
+const typeAll = (root: string, law: Law, files: string[], { read, unreadable }: { read: Read; unreadable?: Extra }) => typeAllWith(tools, { root, law, files, read, unreadable }).typed;
 
 const RULE_LAW = `lawcheck: 0.1.0
 rules:

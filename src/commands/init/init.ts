@@ -23,24 +23,25 @@ function alreadyBelow(place: string): Stop {
   return new Stop([errorItem('already-initialized', 'a law already governs a directory below this one', { file: place, next: WRITE_BY_HAND })]);
 }
 
-function startLaw({ tools: { git }, version }: CommandContext, dir: string): Started {
+function startLaw({ tools, version }: CommandContext, dir: string): Started {
+  const { git, disk } = tools;
   requireGit(git, dir);
-  const root = findRoot(dir);
+  const root = findRoot(disk, dir);
   if (root !== null) throw alreadyHere(relative(dir, join(root, LAW)).split('\\').join('/'));
-  const below = workFiles(git, dir).files.find((path) => path === LAW || path.endsWith(`/${LAW}`));
+  const below = workFiles(tools, dir).files.find((path) => path === LAW || path.endsWith(`/${LAW}`));
   if (below !== undefined) throw alreadyBelow(below);
   const prefix = belowTop(git, dir);
-  requireRoom(dir, IGNORE);
-  makeLawFolder(dir);
-  if (!writeNew(join(dir, LAW), lawText(version()), LAW)) throw alreadyHere(LAW);
-  const isNew = writeNew(join(dir, IGNORE), GITIGNORE, IGNORE);
-  return { prefix, created: isNew ? [LAW, IGNORE] : [LAW], kept: isNew ? [] : [IGNORE], ignored: ignoresNewLaw(git, dir) };
+  requireRoom(disk, dir, IGNORE);
+  makeLawFolder(disk, dir);
+  if (!writeNew(disk, join(dir, LAW), lawText(version()), LAW)) throw alreadyHere(LAW);
+  const isNew = writeNew(disk, join(dir, IGNORE), GITIGNORE, IGNORE);
+  return { prefix, created: isNew ? [LAW, IGNORE] : [LAW], kept: isNew ? [] : [IGNORE], ignored: ignoresNewLaw(tools, dir) };
 }
 
 export async function init(args: Arguments, context: CommandContext): Promise<Answer> {
   const extra = noWords(args);
   if (extra !== null) return { errors: usage(extra).errors };
-  const dir = realFolder(context.cwd);
+  const dir = realFolder(context.tools.disk, context.cwd);
   return stopped(() => {
     const started = startLaw(context, dir);
     return { code: 0, stdout: context.json ? initJson(started) : initText(started) };

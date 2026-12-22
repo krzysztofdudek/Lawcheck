@@ -3,6 +3,7 @@ import type { Hide } from '../core/review/masking.js';
 import { plural } from '../core/text/numbers.js';
 import { documentOf, shownWith } from './safe.js';
 import type { Shown } from './safe.js';
+import { present } from '../core/text/present.js';
 
 const TREE_DEPTH = 12;
 const TREE_LINES = 200;
@@ -41,8 +42,9 @@ export function treeText({ path, text, language, absent, nodes }: TreeOfFile, hi
   const shown = shownWith(hide);
   const named = language === null ? '' : `${language}  `;
   if (absent !== null) return `${shown(path)}  ${named}no tree: ${absent}, ${NO_TREE[absent](language)}\n`;
-  const count = nodes!.filter((node) => node.named).length;
-  return [`${shown(path)}  ${named}${plural(nodes!.length, 'node')}, ${count} named`, ...nodeLines(nodes!, text, count, shown)].join('\n') + '\n';
+  const all = present(nodes);
+  const count = all.filter((node) => node.named).length;
+  return [`${shown(path)}  ${named}${plural(all.length, 'node')}, ${count} named`, ...nodeLines(all, text, count, shown)].join('\n') + '\n';
 }
 
 interface Shape {
@@ -60,13 +62,16 @@ function measured(nodes: NodeOfTree[]): Shape {
   const below = new Int32Array(nodes.length);
   nodes.forEach(({ parent, named }, at) => {
     if (parent === null) return;
-    const over = nodes[parent]!.named ? parent : up[parent]!;
+    const over = present(nodes[parent]).named ? parent : present(up[parent]);
     up[at] = over;
     if (over < 0) return;
-    depth[at] = depth[over]! + 1;
-    if (named) children[over]!++;
+    depth[at] = present(depth[over]) + 1;
+    if (named) children[over] = present(children[over]) + 1;
   });
-  for (let at = nodes.length - 1; at >= 0; at--) if (nodes[at]!.named && up[at]! >= 0) below[up[at]!]! += below[at]! + 1;
+  for (let at = nodes.length - 1; at >= 0; at--) {
+    const over = present(up[at]);
+    if (present(nodes[at]).named && over >= 0) below[over] = present(below[over]) + present(below[at]) + 1;
+  }
   return { depth, children, below };
 }
 
@@ -78,7 +83,7 @@ function leafText(text: string, shown: Shown): string {
 function nodeLines(nodes: NodeOfTree[], text: string, count: number, shown: Shown): string[] {
   const { depth, children, below } = measured(nodes);
   const endOf = ({ start, end }: NodeOfTree, at: number): string => {
-    if (depth[at] === TREE_DEPTH - 1 && below[at]! > 0) return `  ... ${plural(below[at]!, 'named node')} below`;
+    if (depth[at] === TREE_DEPTH - 1 && present(below[at]) > 0) return `  ... ${plural(present(below[at]), 'named node')} below`;
     return children[at] === 0 ? `  ${leafText(text.slice(start, end), shown)}` : '';
   };
   const lines: string[] = [];
@@ -86,10 +91,10 @@ function nodeLines(nodes: NodeOfTree[], text: string, count: number, shown: Show
   for (const [at, node] of nodes.entries()) {
     if (!node.named) continue;
     seen++;
-    if (depth[at]! >= TREE_DEPTH) continue;
+    if (present(depth[at]) >= TREE_DEPTH) continue;
     if (lines.length === TREE_LINES) return [...lines, `  ... ${count - seen + 1} more named nodes; --json gives every node`];
     const field = node.field === null ? '' : `${node.field}: `;
-    lines.push(`${'  '.repeat(depth[at]! + 1)}${field}${node.type}  line ${node.line}${endOf(node, at)}`);
+    lines.push(`${'  '.repeat(present(depth[at]) + 1)}${field}${node.type}  line ${node.line}${endOf(node, at)}`);
   }
   return lines;
 }

@@ -1,6 +1,6 @@
-import { Unwritable } from '../../adapters/disk/unwritable.js';
-import { GitFailed, NoGit } from '../../adapters/git/git.js';
-import { FULL_NEXT, VerdictsUnreadable } from '../../adapters/verdicts/errors.js';
+import { Unwritable } from '../../core/doors/disk.js';
+import { GitFailed, NoGit } from '../../core/doors/git.js';
+import { FULL_NEXT, VerdictsUnreadable } from '../../core/doors/verdicts.js';
 import { errorItem, fileUnreadable, fileUnwritable, Internal, Stop } from '../../core/report/errors.js';
 import { VERDICTS } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';

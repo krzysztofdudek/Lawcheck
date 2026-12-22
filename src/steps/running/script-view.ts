@@ -1,7 +1,4 @@
-import type { StepRecord } from '../../adapters/machine/step-record.js';
-import { ownersOf } from '../../adapters/readers/owners.js';
-import type { Reads } from '../../adapters/readers/rule-asks.js';
-import { ruleReads } from '../../adapters/readers/rule-reads.js';
+import type { Reads, ReadersDoor } from '../../core/doors/readers.js';
 import type { Law } from '../../core/law/law.js';
 import { filesOfTypes } from '../../core/law/typing.js';
 import type { Read, TypedFile } from '../../core/law/typing.js';
@@ -22,7 +19,7 @@ export interface Viewed {
   read: Read;
 }
 
-export function ruleView(record: StepRecord, { root, law, files, read }: Viewed, typed: TypedFile[]): RuleView {
-  const serve = ruleReads({ root, files, record, ...ownersOf(files, read, typed) });
+export function ruleView(readers: ReadersDoor, { root, law, files, read }: Viewed, typed: TypedFile[]): RuleView {
+  const serve = readers.ruleReads({ root, files, read, typed });
   return { root, files, listed: new Set(files), read, filesOf: filesOfTypes(typed, law), serve };
 }

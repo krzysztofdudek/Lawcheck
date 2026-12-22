@@ -5,14 +5,15 @@ import { FILE_TEXT_BYTES } from '../../core/report/limits.js';
 import { ATTRIBUTES, LOCAL, VERDICTS } from '../../core/report/paths.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
 import type { Hide } from '../../core/review/masking.js';
-import { Unwritable } from '../disk/unwritable.js';
-import { VerdictsFull, writing } from './errors.js';
+import { Unwritable } from '../../core/doors/disk.js';
+import { VerdictsFull } from '../../core/doors/verdicts.js';
+import { writing } from './errors.js';
 import { dropFailure, keepFailure, makeFailures } from './failures.js';
 import { verdictLines } from './lines.js';
 import { ensureLocal, removeLeftovers, textOrNull } from './local-folder.js';
 import { locked } from './lock.js';
 import { SIGNATURE_CHARS, signPass } from './signatures.js';
-import type { Signer } from './signatures.js';
+import type { Signer } from '../../core/doors/verdicts.js';
 
 const UNION = 'verdicts merge=union';
 

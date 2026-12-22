@@ -15,7 +15,7 @@ function otherNode(): string | null {
 }
 
 export function runtimeNow(): Runtime {
-  const versions = process.versions as Record<string, string | undefined>;
+  const versions: Record<string, string | undefined> = process.versions;
   const nodeOnPath = versions.bun === undefined ? null : otherNode();
   return { node: process.versions.node, bun: versions.bun, pnp: versions.pnp, packageDir: LOADED_FROM, nodeOnPath };
 }

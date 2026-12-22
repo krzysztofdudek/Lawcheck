@@ -6,7 +6,7 @@ const NODE_INTS = 8;
 export interface FlatTree {
   types: string[];
   fields: string[];
-  nodes: Int32Array;
+  nodes: Int32Array<ArrayBuffer>;
 }
 
 export type TreeAnswer = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };

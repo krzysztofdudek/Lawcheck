@@ -4,19 +4,20 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DOCS_DIR } from '../../dist/adapters/own-files/package.js';
 import { page, topics } from '../../dist/commands/docs/docs.js';
 import { fitChangelog, forTerminal, topicList } from '../../dist/output/docs.js';
+import { tools } from '../../dist/thread.js';
 
 test('commands-slice §7: every topic has its page, whose first line is its title', () => {
-  assert.equal(topics().length, readdirSync(DOCS_DIR).filter((name) => name.endsWith('.md')).length);
-  for (const { id, title } of topics()) {
+  assert.equal(topics(tools.ownFiles).length, readdirSync(DOCS_DIR).filter((name) => name.endsWith('.md')).length);
+  for (const { id, title } of topics(tools.ownFiles)) {
     assert.ok(existsSync(`${DOCS_DIR}${id}.md`), id);
-    assert.equal(page(id).split('\n')[0], `# ${title}`);
+    assert.equal(page(tools.ownFiles, id).split('\n')[0], `# ${title}`);
   }
 });
 
 test('commands-slice §7: the list names the topics in order', () => {
-  const lines = topicList(topics()).split('\n');
-  assert.equal(lines[0], `lawcheck docs: ${topics().length} topics; lawcheck docs <topic> prints one`);
-  assert.deepEqual(lines.filter((line) => line.startsWith('  ')), topics().map((t) => `  ${t.id}  ${t.title}`));
+  const lines = topicList(topics(tools.ownFiles)).split('\n');
+  assert.equal(lines[0], `lawcheck docs: ${topics(tools.ownFiles).length} topics; lawcheck docs <topic> prints one`);
+  assert.deepEqual(lines.filter((line) => line.startsWith('  ')), topics(tools.ownFiles).map((t) => `  ${t.id}  ${t.title}`));
 });
 
 test('test 414: the list names the topics under their sections, each section once, in the order of docs/topics.json', () => {

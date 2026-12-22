@@ -23,22 +23,23 @@ function placeProblem(path: unknown, file: RuleFile): string | null {
 
 function lineProblem(line: unknown, lineCount: number): string | null {
   if (line === undefined || line === null) return null;
-  if (!Number.isInteger(line)) return `a finding whose line is ${valueName(line)}, not an integer`;
-  if (lineCount === 0) return `a finding at line ${line as number}, though the file has no lines,`;
-  return (line as number) < 1 || (line as number) > lineCount ? `a finding at line ${line as number}, outside lines 1 to ${lineCount}` : null;
+  if (typeof line !== 'number' || !Number.isInteger(line)) return `a finding whose line is ${valueName(line)}, not an integer`;
+  if (lineCount === 0) return `a finding at line ${line}, though the file has no lines,`;
+  return line < 1 || line > lineCount ? `a finding at line ${line}, outside lines 1 to ${lineCount}` : null;
 }
 
 export function validate(rule: string, value: unknown, file: RuleFile): { findings: RawFinding[] } | { problem: string } {
   if (!Array.isArray(value)) return { problem: 'no list' };
   const findings: RawFinding[] = [];
   const lineCount = file.lines.length;
-  for (const item of value as unknown[]) {
+  const items: unknown[] = value;
+  for (const item of items) {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) return { problem: 'a finding that is no object' };
-    const { message, file: path, line } = item as { message?: unknown; file?: unknown; line?: unknown };
+    const { message, file: path, line }: { message?: unknown; file?: unknown; line?: unknown } = item;
     const problem = messageProblem(message) ?? placeProblem(path, file) ?? lineProblem(line, lineCount);
     if (problem !== null) return { problem };
-    const finding: RawFinding = { rule, file: file.path, message: normalizeMessage(message as string) };
-    if (line !== undefined && line !== null) finding.line = line as number;
+    const finding: RawFinding = { rule, file: file.path, message: normalizeMessage(String(message)) };
+    if (typeof line === 'number') finding.line = line;
     findings.push(finding);
   }
   return { findings };
@@ -48,7 +49,8 @@ export function validate(rule: string, value: unknown, file: RuleFile): { findin
 export function pathsIn(value: unknown): string[] | { problem: string } {
   if (!Array.isArray(value)) return { problem: 'no list of paths' };
   const paths: string[] = [];
-  for (const item of value as unknown[]) {
+  const items: unknown[] = value;
+  for (const item of items) {
     if (typeof item !== 'string') return { problem: 'a path that is no string' };
     paths.push(item);
   }

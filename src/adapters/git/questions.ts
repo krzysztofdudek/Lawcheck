@@ -4,6 +4,11 @@ import { comparePaths } from '../../core/text/order.js';
 import { failure, firstPrinted, outputText, splitZ } from './git.js';
 import type { Git } from './git.js';
 
+export function printedVersion(git: Git, cwd: string): string | null {
+  const result = git.run(cwd, ['--version']);
+  return result.status === 0 ? outputText(result.stdout) : null;
+}
+
 export function workTreeProblem(git: Git, root: string): string | null {
   const result = git.run(root, ['rev-parse', '--is-inside-work-tree']);
   const word = outputText(result.stdout).trim();
@@ -42,6 +47,11 @@ export function listFiles(root: string, listed: Set<string>): string[] {
 export function ignoresPath(git: Git, root: string, path: string): boolean {
   const name = Buffer.concat([bytesOfName(path), Buffer.from([0])]);
   return yes(git, root, ['check-ignore', '-q', '--no-index', '--stdin', '-z'], name);
+}
+
+// The path is a pathspec here, in which git reads * and ? as wildcards; the paths asked about are the settings files of .lawcheck/, which hold neither. --literal-pathspecs would end git with a failure where the environment sets GIT_GLOB_PATHSPECS, and a tracked file would count as untracked.
+export function isTracked(git: Git, root: string, path: string): boolean {
+  return git.run(root, ['ls-files', '--error-unmatch', '--', path]).status === 0;
 }
 
 export function hasHead(git: Git, root: string): boolean {

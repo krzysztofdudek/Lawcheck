@@ -1,0 +1,57 @@
+import type { Read } from '../law/typing.js';
+import { CONFIG } from '../report/paths.js';
+import type { Variables } from '../settings/layers.js';
+import type { Settings } from '../settings/settings.js';
+
+export class Unwritable extends Error {
+  constructor(
+    readonly path: string,
+    readonly cause: string,
+    readonly next: string | null = null,
+  ) {
+    super(`${path} cannot be written (${cause})`);
+  }
+}
+
+export class ConfigTooLarge extends Error {
+  constructor(
+    readonly bytes: number,
+    readonly file: string = CONFIG,
+  ) {
+    super(`${file} holds ${bytes} bytes`);
+  }
+}
+
+export type Kind = 'file' | 'folder' | 'link' | 'other';
+
+export interface Standing {
+  link: boolean;
+  leadsTo: Kind | null;
+}
+
+export interface FolderCopy {
+  folder: string;
+  release(): void;
+}
+
+export interface DiskDoor {
+  realPath(path: string): string;
+  mayBeThere(path: string): boolean;
+  isThere(path: string): boolean;
+  isSeen(path: string): boolean;
+  isFolder(path: string | Buffer): boolean;
+  isLink(root: string, path: string): boolean;
+  kindAt(root: string, path: string): Kind | null;
+  standingAt(path: string): Standing | null;
+  identityOf(root: string, path: string): string | null;
+  isReadThroughLink(root: string, file: string): boolean;
+  startsBinary(full: string | Buffer): boolean;
+  readWhole(full: string | Buffer, path: string): Uint8Array;
+  fileNow(full: string): Buffer | null;
+  onceReader(root: string): Read;
+  readSettings(root: string, env: Variables, committed?: string | null): Settings;
+  makeFolder(path: string): void;
+  createFile(path: string, content: string): boolean;
+  writeOver(path: string, content: string): string | null;
+  writeCopy(root: string, files: [string, Uint8Array | string][]): FolderCopy;
+}

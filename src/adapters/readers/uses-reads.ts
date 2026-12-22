@@ -1,9 +1,8 @@
 import type { Use } from '../../core/uses/use.js';
 import { groupOf, isTooLarge, readerOf } from './choose-reader.js';
-import type { ScriptView } from './choose-reader.js';
+import type { ScriptView, ReadOutcome, RuleFileText, RuleUse, RuleUses } from '../../core/doors/readers.js';
 import { readUses } from './read-uses.js';
-import type { ReadOutcome } from './read-uses.js';
-import type { Reading, RuleFileText, RuleUse, RuleUses } from './rule-asks.js';
+import type { Reading } from './rule-asks.js';
 
 interface Judged {
   path: string;

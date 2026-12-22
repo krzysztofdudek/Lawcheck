@@ -283,8 +283,8 @@
     "id": "guard-runner-count",
     "promise": "test 1057",
     "file": "src/guard/records.ts",
-    "find": "else if ((runners.get(pid) ?? 0) > 1) runners.set(pid, runners.get(pid)! - 1);",
-    "replace": "else if ((runners.get(pid) ?? 0) > 2) runners.set(pid, runners.get(pid)! - 1);",
+    "find": "else if (held > 1) runners.set(pid, held - 1);",
+    "replace": "else if (held > 2) runners.set(pid, held - 1);",
     "killedBy": "test 1057: outside Windows the guard of a killed tool ends a rule runner by its id when an earlier runner that had the same id was released after the later one started"
   },
   {
@@ -595,8 +595,8 @@
     "id": "runner-streams",
     "promise": "test 1402",
     "file": "src/runner/trace.ts",
-    "find": "if (!sameMethods(before.streams[at]!, methodsOf(stream))) return false;",
-    "replace": "if (stream === undefined) return false;",
+    "find": "return sameMethods(before.out, methodsOf(process.stdout)) && sameMethods(before.err, methodsOf(process.stderr));",
+    "replace": "return true;",
     "killedBy": "test 1402: a rule that replaces a method of console or the write of an output stream, or sets a callback for uncaught exceptions, is the last rule of its runner, and the next rule meets none of it"
   },
   {

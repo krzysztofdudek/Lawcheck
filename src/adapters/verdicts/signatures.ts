@@ -1,17 +1,13 @@
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { KEY_TEXT } from '../../core/law/keys.js';
+import type { Signer } from '../../core/doors/verdicts.js';
 
 export const SIGNED_PASS = 'lawcheck-signed-pass/1';
 export const SIGNATURE_CHARS = 86;
 // The DER of a PKCS #8 and of an SPKI Ed25519 key before its 32 bytes (RFC 8410), so a key of 32 bytes needs no other format.
 const PKCS8_ED25519 = Buffer.from('302e020100300506032b657004220420', 'hex');
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
-
-export interface Signer {
-  name: string;
-  key: KeyObject;
-}
 
 function signedBytes(pair: string): Buffer {
   return Buffer.from(`${SIGNED_PASS} ${pair}`, 'utf8');

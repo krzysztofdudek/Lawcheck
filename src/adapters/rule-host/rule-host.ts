@@ -7,17 +7,14 @@ import type { Lifetime } from '../processes/lifetime.js';
 import type { RunnerProcess } from '../processes/runner-program.js';
 import { ReadClock } from './clock.js';
 import { RuleInRunner } from './rule-run.js';
-import type { Driven, RuleRun, Shared } from './rule-run.js';
+import type { RuleRun } from '../../core/doors/rules.js';
+import type { Driven, Shared } from './rule-run.js';
 import { Runners } from './runners.js';
 import type { Print } from './runners.js';
+import type { RuleTask } from '../../core/doors/rules.js';
 
 // How long the rules of a run share the runners they have before more start: a runner takes about half of this to start, so the rules of a small check stay in one, and slow rules have twice the runners after each step, up to the limit.
 const RUNNER_STEP_MS = 75;
-
-export interface RuleTask {
-  run: RuleRun;
-  notStarted?: () => RuleOutcome | null;
-}
 
 export class RuleHost {
   private readonly shared: Shared;

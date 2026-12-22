@@ -2,12 +2,7 @@ import type { TypedFile } from '../../core/law/typing.js';
 import { readError } from '../../core/report/errors.js';
 import { isBinary } from '../../core/text/lines.js';
 import { Unreadable } from './unreadable.js';
-
-export interface Owners {
-  bytes: (path: string) => Uint8Array;
-  ownerOf: (path: string) => string | undefined;
-  typeOf: (path: string) => string | null;
-}
+import type { Owners } from '../../core/doors/readers.js';
 
 export function ownersOf(files: string[], read: (path: string) => Uint8Array, typed: TypedFile[]): Owners {
   const known = new Set(files);

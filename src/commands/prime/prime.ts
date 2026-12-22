@@ -5,6 +5,7 @@ import { noWords } from '../../steps/opening/args.js';
 import type { Arguments } from '../../steps/opening/args.js';
 import { configErrors, runnerNamed } from '../../steps/opening/configured.js';
 import { findRoot, requireGit } from '../../steps/opening/root.js';
+import type { DiskDoor } from '../../core/doors/disk.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
 import { isLawIgnored, loadRuleFiles } from '../../steps/opening/work-files.js';
 import { loadLaw } from '../../steps/opening/work-law.js';
@@ -13,8 +14,8 @@ import { stopped } from '../../steps/running/stopped.js';
 
 const ERRORS_SHOWN = 20;
 
-function startPart(root: string): string {
-  const runner = runnerNamed(root);
+function startPart(disk: DiskDoor, root: string): string {
+  const runner = runnerNamed(disk, root);
   return runner === null ? '' : startLine(runner);
 }
 
@@ -32,19 +33,20 @@ export async function prime(args: Arguments, { cwd, json, tools }: CommandContex
   const extra = noWords(args);
   if (extra !== null) return { errors: usage(extra).errors };
   const { hide } = tools;
-  const root = findRoot(cwd);
+  const root = findRoot(tools.disk, cwd);
   const answer = (text: string, step: number | null): Result => ({ code: 0, stdout: json ? primeJson(text, step) : text });
   if (root === null) return answer(NO_LAW, null);
   const read = await stopped(() => {
     requireGit(tools.git, root);
-    const law = loadLaw(tools.record, root);
-    const { kinds, files } = loadRuleFiles(tools.git, root, law);
-    return { law, kinds, ignoredByGit: isLawIgnored(root, files) };
+    const law = loadLaw(tools, root);
+    const { kinds, files } = loadRuleFiles(tools, root, law);
+    return { law, kinds, ignoredByGit: isLawIgnored(tools.disk, root, files) };
   });
   if ('errors' in read) {
     if (json) return read;
-    return { code: 2, stdout: unreadLawText(startPart(root), renderErrors(read.errors, { json, hide, command: 'prime', limit: ERRORS_SHOWN })) };
+    const start = startPart(tools.disk, root);
+    return { code: 2, stdout: unreadLawText(start, renderErrors(read.errors, { json, hide, command: 'prime', limit: ERRORS_SHOWN })) };
   }
-  const { text, step } = primeText({ ...read, hide, start: startPart(root), noReviewer: lacksReviewer(tools, root) });
+  const { text, step } = primeText({ ...read, hide, start: startPart(tools.disk, root), noReviewer: lacksReviewer(tools, root) });
   return answer(text, step);
 }

@@ -7,12 +7,7 @@ import { ownLine } from './own-line.js';
 import type { Parse } from './parse-plan.js';
 import type { Runes } from './runes.js';
 import { readerFailure, ReadStopped, Unreadable } from './unreadable.js';
-
-export interface UnreadableConfig {
-  file: string;
-  line: number | null;
-  message: string;
-}
+import type { UnreadableConfig } from '../../core/doors/readers.js';
 
 interface Project {
   root: string;

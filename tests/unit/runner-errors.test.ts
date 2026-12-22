@@ -198,3 +198,11 @@ test('R-42: a message holds at most 4,096 code points, a pair of surrogates coun
     assert.equal(over.crash, 'returns a message of 4,098 characters for a.ts, and a message holds at most 4,096', what);
   }
 });
+
+test('test 1542: a rule that throws a function or a class which carries the fields of a refusal is told as that refusal', async () => {
+  const fields = JSON.stringify({ code: 'ERR_ACCESS_DENIED', permission: 'FileSystemRead', resource: '/x' });
+  const refusal = { crash: "throws on a.ts: reads /x outside the root and Lawcheck's folder, and a rule may read nothing else" };
+  for (const thrown of ['function f() {}', 'class C {}']) {
+    assert.deepEqual(await outcomeOf(`export function check() { throw Object.assign(${thrown}, ${fields}); }\n`), refusal, thrown);
+  }
+});
