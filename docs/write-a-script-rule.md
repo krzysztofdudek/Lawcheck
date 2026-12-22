@@ -89,7 +89,7 @@ rule no-fetch  script  enforced
 
 ## 5. Try the rule
 
-Without a path, `lawcheck try` runs a script rule on every file it binds: here, the two files of `core`. A rule that no type lists binds no file. `try` then needs a path. Without one, it stops with the error [`usage`](codes.md#usage) before it runs the rule. `no-fetch` binds two files, so run `try` without a path:
+To try a rule before the law holds it, put a copy of the law and the rules in a folder of your own and add `--law <folder>` ([`--law`](commands.md#law-folder-1)). Without a path, `lawcheck try` runs a script rule on every file it binds: here, the two files of `core`. A rule that no type lists binds no file. `try` then needs a path. Without one, it stops with the error [`usage`](codes.md#usage) before it runs the rule. `no-fetch` binds two files, so run `try` without a path:
 
 ```text
 $ lawcheck try no-fetch

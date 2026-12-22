@@ -169,8 +169,8 @@ More: lawcheck docs
 ## check
 
 ```text
-usage: lawcheck check [--full] [--strict] [--base <ref>] [--law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
-       lawcheck check <path or pattern>... [--json]
+usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
+       lawcheck check <path or pattern>... [--law <folder>] [--json]
 ```
 
 `check` does five things:
@@ -204,7 +204,7 @@ next: fix src/core/report.ts:2
 
 ### `<path or pattern>...`
 
-With paths or patterns, `check` judges only the files you name, changed or not. Each argument names a file, a folder with every file below it, or a pattern ([The law file](law.md)). This check has no base. Its first line counts the named files. A check of named files takes `--json` and no other flag. With any other flag, the command ends with `usage`.
+With paths or patterns, `check` judges only the files you name, changed or not. Each argument names a file, a folder with every file below it, or a pattern ([The law file](law.md)). This check has no base. Its first line counts the named files. A check of named files takes `--law`, `--json` and no other flag. With any other flag, the command ends with `usage`.
 
 ### --full
 
@@ -224,20 +224,15 @@ The run exits 1 on an error in debt. The first line counts those errors apart, a
 
 `--base` chooses which files are the change, and [`--law-from`](#law-from-ref) chooses which law judges them. `--base` takes a branch, a tag or a commit, the [base](concepts.md#base). It has a default: without the flag, Lawcheck takes `LAWCHECK_BASE`, then the variable that a CI service sets for the target branch of a pull request or for the commit before a push, then `base` in `.lawcheck/config.yaml`, then `origin/HEAD`. `--law-from` has no default: without it, the law in the checkout judges. [CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service) lists the variables. With none of these, a plain check on a machine counts every file as changed. In a CI job, a plain check with none of them stops with `base-unreachable`, unless you pass `--full`.
 
+### --law `<folder>`
+
+`--law` judges the files of the work tree by the law of a folder shaped as `.lawcheck` is, to try it before it goes into `.lawcheck/`. It records nothing and leaves `.lawcheck/` as it found it. It does not go with `--law-from` or `--review`. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
+
 ### --law-from `<ref>`
 
 `--law-from` judges the change by the law of another commit, such as the base. Lawcheck reads `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/` of that commit from git, and changes nothing in the checkout. The files it judges are those of the work tree. A change that takes a rule off a type and breaks that rule then fails ([A change to the law](ci.md#a-change-to-the-law)). In CI, using this flag is [your team's choice](ci.md#the-law-that-judges-a-change).
 
-A rule of that commit judges the commit's text of `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/`, and the work tree's text of every other file. Lawcheck loads the script rules from a copy of the commit's `.lawcheck/rules/` in `.lawcheck/.local/`. It removes the copy when the run ends. A rule imports the helpers of that copy by a relative path.
-
-The copy also holds the commit's `package.json` and `.lawcheck/package.json`. The commit therefore decides what a rule gets for two kinds of import:
-
-- an import of the project's own `name`, which the `exports` of those two files resolve;
-- an import of a name that starts with `#`, which their `imports` resolve.
-
-A file that those fields point to outside `.lawcheck/rules/` is not in the copy. An import of such a file stops the rule with `rule-crashed`. The message names the import and the file it leads to.
-
-Any other package that a rule imports by name comes from the work tree's `node_modules`. A file that a rule reads by its path is the work tree's, `.lawcheck/` included. When git lists a file in `.lawcheck/node_modules` or `.lawcheck/.local`, a package that a rule imports could come from the change. The run then stops with `law-from-packages`.
+The script rules of that commit load from a copy, and a package they import comes from the work tree ([The law of the base](change.md#the-law-of-the-base)).
 
 The verdicts come from `.lawcheck/verdicts` of the work tree. A pass counts only for the text of the reviewer rule it was recorded under. When the commit's law names [signers](reviewer-rules.md#signed-passes), a pass also needs the signature of one of them. With `--review`, Lawcheck records passes under the commit's text.
 
@@ -366,7 +361,7 @@ For an id that the law does not have, the command ends with `usage`. When a rule
 ## try
 
 ```text
-usage: lawcheck try <rule> [<path or pattern>...] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+usage: lawcheck try <rule> [<path or pattern>...] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
 ```
 
 `try` runs one rule on the files you choose, with no base. It records nothing, so the verdicts, the cached failures and the files of the repository stay as they were. The rule needs an entry in the law, but no type has to list it yet. Each finding carries the severity of the rule's `status`. The waivers of the file apply.
@@ -391,6 +386,10 @@ src/cli/main.ts:1  error[no-console]  writes to the terminal with console.log
 ### `<path or pattern>...`
 
 The paths name the files to run the rule on, from the current folder: files, folders with every file below them, or patterns. `try` leaves binary files out. A target that selects no file ends it with `usage`. Without targets, `try` runs a script rule on every file whose type, or a type above it, lists the rule. For a reviewer rule, name at least one file by its path. `try` refuses a folder or a pattern for a reviewer rule.
+
+### --law `<folder>`
+
+`--law` runs the rule of a folder shaped as `.lawcheck` is, under the law of that folder, as [`check --law`](#law-folder) does. The rule needs its entry in that law.
 
 ### --times `<n>`
 

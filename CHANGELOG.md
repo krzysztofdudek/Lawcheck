@@ -23,6 +23,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `.lawcheck/config.yaml` takes `base`, such as `base: origin/develop`. A check compares with it when `--base`, `LAWCHECK_BASE` and your CI service give no base, and before `origin/HEAD`. `lawcheck doctor` says which of these gave the base. Update Lawcheck on every machine and in CI before you write the key, because 0.1.0 stops on it.
+- `lawcheck check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck`, so you can try a law without copying it over the one in force. The run records nothing. The JSON of `check` holds the folder, or the ref of `--law-from`, in `scope.law`, and the JSON of `try` holds the folder in `law` (`lawcheck docs commands`).
 
 ### Changed
 
