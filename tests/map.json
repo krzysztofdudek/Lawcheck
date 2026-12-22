@@ -311,7 +311,8 @@
     "tests/acceptance/law-change.test.ts",
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
-    "tests/environments/shapes.test.ts"
+    "tests/environments/shapes.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/adapters/disk/settings-files.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -1423,7 +1424,8 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
-    "tests/unit/check.test.ts"
+    "tests/unit/check.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/commands/check/notes.ts": [
     "tests/acceptance/changes.test.ts",
@@ -1474,7 +1476,8 @@
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/unit/check.test.ts",
-    "tests/unit/cli.test.ts"
+    "tests/unit/cli.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/commands/docs/docs.ts": [
     "tests/acceptance/ci-docs.test.ts",
@@ -1680,7 +1683,8 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/commands/try/reviewer.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -1707,7 +1711,8 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/commands/try/try.ts": [
     "tests/acceptance/misleading-errors.test.ts",
@@ -1717,7 +1722,8 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/core/doors/disk.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -2783,7 +2789,8 @@
     "tests/acceptance/try.test.ts",
     "tests/acceptance/try-reviewer.test.ts",
     "tests/acceptance/try-faults.test.ts",
-    "tests/unit/check.test.ts"
+    "tests/unit/check.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts"
   ],
   "src/steps/opening/other-repositories.ts": [
     "tests/acceptance/targets.test.ts",
@@ -3049,5 +3056,14 @@
   ],
   "src/core/judgement/old-findings.ts": [
     "tests/unit/old-findings.test.ts"
+  ],
+  "src/adapters/disk/folder-files.ts": [
+    "tests/acceptance/law-from-a-folder.test.ts"
+  ],
+  "src/steps/opening/folder-law.ts": [
+    "tests/acceptance/law-from-a-folder.test.ts"
+  ],
+  "src/steps/opening/file-rule.ts": [
+    "tests/acceptance/law-from-a-folder.test.ts"
   ]
 }

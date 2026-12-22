@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { check, findingLines, git, inTemp, lawcheck, NO_CONSOLE, startLawcheck, withSample, write } from './helpers.ts';
 import { withFake } from './fake-reviewer.ts';
@@ -116,6 +116,10 @@ test('test 1953: runs at once with other folders, in a repository with no law, e
     for (const [at, run] of runs.entries()) {
       assert.deepEqual(findingLines(run.stdout), [`src/core/total.ts  error[no-console]  ${names[at]}`], run.stdout);
     }
+    assert.ok(!existsSync(join(s, '.lawcheck')));
+    // A killed run leaves the folders that held its copy, empty, and the next run takes them away.
+    mkdirSync(join(s, '.lawcheck/.local'), { recursive: true });
+    await lawcheck(s, ['check', '--law', 'drafts/one', '--full'], {}, { expect: { writes: ['.lawcheck/', '.lawcheck/.local/'] } });
     assert.ok(!existsSync(join(s, '.lawcheck')));
   });
 });
@@ -320,5 +324,17 @@ test('test 1967: a rule file that is a symbolic link is not read', { skip: proce
     symlinkSync(join(dir, 'outside.mjs'), join(s, 'drafts/no-log.mjs'));
     const run = await lawcheck(s, ['try', '--rule-file', 'drafts/no-log.mjs', 'src']);
     assert.equal(run.stdout.split('\n')[2], 'error[usage]  --rule-file names drafts/no-log.mjs, a symbolic link, and Lawcheck reads no rule through one', run.stdout);
+  });
+});
+
+test('test 1968: T7, a run under --law writes no reader cache for the files it reads, so .lawcheck/ holds what it held', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/main/java/a/A.java', 'package a;\npublic class A {}\n');
+    write(s, 'src/main/java/b/B.java', 'package b;\nimport a.A;\npublic class B { A a; }\n');
+    write(s, 'drafts/law/law.yaml', 'lawcheck: 0.1.0\ntypes:\n  java:\n    paths: ["src/main/java/**"]\n    may_use: [java]\n');
+    const before = held(s);
+    const run = await check(s, '--law', 'drafts/law', '--full');
+    assert.equal(run.code, 0, run.stdout);
+    assert.deepEqual(held(s), before);
   });
 });
