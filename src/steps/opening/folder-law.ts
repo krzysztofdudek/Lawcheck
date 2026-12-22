@@ -6,6 +6,7 @@ import { ruleKinds } from '../../core/law/rule-files.js';
 import type { Kinds } from '../../core/law/rule-files.js';
 import type { Read } from '../../core/law/typing.js';
 import { entryOf } from '../../core/report/codes.js';
+import { thenRun } from '../../core/report/next-steps.js';
 import { errorItem, lawInvalid, readError, Stop, usage } from '../../core/report/errors.js';
 import { LAW_BYTES } from '../../core/report/limits.js';
 import { LAW, RULES_DIR } from '../../core/report/paths.js';
@@ -47,12 +48,12 @@ export function asNamed(errors: ErrorItem[], nameOf: NameOf): ErrorItem[] {
 export function nextAsGiven(errors: ErrorItem[], nameOf: NameOf, again: string): ErrorItem[] {
   return errors.map((error) => {
     const own = error.next ?? entryOf(error.code).next({ file: error.file, line: error.line, message: error.message, command: 'check' });
-    const next = own.replaceAll(LAW, nameOf(LAW)).replace(/then run lawcheck (?:check|try again)(?=;|$)/, () => `then run ${again}`);
+    const next = own.replaceAll(LAW, nameOf(LAW)).replace(/, then run lawcheck (?:check|try again)(?=;|$)/, () => thenRun('', again));
     return next === own ? error : { ...error, next };
   });
 }
 
-function manifestsNow(tools: RunTools, root: string): Map<string, Buffer> {
+export function manifestsNow(tools: RunTools, root: string): Map<string, Buffer> {
   const manifests = new Map<string, Buffer>();
   for (const path of MANIFESTS) {
     const bytes = tools.disk.fileNow(join(root, path));

@@ -7,6 +7,8 @@
     "schema",
     "rule",
     "law",
+    "rule_file",
+    "types",
     "files",
     "summary",
     "runs",
@@ -26,6 +28,23 @@
         "null"
       ],
       "minLength": 1
+    },
+    "rule_file": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "types": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "files": {
       "type": "integer",

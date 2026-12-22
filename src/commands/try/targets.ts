@@ -31,15 +31,27 @@ export interface Targets {
   chosen: RuleFile[];
 }
 
-export function targetsOf(opened: Opened, { id, words }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
+function ofTypes(typed: TypedFile[], law: Law, ids: string[]): string[] {
+  for (const id of ids) if (!law.byId.has(id)) throw usage(`the law has no type '${id}'${nearPart(id, [...law.byId.keys()])}`);
+  const below = (file: TypedFile): boolean => {
+    for (let type: TypedFile['type'] | null = file.type; type !== null; type = type.parent) if (ids.includes(type.id)) return true;
+    return false;
+  };
+  const paths = typed.filter(below).map((file) => file.path);
+  if (paths.length === 0) throw usage(`no file has ${ids.length === 1 ? 'the type' : 'one of the types'} ${ids.join(', ')}`);
+  return paths;
+}
+
+export function targetsOf(opened: Opened, { id, words, types }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
   const { root, files, listed, read } = opened;
   if (kind === 'reviewer') requireNamedFiles({ tools, root, cwd, files }, id, words);
   const binary = (path: string) => bytesOf(read.startsBinary, path);
   const named = selectTargets({ tools, root, cwd, files, binary, listed }, words);
   const { typed } = typeAll(tools, opened);
   const typeOf = new Map(typed.map((file) => [file.path, file.type]));
-  const paths = words.length > 0 ? named : typed.filter((file) => file.rules.includes(id)).map((file) => file.path);
-  if (words.length === 0 && paths.length === 0) {
+  const listing = () => typed.filter((file) => file.rules.includes(id)).map((file) => file.path);
+  const paths = types !== null ? ofTypes(typed, opened.law, types) : words.length > 0 ? named : listing();
+  if (types === null && words.length === 0 && paths.length === 0) {
     throw usage(`no file has a type that lists ${id}; name the files to try it on: lawcheck try ${id} <path or pattern>`);
   }
   const chosen = paths.map((path) => {

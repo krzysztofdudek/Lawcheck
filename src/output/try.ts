@@ -28,9 +28,14 @@ export interface Tried {
   rule: string;
   // The folder of --law, or null.
   law: string | null;
+  // The file of --rule-file and the ids of --types, or null.
+  ruleFile: string | null;
+  types: string[] | null;
+  // False for a rule from a file that the law has no entry for.
+  inLaw: boolean;
   kind: 'script' | 'reviewer';
   status: string;
-  why: string;
+  why: string | null;
   files: string[];
   times: number;
   dryRun: boolean;
@@ -59,6 +64,8 @@ export function tryJson(tried: Tried, hide: Hide): string {
     schema: 'lawcheck-try/0',
     rule: tried.rule,
     law: tried.law === null ? null : hide(tried.law),
+    rule_file: tried.ruleFile === null ? null : hide(tried.ruleFile),
+    types: tried.types,
     files: tried.files.length,
     summary: { findings, files_with_findings: filesWithFindings, waived, calls_made: tried.calls },
     runs: tried.runs,
@@ -90,7 +97,7 @@ function runLines({ runs, rule, why, times }: Tried, shown: Shown): string[] {
     if (times > 1) lines.push(`${shown(file)}  answer ${attempt} of ${times}: ${verdict}`);
     for (const { line, severity, message } of findings.slice(0, left)) {
       lines.push(`${shownPlace(file, line, shown)}  ${severity}[${rule}]  ${shown(message)}`);
-      if (left === LIMIT) lines.push(`  why:  ${why}`);
+      if (left === LIMIT && why !== null) lines.push(`  why:  ${why}`);
       left--;
     }
     if (cut) return lines;
@@ -103,7 +110,9 @@ export function tryText(tried: Tried, hide: Hide): string {
   const tally = tallyOf(tried);
   const waived = tally.waived === 0 ? '' : `, ${tally.waived} waived`;
   const calls = tried.calls === 0 ? '' : `, ${plural(tried.calls, 'reviewer call')}`;
-  const lines = [`lawcheck: try ${tried.rule} (${tried.kind} rule, ${tried.status})  ${countsText(tried, tally)}${waived}${calls}`];
+  const from = tried.ruleFile === null ? '' : ` in ${shown(tried.ruleFile)}`;
+  const standing = tried.inLaw ? tried.status : 'not in the law';
+  const lines = [`lawcheck: try ${tried.rule} (${tried.kind} rule${from}, ${standing})  ${countsText(tried, tally)}${waived}${calls}`];
   if (tried.dryRun) {
     lines.push('', ...tried.runs.filter((run) => run.attempt === 1).map((run) => callLine(run, tried, shown)));
     return lines.join('\n') + '\n';

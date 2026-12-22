@@ -103,7 +103,8 @@ class Places {
   }
 }
 
-function placeRules(places: Places, { law, mode, unrecorded = false }: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+function placeRules(places: Places, judged: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+  const { law, mode, unrecorded = false } = judged;
   const enforced = (rule: string) => present(law.rules.get(rule)).status === 'enforced';
   for (const { rule, file, line, message: written, amount } of raw) {
     if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
