@@ -21,8 +21,7 @@ function forbidden(permission: unknown, path: string | null): string {
 
 // Node's refusal names a flag of the runner's own command line, which the user cannot pass; the permission and the path it carries say what the rule did.
 function refused(error: unknown): string | null {
-  const thrown: unknown = Object(error ?? {});
-  const read = (name: string): unknown => (typeof thrown === 'object' && thrown !== null ? Reflect.get(thrown, name) : undefined);
+  const read = (name: string): unknown => Reflect.get(Object(error ?? {}), name);
   const [code, permission, resource, message] = [read('code'), read('permission'), read('resource'), read('message')];
   if (code === 'ERR_UNKNOWN_BUILTIN_MODULE' && typeof message === 'string' && message.endsWith(' node:sqlite')) return 'imports node:sqlite, and a rule may not';
   if (code !== 'ERR_ACCESS_DENIED') return null;
