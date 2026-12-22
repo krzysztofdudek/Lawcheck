@@ -151,7 +151,7 @@ Lawcheck sets the keys of the object that `tree()` gives and the keys of each no
 | Key | Value |
 |---|---|
 | `uses` | the uses the reader found, in the order of the file, or null when they are absent |
-| `absent` | null, or why the uses are absent: `no-reader`, `too-large` or `reader-failed`, as for the tree |
+| `absent` | null, or why the uses are absent: `no-reader` or `reader-failed`, as for the tree |
 
 A Vue or Svelte file with no script block gets an empty list of uses. Its tree is absent with `no-reader`.
 
