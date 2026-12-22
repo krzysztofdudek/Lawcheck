@@ -184,7 +184,7 @@ function takeOutput(tally: Tally, data: any): void {
 function takeTop(tally: Tally, type: string, data: any): void {
   const { counts } = tally;
   if (data.file) tally.files.add(data.file);
-  const fileItself = data.file !== undefined && (data.name === data.file || data.name === where(data.file));
+  const fileItself = data.file !== undefined && (data.name === data.file || data.name.split('\\').join('/') === where(data.file));
   if (fileItself && type === 'test:pass') return;
   if (data.skip !== undefined) counts.skipped++;
   else if (data.todo !== undefined) counts.todo++;
