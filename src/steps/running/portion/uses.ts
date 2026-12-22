@@ -65,7 +65,7 @@ export async function readTheUses(readers: ReadersDoor, asked: UsesAsked): Promi
 
   const typeOf = new Map(typed.map(({ path, type }) => [path, type]));
   const { bytes, ownerOf } = readers.ownersOf(files, read, typed);
-  const outcome = await readers.readUses({ root, files, bytes, ownerOf, read: toRead });
+  const outcome = await readers.readUses({ root, files, bytes, ownerOf, read: toRead, cacheWrites });
   if ('error' in outcome) throw new Stop([outcome.error]);
   for (const skipped of outcome.skipped) {
     out.tooLarge.push({ file: skipped.path, message: skippedMessage(skipped), type: typeOf.get(skipped.path)?.id ?? '' });
