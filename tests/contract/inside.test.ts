@@ -88,6 +88,36 @@ test('test 1610: a run inside keeps the checks of a run: standard error, the rep
   );
 });
 
+test('test 1700: a run inside answers internal at once for an error nothing catches, thrown in a callback or by a promise nobody waits for', async () => {
+  const listening = () => [process.rawListeners('uncaughtException'), process.rawListeners('unhandledRejection')];
+  const before = listening();
+  const crashes = {
+    'thrown in a callback': () => void setImmediate(() => {
+      throw new Error('thrown in a callback');
+    }),
+    'nobody waits for it': () => void Promise.reject(new Error('nobody waits for it')),
+  };
+  for (const [text, crash] of Object.entries(crashes)) {
+    const held = Promise.withResolvers<Reply>();
+    await withFake(
+      async (fake) => {
+        await withR(async (r) => {
+          write(r, F_PATH, F_PRIME);
+          const run = await runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url }, internal: true, stderr: /reviewer call/ });
+          assert.equal(run.code, 2, run.stdout);
+          assert.match(run.stdout, new RegExp(`^error\\[internal\\] .*${text}`, 'm'));
+        });
+        held.resolve({ status: 401, body: '{}' });
+      },
+      () => {
+        crash();
+        return held.promise;
+      },
+    );
+  }
+  assert.deepEqual(listening(), before);
+});
+
 test('test 1611: a process that a run inside leaves alive fails it', async () => {
   if (platformSkip('the whole test') !== null) return;
   await inTemp(async (dir) => {

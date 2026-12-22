@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assertModule from 'node:assert';
-import { afterEach, beforeEach } from 'node:test';
+import { after, afterEach, beforeEach } from 'node:test';
 import { budgetNamed, testBudget } from '../numbers.ts';
 import { Broken } from './invariants.ts';
 import { FIRST_RUN_VARIABLE, lateMark } from './alone.ts';
@@ -32,7 +32,6 @@ interface TestState {
   failures: { error: Error; consumed: boolean }[];
   folders: string[];
   fakes: Map<string, string[]>;
-  root: Map<string, string>;
 }
 
 let current: TestState | null = null;
@@ -155,8 +154,16 @@ if (!registry[REGISTERED]) {
     failed: (error) => current?.failures.push({ error, consumed: false }),
     pending: (ended) => current?.pending.add(ended),
   });
+  // Taken once for the whole test file: taken around each test it costs about 21 ms a test.
+  const checkout = tree(ROOT_DIR);
+  let testFile = '';
+  after(() => {
+    const changed = treeChanges(checkout, tree(ROOT_DIR));
+    if (changed.length > 0) throw new Broken('harness-8', `the tests of ${testFile} changed the Lawcheck checkout: ${changed.slice(0, 10).join(', ')}`);
+  });
   beforeEach((t) => {
     const file = fileOf((t as { filePath?: string }).filePath);
+    testFile = file;
     current = {
       file,
       name: t.name,
@@ -170,7 +177,6 @@ if (!registry[REGISTERED]) {
       failures: [],
       folders: [],
       fakes: new Map(),
-      root: tree(ROOT_DIR),
     };
   });
   afterEach(async (t) => {
@@ -185,8 +191,6 @@ if (!registry[REGISTERED]) {
     const problems: string[] = [];
     if (state.runs > 0 && state.compared === 0) problems.push(`harness-count: the test started the tool ${state.runs} times and read none of its outputs`);
     else if (state.asserted.n === 0 && !state.skipped) problems.push('harness-count: the test made no assertion');
-    const changed = treeChanges(state.root, tree(ROOT_DIR));
-    if (changed.length > 0) problems.push(`harness-8: the test changed the Lawcheck checkout: ${changed.slice(0, 10).join(', ')}`);
     const took = Date.now() - state.started;
     if (took > state.budget) problems.push(`harness-6: the test took ${took} ms, past its budget of ${state.budget} ms (tests/numbers.ts)`);
     if (firstRun && problems.length === 1 && took > state.budget && t.fullName === t.name) {

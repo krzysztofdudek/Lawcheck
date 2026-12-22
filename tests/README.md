@@ -102,6 +102,7 @@ With `--started` every run is the built program again. CI gives `--started` to e
 - A call that gives Node arguments, another copy of the tool, limits of its own, standard input or a variable of Node's own starts the program in a listed file too.
 - Runs inside take turns, because the process has one temporary folder. A test that holds one run open while it waits for another needs the program.
 - A run inside does not pass the threads and the exit of `src/cli.ts` and `src/work.ts`. The tests of signals, limits, output, installation and the rule runner stay off the list for that reason, and so does `acceptance/cli.test.ts`, where test 1606 compares both ways command by command.
+- An error that nothing catches, thrown in a callback or by a promise nobody waits for, ends a run inside with `internal`, as it ends the program.
 - A rule that ends its process, or a fault that does, ends the test file with it inside.
 - The list may only grow.
 
