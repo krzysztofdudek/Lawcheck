@@ -93,7 +93,7 @@ test('question 95: the merge fails whenever the reporter judges the merged run r
   const whole = await judgeShards({ system: 'linux', plan }, clean, files);
   assert.equal(whole.failed, true);
   assert.match(whole.text, /^RED {6}the run-time tie of question 79$/m);
-  const red = await judgeShards({ system: 'linux', plan }, clean, files, { verdict: async () => ({ text: 'RED      a whole-run verdict of the reporter', red: true }) });
+  const red = await judgeShards({ system: 'linux', plan }, clean, files, { verdict: async () => ({ text: 'RED      a whole-run verdict of the reporter', red: true, late: [] }) });
   assert.equal(red.failed, true);
   assert.match(red.text, /^RED {6}a whole-run verdict of the reporter$/m);
   assert.match(red.text, /^FAIL {2}the commit set on linux/m);
@@ -194,7 +194,7 @@ test('question 95: the run-time tie of tests/contract/tie.ts judges the merged r
     for (const system of SYSTEMS) {
       const files = commitFiles();
       const one: Shard = { meta: { system, node: 'v24', shard: 1, of: 1, files, started: 0, ended: 1, status: 0 }, events: [] };
-      await judgeShards({ system, plan: { measured: {}, shards: { [system]: [files] } } }, [one], files, { verdict: async () => { seen[system] = process.env.LAWCHECK_TIE; return { text: '', red: false }; } });
+      await judgeShards({ system, plan: { measured: {}, shards: { [system]: [files] } } }, [one], files, { verdict: async () => { seen[system] = process.env.LAWCHECK_TIE; return { text: '', red: false, late: [] }; } });
       assert.equal(process.env.LAWCHECK_TIE, '', `${system}: the environment is given back`);
     }
   } finally {

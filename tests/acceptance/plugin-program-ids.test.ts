@@ -4,6 +4,7 @@ import { execFile } from 'node:child_process';
 import { symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { platformSkip } from '../harness/tool.ts';
 import { inTemp } from './helpers.ts';
 
 const CHILD = fileURLToPath(new URL('plugin-program-ids-child.mjs', import.meta.url));
@@ -50,6 +51,7 @@ test('test 1553: on Windows a program still running at the deadline is ended wit
 });
 
 test('test 1554: outside Windows the group of a program is still ended once when its end is seen', async () => {
+  if (platformSkip('the whole test') !== null) return;
   for (const platform of OTHERS) {
     assert.deepEqual(await hookCall(platform, ''), { ended: ['program'], timedOut: false });
     assert.deepEqual(await hookCall(platform, HOLDS), { ended: ['program'], timedOut: false });
