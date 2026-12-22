@@ -1110,5 +1110,37 @@
     "find": "lines.push(`${check.state}  ${check.id}",
     "replace": "lines.push(`${check.state} ${check.id}",
     "killedBy": "test 432: the scenario of docs/install.md runs the blocks it claims, and each output the page shows is the one the tool prints, byte for byte"
+  },
+  {
+    "id": "provider-key-not-hidden",
+    "promise": "test 404",
+    "file": "src/app/keys.ts",
+    "find": "this.known = [...new Set([...this.known, ...keys])];",
+    "replace": "this.known = [...new Set(this.known)];",
+    "killedBy": "test 404: the key canary"
+  },
+  {
+    "id": "rate-limit-not-asked-again",
+    "promise": "test 403",
+    "file": "src/adapters/providers/http.ts",
+    "find": "resend: response.status === 429 ? 'after-2s' : false",
+    "replace": "resend: false",
+    "killedBy": "test 403: what openai answers"
+  },
+  {
+    "id": "bad-answer-not-asked-again",
+    "promise": "test 56",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "asked.resend === false || !this.mayResend()",
+    "replace": "asked.resend !== 'after-2s' || !this.mayResend()",
+    "killedBy": "test 56: a bad answer is asked once more, then fails the run"
+  },
+  {
+    "id": "limit-of-a-setting-said-as-the-flag",
+    "promise": "test 1778",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "cap === config.maxCalls ?",
+    "replace": "cap !== config.maxCalls ?",
+    "killedBy": "test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable"
   }
 ]
