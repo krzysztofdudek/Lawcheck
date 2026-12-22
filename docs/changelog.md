@@ -17,7 +17,6 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 - The agent plugins now come from the last release of Lawcheck. Until now, Claude Code, Codex and GitHub Copilot CLI took the plugin from the newest code on GitHub, so your plugin could be newer than your `lawcheck`. You do not have to install the plugin again.
 - `lawcheck check` of a change needs less memory, because it no longer keeps the text of the files that did not change. For one changed file in a large TypeScript repository, 0.1.0 took 430 MB and this version takes 225 MB.
-- The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
 - The text of `lawcheck prime`, which the plugin gives the agent when a session starts, no longer lists your types and rules. It holds how to work with Lawcheck, which steps are yours, and how many types and rules the law has. The agent asks `lawcheck explain <path>` what holds for a file.
 - The same text now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
 - A brace in a pattern of the law, or in a pattern you give `check` or `try`, can now hold a `/`, such as `{apps/web,packages}/**`. One pattern stands for at most 256 patterns this way.
