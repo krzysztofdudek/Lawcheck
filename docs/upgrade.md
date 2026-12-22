@@ -139,7 +139,7 @@ claude plugin update lawcheck@lawcheck-marketplace
 
 Restart Claude Code. The plugin starts the Lawcheck that the `runner` setting names. After step 1, that Lawcheck is 0.1.0.
 
-The plugins for Codex and GitHub Copilot CLI run the same hooks as their plugins of alpha.5 and alpha.6, and they hold the same skill as the Claude Code plugin. From alpha.4, they are new, so there is no older one to update ([Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)).
+The plugins of 0.1.0 for Codex and GitHub Copilot CLI run the same hooks as their plugins of alpha.5 and alpha.6, and they hold the same skill as the Claude Code plugin. From alpha.4, they are new, so there is no older one to update ([Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)).
 
 ## 4. List what the new version finds
 
