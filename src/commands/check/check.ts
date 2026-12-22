@@ -147,7 +147,9 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
     const uses = new UsesOfRun(tools.readers, { view, typed, run, changed });
     const atFork = once(() => (base === null ? null : atBase(tools.git, root, base)));
     const kept = { found, faults, rules, ofRules, time, uses, atFork, untyped: [...judging.untyped] };
-    return inPortions({ record: tools.record, source: view }, run, (portion) => judgePortion(front, { ...judging, ...kept }, portion));
+    return inPortions({ record: tools.record, source: view }, run, (portion, isLast) => {
+      return judgePortion(front, { ...judging, ...kept, isLast }, portion);
+    });
   });
   faults.end(ofRules);
   return found;
@@ -160,6 +162,7 @@ interface Judging extends Omit<ToJudge, 'run'> {
   // The findings of the script rules alone, which also count in the budget of the run.
   ofRules: FindingBudget;
   time: RulesTime;
+  isLast: boolean;
   uses: UsesOfRun;
   atFork: () => ReturnType<typeof atBase>;
 }
@@ -172,6 +175,8 @@ async function judgePortion({ law, read, kinds }: Front, judging: Judging, porti
   budget.addAt(ofRules.total - total, ofRules.chars - chars);
   const paired = pairedWith(kinds.reviewers, portion);
   const companions = await faults.at(STEP.companions, () => time.during(() => resolveCompanions(rules, paired)));
+  // No rule is left to run, and an idle runner would hold its memory while the uses are read.
+  if (judging.isLast) await rules.runners.close();
   const uses = await faults.at(STEP.uses, async () => {
     const judged = await judging.uses.judge(portion);
     spendByFile(budget, [...usesFindings(judged), ...untyped.splice(0)]);

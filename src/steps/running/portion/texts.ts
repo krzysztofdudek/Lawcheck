@@ -49,14 +49,14 @@ interface Tools {
 export async function inPortions<Type extends TypeDef | null>(
   { record, source }: Tools,
   files: Judged<Type>[],
-  work: (portion: PortionFile<Type>[]) => Promise<void> | void,
+  work: (portion: PortionFile<Type>[], isLast: boolean) => Promise<void> | void,
 ): Promise<void> {
   let at = 0;
   do {
     const { portion, next } = nextPortion({ record, source }, files, at);
     at = next;
     try {
-      await work(portion);
+      await work(portion, next >= files.length);
     } finally {
       source.letGo();
     }
