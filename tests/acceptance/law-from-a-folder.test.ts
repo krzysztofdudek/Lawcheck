@@ -239,26 +239,34 @@ test('test 1960: the JSON of a check names the ref of --law-from in scope.law, a
 // The law of another checkout: its folder is named .lawcheck too, so a path in it holds the path of the law in force.
 const THEIRS = '../other/.lawcheck';
 
-test('test 1995: an error about the law of another checkout names each of its files once, by the folder given, and its next step runs the same command', async () => {
+async function namesTheirs(cases: [(dir: string) => void, string, string][]): Promise<void> {
   await withSample(async (s, dir) => {
-    const many = "export const check = ({ files: [file] }) => Array.from({ length: 200_001 }, () => ({ file: file.path, message: 'm' }));\n";
-    const cases: [() => void, string, string][] = [
-      [() => write(dir, 'other/.lawcheck/rules/notes.txt', 'n\n'), `${THEIRS}/rules/notes.txt  error[rule-file-without-entry]  the file is no rule of the law and lies outside ${THEIRS}/rules/lib/`, `add a rule for ${THEIRS}/rules/notes.txt to the law, or move the file to ${THEIRS}/rules/lib/`],
-      [() => draft(dir, 'other/.lawcheck', `${lawText()}${'#'.repeat(1024 * 1024)}\n`), `${THEIRS}/law.yaml:1  error[file-too-large]`, `make ${THEIRS}/law.yaml hold less than its limits (1 MiB, 10,000 rules and 1,000 types)`],
-      [() => write(dir, 'other/.lawcheck/rules/lib/data.txt', 'a'.repeat(16 * 1024 * 1024 + 1)), `${THEIRS}/rules/lib/data.txt  error[file-too-large]`, `make ${THEIRS}/rules/lib/data.txt smaller than 16 MiB`],
-      [() => draft(dir, 'other/.lawcheck', lawText(), many), `${THEIRS}/rules/no-console.mjs  error[too-many-findings]`, 'make the rules return fewer findings, or ask the user to narrow the types that list them'],
-      [() => draft(dir, 'other/.lawcheck', lawText(), "import '../../../gone.mjs';\nexport const check = () => [];\n"), `${THEIRS}/rules/no-console.mjs  error[rule-crashed]  fails to load: ${THEIRS}/rules/no-console.mjs imports '../../../gone.mjs', which leads outside the rules`, `import what ${THEIRS}/rules/no-console.mjs needs from a file of lib/ beside it`],
-    ];
     for (const [change, error, next] of cases) {
       rmSync(join(dir, 'other'), { recursive: true, force: true });
       draft(dir, 'other/.lawcheck');
-      change();
+      change(dir);
       const run = await check(s, 'src/core/price.ts', '--law', THEIRS);
       assert.ok(run.stdout.split('\n')[2]!.startsWith(error), run.stdout);
       assert.ok(run.stdout.trimEnd().endsWith(`next: ${next}, then run lawcheck check --law ${THEIRS}`), run.stdout);
       assert.equal(run.code, 2);
     }
   });
+}
+
+test('test 1995: an error about the law of another checkout names each of its files once, by the folder given, and its next step runs the same command', async () => {
+  await namesTheirs([
+    [(dir) => write(dir, 'other/.lawcheck/rules/notes.txt', 'n\n'), `${THEIRS}/rules/notes.txt  error[rule-file-without-entry]  the file is no rule of the law and lies outside ${THEIRS}/rules/lib/`, `add a rule for ${THEIRS}/rules/notes.txt to the law, or move the file to ${THEIRS}/rules/lib/`],
+    [(dir) => draft(dir, 'other/.lawcheck', lawText(), "import '../../../gone.mjs';\nexport const check = () => [];\n"), `${THEIRS}/rules/no-console.mjs  error[rule-crashed]  fails to load: ${THEIRS}/rules/no-console.mjs imports '../../../gone.mjs', which leads outside the rules`, `import what ${THEIRS}/rules/no-console.mjs needs from a file of lib/ beside it`],
+  ]);
+});
+
+test('test 2000: a limit that the law of another checkout passes names the file by the folder given, and its next step runs the same command', async () => {
+  const many = "export const check = ({ files: [file] }) => Array.from({ length: 200_001 }, () => ({ file: file.path, message: 'm' }));\n";
+  await namesTheirs([
+    [(dir) => draft(dir, 'other/.lawcheck', `${lawText()}${'#'.repeat(1024 * 1024)}\n`), `${THEIRS}/law.yaml:1  error[file-too-large]`, `make ${THEIRS}/law.yaml hold less than its limits (1 MiB, 10,000 rules and 1,000 types)`],
+    [(dir) => write(dir, 'other/.lawcheck/rules/lib/data.txt', 'a'.repeat(16 * 1024 * 1024 + 1)), `${THEIRS}/rules/lib/data.txt  error[file-too-large]`, `make ${THEIRS}/rules/lib/data.txt smaller than 16 MiB`],
+    [(dir) => draft(dir, 'other/.lawcheck', lawText(), many), `${THEIRS}/rules/no-console.mjs  error[too-many-findings]`, 'make the rules return fewer findings, or ask the user to narrow the types that list them'],
+  ]);
 });
 
 test('test 1996: a file given in place of the folder and a copy that cannot be written end with an error that says so, and a folder with a $ in its name is named as given', async () => {
@@ -294,6 +302,64 @@ test('test 1997: a folder and a rule file that this user may not open are named 
   });
 });
 
+async function triedRuns(s: string, ...args: string[]): Promise<{ findings: { message: string }[] }[]> {
+  return JSON.parse((await lawcheck(s, ['try', ...args, 'src/core/price.ts', '--json'])).stdout).runs;
+}
+
+test('test 1998: a script rule of a folder imports the helpers of that folder and not those of the law in force, by a relative path and by a name of package.json, and so does a rule from a file', async () => {
+  await withSample(async (s) => {
+    write(s, 'package.json', '{"name":"sample","imports":{"#word":"./.lawcheck/rules/lib/word.mjs"}}\n');
+    const rule = "import { WORD } from './lib/word.mjs';\nimport { WORD as named } from '#word';\nexport const check = ({ files: [file] }) => [{ file: file.path, message: `${WORD} ${named}` }];\n";
+    draft(s, 'drafts/law', lawText(), rule);
+    write(s, 'drafts/law/rules/lib/word.mjs', "export const WORD = 'mine';\n");
+    write(s, '.lawcheck/rules/lib/word.mjs', "export const WORD = 'of the law in force';\n");
+    write(s, 'elsewhere/no-console.mjs', rule);
+    for (const args of [['no-console'], ['--rule-file', 'elsewhere/no-console.mjs']]) {
+      const [run] = await triedRuns(s, ...args, '--law', 'drafts/law');
+      assert.deepEqual(run!.findings.map(({ message }) => message), ['mine mine'], args.join(' '));
+    }
+  });
+});
+
+test('test 2001: the prompt of a reviewer rule of a folder holds the text, the context and the companion of that folder, as it will once that law is in force', async () => {
+  await withSample(async (s) => {
+    const law = lawText({ rules: '  tone:\n    why: Messages say what to do.\n    context: [.lawcheck/rules/lib/words.txt]\n    companion: .lawcheck/rules/lib/beside.mjs\n' }).replace('[no-console]', '[tone]');
+    const put = (folder: string, word: string, beside: string): void => {
+      draft(s, folder, law, null);
+      write(s, `${folder}/rules/tone.md`, `Be ${word}.\n`);
+      write(s, `${folder}/rules/lib/words.txt`, `${word}\n`);
+      write(s, `${folder}/rules/lib/beside.mjs`, `export const companion = () => ['${beside}'];\n`);
+    };
+    rmSync(join(s, '.lawcheck'), { recursive: true });
+    put('.lawcheck', 'of the law in force', 'src/core/tax.ts');
+    put('drafts/law', 'mine', 'src/cli/main.ts');
+    const prompt = await triedRuns(s, 'tone', '--dry-run', '--law', 'drafts/law');
+    assert.notDeepEqual(prompt, await triedRuns(s, 'tone', '--dry-run'));
+    put('.lawcheck', 'mine', 'src/cli/main.ts');
+    assert.deepEqual(prompt, await triedRuns(s, 'tone', '--dry-run'));
+  });
+});
+
+test('test 2003: a companion of a folder that returns a path git does not list is named by its place in that folder', async () => {
+  await withSample(async (s) => {
+    draft(s, 'drafts/law', lawText({ rules: '  tone:\n    why: Messages say what to do.\n    companion: .lawcheck/rules/lib/beside.mjs\n' }).replace('[no-console]', '[tone]'), null);
+    write(s, 'drafts/law/rules/tone.md', 'Every message says what to do.\n');
+    write(s, 'drafts/law/rules/lib/beside.mjs', "export const companion = () => ['gone.ts'];\n");
+    const run = await lawcheck(s, ['try', 'tone', 'src/core/price.ts', '--dry-run', '--law', 'drafts/law']);
+    assert.match(run.stdout, /^drafts\/law\/rules\/lib\/beside\.mjs {2}error\[rule-crashed\] {2}returns 'gone\.ts'/m, run.stdout);
+  });
+});
+
+test('test 1999: a change of the law in force is no news under --law, whose note stands alone', async () => {
+  await withSample(async (s) => {
+    draft(s, 'drafts/law');
+    write(s, '.lawcheck/law.yaml', `${readFileSync(join(s, '.lawcheck/law.yaml'), 'utf8')}# changed\n`);
+    const notes = async (...args: string[]) => (await check(s, '--base', 'main', ...args)).stdout.split('\n').filter((line) => line.startsWith('note: '));
+    assert.deepEqual(await notes('--law', 'drafts/law'), [NOTE]);
+    assert.notDeepEqual(await notes(), []);
+  });
+});
+
 const RAW = "export const check = ({ files }) => files.flatMap((file) => file.lines.flatMap((text, at) => (text.includes('console.log') ? [{ file: file.path, line: at + 1, message: 'writes to the terminal' }] : [])));\n";
 
 test('test 1962: try --rule-file runs a rule no law holds on the files of --types, with no why line and each finding an error, and .lawcheck/ stays as it was', async () => {
@@ -304,6 +370,9 @@ test('test 1962: try --rule-file runs a rule no law holds on the files of --type
     const run = await lawcheck(s, ['try', '--rule-file', 'drafts/no-log.mjs', '--types', 'library']);
     assert.match(run.stdout, /^lawcheck: try no-log \(script rule in drafts\/no-log\.mjs, not in the law\) {2}2 findings in 2 of \d+ files\n\nsrc\/core\/price\.ts:2 {2}error\[no-log\] {2}writes to the terminal\nsrc\/core\/total\.ts:2 {2}error\[no-log\] {2}writes to the terminal\n$/, run.stdout);
     assert.equal(run.code, 1);
+    write(s, 'src/core/kept.ts', 'console.log(1); // lawcheck-waive no-log -- the id stands in no law\n');
+    const kept = await lawcheck(s, ['try', '--rule-file', 'drafts/no-log.mjs', 'src/core/kept.ts']);
+    assert.match(kept.stdout, / {2}nothing found in 1 file, 1 waived$/m, kept.stdout);
     const json = JSON.parse((await lawcheck(s, ['try', '--rule-file', 'drafts/no-log.mjs', 'src/core/total.ts', '--json'])).stdout);
     assert.deepEqual([json.rule, json.rule_file, json.types, json.law], ['no-log', 'drafts/no-log.mjs', null, null]);
     assert.deepEqual(held(s), before);
@@ -360,6 +429,22 @@ test('test 1965: what try refuses about --rule-file and --types, each in its own
       const run = await lawcheck(s, ['try', ...args]);
       assert.equal(run.stdout.split('\n')[2], `error[usage]  ${message}`, args.join(' '));
       assert.equal(run.code, 2);
+    }
+  });
+});
+
+test('test 2002: --types is refused for a type with no file and for a reviewer rule, whose words name --law again', async () => {
+  await withSample(async (s) => {
+    write(s, 'drafts/no-log.mjs', RAW);
+    draft(s, 'drafts/law', `${lawText({ rules: '  tone:\n    why: Messages say what to do.\n' }).replace('[no-console]', '[tone]')}  none:\n    paths: ["none/**"]\n`, null);
+    write(s, 'drafts/law/rules/tone.md', 'Every message says what to do.\n');
+    const refusals: [string[], string][] = [
+      [['--rule-file', 'drafts/no-log.mjs', '--types', 'none', '--law', 'drafts/law'], 'no file has the type none'],
+      [['tone', '--types', 'library', '--law', 'drafts/law'], '--types goes only with a script rule, since a reviewer rule makes one call for each file you name: lawcheck try tone <file>... --law <folder>'],
+    ];
+    for (const [args, message] of refusals) {
+      const run = await lawcheck(s, ['try', ...args]);
+      assert.equal(run.stdout.split('\n')[2], `error[usage]  ${message}`, args.join(' '));
     }
   });
 });
