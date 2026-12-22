@@ -52,7 +52,12 @@ types:
       tool:
         about: The tool as a program, its entry, its main thread and its worker. It reads the arguments and the environment, runs one command, prints and exits.
         paths: ["src/*.{ts,cts}"]
-        may_use: [tool, command, step, adapter, output, core, protocol]
+        may_use: [tool, app, step, adapter, output, core, protocol]
+      app:
+        about: The composition. It takes the doors, the keys and the rest of the outside from its caller, runs one command and returns its exit code and its output. It reaches no adapter, so the program and a test call the same function.
+        paths: ["src/app/**"]
+        may_use: [app, command, step, output, core]
+        rules: [errors-name-the-fix, next-keeps-the-users-word]
       runner:
         about: The sealed program that loads script rules and answers the tool. It runs under Node's permission model.
         paths: ["src/runner/**"]
@@ -130,6 +135,10 @@ types:
         may_use: []
         rules: [errors-name-the-fix, next-keeps-the-users-word]
         types:
+          real-doors:
+            about: Opens every real door for one run.
+            paths: ["src/adapters/*.ts"]
+            may_use: [adapter]
           own-files:
             about: Where Lawcheck's own files are, its programs and its manifest included.
             paths: ["src/adapters/own-files/**"]

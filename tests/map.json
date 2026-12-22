@@ -568,6 +568,21 @@
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts"
   ],
+  "src/adapters/open-doors.ts": [
+    "tests/unit/run.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-config.test.ts",
+    "tests/acceptance/claude-code.test.ts",
+    "tests/acceptance/guard-killed.test.ts",
+    "tests/acceptance/guard-ids.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/runner-errors.test.ts",
+    "tests/unit/runner-shared.test.ts"
+  ],
   "src/adapters/own-files/door.ts": [
     "tests/acceptance/ci-docs.test.ts",
     "tests/acceptance/ci-findings.test.ts",
@@ -1375,6 +1390,35 @@
     "tests/limits/reviews.test.ts",
     "tests/limits/reviews-locks.test.ts",
     "tests/unit/verdicts.test.ts"
+  ],
+  "src/app/keys.ts": [
+    "tests/unit/run.test.ts",
+    "tests/acceptance/stability.test.ts",
+    "tests/security/key-everywhere.test.ts",
+    "tests/security/key-forms.test.ts",
+    "tests/security/secrets.test.ts"
+  ],
+  "src/app/run.ts": [
+    "tests/unit/run.test.ts",
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/docs.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/sarif.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/arguments.test.ts",
+    "tests/unit/args.test.ts",
+    "tests/unit/cli.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-config.test.ts",
+    "tests/acceptance/claude-code.test.ts",
+    "tests/acceptance/guard-killed.test.ts",
+    "tests/acceptance/guard-ids.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/limits/rules-time.test.ts",
+    "tests/unit/programs.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/runner-errors.test.ts",
+    "tests/unit/runner-shared.test.ts"
   ],
   "src/bin.cts": [
     "tests/environments/refusal.test.ts"
@@ -2345,7 +2389,8 @@
     "tests/acceptance/stability.test.ts",
     "tests/security/key-everywhere.test.ts",
     "tests/security/key-forms.test.ts",
-    "tests/security/secrets.test.ts"
+    "tests/security/secrets.test.ts",
+    "tests/unit/run.test.ts"
   ],
   "src/main.ts": [
     "tests/acceptance/cli.test.ts",
@@ -2355,7 +2400,8 @@
     "tests/limits/signals.test.ts",
     "tests/properties/arguments.test.ts",
     "tests/unit/args.test.ts",
-    "tests/unit/cli.test.ts"
+    "tests/unit/cli.test.ts",
+    "tests/unit/run.test.ts"
   ],
   "src/memory-error.ts": [
     "tests/acceptance/agent-result.test.ts",
@@ -3025,7 +3071,8 @@
     "tests/unit/programs.test.ts",
     "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts"
+    "tests/unit/runner-shared.test.ts",
+    "tests/unit/run.test.ts"
   ],
   "src/watches.ts": [
     "tests/limits/memory.test.ts",
