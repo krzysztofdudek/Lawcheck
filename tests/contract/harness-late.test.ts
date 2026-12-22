@@ -213,7 +213,7 @@ test('test 1907: a run that gives its answer and never ends turns its test red a
     const hangs = join(dir, 'hangs.mjs');
     writeFileSync(hangs, "process.stdout.write('{}\\n');\nsetTimeout(() => {}, 60000);\n");
     const harness = pathToFileURL(join(ROOT, 'tests', 'harness', 'tool.ts')).href;
-    const lines = [`test('test 12: a run that hangs', async () => {`, `  appendFileSync(join(${JSON.stringify(dir)}, 'runs-0.log'), 'run\\n');`, `  const { startProgram } = await import(${JSON.stringify(harness)});`, `  assert.equal((await startProgram([${JSON.stringify(hangs)}], ${JSON.stringify(dir)}, process.env).ended).code, 0);`, '});'];
+    const lines = [`test('test 12: a run that hangs', async () => {`, `  appendFileSync(join(${JSON.stringify(dir)}, 'runs-0.log'), 'run\\n');`, `  const { startProgram, testFolder } = await import(${JSON.stringify(harness)});`, '  const own = testFolder();', `  try { assert.equal((await startProgram([${JSON.stringify(hangs)}], own.dir, process.env).ended).code, 0); } finally { own.remove(); }`, '});'];
     const { red, out, events } = round(dir, [madeUp(dir, 'hangs', [lines])]);
     assert.equal(red, true, out);
     assert.equal(runsOf(dir, 0), 1, out);

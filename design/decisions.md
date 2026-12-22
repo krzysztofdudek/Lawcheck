@@ -911,7 +911,7 @@ Why: this is the owner's decision. On a law of 139 types the shortened text kept
 
 A run that has written its result ends the command's worker, sets the exit code and calls nothing more. Nothing of Lawcheck holds the process then, so Node ends it.
 
-A run that a signal or a limit ends does not wait for a reader that has stopped taking its output. It closes standard output and standard error, and what the reader has not taken is lost, as `process.exit` would lose it. Node has no public call for this, so the run closes the handle of the stream.
+A run that a signal or a limit ends says so, and then does not wait for the reader to take the rest of its output. It closes standard output and standard error, and what the reader has not taken is lost, as `process.exit` would lose it. Node has no public call for this, so the run closes the handle of the stream.
 
 What a signal makes the run say, its result as stopped or the line on standard error, waits at most 1 second for a reader. Before, a run whose caller read neither stream waited for one forever, and only SIGKILL ended it. A limit of the run still waits for the reader of standard output, because nobody has asked the run to go and the error says what to do.
 
