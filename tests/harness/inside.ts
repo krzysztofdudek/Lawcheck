@@ -105,6 +105,7 @@ async function load() {
     import('../../dist/output/errors.js'),
     import('../../dist/steps/opening/args.js'),
   ]);
+  fence();
   return { StepRecord, openDoors, version, absolutePath, findProgram, Lifetime, lifetime: lifetimeOf(Lifetime), NO_CURRENT_FOLDER, Keys, run, safeJson, safeText, runtimeNow, internalError, renderErrors, commandNamed };
 }
 
@@ -208,9 +209,11 @@ function ownPorts(): number[] {
   });
 }
 
+const portOf = (url: URL): number => Number(url.port || (url.protocol === 'https:' ? 443 : 80));
+
 function listens(url: URL): Promise<boolean> {
   return new Promise((done) => {
-    const socket = connect({ port: Number(url.port || 80), host: url.hostname.replace(/^\[|\]$/g, '') });
+    const socket = connect({ port: portOf(url), host: url.hostname.replace(/^\[|\]$/g, '') });
     socket.once('connect', () => {
       socket.destroy();
       done(true);
@@ -219,22 +222,28 @@ function listens(url: URL): Promise<boolean> {
   });
 }
 
+// Node then hands every request of the process to the proxy, also one to this computer.
+function throughProxy(): boolean {
+  const { NODE_USE_ENV_PROXY, NODE_OPTIONS = '', http_proxy, HTTP_PROXY, https_proxy, HTTPS_PROXY } = process.env;
+  const asked = NODE_USE_ENV_PROXY === '1' || [...process.execArgv, ...NODE_OPTIONS.split(' ')].includes('--use-env-proxy');
+  return asked && [http_proxy, HTTP_PROXY, https_proxy, HTTPS_PROXY].some((proxy) => proxy !== undefined && proxy !== '');
+}
+
+// What the run that goes on asked for past the servers of the test.
+let outside = new Set<string>();
+
 // A run inside reaches the test's own fake providers and nothing else, so no key of a test leaves the process and no model is called. A port of this computer where something else listens answers as one where nothing does, and one where nothing listens is left to fetch, which also refuses some ports by itself. A name under .invalid never resolves, so it needs no refusal. Any other address fails the run.
-async function fenced<T>(work: () => Promise<T>): Promise<{ result: T; outside: string[] }> {
+// The fence stays up after a run, because a run given up can still ask.
+function fence(): void {
   const open = globalThis.fetch;
-  const outside = new Set<string>();
   globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     const here = HERE.includes(url.hostname);
-    if (url.hostname.endsWith('.invalid') || (here && (ownPorts().includes(Number(url.port)) || !(await listens(url))))) return open(input, init);
-    if (!here) outside.add(url.origin);
+    if (throughProxy()) outside.add(`the proxy that NODE_USE_ENV_PROXY turns on, for ${url.origin}`);
+    else if (url.hostname.endsWith('.invalid') || (here && (ownPorts().includes(portOf(url)) || !(await listens(url))))) return open(input, init);
+    else if (!here) outside.add(url.origin);
     throw new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ECONNREFUSED ${url.host}`), { code: 'ECONNREFUSED' }) });
   };
-  try {
-    return { result: await work(), outside: [...outside] };
-  } finally {
-    globalThis.fetch = open;
-  }
 }
 
 // The lifetime lists what the run started or made and has not let go of, on every system.
@@ -280,11 +289,8 @@ async function ranInside(start: Start, expect: Expect): Promise<Run> {
   const streams = new Streams();
   const keys = new loaded.Keys(env);
   const began = Date.now();
-  const { result: ended, outside } = await fenced(() => withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys }, streams), made.budget))));
-  if (outside.length > 0) {
-    giveUp(loaded);
-    throw new Error(`harness: a run inside asked for ${outside.join(', ')}, which is no server of the test; start the program for it`);
-  }
+  const asked = (outside = new Set());
+  const ended = await withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys }, streams), made.budget)));
   const overran = ended === null || Date.now() - began > made.budget;
   const crash = ended !== null && 'crash' in ended ? ended : null;
   // A program that ends by an error takes its runners with it.
@@ -294,6 +300,11 @@ async function ranInside(start: Start, expect: Expect): Promise<Run> {
   const holds = heldBy(loaded.lifetime);
   if (overran || holds.length > 0) giveUp(loaded);
   const run = checked({ ...made, tracker, streams, state: { sent: null, overran, closed: true }, began, holds }, result?.code ?? null, null);
+  if (asked.size > 0) {
+    // The run is closed first, so the runs after it in the same folder are compared again.
+    await run.catch(() => undefined);
+    throw new Error(`harness: a run inside asked for ${[...asked].join(', ')}, which is no server of the test`);
+  }
   return crash === null ? run : run.catch((broken: Error) => Promise.reject(withStack(broken, crash.crash)));
 }
 

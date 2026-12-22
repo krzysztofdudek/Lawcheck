@@ -184,6 +184,8 @@ test('test 1713: a run inside reaches the fake provider of the test and no other
       assert.equal(fake.requests.length, 0);
       assert.equal((await review(fake.url)).code, 0);
       assert.ok(fake.requests.length > 0);
+      // A run given up can still ask after its end, so the fence stays up between the runs.
+      await assert.rejects(fetch('http://192.0.2.1:9/v1'), (error: Error) => (error.cause as { code?: string }).code === 'ECONNREFUSED');
     });
   });
   const other = spawn(process.execPath, ['-e', "require('node:http').createServer((q, s) => { console.log('asked'); s.end(); }).listen(0, '127.0.0.1', function () { console.log(this.address().port); })"], { stdio: ['ignore', 'pipe', 'inherit'] });
