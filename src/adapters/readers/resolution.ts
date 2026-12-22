@@ -19,6 +19,7 @@ interface Project {
 
 type Reach = ReturnType<Runes['buildCsharpReachability']>;
 type Scopes = ReturnType<Runes['buildCsharpProjectScopes']>;
+type PathToFile = ReturnType<Runes['makeResolvePathToFile']>;
 
 function targetName(hint: TargetHint | undefined): string {
   if (hint === undefined) return '';
@@ -47,6 +48,7 @@ export class Resolution {
   private reach: Reach | undefined;
   private scopes: Scopes | undefined;
   private resolver: ReturnType<Runes['makeResolver']> | undefined;
+  private pathToFile: PathToFile | undefined;
 
   constructor(
     private readonly project: Project,
@@ -66,6 +68,12 @@ export class Resolution {
   // Runes keeps what the resolver and the reach of C# have read, and a read that throws part-way leaves the entry it was making half built, so a later file would take its uses from it as if the read had ended; the files after a failed one need new ones.
   forget(): void {
     if (this.reach !== undefined) this.reach = this.newReach();
+    this.pathToFile = undefined;
+    this.resolver = undefined;
+  }
+
+  // The resolver of Runes keeps the names it was asked for, and a name cut from a text keeps the whole text in memory. What was read of the settings holds no text of a judged file and stays.
+  letGo(): void {
     this.resolver = undefined;
   }
 
@@ -74,14 +82,19 @@ export class Resolution {
     return runes.buildCsharpReachability(root, [...this.names.globals.keys()], { files: view });
   }
 
-  private newResolver(): ReturnType<Runes['makeResolver']> {
+  private newPathToFile(): PathToFile {
     const { runes, root, ownerOf, view } = this.project;
-    const resolvePathToFile = runes.makeResolvePathToFile(root, ownerOf, undefined, {
+    return runes.makeResolvePathToFile(root, ownerOf, undefined, {
       files: view,
       onDiagnostic: ({ code, file, line, message }) => {
         if (code === 'config-unreadable') this.unreadable.push({ file, line: line ?? null, message });
       },
     });
+  }
+
+  private newResolver(): ReturnType<Runes['makeResolver']> {
+    const { runes, ownerOf } = this.project;
+    const resolvePathToFile = (this.pathToFile ??= this.newPathToFile());
     const { symbolTable } = this.names;
     const reach = this.reach === undefined ? {} : { reach: this.reach };
     return runes.makeResolver({ ownerIndex: { ownerOf }, symbolTable, resolvePathToFile, ...reach });

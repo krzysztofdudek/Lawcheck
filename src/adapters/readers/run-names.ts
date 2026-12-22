@@ -25,7 +25,8 @@ export class RunNames {
       const paths = new Set(undeclared.filter((file) => file.group === group).map(({ path }) => path));
       this.tooLarge.set(group, skipped.filter(({ path }) => paths.has(path)));
     }
-    for (const { path, language, keys, csharp } of declared) {
+    // A name cut from a text keeps the whole text in memory, so the names are copied.
+    for (const { path, language, keys, csharp } of structuredClone(declared)) {
       for (const symbolKey of keys) this.symbolTable.declare(language, symbolKey, path);
       if (csharp !== null) this.globals.set(path, csharp);
     }

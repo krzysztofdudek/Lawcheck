@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ChildProcess } from 'node:child_process';
 import { channel } from 'node:diagnostics_channel';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { queryObjects } from 'node:v8';
 import type { Doors } from '../../dist/app/run.js';
 import { rulesTime } from '../../dist/adapters/rule-host/clock.js';
@@ -232,6 +234,36 @@ test('test 1816: what a run keeps of a portion holds no text, so its memory does
     const grown = held.at(-1)! - held[1]!;
     // What the run rightly keeps, and Node itself, move this by some hundred kilobytes; the ten texts together are more than two million.
     assert.ok(grown < 2 * text(0).length, `ten portions of ${text(0).length} characters left ${grown} bytes behind`);
+  });
+});
+
+test('test 1890: the names a run keeps of C# files, and what it keeps to find their uses, hold no text of the files it has judged', async () => {
+  await inTemp(async (dir) => {
+    const count = 6;
+    const size = 300_000;
+    const file = (at: number, more: number): [string, string] => {
+      const [own, next] = [at, (at + 1) % count].map((one) => `OfWarehouseNumber${one}`);
+      return [`src/f${at}.cs`, `global using Shop.${own};\nusing Shop.${next};\nnamespace Shop.${own} { public class Order${own} { Order${next} next; } }\n// ${'x'.repeat(more)}\n`];
+    };
+    // Not in the function that waits for the run, which would hold every text itself.
+    const repositoryOf = (name: string, more: number): string => {
+      mkdirSync(join(dir, name));
+      return newRepository(join(dir, name), { '.lawcheck/law.yaml': law(oneType('todo'), why('todo')), '.lawcheck/rules/todo.mjs': TODO, ...many(count, (at) => file(at, more)) });
+    };
+    const heldAtTheLastPortion = async (repo: string, bytes: number) => {
+      let held = 0;
+      await inPortionsOf(bytes, () => inside(repo, FULL, GIT_ENV, watchedPortions(() => {
+        alive(KeptTrees);
+        held = process.memoryUsage().heapUsed;
+      })));
+      return held;
+    };
+    const [small, large] = [repositoryOf('small', 1), repositoryOf('large', size)];
+    // The first run also loads the reader and the grammar, which stay with the process.
+    await heldAtTheLastPortion(small, EVERY);
+    const grown = -(await heldAtTheLastPortion(small, ONE)) + (await heldAtTheLastPortion(large, ONE));
+    // The file of the portion is alive at each look, and the parser holds the last text it read.
+    assert.ok(grown < 5 * size, `${count} files of ${size} characters leave ${grown} bytes more in the heap than ${count} small ones`);
   });
 });
 

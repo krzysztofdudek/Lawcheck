@@ -27,6 +27,7 @@ export function openReader(input: OpenInput, runes: Runes = RUNES): OpenReader {
     ownerOf: input.ownerOf,
     letGo: () => {
       trees.letGo();
+      usesOfRun.letGo();
       uses = new UsesReads(reading, usesOfRun);
     },
   };

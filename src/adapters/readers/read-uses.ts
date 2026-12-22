@@ -54,6 +54,10 @@ export class UsesOfRun {
     }
   }
 
+  letGo(): void {
+    this.resolution.letGo();
+  }
+
   private async readAll(read: ToReadForUses[], { asker, ownFailures = false }: HowToRead): Promise<UsesFound> {
     const uses = new Map<string, Use[]>(read.map(({ path }) => [path, []]));
     const { files, bytes, siblings } = this.input;
