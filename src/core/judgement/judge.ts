@@ -111,7 +111,8 @@ function placeRules(places: Places, judged: JudgedRun, { raw, builtIn, waiversOf
     const message = withAmount(written, amount);
     places.place({ code: rule, rule, file, line, message, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
-  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' && !unrecorded });
+  const blocks = mode !== 'paths' && !unrecorded;
+  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: blocks && enforced(rule) });
 }
 
 function placeUses(places: Places, { mode }: JudgedRun, { uses, untyped, waiversOf }: FoundInRun): void {
