@@ -236,6 +236,17 @@ Three things stay as they are when a run has several portions. The error a run r
 
 `.lawcheck/law.yaml` has a type for each of these folders: `app`, `commands`, `steps`, `adapters`, `output`, `core`, `protocol`, `runner`, `guard` and `parser`, and one for the files that lie in `src/` itself. Folders inside `core`, `adapters` and `steps` have types of their own, `src/steps/running/portion/` among them, and so has the file that opens the doors. The type `app` may use no adapter, and the programs may use no command, so there is one composition. The type `source` takes all of `src/` with the one pattern `src/**`, so its script rules hold on every file there ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 
+Version 0.2.0 still brings the modules below. Each has its folder and its type already:
+
+| File | What it will hold (not built yet) | Decision |
+|---|---|---|
+| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved | [246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block) |
+| `src/steps/running/project-rules.ts` | the one run of each rule about the whole project | [247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law) |
+| `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
+| `src/commands/try/rule-file.ts` | the rule that `--rule-file` names, as one more rule of the law that judges | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
+| `src/core/law/languages.ts` | the ids that `language` takes, held equal to those of the readers by a test | [250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it) |
+| `src/output/tap.ts` | the report as TAP | [252](decisions.md#252-check---tap-gives-every-rule-a-result) |
+
 ## The plugin
 
 The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it as it stands at the tag of the last release ([decision 242](decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)). It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. It has one hook: `plugin/hooks/hooks.json` maps the session start to `plugin/hooks/lawcheck-hook.mjs`, which hands the agent the output of `lawcheck prime`. `codex.json` and `copilot.json` beside it map the same event in Codex and in Copilot CLI. The plugin checks no file and keeps none; the gate of the repository judges the code ([decision 243](decisions.md#243-the-plugin-has-one-hook-the-session-start-and-the-gate-of-the-repository-checks-the-code)).

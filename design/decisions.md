@@ -834,3 +834,73 @@ The lines of a file still come to the runner with its text at each call. Made in
 Why not one file at a time: that needs a process for each rule or a fresh load of each rule for each file, and both cost far more than a portion does.
 
 What it gives up: a rule that keeps something from one file for the next, which docs/script-rules.md forbids, happens to work when one runner judges all its files, and can miss findings in a repository of several portions.
+
+## 246. A finding the change did not bring does not block
+
+(not built yet: today every finding in a changed file blocks, on a line the change left alone too)
+
+Where a rule finds something in a changed file, the same rule judges the text that file had at the merge base, and Lawcheck compares the two lists. A finding is old when the base held the same file, the same rule or code and the same message; the line does not count, and equal findings are counted. An old finding is debt: a warning, and an error only under `--strict`. This holds for script rules, `forbidden-use`, `untyped-file` and the codes of waivers. Reviewer rules stay as they are.
+
+- **Today's law judges both texts**, so a new or stricter rule can be enforced from its first day, and what it finds in old text is debt. Under `--law-from` and `--law`, the law they name judges both.
+- **A number may only fall.** A finding may hold `amount`, where larger is worse, and its message holds `{amount}` in the place of the number. It is old when the base held the same message with the same or a larger amount.
+- **A moved file keeps its old findings.** An added file and a deleted one are the same file when at least half of the lines of the longer one are in both. Lawcheck compares the texts itself, because git's own answer differs before and after `git add`, and a check gives one answer in both states (I-git-3). The old text is judged at its old place, with the type it has there, so a move under more rules is no way around them. Where the law of the base gave the old place a type and today's law gives none, the type of the new place stands in.
+- **A rule that loads `node:fs` is not compared.** It reads the work tree whichever text it judges, so a catalogue changed with the code would make a new finding look old. Its findings block as before, and a note names it.
+- **A rule that fails on the old text alone does not end the run.** What it finds in that file counts as new, and a note says so.
+
+Why: a rule with many old findings could only be advisory, and an advisory rule stops nothing, so its debt grew. A list of old findings in the repository would do the same and needs upkeep at every merge; the merge base holds the old text already. The old text is read only for a pair of a rule and a file with a finding, so a change with no finding pays nothing.
+
+What it gives up: a change may touch a file and leave its old breaches. There is no setting for the earlier behaviour. `--strict`, and a check of named files, judge every finding.
+
+## 247. A rule about the whole project says so in the law
+
+(not built yet)
+
+A rule with `scope: project` runs once in each check of the change, `--full` and `--strict`, and in no check of named files. Its `check` gets every regular file git lists below the root in `files`, and asks for a text with `read()`, as every rule asks for `tree()` and `uses()`. No type lists it. Its findings are never debt: an enforced one blocks every check until the project keeps the rule. A finding that names no file stands at the rule's line of the law, as `uses-not-read` stands at the line of its type.
+
+Why the law and not the rule's file: a reader of the law sees what a rule judges, a change of it is named in the note, and Lawcheck knows it before it loads the module. Why `read()` and no `text`: a rule that checks whether a file is there would otherwise pay for every text of the repository.
+
+## 248. A law from a folder, and a rule from a file
+
+(not built yet)
+
+`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names, on paths, or with `--project`. All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
+
+Why: a candidate law was measured by copying it over `.lawcheck/law.yaml`, and a run stopped half-way left it there. Agents that write rules side by side each needed a clone, because `try` wanted an entry in the one law. A reviewer rule needs its `why` and its context from a law, so it is tried with `--law` and not from a file alone.
+
+## 249. The settings name the base of the repository
+
+(not built yet)
+
+`base` in `.lawcheck/config.yaml` names the branch, tag or commit a check compares with. It comes after `--base`, `LAWCHECK_BASE` and the variable of the CI service, and before `origin/HEAD`. `doctor` says which of the five gave the base. The settings of one machine do not take it, since that machine has the variable. `doctor` does not warn about `origin/HEAD`, which is right for most repositories.
+
+What it leaves open: a change can edit the setting that chooses its own base. `docs/ci.md` therefore tells a CI job to pass `--base` or to set the variable.
+
+## 250. A type may name the language of files whose name does not show it
+
+(not built yet)
+
+`language` on a type takes one of the ids of the readers and holds for its subtypes. It counts only for a file whose name has no ending and is none a reader knows, such as `Rakefile`. Lawcheck never reads the first line of a file to guess: a law that wants to go by it writes a `content` pattern.
+
+Why a name with no ending and not every unread file: the README and the settings beside such scripts would otherwise be parsed as code.
+
+## 251. A brace may hold a slash
+
+(not built yet: today such a pattern is `law-invalid`)
+
+A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused.
+
+## 252. `check --tap` gives every rule a result
+
+(not built yet)
+
+`check --tap` judges every file and prints TAP 14: one line for each rule of the law, then one for each code Lawcheck reports itself, always the same ones. A plain `not ok` is exactly what makes the run exit 1. A rule that has only debt, or is advisory, is `not ok` with `# TODO` and the reason; a rule that judged no file is `# SKIP`. With exit 2 there is a `Bail out!` and no line for any rule.
+
+Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does not fail the run, and none for a run with no result.
+
+## 253. The session start holds instructions and no law
+
+(not built yet: today `prime` prints the law in short and shortens it to 8,000 characters)
+
+`lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
+
+Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.
