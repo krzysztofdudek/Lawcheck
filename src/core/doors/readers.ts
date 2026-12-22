@@ -20,14 +20,9 @@ export interface Owners {
   typeOf: (path: string) => string | null;
 }
 
-export interface UsesInput {
-  root: string;
-  files: string[];
-  bytes: Read;
-  ownerOf: (path: string) => string | undefined;
-  read: { path: string; view: ScriptView | null }[];
-  grammarDir?: string;
-  cacheWrites?: boolean;
+export interface ToReadForUses {
+  path: string;
+  view: ScriptView | null;
 }
 
 export interface Skipped {
@@ -78,13 +73,26 @@ export interface FilesRead {
   cacheWrites?: boolean;
 }
 
+// The files are one state of the repository, such as the work tree, and read gives their texts in that state.
+export interface ToOpen extends FilesRead {
+  grammarDir?: string;
+}
+
+// The reader of one state of the repository, opened once for a run. It keeps the names the files declare, and what it read of the settings the uses go through.
+export interface OpenReader {
+  // The trees and the uses a rule asks for, kept for every rule until letGo.
+  serve: Reads;
+  uses(files: ToReadForUses[]): Promise<ReadOutcome>;
+  ownerOf(path: string): string | undefined;
+  // Called when a portion is judged: its texts, trees and uses go.
+  letGo(): void;
+}
+
 export interface ReadersDoor {
   languages: readonly string[];
   loadGrammars(grammarDir?: string): Promise<ErrorItem | null>;
   siblingsOf(files: string[]): Siblings;
   readerOf(path: string, text: string, siblings: Siblings): Reader;
-  ownersOf(files: string[], read: Read, typed: TypedFile[]): Owners;
-  readUses(input: UsesInput): Promise<ReadOutcome>;
-  ruleReads(files: FilesRead): Reads;
+  open(files: ToOpen): OpenReader;
   wholeTree(files: FilesRead, file: RuleFileText): Promise<WholeTree>;
 }

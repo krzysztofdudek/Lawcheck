@@ -1,14 +1,13 @@
-import type { Law } from '../../core/law/law.js';
+import type { Law, TypeDef } from '../../core/law/law.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { CODES } from '../../core/report/codes.js';
 import { usage } from '../../core/report/errors.js';
-import type { RuleFile } from '../../core/rule-answers/shapes.js';
-import { decode, splitLines } from '../../core/text/lines.js';
 import { nearPart } from '../../core/text/near.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import { isListedFile, isNamedFolder, isPattern, selectTargets } from '../../steps/opening/targets.js';
 import type { Typed } from '../../steps/opening/targets.js';
 import { bytesOf, typeAll } from '../../steps/opening/work-files.js';
+import type { Judged } from '../../steps/running/portion/texts.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import type { TryOptions } from './options.js';
 
@@ -28,7 +27,8 @@ function requireNamedFiles(named: Typed, id: string, words: string[]): void {
 
 export interface Targets {
   typed: TypedFile[];
-  chosen: RuleFile[];
+  // The rule tried is the one rule of each, whether its type lists the rule or not.
+  chosen: Judged<TypeDef | null>[];
 }
 
 export function targetsOf(opened: Opened, { id, words }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
@@ -42,9 +42,5 @@ export function targetsOf(opened: Opened, { id, words }: TryOptions, kind: 'scri
   if (words.length === 0 && paths.length === 0) {
     throw usage(`no file has a type that lists ${id}; name the files to try it on: lawcheck try ${id} <path or pattern>`);
   }
-  const chosen = paths.map((path) => {
-    const text = decode(bytesOf(read, path));
-    return { path, type: typeOf.get(path) ?? null, text, lines: splitLines(text) };
-  });
-  return { typed, chosen };
+  return { typed, chosen: paths.map((path) => ({ path, type: typeOf.get(path) ?? null, rules: [id] })) };
 }

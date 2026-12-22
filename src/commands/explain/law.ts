@@ -7,12 +7,11 @@ import type { FolderAnswer, RuleAnswer, TypeAnswer } from '../../output/explain-
 import { reviewerInForce } from '../../steps/opening/configured.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
-import { textsOf } from '../../steps/running/portion/texts.js';
+import { ruleView } from '../../steps/running/portion/script-view.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { typeAll } from '../../steps/opening/work-files.js';
-import { recordedPasses } from '../../steps/running/review-passes.js';
+import { eachReviewed, recordedPasses } from '../../steps/running/review-passes.js';
 import { reviewOf } from '../../steps/running/portion/review-state.js';
-import { companionsFor } from './companions.js';
 import { chainOf, ruleItems } from './typed.js';
 import { present } from '../../core/text/present.js';
 
@@ -37,15 +36,20 @@ export function typeAnswer(tools: RunTools, opened: Opened, id: string): TypeAns
   return { type, chain, rules: ruleItems(opened, chain, null), files: filesOfTypes(typed, opened.law).get(id) ?? [] };
 }
 
-async function reviewedCount(tools: RunningTools, opened: Opened, id: string, bound: TypedFile[]): Promise<number> {
+async function reviewedCount(tools: RunningTools, opened: Opened, id: string, typed: TypedFile[]): Promise<number> {
   const passes = recordedPasses(tools, opened);
   const rules = waivable(opened.law);
-  const files = textsOf(tools.record, opened.read, bound);
-  const run = { ...opened, reviewers: opened.kinds.reviewers, companions: await companionsFor(tools, opened, [id], files) };
-  return files.filter((file) => {
-    const { path, text } = file;
-    return passes.has(reviewOf(run, { path, text, waivers: waiversIn(file, rules).waivers }, id).pair);
-  }).length;
+  const reviewers = new Map([[id, present(opened.kinds.reviewers.get(id))]]);
+  const files = typed.filter((file) => file.rules.includes(id));
+  let count = 0;
+  await eachReviewed(tools, { view: ruleView(tools.readers, { ...opened, cacheWrites: false }, typed), reviewers, files }, (portion, companions) => {
+    const run = { ...opened, reviewers, companions };
+    count += portion.filter((file) => {
+      const { path, text } = file;
+      return passes.has(reviewOf(run, { path, text, waivers: waiversIn(file, rules).waivers }, id).pair);
+    }).length;
+  });
+  return count;
 }
 
 export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string): Promise<RuleAnswer> {
@@ -62,7 +66,7 @@ export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string
     kind,
     onTypes,
     files: bound.map((file) => file.path),
-    reviewed: kind === 'reviewer' ? await reviewedCount(tools, opened, id, bound) : null,
+    reviewed: kind === 'reviewer' ? await reviewedCount(tools, opened, id, typed) : null,
     reviewer: kind !== 'reviewer' || provider === null ? null : { provider, model, from },
     judge: reviewerInForce(opened),
   };

@@ -1,14 +1,14 @@
-import { SymbolTable } from '@chrisdudek/runes/relations';
 import type { CsharpExtract, DetectedDep, ParsedFile } from '@chrisdudek/runes/relations';
 import { USES_FILE_BYTES } from '../../core/report/limits.js';
 import { comparePaths } from '../../core/text/order.js';
 import type { StepRecord } from '../machine/step-record.js';
-import { languageBesideEnding } from './choose-reader.js';
+import { groupOf, languageBesideEnding } from './choose-reader.js';
 import type { Declared, DeclaredCache, Entry, GlobalFacts } from './declared-cache.js';
 import { loadGrammar } from './grammars.js';
 import type { Parse } from './parse-plan.js';
 import type { Host, Runes } from './runes.js';
 import { readerFailure, ReadStopped } from './unreadable.js';
+import type { DeclaredIn } from './run-names.js';
 import type { Skipped } from '../../core/doors/readers.js';
 
 interface With {
@@ -21,11 +21,12 @@ interface With {
 }
 
 export class Extraction {
-  readonly symbolTable = new SymbolTable();
+  readonly declared: DeclaredIn[] = [];
   readonly detected = new Map<string, DetectedDep[]>();
   readonly csharp = new Map<string, CsharpExtract>();
-  readonly globals = new Map<string, GlobalFacts>();
   readonly skipped: Skipped[] = [];
+  // The skipped files that were to be read for what they declare.
+  readonly undeclared: { path: string; group: string | undefined }[] = [];
   private readonly loaded = new Set<string>();
 
   constructor(private readonly by: With) {}
@@ -54,6 +55,7 @@ export class Extraction {
     const bytes = Buffer.byteLength(view.content, 'utf8');
     if (bytes > USES_FILE_BYTES) {
       this.skipped.push({ path, bytes, uses });
+      if (!uses) this.undeclared.push({ path, group: groupOf(view.language) });
       return;
     }
     const entry = cache?.entryOf(parse) ?? null;
@@ -69,11 +71,8 @@ export class Extraction {
     }
   }
 
-  private takeKnown(parse: Parse, known: Declared): void {
-    const { symbolTable } = this;
-    const { language } = parse.view;
-    for (const symbolKey of known.keys) symbolTable.declare(language, symbolKey, parse.path);
-    if (known.csharp !== null) this.globals.set(parse.path, known.csharp);
+  private takeKnown({ path, view: { language } }: Parse, known: Declared): void {
+    this.declared.push({ path, language, ...known });
   }
 
   private async load(language: string): Promise<void> {
@@ -91,9 +90,9 @@ export class Extraction {
     const extractor = runes.extractorForLanguage(language);
     if (extractor === undefined) throw new Error(`no extractor for ${language}`);
     const keys = parse.declarations ? [...extractor.declarations(parsed)].map(({ symbolKey }) => symbolKey) : [];
-    for (const symbolKey of keys) this.symbolTable.declare(language, symbolKey, path);
     const csharp = language === 'csharp' ? this.takeCsharp(parsed, uses) : null;
     if (csharp === null && uses) this.detected.set(path, extractor.uses(parsed));
+    if (parse.declarations) this.declared.push({ path, language, keys, csharp });
     if (entry !== null) cache!.put(entry, { keys, csharp });
   }
 
@@ -101,7 +100,6 @@ export class Extraction {
     const extract = this.by.runes.extractCsharpRefs(parsed);
     const { globalPrefixes, globalAliases, globalStatics } = extract.scope;
     const facts = { globalPrefixes, globalAliases: [...globalAliases.entries()], globalStatics };
-    this.globals.set(parsed.path, facts);
     if (uses) this.csharp.set(parsed.path, extract);
     return facts;
   }

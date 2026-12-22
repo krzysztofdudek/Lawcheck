@@ -21,10 +21,12 @@ const POOL_THREADS = 4;
 // The trees the rules of a run ask for. A rule that asks for the tree of one of its files will most likely ask for the next ones, so a pool of threads parses those ahead, several at once, and every rule of the run takes them from there. The pool starts only when POOL_FROM files or more are left to parse, so the check of a few files starts no thread, and it parses nothing ahead once the kept trees have reached their bound. Only the readers of this package cross to a thread, so a run with other readers parses in its turn, and so does a run that has one processor.
 export class TreeReads {
   private readonly grammarDir: string;
-  private readonly kept: KeptTrees;
+  private kept: KeptTrees;
   private readonly pool: ParsePool | null;
-  private readonly parsing = new Map<string, { text: string; answer: Promise<TreeAnswer> }>();
+  private readonly newKept: () => KeptTrees;
+  private parsing = new Map<string, { text: string; answer: Promise<TreeAnswer> }>();
   private host: Host | null = null;
+  private gaveBack = false;
 
   constructor(private readonly reading: Reading) {
     const { input, runes } = reading;
@@ -32,7 +34,9 @@ export class TreeReads {
     const room = spare();
     this.grammarDir = input.grammarDir ?? GRAMMARS;
     const hold = () => void record.holding(this.release);
-    this.kept = new KeptTrees(input.treeBytes ?? Math.min(treeMemoryBound(memoryTotal()), Math.floor(room / 4)), hold);
+    const bound = input.treeBytes ?? Math.min(treeMemoryBound(memoryTotal()), Math.floor(room / 4));
+    this.newKept = () => new KeptTrees(this.gaveBack ? 0 : bound, hold);
+    this.kept = this.newKept();
     const threads = input.threads ?? Math.min(cores(), Math.floor(room / 4 / PARSE_THREAD_BYTES));
     const { grammarDir } = this;
     const size = Math.min(threads, POOL_THREADS);
@@ -55,10 +59,17 @@ export class TreeReads {
 
   // The thread that watches reads the memory of the whole process, and the kept trees and the threads of the pool are all the reader can give back of it. A run that kept trees again would come near the limit again, so from then on each file is parsed for the rule that asks.
   private readonly release = async (): Promise<void> => {
+    this.gaveBack = true;
     this.kept.giveUp();
     await this.pool?.end();
     collectGarbage();
   };
+
+  // The threads stay for the next portion. A file parsed ahead that no rule came to ask for may still be on its way, and it ends in the trees that are let go here.
+  letGo(): void {
+    this.kept = this.newKept();
+    this.parsing = new Map();
+  }
 
   private parsable(file: RuleFileText): TreeAnswer | ScriptView {
     const reader = readerOf(file.path, file.text, this.reading.siblings, this.reading.runes);
@@ -87,7 +98,7 @@ export class TreeReads {
   }
 
   private pooled(file: RuleFileText, asker: string | undefined): Promise<TreeAnswer> {
-    const { parsing } = this;
+    const { parsing, kept } = this;
     const going = parsing.get(file.path);
     if (going !== undefined && going.text === file.text) return going.answer;
     const view = this.parsable(file);
@@ -96,7 +107,7 @@ export class TreeReads {
     const answer = parsed.then((flat): TreeAnswer | Promise<TreeAnswer> => {
       if (parsing.get(file.path)?.answer === answer) parsing.delete(file.path);
       if (flat === ALONE) return this.inTurn(file, asker);
-      return flat === null ? { language: view.language, tree: null, absent: 'reader-failed' } : this.kept.keep(file, view.language, flat);
+      return flat === null ? { language: view.language, tree: null, absent: 'reader-failed' } : kept.keep(file, view.language, flat);
     });
     // A failed parse reaches every rule that asks for the tree; a file no rule asks for again must not end the run as a rejection nobody handled.
     answer.catch(() => undefined);
