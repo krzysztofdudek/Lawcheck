@@ -149,7 +149,8 @@ async function exchange(url: string, init: RequestInit, where: Where): Promise<S
   }
 }
 
-function whereOf(url: string, { base = url, fromVariable = false, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds, from }: Call): Where {
+function whereOf(url: string, call: Call): Where {
+  const { base = url, fromVariable = false, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds, from } = call;
   return { base, fromVariable, keyName, from, timeoutSeconds, seconds: Math.min(timeoutSeconds, seconds) };
 }
 
