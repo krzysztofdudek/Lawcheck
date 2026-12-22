@@ -1,6 +1,5 @@
 import { errorItem, Stop } from '../../core/report/errors.js';
-import { thenRun } from '../../core/report/next-steps.js';
-import { raiseStep } from '../../core/report/setting-steps.js';
+import { raiseStep, thenRun } from '../../core/report/next-steps.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { checkAnswer } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';

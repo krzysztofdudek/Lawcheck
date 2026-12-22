@@ -1,6 +1,5 @@
 import { entryOf, fixPlace, isCode } from '../report/codes.js';
-import { thenRun } from '../report/next-steps.js';
-import { raiseStep } from '../report/setting-steps.js';
+import { raiseStep, thenRun } from '../report/next-steps.js';
 import type { Finding, Next, Report } from '../report/shapes.js';
 import type { Hide } from '../review/masking.js';
 import type { ReviewerConfig } from '../settings/settings.js';

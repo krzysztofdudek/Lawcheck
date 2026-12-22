@@ -1,6 +1,6 @@
 import { ruleKind } from '../../core/law/rule-files.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
-import { raiseStep } from '../../core/report/setting-steps.js';
+import { raiseStep } from '../../core/report/next-steps.js';
 import { comparePaths } from '../../core/text/order.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';

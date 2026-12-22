@@ -8,7 +8,7 @@ import type { Lifetime } from '../processes/lifetime.js';
 import { processesMarked } from '../processes/marked-processes.js';
 import { startProgram } from '../processes/start-program.js';
 import type { PipedProgram } from '../processes/start-program.js';
-import type { SettingPlaces } from '../../core/report/setting-steps.js';
+import type { SettingPlaces } from '../../core/report/next-steps.js';
 import { MAX_REPLY_BYTES } from './http.js';
 import { noAnswerInTime } from './program-answer.js';
 import type { Ended } from './program-answer.js';

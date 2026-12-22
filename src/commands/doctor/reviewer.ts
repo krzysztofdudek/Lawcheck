@@ -1,5 +1,4 @@
-import { thenRun } from '../../core/report/next-steps.js';
-import { placeOfSetting } from '../../core/report/setting-steps.js';
+import { placeOfSetting, thenRun } from '../../core/report/next-steps.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { checkAnswer } from '../../core/review/answer.js';
 import type { Provider } from '../../core/review/provider.js';

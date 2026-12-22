@@ -3,7 +3,7 @@ import type { Asked, Provider } from '../../core/review/provider.js';
 import { findProgram } from '../processes/find-program.js';
 import type { Env } from '../processes/find-program.js';
 import type { Lifetime } from '../processes/lifetime.js';
-import type { SettingPlaces } from '../../core/report/setting-steps.js';
+import type { SettingPlaces } from '../../core/report/next-steps.js';
 import { noAnswerInTime, programFailure } from './program-answer.js';
 import type { Ended } from './program-answer.js';
 import { callProgram } from './program-call.js';

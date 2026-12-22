@@ -1,8 +1,7 @@
 import { mib } from '../text/numbers.js';
 import { FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
-import { andThen, thenAgain, thenCheck } from './next-steps.js';
-import { raiseStep } from './setting-steps.js';
-import type { SettingPlaces } from './setting-steps.js';
+import { andThen, raiseStep, thenAgain, thenCheck } from './next-steps.js';
+import type { SettingPlaces } from './next-steps.js';
 
 // What a next step may name: the place and the message of what was found, and the command that ran, or null when the program was started without one.
 export interface Found {

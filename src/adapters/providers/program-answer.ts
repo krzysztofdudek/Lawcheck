@@ -1,6 +1,6 @@
 import type { Hide } from '../../core/review/masking.js';
-import { placeOfSetting, raiseStep } from '../../core/report/setting-steps.js';
-import type { SettingPlaces } from '../../core/report/setting-steps.js';
+import { placeOfSetting, raiseStep } from '../../core/report/next-steps.js';
+import type { SettingPlaces } from '../../core/report/next-steps.js';
 import type { Asked } from '../../core/review/provider.js';
 
 const FAILURE_LENGTH = 300;

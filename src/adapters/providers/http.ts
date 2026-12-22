@@ -1,7 +1,7 @@
 import type { Hide } from '../../core/review/masking.js';
 import type { Resend } from '../../core/review/provider.js';
-import { checkStep, placeOfSetting } from '../../core/report/setting-steps.js';
-import type { SettingPlaces } from '../../core/report/setting-steps.js';
+import { checkStep, placeOfSetting } from '../../core/report/next-steps.js';
+import type { SettingPlaces } from '../../core/report/next-steps.js';
 import { keyFix } from './env.js';
 import { timeoutFix } from './program-answer.js';
 
