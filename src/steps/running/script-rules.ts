@@ -11,6 +11,7 @@ import type { RawFinding, RuleFile } from '../../core/rule-answers/shapes.js';
 import type { RunningTools } from './running-tools.js';
 import { guardRunner, withinRulesTime } from './script-guard.js';
 import type { RuleView } from './script-view.js';
+import { present } from '../../core/text/present.js';
 
 export interface BoundRule<F extends RuleFile = RuleFile> {
   rule: string;
@@ -47,7 +48,7 @@ export async function runScripts({ rules }: RunningTools, run: RulesRun, bound: 
   const raw: RawFinding[] = [];
   const crashes: ErrorItem[] = [];
   for (const [at, { rule }] of bound.entries()) {
-    const outcome = ran[at]!;
+    const outcome = present(ran[at]);
     if ('findings' in outcome) for (const finding of outcome.findings) raw.push(finding);
     else crashes.push(outcomeError(ruleFileOf(rule), outcome, run.copy));
   }

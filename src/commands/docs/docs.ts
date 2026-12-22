@@ -8,8 +8,15 @@ import { ownPage } from '../../steps/opening/own-page.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { stopped } from '../../steps/running/stopped.js';
 
+function isTopic(value: unknown): value is Topic {
+  if (typeof value !== 'object' || value === null) return false;
+  return ['id', 'title', 'section'].every((key) => typeof Reflect.get(value, key) === 'string');
+}
+
 export function topics(ownFiles: OwnFilesDoor): Topic[] {
-  return JSON.parse(ownPage(ownFiles, 'topics.json')) as Topic[];
+  const list: unknown = JSON.parse(ownPage(ownFiles, 'topics.json'));
+  if (!Array.isArray(list) || !list.every(isTopic)) throw new Error('topics.json holds no list of topics');
+  return list;
 }
 
 export function page(ownFiles: OwnFilesDoor, id: string): string {

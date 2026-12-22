@@ -6,6 +6,7 @@ import { ruleKind } from '../../core/law/rule-files.js';
 import type { FileAnswer, Matched, Review, RuleItem } from '../../output/explain-file.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import { languageRead } from '../../steps/running/uses.js';
+import { present } from '../../core/text/present.js';
 
 export function chainOf(type: TypeDef): TypeDef[] {
   const chain: TypeDef[] = [];
@@ -14,7 +15,7 @@ export function chainOf(type: TypeDef): TypeDef[] {
 }
 
 function firstPlain(type: TypeDef, path: string): string {
-  return type.paths.find((pattern) => !pattern.startsWith('!') && compilePattern(pattern).test(path)) ?? type.paths[0]!;
+  return type.paths.find((pattern) => !pattern.startsWith('!') && compilePattern(pattern).test(path)) ?? present(type.paths[0]);
 }
 
 export function matchedBy(chain: TypeDef[], path: string): Matched[] {
@@ -25,7 +26,7 @@ export function ruleItems({ law, kinds }: Opened, chain: TypeDef[], review: ((ru
   const fromOf = new Map<string, string>();
   for (const type of chain) for (const id of type.rules) if (!fromOf.has(id)) fromOf.set(id, type.id);
   return [...fromOf].map(([id, from]) => {
-    const { status, why } = law.rules.get(id)!;
+    const { status, why } = present(law.rules.get(id));
     const kind = ruleKind(kinds, id);
     return { id, kind, status, why, from, review: kind === 'reviewer' && review !== null ? review(id) : null };
   });

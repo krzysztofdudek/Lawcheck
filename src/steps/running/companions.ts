@@ -13,6 +13,7 @@ import { withinRulesTime } from './script-guard.js';
 import { boundTo } from './script-rules.js';
 import type { BoundRule } from './script-rules.js';
 import type { RuleView } from './script-view.js';
+import { present } from '../../core/text/present.js';
 
 export interface ContextFile {
   path: string;
@@ -44,7 +45,7 @@ class FileRefused extends Error {
 function filesFor({ view }: CompanionRun, { context, companion }: ReviewerRule, file: RuleFile, paths: string[]): ContextFile[] {
   const refuse = (path: string, why: string) => {
     const message = `returns '${path}' for ${file.path}, which ${why}`;
-    return new FileRefused(errorItem('rule-crashed', message, { file: companion!.path }));
+    return new FileRefused(errorItem('rule-crashed', message, { file: present(companion).path }));
   };
   const held = new Set([file.path, ...context.map(({ path }) => path)]);
   return [...new Set(paths)].filter((path) => !held.has(path)).map((path) => {
@@ -61,14 +62,14 @@ function filesFor({ view }: CompanionRun, { context, companion }: ReviewerRule, 
 }
 
 function answered(run: CompanionRun, { rule, files }: BoundRule, outcome: RuleOutcome): Map<string, ContextFile[]> {
-  const reviewer = run.reviewers.get(rule)!;
-  if (!('findings' in outcome)) throw new FileRefused(outcomeError(reviewer.companion!.path, outcome, run.copy));
+  const reviewer = present(run.reviewers.get(rule));
+  if (!('findings' in outcome)) throw new FileRefused(outcomeError(present(reviewer.companion).path, outcome, run.copy));
   return new Map(files.map((file) => [file.path, filesFor(run, reviewer, file, outcome.paths?.get(file.path) ?? [])]));
 }
 
 function taskFor({ view, reviewers, modules = view.root }: CompanionRun, { rule, files }: BoundRule, signal: AbortSignal): RuleTask {
   const { root, filesOf } = view;
-  const ruleFile = join(modules, reviewers.get(rule)!.companion!.path);
+  const ruleFile = join(modules, present(present(reviewers.get(rule)).companion).path);
   const serve = view.serve(files, `the companion of the reviewer rule ${rule}`);
   return {
     run: { root, rule, ruleFile, files, filesOf, signal, serve, entry: 'companion' },
@@ -85,7 +86,7 @@ export async function resolveCompanions({ rules }: RunningTools, run: CompanionR
   const errors: ErrorItem[] = [];
   for (const [at, one] of bound.entries()) {
     try {
-      companions.set(one.rule, answered(run, one, ran[at]!));
+      companions.set(one.rule, answered(run, one, present(ran[at])));
     } catch (error) {
       if (!(error instanceof FileRefused)) throw error;
       errors.push(error.item);

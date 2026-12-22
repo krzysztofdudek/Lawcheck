@@ -11,6 +11,7 @@ import { isLawIgnored, ruleFileErrors, typingErrors } from '../../steps/opening/
 import { lawErrors } from '../../steps/opening/work-law.js';
 import { doctorStep, fail, failOf, note, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
+import { present } from '../../core/text/present.js';
 
 function rowOfNoLaw({ cwd, tools: { git } }: Inputs): Row {
   const left = notInitialized(git, cwd);
@@ -49,7 +50,7 @@ export function lawRow(inputs: Inputs, found: Found): Row {
 const RUNNER_PROGRAMS: Record<string, string> = { global: 'lawcheck', npx: 'npx', pnpm: 'pnpm', yarn: 'yarn', bun: 'bun' };
 
 export function configRow({ tools, programAt }: Inputs, found: Found): Row {
-  const root = found.root!;
+  const root = present(found.root);
   const read = configErrors(tools, root);
   if ('errors' in read) return failOf(read.errors, tools.hide);
   found.config = read.config;
@@ -72,7 +73,7 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
 export function typesRow({ tools }: Inputs, found: Found): Row {
   const { files } = found;
   const { hide } = tools;
-  const { typed, errors } = typingErrors(tools, { root: found.root!, law: found.law!, files, read: found.read! });
+  const { typed, errors } = typingErrors(tools, { root: present(found.root), law: present(found.law), files, read: present(found.read) });
   if (errors.length > 0) return failOf(errors, hide);
   found.typed = typed;
   return ok(`${typed.length} of ${plural(files.length, 'file')} ${typed.length === 1 ? 'has' : 'have'} a type`);

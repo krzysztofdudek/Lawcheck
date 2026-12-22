@@ -28,6 +28,7 @@ import { folderAnswer, ruleAnswer, typeAnswer } from './law.js';
 import { treeAnswer } from './tree.js';
 import { matchedBy, ruleItems, usesOfType } from './typed.js';
 import { BEHIND, idList, ignoredReason, underRequired, untypedAnswer } from './untyped.js';
+import { present } from '../../core/text/present.js';
 
 interface Asked {
   path: string | null;
@@ -41,7 +42,7 @@ export async function explain(args: Arguments, context: CommandContext): Promise
     const asked = askedOf(args);
     const { json, tools: { hide } } = context;
     if (!asked.tree) return { code: 0, stdout: await lawPart(asked, context) };
-    const answer = await treeAnswer(context, asked.path!);
+    const answer = await treeAnswer(context, present(asked.path));
     return { code: 0, stdout: json ? treeJson(answer) : treeText(answer, hide) };
   });
 }
@@ -73,7 +74,7 @@ async function lawPart(asked: Asked, context: CommandContext): Promise<string> {
     const answer = await ruleAnswer(tools, opened, asked.rule);
     return json ? ruleJson(answer) : ruleText(answer);
   }
-  return placePart(context, opened, asked.path!);
+  return placePart(context, opened, present(asked.path));
 }
 
 async function placePart({ cwd, json, tools }: CommandContext, opened: Opened, word: string): Promise<string> {
@@ -133,7 +134,7 @@ async function presentAnswer(tools: RunningTools, ctx: Opened, path: string, kin
     chain,
     none: null,
     matched: matchedBy(chain, path),
-    notMatched: byPath.map((t) => ({ type: t.id, content: t.expression! })),
+    notMatched: byPath.map((t) => ({ type: t.id, content: present(t.expression) })),
     then: null,
     uses: usesOfType(tools.readers, ctx, type, { path, text }),
     rules: ruleItems(ctx, chain, review),

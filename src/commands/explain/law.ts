@@ -13,6 +13,7 @@ import { reviewOf } from '../../steps/running/review-state.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { companionsFor } from './companions.js';
 import { chainOf, ruleItems } from './typed.js';
+import { present } from '../../core/text/present.js';
 
 export function folderAnswer(tools: RunTools, opened: Opened, path: string): FolderAnswer {
   const below = path === '.' ? opened.files : opened.files.filter((file) => file.startsWith(`${path}/`));
@@ -29,7 +30,7 @@ export function folderAnswer(tools: RunTools, opened: Opened, path: string): Fol
 }
 
 export function typeAnswer(tools: RunTools, opened: Opened, id: string): TypeAnswer {
-  const type = opened.law.byId.get(id)!;
+  const type = present(opened.law.byId.get(id));
   const { typed } = typeAll(tools, opened);
   const chain = chainOf(type);
   return { type, chain, rules: ruleItems(opened, chain, null), files: filesOfTypes(typed, opened.law).get(id) ?? [] };
@@ -55,7 +56,7 @@ export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string
   });
   const bound = typed.filter((file) => file.rules.includes(id));
   return {
-    rule: law.rules.get(id)!,
+    rule: present(law.rules.get(id)),
     kind,
     onTypes,
     files: bound.map((file) => file.path),

@@ -2,6 +2,7 @@ import { patternFor } from '../../core/law/law.js';
 import type { Law, TypeDef } from '../../core/law/law.js';
 import type { FileAnswer } from '../../output/explain-file.js';
 import type { Opened } from '../../steps/opening/open-law.js';
+import { present } from '../../core/text/present.js';
 
 export const BEHIND = 'it lies behind a symbolic link, which has no type';
 
@@ -31,7 +32,7 @@ export function alternatives(hits: TypeDef[], deepest: TypeDef | null): { then: 
   const withContent = hits.filter((type) => type.content !== null);
   if (plain.length >= 2) return { then: `any file here matches ${idList(plain.map((t) => t.id))} at one level (type-overlap)`, overlap: true };
   if (plain.length === 1) {
-    const only = plain[0]!.id;
+    const only = present(plain[0]).id;
     const parts = withContent.map((t) => `a type-overlap of ${only} and ${t.id} if its text matches "${t.expression}"`);
     return { then: `${parts.join('; ')}; otherwise ${only}`, overlap: false };
   }

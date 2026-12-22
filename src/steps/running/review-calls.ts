@@ -7,6 +7,7 @@ import type { Asked, Provider } from '../../core/review/provider.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import type { RunTools } from '../opening/run-tools.js';
 import type { Ask } from './review-state.js';
+import { present } from '../../core/text/present.js';
 
 type CallTools = Pick<RunTools, 'record' | 'hide' | 'machine'>;
 
@@ -68,7 +69,7 @@ export function preflight({ provider, config, cap, count, again }: Preflight): E
     add('too-many-reviews', `this run needs ${count} reviewer calls and may send ${cap}`, next);
   }
   const problem = provider?.ready() ?? null;
-  if (problem !== null) add('reviewer-unreachable', `${config.provider} cannot be called: ${problem}`, thenRun(provider!.fix(), again));
+  if (problem !== null) add('reviewer-unreachable', `${config.provider} cannot be called: ${problem}`, thenRun(present(provider).fix(), again));
   return errors;
 }
 
@@ -106,7 +107,7 @@ class CallLoop {
 
   private async work(): Promise<void> {
     const { asks } = this.job;
-    while (!this.stopped && this.started < asks.length) await this.review(asks[this.started++]!);
+    while (!this.stopped && this.started < asks.length) await this.review(present(asks[this.started++]));
   }
 
   private mayResend(): boolean {

@@ -10,6 +10,7 @@ import { callAll, preflight } from './review-calls.js';
 import type { Calls } from './review-calls.js';
 import { signerOf } from './review-signer.js';
 import type { Ask, ReviewRun } from './review-state.js';
+import { present } from '../../core/text/present.js';
 
 export interface ReviewsAsked {
   reviews: ReviewRun;
@@ -57,7 +58,7 @@ export async function askReviewer(tools: Doors, asked: ReviewsAsked): Promise<Re
   warn?.(`lawcheck: ${plural(asks.length, 'reviewer call')} to ${config.provider}`);
   const options = { cap, parallel: config.parallel, timeoutSeconds: config.timeout };
   try {
-    const calls = await callAll(tools, { asks, provider: provider!, writer, options });
+    const calls = await callAll(tools, { asks, provider: present(provider), writer, options });
     return { ...calls, passesRecorded: writer.added };
   } catch (error) {
     if (!(error instanceof Unwritable)) throw error;

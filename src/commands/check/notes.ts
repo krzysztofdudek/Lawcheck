@@ -20,8 +20,8 @@ export function addNotes(tools: RunTools, report: Report, { options, front, chan
   const { full, lawFrom } = options;
   const notes: string[] = [];
   report.lawChanged = base !== null && [...changed].some(touchesLaw);
-  if (report.lawChanged) {
-    const told = lawChanges(tools, { root, base: base!, files, changed });
+  if (base !== null && report.lawChanged) {
+    const told = lawChanges(tools, { root, base, files, changed });
     if (!full && lawFrom === null) notes.push(lawChangedLine(options.base));
     if (told.length > 0) {
       report.lawChanges = told;

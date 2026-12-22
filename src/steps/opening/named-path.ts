@@ -1,8 +1,9 @@
 import type { Kind } from '../../core/doors/disk.js';
-import { Stop, usage } from '../../core/report/errors.js';
+import { codeOf, Stop, usage } from '../../core/report/errors.js';
 import { cannotExist } from '../../core/text/names.js';
 import type { RunTools } from './run-tools.js';
 import { fromCwd } from './targets.js';
+import { present } from '../../core/text/present.js';
 
 type Doors = Pick<RunTools, 'git' | 'disk' | 'machine'>;
 
@@ -25,7 +26,7 @@ function spelledAsListed({ disk }: Doors, root: string, path: string, listed: Se
   if (named === null) return path;
   const lower = path.toLowerCase();
   const same = [...listed].filter((other) => other.toLowerCase() === lower && disk.identityOf(root, other) === named);
-  return same.length === 1 ? same[0]! : path;
+  return same.length === 1 ? present(same[0]) : path;
 }
 
 export function namedPath({ tools, root, cwd, listed, word }: PathNamed): string {
@@ -38,7 +39,7 @@ export function kindOfNamed(disk: Doors['disk'], root: string, path: string, wor
   try {
     return disk.kindAt(root, path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENAMETOOLONG') throw tooLong(word);
+    if (codeOf(error) === 'ENAMETOOLONG') throw tooLong(word);
     throw error;
   }
 }

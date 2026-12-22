@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { DiskDoor } from '../../core/doors/disk.js';
-import { fileUnwritable, Stop } from '../../core/report/errors.js';
+import { codeOf, fileUnwritable, Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import type { RunTools } from './run-tools.js';
 
@@ -12,7 +12,7 @@ function inTheWay(place: string, message: string): Stop {
 }
 
 function unwritablePlace(place: string, error: unknown): Stop {
-  const code = (error as NodeJS.ErrnoException).code ?? 'an error';
+  const code = codeOf(error) ?? 'an error';
   return new Stop([fileUnwritable(place, { cause: code }, `ask the user to make ${place} writable ${AGAIN}`)]);
 }
 

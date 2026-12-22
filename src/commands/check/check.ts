@@ -42,6 +42,7 @@ import type { Front } from './front.js';
 import { addNotes } from './notes.js';
 import { againCommand, checkOptions, reviewCommand } from './options.js';
 import type { CheckOptions } from './options.js';
+import { present } from '../../core/text/present.js';
 
 export async function check(args: Arguments, context: CommandContext): Promise<Answer> {
   return stopped(async () => {
@@ -190,7 +191,7 @@ function reviewStates(reviews: ReviewRun, { run, waiversOf, passes, again }: Jud
   const { reviewers, config } = reviews;
   const states: ReviewStates = { raw: [], builtIn: [], asks: [] };
   for (const { path: file, text, rules } of run) {
-    const reviewed = { path: file, text, waivers: waiversOf.get(file)!.waivers };
+    const reviewed = { path: file, text, waivers: present(waiversOf.get(file)).waivers };
     for (const rule of rules.filter((id) => reviewers.has(id)).sort(comparePaths)) {
       const found = reviewOf(reviews, reviewed, rule).state(passes, again);
       if (found.state === 'failed') takeFindings(states.raw, { file, rule, findings: found.findings }, budget);

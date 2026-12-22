@@ -8,6 +8,7 @@ import { count } from '../../core/text/numbers.js';
 import { comparePaths } from '../../core/text/order.js';
 import type { LawAt } from './commit-law.js';
 import type { RunTools } from './run-tools.js';
+import { present } from '../../core/text/present.js';
 
 type Doors = Pick<RunTools, 'git' | 'disk'>;
 
@@ -26,7 +27,7 @@ function packagesError(ref: string, folder: string, paths: string[]): ErrorItem 
   const more = rest.length === 0 ? '' : `, and ${count(rest.length)} more file${rest.length === 1 ? '' : 's'} there`;
   const message = `git lists this file in ${folder}${more}, and a package that a rule of '${ref}' imports cannot come from the change`;
   const next = `take ${folder} out of git, such as with git rm -r --cached ${folder}, and name it in .gitignore`;
-  return errorItem('law-from-packages', message, { file: first!, next });
+  return errorItem('law-from-packages', message, { file: present(first), next });
 }
 
 // A rule loaded from the copy in .lawcheck/.local finds a package it imports by name in the node_modules folders above that copy, so the change may hold none of them.
@@ -38,7 +39,7 @@ export function packagesOfChange(listed: Iterable<string>, ref: string): void {
     if (known(folder) >= 0) found.set(folder, [...(found.get(folder) ?? []), path]);
   }
   const folders = [...found.keys()].sort((a, b) => known(a) - known(b) || comparePaths(a, b));
-  if (folders.length > 0) throw new Stop(folders.map((folder) => packagesError(ref, folder, found.get(folder)!)));
+  if (folders.length > 0) throw new Stop(folders.map((folder) => packagesError(ref, folder, present(found.get(folder)))));
 }
 
 const FROM_CHANGE = 'and the settings of one machine cannot come from the change';

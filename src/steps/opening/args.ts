@@ -1,3 +1,4 @@
+import { present } from '../../core/text/present.js';
 export const COMMANDS = ['init', 'prime', 'check', 'explain', 'try', 'docs', 'doctor'] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
@@ -55,7 +56,7 @@ function readWords(command: CommandName, given: string[]): Read {
     const value = left.next().value;
     const problem = valueProblem(word, kind, value);
     if (problem !== null) return { problem, command };
-    flags.set(word, value!);
+    flags.set(word, present(value));
   }
   return { arguments: { command, flags, words } };
 }

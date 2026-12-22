@@ -2,6 +2,7 @@ import type { RawFinding, RuleFile } from '../../core/rule-answers/shapes.js';
 import { waive } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
 import type { TriedFinding, TriedRun } from '../../output/try.js';
+import { present } from '../../core/text/present.js';
 
 export interface ScriptTried {
   id: string;
@@ -24,7 +25,7 @@ export function scriptRuns({ id, files, waiversOf, severity }: ScriptTried, foun
   const lists = byFile(found);
   return files.map(({ path }) => {
     const all = lists.get(path) ?? [];
-    const waivers = waiversOf.get(path)!;
+    const waivers = present(waiversOf.get(path));
     const left = all.filter(({ line }) => line === undefined || !waive(waivers, id, line));
     const findings = left.map(({ line, message }) => ({ ...(line === undefined ? {} : { line }), message, severity }));
     return { file: path, attempt: 1, verdict: null, findings, waived: all.length - left.length, answer: null, prompt_chars: null };

@@ -5,6 +5,7 @@ import { decode, isBinary, splitLines } from '../../core/text/lines.js';
 import { addedWaivers, parseWaivers, waivable, waiversIn } from '../../core/waivers/waivers.js';
 import type { Waiver, WaiversRead } from '../../core/waivers/waivers.js';
 import { spendAt } from './spending.js';
+import { present } from '../../core/text/present.js';
 
 export type WaiversOf = Map<string, WaiversRead>;
 
@@ -24,13 +25,14 @@ export function readWaivers(law: Law, run: TypedFile[], budget: FindingBudget): 
 // A waiver is read only in a file whose type takes waivers, so a marker in a file no type takes, or one under ignored, waives nothing and is not named; the law-change note names the pattern that put the file there.
 export function waiversOfChange(law: Law, changed: TypedFile[], waiversOf: WaiversOf, atBase: BlobsAt): Set<Waiver> {
   const ids = waivable(law);
-  const waived = changed.filter(({ path }) => waiversOf.get(path)!.waivers.length > 0);
+  const waived = changed.filter(({ path }) => present(waiversOf.get(path)).waivers.length > 0);
   const before = atBase(waived.map(({ path }) => path));
   const added = new Set<Waiver>();
   for (const { path, lines: now } of waived) {
     const bytes = before.get(path) ?? null;
     const lines = bytes === null || isBinary(bytes) ? [] : splitLines(decode(bytes));
-    for (const waiver of addedWaivers(waiversOf.get(path)!.waivers, now, parseWaivers(lines, ids).waivers, lines)) added.add(waiver);
+    const here = present(waiversOf.get(path)).waivers;
+    for (const waiver of addedWaivers(here, now, parseWaivers(lines, ids).waivers, lines)) added.add(waiver);
   }
   return added;
 }

@@ -9,6 +9,7 @@ import { usesToRead } from '../../steps/running/uses.js';
 import type { UsesToRead } from '../../steps/running/uses.js';
 import { fail, failOf, note, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
+import { present } from '../../core/text/present.js';
 
 function hasMayUse({ types }: Law): boolean {
   let found = false;
@@ -21,7 +22,7 @@ function hasMayUse({ types }: Law): boolean {
 function countEach(names: string[]): [string, number][] {
   const counts = new Map<string, number>();
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return [...counts.keys()].sort().map((name) => [name, counts.get(name)!]);
+  return [...counts.keys()].sort().map((name) => [name, present(counts.get(name))]);
 }
 
 function readPart(toRead: UsesToRead['toRead']): string {
@@ -44,20 +45,20 @@ interface UnreadableConfig {
 function configsRow(configs: UnreadableConfig[], first: string): Row {
   const isOne = configs.length === 1;
   const message = `${plural(configs.length, 'configuration file')} could not be read, so the uses that go through ${isOne ? 'it' : 'them'} are not followed`;
-  const next = isOne ? `fix ${configs[0]!.file} so that it parses` : 'fix the files named above so that they parse';
+  const next = isOne ? `fix ${present(configs[0]).file} so that it parses` : 'fix the files named above so that they parse';
   return note(`${first}; ${message}`, stepTo(thenAgain(next, 'doctor')), configs.map((config) => config.message));
 }
 
 export async function readersRow({ tools: { readers, hide }, grammarDir }: Inputs, found: Found): Promise<Row> {
   const { failure, count } = await tryGrammars(readers, grammarDir);
-  if (failure !== null) return fail(failure.message, stepTo(failure.next!));
+  if (failure !== null) return fail(failure.message, stepTo(present(failure.next)));
   const grammars = `the ${count} grammars load`;
-  if (!hasMayUse(found.law!)) return ok(`no type has may_use, so no use is read; ${grammars}`);
+  if (!hasMayUse(present(found.law))) return ok(`no type has may_use, so no use is read; ${grammars}`);
   const { files, typed } = found;
   const { toRead, unread } = usesToRead(readers, files, typed);
   let configs: UnreadableConfig[] = [];
   if (toRead.length > 0) {
-    const tried = await tryUses(readers, { root: found.root!, files, read: found.read!, typed, toRead, grammarDir });
+    const tried = await tryUses(readers, { root: present(found.root), files, read: present(found.read), typed, toRead, grammarDir });
     if ('error' in tried) return failOf([tried.error], hide);
     configs = tried.unreadable;
   }

@@ -9,6 +9,7 @@ import { providerOf } from '../../steps/running/provider.js';
 import { callAll, NO_RECORD, preflight, remaining } from '../../steps/running/review-calls.js';
 import type { Answered, Calls } from '../../steps/running/review-calls.js';
 import type { Ask } from '../../steps/running/review-state.js';
+import { present } from '../../core/text/present.js';
 
 export interface Prompted {
   ask: Ask;
@@ -73,8 +74,8 @@ export async function callRuns({ tools, warn }: CommandContext, trial: Trial): P
   warn?.(`lawcheck: ${plural(count, 'reviewer call')} to ${config.provider}`);
   const attempts = attemptsOf(prompts, times);
   const options = { cap, parallel: config.parallel, timeoutSeconds: config.timeout };
-  const calls = await callAll(tools, { asks: attempts.map(({ ask }) => ask), provider: provider!, writer: NO_RECORD, options });
+  const calls = await callAll(tools, { asks: attempts.map(({ ask }) => ask), provider: present(provider), writer: NO_RECORD, options });
   if (calls.failed.length > 0) throw failedCalls(calls);
   const attemptOf = new Map(attempts.map((one) => [one.ask, one]));
-  return { runs: calls.answered.map((answered) => triedRun(attemptOf.get(answered.ask)!, answered, severity)), calls: calls.sent };
+  return { runs: calls.answered.map((answered) => triedRun(present(attemptOf.get(answered.ask)), answered, severity)), calls: calls.sent };
 }
