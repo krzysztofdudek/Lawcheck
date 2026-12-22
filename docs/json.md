@@ -271,6 +271,8 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 |---|---|
 | `rule` | the rule's id |
 | `law` | the folder of `--law` as given, else null |
+| `rule_file` | the file of `--rule-file` as given, else null |
+| `types` | the ids of `--types`, else null |
 | `files` | the count of chosen files |
 | `summary` | counts over every answer |
 | `summary.findings` | the findings left after waivers |

@@ -150,7 +150,7 @@ The text ends with what the agent may do unasked. For a law with no reviewer rul
 ```output
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
 
 More: lawcheck docs
 ```
@@ -226,7 +226,7 @@ The run exits 1 on an error in debt. The first line counts those errors apart, a
 
 ### --law `<folder>`
 
-`--law` judges the files of the work tree by the law of a folder shaped as `.lawcheck` is, to try it before it goes into `.lawcheck/`. It records nothing and leaves `.lawcheck/` as it found it. It does not go with `--law-from` or `--review`. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
+`--law` judges the files of the work tree by the law of a folder shaped as `.lawcheck` is, to try it before it goes into `.lawcheck/`. It records nothing. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
 
 ### --law-from `<ref>`
 
@@ -361,10 +361,11 @@ For an id that the law does not have, the command ends with `usage`. When a rule
 ## try
 
 ```text
-usage: lawcheck try <rule> [<path or pattern>...] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+       lawcheck try --rule-file <file> (<path or pattern>... | --types <ids>) [--law <folder>] [--json]
 ```
 
-`try` runs one rule on the files you choose, with no base. It records nothing, so the verdicts, the cached failures and the files of the repository stay as they were. The rule needs an entry in the law, but no type has to list it yet. Each finding carries the severity of the rule's `status`. The waivers of the file apply.
+`try` runs one rule on the files you choose, with no base. It records nothing, so the verdicts, the cached failures and the files of the repository stay as they were. Without `--rule-file`, the rule needs an entry in the law, but no type has to list it yet. Each finding carries the severity of the rule's `status`. The waivers of the file apply.
 
 Run `try` while you write a rule, before a type lists it ([Script rules](script-rules.md)).
 
@@ -386,6 +387,14 @@ src/cli/main.ts:1  error[no-console]  writes to the terminal with console.log
 ### `<path or pattern>...`
 
 The paths name the files to run the rule on, from the current folder: files, folders with every file below them, or patterns. `try` leaves binary files out. A target that selects no file ends it with `usage`. Without targets, `try` runs a script rule on every file whose type, or a type above it, lists the rule. For a reviewer rule, name at least one file by its path. `try` refuses a folder or a pattern for a reviewer rule.
+
+### --types `<ids>`
+
+`--types` runs a script rule on the files of these types and of the types below them, such as `--types api,worker`.
+
+### --rule-file `<file>`
+
+`--rule-file` runs a script rule that no law has to hold, on paths or on `--types` ([Script rules](script-rules.md#trying-a-rule)).
 
 ### --law `<folder>`
 
