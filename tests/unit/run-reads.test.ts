@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import fs, { appendFileSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
+import { lookAt, readAsSeen } from '../../dist/adapters/disk/read-file.js';
 import type { Doors } from '../../dist/app/run.js';
+import { FileChanged } from '../../dist/core/report/errors.js';
 import { append, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { inside } from './run-inside.ts';
 
@@ -86,8 +89,10 @@ const REVIEWED = {
   '.lawcheck/config.yaml': 'reviewer:\n  provider: openai-compatible\n  model: m\n  parallel: 1\n',
   'src/a.ts': 'export const a = 1;\n',
   'src/b.ts': 'export const b = 1;\n',
+  'src/c.ts': 'export const c = 1;\n',
   'docs/a.ts': 'About a.\n',
   'docs/b.ts': 'About b.\n',
+  'docs/c.ts': 'About c.\n',
 };
 
 const JAVA = {
@@ -176,5 +181,37 @@ test('test 1647: doctor names the file that changed in the row of the readers, a
     const written = (path: string, time: number) => path === 'src/b.ts' && time === 2 && appendFileSync(join(repo, path), '\n');
     await inside(repo, ['check', '--full', '--review', '--base', 'main'], GIT_ENV, (doors) => ({ ...reviewer, ...counting(nothing(), written)(doors) }));
     assert.equal(readFileSync(join(repo, '.lawcheck/verdicts'), 'utf8').split('\n').filter((line) => line.endsWith(' clear')).length, 1);
+  });
+});
+
+test('test 1646: another text of the same size under the old time of its content is a change, and so is a write in the middle of a read', async () => {
+  await inTemp(async (dir) => {
+    const full = join(dir, 'a.ts');
+    const changed = (error: unknown) => error instanceof FileChanged && error.path === 'a.ts';
+    writeFileSync(full, 'one\n');
+    const { atime, mtime } = statSync(full);
+    utimesSync(full, atime, mtime);
+    const first = lookAt(full, 'a.ts');
+    assert.equal(Buffer.from(readAsSeen(full, 'a.ts', first)).toString(), 'one\n');
+    await new Promise((done) => setTimeout(done, 50));
+    writeFileSync(full, 'two\n');
+    utimesSync(full, atime, mtime);
+    assert.throws(() => readAsSeen(full, 'a.ts', first), changed);
+
+    const second = lookAt(full, 'a.ts');
+    const { readSync } = fs;
+    let writes = 0;
+    fs.readSync = ((...args: Parameters<typeof readSync>) => {
+      if (writes++ === 0) appendFileSync(full, 'three\n');
+      return readSync(...args);
+    }) as typeof readSync;
+    syncBuiltinESMExports();
+    try {
+      assert.throws(() => readAsSeen(full, 'a.ts', second), changed);
+    } finally {
+      fs.readSync = readSync;
+      syncBuiltinESMExports();
+    }
+    assert.ok(writes > 0);
   });
 });
