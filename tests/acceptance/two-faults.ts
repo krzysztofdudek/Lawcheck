@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
 import type { Fake, Recorded, Reply } from './fake-reviewer.ts';
 import { atOnce, CLI, F, F_PATH, git, lawcheckAt, REVIEWER_LAW, withCopy, withR, write } from './helpers.ts';
-import { MiB, sparse, textHead } from '../limits/support.ts';
+import { sparse, textHead } from '../limits/support.ts';
 
 // A fault of one step of a command, and what the command prints when this fault is the one it reports.
 export interface Fault {
@@ -164,11 +164,11 @@ export const companionThrows = (run: string): Fault => ({
 // A file that a type takes and no run can read whole.
 export const tooLargeToType = (run: string): Fault => ({
   name: 'a typed file too large to read',
-  plant: (r) => sparse(r, 'src/core/big.ts', textHead('export const big = 1;\n'), 16 * MiB + 1),
+  plant: (r) => sparse(r, 'src/core/big.ts', textHead('export const big = 1;\n'), 600_000_000),
   says: [
     'lawcheck: ERROR  1 error',
-    'src/core/big.ts  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold',
-    `next: make src/core/big.ts smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run ${run}`,
+    'src/core/big.ts  error[file-too-large]  the file holds 600,000,000 bytes, more than the 536,870,888 a file read as text may hold',
+    `next: make src/core/big.ts hold at most 536,870,888 bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run ${run}`,
   ],
 });
 

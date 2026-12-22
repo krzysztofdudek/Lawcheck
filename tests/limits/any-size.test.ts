@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { inTemp, newRepository, setRule, withSample, write } from '../acceptance/helpers.ts';
+import { errorLines, MiB, run, sparse, textHead } from './support.ts';
+
+const A = 'src/core/a.ts';
+
+const TREE = "export async function check({ files: [file] }) { const { root, absent } = await file.tree(); return [{ message: root === null ? absent : `${root.type} ${root.children.length}` }]; }\n";
+const TODO = "export function check({ files: [file] }) { return file.lines.flatMap((text, at) => (text.endsWith('TODO') ? [{ line: at + 1, message: 'a TODO' }] : [])); }\n";
+
+function large(repo: string, path: string, parts: Iterable<string>): void {
+  const full = join(repo, path);
+  mkdirSync(dirname(full), { recursive: true });
+  const fd = openSync(full, 'w');
+  try {
+    for (const part of parts) writeSync(fd, part);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+const CHECK = ['check', '--base', 'main'];
+
+test('test 1920: the files of a run may hold more text together than the run may hold memory for at once', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\ntypes:\n  big:\n    paths: ["big/**"]\n' });
+    for (let i = 1; i <= 120; i++) sparse(repo, `big/t${i}.ts`, textHead(''), 16 * MiB);
+    const result = await run(repo, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.equal(result.stdout, 'lawcheck: PASS  120 changed files (against main)\n');
+    assert.equal(result.code, 0);
+  });
+});
+
+test('test 1921: a file of one line of 100 MB is judged', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TODO);
+    large(s, A, ['x'.repeat(50e6), 'x'.repeat(50e6), 'TODO\n']);
+    const line = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([line.code, errorLines(line.stdout)], [1, [`${A}:1  error[no-console]  a TODO`]]);
+  });
+});
+
+test('test 1925: a file of 100 MB of line ends ends the run with its name and the rule that was given it', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TODO);
+    large(s, A, ['TODO', '\n'.repeat(50e6), '\n'.repeat(50e6)]);
+    const ends = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.equal(
+      ends.stdout,
+      [
+        'lawcheck: ERROR  1 error',
+        '',
+        `${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while judging the files for the script rule no-console`,
+        '  why:  a run past its memory would be ended by the system',
+        '',
+        `next: leave ${A} out of the types whose files the script rule no-console judges, then run lawcheck check again`,
+        '',
+      ].join('\n'),
+    );
+    assert.equal(ends.code, 2);
+  });
+});
+
+test('test 1922: code nested 100,000 deep has its tree', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TREE);
+    large(s, A, ['('.repeat(100_000), '1', ')'.repeat(100_000), ';\n']);
+    const deep = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([deep.code, errorLines(deep.stdout)], [1, [`${A}  error[no-console]  program 1`]]);
+  });
+});
+
+test('test 1926: 10 MB of open brackets end the run with the name of the file and of the rule that asked for its tree', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TREE);
+    large(s, A, ['('.repeat(10e6)]);
+    const open = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([open.code, errorLines(open.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+    assert.ok(open.stdout.endsWith(`\nnext: leave ${A} out of the types whose files the script rule no-console judges, or keep the rule from calling tree() on it, then run lawcheck check again\n`), open.stdout);
+  });
+});
+
+test('test 1923: a file of many small statements over 8 MiB, which its own thread reads, ends the run with its name', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TREE);
+    large(s, A, ['a;'.repeat(5e6)]);
+    const result = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+  });
+});
+
+test('test 1927: a file over 8 MiB that fits is judged, and so are the files after it', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TREE);
+    write(s, 'src/core/b.ts', 'export const b = 1;\n');
+    large(s, A, ['export const a = 1; // ', 'x'.repeat(9e6), '\n']);
+    const passes = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual(errorLines(passes.stdout), [`${A}  error[no-console]  program 2`, 'src/core/b.ts  error[no-console]  program 1']);
+  });
+});
+
+test('test 1924: explain --tree prints a leaf as large as its file by its start', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n' });
+    large(repo, 'leaf.ts', ['// ', 'é'.repeat(10e6), '\n']);
+    const leaf = await run(repo, ['explain', 'leaf.ts', '--tree'], { budget: 'LIMITS_RUN_MS' });
+    assert.equal(leaf.stdout, `leaf.ts  typescript  2 nodes, 2 named\n  program  line 1\n    comment  line 1  "// ${'é'.repeat(37)}..."\n`);
+  });
+});
+
+test('test 1928: explain --tree --json of a file whose nodes do not fit says to take a smaller file', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n' });
+    large(repo, 'many.ts', ['a;'.repeat(1.5e6)]);
+    const many = await run(repo, ['explain', 'many.ts', '--tree', '--json'], { budget: 'LIMITS_RUN_MS' });
+    assert.equal(many.code, 2, many.stdout.slice(0, 300));
+    const { errors, next } = JSON.parse(many.stdout) as { errors: { code: string; file: string }[]; next: { text: string } };
+    assert.deepEqual([errors.map(({ code, file }) => [code, file]), next.text], [[['memory-too-large', 'many.ts']], 'take a smaller file of the same language, then run lawcheck explain again']);
+  });
+});

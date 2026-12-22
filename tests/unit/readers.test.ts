@@ -200,16 +200,16 @@ test('S4-9: a line Runes counts after a lone CR is the line of the file that hol
   assert.deepEqual([1, 2, 3].map(plain), [1, 2, 3]);
 });
 
-test('test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary', async () => {
+test('test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, of whatever size it is, and is passed over when it is binary', async () => {
   const large = `class Big { }\n${' '.repeat(512 * 1024)}`;
   const files = { ...GROUP_FILES, 'j/gen/Big.java': large, 'j/gen/blob.java': 'class Blob { }\u0000' };
   const reference = await uncached(GROUP_FILES);
-  const declared = Object.keys(GROUP_FILES).filter((path) => !path.endsWith('.toml') && !JUDGED.includes(path));
+  const declared = [...Object.keys(GROUP_FILES).filter((path) => !path.endsWith('.toml') && !JUDGED.includes(path)), 'j/gen/Big.java'];
   await withRoot(async (root) => {
     for (const [cache, parsed] of [['cold', [...JUDGED, ...declared].sort()], ['warm', JUDGED]] as const) {
       const read = counted();
       const outcome = await readGroups(root, files, { runes: read.runes });
-      assert.deepEqual(outcome, { uses: reference.uses, skipped: [{ path: 'j/gen/Big.java', bytes: large.length, uses: false }] }, cache);
+      assert.deepEqual(outcome, { uses: reference.uses }, cache);
       assert.deepEqual(read.parsed, parsed, cache);
     }
   });

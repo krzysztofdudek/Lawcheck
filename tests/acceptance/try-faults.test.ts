@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
-import { MiB, sparse, textHead } from '../limits/support.ts';
+import { sparse, textHead } from '../limits/support.ts';
 import { badConfig, badLaw, companionThrows, eachBeforeTheNext, linkOutside, noGit, noLaw, noRuleFile, overlap, PAIR, tooLargeToType, withBrokenRunner, withCompanion, withSlowRule, withUnsupportedPath } from './two-faults.ts';
 import type { Fault } from './two-faults.ts';
 import { F, F_PATH, REVIEWER_CONFIG, setRule, withR, write } from './helpers.ts';
@@ -30,8 +30,8 @@ const tryingReviewer = (args: string[]) => ['try', 'clear-errors', ...(args.incl
 
 const contextUnread: Fault = {
   name: 'a context file too large to read',
-  plant: (r) => sparse(r, 'docs/errors.md', textHead('# Errors\n'), 16 * MiB + 1),
-  says: ['lawcheck: ERROR  1 error', 'docs/errors.md  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: make docs/errors.md smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck try again'],
+  plant: (r) => sparse(r, 'docs/errors.md', textHead('# Errors\n'), 600_000_000),
+  says: ['lawcheck: ERROR  1 error', 'docs/errors.md  error[file-too-large]  the file holds 600,000,000 bytes, more than the 536,870,888 a file read as text may hold', 'next: make docs/errors.md hold at most 536,870,888 bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck try again'],
 };
 
 const tooLarge: Fault = {

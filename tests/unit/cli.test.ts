@@ -60,8 +60,8 @@ test('R-121: memory-too-large names a step that fits what the run was reading: a
   assert.equal(next('file', 'reading the tree of a.ts for the script rule no-todo', 'a.ts'), `leave a.ts out of the types whose files the script rule no-todo judges, or keep the rule from calling tree() on it, ${again}`);
   assert.equal(next('file', 'reading the uses of a.ts for the companion of the reviewer rule spec-of-test', 'a.ts'), `leave a.ts out of the types whose files the reviewer rule spec-of-test judges, or keep its companion from calling uses() on it, ${again}`);
   assert.equal(next('file', 'reading what A.cs declares for the script rule no-todo', 'A.cs'), `keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, ${again}`);
-  assert.equal(next('run', 'resolving the uses for the script rule no-todo', null), `narrow the types whose files the script rule no-todo judges in .lawcheck/law.yaml, or run Lawcheck where it may hold more memory, ${again}`);
-  assert.equal(next('run', 'resolving the uses', null), `narrow the types whose may_use is in force in .lawcheck/law.yaml, or run Lawcheck where it may hold more memory, ${again}`);
+  assert.equal(next('run', 'resolving the uses for the script rule no-todo', null), `narrow the types whose files the script rule no-todo judges in .lawcheck/law.yaml, ${again}`);
+  assert.equal(next('run', 'resolving the uses', null), `narrow the types whose may_use is in force in .lawcheck/law.yaml, ${again}`);
 });
 
 test('test 277: memory-too-large names the whole rule and file of a step whose path is long, and past the longest path the rule still', () => {

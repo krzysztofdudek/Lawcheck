@@ -49,9 +49,9 @@ const usesUnread: Fault = {
   law: (text) => `${text}  jvm:\n    paths: ["jvm/**"]\n    may_use: []\n`,
   plant: (r) => {
     write(r, 'jvm/App.java', 'class App { }\n');
-    sparse(r, 'gen/Big.java', textHead('class Big { }\n'), 16 * MiB + 1);
+    sparse(r, 'gen/Big.java', textHead('class Big { }\n'), 600_000_000);
   },
-  says: ['lawcheck: ERROR  1 error', 'gen/Big.java  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold', 'next: make gen/Big.java smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check'],
+  says: ['lawcheck: ERROR  1 error', 'gen/Big.java  error[file-too-large]  the file holds 600,000,000 bytes, more than the 536,870,888 a file read as text may hold', 'next: make gen/Big.java hold at most 536,870,888 bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check'],
 };
 
 const untypedPastTheLimit: Fault = {

@@ -43,14 +43,12 @@ test('test 773: the tree of a file is its nodes in preorder, with the type, the 
   ]);
 });
 
-test('test 775: a file past the limit, a file with no reader and a reader that fails are absences that name their reason', async () => {
+test('test 775: a file with no reader and a reader that fails are absences that name their reason', async () => {
   const { runes, record } = fake({ failParse: 'b.ts' });
-  const { serve, file } = reads({ 'a.ts': `${'x'.repeat(512 * 1024)}y`, 'b.ts': '', 'c.md': '', 'd.vue': '<template></template>' }, runes);
-  assert.deepEqual(await serve('tree', file('a.ts')), { language: 'typescript', tree: null, absent: 'too-large' });
+  const { serve, file } = reads({ 'b.ts': '', 'c.md': '', 'd.vue': '<template></template>' }, runes);
   assert.deepEqual(await serve('tree', file('b.ts')), { language: 'typescript', tree: null, absent: 'reader-failed' });
   assert.deepEqual(await serve('tree', file('c.md')), { language: null, tree: null, absent: 'no-reader' });
   assert.deepEqual(await serve('tree', file('d.vue')), { language: null, tree: null, absent: 'no-reader' });
-  assert.deepEqual(await serve('uses', file('a.ts')), { uses: null, absent: 'too-large' });
   assert.deepEqual(await serve('uses', file('b.ts')), { uses: null, absent: 'reader-failed' });
   assert.deepEqual(await serve('uses', file('c.md')), { uses: null, absent: 'no-reader' });
   assert.deepEqual(await serve('uses', file('d.vue')), { uses: [], absent: null });
