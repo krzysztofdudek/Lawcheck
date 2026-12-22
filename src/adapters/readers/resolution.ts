@@ -3,6 +3,7 @@ import type { Classification, FileView, TargetHint } from '@chrisdudek/runes/rel
 import { firstLine } from '../../core/text/lines.js';
 import type { Answer, Use } from '../../core/uses/use.js';
 import type { Extraction } from './extraction.js';
+import type { RunNames } from './run-names.js';
 import { ownLine } from './own-line.js';
 import type { Parse } from './parse-plan.js';
 import type { Runes } from './runes.js';
@@ -40,23 +41,24 @@ function answerOf(classified: Classification, candidates: readonly TargetHint[])
   }
 }
 
+// Finds the file each use reaches. One for the run, since the resolver keeps what it has read of settings such as tsconfig.json.
 export class Resolution {
   readonly unreadable: UnreadableConfig[] = [];
   private reach: Reach | undefined;
-  private resolver: ReturnType<Runes['makeResolver']>;
+  private scopes: Scopes | undefined;
+  private resolver: ReturnType<Runes['makeResolver']> | undefined;
 
   constructor(
     private readonly project: Project,
-    private readonly found: Extraction,
-  ) {
-    if (found.globals.size > 0) this.resolveCsharp();
-    this.resolver = this.newResolver();
-  }
+    private readonly names: RunNames,
+  ) {}
 
-  usesOf({ path, view }: Parse): Use[] {
+  usesOf({ path, view }: Parse, found: Extraction): Use[] {
     const lineOf = ownLine(view.content);
-    return (this.found.detected.get(path) ?? []).map(({ line, candidates }) => {
-      const classified = this.resolver.classifyUse(candidates, path, view.language);
+    this.resolver ??= this.newResolver();
+    const { resolver } = this;
+    return (found.detected.get(path) ?? []).map(({ line, candidates }) => {
+      const classified = resolver.classifyUse(candidates, path, view.language);
       return { line: lineOf(line), answer: answerOf(classified, candidates) };
     });
   }
@@ -64,12 +66,12 @@ export class Resolution {
   // Runes keeps what the resolver and the reach of C# have read, and a read that throws part-way leaves the entry it was making half built, so a later file would take its uses from it as if the read had ended; the files after a failed one need new ones.
   forget(): void {
     if (this.reach !== undefined) this.reach = this.newReach();
-    this.resolver = this.newResolver();
+    this.resolver = undefined;
   }
 
   private newReach(): Reach {
     const { runes, root, view } = this.project;
-    return runes.buildCsharpReachability(root, [...this.found.globals.keys()], { files: view });
+    return runes.buildCsharpReachability(root, [...this.names.globals.keys()], { files: view });
   }
 
   private newResolver(): ReturnType<Runes['makeResolver']> {
@@ -80,7 +82,7 @@ export class Resolution {
         if (code === 'config-unreadable') this.unreadable.push({ file, line: line ?? null, message });
       },
     });
-    const { symbolTable } = this.found;
+    const { symbolTable } = this.names;
     const reach = this.reach === undefined ? {} : { reach: this.reach };
     return runes.makeResolver({ ownerIndex: { ownerOf }, symbolTable, resolvePathToFile, ...reach });
   }
@@ -88,9 +90,10 @@ export class Resolution {
   private csharpScopes(): Scopes {
     const { runes, root, view } = this.project;
     try {
-      const facts = [...this.found.globals].map(([path, global]) => ({ path, ...global }));
+      const facts = [...this.names.globals].map(([path, global]) => ({ path, ...global }));
       const scopes = runes.buildCsharpProjectScopes(root, facts, { files: view });
       this.reach = this.newReach();
+      this.resolver = undefined;
       return scopes;
     } catch (error) {
       if (error instanceof Unreadable) throw error;
@@ -99,17 +102,17 @@ export class Resolution {
     }
   }
 
-  private resolveCsharp(): void {
-    const scopes = this.csharpScopes();
-    for (const [path, extract] of this.found.csharp) {
-      const scope = scopes.get(path);
+  resolveCsharp({ csharp, detected }: Extraction): void {
+    this.scopes ??= this.csharpScopes();
+    for (const [path, extract] of csharp) {
+      const scope = this.scopes.get(path);
       const globals = {
         projectGlobalUsings: scope?.usings ?? [],
         projectGlobalUsingAliases: scope?.aliases ?? [],
         projectGlobalStatics: scope?.statics ?? [],
       };
       try {
-        this.found.detected.set(path, this.project.runes.assembleCsharpCandidates(extract, globals));
+        detected.set(path, this.project.runes.assembleCsharpCandidates(extract, globals));
       } catch (error) {
         throw readerFailure('csharp', path, error);
       }

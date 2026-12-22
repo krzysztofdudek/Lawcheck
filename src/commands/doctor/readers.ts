@@ -6,10 +6,9 @@ import { Stop } from '../../core/report/errors.js';
 import { thenAgain } from '../../core/report/next-steps.js';
 import { plural } from '../../core/text/numbers.js';
 import { extensionOf } from '../../core/uses/not-read.js';
-import { tryGrammars, tryUses } from '../../steps/running/readers-tried.js';
-import { textsOf } from '../../steps/running/portion/texts.js';
-import { usesToRead } from '../../steps/running/portion/uses.js';
-import type { UsesToRead } from '../../steps/running/portion/uses.js';
+import { tryGrammars } from '../../steps/running/readers-tried.js';
+import { inPortions } from '../../steps/running/portion/texts.js';
+import { unreadOf, usesToRead } from '../../steps/running/portion/uses.js';
 import { fail, failOf, note, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
 import { present } from '../../core/text/present.js';
@@ -28,10 +27,12 @@ function countEach(names: string[]): [string, number][] {
   return [...counts.keys()].sort().map((name) => [name, present(counts.get(name))]);
 }
 
-function readPart(toRead: UsesToRead['toRead']): string {
-  const languages = countEach(toRead.map(({ path, view }) => view?.language ?? extensionOf(path).slice(1)));
-  const named = languages.map(([language, count]) => `${language} ${count}`).join(', ');
-  return `uses are read in ${plural(toRead.length, 'file')}${named === '' ? '' : `: ${named}`}`;
+// The language of a file whose uses are read, or the ending of one that holds no script.
+type Tried = string[];
+
+function readPart(tried: Tried): string {
+  const named = countEach(tried).map(([language, count]) => `${language} ${count}`).join(', ');
+  return `uses are read in ${plural(tried.length, 'file')}${named === '' ? '' : `: ${named}`}`;
 }
 
 function unreadPart(unread: TypedFile[]): string {
@@ -61,22 +62,35 @@ export async function readersRow(inputs: Inputs, found: Found): Promise<Row> {
   }
 }
 
-async function usesRow({ tools: { readers, hide, record }, grammarDir }: Inputs, found: Found): Promise<Row> {
+async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<{ tried: Tried; configs: UnreadableConfig[] }> {
+  const { readers, record } = tools;
+  const { files, typed } = found;
+  const read = present(found.read);
+  const grammars = grammarDir === undefined ? {} : { grammarDir };
+  const reader = readers.open({ root: present(found.root), files, read, typed, cacheWrites: false, ...grammars });
+  const tried: Tried = [];
+  const configs = new Map<string, UnreadableConfig>();
+  const source = { read, letGo: () => reader.letGo() };
+  await inPortions({ record, source }, typed.filter(({ type }) => listInForce(type) !== null), async (portion) => {
+    const toRead = usesToRead(readers, files, portion);
+    for (const { path, view } of toRead) tried.push(view?.language ?? extensionOf(path).slice(1));
+    if (toRead.length === 0) return;
+    const outcome = await reader.uses(toRead);
+    if ('error' in outcome) throw new Stop([outcome.error]);
+    for (const config of outcome.unreadable) if (!configs.has(config.message)) configs.set(config.message, config);
+  });
+  return { tried, configs: [...configs.values()] };
+}
+
+async function usesRow(inputs: Inputs, found: Found): Promise<Row> {
+  const { tools: { readers }, grammarDir } = inputs;
   const { failure, count } = await tryGrammars(readers, grammarDir);
   if (failure !== null) return fail(failure.message, stepTo(present(failure.next)));
   const grammars = `the ${count} grammars load`;
   if (!hasMayUse(present(found.law))) return ok(`no type has may_use, so no use is read; ${grammars}`);
-  const { files, typed } = found;
-  const read = present(found.read);
-  const listed = textsOf(record, read, typed.filter(({ type }) => listInForce(type) !== null));
-  const { toRead, unread } = usesToRead(readers, files, listed);
-  let configs: UnreadableConfig[] = [];
-  if (toRead.length > 0) {
-    const tried = await tryUses(readers, { root: present(found.root), files, read, typed, toRead, grammarDir });
-    if ('error' in tried) return failOf([tried.error], hide);
-    configs = tried.unreadable;
-  }
-  const readSaid = `${readPart(toRead)}; ${grammars}`;
-  if (configs.length > 0) return configsRow(configs, unread.length > 0 ? unreadPart(unread) : readSaid);
-  return unread.length > 0 ? note(unreadPart(unread), stepTo('lawcheck docs languages')) : ok(readSaid);
+  const unread = unreadOf(readers, found.files, found.typed);
+  const { tried, configs } = await triedUses(inputs, found);
+  const read = `${readPart(tried)}; ${grammars}`;
+  if (configs.length > 0) return configsRow(configs, unread.length > 0 ? unreadPart(unread) : read);
+  return unread.length > 0 ? note(unreadPart(unread), stepTo('lawcheck docs languages')) : ok(read);
 }

@@ -1,19 +1,30 @@
 import type { StepRecordDoor } from '../../../core/doors/machine.js';
 import type { TypeDef } from '../../../core/law/law.js';
-import type { Read, TypedFile } from '../../../core/law/typing.js';
+import type { Read } from '../../../core/law/typing.js';
 import { decode, splitLines } from '../../../core/text/lines.js';
+import { MiB } from '../../../core/text/numbers.js';
 import { bytesOf } from '../../opening/work-files.js';
 
-export interface PortionFile extends TypedFile {
+// How much code a run judges at a time, as decision 245 measured it. Only a test changes it: no option, variable or file a user controls reaches it.
+export const PORTION = { bytes: 8 * MiB };
+
+// A file to judge. Its type is null only where a rule is tried on a file no type takes.
+export interface Judged<Type extends TypeDef | null = TypeDef> {
+  path: string;
+  type: Type;
+  rules: string[];
+}
+
+export interface PortionFile<Type extends TypeDef | null = TypeDef> extends Judged<Type> {
   text: string;
   lines: string[];
 }
 
 // The lines are split again on each use, so a portion holds the text of a file once.
-class LinedFile implements PortionFile {
+class LinedFile<Type extends TypeDef | null> implements PortionFile<Type> {
   constructor(
     readonly path: string,
-    readonly type: TypeDef,
+    readonly type: Type,
     readonly rules: string[],
     readonly text: string,
   ) {}
@@ -23,9 +34,45 @@ class LinedFile implements PortionFile {
   }
 }
 
-export function textsOf(record: StepRecordDoor, read: Read, files: TypedFile[]): PortionFile[] {
-  return files.map(({ path, type, rules }) => {
+// One state of the repository, whose texts a portion is read from. letGo drops what was read for a portion beside its texts.
+export interface Source {
+  read: Read;
+  letGo(): void;
+}
+
+interface Tools {
+  record: StepRecordDoor;
+  source: Source;
+}
+
+// Hands the work the files in their order, a portion at a time: as many as fit its size, and at least one, so a larger file is a portion of its own. No files are one portion too, since a run with nothing to judge still takes its steps. What the work keeps must hold no part of a text, or the text stays with it.
+export async function inPortions<Type extends TypeDef | null>(
+  { record, source }: Tools,
+  files: Judged<Type>[],
+  work: (portion: PortionFile<Type>[]) => Promise<void> | void,
+): Promise<void> {
+  let at = 0;
+  do {
+    const { portion, next } = nextPortion({ record, source }, files, at);
+    at = next;
+    try {
+      await work(portion);
+    } finally {
+      source.letGo();
+    }
+  } while (at < files.length);
+}
+
+// The file that no longer fits is read again with its own portion, so no portion holds a text that is not its own.
+function nextPortion<Type extends TypeDef | null>({ record, source }: Tools, files: Judged<Type>[], from: number) {
+  const portion: PortionFile<Type>[] = [];
+  let bytes = 0;
+  for (const [index, { path, type, rules }] of files.slice(from).entries()) {
     record.step(`reading ${path}`);
-    return new LinedFile(path, type, rules, decode(bytesOf(read, path)));
-  });
+    const read = bytesOf(source.read, path);
+    bytes += read.length;
+    if (portion.length > 0 && bytes > PORTION.bytes) return { portion, next: from + index };
+    portion.push(new LinedFile(path, type, rules, decode(read)));
+  }
+  return { portion, next: files.length };
 }

@@ -18,25 +18,28 @@ import type { Change } from '../../steps/opening/change.js';
 import { atBase } from '../../steps/opening/law-changes.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { pairedWith, resolveCompanions } from '../../steps/running/portion/companions.js';
-import type { Companions } from '../../steps/running/portion/companions.js';
+import type { CompanionRun } from '../../steps/running/portion/companions.js';
+import { Faults, STEP } from '../../steps/running/portion/faults.js';
 import { providerOf } from '../../steps/running/provider.js';
 import { askReviewer } from '../../steps/running/review-ask.js';
 import type { ReviewsMade } from '../../steps/running/review-ask.js';
 import { passesWith, verdictRoom } from '../../steps/running/review-passes.js';
+import type { RulesTime } from '../../core/doors/rules.js';
 import type { Passes } from '../../core/doors/verdicts.js';
 import { reviewOf } from '../../steps/running/portion/review-state.js';
 import type { Ask, PortionReviews, ReviewRun } from '../../steps/running/portion/review-state.js';
 import { rulesOfCommit } from '../../steps/running/rules-copy.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
-import { guardRunner, withinRulesTime } from '../../steps/running/script-guard.js';
+import { guardRunner, withRunners } from '../../steps/running/script-guard.js';
 import { boundTo, runScripts } from '../../steps/running/portion/script-rules.js';
+import type { RulesRun } from '../../steps/running/portion/script-rules.js';
 import { ruleView } from '../../steps/running/portion/script-view.js';
 import { spendAt, spendByFile } from '../../steps/running/portion/spending.js';
-import { textsOf } from '../../steps/running/portion/texts.js';
+import { inPortions } from '../../steps/running/portion/texts.js';
 import type { PortionFile } from '../../steps/running/portion/texts.js';
 import { stopped } from '../../steps/running/stopped.js';
 import { untypedFindings } from '../../steps/running/untyped.js';
-import { readTheUses, usesFindings } from '../../steps/running/portion/uses.js';
+import { usesFindings, UsesOfRun } from '../../steps/running/portion/uses.js';
 import { readWaivers, waiversOfChange } from '../../steps/running/portion/waivers-read.js';
 import type { WaiversOf } from '../../steps/running/portion/waivers-read.js';
 import { printedReport } from './answer.js';
@@ -85,9 +88,9 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
 
   const reviews: ReviewRun = { root, law, config, reviewers };
   const roomOf = () => verdictRoom(tools, { ...front, reviews });
-  const passesOf = () => passesWith(tools, reviews, roomOf);
-  const found = await judgePortion(tools, front, { options, change, run, untyped, reviews, passesOf, budget });
-  const reviewed = await review(options, context, { reviews, found, roomOf, budget });
+  const passes = once(() => passesWith(tools, reviews, roomOf));
+  const found = await judgeFiles(tools, front, { options, change, run, untyped, reviews, passes, budget });
+  const reviewed = await review(options, context, { reviews, found, passes, roomOf, budget });
 
   tools.record.step('judging the findings');
   const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
@@ -104,55 +107,108 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   return report;
 }
 
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | null = null;
+  return () => (made ??= { value: make() }).value;
+}
+
 interface ToJudge {
   options: CheckOptions;
   change: Change;
   run: TypedFile[];
   untyped: { file: string; message: string }[];
   reviews: ReviewRun;
-  passesOf: () => Promise<Passes>;
+  passes: () => Promise<Passes>;
   budget: FindingBudget;
 }
 
-interface PortionFound extends ReviewStates {
+interface Found extends ReviewStates {
   uses: UsesRead;
   waiversOf: WaiversOf;
   added: Set<Waiver> | null;
-  passes: Passes;
 }
 
-// The files with their texts live in this function alone, so a review that is asked later reads its file again.
-async function judgePortion(tools: RunningTools, front: Front, judging: ToJudge): Promise<PortionFound> {
-  const { options, change: { base, changed }, untyped, reviews, passesOf, budget } = judging;
-  const run = textsOf(tools.record, front.read, judging.run);
-  const { raw, companions } = await runRules(tools, front, run, budget);
-  const uses = await readTheUses(tools.readers, { ...front, run, changed });
-  spendByFile(budget, [...usesFindings(uses), ...untyped]);
-  const waiversOf = readWaivers(front.law, run, budget);
-  const passes = await passesOf();
-  const portion = { ...reviews, read: front.read, companions };
-  const states = reviewStates(portion, { run, waiversOf, passes, again: options.again }, budget);
-  const before = base === null ? null : atBase(tools.git, front.root, base);
-  const added = before === null ? null : waiversOfChange(front.law, run.filter((file) => changed.has(file.path)), waiversOf, before);
-  return { ...states, raw: [...raw, ...states.raw], uses, waiversOf, added, passes };
+function nothingFound({ base }: Change): Found {
+  const uses = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
+  return { raw: [], builtIn: [], asks: [], uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
 
-interface RulesFound {
-  raw: RawFinding[];
-  companions: Companions;
-}
-
-async function runRules(tools: RunningTools, front: Front, run: PortionFile[], budget: FindingBudget): Promise<RulesFound> {
-  const { root, kinds: { scripts, reviewers }, modules, copy } = front;
-  const view = ruleView(tools.readers, front, front.typed);
-  const bound = boundTo(scripts, run);
-  const paired = pairedWith(reviewers, run);
-  if (bound.length > 0 || paired.length > 0) guardRunner(tools, root);
-  return withinRulesTime(tools.rules, async (signal) => {
-    const raw = await runScripts(tools, { view, modules, copy, signal }, bound, budget);
-    const companions = await resolveCompanions(tools, { view, reviewers, modules, copy, signal }, paired);
-    return { raw, companions };
+// Judges the files one portion after another and keeps what was found.
+async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): Promise<Found> {
+  const { root, kinds: { scripts, reviewers }, typed, modules, copy } = front;
+  const { change: { base, changed }, run } = judging;
+  if (boundTo(scripts, run).length > 0 || pairedWith(reviewers, run).length > 0) guardRunner(tools, root);
+  const view = ruleView(tools.readers, front, typed);
+  const faults = new Faults();
+  const ofRules = new FindingBudget();
+  const found = nothingFound(judging.change);
+  await withRunners(tools.rules, ({ runners, time }) => {
+    const rules = { view, reviewers, modules, copy, runners, signal: time.signal, faults };
+    const uses = new UsesOfRun(tools.readers, { view, typed, run, changed });
+    const atFork = once(() => (base === null ? null : atBase(tools.git, root, base)));
+    const kept = { found, faults, rules, ofRules, time, uses, atFork, untyped: [...judging.untyped] };
+    return inPortions({ record: tools.record, source: view }, run, (portion) => judgePortion(front, { ...judging, ...kept }, portion));
   });
+  faults.end(ofRules);
+  return found;
+}
+
+interface Judging extends Omit<ToJudge, 'run'> {
+  found: Found;
+  faults: Faults;
+  rules: CompanionRun & RulesRun;
+  // The findings of the script rules alone, which also count in the budget of the run.
+  ofRules: FindingBudget;
+  time: RulesTime;
+  uses: UsesOfRun;
+  atFork: () => ReturnType<typeof atBase>;
+}
+
+// The steps of one portion, in the order whose first fault the run reports.
+async function judgePortion({ law, read, kinds }: Front, judging: Judging, portion: PortionFile[]): Promise<void> {
+  const { options, change: { changed }, reviews, budget, found, faults, rules, ofRules, time, untyped, atFork } = judging;
+  const { total, chars } = ofRules;
+  const raw = await faults.at(STEP.rules, () => time.during(() => runScripts(rules, boundTo(kinds.scripts, portion), ofRules)));
+  budget.addAt(ofRules.total - total, ofRules.chars - chars);
+  const paired = pairedWith(kinds.reviewers, portion);
+  const companions = await faults.at(STEP.companions, () => time.during(() => resolveCompanions(rules, paired)));
+  const uses = await faults.at(STEP.uses, async () => {
+    const judged = await judging.uses.judge(portion);
+    spendByFile(budget, [...usesFindings(judged), ...untyped.splice(0)]);
+    return judged;
+  });
+  const waiversOf = await faults.at(STEP.waivers, () => readWaivers(law, portion, budget));
+  if (companions === null || waiversOf === null) return;
+  const states = await faults.at(STEP.reviews, async () => {
+    const judged = { run: portion, waiversOf, passes: await judging.passes(), again: options.again };
+    return reviewStates({ ...reviews, read, companions }, judged, budget);
+  });
+  const added = await faults.at(STEP.added, () => {
+    const before = atFork();
+    return before === null ? null : waiversOfChange(law, portion.filter((file) => changed.has(file.path)), waiversOf, before);
+  });
+  if (raw === null || uses === null || states === null) return;
+  keep(found, { ...states, raw: [...raw, ...states.raw], uses, waiversOf, added });
+}
+
+// A string cut from a text keeps the whole text in memory, so what a portion found is copied before its texts go. One copy of both keeps a waiver the change added the same object as in the list of its file.
+function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Found): void {
+  const own = structuredClone({ waiversOf, added, forbidden: uses.forbidden, unresolved: uses.unresolved });
+  for (const [file, read] of own.waiversOf) found.waiversOf.set(file, read);
+  for (const waiver of own.added ?? []) found.added?.add(waiver);
+  if (added === null) found.added = null;
+  append(found.raw, raw);
+  append(found.builtIn, builtIn);
+  append(found.asks, asks);
+  append(found.uses.forbidden, own.forbidden);
+  append(found.uses.unresolved, own.unresolved);
+  append(found.uses.notRead, uses.notRead);
+  append(found.uses.tooLarge, uses.tooLarge);
+}
+
+// A list of findings can be longer than the arguments a call may have.
+function append<T>(to: T[], items: T[]): void {
+  for (const item of items) to.push(item);
 }
 
 function capOf({ maxCalls }: CheckOptions, { config }: ReviewRun): number {
@@ -161,7 +217,8 @@ function capOf({ maxCalls }: CheckOptions, { config }: ReviewRun): number {
 
 interface ToReview {
   reviews: ReviewRun;
-  found: PortionFound;
+  found: Found;
+  passes: () => Promise<Passes>;
   roomOf: () => Promise<string>;
   budget: FindingBudget;
 }
@@ -174,9 +231,9 @@ interface Reviewed {
 }
 
 async function review(options: CheckOptions, { tools, warn }: CommandContext, toReview: ToReview): Promise<Reviewed> {
-  const { reviews, found: { builtIn, asks, passes }, roomOf, budget } = toReview;
+  const { reviews, found: { builtIn, asks }, passes, roomOf, budget } = toReview;
   if (!options.review || asks.length === 0) {
-    return { raw: [], builtIn: [...builtIn, ...missingReviews(asks, passes, budget)], sent: 0, passesRecorded: 0 };
+    return { raw: [], builtIn: [...builtIn, ...missingReviews(asks, await passes(), budget)], sent: 0, passesRecorded: 0 };
   }
   const { env, hide } = tools;
   const provider = providerOf(tools, reviews.config, env);
@@ -185,7 +242,7 @@ async function review(options: CheckOptions, { tools, warn }: CommandContext, to
   return { raw: answersOf(made, budget), builtIn, sent: made.sent, passesRecorded: made.passesRecorded };
 }
 
-interface Judged {
+interface ToState {
   run: PortionFile[];
   waiversOf: WaiversOf;
   passes: Passes;
@@ -210,7 +267,7 @@ interface ReviewStates {
   asks: Ask[];
 }
 
-function reviewStates(reviews: PortionReviews, { run, waiversOf, passes, again }: Judged, budget: FindingBudget): ReviewStates {
+function reviewStates(reviews: PortionReviews, { run, waiversOf, passes, again }: ToState, budget: FindingBudget): ReviewStates {
   const { reviewers, config } = reviews;
   const states: ReviewStates = { raw: [], builtIn: [], asks: [] };
   for (const { path: file, text, rules } of run) {

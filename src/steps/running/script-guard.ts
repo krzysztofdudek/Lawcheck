@@ -1,4 +1,4 @@
-import type { RulesDoor } from '../../core/doors/rules.js';
+import type { OpenRunners, RulesDoor, RulesTime } from '../../core/doors/rules.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import type { RunningTools } from './running-tools.js';
@@ -16,11 +16,12 @@ export function guardRunner({ git, rules }: Pick<RunningTools, 'git' | 'rules'>,
   if (out.length > 0) throw new Stop(out.map(linkError));
 }
 
-export async function withinRulesTime<T>(rules: RulesDoor, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const deadline = rules.rulesDeadline();
+// The runners of a run and the time its rules share, for as long as the work lasts.
+export async function withRunners<T>(rules: RulesDoor, work: (open: { runners: OpenRunners; time: RulesTime }) => Promise<T>): Promise<T> {
+  const runners = rules.open();
   try {
-    return await work(deadline.signal);
+    return await work({ runners, time: rules.rulesTime() });
   } finally {
-    deadline.clear();
+    await runners.close();
   }
 }

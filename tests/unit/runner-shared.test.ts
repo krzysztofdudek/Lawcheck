@@ -7,7 +7,14 @@ import { channel } from 'node:diagnostics_channel';
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { file, filesOf, record, rules } from './runner-bench.ts';
 
-const runRules = rules.runRules.bind(rules);
+async function runRules(tasks: Parameters<ReturnType<typeof rules.open>['judge']>[0], limit?: number) {
+  const runners = rules.open(limit);
+  try {
+    return await runners.judge(tasks);
+  } finally {
+    await runners.close();
+  }
+}
 
 async function withRules(sources: Record<string, string>, body: (root: string, task: (rule: string, run?: { timeoutMs?: number; files?: string[] }) => { run: never }) => Promise<void>): Promise<void> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-runners-')));
