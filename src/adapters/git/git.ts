@@ -9,7 +9,12 @@ import type { Lifetime } from '../processes/lifetime.js';
 import { runAndWait } from '../processes/run-program.js';
 import { askMainThread } from './channel.js';
 import { NoGit, GitFailed } from '../../core/doors/git.js';
-import type { GitResult } from '../../core/doors/git.js';
+
+export interface GitResult {
+  status: number;
+  stdout: Buffer;
+  stderr: Buffer;
+}
 
 const loose = new TextDecoder('utf-8', { ignoreBOM: true });
 

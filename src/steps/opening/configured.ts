@@ -2,7 +2,6 @@ import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
 import { ConfigTooLarge } from '../../core/doors/disk.js';
 import type { DiskDoor } from '../../core/doors/disk.js';
-import type { GitDoor } from '../../core/doors/git.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
 import { CONFIG_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../../core/report/paths.js';
@@ -23,10 +22,6 @@ export interface Configured {
 export interface Committed {
   text: string | null;
   said: string;
-}
-
-function isTracked(git: GitDoor, root: string, file: string): boolean {
-  return git.run(root, ['ls-files', '--error-unmatch', '--', file]).status === 0;
 }
 
 function trackedLocalConfig(): ErrorItem {
@@ -57,7 +52,7 @@ function problemErrors(disk: DiskDoor, root: string, problems: SettingProblem[],
 export function configErrors(tools: RunTools, root: string, committed?: Committed): Configured | { errors: ErrorItem[] } {
   const { git, disk, env, hideKeysOf } = tools;
   // A config.local.yaml in git would reach every checkout, and under --law-from a change could bring one that sets the reviewer over the law of the base.
-  if (disk.isSeen(join(root, LOCAL_CONFIG)) && isTracked(git, root, LOCAL_CONFIG)) return { errors: [trackedLocalConfig()] };
+  if (disk.isSeen(join(root, LOCAL_CONFIG)) && git.isTracked(root, LOCAL_CONFIG)) return { errors: [trackedLocalConfig()] };
   let configured: ReturnType<DiskDoor['readSettings']>;
   try {
     configured = disk.readSettings(root, env, committed?.text);

@@ -9,13 +9,14 @@ import * as ask from './questions.js';
 
 export function gitDoor(git: Git): GitDoor {
   return {
-    run: (cwd, args) => git.run(cwd, args),
+    version: (cwd) => ask.printedVersion(git, cwd),
     workTreeProblem: (root) => ask.workTreeProblem(git, root),
     workTreeTop: (root) => ask.workTreeTop(git, root),
     showPrefix: (dir) => ask.showPrefix(git, dir),
     listedPaths: (root) => ask.listedPaths(git, root),
     listFiles: (root, listed) => ask.listFiles(root, listed),
     ignoresPath: (root, path) => ask.ignoresPath(git, root, path),
+    isTracked: (root, path) => ask.isTracked(git, root, path),
     hasHead: (root) => ask.hasHead(git, root),
     defaultBase: (root) => ask.defaultBase(git, root),
     mergeBase: (root, commit) => ask.mergeBase(git, root, commit),

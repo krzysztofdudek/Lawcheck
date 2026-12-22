@@ -61,10 +61,9 @@ export function gitRefusal(text: string): ErrorItem | null {
   return refusal(`git ${text.trim().slice('git version '.length)} is older than ${oldest}, the oldest git Lawcheck runs with`, thenCheck(`install git ${oldest} or later`));
 }
 
-export function gitNow(git: Pick<GitDoor, 'run'>, cwd: string): string | null {
+export function gitNow(git: Pick<GitDoor, 'version'>, cwd: string): string | null {
   try {
-    const result = git.run(cwd, ['--version']);
-    return result.status === 0 ? result.stdout.toString('utf8') : null;
+    return git.version(cwd);
   } catch {
     // A git that cannot start, or prints no version, is left to the command, which names it as no-git.
     return null;

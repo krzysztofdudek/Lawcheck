@@ -6,12 +6,6 @@ export class GitFailed extends Error {
   }
 }
 
-export interface GitResult {
-  status: number;
-  stdout: Buffer;
-  stderr: Buffer;
-}
-
 export interface TreeEntry {
   mode: string;
   type: string;
@@ -41,13 +35,15 @@ export interface TrackedLink {
 }
 
 export interface GitDoor {
-  run(cwd: string, args: string[]): GitResult;
+  // What git --version prints, or null when it ends with a failure.
+  version(cwd: string): string | null;
   workTreeProblem(root: string): string | null;
   workTreeTop(root: string): string;
   showPrefix(dir: string): string;
   listedPaths(root: string): Set<string>;
   listFiles(root: string, listed: Set<string>): string[];
   ignoresPath(root: string, path: string): boolean;
+  isTracked(root: string, path: string): boolean;
   hasHead(root: string): boolean;
   defaultBase(root: string): string | null;
   mergeBase(root: string, commit: string): string | null;

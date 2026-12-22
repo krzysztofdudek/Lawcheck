@@ -50,14 +50,13 @@ function localConfigError(file: string, message: string, next: string): Stop {
 
 // Under --law-from, config.local.yaml is this machine's and stands over the commit's config.yaml, so the change may bring none. The one git tracks under its own name is refused wherever the config is read. Git also lists a submodule or a link at .lawcheck as one path and tracks no file inside it.
 export function localConfigOfChange({ git, disk }: Doors, root: string, listed: Iterable<string>): void {
-  const isTracked = (path: string) => git.run(root, ['--literal-pathspecs', 'ls-files', '--error-unmatch', '--', path]).status === 0;
   for (const path of listed) {
     const name = asFoundOnDisk(path);
     if (name === '.lawcheck' && disk.isThere(join(root, LOCAL_CONFIG))) {
       const message = `this file lies in ${path}, which git lists as a link or a repository of its own`;
       throw localConfigError(LOCAL_CONFIG, message, `remove ${LOCAL_CONFIG}, or to make .lawcheck a folder of this repository`);
     }
-    if (name === LOCAL_CONFIG && path !== LOCAL_CONFIG && isTracked(path)) {
+    if (name === LOCAL_CONFIG && path !== LOCAL_CONFIG && git.isTracked(root, path)) {
       const message = `git tracks this file, which a file system that ignores case reads as ${LOCAL_CONFIG}`;
       throw localConfigError(path, message, `take ${path} out of git, such as with git rm --cached ${path}`);
     }
