@@ -19,12 +19,12 @@ function startPart(disk: DiskDoor, root: string): string {
   return runner === null ? '' : startLine(runner);
 }
 
-// prime starts a session, so settings that cannot be read leave the line out and end nothing; check names what is wrong with them.
 function lacksReviewer(tools: RunTools, root: string): boolean {
   try {
     const read = configErrors(tools, root);
     return 'config' in read && read.config.provider === null;
   } catch {
+    // prime starts a session, so settings that cannot be read leave the line out and end nothing; check names what is wrong with them.
     return false;
   }
 }

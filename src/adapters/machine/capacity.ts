@@ -22,6 +22,7 @@ function cpuShare(): string | null {
     const [quota, period] = ['quota', 'period'].map((name) => readFileSync(`/sys/fs/cgroup/cpu/cpu.cfs_${name}_us`, 'utf8').trim());
     return `${quota} ${period}`;
   } catch {
+    // No cgroup of the first version either, so the processors of the machine count.
     return null;
   }
 }
@@ -31,7 +32,6 @@ export function memoryTotal(machine: number = totalmem(), limit: number = proces
   return limit > 0 && limit < machine ? limit : machine;
 }
 
-// The memory a run may spend on going faster: what the system can give now, less twice the reserve the memory guard keeps. Where the system gives no number, nothing holds the run back. A run in a small container so starts few runners, no parsing threads and keeps few trees, instead of filling its memory and giving them back.
 export function spare(available: number | null = availableToSize()): number {
   return available === null ? Infinity : Math.max(0, available - 2 * MEMORY_RESERVE_BYTES);
 }
@@ -75,6 +75,7 @@ function cgroupStat(): string | null {
     const own = /^0::(\/.*)$/m.exec(readFileSync('/proc/self/cgroup', 'utf8'));
     return own === null ? null : readFileSync(join('/sys/fs/cgroup', own[1]!, 'memory.stat'), 'utf8');
   } catch {
+    // Outside a cgroup of the second version the memory of the machine counts.
     return null;
   }
 }

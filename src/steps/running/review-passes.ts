@@ -1,7 +1,7 @@
 import { FULL_NEXT, VerdictsUnreadable } from '../../core/doors/verdicts.js';
 import type { Passes } from '../../core/doors/verdicts.js';
 import type { TypedFile } from '../../core/law/typing.js';
-import { Stop } from '../../core/report/errors.js';
+import { fileUnreadable, Stop } from '../../core/report/errors.js';
 import { VERDICTS } from '../../core/report/paths.js';
 import { count, plural } from '../../core/text/numbers.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
@@ -41,7 +41,6 @@ export async function passesWith(tools: Pick<RunTools, 'verdicts'>, reviews: Rev
     return recordedPasses(tools, reviews);
   } catch (error) {
     if (!(error instanceof VerdictsUnreadable) || !error.cause.startsWith('it holds more')) throw error;
-    const message = `the file cannot be read (${error.cause}); ${await roomOf()}`;
-    throw new Stop([{ code: 'file-unreadable', file: VERDICTS, line: null, message, next: FULL_NEXT }]);
+    throw new Stop([fileUnreadable(VERDICTS, error.cause, { next: FULL_NEXT, also: await roomOf() })]);
   }
 }

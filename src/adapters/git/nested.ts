@@ -36,6 +36,7 @@ function isDirectory(root: string, path: string): boolean | null {
   try {
     return lstatSync(onDisk(root, path)).isDirectory();
   } catch {
+    // null tells the callers that nothing stands at the path, which is neither a folder nor a file.
     return null;
   }
 }

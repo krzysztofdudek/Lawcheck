@@ -81,6 +81,7 @@ export class TreeReads {
       const flat = await this.host.withParsedFile(view.parsePath, view.content, flatten, languageBesideEnding(view));
       return this.kept.keep(file, view.language, flat);
     } catch {
+      // A rule is promised reader-failed when the parser fails, and the parser's words are no part of that promise.
       return { language: view.language, tree: null, absent: 'reader-failed' };
     }
   }
@@ -97,6 +98,7 @@ export class TreeReads {
       if (flat === ALONE) return this.inTurn(file, asker);
       return flat === null ? { language: view.language, tree: null, absent: 'reader-failed' } : this.kept.keep(file, view.language, flat);
     });
+    // A failed parse reaches every rule that asks for the tree; a file no rule asks for again must not end the run as a rejection nobody handled.
     answer.catch(() => undefined);
     if (going === undefined) parsing.set(file.path, { text: file.text, answer });
     return answer;

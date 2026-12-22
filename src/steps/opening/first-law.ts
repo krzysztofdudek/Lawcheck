@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { DiskDoor } from '../../core/doors/disk.js';
-import { Stop } from '../../core/report/errors.js';
+import { fileUnwritable, Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import type { RunTools } from './run-tools.js';
 
@@ -8,12 +8,12 @@ const FOLDER = '.lawcheck';
 const AGAIN = 'and to run lawcheck init again';
 
 function inTheWay(place: string, message: string): Stop {
-  return new Stop([{ code: 'file-unwritable', file: place, line: null, message, next: `ask the user to move ${place} out of the way ${AGAIN}` }]);
+  return new Stop([fileUnwritable(place, { message }, `ask the user to move ${place} out of the way ${AGAIN}`)]);
 }
 
 function unwritablePlace(place: string, error: unknown): Stop {
   const code = (error as NodeJS.ErrnoException).code ?? 'an error';
-  return new Stop([{ code: 'file-unwritable', file: place, line: null, message: `cannot be written (${code})`, next: `ask the user to make ${place} writable ${AGAIN}` }]);
+  return new Stop([fileUnwritable(place, { cause: code }, `ask the user to make ${place} writable ${AGAIN}`)]);
 }
 
 function folderObstacle(disk: DiskDoor, path: string): string | null {

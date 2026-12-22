@@ -1,6 +1,7 @@
+import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
 import type { FolderCopy } from '../../core/doors/disk.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
 import { LOCAL, LOCAL_CONFIG, RULES_DIR } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { count } from '../../core/text/numbers.js';
@@ -25,7 +26,7 @@ function packagesError(ref: string, folder: string, paths: string[]): ErrorItem 
   const more = rest.length === 0 ? '' : `, and ${count(rest.length)} more file${rest.length === 1 ? '' : 's'} there`;
   const message = `git lists this file in ${folder}${more}, and a package that a rule of '${ref}' imports cannot come from the change`;
   const next = `take ${folder} out of git, such as with git rm -r --cached ${folder}, and name it in .gitignore`;
-  return { code: 'law-from-packages', file: first!, line: null, message, next };
+  return errorItem('law-from-packages', message, { file: first!, next });
 }
 
 // A rule loaded from the copy in .lawcheck/.local finds a package it imports by name in the node_modules folders above that copy, so the change may hold none of them.
@@ -43,7 +44,7 @@ export function packagesOfChange(listed: Iterable<string>, ref: string): void {
 const FROM_CHANGE = 'and the settings of one machine cannot come from the change';
 
 function localConfigError(file: string, message: string, next: string): Stop {
-  return new Stop([{ code: 'config-invalid', file, line: null, message: `${message}, ${FROM_CHANGE}`, next: `ask the user to ${next}, then run lawcheck check` }]);
+  return new Stop([errorItem('config-invalid', `${message}, ${FROM_CHANGE}`, { file, next: thenCheck(`ask the user to ${next}`) })]);
 }
 
 // Under --law-from, config.local.yaml is this machine's and stands over the commit's config.yaml, so the change may bring none. The one git tracks under its own name is refused wherever the config is read. Git also lists a submodule or a link at .lawcheck as one path and tracks no file inside it.

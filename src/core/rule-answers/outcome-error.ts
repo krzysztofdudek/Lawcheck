@@ -1,6 +1,7 @@
 import type { MissingImport } from '../../protocol/runner-messages.js';
-import { Stop } from '../report/errors.js';
+import { errorItem, Stop } from '../report/errors.js';
 import { RULES_RUN_MS } from '../report/limits.js';
+import { thenRun } from '../report/next-steps.js';
 import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
 import type { Crash, RuleFailure } from './shapes.js';
@@ -12,7 +13,7 @@ export function slowMessage(where: string): string {
 // A rule whose load read a package in a node_modules outside the root needs that package installed below the root, not a change of its file.
 function crashNext(crash: string, again = 'lawcheck check'): string | undefined {
   const found = /^fails to load: reads .*[\\/]node_modules[\\/]((?:@[^\\/\s]+[\\/])?[^\\/\s]+)/.exec(crash);
-  return found === null ? undefined : `install ${found[1]!.replace(/\\/g, '/')} in a node_modules below the root, then run ${again}`;
+  return found === null ? undefined : thenRun(`install ${found[1]!.replace(/\\/g, '/')} in a node_modules below the root`, again);
 }
 
 // The copy of a commit's rules that a run under --law-from loads, and the names its files have in that commit.
@@ -29,30 +30,26 @@ function outsideRules(file: string, { ref, again, fileAt }: CopyOfRules, missing
   const target = missing.url === null ? null : fileAt(missing.url);
   const module = missing.parent === null ? null : fileAt(missing.parent);
   if (target === null || module === null || target.startsWith(RULES_DIR)) return null;
-  return {
-    code: 'rule-crashed',
-    file,
-    line: null,
-    message: `fails to load: ${module} of '${ref}' imports '${missing.specifier}', which leads to ${target}, outside ${RULES_DIR}, and under --law-from a rule of '${ref}' loads only the files of ${RULES_DIR} of '${ref}'`,
-    next: `on '${ref}', copy what ${module} needs of ${target} into ${RULES_LIB} and import it from there by a relative path, then run ${again}`,
-  };
+  const loads = `under --law-from a rule of '${ref}' loads only the files of ${RULES_DIR} of '${ref}'`;
+  const message = `fails to load: ${module} of '${ref}' imports '${missing.specifier}', which leads to ${target}, outside ${RULES_DIR}, and ${loads}`;
+  const next = thenRun(`on '${ref}', copy what ${module} needs of ${target} into ${RULES_LIB} and import it from there by a relative path`, again);
+  return errorItem('rule-crashed', message, { file, next });
 }
 
 // Under --law-from a rule loads from a copy of the commit's rules that the run then removes, so a crash names its files as the commit holds them, and its fix belongs to that commit: the work tree's rule may load well.
 function crashError(file: string, { crash, missing }: Crash, copy?: CopyOfRules): ErrorItem {
   if (copy === undefined) {
-    const next = crashNext(crash);
-    return { code: 'rule-crashed', file, line: null, message: crash, ...(next === undefined ? {} : { next }) };
+    return errorItem('rule-crashed', crash, { file, next: crashNext(crash) });
   }
   const outside = missing === undefined ? null : outsideRules(file, copy, missing);
   if (outside !== null) return outside;
   const message = copy.asInCommit(crash);
-  return { code: 'rule-crashed', file, line: null, message, next: crashNext(message, copy.again) ?? `fix ${file} on '${copy.ref}', then run ${copy.again}` };
+  return errorItem('rule-crashed', message, { file, next: crashNext(message, copy.again) ?? thenRun(`fix ${file} on '${copy.ref}'`, copy.again) });
 }
 
 // A runner that did not start says nothing about the rule it was to run, so it ends the run as its only error.
 export function outcomeError(file: string, outcome: RuleFailure, copy?: CopyOfRules): ErrorItem {
-  if ('broken' in outcome) throw new Stop([{ code: 'runner-failed', file: null, line: null, message: outcome.broken }]);
-  if ('slow' in outcome) return { code: 'rules-too-slow', file, line: null, message: outcome.slow };
+  if ('broken' in outcome) throw new Stop([errorItem('runner-failed', outcome.broken)]);
+  if ('slow' in outcome) return errorItem('rules-too-slow', outcome.slow, { file });
   return crashError(file, outcome, copy);
 }

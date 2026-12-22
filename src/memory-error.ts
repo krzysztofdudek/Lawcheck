@@ -1,3 +1,5 @@
+import { errorItem } from './core/report/errors.js';
+import { thenAgain } from './core/report/next-steps.js';
 import { totalmem } from 'node:os';
 import { MEMORY_RESERVE_BYTES, STEP_MEMORY_BYTES, runBound } from './core/report/limits.js';
 import type { MemoryCase } from './core/report/limits.js';
@@ -30,7 +32,7 @@ function withoutFile(file: string, what: string, asker: Asker | null): string {
 
 export function memoryError(found: Exclude<MemoryCase, null>, what: string, file: string | null, command: string): ErrorItem {
   const error = (of: string | null, message: string, step: string): ErrorItem => {
-    return { code: 'memory-too-large', file: of, line: null, message: `${message} while ${what}`, next: `${step}, then run lawcheck ${command} again` };
+    return errorItem('memory-too-large', `${message} while ${what}`, { file: of, next: thenAgain(step, command) });
   };
   const asker = askerOf(what);
   if (found === 'file' && file !== null) {

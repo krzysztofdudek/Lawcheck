@@ -99,6 +99,7 @@ export function fileNow(full: string): Buffer | null {
   try {
     return readFileSync(full);
   } catch {
+    // A file that is gone or unreadable now cannot equal its commit, and the caller reads null as that.
     return null;
   }
 }

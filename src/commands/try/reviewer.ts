@@ -1,4 +1,5 @@
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
+import { andThen } from '../../core/report/next-steps.js';
 import { cleanMessage } from '../../core/review/answer.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { plural } from '../../core/text/numbers.js';
@@ -35,7 +36,7 @@ export function dryRuns(prompts: Prompted[], times: number): TriedRun[] {
 function failedCalls({ failed, sent }: Calls): Stop {
   const again = 'run the same command again; try keeps no answer, so it makes every call again';
   const errors = failed.map(({ code, ask, message, fix }) => {
-    return { code, file: ask.file, line: null, message, next: fix === undefined ? again : `${fix}, then ${again}` };
+    return errorItem(code, message, { file: ask.file, next: fix === undefined ? again : andThen(fix, again) });
   });
   return new Stop(errors, sent);
 }

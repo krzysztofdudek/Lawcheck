@@ -3,6 +3,7 @@ import type { Law, TypeDef } from '../core/law/law.js';
 import { mayUsePart } from '../core/law/may-use.js';
 import { ruleKind } from '../core/law/rule-files.js';
 import type { Kinds } from '../core/law/rule-files.js';
+import { thenRun } from '../core/report/next-steps.js';
 import type { Hide } from '../core/review/masking.js';
 import { RUNNER_COMMANDS } from '../core/settings/runners.js';
 import type { Runner } from '../core/settings/runners.js';
@@ -26,7 +27,7 @@ export function firstPart(reviewers: boolean, mayUse: boolean, folders = false, 
     '- Exit 0: nothing blocks; warnings are advisory. Exit 1: the code breaks the law; fix the code. Exit 2: Lawcheck or the law is broken; fix what the error names, not the code.',
     '- Never report work as done while lawcheck check exits 1.',
     "- A failing run ends with a next line; do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.",
-    ...(reviewers ? [noReviewer ? NO_REVIEWER : '- not-reviewed: fix every other finding first, then run lawcheck check --review'] : []),
+    ...(reviewers ? [noReviewer ? NO_REVIEWER : `- not-reviewed: ${thenRun('fix every other finding first', 'lawcheck check --review')}`] : []),
     '- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.',
     '- Findings outside your change are debt. Leave them unless the user asks.',
     '',

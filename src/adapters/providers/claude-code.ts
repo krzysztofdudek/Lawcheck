@@ -32,6 +32,7 @@ export function readOutput(ended: Ended, hide: Hide): Asked {
     const value: unknown = JSON.parse(stdout.trim());
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) envelope = value as Record<string, unknown>;
   } catch {
+    // Output that is no JSON is no envelope, and the failure below names what was printed.
     envelope = null;
   }
   const result = envelope !== null && typeof envelope.result === 'string' ? envelope.result : null;

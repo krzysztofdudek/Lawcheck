@@ -89,6 +89,7 @@ export function countPasses(root: string, needed: Set<string>): { held: number; 
   try {
     fd = openSync(join(root, VERDICTS), 'r');
   } catch {
+    // A repository that was never reviewed has no verdicts file yet, and that is no fault of the run.
     return counted;
   }
   try {

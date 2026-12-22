@@ -1,8 +1,9 @@
+import { thenCheck } from '../../core/report/next-steps.js';
 import { dirname, join, resolve } from 'node:path';
 import type { DiskDoor } from '../../core/doors/disk.js';
 import { GitFailed, NoGit } from '../../core/doors/git.js';
 import type { GitDoor } from '../../core/doors/git.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
 import { LAW } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import type { RunTools } from './run-tools.js';
@@ -28,6 +29,7 @@ export function lawsBelow(git: GitDoor, cwd: string): string[] {
   try {
     return [...git.listedPaths(cwd)].filter((path) => path.endsWith(`/${LAW}`)).map((path) => path.slice(0, -LAW.length - 1)).sort();
   } catch {
+    // The laws below only help a message, so a git that cannot list them leaves the list empty.
     return [];
   }
 }
@@ -42,14 +44,13 @@ export function belowPart(folders: string[]): string {
 export function notInitialized(git: GitDoor, cwd?: string): ErrorItem {
   const below = cwd === undefined ? [] : lawsBelow(git, cwd);
   const message = `no ${LAW} in this directory or any above it`;
-  const none: ErrorItem = { code: 'not-initialized', file: null, line: null, message };
   const left = cwd === undefined ? null : git.lawLeftOut(cwd, LAW);
   if (left !== null) {
     const sparse = `${message}, though git's index lists ${left.path}: the sparse checkout leaves it out of the work tree`;
-    return { ...none, message: sparse, next: left.next, command: left.command };
+    return errorItem('not-initialized', sparse, { next: left.next, command: left.command });
   }
-  if (below.length === 0) return none;
-  return { ...none, message: message + belowPart(below), next: `cd ${below[0]}, where a law is, then run lawcheck check` };
+  if (below.length === 0) return errorItem('not-initialized', message);
+  return errorItem('not-initialized', message + belowPart(below), { next: thenCheck(`cd ${below[0]}, where a law is`) });
 }
 
 export function locate({ git, disk }: Pick<RunTools, 'git' | 'disk'>, cwd: string): string {
@@ -65,7 +66,7 @@ export function requireGit(git: GitDoor, root: string): void {
 
 export function noGit(git: GitDoor, dir: string, problem: string): ErrorItem {
   const fix = git.gitNext(dir, problem);
-  return { code: 'no-git', file: null, line: null, message: problem, ...(fix === undefined ? {} : fix) };
+  return errorItem('no-git', problem, fix);
 }
 
 export function workTreeFault(git: GitDoor, dir: string): ErrorItem | null {
@@ -87,6 +88,6 @@ export function belowTop(git: GitDoor, dir: string): string {
 export function damagedRepository(error: unknown): ErrorItem | null {
   if (!(error instanceof GitFailed) || error.status !== GIT_FATAL) return null;
   const printed = error.printed === '' ? 'git ended with its fatal exit' : error.printed;
-  const next = 'repair the repository, so that git status works here, then run lawcheck check';
-  return { code: 'no-git', file: null, line: null, message: `git cannot read this repository: ${printed}`, next };
+  const next = thenCheck('repair the repository, so that git status works here');
+  return errorItem('no-git', `git cannot read this repository: ${printed}`, { next });
 }

@@ -21,6 +21,7 @@ export function inOtherRepositories({ git, disk }: Doors, { root, cwd, words, li
     try {
       path = fromCwd(disk, root, cwd, word);
     } catch {
+      // A word that names no path below the root lies in no other repository; the choice of files names it.
       continue;
     }
     const nested = git.repositoryHolding(root, path, listed);

@@ -23,6 +23,7 @@ export function verifyingKey(text: string): KeyObject | null {
   try {
     return createPublicKey({ key: Buffer.concat([SPKI_ED25519, Buffer.from(text, 'base64url')]), format: 'der', type: 'spki' });
   } catch {
+    // A key that does not decode is the key of no signer, and verifies no pass.
     return null;
   }
 }
@@ -35,6 +36,7 @@ export function isSignedBy(pair: string, signature: string, key: KeyObject): boo
   try {
     return verify(null, signedBytes(pair), key, Buffer.from(signature, 'base64url'));
   } catch {
+    // A signature that does not decode was made by no signer.
     return false;
   }
 }

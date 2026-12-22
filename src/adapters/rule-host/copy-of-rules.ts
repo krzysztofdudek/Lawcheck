@@ -9,6 +9,7 @@ function copyTops(folder: string): string[] {
     const real = realpathSync(folder);
     return real === folder ? [folder] : [folder, real];
   } catch {
+    // A folder that does not resolve is named by its own path alone.
     return [folder];
   }
 }
@@ -18,6 +19,7 @@ function inCopy(tops: string[], url: string): string | null {
   try {
     path = fileURLToPath(url);
   } catch {
+    // A URL that names no file is no module of the copy.
     return null;
   }
   for (const top of tops) {
@@ -31,6 +33,7 @@ function decoded(path: string): string {
   try {
     return decodeURI(path);
   } catch {
+    // A path that is no valid URI encoding is taken as written.
     return path;
   }
 }

@@ -147,8 +147,8 @@
     "id": "init-unwritable-code",
     "promise": "R-41",
     "file": "src/steps/opening/first-law.ts",
-    "find": "message: `cannot be written (${code})`",
-    "replace": "message: `cannot be written`",
+    "find": "fileUnwritable(place, { cause: code }",
+    "replace": "fileUnwritable(place, { message: 'cannot be written' }",
     "killedBy": "R-41: a file that cannot be made is file-unwritable, with the code of the failure and the place"
   },
   {
@@ -211,8 +211,8 @@
     "id": "setup-rule-without-file",
     "promise": "R-43",
     "file": "src/core/law/rule-files.ts",
-    "find": "has neither ${script} nor ${prose}` });",
-    "replace": "has no file` });",
+    "find": "has neither ${script} nor ${prose}`;",
+    "replace": "has no file`;",
     "killedBy": "R-43: the files of the rules are sorted into scripts and reviewer rules, and each fault of a rule has its code, place and words"
   },
   {

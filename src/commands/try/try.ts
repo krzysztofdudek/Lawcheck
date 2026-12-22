@@ -1,5 +1,5 @@
 import { ruleKind } from '../../core/law/rule-files.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
 import { comparePaths } from '../../core/text/order.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
@@ -84,7 +84,7 @@ async function byReviewer(context: CommandContext, trying: Trying): Promise<Outc
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {
     const message = `the prompt for ${id} holds ${characters} characters; reviewer.max_chars is ${config.maxChars}`;
     const next = `try ${id} on a smaller file; raising reviewer.max_chars is the user's decision`;
-    return { code: 'too-large-to-review' as const, file: ask.file, line: null, message, next };
+    return errorItem('too-large-to-review', message, { file: ask.file, next });
   });
   if (tooLarge.length > 0) throw new Stop(tooLarge);
   return callRuns(context, { prompts, times: times ?? 1, config, maxCalls, severity });

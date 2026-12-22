@@ -109,6 +109,7 @@ export class ParsePool {
     for (const job of left) clearTimeout(job.timer);
     this.running.clear();
     this.waiting.length = 0;
+    // A thread that fails to end has left this pool all the same.
     await Promise.all([...this.all].map((worker) => worker.terminate().catch(() => undefined)));
     this.all.clear();
     for (const job of left) job.settle(ALONE);

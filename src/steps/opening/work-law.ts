@@ -1,7 +1,8 @@
+import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
 import type { Law } from '../../core/law/law.js';
 import { parseLaw } from '../../core/law/parse-law.js';
-import { Stop, readFailure } from '../../core/report/errors.js';
+import { errorItem, lawInvalid, readFailure, Stop } from '../../core/report/errors.js';
 import { LAW_BYTES } from '../../core/report/limits.js';
 import { LAW } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
@@ -10,8 +11,8 @@ import { count, mib } from '../../core/text/numbers.js';
 import type { RunTools } from './run-tools.js';
 
 function lawTooLarge(line: number, message: string): ErrorItem {
-  const next = `make ${LAW} hold less than its limits (1 MiB, 10,000 rules and 1,000 types), then run lawcheck check`;
-  return { code: 'file-too-large', file: LAW, line, message, next };
+  const next = thenCheck(`make ${LAW} hold less than its limits (1 MiB, 10,000 rules and 1,000 types)`);
+  return errorItem('file-too-large', message, { file: LAW, line, next });
 }
 
 export function throughLink(file: string): string {
@@ -23,7 +24,7 @@ export function lawErrors({ disk, record }: Pick<RunTools, 'disk' | 'record'>, r
   try {
     source = disk.readWhole(join(root, LAW), LAW);
   } catch (error) {
-    return { errors: [{ code: 'law-invalid', file: LAW, line: 1, message: `the law cannot be read (${readFailure(error)})` }] };
+    return { errors: [lawInvalid(1, `the law cannot be read (${readFailure(error)})`)] };
   }
   if (source.length > LAW_BYTES) {
     return { errors: [lawTooLarge(1, `the law holds ${count(source.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold`)] };
@@ -31,9 +32,9 @@ export function lawErrors({ disk, record }: Pick<RunTools, 'disk' | 'record'>, r
   record.step('reading the law');
   const { law, problems } = parseLaw(decode(source));
   if (law !== null) return { law };
-  if (disk.isReadThroughLink(root, LAW)) return { errors: [{ code: 'law-invalid', file: LAW, line: null, message: throughLink(LAW) }] };
+  if (disk.isReadThroughLink(root, LAW)) return { errors: [lawInvalid(null, throughLink(LAW))] };
   return {
-    errors: problems.map(({ line, message, tooLarge }) => (tooLarge ? lawTooLarge(line, message) : { code: 'law-invalid', file: LAW, line, message })),
+    errors: problems.map(({ line, message, tooLarge }) => (tooLarge ? lawTooLarge(line, message) : lawInvalid(line, message))),
   };
 }
 

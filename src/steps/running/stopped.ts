@@ -1,21 +1,19 @@
 import { Unwritable } from '../../core/doors/disk.js';
 import { GitFailed, NoGit } from '../../core/doors/git.js';
 import { FULL_NEXT, VerdictsUnreadable } from '../../core/doors/verdicts.js';
-import { Internal, Stop } from '../../core/report/errors.js';
+import { errorItem, fileUnreadable, fileUnwritable, Internal, Stop } from '../../core/report/errors.js';
 import { VERDICTS } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { damagedRepository } from '../opening/root.js';
 
 function errorOf(error: unknown): ErrorItem | null {
   if (error instanceof Unwritable) {
-    const next = error.next === null ? {} : { next: error.next };
-    return { code: 'file-unwritable', file: error.path, line: null, message: `cannot be written (${error.cause})`, ...next };
+    return fileUnwritable(error.path, { cause: error.cause }, error.next);
   }
   if (error instanceof VerdictsUnreadable) {
-    const next = error.cause.startsWith('it holds more') ? { next: FULL_NEXT } : {};
-    return { code: 'file-unreadable', file: VERDICTS, line: null, message: `the file cannot be read (${error.cause})`, ...next };
+    return fileUnreadable(VERDICTS, error.cause, { next: error.cause.startsWith('it holds more') ? FULL_NEXT : null });
   }
-  if (error instanceof NoGit) return { code: 'no-git', file: null, line: null, message: error.message };
+  if (error instanceof NoGit) return errorItem('no-git', error.message);
   const damaged = damagedRepository(error);
   if (damaged === null && error instanceof GitFailed) throw new Internal(error.message);
   return damaged;

@@ -1,4 +1,6 @@
 import type { Signer, VerdictsDoor } from '../../core/doors/verdicts.js';
+import { errorItem } from '../../core/report/errors.js';
+import { thenRun } from '../../core/report/next-steps.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { SIGNING_KEY } from '../../core/review/masking.js';
 
@@ -9,9 +11,7 @@ export type Signing = { signer: Signer | null } | { problem: ErrorItem };
 // A run that records a pass the law would not count pays for calls that leave every file not-reviewed, so the key is checked before the first call.
 export function signerOf(verdicts: VerdictsDoor, signers: ReadonlyMap<string, string> | null, text: string, again: string): Signing {
   if (signers === null) return { signer: null };
-  const refused = (message: string, next: string): Signing => ({
-    problem: { code: 'not-a-signer', file: null, line: null, message, next: `${next}, then run ${again}` },
-  });
+  const refused = (message: string, next: string): Signing => ({ problem: errorItem('not-a-signer', message, { next: thenRun(next, again) }) });
   if (text === '') return refused(`the law names signers and ${SIGNING_KEY} is not set, so this run could record no pass that counts`, SET_IT);
   const own = verdicts.signingKey(text);
   if (own === null) return refused(`${SIGNING_KEY} holds no Ed25519 signing key: it takes 43 characters of base64url`, SET_IT);

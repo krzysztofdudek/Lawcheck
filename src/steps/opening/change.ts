@@ -1,5 +1,6 @@
 import type { GitDoor } from '../../core/doors/git.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
+import { thenCheck } from '../../core/report/next-steps.js';
 import { ciBase, inCI } from './ci.js';
 import type { CiBaseVariable, Environment } from './ci.js';
 
@@ -33,7 +34,7 @@ const FETCH_ALL = 'fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI
 const SET_HEAD = 'git remote set-head origin --auto';
 
 function unreachable(message: string, fix: Fix = {}): Stop {
-  return new Stop([{ code: 'base-unreachable', file: null, line: null, message, ...fix }]);
+  return new Stop([errorItem('base-unreachable', message, fix)]);
 }
 
 function chosenBase(git: GitDoor, { root, option, env }: ChangeAsked): Base | null {
@@ -63,13 +64,13 @@ function fetchOf(git: GitDoor, root: string, base: string, shallow: boolean): st
 
 function historyFix(git: GitDoor, root: string, base: string): Fix {
   const command = fetchOf(git, root, base, true) ?? 'git fetch --unshallow';
-  return { next: `fetch the history: ${command} (${FETCH_ALL}), then run lawcheck check`, command };
+  return { next: thenCheck(`fetch the history: ${command} (${FETCH_ALL})`), command };
 }
 
 function noCommit(git: GitDoor, root: string, named: Base): Stop {
   const { base } = named;
   if (/^0{40}(0{24})?$/.test(base)) {
-    const next = 'pass --base with the branch the new one was made from, such as origin/main, then run lawcheck check';
+    const next = thenCheck('pass --base with the branch the new one was made from, such as origin/main');
     return unreachable(`the base '${base}' is git's commit of zeros, which a push of a new branch names as the commit before it`, { next });
   }
   if (base.endsWith('/')) {
@@ -80,7 +81,7 @@ function noCommit(git: GitDoor, root: string, named: Base): Stop {
   if (git.isShallow(root)) return unreachable(`${message}, and this clone is shallow`, historyFix(git, root, base));
   const fetch = fetchOf(git, root, base, false);
   if (fetch === null) return unreachable(message, fixOfHead(named));
-  return unreachable(`${message}; this clone did not fetch that branch`, { next: `fetch the branch: ${fetch} (${FETCH_ALL}), then run lawcheck check`, command: fetch });
+  return unreachable(`${message}; this clone did not fetch that branch`, { next: thenCheck(`fetch the branch: ${fetch} (${FETCH_ALL})`), command: fetch });
 }
 
 function forkWith(git: GitDoor, root: string, named: Base): string {

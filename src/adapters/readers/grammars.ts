@@ -1,3 +1,4 @@
+import { errorItem } from '../../core/report/errors.js';
 import { primaryExtensionForLanguage } from '@chrisdudek/runes/grammars';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { firstLine } from '../../core/text/lines.js';
@@ -17,13 +18,7 @@ export async function loadGrammar(host: Host, language: string): Promise<ErrorIt
     await host.getParser(primaryExtensionForLanguage(language) ?? '');
     return null;
   } catch (error) {
-    return {
-      code: 'parser-failed',
-      file: null,
-      line: null,
-      message: grammarProblem(language, error),
-      next: 'reinstall Lawcheck; a grammar it ships cannot be loaded',
-    };
+    return errorItem('parser-failed', grammarProblem(language, error), { next: 'reinstall Lawcheck; a grammar it ships cannot be loaded' });
   }
 }
 
