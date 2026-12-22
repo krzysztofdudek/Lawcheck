@@ -20,9 +20,6 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 - A script rule and a companion can ask `file.is('library')`. It is true for a file of that type or of a type below it, where `type === 'library'` misses the subtypes (`lawcheck docs script-rules`).
 - A finding can give a number as `amount`, such as the lines of a function. Lawcheck writes it where the message holds `{amount}`, and `check --json` and `try --json` give it as `amount`, which is null for a finding with no number.
-
-### Added
-
 - `.lawcheck/config.yaml` takes `base`, such as `base: origin/develop`. A check compares with it when `--base`, `LAWCHECK_BASE` and your CI service give no base, and before `origin/HEAD`. `lawcheck doctor` says which of these gave the base. Update Lawcheck on every machine and in CI before you write the key, because 0.1.0 stops on it.
 
 ### Changed
