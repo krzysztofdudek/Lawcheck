@@ -31,16 +31,24 @@ const TAKEN = new Map([
   ...['setTimeout', 'setInterval', 'setImmediate'].map((name) => [name, { what: TIMER }]),
   ...['randomUUID', 'getRandomValues', 'randomBytes', 'randomInt', 'randomFill', 'randomFillSync'].map((name) => [name, { what: RANDOM_NUMBER }]),
   ['performance', { what: CLOCK_READ }],
+  ['process', { what: 'reads process' }],
+  ['console', { what: 'uses console' }],
+  ['navigator', { what: 'reads navigator' }],
   ['Date', { what: CLOCK_READ, member: 'now' }],
   ['Temporal', { what: CLOCK_READ, member: 'Now' }],
   ['Math', { what: RANDOM_NUMBER, member: 'random' }],
+  ['AbortSignal', { what: TIMER, member: 'timeout' }],
+  // A format made without a time zone takes the machine's, and format() without a date takes the present.
+  ['Intl', { what: CLOCK_READ, member: 'DateTimeFormat' }],
 ]);
 
 function isRefused({ member }, { node, parent }, text) {
   if (member === undefined) return true;
   if (parent.type === 'member_expression' && fieldOf(parent, 'object') === node) return textOf(fieldOf(parent, 'property'), text) === member;
-  // new Date(at) and a test with instanceof read no clock, and new Date() is found by its own text.
-  return !['new_expression', 'binary_expression', 'call_expression'].includes(parent.type);
+  // new Date(at) is made from its argument, and new Date and new Date() from the clock.
+  if (parent.type === 'new_expression') return !fieldOf(parent, 'arguments')?.children.some((child) => child.named && child.type !== 'comment');
+  // A test with instanceof takes nothing from the object.
+  return parent.type !== 'binary_expression';
 }
 
 function takenUnderAnyName(root, text) {

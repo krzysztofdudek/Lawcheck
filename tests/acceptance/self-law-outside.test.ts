@@ -47,7 +47,7 @@ test('test 1581: layer-imports, an import by a computed name, and fetch through 
   });
 });
 
-test('test 1582: pure-layers, a clock, a timer and a random source under another name are found; a name of the file, a type and a date made from a number pass', async () => {
+test('test 1582: pure-layers, a clock, a timer, a random source and the system are found under any name and through the global object; a name of the file, a type and a date made from a number pass', async () => {
   const step = '; an opening module takes what it needs as an argument';
   const review = '; a review module takes what it needs as an argument';
   await judge('pure-layers', {
@@ -62,6 +62,18 @@ test('test 1582: pure-layers, a clock, a timer and a random source under another
       ['const { performance: watch } = global;', `reads the clock${step}`],
       ['const { random } = Math;', `draws a random number${step}`],
       ['export const f = Math.random;', `draws a random number${step}`],
+      ['export const l = new Date;', `reads the clock${step}`],
+      ['export const m = new global.Date();', `reads the clock${step}`],
+      ['export const n = global.Date();', `reads the clock${step}`],
+      ['export const o = global.process.env;', `reads process${step}`],
+      ["export const p = global['process'].platform;", `reads process${step}`],
+      ["export const q = () => global.console.log('x');", `uses console${step}`],
+      ['export const r = AbortSignal.timeout(5);', `starts a timer${step}`],
+      ['export const s = new Intl.DateTimeFormat().format();', `reads the clock${step}`],
+      ['export const t = navigator.hardwareConcurrency;', `reads navigator${step}`],
+      ['export const u = (ms: number) => new global.Date(ms);'],
+      ['export const v = (signal: AbortSignal) => signal instanceof AbortSignal && AbortSignal.any([signal]);'],
+      ["export const w = (options: any) => [options.process, options.console, 'navigator'];"],
       ['export const g = (at: Date) => at instanceof Date;'],
       ['export const h = (ms: number) => new Date(ms);'],
       ["export const i = Temporal.PlainDate.from('2026-12-22');"],
@@ -74,6 +86,7 @@ test('test 1582: pure-layers, a clock, a timer and a random source under another
       ['export const a = [id, randomInt];'],
     ],
     'src/steps/running/probe.ts': [['export const after = (setTimeout: unknown) => [setTimeout];']],
+    'src/elsewhere/probe.ts': [['export const stray = new Date;', 'reads the clock; a source module takes what it needs as an argument']],
   });
 });
 
