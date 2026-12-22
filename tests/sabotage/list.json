@@ -1040,11 +1040,11 @@
     "killedBy": "test 1789: a licence header is no shared text in any form of a comment"
   },
   {
-    "id": "try-times-zero-taken",
+    "id": "try-script-rule-takes-times",
     "promise": "test 122",
     "file": "src/commands/try/options.ts",
-    "find": "times === 0",
-    "replace": "times === -1",
+    "find": "(times !== null || dryRun",
+    "replace": "(times === 0 || dryRun",
     "killedBy": "test 122: usage"
   },
   {
@@ -1080,11 +1080,11 @@
     "killedBy": "test 1414: lawcheck docs changelog prints a changelog over 30000 characters as Unreleased whole and the newest releases that fit, ends with the line that names the whole changelog and the Next line of the page, and --json gives the page whole"
   },
   {
-    "id": "doctor-note-not-counted",
+    "id": "doctor-checks-miscounted",
     "promise": "test 131",
     "file": "src/output/doctor.ts",
-    "find": "const notePart = notes === 0 ? '' :",
-    "replace": "const notePart = notes < 2 ? '' :",
+    "find": "plural(checks.length, 'check')",
+    "replace": "plural(checks.length - 1, 'check')",
     "killedBy": "test 131: doctor in S with a base, and its JSON"
   },
   {
