@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node
 import { join, sep } from 'node:path';
 import { budgetNamed, KILLED_GRACE_MS, LEFTOVER_GRACE_MS, RUN_BUDGET_MS, WINDOWS_KILLED_GRACE_MS } from '../numbers.ts';
 import { Broken } from './invariants.ts';
-import { killAll, MARK, Tracker } from './processes.ts';
-import { caughtSignal, resultProblems, type Ended, type Problem } from './result.ts';
+import { killAll, MARK, Tracker, waitsOf } from './processes.ts';
+import { caughtSignal, overrunProblem, resultProblems, type Ended, type Problem } from './result.ts';
 import { close, inside, open, placed, ROOT_DIR, runFolder, type Expect, type Observer, type Scope, type Start } from './scope.ts';
 import { harnessSkip } from './skips.ts';
 import { real, tree } from './state.ts';
@@ -132,6 +132,7 @@ export interface State {
   sent: NodeJS.Signals | null;
   overran: boolean;
   closed: boolean;
+  waits?: string[];
 }
 
 // The timer can fire late, after the run has ended, when the harness was busy with other runs; only a run still alive then has overrun.
@@ -140,6 +141,7 @@ function budgetTimer(child: ChildProcessWithoutNullStreams, budget: number, stat
   // Windows may give the id of an ended program to a stranger. Elsewhere the id still names the group of what the program left.
   const overrun = (ended: boolean) => {
     state.overran = true;
+    if (!ended) state.waits = waitsOf(pid);
     if (!ended || !WINDOWS) killTree(pid);
     child.stdout.destroy();
     child.stderr.destroy();
@@ -220,7 +222,7 @@ async function finish(run: Launched, code: number | null, signal: NodeJS.Signals
   const grace = state.sent !== null || state.overran ? KILLED_GRACE : LEFTOVER_GRACE_MS;
   const problems = await leftProcesses(tracker, grace, scope.runs === 1);
   if (run.holds !== undefined && run.holds.length > 0) problems.push(['harness-6', `the run ended and still held ${run.holds.join(', ')}`]);
-  if (state.overran) problems.push(['harness-6', `the run did not end within its budget of ${run.budget} ms`]);
+  if (state.overran) problems.push(overrunProblem(run.budget, { stdout: streams.stdout, lastMs: streams.last === null ? null : streams.last - run.began, waits: state.waits }));
   const ended: Ended = { start, expect, code, signal, stdout: streams.stdout, stderr: streams.stderr, bytes: streams.bytes, sent: state.sent, caught: caughtSignal(state.sent), overran: state.overran };
   const checked = resultProblems(ended);
   problems.push(...checked.problems, ...(await leftFiles(own, grace)));

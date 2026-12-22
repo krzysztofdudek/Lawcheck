@@ -153,7 +153,7 @@ test('test 258: a signal while git runs ends the run as stopped within two secon
   }
 });
 
-// The hook keeps the worker that runs the command alive after its result, as a worker still busy with a large heap is, and counts on the main thread the workers that have not ended when process.exit is called: Node ends a worker that still lives from inside process.exit, and there a process with a large result could hang.
+// The hook keeps the worker that runs the command alive after its result, as a worker still busy with a large heap is, and counts on the main thread the workers that have not ended when the process exits, whether it runs out of work or process.exit is called: Node ends a worker that still lives while it exits, and there a process with a large result could hang.
 const WORKERS_AT_EXIT = [
   "import workers from 'node:worker_threads';",
   "import { syncBuiltinESMExports } from 'node:module';",
@@ -164,8 +164,7 @@ const WORKERS_AT_EXIT = [
   '  const Base = workers.Worker;',
   "  workers.Worker = class extends Base { constructor(...args) { super(...args); live++; this.once('exit', () => { live--; }); } };",
   '  syncBuiltinESMExports();',
-  '  const exit = process.exit;',
-  "  process.exit = function (code) { appendFileSync(process.env.LAWCHECK_TEST_EXIT, `${live} live at exit\\n`); return exit.call(process, code); };",
+  "  process.on('exit', () => appendFileSync(process.env.LAWCHECK_TEST_EXIT, `${live} live at exit\\n`));",
   '}',
   '',
 ].join('\n');
