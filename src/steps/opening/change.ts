@@ -1,10 +1,13 @@
 import type { GitDoor } from '../../core/doors/git.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
+import { CONFIG } from '../../core/report/paths.js';
 import { thenCheck } from '../../core/report/next-steps.js';
 import { ciBase, inCI } from './ci.js';
 import type { CiBaseVariable, Environment } from './ci.js';
 
-export type BaseSource = '--base' | 'LAWCHECK_BASE' | 'origin/HEAD' | CiBaseVariable;
+const SETTING = `base in ${CONFIG}` as const;
+
+export type BaseSource = '--base' | 'LAWCHECK_BASE' | typeof SETTING | 'origin/HEAD' | CiBaseVariable;
 
 export interface Change {
   base: string | null;
@@ -17,6 +20,8 @@ export interface ChangeAsked {
   files: string[];
   option: string | null;
   env: Environment;
+  // base of config.yaml.
+  setting: string | null;
   full?: boolean;
 }
 
@@ -32,16 +37,18 @@ interface Fix {
 
 const FETCH_ALL = 'fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI, fetchDepth: 0 in Azure Pipelines';
 const SET_HEAD = 'git remote set-head origin --auto';
+const CORRECT_SETTING = `ask the user to correct base in ${CONFIG}; for this run alone, pass --base with a branch that exists here`;
 
 function unreachable(message: string, fix: Fix = {}): Stop {
   return new Stop([errorItem('base-unreachable', message, fix)]);
 }
 
-function chosenBase(git: GitDoor, { root, option, env }: ChangeAsked): Base | null {
+function chosenBase(git: GitDoor, { root, option, env, setting }: ChangeAsked): Base | null {
   if (option !== null) return { base: option, from: '--base' };
   if (env.LAWCHECK_BASE) return { base: env.LAWCHECK_BASE, from: 'LAWCHECK_BASE' };
   const given = ciBase(env);
   if (given !== null) return given;
+  if (setting !== null) return { base: setting, from: SETTING };
   const base = git.defaultBase(root);
   return base === null ? null : { base, from: 'origin/HEAD' };
 }
@@ -52,8 +59,9 @@ function shownBase({ base, from }: Base): string {
 }
 
 function fixOfHead({ from }: Base): Fix {
+  if (from === SETTING) return { next: CORRECT_SETTING };
   if (from !== 'origin/HEAD') return {};
-  return { next: `pass --base with a branch or a commit that exists here, or point origin/HEAD at one with ${SET_HEAD}`, command: SET_HEAD };
+  return { next: thenCheck(`run ${SET_HEAD}, which points origin/HEAD at the main branch of the remote`), command: SET_HEAD };
 }
 
 function fetchOf(git: GitDoor, root: string, base: string, shallow: boolean): string | null {
@@ -101,8 +109,8 @@ export function theChange(git: GitDoor, asked: ChangeAsked): Change {
   if (named === null) {
     if (!full && inCI(env)) {
       throw unreachable(
-        'no base in this CI job: no --base, no LAWCHECK_BASE, no variable of the CI service for a pull request or push, and no origin/HEAD, and a check of the change without one would count every file as changed',
-        { next: `pass --base origin/<the branch the change goes into> or set LAWCHECK_BASE, with the history fetched (${FETCH_ALL}); or judge every file with lawcheck check --full` },
+        'no base in this CI job: no --base, no LAWCHECK_BASE, no variable of the CI service for a pull request or push, no base in .lawcheck/config.yaml, and no origin/HEAD, and a check of the change without one would count every file as changed',
+        { next: `pass --base origin/<the branch the change goes into>, with the history fetched (${FETCH_ALL}); only a job that is to judge the whole code runs lawcheck check --full` },
       );
     }
     return { base: null, from: null, changed: new Set(files) };

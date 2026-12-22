@@ -14,7 +14,7 @@ export interface ConfigText {
   text: string | null;
 }
 
-function entriesOf(file: string, text: string, problems: SettingProblem[]): Entries | null {
+function entriesOf(file: string, text: string, problems: SettingProblem[]): { entries: Entries; base: string | null } | null {
   const counter = new LineCounter();
   const { doc, errors } = parseUnique(text, counter);
   for (const error of errors) problems.push({ file, line: counter.linePos(error.pos).line, message: `the config does not parse: ${error.message.split('\n')[0]}` });
@@ -22,7 +22,7 @@ function entriesOf(file: string, text: string, problems: SettingProblem[]): Entr
   const reader = new ConfigReader(new YamlNodes(doc, counter), text, file);
   const entries = reader.read();
   problems.push(...reader.problems);
-  return entries;
+  return { entries, base: reader.base };
 }
 
 function fromVariables(env: Variables): Entries {
@@ -53,9 +53,10 @@ function layered(layers: Entries[]): Entries {
 export function settle(texts: ConfigText[], env: Variables): Settings {
   const problems: SettingProblem[] = [];
   const read = texts.flatMap(({ file, text }) => (text === null ? [] : [entriesOf(file, text, problems)]));
-  const layers = read.filter((entries) => entries !== null);
+  const layers = read.filter((layer) => layer !== null);
   if (layers.length < read.length) return { problems };
-  return reviewerSettings(layered([...layers, fromVariables(env)]), problems);
+  const base = layers.find((layer) => layer.base !== null)?.base ?? null;
+  return reviewerSettings(layered([...layers.map((layer) => layer.entries), fromVariables(env)]), problems, base);
 }
 
 export function inFile(problems: SettingProblem[]): ConfigProblem[] {

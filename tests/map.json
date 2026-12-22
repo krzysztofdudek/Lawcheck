@@ -1371,6 +1371,7 @@
     "tests/unit/check.test.ts"
   ],
   "src/commands/check/check.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -1477,6 +1478,7 @@
     "tests/unit/docs.test.ts"
   ],
   "src/commands/doctor/change.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -1510,6 +1512,7 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/commands/doctor/law.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -2115,6 +2118,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/core/settings/layers.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2129,6 +2133,7 @@
     "tests/unit/config.test.ts"
   ],
   "src/core/settings/read-config.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2143,6 +2148,7 @@
     "tests/unit/config.test.ts"
   ],
   "src/core/settings/reviewer.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2163,6 +2169,7 @@
     "tests/unit/config.test.ts"
   ],
   "src/core/settings/settings.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2412,6 +2419,7 @@
     "tests/unit/try.test.ts"
   ],
   "src/output/usage.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/docs.test.ts",
     "tests/unit/args.test.ts"
@@ -2648,6 +2656,7 @@
     "tests/unit/args.test.ts"
   ],
   "src/steps/opening/change.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
@@ -2688,6 +2697,7 @@
     "tests/unit/lawchange.test.ts"
   ],
   "src/steps/opening/configured.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",

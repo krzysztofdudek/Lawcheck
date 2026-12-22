@@ -13,6 +13,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
 - In Codex, open `/hooks` after the update and trust the hook of Lawcheck again. Codex does not run a changed hook until you do.
 
+### Added
+
+- `.lawcheck/config.yaml` takes `base`, such as `base: origin/develop`. A check compares with it when `--base`, `LAWCHECK_BASE` and your CI service give no base, and before `origin/HEAD`. `lawcheck doctor` says which of these gave the base. Update Lawcheck on every machine and in CI before you write the key, because 0.1.0 stops on it.
+
 ### Changed
 
 - The agent plugins now come from the last release of Lawcheck. Until now, Claude Code, Codex and GitHub Copilot CLI took the plugin from the newest code on GitHub, so your plugin could be newer than your `lawcheck`. You do not have to install the plugin again.
@@ -25,6 +29,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
 - When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.
 - The `config-invalid` messages about a key in the config, about `provider` and about `temperature` name the setting and say what to do with it.
+- The `next:` lines for a missing base changed. In a CI job with no base, it now asks for `--base` and keeps `check --full` for a job that judges the whole code. When `origin/HEAD` names a branch that is not there, it gives the one command that repairs it.
 
 ### Removed
 
@@ -39,6 +44,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - On Linux and macOS, the agent plugins said that Lawcheck was not installed when the environment held a variable named `path` before `PATH`.
 - When `.lawcheck/law.yaml` was a folder, the agent plugins said that the repository had no law, while `lawcheck check` stopped on it. The plugins now hand the agent the error.
 - A `too-many-reviews` error could be answered only by a higher limit: `docs codes` told you to name fewer paths to `check`, which `--review` refuses. It now says to review the change in parts.
+- `lawcheck doctor --help` did not say that `doctor` takes the base from a CI service.
 
 ## [0.1.0] - 2026-11-27
 

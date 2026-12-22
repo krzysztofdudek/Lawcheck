@@ -12,14 +12,16 @@ export function baseRow({ tools, base: option, env }: Inputs, found: Found): Row
   const root = present(found.root);
   const files = found.files.length > 0 ? found.files : workFiles(tools, root).files;
   try {
-    found.change = theChange(git, { root, files, option, env });
+    found.change = theChange(git, { root, files, option, env, setting: found.baseSetting ?? null });
   } catch (error) {
     if (!(error instanceof Stop)) throw error;
     return failOf(error.errors, hide);
   }
   const { base, from, changed } = found.change;
+  // The config stands before origin/HEAD, so without it neither origin/HEAD nor the lack of a base can be named.
+  if (found.baseSetting === undefined && (from === null || from === 'origin/HEAD')) return { state: 'skip', message: 'needs config', next: null };
   if (base !== null) return ok(`${base}, from ${from}; the change holds ${plural(changed.size, 'file')}`);
-  const message = 'no base: no --base, LAWCHECK_BASE or origin/HEAD, so a plain check counts every file as changed';
+  const message = 'no base: no --base, LAWCHECK_BASE, CI variable, base in .lawcheck/config.yaml or origin/HEAD, so a plain check counts every file as changed';
   return note(message, stepTo('pass --base <branch>, or set LAWCHECK_BASE'));
 }
 

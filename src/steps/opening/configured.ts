@@ -16,6 +16,8 @@ import { throughLink } from './work-law.js';
 export interface Configured {
   config: ReviewerConfig;
   from: Sources;
+  // base of config.yaml, which stands after --base, LAWCHECK_BASE and the CI service.
+  baseSetting: string | null;
 }
 
 // The text of config.yaml in another commit, for a law judged by --law-from; said ends each message about that text.
@@ -61,8 +63,9 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
     return { errors: [configTooLarge(error)] };
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
-  if (configured.config.provider !== null) hideKeysOf(configured.config);
-  return configured;
+  const { config, from, base } = configured;
+  if (config.provider !== null) hideKeysOf(config);
+  return { config, from, baseSetting: base };
 }
 
 export function configText(disk: DiskDoor, root: string): string | null {
@@ -85,7 +88,7 @@ export function loadConfigured(tools: RunTools, root: string, committed?: Commit
   return read;
 }
 
-export function reviewerInForce({ config, from }: Configured): string | null {
+export function reviewerInForce({ config, from }: Pick<Configured, 'config' | 'from'>): string | null {
   if (config.provider === null) return null;
   const overridden = Object.values(from).some((source) => source !== CONFIG);
   const of = (key: keyof Sources): string => (overridden ? ` (${from[key]})` : '');

@@ -28,6 +28,8 @@ export interface Found {
   files: string[];
   read: Read | null;
   config: ReviewerConfig | null;
+  // base of config.yaml, or undefined while the config is not read.
+  baseSetting?: string | null;
   typed: TypedFile[];
   change: Change | null;
 }

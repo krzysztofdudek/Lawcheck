@@ -6,13 +6,14 @@ import { CONFIG, LOCAL_CONFIG } from '../report/paths.js';
 import { RUNNER_ONE_LINE, RUNNERS, runnerOf, unknownRunner } from './runners.js';
 import { REVIEWER_KEYS, TOP_KEYS } from './settings.js';
 import type { ReviewerKey, SettingProblem } from './settings.js';
-import { describe } from './values.js';
+import { describe, stringOf } from './values.js';
 import type { Entries } from './values.js';
 
 const KEY_PLACES = "set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment";
 
 export class ConfigReader {
   readonly problems: SettingProblem[] = [];
+  base: string | null = null;
   private readonly local: boolean;
 
   constructor(
@@ -38,6 +39,7 @@ export class ConfigReader {
     const line = this.nodes.lineOf(pair.key);
     if (key === 'reviewer') this.readReviewer(this.nodes.resolve(pair.value), line, entries);
     else if (key === 'runner') this.readRunner(this.nodes.resolve(pair.value), line);
+    else if (key === 'base') this.readBase(this.nodes.resolve(pair.value), line);
     else if (key === 'keys') this.noKeys('keys', line);
     else this.problem(line, unknownKey(key, this.local ? ['reviewer'] : TOP_KEYS, 'at the top of the config'));
   }
@@ -50,6 +52,16 @@ export class ConfigReader {
     const name = isScalar(value) && value.value !== null ? String(value.value) : '';
     if (!(RUNNERS as readonly string[]).includes(name)) this.problem(line, unknownRunner(isScalar(value) ? (value.source ?? name) : name));
     else if (runnerOf(this.text) !== name) this.problem(line, RUNNER_ONE_LINE);
+  }
+
+  private readBase(value: YamlNode | null, line: number): void {
+    if (this.local) {
+      this.problem(line, `base is not read from ${LOCAL_CONFIG}; one machine sets LAWCHECK_BASE`);
+      return;
+    }
+    const name = stringOf(value);
+    if (name === null || name === '' || name.startsWith('-')) this.problem(line, `base takes a branch, a tag or a commit, not ${describe(value)}`);
+    else this.base = name;
   }
 
   private readReviewer(value: YamlNode | null, section: number, entries: Entries): void {

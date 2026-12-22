@@ -878,8 +878,6 @@ Why: a candidate law was measured by copying it over `.lawcheck/law.yaml`, and a
 
 ## 249. The settings name the base of the repository
 
-(not built yet)
-
 `base` in `.lawcheck/config.yaml` names the branch, tag or commit a check compares with. It comes after `--base`, `LAWCHECK_BASE` and the variable of the CI service, and before `origin/HEAD`. `doctor` says which of the five gave the base. The settings of one machine do not take it, since that machine has the variable. `doctor` does not warn about `origin/HEAD`, which is right for most repositories.
 
 What it leaves open: a change can edit the setting that chooses its own base. `docs/ci.md` therefore tells a CI job to pass `--base` or to set the variable.
