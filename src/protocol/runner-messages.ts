@@ -24,7 +24,8 @@ export interface MissingImport {
 }
 
 export type ToRunner =
-  | { kind: 'load'; file: string; rule: string; filesOf: Map<string, string[]>; entry: Entry; limits: AnswerLimits }
+  | { kind: 'types'; filesOf: Map<string, string[]> }
+  | { kind: 'load'; file: string; rule: string; entry: Entry; limits: AnswerLimits }
   | { kind: 'call'; file: CallFile }
   | { kind: 'answer'; id: number; value: TreeAnswer | UsesAnswer<unknown> }
   | { kind: 'finish' };
@@ -42,7 +43,7 @@ export type FromRunner =
   | { kind: 'ask'; id: number; what: Asked }
   | { kind: 'finished'; clean: boolean };
 
-const TO_RUNNER: string[] = ['load', 'call', 'answer', 'finish'] satisfies ToRunner['kind'][];
+const TO_RUNNER: string[] = ['types', 'load', 'call', 'answer', 'finish'] satisfies ToRunner['kind'][];
 
 const FROM_RUNNER: string[] = [
   'ready',

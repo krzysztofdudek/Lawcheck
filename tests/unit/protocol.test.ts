@@ -42,7 +42,8 @@ test('test 1570: the time at which the tool ran and the end of a program read ba
 const TREE = { language: 'typescript', tree: { types: ['program'], fields: [], nodes: new Int32Array(8) }, absent: null };
 
 const TO_RUNNER = [
-  { kind: 'load', file: '/r/rule.mjs', rule: 'r', filesOf: new Map([['core', ['src/a.ts']]]), entry: 'check', limits: { messageChars: 1, findings: 2, chars: 3 } },
+  { kind: 'types', filesOf: new Map([['core', ['src/a.ts']]]) },
+  { kind: 'load', file: '/r/rule.mjs', rule: 'r', entry: 'check', limits: { messageChars: 1, findings: 2, chars: 3 } },
   { kind: 'call', file: { path: 'src/a.ts', type: null, text: 'a\n', lines: ['a'] } },
   { kind: 'answer', id: 0, value: TREE },
   { kind: 'answer', id: 1, value: { uses: null, absent: 'no-reader' } },

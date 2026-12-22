@@ -229,7 +229,6 @@ A check is to judge its files in portions of 8 MiB, so its memory does not grow 
 | `src/adapters/readers/` | one parse gives the tree and the uses, and `kept-trees.ts`, `uses-reads.ts` and the bound of the trees go (not built yet) | the trees and the uses of the portion |
 | `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, the uses, the names (not built yet) | the grammars of the thread |
 | `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another (not built yet) | the runners, for the run |
-| `src/protocol/runner-messages.ts`, `src/runner/` | a runner gets the paths of the types once, and a call brings the text and no lines (not built yet) | the paths of the types |
 | `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches (not built yet) | one number |
 | `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` (not built yet) | nothing |
 | `src/core/uses/not-read.ts` | the endings of documents and data files (not built yet) | nothing |

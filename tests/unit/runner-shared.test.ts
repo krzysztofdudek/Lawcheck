@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { channel } from 'node:diagnostics_channel';
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { file, filesOf, record, rules } from './runner-bench.ts';
 
@@ -248,5 +249,44 @@ test('test 1404: asked for memory by the thread that watches, the rules of a run
     const runners = said.map((own) => own[0]!.split(' ')[0]);
     assert.ok(new Set(runners.slice(3)).size === 3, `the rules that started after the ask ran in ${runners.slice(3).join(', ')}`);
     assert.equal(askPoolToEnd(buffer), 'none');
+  });
+});
+
+type Sent = { kind: string };
+
+// Every message the tool sends to a runner it starts while the body runs.
+async function sentDuring(body: () => Promise<void>): Promise<Sent[]> {
+  const sent: Sent[] = [];
+  const watch = (message: unknown) => {
+    const child = (message as { process: object }).process;
+    let send: ((...args: unknown[]) => unknown) | undefined;
+    Object.defineProperty(child, 'send', {
+      configurable: true,
+      get: () => send,
+      set: (own: (...args: unknown[]) => unknown) => {
+        send = (...args) => (sent.push(args[0] as Sent), own.apply(child, args));
+      },
+    });
+  };
+  channel('child_process').subscribe(watch);
+  try {
+    await body();
+  } finally {
+    channel('child_process').unsubscribe(watch);
+  }
+  return sent;
+}
+
+test('test 1641: a runner gets the paths of the types once, and every rule in it finds them there', async () => {
+  const names = "export function check({ files: [file], repo }) { return [{ message: `${process.pid} ${repo.filesOf('source').join(' ')} ${file.lines.join('|')}` }]; }\n";
+  await withRules({ 'one.mjs': names, 'two.mjs': names, 'three.mjs': names }, async (_root, task) => {
+    let said: string[][] = [];
+    const sent = await sentDuring(async () => {
+      said = (await runRules([task('one'), task('two'), task('three', { files: ['a.ts', 'b.ts'] })], 1)).map((outcome) => messages(outcome));
+    });
+    const pid = said[0]![0]!.split(' ')[0];
+    const line = `${pid} a.ts b.ts x`;
+    assert.deepEqual(said, [[line], [line], [line, line]]);
+    assert.deepEqual(sent.map(({ kind }) => kind), ['types', 'load', 'call', 'finish', 'load', 'call', 'finish', 'load', 'call', 'call', 'finish']);
   });
 });
