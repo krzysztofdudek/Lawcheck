@@ -1,8 +1,8 @@
 # Lawcheck
 
-Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules while it writes, before it ends its turn, and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. One [law](concepts.md#law) reads imports and other uses in 12 languages. It is free and open source under the MIT license, and it runs on your machine. It calls an AI model only for a [rule written in prose](concepts.md#reviewer-rule), and only when you run `lawcheck check --review`, through a provider you pick and pay for, or a local Ollama.
+Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules in a git hook and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. One [law](concepts.md#law) reads imports and other uses in 12 languages. It is free and open source under the MIT license, and it runs on your machine. It calls an AI model only for a [rule written in prose](concepts.md#reviewer-rule), and only when you run `lawcheck check --review`, through a provider you pick and pay for, or a local Ollama.
 
-A rule in `CLAUDE.md` or `AGENTS.md` is read by the agent, and Claude Code does not check the code against it. Your linter holds a rule for one language and runs in CI; inside the agent's work it runs only through a hook you write; the Lawcheck plugin is such a hook, ready-made. The Lawcheck plugin checks while the agent works, and CI checks the same law ([Lawcheck and the tools you already use](other-tools.md)).
+A rule in `CLAUDE.md` or `AGENTS.md` is read by the agent, and Claude Code does not check the code against it. Your linter holds a rule for one language and runs in CI. The Lawcheck plugin gives the agent the law when a session starts, and a git hook or CI checks the code against it ([Lawcheck and the tools you already use](other-tools.md)).
 
 ## A law and a finding
 
@@ -87,16 +87,17 @@ src/core/receipt.ts:4  error[no-clock]  reads the clock
 next: fix src/core/receipt.ts:1
 ```
 
-A [reviewer rule](reviewer-rules.md) is written in prose, such as "each error a caller sees says what to do next". A model you pick judges it, one file at a time, when you run `lawcheck check --review`. The plugin's hooks never ask the model. A check without `--review` reads the verdicts already recorded, and reports a file with none as `not-reviewed`.
+A [reviewer rule](reviewer-rules.md) is written in prose, such as "each error a caller sees says what to do next". A model you pick judges it, one file at a time, when you run `lawcheck check --review`. A check without `--review` reads the verdicts already recorded, and reports a file with none as `not-reviewed`.
 
 <div id="where-it-checks"></div>
 
 ## Lawcheck in your agent and in CI
 
-- [Claude Code](claude-code.md): the plugin checks each file the agent edits with `Write`, `Edit` or `NotebookEdit`. Before the agent finishes its answer to your prompt, the plugin checks every file the agent changed for that prompt. While those files break the law, the plugin sends the agent back to work, up to three times.
-- [Codex](codex-cli.md): the same plugin checks each file the agent writes with `apply_patch`, and sends the agent back the same way before it finishes.
-- [GitHub Copilot CLI](copilot-cli.md): the plugin checks each file the agent writes with `create` or `edit`. Before the agent finishes, it checks every file that changed in its turn, and sends the agent back the same way. The plugin asks the agent to tell you its messages.
-- [Any other agent](other-agents.md): one line in its instructions file tells the agent to run `lawcheck prime`. That command prints the law and the commands that check it. Nothing sends that agent back.
+- [Claude Code](claude-code.md): the plugin gives the agent the law when a session starts. The agent runs `lawcheck check` itself.
+- [Codex](codex-cli.md): the same plugin gives the agent the law when a session starts.
+- [GitHub Copilot CLI](copilot-cli.md): the same plugin gives the agent the law when a session starts.
+- [Any other agent](other-agents.md): one line in its instructions file tells the agent to run `lawcheck prime`. That command prints the law and the commands that check it.
+- [A git hook](ci.md#git-hooks): `lawcheck check` stops a commit or a push that breaks the law.
 - [CI](ci.md): `lawcheck check --base origin/main` judges the files of the pull request. It needs no key and no network, unless you set the job up to review rules written in prose.
 
 ## Try it
@@ -126,7 +127,7 @@ Lawcheck sends code to a model only when you ask the model to judge a rule writt
 
 ## Limits
 
-- After it has sent the agent back three times, the plugin lets the agent finish. The plugin tells you that the check still fails ([The Claude Code plugin](plugin.md#three-returns-at-most)).
+- The plugin checks no file. Without a git hook or a CI job, Lawcheck checks the code only when you or the agent run `lawcheck check` ([CI and git hooks](ci.md)).
 - A pull request can edit the law that judges it. `check` prints what the pull request does to that law ([What a check judges](change.md#the-limits-of-a-plain-check)). The CI job of [CI and git hooks](ci.md#the-law-that-judges-a-change) can check it with the law of the [base](concepts.md#base). The law that judges a change in CI is your team's choice.
 - Lawcheck reads the forms of [use](concepts.md#use) that [Languages and uses](languages.md#the-languages-whose-uses-are-read) lists for each language. It does not read an `import()` of a variable, `importlib.import_module`, or a class that the code finds by its name at run time. It misses other forms too, such as a Java call written by its full name with no import. It neither judges nor counts a use that it does not read ([Forms the readers miss](languages.md#forms-the-readers-miss)).
 

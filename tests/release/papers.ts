@@ -36,7 +36,10 @@ export function paperProblems(root: string, wanted: string): string[] {
   // The agents install the plugin of the tag that the marketplace names, so a release that names another one would never reach them.
   const ref = json('.claude-plugin/marketplace.json').plugins.find((plugin: { name: string }) => plugin.name === 'lawcheck')?.source?.ref;
   if (ref !== `v${wanted}`) problems.push(`.claude-plugin/marketplace.json names the plugin of ${ref ?? 'no tag'}, not of v${wanted}`);
-  if (notesOf(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'), wanted) === '') problems.push(`CHANGELOG.md has no section for ${wanted}`);
+  const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
+  if (notesOf(changelog, wanted) === '') problems.push(`CHANGELOG.md has no section for ${wanted}`);
+  // Test 152 asks for the marketplace text of this release only when nothing is left there.
+  if (notesOf(changelog, 'Unreleased') !== '') problems.push('CHANGELOG.md still has text under Unreleased');
   return [...problems, ...pointProblems(root, wanted)];
 }
 

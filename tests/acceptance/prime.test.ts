@@ -38,15 +38,15 @@ const TEST_17 = [
 const points = (text: string) => [...text].length;
 
 test('test 100: prime in S, its JSON, and from a subdirectory', async () => {
-  assert.equal(points(FIRST_PART), 1567);
-  assert.equal(points(FULL), 1863);
+  assert.equal(points(FIRST_PART), 1695);
+  assert.equal(points(FULL), 1991);
   assert.equal(FULL.split('\n').length, 24);
   await withSample(async (s) => {
     const run = await lawcheck(s, ['prime']);
     assert.equal(run.stdout, PRIME_S);
     assert.equal(run.code, 0);
     const json = await lawcheck(s, ['prime', '--json']);
-    assert.deepEqual(JSON.parse(json.stdout), { schema: 'lawcheck-prime/0', text: PRIME_S, step: 1, characters: 2032 });
+    assert.deepEqual(JSON.parse(json.stdout), { schema: 'lawcheck-prime/0', text: PRIME_S, step: 1, characters: 2160 });
     assert.equal(json.code, 0);
     const below = await lawcheck(join(s, 'src/core'), ['prime']);
     assert.equal(below.stdout, PRIME_S);

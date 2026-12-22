@@ -1,16 +1,14 @@
 # Lawcheck
 
-[![An animation of Lawcheck. In my pilot, the agent imported the HTTP layer into the business logic in 8 of 20 sessions, and every test passed. With a law, Lawcheck names the file and line after the edit, the agent fixes the code, and the same check runs on the pull request in CI.](https://github.com/krzysztofdudek/Lawcheck/releases/download/v0.1.0/hero.gif)](https://lawcheck.dev)
-
-Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules while it writes, before it ends its turn, and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. I work this way: the less of the agent's code I read, the sooner I deliver to my clients. One law reads imports and other uses in twelve languages. It is free and open source under the [MIT license](LICENSE), and it runs on your machine. It calls an AI model only for a rule written in prose, and only when you run `lawcheck check --review`. You pick the provider and pay for it yourself, or run a local Ollama.
+Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules in a git hook and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. I work this way: the less of the agent's code I read, the sooner I deliver to my clients. One law reads imports and other uses in twelve languages. It is free and open source under the [MIT license](LICENSE), and it runs on your machine. It calls an AI model only for a rule written in prose, and only when you run `lawcheck check --review`. You pick the provider and pay for it yourself, or run a local Ollama.
 
 ## Why not `CLAUDE.md` or your linter
 
 You can write a rule such as "the business logic must not import the HTTP layer" in three places:
 
 - `CLAUDE.md` or `AGENTS.md`. The agent reads the rule. Nothing checks the code against it, so you do, by reading the code.
-- Your linter. eslint-plugin-boundaries, import-linter or ArchUnit hold the rule for one language, in CI. Inside the agent's turn they run only through a hook you write yourself.
-- The law of Lawcheck. One file holds the rule for TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. The plugin checks each file the agent edits and hands it the file and line. Before the turn ends it checks again, and sends the agent back, up to three times, until the code keeps the law. CI checks the same law, with no key and no network.
+- Your linter. eslint-plugin-boundaries, import-linter or ArchUnit hold the rule for one language, in CI.
+- The law of Lawcheck. One file holds the rule for TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. The plugin gives the agent the law when a session starts, and the agent runs `lawcheck check` itself. A git hook and CI check the same law, with no key and no network.
 
 ## A law, a rule and a finding
 
@@ -77,7 +75,7 @@ Lawcheck needs Node 24 or later and git 2.34 or later.
 3. Create the law at the root of your repository: `lawcheck init` creates an empty `.lawcheck/law.yaml`. Then type `/lawcheck:setup` in Claude Code (`$lawcheck:setup` in Codex), and the agent describes your folders as types. It starts from the rules in your `CLAUDE.md`, `AGENTS.md` and linter config, asks you before it forbids a use the code already makes, and changes nothing outside `.lawcheck/`. To practise first on a new repository with no agent, `lawcheck docs quick-start` walks you to a finding by hand.
 4. Check: `lawcheck check --base main`. It judges the files your branch changed, and `lawcheck check --full` lists older breaches as debt that does not fail the run. If your code already keeps the law, the check passes; to see a finding, import a file the law forbids, such as an HTTP handler into the business logic. None of this needs a model or a key.
 
-Codex and GitHub Copilot CLI install the same plugin with their own two commands: `lawcheck docs codex-cli` and `lawcheck docs copilot-cli`. Any other agent gets one line in its instructions file, `Run lawcheck prime at the start of every session and follow it.`, and then nothing sends it back. The hooks are plain scripts in [plugin/hooks](plugin/hooks), and `lawcheck docs plugin` says what each one does. A script rule is your repository's own code: it can read every file under the root, and it cannot open a network connection.
+Codex and GitHub Copilot CLI install the same plugin with their own two commands: `lawcheck docs codex-cli` and `lawcheck docs copilot-cli`. Any other agent gets one line in its instructions file, `Run lawcheck prime at the start of every session and follow it.`, and needs no plugin. The plugin checks no file, so set up the gate too: `lawcheck docs ci` has a git hook and a CI job. The plugin's hook is a plain script in [plugin/hooks](plugin/hooks), and `lawcheck docs plugin` says what it does. A script rule is your repository's own code: it can read every file under the root, and it cannot open a network connection.
 
 ## In CI
 
@@ -89,15 +87,14 @@ Codex and GitHub Copilot CLI install the same plugin with their own two commands
 - Script rules. A rule is a JavaScript module that gets one file at a time and returns findings, each with its line when it has one. It can read the file's syntax tree in each of the twelve languages, so it holds what an import boundary cannot say, such as `fetch` called only in the API layer. [Write the first one](docs/first-law.md).
 - Rules written in prose. A model judges them, one file at a time, and Lawcheck saves each pass. A later check reads the saved pass instead of calling the model, until the file or the rule changes. You pick one of nine providers: `anthropic`, `openai`, `google`, `openai-compatible`, a local `ollama`, or the `claude-code`, `codex`, `gemini-cli` and `copilot-cli` programs with their own sign-in.
 - Debt. `check` judges the files a change touches. `--full` audits the whole code and lists older breaches as debt, which does not fail the run unless you pass `--strict`.
-- Waivers. `lawcheck-waive <rule> -- <reason>` drops one rule on one line, and the reason stays in the code. `check` notes every change that adds a waiver or edits the law, and the plugin tells you when the agent did either.
+- Waivers. `lawcheck-waive <rule> -- <reason>` drops one rule on one line, and the reason stays in the code. `check` notes every change that adds a waiver or edits the law.
 
 ## Limits
 
-- After three returns the plugin lets the agent finish and tells you that the check still fails.
-- A file the agent writes through the shell, not its edit tool, is checked before the agent finishes, not right after it is written.
+- The plugin checks no file. Without a git hook or a CI job, Lawcheck checks the code only when you or the agent run `lawcheck check`.
 - A pull request can edit its own law. In CI, your team chooses which law judges it: the change's own, the base's or both (`lawcheck docs ci`).
 - Lawcheck does not read every form of use. It misses an `import()` of a variable, `importlib.import_module`, reflection, and a Java call written by its full name with no import, such as `com.shop.Util.run()`. It neither judges nor counts a use it does not read. `lawcheck docs languages` lists the forms for each language.
 
 ## More
 
-The documentation is at https://docs.lawcheck.dev and in the terminal: `lawcheck docs`. Lawcheck's own law is in [.lawcheck/](.lawcheck): 18 rules over 55 types, and `npm test` checks the code against it. [The contributing guide](CONTRIBUTING.md) says how to report a bug, and [the security policy](SECURITY.md) how to report a vulnerability privately.
+The documentation is at https://docs.lawcheck.dev and in the terminal: `lawcheck docs`. Lawcheck's own law is in [.lawcheck/](.lawcheck): 18 rules over 54 types, and `npm test` checks the code against it. [The contributing guide](CONTRIBUTING.md) says how to report a bug, and [the security policy](SECURITY.md) how to report a vulnerability privately.

@@ -162,8 +162,7 @@ export function hookEnv(dir: string, path: string[]): NodeJS.ProcessEnv {
 }
 
 export async function runHook(event: string, input: Record<string, unknown>, env: NodeJS.ProcessEnv): Promise<HookRun> {
-  // The hooks keep their state in CLAUDE_PLUGIN_DATA, the folder data/ of the test (hookEnv), and the lawcheck of binWithLawcheck logs its calls.
-  const run = await startHook(event, JSON.stringify(input), env, { outside: [/^data(\/.*)?$/, /^lawcheck\.log$/] }).ended;
+  const run = await startHook(event, JSON.stringify(input), env, { outside: [/^lawcheck\.log$/] }).ended;
   let json: unknown = null;
   try {
     json = run.stdout === '' ? null : JSON.parse(run.stdout);

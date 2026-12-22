@@ -2,22 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { D, D_PATH, makeSample, write } from '../acceptance/helpers.ts';
+import { lawcheck, makeSample, write } from '../acceptance/helpers.ts';
 import { installedLawcheck } from '../harness/fakes.ts';
 import { fakeWrites } from '../harness/tool.ts';
-import { json, nothing, Session, withBench } from '../acceptance/plugin-bench.ts';
+import { json, Session, withBench } from '../acceptance/plugin-bench.ts';
 import type { Bench } from '../acceptance/plugin-bench.ts';
-
-const D_OUTPUT = [
-  'lawcheck: FAIL  1 error, 1 warning in 1 named file, 1 waiver',
-  '',
-  'src/core/discount.ts:2  error[no-console]  writes to the terminal with console.log',
-  '  why:  Only the command layer writes to the terminal.',
-  'src/core/discount.ts:3  warning[no-todo]  TODO without an issue number',
-  '  why:  A TODO without an issue number gets forgotten.',
-  '',
-  'next: fix src/core/discount.ts:2',
-].join('\n');
+import { started } from '../acceptance/plugin-shared.ts';
 
 // A repository that develops Lawcheck: its package.json names the build the repository makes as its lawcheck program, and no installed lawcheck is on the PATH.
 function developing(bench: Bench, dir: string, runner: string): string {
@@ -28,7 +18,6 @@ function developing(bench: Bench, dir: string, runner: string): string {
   const build = join(s, 'own-build.mjs');
   writeFileSync(build, [`#!${process.execPath}`, "import { appendFileSync } from 'node:fs';", "import { spawnSync } from 'node:child_process';", ...installedLawcheck(bench.logFile), '']. join('\n'));
   chmodSync(build, 0o755);
-  write(s, D_PATH, D);
   return s;
 }
 
@@ -39,15 +28,13 @@ test('R-36: with runner npx the plugin starts the build that the repository make
   await withBench(async (bench, dir) => {
     fakeWrites(dir, ['npm-cache/']);
     const own = developing(bench, join(dir, 'own'), 'npx');
-    json(
-      await new Session(bench, own, 's1', { env: quiet(bench, dir) }).edit(D_PATH),
-      { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: `Lawcheck: after this edit, ${D_PATH} breaks the law of this repository. npx --no-install lawcheck check ./${D_PATH} printed:\n\n${D_OUTPUT}` } },
-      'npx',
-    );
-    assert.deepEqual(bench.log(), [{ args: ['check', `./${D_PATH}`], cwd: own }]);
+    const primed = (await lawcheck(own, ['prime'])).stdout.replace(/\n$/, '');
+    json(await new Session(bench, own, 's1', { env: quiet(bench, dir) }).start(), started(primed), 'npx');
+    assert.deepEqual(bench.log(), [{ args: ['prime'], cwd: own }]);
     bench.clearLog();
     const global = developing(bench, join(dir, 'global'), 'global');
-    nothing(await new Session(bench, global, 's1', { env: quiet(bench, dir) }).edit(D_PATH), 'global');
+    const missing = 'This repository has a Lawcheck law (.lawcheck/law.yaml), and lawcheck prime did not run: lawcheck was not found.\nInstall it with npm i -g lawcheck, then start a new session. Until then, read .lawcheck/law.yaml for the law.';
+    json(await new Session(bench, global, 's1', { env: quiet(bench, dir) }).start(), started(missing), 'global');
     assert.deepEqual(bench.log(), []);
   });
 });

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { bytesOfName, canonicalName, nameOf } from '../../dist/core/text/names.js';
-import * as hooks from '../../plugin/hooks/lib/names.mjs';
 import { check, lawcheck, makeSample, temp } from '../acceptance/helpers.ts';
 import { TOOL_RUN_BUDGET_MS } from '../numbers.ts';
 import { pure, tool } from './support.ts';
@@ -109,8 +108,6 @@ function nameMapsBack(speed: Speed) {
       assert.deepEqual(referenceBytes(name), b);
       assert.doesNotMatch(name, /[\n\r]/);
       assert.deepEqual(bytesOfName(name), b);
-      assert.equal(hooks.nameOf(b), name);
-      assert.deepEqual(hooks.bytesOfName(name), bytesOfName(name));
       if (process.platform !== 'win32') assert.equal(canonicalName(name), name);
     },
   );
@@ -170,7 +167,7 @@ async function everyNameJudged(speed: Speed) {
 // Each property by its name, for tests/properties/names.test.ts and names.nightly.test.ts to register with its name written out.
 export function namesProperties(speed: Speed): Record<string, () => unknown> {
   return {
-    'I-files-1: a name maps back to its bytes, holds no line break, and the hooks write it the same way': () => nameMapsBack(speed),
+    'I-files-1: a name maps back to its bytes and holds no line break': () => nameMapsBack(speed),
     'I-files-1: every file a type matches is judged, whatever bytes its name holds, and its JSON path maps back to the file on disk': () => everyNameJudged(speed),
   };
 }

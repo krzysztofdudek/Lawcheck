@@ -227,6 +227,8 @@ test('test 1648: a release lacks each paper that is missing or of another versio
     for (const path of MANIFESTS) assert.deepEqual(lacks(path, { version: '1.1.0' }), [`${path} says 1.1.0, not 1.2.0`]);
     assert.deepEqual(lacks('.claude-plugin/marketplace.json', { plugins: [{ name: 'lawcheck', source: { ref: 'v1.1.0' } }] }), ['.claude-plugin/marketplace.json names the plugin of v1.1.0, not of v1.2.0']);
     for (const text of ['## [1.2.0]\n\n## [1.1.0]\n\nOld.\n', '## [1.1.0]\n\nOld.\n']) assert.deepEqual(lacks('CHANGELOG.md', text), ['CHANGELOG.md has no section for 1.2.0']);
+    assert.deepEqual(lacks('CHANGELOG.md', '## [Unreleased]\n\nLater.\n\n## [1.2.0]\n\nIt checks.\n'), ['CHANGELOG.md still has text under Unreleased']);
+    assert.deepEqual(lacks('CHANGELOG.md', '## [Unreleased]\n\n## [1.2.0]\n\nIt checks.\n'), []);
     assert.equal(lacks('tests/release/results.json', {}).length, 4);
     for (const [point, what] of Object.entries(POINTS)) {
       assert.deepEqual(lacks('tests/release/results.json', { ...results, [point]: undefined }), [`${what}: tests/release/results.json has no ${point}`]);

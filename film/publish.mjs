@@ -11,7 +11,7 @@ export const loopUrl = (release) => `${GITHUB}/releases/download/${release}/loop
 export const heroUrl = (release) => `${GITHUB}/releases/download/${release}/hero.gif`;
 const TITLE = '# Lawcheck\n\n';
 export const LOOP_TEXT = 'Claude Code imports the HTTP handlers into the business logic, and the tests pass. Lawcheck names the line.';
-export const HERO_TEXT = 'An animation of Lawcheck. In my pilot, the agent imported the HTTP layer into the business logic in 8 of 20 sessions, and every test passed. With a law, Lawcheck names the file and line after the edit, the agent fixes the code, and the same check runs on the pull request in CI.';
+export const HERO_TEXT = 'An animation of Lawcheck. In my pilot, the agent imported the HTTP layer into the business logic in 8 of 20 sessions, and every test passed. With a law, lawcheck check names the file and line, the agent fixes the code, and the same check runs on the pull request in CI.';
 
 export const loopLine = (release) => `[![${LOOP_TEXT}](${loopUrl(release)})](https://lawcheck.dev)`;
 export const heroLine = (release) => `[![${HERO_TEXT}](${heroUrl(release)})](https://lawcheck.dev)`;

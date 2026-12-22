@@ -20,21 +20,8 @@ function state(repo: string): string {
   return execFileSync('git', ['status', '--porcelain=v2', '-z', '--untracked-files=all'], { cwd: repo, env: GIT_ENV, encoding: 'latin1' }) + execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, env: GIT_ENV, encoding: 'utf8' });
 }
 
-const EVENTS = ['session-start', 'prompt', 'edit', 'stop'];
-
-function runHook(event: string, input: string, env: NodeJS.ProcessEnv, host?: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
-  return startHook(event, input, env, { stderr: /^(Lawcheck plugin: [^\n]+\n)?$/, ...(host === undefined ? {} : { host }) }).ended;
-}
-
-// A path a hook can get is any JSON value, and String() throws on an object whose own toString is not a function, such as {"toString":1}; that object is written as its JSON then, so every shape fc.anything() draws still reaches the hook.
-export function patchText(path: unknown): string {
-  let shown: string;
-  try {
-    shown = String(path);
-  } catch {
-    shown = JSON.stringify(path);
-  }
-  return `*** Begin Patch\n*** Update File: ${shown}\n*** End Patch\n`;
+function runHook(input: string, env: NodeJS.ProcessEnv, host?: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return startHook('session-start', input, env, { stderr: /^(Lawcheck plugin: [^\n]+\n)?$/, ...(host === undefined ? {} : { host }) }).ended;
 }
 
 // The hook parses its whole standard input, so an input is a JSON object only when JSON.parse makes one of it: {" starts like an object and is no JSON.
@@ -47,19 +34,21 @@ export function jsonObject(input: string): boolean {
   }
 }
 
-export function hookInputs(s: string): { arbitrary: fc.Arbitrary<[string, string, string, string | undefined]>; claim: Claim<[string, string, string, string | undefined]> } {
+type HookInput = [input: string, config: string, host: string | undefined];
+
+export function hookInputs(s: string): { arbitrary: fc.Arbitrary<HookInput>; claim: Claim<HookInput> } {
   const id = fc.oneof({ weight: 2, arbitrary: fc.constant('x'.repeat(5000)) }, { weight: 3, arbitrary: fc.constantFrom('s1', '../x', '', 'a b', 'ż', 'y'.repeat(129)) }, { weight: 1, arbitrary: fc.string({ maxLength: 10 }) }, { weight: 1, arbitrary: fc.integer() });
-  const field = fc.oneof(fc.constantFrom(s, '/', join(s, 'src'), join(s, D_PATH), join(s, 'src/core/new\nline.ts'), 'relative/path.ts', ''), fc.anything());
+  const folder = fc.oneof(fc.constantFrom(s, '/', join(s, 'src'), join(s, D_PATH), join(s, 'src/core/new\nline'), 'relative/path', ''), fc.anything());
   const object = fc
-    .record({ session_id: id, sessionId: id, prompt_id: fc.oneof(fc.constant('p1'), fc.anything()), turn_id: fc.oneof(fc.constant('t1'), fc.anything()), cwd: field, toolName: fc.constantFrom('create', 'edit', 'str_replace_editor', 'apply_patch', 'view', 7), toolArgs: fc.oneof(fc.record({ path: field, command: fc.constantFrom('view', 'str_replace') }), field.map((path) => patchText(path)), fc.anything()), tool_name: fc.constantFrom('Write', 'Edit', 'NotebookEdit', 'apply_patch', 'Bash', 7), tool_input: fc.oneof(fc.record({ file_path: field, notebook_path: field, command: fc.oneof(field.map((path) => patchText(path)), fc.anything()) }), fc.anything()), stop_hook_active: fc.oneof(fc.boolean(), fc.anything()), background_tasks: fc.oneof(fc.constant([]), fc.anything()) }, { requiredKeys: ['session_id'] })
+    .record({ session_id: id, sessionId: id, cwd: folder, source: fc.oneof(fc.constantFrom('startup', 'resume', 'clear', 'compact', 'new'), fc.anything()), workspace_roots: fc.oneof(fc.array(folder, { maxLength: 2 }), fc.anything()), cursor_version: fc.oneof(fc.constant('2026.11.22'), fc.anything()) }, { requiredKeys: ['session_id'] })
     .map((v) => JSON.stringify(v));
   const input = fc.oneof(
     { weight: 3, arbitrary: object },
     { weight: 1, arbitrary: object.map((text) => `\ufeff${text}`) },
     { weight: 2, arbitrary: fc.oneof(fc.string({ maxLength: 40 }), fc.json(), fc.constantFrom('', '{', 'null', '[]', '"x"', '\ufeff{"session_id":"s1","cwd":"/"}')) },
   );
-  const arbitrary = fc.tuple(fc.constantFrom(...EVENTS), input, fc.constantFrom('', 'runner: global\n', '\ufeffrunner: global\n', 'runner: bogus\n', '\ufeffrunner: bogus\n', '\ufeffrunner: global  # pinned\r\n'), fc.constantFrom(undefined, 'codex', 'copilot'));
-  const claim: Claim<[string, string, string, string | undefined]> = { examples: [['session-start', '{"', '', undefined]], classes: { 'a config with a byte-order mark': ([, , config]) => config.startsWith('\ufeff'), 'an object': ([, i]) => jsonObject(i), 'no JSON object': ([, i]) => !jsonObject(i), 'a byte-order mark at the start of the input': ([, i]) => i.startsWith('\ufeff'), 'a session id of 5,000 characters to a hook that keeps state': ([event, i]) => event !== 'session-start' && i.includes('x'.repeat(5000)) } };
+  const arbitrary = fc.tuple(input, fc.constantFrom('', 'runner: global\n', '\ufeffrunner: global\n', 'runner: bogus\n', '\ufeffrunner: bogus\n', '\ufeffrunner: global  # pinned\r\n'), fc.constantFrom(undefined, 'codex', 'copilot'));
+  const claim: Claim<HookInput> = { examples: [['{"', '', undefined]], classes: { 'a config with a byte-order mark': ([, config]) => config.startsWith('\ufeff'), 'an object': ([i]) => jsonObject(i), 'no JSON object': ([i]) => !jsonObject(i), 'a byte-order mark at the start of the input': ([i]) => i.startsWith('\ufeff'), 'a session id of 5,000 characters': ([i]) => i.includes('x'.repeat(5000)) } };
   return { arbitrary, claim };
 }
 
@@ -99,7 +88,7 @@ async function anyHookInput(speed: Speed) {
     const bin = join(dir.dir, 'bin');
     mkdirSync(bin);
     const shim = join(bin, 'lawcheck');
-    fakeWrites(dir.dir, ['data/', 'lawcheck.log']);
+    fakeWrites(dir.dir, ['lawcheck.log']);
     writeFileSync(shim, [`#!${process.execPath}`, "import { appendFileSync } from 'node:fs';", "import { spawnSync } from 'node:child_process';", ...installedLawcheck(join(dir.dir, 'lawcheck.log')), ''].join('\n'));
     chmodSync(shim, 0o755);
     if (process.platform === 'win32') writeFileSync(`${shim}.cmd`, `@"${process.execPath}" "${shim}" %*\r\n`);
@@ -110,14 +99,14 @@ async function anyHookInput(speed: Speed) {
       speed,
       arbitrary,
       claim,
-      async ([event, i, config, host]) => {
+      async ([i, config, host]) => {
         write(s, '.lawcheck/config.yaml', config);
-        const run = await runHook(event, i, env, host);
+        const run = await runHook(i, env, host);
         if (config.startsWith('\ufeff')) {
           const start = JSON.stringify({ session_id: 's1', cwd: s, hook_event_name: 'SessionStart', source: 'startup' });
-          const marked = await runHook('session-start', start, env);
+          const marked = await runHook(start, env);
           write(s, '.lawcheck/config.yaml', config.slice(1));
-          const plain = await runHook('session-start', start, env);
+          const plain = await runHook(start, env);
           assert.deepEqual([marked.code, marked.stdout], [plain.code, plain.stdout], 'S6-8: a byte-order mark changes what the hook reads');
           write(s, '.lawcheck/config.yaml', config);
         }
@@ -128,11 +117,10 @@ async function anyHookInput(speed: Speed) {
           assert.equal(run.stdout, '');
           return;
         }
-        assert.equal(run.code, 0, `${event} ${i.slice(0, 200)}: ${run.stderr}`);
+        assert.equal(run.code, 0, `${i.slice(0, 200)}: ${run.stderr}`);
         assert.equal(run.stderr, '');
-        if (run.stdout === '') return;
         const document = JSON.parse(run.stdout);
-        assert.ok(typeof document.systemMessage === 'string' || typeof document.hookSpecificOutput?.additionalContext === 'string' || (host !== undefined && document.decision === 'block' && typeof document.reason === 'string') || (host === 'copilot' && typeof document.additionalContext === 'string'), run.stdout);
+        assert.ok(typeof document.hookSpecificOutput?.additionalContext === 'string' || (host === 'copilot' && typeof document.additionalContext === 'string'), run.stdout);
       },
     );
   } finally {

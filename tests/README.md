@@ -1,6 +1,6 @@
 # Tests
 
-Every command below runs inside the dev container, except `npm run agent-trial` and `node tests/live/run.ts`, which need Claude Code on the host. `npm test` needs no network and no key.
+Every command below runs inside the dev container, except `node tests/live/run.ts`, which needs Claude Code on the host. `npm test` needs no network and no key.
 
 ## Running them
 
@@ -16,14 +16,11 @@ Every command below runs inside the dev container, except `npm run agent-trial` 
 | `npm run build && node tests/real/speed.ts` | builds, then checks one changed file in guava and in Newtonsoft.Json with the reader cache and without it: the outputs must be the same, and the median of five checks with the cache must stay under `ONE_FILE_CHECK_MS`; needs the network |
 | `node tests/real/beside/run.ts --candidate <package file>` | installs the released version and a candidate, runs both in turn on t3code, guava and Newtonsoft.Json, and prints one table that ends with PASS or FAIL ([The released version beside a candidate](#the-released-version-beside-a-candidate)); needs Linux and the network |
 | `npm run stability` | builds, then asks a real reviewer the same questions ten times and writes `tests/stability/result.json`; needs `LAWCHECK_STABILITY_MODEL` and a reviewer that answers |
-| `npm run agent-trial` | the trial of the plugin with a live agent, run on the host through `claude`; writes `tests/agent/result.json` |
-| `npm run agent-trial -- --host codex` | the trial of the plugin in Codex, in a container with the `codex` program; `LAWCHECK_TRIAL_BASE_URL` and `LAWCHECK_TRIAL_API_KEY` name a Responses API endpoint, else it takes the sign-in of `~/.codex`; writes `tests/agent/result-codex.json` |
-| `npm run agent-trial -- --host copilot --model gpt-4o` | the trial of the plugin in GitHub Copilot CLI, in a container with the `copilot` program; `LAWCHECK_TRIAL_BASE_URL` and `LAWCHECK_TRIAL_API_KEY` name an OpenAI-compatible endpoint, which gets `--model` as the name of its model, else it takes the sign-in of `COPILOT_GITHUB_TOKEN`; writes `tests/agent/result-copilot.json` |
 | `node tests/live/run.ts` | the attack files through the real reviewer, `claude-code` on the host; writes `tests/live/result.json` |
 
-CI runs the commit set on Linux alone. Windows and macOS run it whole in [the release gate](#the-release-gate) ([decision 243](../design/decisions.md#243-one-gate-on-the-exact-commit-before-its-tag)).
+CI runs the commit set on Linux alone. Windows and macOS run it whole in [the release gate](#the-release-gate) ([decision 244](../design/decisions.md#244-one-gate-on-the-exact-commit-before-its-tag)).
 
-CI runs `npm run real` in its job `real`; `npm run agent-trial` runs by hand, and no release of the Claude Code plugin waits for it ([decision 58](../design/decisions.md#58-acceptance-tests-that-run-outside-npm-test)). `npm run stability` and `node tests/live/run.ts` run when the prompt, the providers or the plugin changed since their last result ([decision 75](../design/decisions.md#75-when-the-tests-with-a-live-model-run)).
+CI runs `npm run real` in its job `real` ([decision 58](../design/decisions.md#58-acceptance-tests-that-run-outside-npm-test)). `npm run stability` and `node tests/live/run.ts` run when the prompt, the providers or the plugin changed since their last result ([decision 75](../design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
 Two checks meet the releases on npm ([design/decisions.md](../design/decisions.md), "The release gate moves from the release before, and each publish is followed by an install from npm"). The test `environments/upgrade.nightly.test.ts` installs the release before from npm, lets it work in a repository, and runs the build of the checkout on what it left; it needs the network. After a publish, the release workflow installs the new version from npm on Linux, macOS and Windows and runs `node tests/environments/published.ts <version>`, the first steps of the quick start with the `lawcheck` on `PATH`. For a version already on npm, `gh workflow run published.yml -f version=<version>` runs the same.
 
@@ -84,12 +81,13 @@ A new part enters when all of this holds: it names a risk for the user that the 
 | `security/` | the security promises: output, keys, the runner, git programs, the reviewer's frame |
 | `limits/` | every limit, at its edge and past it |
 | `environments/` | Node and git versions, package managers, repository shapes, CI shapes, operating systems |
-| `deadlines/` | the shipped deadlines of rules and hooks, run at their real length in the release gate |
+| `deadlines/` | the shipped deadlines of rules and of the hook, run at their real length in the release gate |
 | `docs/` | one file per page of `docs/`, named as the page, and `README.ts` for `README.md`: each fenced block of the page claimed by the file's scenario or by an existing test that checks it; `contract/docs-examples.test.ts` runs them and fails on a block no one claims |
 | `sabotage/` | breaks the code on purpose, one entry of `sabotage/list.json` at a time, and expects the test the entry names to fail |
 | `coverage/` | the code of the coverage list; it holds no tests, and `contract/coverage-list.test.ts` tests it |
 | `harness/` | the code that runs the tool in tests, as a program or inside, and checks every run |
-| `real/`, `stability/`, `agent/`, `live/` | the runs outside `npm test`, and their committed results: `real/` runs in its own CI job, the others by hand |
+| `real/`, `stability/`, `live/` | the runs outside `npm test`, and their committed results: `real/` runs in its own CI job, the others by hand |
+| `agent/samples/` | what Codex and Copilot CLI gave the hook at the start of a real session |
 
 The folders `sample/`, `reviewer-sample/`, `uses-sample/` and `languages-sample/` hold repositories that tests copy. They hold no tests of their own.
 
@@ -181,8 +179,7 @@ A finding id may also follow an acceptance test number: `test 240: S8-8, R-82, a
 | `dependency-slice §3.5` | from a use to a type | [docs/languages.md](../docs/languages.md) |
 | `dependency-slice §5` | the findings and output of uses | [docs/languages.md](../docs/languages.md), [docs/codes.md](../docs/codes.md) |
 | `dependency-slice §6` | the readers and their grammars | [docs/languages.md](../docs/languages.md) |
-| `plugin-slice §5` | what every hook shares: its deadline, its root and its runner | [docs/plugin.md](../docs/plugin.md), [docs/config.md](../docs/config.md) |
-| `plugin-slice §10` | the agent trial | `agent/` |
+| `plugin-slice §5` | the hook: its deadline, its root and its runner | [docs/plugin.md](../docs/plugin.md), [docs/config.md](../docs/config.md) |
 | `release-readiness §Package` | what the npm package holds | `package.json` |
 | `reviewer-slice §2` | reviewer rules in the law | [docs/reviewer-rules.md](../docs/reviewer-rules.md) |
 | `reviewer-slice §4` | the review: what the reviewer receives and must answer | [docs/reviewer-rules.md](../docs/reviewer-rules.md) |

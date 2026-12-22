@@ -248,7 +248,7 @@ function limitsSection(copy: Copy) {
   return {
     kicker: kickerOf('Limits'),
     heading: copy.limits.heading,
-    items: [readme(listItem('README.md', 'Limits', 'After three returns')), ...copy.limits.items.map(itemOf)],
+    items: [readme(listItem('README.md', 'Limits', 'The plugin checks no file')), ...copy.limits.items.map(itemOf)],
   };
 }
 
