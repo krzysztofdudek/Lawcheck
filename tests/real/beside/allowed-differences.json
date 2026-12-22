@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "repository": "t3code",
+    "change": "gone",
+    "finding": "^\\S+  debt warning\\[uses-not-read\\]  \\S+  its uses are not read: the file holds [\\d,]+ bytes, more than the 512 KiB",
+    "changelog": "- `uses-not-read` no longer stands at a file. It is now always one warning for a type, at the type's line of the law. In a script rule, `tree()` and `uses()` no longer give `absent: 'too-large'`. A rule that handles that value keeps working."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/server/src/(orchestration-v2/Adapters/CodexAdapterV2\\.test\\.ts:69|vcs/GitVcsDriverCore\\.test\\.ts:6934)  debt warning\\[forbidden-use\\]",
+    "changelog": "- Lawcheck now reads the uses and the syntax tree of files over 512 KiB, which it left out before. A repository with such files can get new findings of `may_use`, and of the script rules that read the tree or the uses. If you do not want a generated file checked, leave it out of the types with a pattern that starts with `!`."
+  }
+]
