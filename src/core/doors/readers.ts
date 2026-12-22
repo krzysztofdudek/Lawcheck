@@ -15,7 +15,7 @@ export type Reader = { reader: false } | { reader: true; view: ScriptView | null
 export type Siblings = (path: string) => string[];
 
 export interface Owners {
-  bytes: (path: string) => Uint8Array;
+  bytes: Read;
   ownerOf: (path: string) => string | undefined;
   typeOf: (path: string) => string | null;
 }
@@ -23,7 +23,7 @@ export interface Owners {
 export interface UsesInput {
   root: string;
   files: string[];
-  bytes: (path: string) => Uint8Array;
+  bytes: Read;
   ownerOf: (path: string) => string | undefined;
   read: { path: string; view: ScriptView | null }[];
   grammarDir?: string;

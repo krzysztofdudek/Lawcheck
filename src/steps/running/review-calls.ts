@@ -1,4 +1,4 @@
-import { errorItem } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
 import { thenRun } from '../../core/report/next-steps.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { checkAnswer } from '../../core/review/answer.js';
@@ -89,6 +89,7 @@ const RESEND_DELAY_MS = 2000;
 class CallLoop {
   private readonly answered: Answered[] = [];
   private readonly failed: Failed[] = [];
+  private readonly unread: ErrorItem[] = [];
   private sent = 0;
   private started = 0;
   private stopped = false;
@@ -102,6 +103,7 @@ class CallLoop {
     const { asks, writer, options } = this.job;
     await Promise.all(Array.from({ length: Math.min(options.parallel, asks.length) }, () => this.work()));
     await writer.done();
+    if (this.unread.length > 0) throw new Stop(this.unread, this.sent);
     return { answered: this.answered, failed: this.failed, sent: this.sent };
   }
 
@@ -136,11 +138,25 @@ class CallLoop {
     this.failed.push(failed);
   }
 
+  // A file that changed since it was judged ends the run, once the calls already sent are answered and kept.
+  private promptOf(ask: Ask): string | null {
+    try {
+      return ask.prompt();
+    } catch (error) {
+      if (!(error instanceof Stop)) throw error;
+      this.stopped = true;
+      this.unread.push(...error.errors);
+      return null;
+    }
+  }
+
   private async review(ask: Ask): Promise<void> {
     const { record, hide } = this.tools;
+    const prompt = this.promptOf(ask);
+    if (prompt === null) return;
     let firstProblem: string | null = null;
     for (;;) {
-      const asked = await this.request(ask.prompt);
+      const asked = await this.request(prompt);
       if ('failure' in asked) {
         return this.fail({ ask, code: 'reviewer-unreachable', message: `${ask.rule}: ${hide(asked.failure)}`, fix: asked.fix });
       }

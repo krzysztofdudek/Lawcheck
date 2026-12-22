@@ -7,6 +7,7 @@ import type { FolderAnswer, RuleAnswer, TypeAnswer } from '../../output/explain-
 import { reviewerInForce } from '../../steps/opening/configured.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
+import { textsOf } from '../../steps/running/portion/texts.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { typeAll } from '../../steps/opening/work-files.js';
 import { recordedPasses } from '../../steps/running/review-passes.js';
@@ -39,8 +40,9 @@ export function typeAnswer(tools: RunTools, opened: Opened, id: string): TypeAns
 async function reviewedCount(tools: RunningTools, opened: Opened, id: string, bound: TypedFile[]): Promise<number> {
   const passes = recordedPasses(tools, opened);
   const rules = waivable(opened.law);
-  const run = { ...opened, reviewers: opened.kinds.reviewers, companions: await companionsFor(tools, opened, [id], bound) };
-  return bound.filter((file) => {
+  const files = textsOf(tools.record, opened.read, bound);
+  const run = { ...opened, reviewers: opened.kinds.reviewers, companions: await companionsFor(tools, opened, [id], files) };
+  return files.filter((file) => {
     const { path, text } = file;
     return passes.has(reviewOf(run, { path, text, waivers: waiversIn(file, rules).waivers }, id).pair);
   }).length;

@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { openai } from '../acceptance/fake-reviewer.ts';
 import { D, D_PATH, E, E_PATH, F, F_PATH, git, LAW, makeCopy, makeR, makeSample, makeU, newRepository, REVIEWER_CONFIG, setRule, U_LAW, write } from '../acceptance/helpers.ts';
 import { MiB, sparse, textHead } from '../limits/support.ts';
@@ -258,7 +259,22 @@ export const UNREADABLE: Case = {
   },
 };
 
+// A git on the PATH that writes the file again before it looks for the merge base, which the tool asks for after it gave each file its type and before it judges any.
+export const CHANGED: Case = {
+  id: 'file-changed',
+  code: 'file-changed',
+  setup: (dir) => {
+    const s = makeSample(dir);
+    write(s, D_PATH, D);
+    const real = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    const bin = join(dir, 'bin');
+    write(bin, 'git', `#!/bin/sh\ncase " $* " in *' merge-base '*) touch '${join(s, D_PATH)}' ;; esac\nexec '${real}' "$@"\n`);
+    chmodSync(join(bin, 'git'), 0o755);
+    return { cwd: s, argv: CHECK, env: { PATH: `${bin}${delimiter}${process.env.PATH}` }, writes: [D_PATH], follow: { env: { PATH: process.env.PATH } } };
+  },
+};
+
 // The Example of a code on docs/codes.md is the output of the first case of that code.
 export function firstCase(code: string): Case | undefined {
-  return [...CASES, ...LIMIT_CASES, STOPPED, UNREADABLE].find((c) => c.code === code);
+  return [...CASES, ...LIMIT_CASES, STOPPED, UNREADABLE, CHANGED].find((c) => c.code === code);
 }

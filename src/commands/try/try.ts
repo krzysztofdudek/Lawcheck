@@ -83,7 +83,7 @@ async function companionsOf(tools: RunningTools, { options: { id }, opened, targ
 async function byReviewer(context: CommandContext, trying: Trying): Promise<Outcome> {
   const { options: { id, times, maxCalls, dryRun }, opened, targets, waiversOf, severity } = trying;
   const { root, law, config, kinds: { reviewers } } = opened;
-  const run = { root, law, config, reviewers, companions: await companionsOf(context.tools, trying) };
+  const run = { root, law, config, reviewers, read: opened.read, companions: await companionsOf(context.tools, trying) };
   const prompts = targets.chosen.map(({ path, text }) => reviewOf(run, { path, text, waivers: present(waiversOf.get(path)) }, id).asked());
   if (dryRun) return { runs: dryRuns(prompts, times ?? 1), calls: 0 };
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {

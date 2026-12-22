@@ -9,26 +9,35 @@ import { pairedWith, resolveCompanions } from './portion/companions.js';
 import type { CompanionRun } from './portion/companions.js';
 import { reviewOf } from './portion/review-state.js';
 import type { ReviewRun } from './portion/review-state.js';
+import { ruleView } from './portion/script-view.js';
+import type { Viewed } from './portion/script-view.js';
+import { textsOf } from './portion/texts.js';
 import type { RunTools } from '../opening/run-tools.js';
 import type { RunningTools } from './running-tools.js';
 import { guardRunner, withinRulesTime } from './script-guard.js';
 
-type RoomRun = Omit<CompanionRun, 'signal'>;
+export interface RoomAsked extends Viewed, Pick<CompanionRun, 'modules' | 'copy'> {
+  reviews: ReviewRun;
+  typed: TypedFile[];
+}
 
-export async function verdictRoom(tools: RunningTools, reviews: ReviewRun, run: RoomRun, typed: TypedFile[]): Promise<string> {
-  const { root, law, reviewers } = reviews;
-  const paired = pairedWith(reviewers, typed);
+// Reads every file a reviewer rule binds, so it is asked only when the verdicts file is full.
+export async function verdictRoom(tools: RunningTools, asked: RoomAsked): Promise<string> {
+  const { root, law, read, modules, copy, typed, reviews } = asked;
+  const { reviewers } = reviews;
+  const files = textsOf(tools.record, read, typed.filter(({ rules }) => rules.some((rule) => reviewers.has(rule))));
+  const paired = pairedWith(reviewers, files);
   // The run guarded the runner only for the files it judges, and this counts every file of the law, so a run that judged none of a companion's files has not guarded it.
   if (paired.length > 0) guardRunner(tools, root);
+  const view = ruleView(tools.readers, asked, typed);
+  const run = { view, reviewers, modules, copy };
   const companions = await withinRulesTime(tools.rules, (signal) => resolveCompanions(tools, { ...run, signal }, paired));
-  const every = { ...reviews, companions };
+  const every = { ...reviews, read, companions };
   const needed = new Set<string>();
   const ids = waivable(law);
-  for (const file of typed) {
-    const bound = file.rules.filter((rule) => reviewers.has(rule));
-    if (bound.length === 0) continue;
+  for (const file of files) {
     const reviewed = { path: file.path, text: file.text, waivers: waiversIn(file, ids).waivers };
-    for (const rule of bound) needed.add(reviewOf(every, reviewed, rule).pair);
+    for (const rule of file.rules.filter((id) => reviewers.has(id))) needed.add(reviewOf(every, reviewed, rule).pair);
   }
   const counted = tools.verdicts.countPasses(root, needed);
   const held = `of its ${count(counted.held)} ${counted.held === 1 ? 'pass' : 'passes'} the files of this tree need ${count(counted.needed)}`;

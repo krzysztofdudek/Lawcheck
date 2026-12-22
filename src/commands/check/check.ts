@@ -1,5 +1,5 @@
 import { judge } from '../../core/judgement/judge.js';
-import type { BuiltIn } from '../../core/judgement/judge.js';
+import type { BuiltIn, UsesRead } from '../../core/judgement/judge.js';
 import { nextOf } from '../../core/judgement/next.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { errorItem, Stop, usage } from '../../core/report/errors.js';
@@ -10,6 +10,7 @@ import type { AnswerFinding } from '../../core/review/answer.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import type { RawFinding } from '../../core/rule-answers/shapes.js';
 import { comparePaths } from '../../core/text/order.js';
+import type { Waiver } from '../../core/waivers/waivers.js';
 import { textFlag } from '../../steps/opening/args.js';
 import type { Arguments } from '../../steps/opening/args.js';
 import { theChange } from '../../steps/opening/change.js';
@@ -17,20 +18,22 @@ import type { Change } from '../../steps/opening/change.js';
 import { atBase } from '../../steps/opening/law-changes.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { pairedWith, resolveCompanions } from '../../steps/running/portion/companions.js';
-import type { Companions, CompanionRun } from '../../steps/running/portion/companions.js';
+import type { Companions } from '../../steps/running/portion/companions.js';
 import { providerOf } from '../../steps/running/provider.js';
 import { askReviewer } from '../../steps/running/review-ask.js';
 import type { ReviewsMade } from '../../steps/running/review-ask.js';
 import { passesWith, verdictRoom } from '../../steps/running/review-passes.js';
 import type { Passes } from '../../core/doors/verdicts.js';
 import { reviewOf } from '../../steps/running/portion/review-state.js';
-import type { Ask, ReviewRun } from '../../steps/running/portion/review-state.js';
+import type { Ask, PortionReviews, ReviewRun } from '../../steps/running/portion/review-state.js';
 import { rulesOfCommit } from '../../steps/running/rules-copy.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { guardRunner, withinRulesTime } from '../../steps/running/script-guard.js';
 import { boundTo, runScripts } from '../../steps/running/portion/script-rules.js';
 import { ruleView } from '../../steps/running/portion/script-view.js';
 import { spendAt, spendByFile } from '../../steps/running/portion/spending.js';
+import { textsOf } from '../../steps/running/portion/texts.js';
+import type { PortionFile } from '../../steps/running/portion/texts.js';
 import { stopped } from '../../steps/running/stopped.js';
 import { untypedFindings } from '../../steps/running/untyped.js';
 import { readTheUses, usesFindings } from '../../steps/running/portion/uses.js';
@@ -72,7 +75,7 @@ function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { ro
 // Every step ends the run by throwing Stop, so the first fault met is the one the run reports. The steps also spend one budget of findings, so their order decides which file an error about it names.
 async function judgeFront(options: CheckOptions, context: CommandContext, front: Front): Promise<Report> {
   const { tools } = context;
-  const { root, law, config, files, read, kinds: { reviewers }, typed, modules, copy } = front;
+  const { root, law, config, kinds: { reviewers }, typed } = front;
   const change = changeOf(options, tools, front);
   const { base, changed } = change;
   const run = options.full ? typed : typed.filter((file) => changed.has(file.path));
@@ -80,23 +83,18 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const untyped = untypedFindings(law, options.full ? front.untyped : front.untyped.filter((path) => changed.has(path)));
   const budget = new FindingBudget();
 
-  const companionRun: Omit<CompanionRun, 'signal'> = { view: ruleView(tools.readers, front, typed), reviewers, modules, copy };
-  const { raw, companions } = await runRules(tools, front, { companionRun, run, budget });
-  const uses = await readTheUses(tools.readers, { root, files, read, typed, run, changed });
-  spendByFile(budget, [...usesFindings(uses), ...untyped]);
-  const waiversOf = readWaivers(law, run, budget);
-
-  const reviews: ReviewRun = { root, law, config, reviewers, companions };
-  const roomOf = () => verdictRoom(tools, reviews, companionRun, typed);
-  const reviewed = await review(options, context, { reviews, run, waiversOf, roomOf, budget });
+  const reviews: ReviewRun = { root, law, config, reviewers };
+  const roomOf = () => verdictRoom(tools, { ...front, reviews });
+  const passesOf = () => passesWith(tools, reviews, roomOf);
+  const found = await judgePortion(tools, front, { options, change, run, untyped, reviews, passesOf, budget });
+  const reviewed = await review(options, context, { reviews, found, roomOf, budget });
 
   tools.record.step('judging the findings');
-  const before = base === null ? null : atBase(tools.git, root, base);
-  const added = before === null ? null : waiversOfChange(law, run.filter((file) => changed.has(file.path)), waiversOf, before);
   const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
+  const { uses, waiversOf, added } = found;
   const report = judge(
     { law, files: run, reviewers, changed, base, mode, strict: options.strict },
-    { raw: [...raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
+    { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
   );
   const missing = [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length;
   report.reviews = { missing, calls_made: reviewed.sent, passes_recorded: reviewed.passesRecorded };
@@ -106,10 +104,37 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   return report;
 }
 
-interface RulesOfRun {
-  companionRun: Omit<CompanionRun, 'signal'>;
+interface ToJudge {
+  options: CheckOptions;
+  change: Change;
   run: TypedFile[];
+  untyped: { file: string; message: string }[];
+  reviews: ReviewRun;
+  passesOf: () => Promise<Passes>;
   budget: FindingBudget;
+}
+
+interface PortionFound extends ReviewStates {
+  uses: UsesRead;
+  waiversOf: WaiversOf;
+  added: Set<Waiver> | null;
+  passes: Passes;
+}
+
+// The files with their texts live in this function alone, so a review that is asked later reads its file again.
+async function judgePortion(tools: RunningTools, front: Front, judging: ToJudge): Promise<PortionFound> {
+  const { options, change: { base, changed }, untyped, reviews, passesOf, budget } = judging;
+  const run = textsOf(tools.record, front.read, judging.run);
+  const { raw, companions } = await runRules(tools, front, run, budget);
+  const uses = await readTheUses(tools.readers, { ...front, run, changed });
+  spendByFile(budget, [...usesFindings(uses), ...untyped]);
+  const waiversOf = readWaivers(front.law, run, budget);
+  const passes = await passesOf();
+  const portion = { ...reviews, read: front.read, companions };
+  const states = reviewStates(portion, { run, waiversOf, passes, again: options.again }, budget);
+  const before = base === null ? null : atBase(tools.git, front.root, base);
+  const added = before === null ? null : waiversOfChange(front.law, run.filter((file) => changed.has(file.path)), waiversOf, before);
+  return { ...states, raw: [...raw, ...states.raw], uses, waiversOf, added, passes };
 }
 
 interface RulesFound {
@@ -117,14 +142,15 @@ interface RulesFound {
   companions: Companions;
 }
 
-async function runRules(tools: RunningTools, front: Front, { companionRun, run, budget }: RulesOfRun): Promise<RulesFound> {
-  const { root, kinds, modules, copy } = front;
-  const scripts = boundTo(kinds.scripts, run);
-  const paired = pairedWith(kinds.reviewers, run);
-  if (scripts.length > 0 || paired.length > 0) guardRunner(tools, root);
+async function runRules(tools: RunningTools, front: Front, run: PortionFile[], budget: FindingBudget): Promise<RulesFound> {
+  const { root, kinds: { scripts, reviewers }, modules, copy } = front;
+  const view = ruleView(tools.readers, front, front.typed);
+  const bound = boundTo(scripts, run);
+  const paired = pairedWith(reviewers, run);
+  if (bound.length > 0 || paired.length > 0) guardRunner(tools, root);
   return withinRulesTime(tools.rules, async (signal) => {
-    const raw = await runScripts(tools, { view: companionRun.view, modules, copy, signal }, scripts, budget);
-    const companions = await resolveCompanions(tools, { ...companionRun, signal }, paired);
+    const raw = await runScripts(tools, { view, modules, copy, signal }, bound, budget);
+    const companions = await resolveCompanions(tools, { view, reviewers, modules, copy, signal }, paired);
     return { raw, companions };
   });
 }
@@ -135,8 +161,7 @@ function capOf({ maxCalls }: CheckOptions, { config }: ReviewRun): number {
 
 interface ToReview {
   reviews: ReviewRun;
-  run: TypedFile[];
-  waiversOf: WaiversOf;
+  found: PortionFound;
   roomOf: () => Promise<string>;
   budget: FindingBudget;
 }
@@ -149,21 +174,19 @@ interface Reviewed {
 }
 
 async function review(options: CheckOptions, { tools, warn }: CommandContext, toReview: ToReview): Promise<Reviewed> {
-  const { reviews, run, waiversOf, roomOf, budget } = toReview;
-  const passes = await passesWith(tools, reviews, roomOf);
-  const { raw, builtIn, asks } = reviewStates(reviews, { run, waiversOf, passes, again: options.again }, budget);
+  const { reviews, found: { builtIn, asks, passes }, roomOf, budget } = toReview;
   if (!options.review || asks.length === 0) {
-    return { raw, builtIn: [...builtIn, ...missingReviews(asks, passes, budget)], sent: 0, passesRecorded: 0 };
+    return { raw: [], builtIn: [...builtIn, ...missingReviews(asks, passes, budget)], sent: 0, passesRecorded: 0 };
   }
   const { env, hide } = tools;
   const provider = providerOf(tools, reviews.config, env);
   const again = reviewCommand(options, hide);
   const made = await askReviewer(tools, { reviews, asks, provider, cap: capOf(options, reviews), env, again, roomOf, warn });
-  return { raw: [...raw, ...answersOf(made, budget)], builtIn, sent: made.sent, passesRecorded: made.passesRecorded };
+  return { raw: answersOf(made, budget), builtIn, sent: made.sent, passesRecorded: made.passesRecorded };
 }
 
 interface Judged {
-  run: TypedFile[];
+  run: PortionFile[];
   waiversOf: WaiversOf;
   passes: Passes;
   again: boolean;
@@ -187,7 +210,7 @@ interface ReviewStates {
   asks: Ask[];
 }
 
-function reviewStates(reviews: ReviewRun, { run, waiversOf, passes, again }: Judged, budget: FindingBudget): ReviewStates {
+function reviewStates(reviews: PortionReviews, { run, waiversOf, passes, again }: Judged, budget: FindingBudget): ReviewStates {
   const { reviewers, config } = reviews;
   const states: ReviewStates = { raw: [], builtIn: [], asks: [] };
   for (const { path: file, text, rules } of run) {

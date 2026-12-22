@@ -10,7 +10,7 @@ import { CODES, entryOf, WHY } from '../../dist/core/report/codes.js';
 import type { Code } from '../../dist/core/report/codes.js';
 import { codesPage, partsProblems } from './codes-page.ts';
 import { type Case, PENDING, REVIEW } from './codes-kit.ts';
-import { CASES, LIMIT_CASES, STOPPED, UNREACHED, UNREADABLE, firstCase } from './codes-cases.ts';
+import { CASES, LIMIT_CASES, CHANGED, STOPPED, UNREACHED, UNREADABLE, firstCase } from './codes-cases.ts';
 import { commandsNamed, documented } from './codes-commands.ts';
 import { runCases } from './codes-reproduce.ts';
 
@@ -32,7 +32,7 @@ const inGroup = (group: string): Case[] => CASES.filter((c) => GROUPS[group]!.so
 test('check-slice §6: the codes of the cases, of the tool and of the codes page are the same, and every case is in one group', () => {
   const rows = documented();
   assert.equal(rows.length, CODES.size);
-  assert.deepEqual([...new Set([...[...CASES, ...LIMIT_CASES, STOPPED].map((c) => c.code), UNREADABLE.code, ...UNREACHED.map((u) => u.code)].filter((c) => c !== null))].sort(), [...CODES].sort());
+  assert.deepEqual([...new Set([...[...CASES, ...LIMIT_CASES, STOPPED].map((c) => c.code), UNREADABLE.code, CHANGED.code, ...UNREACHED.map((u) => u.code)].filter((c) => c !== null))].sort(), [...CODES].sort());
   assert.deepEqual(rows.map((r) => r.code).sort(), [...CODES].sort());
   for (const row of rows) assert.equal(row.why, WHY[row.code], row.code);
   assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);
@@ -97,6 +97,12 @@ test('check-slice §6: file-unreadable, in text and in JSON, and its next line g
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   assert.deepEqual(await runCases([UNREADABLE]), []);
+});
+
+test('test 1643: file-changed, in text and in JSON, and its next line gets further', async (t) => {
+  const skip = platformSkip('the whole test');
+  if (skip !== null) return t.skip(skip);
+  assert.deepEqual(await runCases([CHANGED]), []);
 });
 
 test('R-56: every command a next line names is read with its flags and arguments, and an unknown one fails', async () => {

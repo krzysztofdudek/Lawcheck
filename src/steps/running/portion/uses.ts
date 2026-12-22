@@ -10,13 +10,14 @@ import { comparePaths } from '../../../core/text/order.js';
 import { judgeUses } from '../../../core/uses/judge-uses.js';
 import type { Target } from '../../../core/uses/judge-uses.js';
 import { notRead } from '../../../core/uses/not-read.js';
+import type { PortionFile } from './texts.js';
 
 export interface UsesToRead {
   toRead: { path: string; view: ScriptView | null }[];
   unread: TypedFile[];
 }
 
-export function usesToRead(readers: ReadersDoor, files: string[], judged: TypedFile[]): UsesToRead {
+export function usesToRead(readers: ReadersDoor, files: string[], judged: PortionFile[]): UsesToRead {
   const siblings = readers.siblingsOf(files);
   const out: UsesToRead = { toRead: [], unread: [] };
   for (const file of judged) {
@@ -43,7 +44,7 @@ export interface UsesAsked {
   files: string[];
   read: Read;
   typed: TypedFile[];
-  run: TypedFile[];
+  run: PortionFile[];
   changed: Set<string>;
 }
 

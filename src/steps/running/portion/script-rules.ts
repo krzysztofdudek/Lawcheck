@@ -11,12 +11,12 @@ import type { RawFinding, RuleFile } from '../../../core/rule-answers/shapes.js'
 import type { RuleView } from './script-view.js';
 import { present } from '../../../core/text/present.js';
 
-export interface BoundRule<F extends RuleFile = RuleFile> {
+export interface BoundRule<F extends { path: string } = RuleFile> {
   rule: string;
   files: F[];
 }
 
-export function boundTo(rules: Iterable<string>, files: TypedFile[]): BoundRule<TypedFile>[] {
+export function boundTo<F extends TypedFile>(rules: Iterable<string>, files: F[]): BoundRule<F>[] {
   const bound = [...rules].map((rule) => ({ rule, files: files.filter((file) => file.rules.includes(rule)) }));
   return bound.filter((one) => one.files.length > 0);
 }

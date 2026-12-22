@@ -4,6 +4,11 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Before you upgrade
+
+- `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
+- `file-changed` is now a code of Lawcheck, so a law with a rule of that id stops with `law-invalid`. Give the rule another id, and rename its file in `.lawcheck/rules/`.
+
 ### Fixed
 
 - On Windows, the hooks of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hooks now end a run by its id only while it is still running.

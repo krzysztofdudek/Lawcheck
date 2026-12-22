@@ -13,7 +13,7 @@ const PASS = '{"verdict":"pass","findings":[]}';
 const FAIL = '{"verdict":"fail","findings":[{"line":1,"message":"m"}]}';
 
 function asks(n: number) {
-  return Array.from({ length: n }, (_, i) => ({ file: `f${i}.ts`, rule: 'r', key: String(i).padStart(32, '0'), prompt: `p${i}`, lineCount: 2, waived: new Set<number>() }));
+  return Array.from({ length: n }, (_, i) => ({ file: `f${i}.ts`, rule: 'r', key: String(i).padStart(32, '0'), prompt: () => `p${i}`, lineCount: 2, waived: new Set<number>() }));
 }
 
 function writer() {

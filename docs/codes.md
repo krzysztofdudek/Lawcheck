@@ -27,6 +27,7 @@ Five terms recur below. The root is the folder that holds `.lawcheck/`. A rule b
 | `rule-missing-file` | exit 2 | a rule has neither its `.mjs` nor its `.md` file | a rule without its file would never be checked |
 | `rule-file-without-entry` | exit 2 | a file in `.lawcheck/rules/` outside `lib/` is no rule of the law, or a rule has both files | a rule file that the law does not name never runs |
 | `file-unreadable` | exit 2 | Lawcheck cannot read a file it must read | a file that cannot be read cannot be typed or judged |
+| `file-changed` | exit 2 | a file changes while a run reads it | findings over two versions of a file hold for neither |
 | `file-too-large` | exit 2 | one file passes its limit | a run holds every file it reads as text in memory, so one file may hold only so much |
 | `text-too-large` | exit 2 | the files a run reads hold more than 128 MiB of text | a run holds the text it reads in memory, so all of it may hold only so much |
 | `file-unwritable` | exit 2 | Lawcheck cannot write a file or folder it must write | what Lawcheck cannot write is lost, so the run cannot say it is done |
@@ -391,6 +392,32 @@ src/core/price.ts  error[file-unreadable]  the file cannot be read (EACCES)
   why:  a file that cannot be read cannot be typed or judged
 
 next: make src/core/price.ts readable, then run lawcheck check
+```
+
+## file-changed
+
+**Meaning**
+
+A file changed while the run read it. A run can read a file more than once: to give it its [type](concepts.md#type), to judge it, and to send it to the reviewer. Lawcheck compares the size of the file and the times of its last change with what it found first. When they differ, or the file is gone, the run stops.
+
+**Typical cause**
+
+A program writes files during the check, such as an editor, a formatter, a build or a coding agent. A program that writes the same text again changes those times too.
+
+**Fix**
+
+Wait until nothing writes to the file that the error names. Then run the command again.
+
+**Example**
+
+```text
+$ lawcheck check --base main
+lawcheck: ERROR  1 error
+
+src/core/discount.ts  error[file-changed]  the file changed while the run read it
+  why:  findings over two versions of a file hold for neither
+
+next: run lawcheck check again once nothing writes to src/core/discount.ts
 ```
 
 ## file-too-large

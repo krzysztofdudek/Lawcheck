@@ -1,9 +1,13 @@
 import { errorItem, readError, TextTooLarge } from '../report/errors.js';
 import type { ErrorItem } from '../report/shapes.js';
-import { decode, isBinary, splitLines } from '../text/lines.js';
+import { decode } from '../text/lines.js';
 import type { Law, TypeDef } from './law.js';
 
-export type Read = (path: string) => Uint8Array;
+// Reads a file whole. The first bytes alone tell a binary file, so startsBinary leaves the rest unread.
+export interface Read {
+  (path: string): Uint8Array;
+  startsBinary(path: string): boolean;
+}
 
 export interface TypingSource {
   read: Read;
@@ -15,22 +19,6 @@ export interface TypedFile {
   path: string;
   type: TypeDef;
   rules: string[];
-  text: string;
-  lines: string[];
-}
-
-// The lines are split again on each use, so a run holds the text of a file once.
-class LinedFile implements TypedFile {
-  constructor(
-    readonly path: string,
-    readonly type: TypeDef,
-    readonly rules: string[],
-    readonly text: string,
-  ) {}
-
-  get lines(): string[] {
-    return splitLines(this.text);
-  }
 }
 
 function anyPathMatch(path: string, types: TypeDef[]): boolean {
@@ -48,13 +36,19 @@ export interface Walked {
   byPath: TypeDef[];
 }
 
-// A file that does not exist has no text, so the walk stops at the first level where the content of a type would decide.
-export function walkPath(types: TypeDef[], path: string, text: string | null = null): Walked {
+type Text = string | (() => string);
+
+function textNow(text: Text): string {
+  return typeof text === 'string' ? text : text();
+}
+
+// A file that does not exist has no text, so the walk stops at the first level where the content of a type would decide. A text given as a function is read only at such a level.
+export function walkPath(types: TypeDef[], path: string, text: Text | null = null): Walked {
   const chain: TypeDef[] = [];
   let level = types;
   for (;;) {
     const byPath = level.filter((type) => type.matches(path));
-    const stop = text === null ? byPath : byPath.filter((type) => type.content === null || type.content.test(text));
+    const stop = text === null ? byPath : byPath.filter((type) => type.content === null || type.content.test(textNow(text)));
     const [only] = stop;
     if (only === undefined || stop.length > 1 || (text === null && only.content !== null)) return { chain, stop, byPath };
     chain.push(only);
@@ -73,6 +67,11 @@ export interface Typing {
   overlaps: ErrorItem[];
 }
 
+function readOnce(read: Read, path: string): () => string {
+  let text: string | null = null;
+  return () => (text ??= decode(read(path)));
+}
+
 export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: TypingSource): Typing {
   const typed: TypedFile[] = [];
   const untyped: string[] = [];
@@ -86,17 +85,17 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
       if (required && isText(path, binaryAt)) untyped.push(path);
       continue;
     }
-    let bytes: Uint8Array;
+    let walked: Walked;
     try {
-      bytes = read(path);
+      if (read.startsBinary(path)) continue;
+      const text = readOnce(read, path);
+      walked = walkPath(law.types, path, text);
     } catch (error) {
       unreadable.push(readError(path, error));
       if (error instanceof TextTooLarge) break;
       continue;
     }
-    if (isBinary(bytes)) continue;
-    const text = decode(bytes);
-    const { chain, stop } = walkPath(law.types, path, text);
+    const { chain, stop } = walked;
     const overlapped = stop.length > 1;
     if (overlapped) overlaps.push(errorItem('type-overlap', `the file matches the types ${names(stop)} of one level`, { file: path }));
     const type = chain.at(-1);
@@ -104,7 +103,7 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
       if (required && !overlapped) untyped.push(path);
       continue;
     }
-    typed.push(new LinedFile(path, type, rulesOf(chain), text));
+    typed.push({ path, type, rules: rulesOf(chain) });
   }
   return { typed, untyped, unreadable, overlaps };
 }

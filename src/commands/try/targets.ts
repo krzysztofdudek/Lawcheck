@@ -3,7 +3,7 @@ import type { TypedFile } from '../../core/law/typing.js';
 import { CODES } from '../../core/report/codes.js';
 import { usage } from '../../core/report/errors.js';
 import type { RuleFile } from '../../core/rule-answers/shapes.js';
-import { decode, isBinary, splitLines } from '../../core/text/lines.js';
+import { decode, splitLines } from '../../core/text/lines.js';
 import { nearPart } from '../../core/text/near.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import { isListedFile, isNamedFolder, isPattern, selectTargets } from '../../steps/opening/targets.js';
@@ -34,7 +34,7 @@ export interface Targets {
 export function targetsOf(opened: Opened, { id, words }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
   const { root, files, listed, read } = opened;
   if (kind === 'reviewer') requireNamedFiles({ tools, root, cwd, files }, id, words);
-  const binary = (path: string) => isBinary(bytesOf(read, path));
+  const binary = (path: string) => bytesOf(read.startsBinary, path);
   const named = selectTargets({ tools, root, cwd, files, binary, listed }, words);
   const { typed } = typeAll(tools, opened);
   const typeOf = new Map(typed.map((file) => [file.path, file.type]));

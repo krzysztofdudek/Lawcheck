@@ -388,7 +388,8 @@
     "tests/unit/setup-files.test.ts",
     "tests/unit/setup-rules.test.ts",
     "tests/unit/setup-base.test.ts",
-    "tests/unit/setup-targets.test.ts"
+    "tests/unit/setup-targets.test.ts",
+    "tests/unit/run-reads.test.ts"
   ],
   "src/adapters/disk/places.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -405,7 +406,8 @@
     "tests/limits/memory.test.ts",
     "tests/limits/reviews.test.ts",
     "tests/limits/reviews-locks.test.ts",
-    "tests/limits/sizes.test.ts"
+    "tests/limits/sizes.test.ts",
+    "tests/unit/run-reads.test.ts"
   ],
   "src/adapters/disk/rule-copy.ts": [
     "tests/acceptance/law-change.test.ts",
@@ -1052,7 +1054,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-reads.test.ts"
   ],
   "src/adapters/readers/parse-pool.ts": [
     "tests/acceptance/languages.test.ts",
@@ -2074,7 +2077,8 @@
     "tests/acceptance/paths.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/contents.test.ts",
-    "tests/unit/types.test.ts"
+    "tests/unit/types.test.ts",
+    "tests/unit/run-reads.test.ts"
   ],
   "src/core/report/codes.ts": [
     "tests/contract/codes.test.ts",
@@ -2940,7 +2944,8 @@
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/reviewer.test.ts",
-    "tests/unit/review.test.ts"
+    "tests/unit/review.test.ts",
+    "tests/unit/run-reads.test.ts"
   ],
   "src/steps/running/portion/script-rules.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -2969,6 +2974,10 @@
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/findings.test.ts"
+  ],
+  "src/steps/running/portion/texts.ts": [
+    "tests/unit/run-reads.test.ts",
+    "tests/acceptance/changes.test.ts"
   ],
   "src/steps/running/portion/uses.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -3009,7 +3018,8 @@
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
     "tests/acceptance/reviewer.test.ts",
-    "tests/unit/review.test.ts"
+    "tests/unit/review.test.ts",
+    "tests/unit/run-reads.test.ts"
   ],
   "src/steps/running/review-passes.ts": [
     "tests/acceptance/reviewer-law.test.ts",

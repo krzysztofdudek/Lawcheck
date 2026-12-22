@@ -29,7 +29,7 @@ export interface CompanionRun {
   signal: AbortSignal;
 }
 
-export function pairedWith(reviewers: Map<string, ReviewerRule>, files: TypedFile[]): BoundRule<TypedFile>[] {
+export function pairedWith<F extends TypedFile>(reviewers: Map<string, ReviewerRule>, files: F[]): BoundRule<F>[] {
   return boundTo([...reviewers].filter(([, { companion }]) => companion !== null).map(([rule]) => rule), files);
 }
 

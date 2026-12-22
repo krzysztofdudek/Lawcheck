@@ -1,3 +1,4 @@
+import { Stop } from '../../core/report/errors.js';
 import type { Use } from '../../core/uses/use.js';
 import { groupOf, isTooLarge, readerOf } from './choose-reader.js';
 import type { ScriptView, ReadOutcome, RuleFileText, RuleUse, RuleUses } from '../../core/doors/readers.js';
@@ -69,6 +70,7 @@ export class UsesReads {
         for (const [path, uses] of outcome.uses) out.set(path, { uses: uses.map((use) => this.forRules(use)), absent: null });
         return;
       }
+      if (outcome.error.code === 'file-changed') throw new Stop([outcome.error]);
       const at = outcome.error.file;
       if (at === null || !left.some((one) => one.path === at)) return this.readParts(left, out, split, asker);
       out.set(at, FAILED);

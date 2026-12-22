@@ -88,6 +88,12 @@ export function tooLargeError(error: FileTooLarge | TextTooLarge): ErrorItem {
   return errorItem('text-too-large', message, { file: error.path });
 }
 
+export class FileChanged extends Error {
+  constructor(readonly path: string) {
+    super(`${path} changed while the run read it`);
+  }
+}
+
 export class NotRegular extends Error {
   constructor(readonly path: string) {
     super(`${path} is no regular file`);
@@ -101,6 +107,7 @@ export function codeOf(error: unknown): string | undefined {
 }
 
 export function readError(path: string, error: unknown): ErrorItem {
+  if (error instanceof FileChanged) return errorItem('file-changed', 'the file changed while the run read it', { file: path });
   if (error instanceof NotRegular) return fileUnreadable(path, 'it is no regular file');
   if (error instanceof FileTooLarge || error instanceof TextTooLarge) return tooLargeError(error);
   return fileUnreadable(path, codeOf(error) ?? 'an error');
