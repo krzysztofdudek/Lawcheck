@@ -52,7 +52,7 @@ const PROJECT = {
   'docs/page.md': 'A page.\n',
 };
 
-test('test 1644: a check of one TypeScript file asks the disk for the whole text of that file and of the settings its uses go through and of no other file, and a check of every file for the text of each once', async () => {
+test('test 1656: a check of one TypeScript file asks the disk for the whole text of that file and of the settings its uses go through and of no other file, and a check of every file for the text of each once', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, PROJECT);
     append(repo, 'src/a.ts', 'export const foo = 1;\n');
@@ -71,7 +71,7 @@ test('test 1644: a check of one TypeScript file asks the disk for the whole text
   });
 });
 
-test('test 1645: a file is read whole for its type only where a type on its way has a content pattern', async () => {
+test('test 1657: a file is read whole for its type only where a type on its way has a content pattern', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, { ...PROJECT, 'gen/one.ts': '// made\n', 'gen/two.ts': '// by hand\n' });
     append(repo, 'src/b.ts', 'export const more = 1;\n');
@@ -153,7 +153,7 @@ function ended({ path, argv = CHECK, calls = 0 }: Place): string {
 }
 
 for (const place of PLACES) {
-  test(`test 1646: a file that changes between two looks ends the run with its name: ${place.what}`, async () => {
+  test(`test 1658: a file that changes between two looks ends the run with its name: ${place.what}`, async () => {
     for (const [way, change] of WAYS) {
       await inTemp(async (dir) => {
         const repo = newRepository(dir, place.files);
@@ -169,7 +169,7 @@ for (const place of PLACES) {
   });
 }
 
-test('test 1647: doctor names the file that changed in the row of the readers, and a review answered before another file changed keeps its pass', async () => {
+test('test 1659: doctor names the file that changed in the row of the readers, and a review answered before another file changed keeps its pass', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, PROJECT);
     const result = await inside(repo, ['doctor', '--base', 'main'], GIT_ENV, counting(nothing(), (path) => path === 'src/c.ts' && appendFileSync(join(repo, path), '\n')));
@@ -184,7 +184,7 @@ test('test 1647: doctor names the file that changed in the row of the readers, a
   });
 });
 
-test('test 1646: another text of the same size under the old time of its content is a change, and so is a write in the middle of a read', async () => {
+test('test 1658: another text of the same size under the old time of its content is a change, and so is a write in the middle of a read', async () => {
   await inTemp(async (dir) => {
     const full = join(dir, 'a.ts');
     const changed = (error: unknown) => error instanceof FileChanged && error.path === 'a.ts';

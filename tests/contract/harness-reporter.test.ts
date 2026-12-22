@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { skipReason } from '../harness/skips.ts';
-import { withoutTypeStrippingWarning, PLATFORM_SKIPS, ROOT } from '../harness/tool.ts';
+import { withoutTypeStrippingWarning, PLATFORM_SKIPS, ROOT, testFolder } from '../harness/tool.ts';
 import { promiseOf } from '../harness/promises.ts';
 import { judgeRun, killsSince, oomKills } from '../harness/reporter.ts';
 import { ENV, WINDOWS, inTemp } from './harness-bench.ts';
@@ -88,6 +88,30 @@ test('R-90: harness-count, an assertion the harness counts keeps its meaning: ma
   }
   assert.doesNotMatch(text, /z/);
   assert.throws(() => assert.doesNotMatch(text, /b/), /expected to not match/);
+});
+
+test('R-49: a test of a file that asserts nothing fails the run, whether it is empty or only waits for the timer of the test before it', () => {
+  const folder = testFolder('lawcheck-count-');
+  try {
+    const file = join(folder.dir, 'scratch.test.ts');
+    writeFileSync(
+      file,
+      [
+        `import { test } from 'node:test';`,
+        `import assert from 'node:assert/strict';`,
+        `test('test 1: asserts', () => { assert.equal(2 + 2, 4); });`,
+        `test('test 1: asserts nothing', async () => { await new Promise((done) => setTimeout(done, 50)); });`,
+      ].join('\n'),
+    );
+    const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_TIE: '', LAWCHECK_STARTED: '' };
+    delete env.NODE_TEST_CONTEXT;
+    const harness = pathToFileURL(join(ROOT, 'tests', 'harness', 'tool.ts')).href;
+    const run = spawnSync(process.execPath, ['--test', `--import=${harness}`, file], { cwd: folder.dir, env, encoding: 'utf8' });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stdout + run.stderr, /harness-count: the test made no assertion/);
+  } finally {
+    folder.remove();
+  }
 });
 
 test('harness-count: a test that starts the tool and reads none of its outputs fails', async () => {

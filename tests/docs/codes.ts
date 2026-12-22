@@ -11,7 +11,7 @@ const BY: Record<string, string[]> = {
   'tests 232, 233, 236, 241 and 277: file-too-large, text-too-large, too-many-findings, file-unwritable and memory-too-large, in text and in JSON, and the commands their next lines name': ['file-too-large', 'text-too-large', 'too-many-findings', 'file-unwritable', 'memory-too-large'],
   'test 239: stopped, in text and in JSON, and the command its next line names': ['stopped'],
   'check-slice §6: file-unreadable, in text and in JSON, and its next line gets further': ['file-unreadable'],
-  'test 1643: file-changed, in text and in JSON, and its next line gets further': ['file-changed'],
+  'test 1655: file-changed, in text and in JSON, and its next line gets further': ['file-changed'],
   'test 1075: law-from-unreachable, in text and in JSON, and its next line': ['law-from-unreachable'],
   'test 1111: law-from-packages, in text and in JSON, and its next line': ['law-from-packages'],
 };
@@ -20,6 +20,6 @@ const NIGHTLY = 'tests/limits/large.nightly.test.ts > ';
 
 export const claims: Claims = {
   ...Object.fromEntries(Object.entries(BY).flatMap(([name, codes]) => codes.map((code) => [`block 1 under "${code}"`, CODES + name]))),
-  'block 1 under "rules-too-slow"': `${NIGHTLY}test 251: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds`,
+  'block 1 under "rules-too-slow"': `${NIGHTLY}test 1640: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds`,
   'block 1 under "step-too-slow"': `${NIGHTLY}test 255: S1-1, a step that never ends, typing against a content pattern that backtracks, ends as step-too-slow after 30 seconds`,
 };

@@ -34,7 +34,8 @@
       "tests/guard/**"
     ],
     "ci": [
-      ".github/workflows/**"
+      ".github/workflows/**",
+      "tests/release/*.ts"
     ],
     "harness": [
       "tests/harness/**",

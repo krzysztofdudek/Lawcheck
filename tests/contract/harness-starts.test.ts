@@ -29,7 +29,7 @@ test('question 95: harness: the packed tarball starts as the package bin, and no
     const version = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
     assert.equal((await startTool(dir, ['--version'], ENV, { cli }).ended).stdout, `${version}\n`);
     assert.throws(() => startProgram([CLI], dir, ENV), /is Lawcheck itself/);
-    assert.throws(() => startProgram([HOOK, 'stop'], dir, ENV), /is Lawcheck itself/);
+    assert.throws(() => startProgram([HOOK, 'session-start'], dir, ENV), /is Lawcheck itself/);
     assert.throws(() => startProgram([cli], dir, ENV), /is Lawcheck itself/);
   });
 });
@@ -47,7 +47,7 @@ test('question 95: harness: a start of Lawcheck that does not come from the harn
       ['spawn', [process.execPath, [CLI, '--version']]],
       ['spawnSync', [process.execPath, [CLI.split('\\').join('/'), 'check']]],
       ['execFile', [process.execPath, [join(dir, 'copy', 'dist', 'cli.js')]]],
-      ['execFileSync', [process.execPath, [HOOK, 'stop']]],
+      ['execFileSync', [process.execPath, [HOOK, 'session-start']]],
       ['exec', [`node ${join('dist', 'cli.js')} check`]],
       ['execSync', [`"${process.execPath}" "${CLI}" check`]],
       ['fork', [CLI, ['check']]],

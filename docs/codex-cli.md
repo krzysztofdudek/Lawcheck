@@ -1,25 +1,6 @@
 # Lawcheck in Codex
 
-In Codex, an agent writes `console.log` into `src/core/total.ts`. The [law](concepts.md#law) of the repository forbids that call there. With the Lawcheck plugin for Codex CLI, the agent sees the [finding](concepts.md#finding) after its tool `apply_patch` writes the file. A turn is the work the agent does for one message of yours. Before the agent ends its turn, the plugin checks the files it changed in the turn. While those files break the law, the plugin sends the agent back to work. At the start of a session, the plugin gives the agent a summary of the law.
-
-The outputs below come from a repository with this law. Its [script rule](concepts.md#script-rule) `no-console` is the rule of [The first type and the first rule](first-law.md). The file `src/core/total.ts` has the [type](concepts.md#type) `library`:
-
-```yaml
-lawcheck: 0.1.0
-
-rules:
-  no-console:
-    why: Only the command layer writes to the terminal.
-
-types:
-  library:
-    about: The code every command shares.
-    paths: ["src/core/**"]
-    rules: [no-console]
-  command:
-    about: The entry points of the command line.
-    paths: ["src/cli/**"]
-```
+The Lawcheck plugin for Codex CLI gives the agent your [law](concepts.md#law) at the start of every session. The agent then knows the boundaries of the repository before it writes code, and the command that checks them.
 
 ## 1. Install Lawcheck
 
@@ -38,9 +19,9 @@ codex plugin marketplace add krzysztofdudek/Lawcheck
 codex plugin add lawcheck@lawcheck-marketplace
 ```
 
-Then start `codex` in the repository and type `/hooks`. Trust the four hooks of Lawcheck there. A hook is a command that Codex runs at a set moment of a session, such as after an edit. Codex runs no hook of a plugin until you trust it. At the start of a session, Codex warns you about hooks that wait for your review, and the warning tells you to open `/hooks` ([Codex's page on hooks](https://learn.chatgpt.com/docs/hooks), read on 2026-11-24). An update of the plugin can change a hook, or a script that a hook runs. After that update, trust the hook again in `/hooks`.
+Then start `codex` in the repository and type `/hooks`. Trust the hook of Lawcheck there. A hook is a command that Codex runs at a set moment of a session, here its start. Codex runs no hook of a plugin until you trust it. At the start of a session, Codex warns you about hooks that wait for your review, and the warning tells you to open `/hooks` ([Codex's page on hooks](https://learn.chatgpt.com/docs/hooks), read on 2026-11-24). An update of the plugin can change the hook, or a script that it runs. After that update, trust the hook again in `/hooks`.
 
-The hooks need `node` and `git` on the `PATH`. Two of the hooks, the one after an edit and the one before the end of a turn, run `lawcheck check`. That command runs the repository's script rules on your machine, with your rights. A script rule is code of the repository, as its tests are. Use the plugin only in a repository whose code you would run yourself.
+The hook needs `node` on the `PATH`. The hook runs the `lawcheck` program on your machine, with your rights. With a `runner` setting other than `global`, the files of the repository choose that program ([Settings](config.md#runner)). Use the plugin only in a repository whose code you would run yourself.
 
 ## 3. Start a session
 
@@ -50,83 +31,28 @@ The plugin gives the agent the text that `lawcheck prime` prints. It does so at 
 $ lawcheck prime
 ```
 
-## 4. See the check after an edit
+## 4. Set up the gate
 
-The agent writes `src/core/total.ts` with `apply_patch`. After the edit, the plugin runs `lawcheck check ./src/core/total.ts`. The agent gets this text:
+The plugin checks no file. The agent runs `lawcheck check` itself, as the text of the session start tells it, and an agent can skip that. A git hook or a CI job that runs `lawcheck check` judges the code on each commit, push or pull request. Set one up as [CI and git hooks](ci.md) says.
 
-```output
-Lawcheck: after this edit, src/core/total.ts breaks the law of this repository. lawcheck check ./src/core/total.ts printed:
-
-lawcheck: FAIL  1 error in 1 named file
-
-src/core/total.ts:2  error[no-console]  writes to the terminal with console.log
-  why:  Only the command layer writes to the terminal.
-
-next: fix src/core/total.ts:2
-```
-
-One `apply_patch` can write several files. The plugin then checks them all in one `lawcheck check`.
-
-The check after an edit does not see a file that the agent writes through the shell, for example with a here-document. The check before the end of the turn judges every file of the turn, and so it catches a file written through the shell.
-
-## 5. See the check before the agent finishes
-
-Before the agent ends its turn, the plugin checks every file that changed in the turn. While those files break the law, the plugin sends the agent back to work with this text:
-
-```output
-Lawcheck: the files that changed in this turn break the law of this repository. Fix the code, then finish; if a fix needs the user's word, tell the user what blocks you and finish. lawcheck check on those files printed:
-
-lawcheck: FAIL  1 error in 1 named file
-
-src/core/total.ts:2  error[no-console]  writes to the terminal with console.log
-  why:  Only the command layer writes to the terminal.
-
-next: fix src/core/total.ts:2
-```
-
-The plugin sends the agent back at most three times in one turn. It does not send the agent back twice in a row for the same output. The plugin can let the agent finish while the check still fails. Codex then shows you this line under the turn:
-
-```output
-Lawcheck: the turn ended while the check of its files still fails. lawcheck check shows why.
-```
-
-## 6. Switch off one of the checks
-
-Codex gives a plugin no settings. You switch the two checks off with environment variables, in the environment where you start `codex`. This line starts Codex with no check after an edit:
-
-```text
-LAWCHECK_PLUGIN_CHECK_AFTER_EDIT=false codex
-```
-
-`LAWCHECK_PLUGIN_CHECK_BEFORE_STOP=false` switches off the check before the agent finishes. It also switches off the message for you at the end of a turn. The plugin reads `false`, `0`, `no` and `off` as off, in upper or lower case. The page [The Claude Code plugin](plugin.md) says what each hook does. It also says in which cases a hook prints nothing.
-
-## 7. Write the first law
+## 5. Write the first law
 
 The plugin holds one skill, `lawcheck:setup`. A skill is a set of instructions that the agent follows for one task. This skill writes the first law of a repository with you. It changes nothing outside `.lawcheck/`, except a CI job you ask for. Type `$lawcheck:setup` in Codex, followed by what you want, or ask the agent for a law in your own words: the agent can start the skill itself. In a folder with no law, the plugin tells the agent to write no law you did not ask for. The skill can also give you advice on the architecture of your code, or plan a target: the law your code should reach. You ask for either in the words you type after the command. [The setup skill](plugin.md#the-setup-skill) says what the skill does. The agent asks its questions in a message. Its last message names the next step.
 
 ## What this integration does not do
 
-- Codex runs none of the plugin's hooks until you trust them in `/hooks`. After an update changes a hook, that hook needs your trust again.
-- After an edit, it checks no file that a shell command wrote. The check before the end of the turn judges that file.
-- It has no switch for the setup skill. The skill starts only when you type `$lawcheck:setup`.
-- It has no settings in Codex. Two environment variables switch its checks off.
+- It checks no file and sends no agent back. The gate of [CI and git hooks](ci.md) checks the code.
+- Codex runs the plugin's hook only after you trust it in `/hooks`. After an update changes the hook, it needs your trust again.
+- It has no switch for the setup skill, and no settings.
 - It is not in Codex's own directory of plugins. It comes from the marketplace of the Lawcheck repository.
-- `codex exec` runs Codex with no interactive window. It does not print the plugin's messages for you. The agent still gets every text. In the Codex window, you see the messages under the turn.
-- [The trial](#the-trial) ran on Linux, in a container. It did not run on macOS or Windows.
+- `codex exec` runs Codex with no interactive window. It does not print the plugin's message for you. The agent still gets every text.
 
-## The trial
-
-On 2026-11-23 the plugin ran in 38 real sessions of Codex CLI 0.171.0. Codex sent its model calls to an endpoint that answered with Claude Sonnet 5.5. 24 of the sessions ran in the repository of one small shop. Each of them got the same prompt: add a discount to the core code and show the saved amount as money. The file `tests/agent/result-codex.json` of the Lawcheck repository holds every session.
-
-- With the whole plugin, the law reached the agent in 10 of 10 sessions. No session imported the API code into the core. All 10 ended with passing tests and a passing `lawcheck check`.
-- Without a law and without the plugin, 0 of 10 sessions imported the API code into the core.
-- The trial counted 3 sessions with a `lawcheck` that fails every check. In each of them, the plugin sent the agent back three times and then let it finish. The trial left out a fourth session. In that session, the agent started `lawcheck` from the shell, and the trial's log does not show that call.
-- No session in the shop imported the API code into the core. So the other 14 sessions ran in a second repository, with a task of its own. 12 of them had only the hook after an edit, and no agent broke the law in them. The other 2 had only the hook before the end of a turn, and no agent broke the law in them either. None of the 14 sessions shows the plugin making an agent fix a breach. A test of the Lawcheck repository plants a breach instead. It checks that the hook before the end of the turn sends the agent back.
+On 2026-11-23 an earlier version of the plugin, which also checked files, ran in real sessions of Codex CLI 0.171.0 on Linux. The law reached the agent in 10 of the 10 sessions that ran the whole plugin. No session ran on macOS or Windows.
 
 ## If it goes wrong
 
-- Nothing happens in a session. Codex skips a hook you have not trusted. Type `/hooks` and trust the hooks of Lawcheck.
+- Nothing happens in a session. Codex skips a hook you have not trusted. Type `/hooks` and trust the hook of Lawcheck.
 - The agent gets the message that `lawcheck prime` did not run because `lawcheck was not found`. The plugin starts Lawcheck with the command of the `runner` setting, and it found no Lawcheck there. By default that command is `lawcheck` on your `PATH`. Install Lawcheck as [Install Lawcheck](#_1-install-lawcheck) says, then start a new session.
-- The agent ended its turn, and CI fails. The plugin judges the files of the turn alone, with no [base](concepts.md#base). It never passes `--review`. CI judges the whole [change](concepts.md#change). It fails with `not-reviewed` when a reviewer rule has no verdict for a file ([CI and git hooks](ci.md)).
+- The agent said it was done, and the code breaks the law. The plugin checks no file. Set up the gate of [CI and git hooks](ci.md).
 
 Next: [Lawcheck in GitHub Copilot CLI](copilot-cli.md)

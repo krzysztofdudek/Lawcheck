@@ -148,12 +148,8 @@ A script rule fits what code can find in the text of a file: a call, a name, a l
 
 ### The Claude Code plugin
 
-The plugin runs Lawcheck inside a Claude Code session at three moments:
+At the start of a Claude Code session, the plugin gives the agent the output of `lawcheck prime`. It checks no file. The agent runs `lawcheck check` itself, and a git hook or a CI job judges the change ([CI and git hooks](ci.md)).
 
-- at the start of the session, it gives the agent the output of `lawcheck prime`;
-- after each edit the agent makes with `Write`, `Edit` or `NotebookEdit`, it checks the edited file;
-- when the agent is about to finish its answer to your prompt, it checks the files the agent changed for that prompt. While they break the law, it sends the agent back, three times at most.
-
-[The Claude Code plugin](plugin.md) has every hook and setting.
+[The Claude Code plugin](plugin.md) says what its hook and its skill do.
 
 Next: [Lawcheck and the tools you already use](other-tools.md)

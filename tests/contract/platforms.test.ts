@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLATFORM_PROMISES, promiseOf, testIds } from '../harness/promises.ts';
-import { groupDirs, nightly, perPushFiles, perPushTests, PLATFORM_BEHAVIOURS, PLATFORM_TESTS, ROOT, setFiles, TESTS, walk } from '../harness/sets.ts';
+import { groupDirs, nightly, PLATFORM_BEHAVIOURS, PLATFORM_TESTS, ROOT, setFiles, TESTS, walk } from '../harness/sets.ts';
 import type { PlatformTest } from '../harness/sets.ts';
+import { readPlan } from '../harness/shards.ts';
 import { PLATFORM_SKIPS } from '../harness/skips.ts';
 
 type Other = 'win32' | 'darwin';
@@ -243,18 +244,8 @@ test('question 95: no test that carries a promise of PLATFORM_PROMISES is Linux 
   assert.deepEqual(missing, []);
 });
 
-test('question 95: per push, Linux runs the whole commit set, and Windows and macOS the declared tests of the files that hold them', () => {
-  assert.deepEqual(perPushFiles('linux'), commitFiles);
-  assert.equal(perPushTests('linux', commitFiles), null);
-  for (const system of OTHERS) {
-    const files = perPushFiles(system);
-    const declared = PLATFORM_TESTS.filter((entry) => entry.systems.includes(system));
-    assert.deepEqual(files, [...new Set(declared.map((entry) => entry.file))].sort());
-    assert.deepEqual(perPushTests(system, files), declared.map((entry) => entry.test));
-    const one = files[0]!;
-    assert.deepEqual(perPushTests(system, [one]), declared.filter((entry) => entry.file === one).map((entry) => entry.test));
-    assert.ok(files.length > 0 && files.length < commitFiles.length, `${system}: ${files.length} of ${commitFiles.length} files`);
-  }
+test('question 95: Windows and macOS run every file of the commit set in their shards, whatever PLATFORM_TESTS names', () => {
+  for (const system of OTHERS) assert.deepEqual(readPlan().shards[system]!.flat().sort(), commitFiles, system);
 });
 
 test('R-96: the test of a reader that stops early runs per push on macOS as well as on Windows, since macOS reports the pipe its reader closed as ENOTCONN', () => {

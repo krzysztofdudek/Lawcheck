@@ -277,7 +277,7 @@ async function sentDuring(body: () => Promise<void>): Promise<Sent[]> {
   return sent;
 }
 
-test('test 1641: a runner gets the paths of the types once, and every rule in it finds them there', async () => {
+test('test 1654: a runner gets the paths of the types once, and every rule in it finds them there', async () => {
   const names = "export function check({ files: [file], repo }) { return [{ message: `${process.pid} ${repo.filesOf('source').join(' ')} ${file.lines.join('|')}` }]; }\n";
   await withRules({ 'one.mjs': names, 'two.mjs': names, 'three.mjs': names }, async (_root, task) => {
     let said: string[][] = [];

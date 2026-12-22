@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { perPushFiles, ROOT } from './sets.ts';
+import { commitFiles, ROOT } from './sets.ts';
 
 export const PLAN = join(ROOT, 'tests', 'harness', 'shards.json');
 export const SYSTEMS = ['linux', 'win32', 'darwin'] as const;
@@ -75,10 +75,9 @@ export function plannedWalls(plan: Plan, system: (typeof SYSTEMS)[number]): numb
   return (plan.shards[system] ?? []).map((files) => wallOf(files, cost, measured?.slots ?? 1));
 }
 
-export function planProblems(plan: Plan, filesOf: (system: (typeof SYSTEMS)[number]) => string[] = perPushFiles): string[] {
+export function planProblems(plan: Plan, files = commitFiles()): string[] {
   const problems: string[] = [];
   for (const system of SYSTEMS) {
-    const files = filesOf(system);
     const shards = plan.shards[system];
     if (!shards || shards.length === 0) { problems.push(`${system}: tests/harness/shards.json plans no shard`); continue; }
     const seen = new Map<string, number[]>();
@@ -86,7 +85,7 @@ export function planProblems(plan: Plan, filesOf: (system: (typeof SYSTEMS)[numb
     for (const file of files) if (!seen.has(file)) problems.push(`${system}: ${file} is in no shard`);
     for (const [file, where] of seen) {
       if (where.length > 1) problems.push(`${system}: ${file} is in shards ${where.join(' and ')}`);
-      if (!files.includes(file)) problems.push(`${system}: shard ${where[0]} names ${file}, which is not a test file of the per-push set of ${system}`);
+      if (!files.includes(file)) problems.push(`${system}: shard ${where[0]} names ${file}, which is not a test file of the commit set`);
     }
     shards.forEach((list, i) => { if (list.length === 0) problems.push(`${system}: shard ${i + 1} holds no file`); });
   }
@@ -112,7 +111,7 @@ export function matrix(plan: Plan, all: Run[], event?: string): { outputs: Recor
   const problems: string[] = [];
   const runs = runsFor(all, event);
   for (const run of all) if (!(SYSTEMS as readonly string[]).includes(run.system)) problems.push(`the run ${run.os} Node ${run.node} names ${run.system}, which is not one of ${SYSTEMS.join(', ')}`);
-  for (const system of SYSTEMS) {
+  for (const system of new Set(all.map((run) => run.system))) {
     const mine = runs.filter((run) => run.system === system);
     const count = plan.shards[system]?.length ?? 0;
     if (mine.length === 0) problems.push(event === 'pull_request' ? `no run of ${system} in a pull request` : `no run of ${system} per push`);
@@ -202,7 +201,7 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === fileURLTo
   for (const system of SYSTEMS) {
     if (slots[system] !== undefined && plan.measured[system] !== undefined) plan.measured[system]!.slots = slots[system]!;
     const count = counts[system] ?? plan.shards[system]?.length ?? 1;
-    plan.shards[system] = balance(perPushFiles(system), plan.measured[system]?.cost ?? {}, count, plan.measured[system]?.slots ?? 1);
+    plan.shards[system] = balance(commitFiles(), plan.measured[system]?.cost ?? {}, count, plan.measured[system]?.slots ?? 1);
   }
   writeFileSync(PLAN, `${JSON.stringify(plan, null, 2)}\n`);
   for (const system of SYSTEMS) {

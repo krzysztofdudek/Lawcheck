@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { failedTests, judge, judgeShards, mergeProblems, parseRunStarted, profile, readShards, summary, tied, type Event, type Judge, type Shard } from '../harness/merge.ts';
+import { failedTests, judge, judgeShards, mergeProblems, parseRunStarted, profile, readShards, summary, type Event, type Judge, type Shard } from '../harness/merge.ts';
 import { judgeRun } from '../harness/reporter.ts';
 import { startProgram, testFolder } from '../harness/tool.ts';
-import { perPushFiles, ROOT } from '../harness/sets.ts';
+import { commitFiles, ROOT } from '../harness/sets.ts';
 import { repoPath, SYSTEMS, type Plan } from '../harness/shards.ts';
 import { ok, recorded, shard } from './shards-bench.ts';
 
@@ -25,17 +25,14 @@ test('question 95: the merge of one system finds a shard that did not report, a 
   assert.equal(failedTests([...shard(1, 2, files).events, ...failing.events]), 1);
 });
 
-test('question 95: the merge of Windows or macOS finds a selected test that did not run, one that ran twice, and one that is not selected', () => {
-  const files = ['tests/unit/a.test.ts'];
-  const plan: Plan = { measured: {}, shards: { linux: [files], win32: [files], darwin: [files] } };
-  const run = (names: string[]): Shard => ({ meta: { system: 'win32', node: 'v24', shard: 1, of: 1, files, started: 0, ended: 1, status: 0 }, events: names.map((n) => ok(files[0]!, n)) });
-  const selected = [{ file: files[0]!, test: 'test 1: a' }, { file: files[0]!, test: 'test 2: b' }];
-  assert.deepEqual(mergeProblems({ system: 'win32', plan }, [run(['test 1: a', 'test 2: b'])], files, selected), []);
-  assert.deepEqual(mergeProblems({ system: 'win32', plan }, [run(['test 1: a', 'test 1: a', 'test 3: c'])], files, selected), [
-    'tests/unit/a.test.ts > test 1: a ran 2 times on win32',
-    'tests/unit/a.test.ts > test 2: b is selected for win32 and did not run',
-    'tests/unit/a.test.ts > test 3: c ran on win32, and PLATFORM_TESTS does not select it there',
-  ]);
+test('question 95: the merge of Windows or macOS finds a file of the commit set that ran in no shard there, and one that ran and is none of it', () => {
+  const [a, b, c] = ['tests/unit/a.test.ts', 'tests/unit/b.test.ts', 'tests/unit/c.test.ts'] as const;
+  for (const system of ['win32', 'darwin']) {
+    const plan: Plan = { measured: {}, shards: { [system]: [[a, c]] } };
+    const run: Shard = { meta: { system, node: 'v24', shard: 1, of: 1, files: [a, c], started: 0, ended: 1, status: 0 }, events: [ok(a, 'test 1: a'), ok(c, 'test 3: c')] };
+    assert.deepEqual(mergeProblems({ system, plan }, [run], [a, c]), []);
+    assert.deepEqual(mergeProblems({ system, plan }, [run], [a, b]), [`${b} ran in no shard on ${system}`, `${c} ran in shard 1 on ${system}, and it is not a test file of the commit set`]);
+  }
 });
 
 async function* replay(events: Event[]): AsyncGenerator<Event> {
@@ -54,7 +51,7 @@ test('question 95: the merge reads a shard recorded on Windows against the root 
     const { shards, problems } = readShards(dir);
     assert.deepEqual(problems, []);
     const plan: Plan = { measured: {}, shards: { linux: [files], win32: [files], darwin: [files] } };
-    assert.deepEqual(mergeProblems({ system: 'win32', plan }, shards, files, [{ file: files[0]!, test: 'test 1: a' }]), []);
+    assert.deepEqual(mergeProblems({ system: 'win32', plan }, shards, files), []);
     assert.equal(shards[0]!.events[0]!.data.file, join(ROOT, files[0]!));
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -69,19 +66,14 @@ test('question 95: the reporter judges a run against the SLOW_TESTS of the syste
   assert.match(await on('linux'), new RegExp(`no entry in SLOW_TESTS for linux\\n +4400 ms  ${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
 });
 
-test('question 95: the merge of Windows or macOS counts a selected test that skipped or is todo as not run, unless PLATFORM_SKIPS skips it whole there', () => {
+test('question 95: a test that skipped or is todo turns the merged run of Windows or macOS red, unless PLATFORM_SKIPS skips it whole there', async () => {
   const file = 'tests/acceptance/law.test.ts';
   const excused = 'check-slice §6: a law that cannot be read is law-invalid';
-  const plan: Plan = { measured: {}, shards: { linux: [[file]], win32: [[file]], darwin: [[file]] } };
-  const run = (system: 'win32' | 'darwin', events: Event[]): Shard => ({ meta: { system, node: 'v24', shard: 1, of: 1, files: [file], started: 0, ended: 1, status: 0 }, events });
   const event = (name: string, extra: Record<string, unknown>): Event => ({ type: 'test:pass', data: { file: join(ROOT, file), name, nesting: 0, details: { duration_ms: 1 }, ...extra } });
-  const selected = [{ file, test: 'test 1: a' }, { file, test: 'test 2: b' }, { file, test: excused }];
-  const events = [event('test 1: a', { skip: true }), event('test 2: b', { todo: true }), event(excused, { skip: 'chmod on Windows sets only the read-only flag' })];
-  assert.deepEqual(mergeProblems({ system: 'win32', plan }, [run('win32', events)], [file], selected), [
-    `${file} > test 1: a is selected for win32 and was skipped, so it did not run, and PLATFORM_SKIPS does not excuse it there`,
-    `${file} > test 2: b is selected for win32 and was marked todo, so it did not run, and PLATFORM_SKIPS does not excuse it there`,
-  ]);
-  assert.ok(mergeProblems({ system: 'darwin', plan }, [run('darwin', events)], [file], selected).includes(`${file} > ${excused} is selected for darwin and was skipped, so it did not run, and PLATFORM_SKIPS does not excuse it there`));
+  const skipped = event(excused, { skip: 'chmod on Windows sets only the read-only flag' });
+  const red = async (system: 'win32' | 'darwin', ...events: Event[]) => (await judgeRun(replay([event('test 3: c', {}), ...events]), { system, started: null, target: 0 })).red;
+  assert.deepEqual([await red('win32'), await red('win32', skipped), await red('darwin', skipped)], [false, false, true]);
+  for (const extra of [{ skip: true }, { todo: true }]) assert.equal(await red('win32', event('test 1: a', extra)), true, JSON.stringify(extra));
 });
 
 test('question 95: the merge fails whenever the reporter judges the merged run red, and passes the run the reporter passes', async () => {
@@ -194,22 +186,21 @@ test('question 95: the start of a run is read from the timestamp GitHub gives, a
   for (const value of ['', 'null', '1763257800', '2026-11-16', '2026-11-16T01:50:00+01:00', '2026-13-45T99:99:99Z']) assert.equal(parseRunStarted(value), null, JSON.stringify(value));
 });
 
-test('question 95: the run-time tie of tests/contract/tie.ts judges only the merged run of Linux, which runs the whole commit set; Windows and macOS are judged without it, whatever the environment held', async () => {
+test('question 95: the run-time tie of tests/contract/tie.ts judges the merged run of every system, whatever the environment held', async () => {
   const seen: Record<string, string | undefined> = {};
   const before = process.env.LAWCHECK_TIE;
-  process.env.LAWCHECK_TIE = '1';
+  process.env.LAWCHECK_TIE = '';
   try {
     for (const system of SYSTEMS) {
-      const files = perPushFiles(system);
+      const files = commitFiles();
       const one: Shard = { meta: { system, node: 'v24', shard: 1, of: 1, files, started: 0, ended: 1, status: 0 }, events: [] };
       await judgeShards({ system, plan: { measured: {}, shards: { [system]: [files] } } }, [one], files, { verdict: async () => { seen[system] = process.env.LAWCHECK_TIE; return { text: '', red: false }; } });
-      assert.equal(process.env.LAWCHECK_TIE, '1', `${system}: the environment is given back`);
+      assert.equal(process.env.LAWCHECK_TIE, '', `${system}: the environment is given back`);
     }
   } finally {
     if (before === undefined) delete process.env.LAWCHECK_TIE; else process.env.LAWCHECK_TIE = before;
   }
-  assert.deepEqual(seen, { linux: '1', win32: undefined, darwin: undefined });
-  assert.deepEqual(SYSTEMS.map((system) => tied(system, perPushFiles(system))), [true, false, false]);
+  assert.deepEqual(seen, { linux: '1', win32: '1', darwin: '1' });
 });
 
 test('test 1601: a shard run again counts by its last attempt, and a shard whose last attempt recorded nothing is red', async () => {

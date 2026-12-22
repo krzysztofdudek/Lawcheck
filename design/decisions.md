@@ -46,9 +46,9 @@ Why: the hook was stopped and did not fail, and Claude Code has already given up
 
 ## 58. Acceptance tests that run outside `npm test`
 
-CI runs two checks in jobs of their own: `npm run real`, which needs the network, in the job `real`, and `claude plugin validate .` and `claude plugin validate ./plugin`, with a pinned Claude Code, in the job `plugin`. One runs by hand before a release: a person reads the README and the plugin's files for their wording and for names of other tools. The agent trial, `npm run agent-trial`, runs by hand on the host, and no release of the Claude Code plugin waits for it. Test 181 reads `tests/agent/result.json`, which the trial writes, so it fails until the trial has run once.
+CI runs two checks in jobs of their own: `npm run real`, which needs the network, in the job `real`, and `claude plugin validate .` and `claude plugin validate ./plugin`, with a pinned Claude Code, in the job `plugin`. One runs by hand before a release: a person reads the README and the plugin's files for their wording and for names of other tools.
 
-Why: each needs something `npm test` does not have: the network, Claude Code, a live agent, or a person's reading.
+Why: each needs something `npm test` does not have: the network, Claude Code, or a person's reading.
 
 ## 71. An ambiguous use whose every candidate is forbidden
 
@@ -68,7 +68,7 @@ Every input has a named, measured limit: the largest file read as text, the coun
 
 Why: reading every file as a stream would be a large rewrite for text files over 512 MB, which almost nobody has.
 
-Decision [243](#243-a-run-judges-its-files-in-portions) takes the limits on the size of a file and of the text of a run away. The named limit of an input is then the memory of the run.
+Decision [245](#245-a-run-judges-its-files-in-portions) takes the limits on the size of a file and of the text of a run away. The named limit of an input is then the memory of the run.
 
 ## 75. When the tests with a live model run
 
@@ -174,7 +174,7 @@ A rule calls `file.tree()` and `file.uses()`, and the runner asks the tool for t
 
 Why: a rule that does not ask parses nothing, and a key in the law would only repeat what the call already says. The runner reads only the root and Lawcheck's folder, and a package manager can install the parsing library outside that folder. Opening another folder to the runner would change the promise I-runner-1. The library's own objects change between its versions, while Lawcheck's keys stay. A batch per rule parses a name-binding group, Java or C#, once per rule instead of once per file. Krzysztof, 2026-11-23 (translated from Polish): "I want script rules to have access to the AST of the file."
 
-Decision [243](#243-a-run-judges-its-files-in-portions) reads the uses of one portion of the files at a time, in one read for the rules and for `may_use`, and gives a file past 512 KiB its tree and its uses.
+Decision [245](#245-a-run-judges-its-files-in-portions) reads the uses of one portion of the files at a time, in one read for the rules and for `may_use`, and gives a file past 512 KiB its tree and its uses.
 
 ## 163. The base from the variables of the CI service
 
@@ -198,7 +198,7 @@ Why: a team that paid its debt had no way to keep it at zero, since `--full` onl
 
 In Java, Kotlin, C#, Ruby and Rust, a run that reads the uses of one file reads what every file of its group declares. `readUses` keeps that in `.lawcheck/.local/readers/<group>`, one pack per group: for each file, the keys it declares and, in C#, its global usings. An entry is found by a sha256 of the pack format, the versions of Lawcheck and Runes, the extractor's revision, the grammar's digest (runtime and grammar WASM), the language, the path and the text. A file whose uses the run reads is always parsed; only a file read for what it declares is taken from the pack. A pack starts with its own sha256; one that does not match, holds another shape or is larger than 64 MiB counts as empty. A run that read every file writes only its own entries, so a pack holds at most one entry per file of the group. A run a reader failure stopped keeps the entries it did not reach. A write goes to a temporary file and is renamed over the pack, so two runs at once each leave a whole pack. A pack is neither read nor written when git lists a file under `.lawcheck/.local/` in any case of its letters, when `.lawcheck`, `.lawcheck/.local` or `readers` is a link or not a folder or holds `.git`, or when the pack is not a regular file. Any error of reading or writing a pack costs only the parse. After the last parse the run marks the step `resolving the uses`, so the memory it gains from there counts against no file.
 
-`check` without `--review` now writes into `.lawcheck/.local/`, and so does every hook that starts it. The harness allows that write for `check` and the hooks (harness-7).
+`check` without `--review` now writes into `.lawcheck/.local/`. The harness allows that write for `check` (harness-7).
 
 `node tests/real/speed.ts`, after `npm run build`, measures one changed file in guava at fce80fd and in Newtonsoft.Json at 52fa3ae, the commits of the measurement of 2026-11-15 (6.1 s and 4.2 s then). It checks that each run with the cache prints what the same run without it prints, before and after a changed, a renamed and a deleted file, and in `--full`. It fails when the median of `SPEED_RUNS` checks with the cache passes `ONE_FILE_CHECK_MS`, 500 ms. It runs by hand in the dev container, not in CI.
 
@@ -230,9 +230,7 @@ Why: the base comes from `--base`, `LAWCHECK_BASE` and now from the variables of
 
 `check` against a base reads each changed file at the merge base of `HEAD` and the base, parses its waivers with the rules of the current law, and marks a waiver of the change as added when the base holds fewer waivers of its rule with its reason. Of equal waivers, those whose line the base lacks count as added first. The text output names them in a note under the first line, and the JSON gives each item of `waivers` the field `added`, null where no base was compared. The law-change note no longer lists waivers. A marker in a file that no type takes, or in a file under `ignored`, is not named, because it waives nothing; the law-change note names the pattern of `required` or `ignored` that a change adds or takes off. A file moved to a new path counts its waivers as added.
 
-The Claude Code plugin tells the user once, at the stop that ends a turn, which waivers the turn added and which files of the law it changed, and never sends the agent back for it (the owner's choice of 2026-11-23). The hook compares the text from the marker to the end of each line with the file at the start of the turn: `UserPromptSubmit` keeps those lines of each file that differs from `HEAD`, and `HEAD` holds the rest. The text of the message is built in `plugin/hooks/lib/turn.mjs` alone, so the plugins of other agents can send the same text.
-
-Why: an agent that cannot fix a breach adds a waiver and ends green, and the owner does not see it. Matching by rule and reason, not by line, keeps a waiver that only moved from being named on every edit near it. The hook reads text and not the parse of `check`, because `check` of named files has no base, and a file at the start of a turn may exist only on disk.
+Why: an agent that cannot fix a breach adds a waiver and ends green, and the owner does not see it. Matching by rule and reason, not by line, keeps a waiver that only moved from being named on every edit near it.
 
 ## 172. A waiver at the end of a multi-line import
 
@@ -277,13 +275,11 @@ Why: a rule that pairs files, a test with its spec or a handler with its contrac
 
 ## 179. The plugin's messages, and a reviewer rule with no reviewer
 
-Every text the plugin's hooks hand to the agent or the user is built in `plugin/hooks/lib/messages.mjs`. Each message after an edit, at the end of a turn and to the user starts with `Lawcheck:`, the name of the tool, where the output of `lawcheck` starts its lines with the command `lawcheck:`. The texts that stand in for the primer at the start of a session name Lawcheck in their first sentence, and a hook that fails prints `Lawcheck plugin:` and the cause on standard error. The message of decision 171 moved there from `plugin/hooks/lib/turn.mjs`. A plugin for another agent can import the same file, so the same case gives the same words on every agent. The description in `plugin/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` names the three tools the `PostToolUse` hook runs for, `Write`, `Edit` and `NotebookEdit`, since a file the agent writes from the shell is checked only at the end of the turn.
+Every text the plugin's hook hands to the agent or the user is built in `plugin/hooks/lib/messages.mjs`. The message to the user starts with `Lawcheck:`, the name of the tool, where the output of `lawcheck` starts its lines with the command `lawcheck:`. The texts that stand in for the primer name Lawcheck in their first sentence, and a hook that fails prints `Lawcheck plugin:` and the cause on standard error. Every agent gets the same words for the same case.
 
-When the law has a reviewer rule and `.lawcheck/config.yaml` sets no reviewer, `prime` replaces its line about `not-reviewed` with one that says so and asks the agent to tell the user once. The `SessionStart` hook finds that line in the output of `prime` by its start, kept in `PRIME_NO_REVIEWER`, and sends the user a message once per session, marked in the session's state. A config that Lawcheck cannot read gives the old line, since `check` stops on it anyway.
+When the law has a reviewer rule and `.lawcheck/config.yaml` sets no reviewer, `prime` replaces its line about `not-reviewed` with one that says so and asks the agent to tell the user once. The hook finds that line in the output of `prime` by its start, kept in `PRIME_NO_REVIEWER`, and sends the user a message as a session begins. A start whose `source` is `resume` or `compact` goes on with a session whose user has the message, so the hook leaves it out there and keeps no file about any session. A config that Lawcheck cannot read gives the old line, since `check` stops on it anyway.
 
-The `PostToolUse` hook forgets the last law error it handed over after a check that Lawcheck could run, with exit 0 or 1, so a law broken, fixed and broken again the same way reaches the agent again.
-
-Why: the hook reads no YAML, and a second reader of `.lawcheck/config.yaml` in the hook could disagree with Lawcheck about what is set, so it takes the answer from `prime`. A change of the wording of that line in `src/output/prime.ts` must change `PRIME_NO_REVIEWER` with it; test S6-5 runs the real `prime` and fails on a mismatch. The message goes at the start of the session, because a check of named files reports `not-reviewed` as a warning, and the hook at the end of a turn lets such a check pass in silence. Forgetting the error on a pass keeps the purpose of handing it over once: the user editing a broken law does not repeat it to the agent at every edit.
+Why: the hook reads no YAML, and a second reader of `.lawcheck/config.yaml` in the hook could disagree with Lawcheck about what is set, so it takes the answer from `prime`. A change of the wording of that line in `src/output/prime.ts` must change `PRIME_NO_REVIEWER` with it; test S6-5 runs the real `prime` and fails on a mismatch. What the `source` gives up: a session that was opened before the law had its reviewer rule gets no message when it is resumed. The agent still reads the line in the primer. An agent whose input names no `source`, as Cursor, gets the message at every start, a second one of the same session included.
 
 ## 180. One read of the uses serves every rule of a run, and no call pays for another rule's read
 
@@ -291,7 +287,7 @@ A run keeps the uses of each file it has read for a rule. A rule's first `uses()
 
 Why: the uses of a file do not depend on the batch that reads them (decision 162), so a second read gives nothing new. On a C# repository of 1,062 files, two rules that call `uses()` parsed 2,124 files and took 526 MiB, against 1,062 files and 385 MiB for one rule. While the tool read for the first rule, the first `uses()` of the second waited 3.1 seconds, and its 30 seconds ran. A rule that loops forever while other rules read gets that time on top of its 30 seconds; the 600 seconds of the run still bound it. A read waits for its grammar between the step that names its file and the parse, so a second read let in then wrote its own step, and memory-too-large named the other read's file and rule; the tool parses on one thread, so taking turns costs no time. When a batch failed as a whole on a file that could not be read, every file of the batch in its language failed with it, and the rule that asked first decided what every other rule got for those files. Runes keeps what it has read for a resolver, and a read that stops part-way leaves its entry half built: two TypeScript files importing an in-repo package, with another package.json unreadable, gave the first reader-failed and the second a use that leaves the repository.
 
-Decision [243](#243-a-run-judges-its-files-in-portions) keeps the uses for one portion of the files and no longer for the run.
+Decision [245](#245-a-run-judges-its-files-in-portions) keeps the uses for one portion of the files and no longer for the run.
 
 ## 181. A pass beside a doubtful verdict is a bad answer
 
@@ -307,13 +303,11 @@ Why: the step that runs out of memory belongs to one read, and that read served 
 
 ## 183. One hook for Claude Code and Codex
 
-The hook takes the agent after the event, as `--host codex`; without it the hook reads and answers as Claude Code does, so `plugin/hooks/hooks.json` is unchanged. `plugin/hooks/lib/hosts.mjs` describes each agent: where its input names the turn, which files an edit wrote, how the hook sends the agent back, and which variables switch the two checks off. Codex names the turn in `turn_id`. Its edit is one `apply_patch`, and the hook checks every file the patch adds, updates or moves to, in one `lawcheck check`. The hook sends Codex back with `{"decision": "block", "reason": ...}`. Codex gives a plugin no settings, so `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP` stand in for them, with the same values. The texts, limits, deadlines and the state file are the same for both agents. Codex reads `plugin/.codex-plugin/plugin.json`, which points to `plugin/hooks/codex.json`; there each hook is one command line, because Codex ignores `args`. Codex sets `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` for a plugin's hooks, so the command and the state file use them as in Claude Code.
+The hook takes the agent after the event, as `--host codex`; without it the hook reads and answers as Claude Code does. `plugin/hooks/lib/hosts.mjs` describes each agent: the command that starts the setup skill, the shape of the answer, and whether the agent shows a hook's message to the user. The texts, the limits and the deadline are the same for both. Codex reads `plugin/.codex-plugin/plugin.json`, which points to `plugin/hooks/codex.json`; there the hook is one command line, because Codex ignores `args`. Codex sets `CLAUDE_PLUGIN_ROOT` for a plugin's hooks, so the command uses it as in Claude Code.
 
-Codex shows `systemMessage` to the user in its window, as a line under the turn, and `codex exec` does not print it. So on Codex the plugin tells the user what it tells the user in Claude Code, and does not send the agent back to relay it, as it does on agents with no such field.
+Codex shows `systemMessage` to the user in its window, and `codex exec` does not print it.
 
-The plugin for an agent other than Claude Code ships only with a trial of real sessions of that agent that passes its thresholds: `npm run agent-trial -- --host <agent>` writes `tests/agent/result-<agent>.json`, and test 928 fails while that file is missing or misses a threshold. The trial runs in the shop of the film, `film/fixture/`, with the film's prompt, in five arms: no law and no plugin, the whole plugin, the edit hook alone, the prompt and stop hooks alone, and those two with a `lawcheck` that fails every check of a hook. The sizes are those of the owner's ruling proby-wtyczek-oszczednie: 10 sessions with no plugin, 10 with the whole plugin, 5 counted breaches in at most 15 runs for each hook alone, and 3 with the failing `lawcheck`. The design's thresholds scale with them: the law reaches the agent in every session of the whole plugin, none ends with an import of the API code into `src/core`, and 9 of 10 end clean; 4 of 5 counted breaches are fixed; 3 of 3 sessions with the failing `lawcheck` go back exactly three times and end. An arm stops as soon as its threshold is met or can no longer be met, the result file keeps every session as it ends, and a trial started again goes on from it, at a later commit too when `src/` and `plugin/` are the same there, so no session runs twice. When fewer than 3 of the 10 sessions with no plugin import the API code, the two arms of a hook alone run on the repository and task of the trial of Claude Code, `tests/agent/fixture` and `tests/agent/task.md`, as the design says, since the shop then gives them too few breaches. Codex passes on the arms with no plugin, with the whole plugin and with the failing `lawcheck`, by the owner's ruling codex-dowod: in its trial no session of an arm of a hook alone broke the law, so those arms stay in the result and decide nothing, and test 921 proves the check at the end of a turn with a planted breach.
-
-Why: one hook keeps one meaning of each case on every agent; a second hook per agent would drift from the first. Codex 0.171.0 passes the names of Claude Code's input (`session_id`, `cwd`, `tool_name`, `tool_input`, `stop_hook_active`), so the description of an agent stays small. The thresholds and arms come from the design of the plugins for other agents, and the trial of Claude Code keeps its own arms and `tests/agent/result.json`. Krzysztof, 2026-11-23 (translated from Polish), on the plugins for Codex, Copilot and Cursor: "All of them".
+Why: one hook keeps one meaning of each case on every agent; a second hook per agent would drift from the first. Codex 0.171.0 passes the names of Claude Code's input (`session_id`, `cwd`, `source`), so the description of an agent stays small. Krzysztof, 2026-11-23 (translated from Polish), on the plugins for Codex, Copilot and Cursor: "All of them".
 
 ## 184. explain --tree lists the nodes in a flat list, each with the index of its parent
 
@@ -333,7 +327,7 @@ Lawcheck ends a line at a line feed, with or without a carriage return before it
 
 Why: a finding's line, a waiver's line, the `lines` of a rule's file and the numbered lines of a reviewer's prompt are one count, and promise I-lines-1 says every finding's line lies inside the file's `lines`. A reader that numbered by its own count would put a finding on a line the file does not have. Runes counts a lone CR as a line end, so Lawcheck maps its line back to its own. The NUL test is the one git applies when it calls a file binary. A file that git shows as binary is binary here, and a UTF-16 file would need its encoding found and converted in every reader, rule and prompt, for a file a repository of code almost never holds. A list of file names that `uses-not-read` leaves out would be a second definition of what a use is, beside the readers; the warning never fails a run, and a `!` pattern in the type's `paths` clears it (docs/codes.md). `docs/languages.md` and `docs/law.md` state all three behaviours, and the tests named S4-9 hold the first two.
 
-Decision [243](#243-a-run-judges-its-files-in-portions) gives documents and data files no `uses-not-read`.
+Decision [245](#245-a-run-judges-its-files-in-portions) gives documents and data files no `uses-not-read`.
 
 ## 187. A pass beside a fail that does not parse is a bad answer
 
@@ -379,12 +373,6 @@ Why: the text is fitted to one budget and checked line by line, and the plugin a
 
 Why: to Lawcheck a sample and a package of a monorepo are the same thing, a folder with a law of its own, and `init` never starts a law above or below another ([Monorepo](../docs/monorepo.md)). A rule that left some laws out would be a list of paths that someone keeps up. A law written by hand is read like any other, so the refusal takes nothing from the user. Test R-3 holds the refusal, the line of `doctor` and the law written by hand.
 
-## 194. The check after an edit starts from the folder of the edited file, so a file of a sample repository below the root is judged by that sample's law
-
-The hook after an edit looks for `.lawcheck/law.yaml` from the folder of the edited file and upward, and the first law it finds judges the file ([The Claude Code plugin](../docs/plugin.md)). An agent that works in a repository and edits a file of a sample repository under `tests/` hears what the sample's law says about that file, not what the law of the repository says. The other hooks start from the folder of the session.
-
-Why: the plugin cannot tell a sample from a package of a monorepo, and the nearest law is what `lawcheck check` uses when the user runs it in that folder, so the hook says what the user would see there. Test R-4 holds both cases: a file in the sample goes to the sample's law, a file outside it to the law of the repository.
-
 ## 195. The landing page says when its build is ahead of its release
 
 The landing page takes its sentences from README.md and docs/ of the commit it is built from, and shows the version in package.json. When the Unreleased section of CHANGELOG.md holds text, the footer adds a line: this build also shows text for the next release, so a flag or command it names may not be in the shown version yet. A release deploys from its tagged commit, where Unreleased is empty and the line is absent.
@@ -393,13 +381,11 @@ Why: a build of `main` between two releases showed `--strict` under the version 
 
 ## 196. The plugin in GitHub Copilot CLI
 
-Copilot CLI reads `plugin/.plugin/plugin.json` before `plugin/.claude-plugin/plugin.json`, so it takes its own manifest, which points to `plugin/hooks/copilot.json`. There each hook runs `node` with its arguments and `${PLUGIN_ROOT}`, on Copilot's own events, `sessionStart`, `userPromptSubmitted`, `postToolUse` and `agentStop`, with the timeouts of `hooks.json` as `timeoutSec`, since Copilot's default is 30 seconds. The hook takes `--host copilot`. Copilot names the session in `sessionId` and gives no id of the turn. Its edit tools `create`, `edit` and `str_replace_editor` name the file in `toolArgs.path`, and `apply_patch` carries a patch, read as for Codex. The text for the agent is a top-level `additionalContext`, the hand-back is `{"decision": "block", "reason": ...}`, and the text after an edit is held to 10,000 bytes of UTF-8, under the 10 KB that Copilot takes. Copilot sets `CLAUDE_PLUGIN_DATA` for a plugin's hooks, so the state file sits where it sits in Claude Code, and the two switches are the variables of Codex.
+Copilot CLI reads `plugin/.plugin/plugin.json` before `plugin/.claude-plugin/plugin.json`, so it takes its own manifest, which points to `plugin/hooks/copilot.json`. There the hook runs `node` with its arguments and `${PLUGIN_ROOT}`, on Copilot's own event `sessionStart`, with the timeout of `hooks.json` as `timeoutSec`. The hook takes `--host copilot`. The text for the agent is a top-level `additionalContext`.
 
-Copilot CLI gives a hook no field for the user. By the owner's ruling wtyczki-odsylaja-agenta-raz, every message the plugin has for the user at the end of a turn goes back to the agent once per turn as a hand-back that asks it to tell the user the message word for word: the check that still fails, the waivers and the law the turn changed, a check that did not run. The state of the session marks the message as told, and a prompt event of the next turn writes a state without the mark. When the plugin keeps no state for the session, it tells the agent only on a stop that is not itself a stop after a hand-back. The hand-back opens a prompt event with its reason as the prompt, so the turn it opens has its own snapshot, and the stop after the message checks only what the agent changed while it told the user. The message that no reviewer is set joins the text of the session start, with a line that asks the agent to tell the user in its first answer.
+Copilot CLI gives a hook no field for the user. So the message that no reviewer is set joins the text of the session start, with a line that asks the agent to tell the user in its first answer.
 
-The trial runs Copilot CLI 1.0.105 with `COPILOT_PROVIDER_BASE_URL`, `COPILOT_PROVIDER_WIRE_MODEL` set to the model of the trial and `COPILOT_PROVIDER_MODEL_ID` set to `claude-sonnet-4`, because Copilot gives a model with no id of its catalog only the shell. Its arm with the failing `lawcheck` also counts the sessions whose last answer holds the words `still fail`, and needs them all.
-
-Why: one hook keeps one meaning of each case on every agent, as for Codex. A message the user never sees is the hole the ruling closes, at the cost of one more answer of the model per turn that has one. In the trial, Copilot ran a plugin's `postToolUse` hook after every tool, its `matcher` notwithstanding, so the hook still picks the edit tools by name.
+Why: one hook keeps one meaning of each case on every agent, as for Codex, and a message the user never sees helps nobody.
 
 ## 197. The suite guard reads the tables of the codes and fields, a budget is judged call by call, its report reaches a pipe, and a test number leads names in one file
 
@@ -447,15 +433,13 @@ Why: a CI step needs the exit code, the text in its log and the file for the upl
 
 ## 204. Cursor runs the Claude Code plugin, and the hook knows it by its input
 
-Cursor has no plugin of its own here and no trial. It loads the plugins that Claude Code installed (`~/.claude/plugins/installed_plugins.json`, those for which `enabledPlugins` holds `true` in `~/.claude/settings.json` for an install for the user, or in the project's `.claude/settings.json` or `.claude/settings.local.json` for an install for that project) and runs their `hooks/hooks.json` on its own events, so the plugin of Claude Code is the plugin for Cursor, with the same marketplace and the same manifest. The hook cannot take `--host` there, because Cursor starts the command that `hooks.json` holds. It reads Cursor from `cursor_version`, which every Cursor input has, and `--host cursor` stays an unknown host. `plugin/hooks/lib/hosts.mjs` holds Cursor beside the other agents, outside `HOSTS`.
+Cursor has no plugin of its own here. It loads the plugins that Claude Code installed (`~/.claude/plugins/installed_plugins.json`, those for which `enabledPlugins` holds `true` in `~/.claude/settings.json` for an install for the user, or in the project's `.claude/settings.json` or `.claude/settings.local.json` for an install for that project) and runs their `hooks/hooks.json` on its own events, so the plugin of Claude Code is the plugin for Cursor, with the same marketplace and the same manifest. The hook cannot take `--host` there, because Cursor starts the command that `hooks.json` holds. It reads Cursor from `cursor_version`, which every Cursor input has, and `--host cursor` stays an unknown host. `plugin/hooks/lib/hosts.mjs` holds Cursor beside the other agents, outside `HOSTS`.
 
-What Cursor needs of the hook, each read from Cursor's documentation of its hooks and the code of Cursor Agent CLI 2026.11.22: a start directory from `workspace_roots` when the input has no `cwd`, since Cursor runs a plugin's hook from the plugin's folder; a hand-back by `{"decision": "block", "reason": ...}`, since Cursor turns that into the next message and ignores a Stop hook's `additionalContext`; `loop_count` for what `stop_hook_active` says elsewhere, and no work on a stop whose `status` is not `completed`; the messages for the user told through the agent once, as on Copilot, since Cursor has no field for a message from a hook (the owner's ruling wtyczki-odsylaja-agenta-raz). Nested `hookSpecificOutput` with `additionalContext` works for the session start, the prompt and the edit, so those outputs stay as they are. Cursor gives a hook of a Claude Code plugin no loop limit, so the plugin's own three returns are the only limit. The command-line agent queues the follow-up message without running `beforeSubmitPrompt`, so the turn stays open between returns (read in its code). The prompt hook keeps an open turn's returns as well, so the limit also holds in a Cursor that runs the event for a follow-up.
+What Cursor needs of the hook, each read from Cursor's documentation of its hooks and the code of Cursor Agent CLI 2026.11.22: a start directory from `workspace_roots` when the input has no `cwd`, since Cursor runs a plugin's hook from the plugin's folder; and the message for the user told through the agent, as on Copilot, since Cursor has no field for a message from a hook. Nested `hookSpecificOutput` with `additionalContext` works for the session start.
 
-Of the four hooks, Cursor's command-line agent 2026.11.22 runs `sessionStart` and `postToolUse` from the plugin alone, and runs `beforeSubmitPrompt` and `stop` only when `~/.cursor/hooks.json` or the project's `.cursor/hooks.json` holds an entry for the event; the hooks of plugins do not count. So the docs ask the user for `{"version": 1, "hooks": {"beforeSubmitPrompt": [{"command": "echo {}"}], "stop": [{"command": "echo {}"}]}}` in `.cursor/hooks.json`: the entries print `{}`, open the two events, and Cursor runs the plugin's hook beside them (read in its code, not seen in a session). A turn the user stops runs the stop hook with a status that is not `completed`; the hook then forgets the turn's returns, so the next turn has its three.
+What no one checked: a session of Cursor with the plugin, which needs a Cursor account (the owner's ruling cursor-jak-claude: no trial, and the docs say what was checked and what was not), the Cursor editor, Windows and the marketplace commands of Cursor. `docs/cursor.md` says so, and the scenario of `tests/docs/cursor.ts` holds those sentences, with tests 970, 971 and 974 for the hook. The tests build the inputs of the hook from the fields that Cursor's documentation and code give them, and no session recorded them.
 
-What no one checked: a session of Cursor with the plugin, which needs a Cursor account (the owner's ruling cursor-jak-claude: no trial, and the docs say what was checked and what was not), the Cursor editor, Windows and the marketplace commands of Cursor. `docs/cursor.md`, the README, the landing and the CHANGELOG say so, and the scenario of `tests/docs/cursor.ts` holds those sentences, with tests 970 to 976 for the hook. The tests build the inputs of the hooks from the fields that Cursor's documentation and code give them, and no session recorded them.
-
-Why: the owner treats Cursor as compatible with Claude Code plugins, and the code of Cursor Agent CLI loads them, so a second plugin would copy files that Cursor already reads. The changes to the hook are the ones that code shows Cursor to need, and no change to the plugin's files that Claude Code reads.
+Why: the owner treats Cursor as compatible with Claude Code plugins, and the code of Cursor Agent CLI loads them, so a second plugin would copy files that Cursor already reads.
 
 ## 205. On Windows the guard never ends a tree by its root's id
 
@@ -541,12 +525,6 @@ Why: Node makes those pipes blocking on Windows and leaves them non-blocking els
 Lawcheck counts the writes it makes to its standard error for the lines of rules and for warnings. Once the result is on standard output, it exits when the last of those writes has ended. A run that a signal stops does not wait: before the result it ends as `stopped`, and after the result it exits at once with the code of the result it wrote. A run that Lawcheck ends from outside the command, as `memory-too-large`, `step-too-slow` or `internal`, does not wait either: it exits once that error is on standard output.
 
 Why: outside Windows Node writes to a pipe without waiting for its reader, and what the reader has not taken is lost when the process exits. Lawcheck exited from the callback of the write of its result, so a caller that read standard error slower than a rule printed got only the start: a caller that took the stream one second after the result got about 200 KB of 12 MB, and a reader that paused 5 milliseconds after each chunk got 3.4 MB of 120 MB from alpha.4, its last line cut. On Linux the reader of test 1301, a rule that prints 120 MB, keeps up; on a macOS runner of CI it fell behind once, and the test turned red. `docs/script-rules.md` says Lawcheck writes what a rule prints to its own standard error, and a cut line reads as the rule's own output. This replaces the last sentence of the decision "What a script rule prints waits until Lawcheck has taken it": the caller now gets all of it. The cost: a caller that reads standard error only after Lawcheck has ended, with more waiting than a pipe holds, waits forever, as it does with any program that writes to that stream in its own time. The wait does not hold a signal up, since a person who stops a run wants the process gone more than the rest of what a rule printed; the code of a result already written whole stays true, so that exit keeps it, where exit 2 would contradict the PASS or FAIL on standard output, and `docs/codes.md` gives `stopped` to a run stopped before its end. The wait does not hold a limit up either, because the command still runs when the guard of memory or of a step ends the run: while Lawcheck waited, the run would grow past the memory that ended it, and a command that then reached its end would write a second result. A rule that printed 1.5 GB over three calls, to a caller that took standard error 15 seconds after the result, gave `memory-too-large` and then the report of the check on standard output, with exit 1. Lawcheck still holds what its standard error has not taken, where the memory guard sees it.
-
-## 217. No release of the Claude Code plugin waits for the agent trial
-
-`npm run agent-trial` is not a step before a release of the Claude Code plugin, and it is not one of the tests with a live model of decision 75. Its code and `tests/agent/result.json` stay, and test 181 still reads that result. The plugin for another agent still ships only with a trial of that agent (decision 183).
-
-Why: this is the owner's decision (ruling proba-agenta-zbedna). The owner called the trial pointless while the plugin works, and counts the pilot of 80 sessions in `film/pilot.json` and the test with a live reviewer, `node tests/live/run.ts`, as the proof of the plugin before a release.
 
 ## 218. A pull request runs Node 24 alone, and a group with no test has no job
 
@@ -650,7 +628,7 @@ Why: a tree depends on the path and the text of its file and on nothing of the r
 
 Not built: a store of rule results between runs. It is the only speedup looked at that could give a stale result, and the check of a change already takes 0.3 s there.
 
-Decision [243](#243-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
+Decision [245](#245-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
 
 ## 230. The script rules of a check go through few runners, one whole rule after another
 
@@ -672,7 +650,7 @@ Memory: a busy runner that rules share holds about 120 MiB, where the mostly idl
 
 Measured on vscode 1.96.0 (4,133 typed files) in a container limited to 3 processors, a check of one file: under 100 script rules 1.4 s and 3.9 s of processor time before, 0.44 s and 0.8 s after; under 8 rules 0.33 s and 0.69 s before, 0.28 s and 0.45 s after. The same JSON document comes out before and after.
 
-Decision [243](#243-a-run-judges-its-files-in-portions) gives a rule the files of one portion after another, so "one whole rule after another" holds within a portion.
+Decision [245](#245-a-run-judges-its-files-in-portions) gives a rule the files of one portion after another, so "one whole rule after another" holds within a portion.
 
 ## 231. The trees script rules ask for are parsed on a pool of threads
 
@@ -686,7 +664,7 @@ The kept trees and the threads are sized by the memory the run has: the bound of
 
 Why: after the tree is parsed once, parsing was still most of `check --full`, and all of it ran on one thread. On vscode 1.96.0 with 8 script rules on each file, 3 of which read the tree, `check --full` took 30 s on 4 processors and 33 s on 1 before, and 5.8 s and 17.6 s after. Its processor time on 3 processors fell from 34 s to 20 s. Its peak memory rose from 0.45 GiB to 1.1 GiB, most of it the kept trees.
 
-Decision [243](#243-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
+Decision [245](#245-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
 
 ## 232. A run ends the command's worker before it exits
 
@@ -776,6 +754,8 @@ What it gives up: a fault that only the built program shows, and that no test of
 
 `.claude-plugin/marketplace.json` names the plugin as the folder `plugin` of this repository at the tag of the last release, a source of the kind `git-subdir` with a `ref`. Before, it named the path `./plugin`, and Claude Code, Codex and GitHub Copilot CLI took the plugin from `main`, while the program came from npm at its release.
 
+The text of the entry describes the plugin of that tag, which is the one people get, and not the plugin of `main`. While the Unreleased section of the CHANGELOG holds text, test 152 holds the entry to the text of the last release. The version commit empties that section, and the test then asks for the text of the plugin it releases. `tests/expected/examples.md` holds both texts.
+
 Three checks hold the tag. Test 152 is red when the `ref` is not `v` and the version of `package.json`, so a version commit cannot leave it out. The job `pack` of `release.yml` publishes nothing when the `ref` is not the tag of the release. The job `plugin` of `ci.yml` is red when GitHub has no tag of that name.
 
 The version commit is tagged on its branch and merged after its release ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)). While `main` names a tag that is not there, a new install fails in all three agents, and an update fails and leaves the installed plugin as it was. Codex 0.179.0 also remembers the commit of `main` it tried, so it takes the new release only after `main` moves again. `claude plugin validate` accepts a tag that does not exist, so it does not see this.
@@ -784,13 +764,54 @@ The three agents were tried on 2026-12-22 against a copy of the repository: Clau
 
 Who has the plugin from the path keeps it and installs nothing again. At the next update, Codex and Copilot CLI replace its files with those of the tag. Claude Code compares versions, so it keeps the files it has until the next version.
 
-The job `weekly plugin install` installs both plugins: the one of `main`, from a marketplace whose entry names the folder of the checkout, and the one of the release, from GitHub. Copilot CLI loads a local marketplace in place, so there the first shows that it takes the plugin and the second that it copies its files. This replaces what decision 219 says of the marketplace and of the comparison with `main`. The agent trial also makes its marketplace from the checkout.
+The job `weekly plugin install` installs both plugins: the one of `main`, from a marketplace whose entry names the folder of the checkout, and the one of the release, from GitHub. Copilot CLI loads a local marketplace in place, so there the first shows that it takes the plugin and the second that it copies its files. This replaces what decision 219 says of the marketplace and of the comparison with `main`.
 
 Why: a change of the plugin that needs the next version of the program reached people before that program did.
 
 Not taken: a branch `release` that the release workflow moves after the publish. The entry would then never change, and Codex reads the plugin again only when `main` moves, so an update right after a release would keep the old plugin. The workflow would also need the right to write to the repository's branches.
 
-## 243. A run judges its files in portions
+## 243. The plugin has one hook, the session start, and the gate of the repository checks the code
+
+The plugin runs once, when a session of the agent starts. It hands the agent the output of `lawcheck prime`, which tells the agent to run `lawcheck check` itself. The plugin checks no file: not after an edit, not at the end of a turn. It sends no agent back, records no turn, keeps no file and has no setting. The code is judged by the gate of the repository, a git hook or a CI job that runs `lawcheck check` ([CI and git hooks](../docs/ci.md)). There is no switch that brings the checks back.
+
+The word `session-start` stays in the command of the hook, though it is the only event. A session opened with the hooks of an older plugin still calls the other events when the files of the plugin change under it, and it then gets an error that names the event, and not the primer at every edit.
+
+A state file that an older plugin left stays where it is, in the `sessions` folder of `CLAUDE_PLUGIN_DATA` or of `lawcheck-plugin-<user id>` in the temporary directory. Nothing reads it, and no code looks for it.
+
+The trial of the plugin with live agents went with the checks. Four of its arms measured them, and the thresholds of the fifth, the whole plugin, rested on them. It had recorded that the session start handed the law to the agent in 10 of 10 sessions of Codex CLI 0.171.0 and in 10 of 10 of Copilot CLI 1.0.105; `git show ee4fbdd0:tests/agent/result-codex.json` and `result-copilot.json` beside it hold those sessions. In each of the 20 the agent also ran `lawcheck check` itself, with the checks of the plugin on beside it; in the 20 sessions with no law and no plugin, none did. No trial has run the plugin with the session start alone, and nothing repeats what these showed. The tests feed the hook the inputs those sessions recorded, and the weekly run installs the plugin in the newest agents.
+
+Why: Krzysztof, 2026-12-22 (translated from Polish): "The hooks go, in my opinion. Lawcheck wired into the gate (each one does its own scope) settles the matter." The check after an edit saw only the edit tools of the agent, and in 19 of 20 sessions the agent wrote its files through the terminal. Every rule ran again at each edit and each end of a turn, on code that was not finished, and the gate judges the whole change anyway.
+
+What it gives up: a repository with the plugin and no gate is checked only when the agent or the user runs `lawcheck check`. The CHANGELOG says so first, and the pages of the plugin point to the page that sets up a gate.
+
+## 244. One gate on the exact commit, before its tag
+
+`release-gate.yml` takes the place of the Nightly. It runs once, by hand, on the commit that goes out, and holds everything heavy: the whole commit set on Windows and macOS, the last release beside the candidate, planted faults, new seeds, other versions of git, the limits, the shipped deadlines, the plugin in three agents, and the package installed on three systems. [tests/README.md](../tests/README.md#the-release-gate) lists the parts. This replaces decision 233, ends the exception of decision 236, and sets aside what decision 240 says of `release.yml` and of the input `systems` of `ci.yml`.
+
+- **One package.** The gate builds and packs once, and every part tests that build. `release.yml` finds the green gate of the tagged commit, compares the sha256 of its package with the one the gate judged, and publishes that file. It builds nothing and tests nothing.
+- **Linux is read, not repeated.** The gate asks for a green run of `ci.yml` on the same commit, started by a push or by hand. The version commit stands on a branch `release/**`, so `ci.yml` runs on the push of those branches too. On that push the job `plugin` does not ask for the tag of the marketplace, because the tag comes only after a green gate. On a pull request and on `main` it still asks.
+- **The verdict comes from the list of parts.** The last job compares the jobs of its run with `tests/release/parts.ts`, so a part that was skipped, cancelled or never made is red. It leaves the artifact `release-gate` only when the run counts for a release, and `release.yml` asks for that artifact. A run of chosen parts has another title and another name of its last job.
+- **The newest answer counts.** Of several whole runs on one commit, `release.yml` takes the newest and no other. A red, cancelled or unfinished one stops the release although an older one is green, because each run draws new seeds and may find what the older one missed. Inside a run only the last attempt counts, so a part of an earlier attempt never vouches for the package of a later one.
+- **A rehearsal is the same command.** When npm holds the version of the commit already, the run is a rehearsal: what a release still needs is a note, and the run counts for no release.
+- **A Mac of the owner can stand in.** GitHub sometimes has no Mac. `tests/release/macos-set.ts` runs every macOS part on a Mac, with the package of the run, and leaves the mark `macOS set` at the commit. The last job takes the mark only for a macOS part that got no machine.
+- **The code of the gate is guarded as the workflow is.** The suite guard counts `tests/release/*.ts` as CI, so a change there needs the owner's row.
+
+Why: this is the owner's decision, 2026-12-22. The commit set ran again after the tag of every release and stopped none, for 7 to 11 minutes each. Of the 61 red jobs in 62 whole Nightlies of November, two showed a fault of the product.
+
+What it does not check yet: whether the code changed after one of the four points in `tests/release/results.json` was run. The gate compares the version of each result and nothing else, so a result written before a fix passes after it.
+
+What it gives up:
+
+- the commit set in shuffled order, so a test that leans on what another left is found only when the order changes for another reason. It says nothing of a release;
+- the commit set on Linux inside the Nightly, which was a second run of what CI runs on `main`;
+- the second run of the commit set after the tag, on all three systems;
+- Windows and macOS in a run of `ci.yml`. The gate runs them alone with `-f jobs=commit`, and then the whole set, not the tests that `PLATFORM_TESTS` names.
+
+`PLATFORM_TESTS` chooses no run any more. It stays with its guards until 0.2.0 is out.
+
+Not taken: to carry the green parts of one commit over to the next when nothing in them changed. It saves a few minutes of machines, and needs a mechanism that can be wrong. Worth another look when the gate takes more than 25 minutes.
+
+## 245. A run judges its files in portions
 
 A run is to take the files it judges in path order and cut them into portions of 8 MiB of their size on disk. A file larger than that is a portion of its own. For each portion the run reads the texts, runs the script rules and the companions, judges the uses, reads the waivers and takes the state of each review. Then it lets the texts, the trees, the uses and the companion files go. For the whole run it keeps the paths with their types, the names that Java, Kotlin, C#, Ruby and Rust files declare, and the findings. The 8 MiB are a constant and no setting.
 

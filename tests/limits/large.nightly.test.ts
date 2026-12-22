@@ -11,7 +11,7 @@ import { testFolder } from '../harness/tool.ts';
 import { errorLines, MiB, run } from './support.ts';
 import { codesPage, exampleOf, shownRun } from '../contract/codes-page.ts';
 
-// These run nightly, on Linux, in a container of 1 GB of memory and 2 CPUs, tests 248 and 251 in one of 2 GB; the table of limits in docs/config.md holds the numbers.
+// These run nightly, on Linux, in a container of 1 GB of memory and 2 CPUs, tests 248, 251 and 1640 in one of 2 GB (tests/release/parts.ts); the table of limits in docs/config.md holds the numbers.
 
 function random(seed: number): () => number {
   let state = seed >>> 0;
@@ -125,7 +125,7 @@ function onCores(example: string, cores: number): string {
     .join('\n');
 }
 
-test('test 251: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds', async () => {
+test('test 1640: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds', async () => {
   const ids = ['slow-a', 'slow-b', 'slow-c'];
   const slow = 'export async function check() { await new Promise((done) => setTimeout(done, 29_000)); return []; }\n';
   await withSample(

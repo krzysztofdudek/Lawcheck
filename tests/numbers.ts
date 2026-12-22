@@ -41,11 +41,11 @@ export const BESIDE_RED_RATIO = 2;
 export const CLAUDE_TIMEOUT_RUN_MS = 15_000;
 export const FAKE_STARTED_MS = 20_000;
 
-// Test 163: within 30 seconds of the deadline of 25 and within 150 of the deadline of 145, so a hook ends within 5 seconds of its deadline; SIGTERM after 2 seconds.
+// Test 163: the hook ends within 5 seconds of its deadline, before the 30 seconds the agent gives it; SIGTERM after 2 seconds.
 export const HOOK_PAST_DEADLINE_MS = 5_000;
 export const HOOK_SIGTERM_AFTER_MS = 2_000;
-// The deadlines in seconds that the per-push runs of test 163 and of R-86's session-start and prompt hooks give in place of 25, 15, 25 and 145; the nightly runs the shipped ones. Each leaves the stand-in lawcheck time to start through cmd.exe on a busy Windows runner, so that each run ends at its deadline with the stand-in running. No two are the same, and prompt's, which no message names, is the longest, so a hook that reads another hook's deadline ends too early or names the wrong one.
-export const TEST_HOOK_DEADLINES = { 'session-start': 5, prompt: 6, edit: 3, stop: 4 };
+// The deadline in seconds that the per-push run of test 163 gives in place of 25; the nightly runs the shipped one. It leaves the stand-in lawcheck time to start through cmd.exe on a busy Windows runner, so that the run ends at its deadline and not before.
+export const TEST_HOOK_DEADLINE_S = 5;
 export const STOPPED_HOOK_ENDS_MS = 10_000;
 
 // Test 24: a rule that hangs crashes within 40 seconds of a limit of 30, so within 10 seconds of its limit. The per-push run gives the tool a limit of 3 seconds in place of 30, which leaves the runner time to start on a busy Windows runner, so that the hang in check is stopped in its call and not in its load; the nightly runs the shipped one.
@@ -118,7 +118,7 @@ export function slowBudget(key: string, system: System = process.platform as Sys
 
 
 // The tests whose names cite only a section label or a decision (design/decisions.md, decision 79), less the tests of the suite's machinery and of the repository's own law that cite only decision 95 or 160 (decision 96). The rail checks the count against this number, above and below, so that a lower count is written down here. That the number may only fall is the suite guard's, read from the base through `stronger`; the rail alone stays green when the number is raised.
-export const SECTION_ONLY_TESTS = 176;
+export const SECTION_ONLY_TESTS = 172;
 
 export const SLOWEST_SHOWN = 10;
 
@@ -194,7 +194,7 @@ export const stronger: Record<string, 'higher' | 'lower' | 'fixed'> = {
   USER_SET_RULE_MS: 'fixed',
   USER_SET_DEADLINE_S: 'fixed',
   PAST_USER_SET_MS: 'fixed',
-  TEST_HOOK_DEADLINES: 'fixed',
+  TEST_HOOK_DEADLINE_S: 'fixed',
   HOOK_SIGTERM_AFTER_MS: 'fixed',
   STOPPED_HOOK_ENDS_MS: 'lower',
   SLOW_TESTS: 'lower',

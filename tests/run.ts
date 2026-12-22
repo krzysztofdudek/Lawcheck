@@ -6,8 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { COMMIT_TARGET_MS, LOOP_TARGET_MS, SEED, SLOW_TESTS, TEST_BUDGET_MS, testBudget } from './numbers.ts';
 import type { Speed } from './numbers.ts';
 import { chosenTests, everyTestFile, holding, ID, idPattern } from './harness/chosen.ts';
-import { COMMIT_GROUPS, EMPTY_GROUPS, groupDirs, NIGHTLY_GROUPS, perPushFiles, perPushTests, ROOT, SERIAL_DIRS, setFiles, TESTS } from './harness/sets.ts';
-import type { System } from './harness/sets.ts';
+import { COMMIT_GROUPS, commitFiles, EMPTY_GROUPS, groupDirs, NIGHTLY_GROUPS, ROOT, SERIAL_DIRS, setFiles, TESTS } from './harness/sets.ts';
 import { readPlan } from './harness/shards.ts';
 import { runRound } from './harness/alone.ts';
 import { STARTED_VARIABLE } from './harness/inside.ts';
@@ -15,7 +14,7 @@ import { STARTED_VARIABLE } from './harness/inside.ts';
 const REPORTER = pathToFileURL(join(TESTS, 'harness', 'reporter.ts')).href;
 const HARNESS = pathToFileURL(join(TESTS, 'harness', 'tool.ts')).href;
 const RECORDER = pathToFileURL(join(TESTS, 'harness', 'record.ts')).href;
-const USAGE = 'usage: node tests/run.ts <loop|commit|nightly> [--group <name> | --shard <i>/<n>] [--repeat <n>] [--shuffle[=<seed>]] [--started] [--skip <test id>]... [<test id or source file>...]';
+const USAGE = 'usage: node tests/run.ts <loop|commit|nightly> [--group <name> | --shard <i>/<n>] [--repeat <n>] [--started] [--skip <test id>]... [<test id or source file>...]';
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n${USAGE}\n`);
@@ -38,7 +37,6 @@ interface Parsed {
   group: string | null;
   repeat: number;
   skips: string[];
-  shuffle: string | null;
   // Every run of the tool is the built program, also in the files that tests/harness/inside.ts runs inside.
   started: boolean;
   targets: string[];
@@ -69,12 +67,11 @@ const VALUED = new Map<string, (value: string | undefined, into: Options) => voi
 ]);
 
 function options(rest: string[]): Options {
-  const into: Options = { group: null, repeat: 1, shard: null, shuffle: null, started: false, targets: [], skips: [] };
+  const into: Options = { group: null, repeat: 1, shard: null, started: false, targets: [], skips: [] };
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
     const valued = VALUED.get(arg);
     if (valued !== undefined) valued(rest[++i], into);
-    else if (arg === '--shuffle' || /^--shuffle=\d+$/.test(arg)) into.shuffle = arg === '--shuffle' ? String(Math.floor(Math.random() * 2 ** 31)) : arg.slice('--shuffle='.length);
     else if (arg === '--started') into.started = true;
     else if (arg.startsWith('--')) fail(`unknown option ${arg}`);
     else into.targets.push(arg);
@@ -86,12 +83,9 @@ function parse(argv: string[]): Parsed {
   const [speed, ...rest] = argv;
   if (speed !== 'loop' && speed !== 'commit' && speed !== 'nightly') fail(speed === undefined ? 'name a speed' : `unknown speed ${speed}`);
   const { group, repeat, shard, targets, skips, ...read } = options(rest);
-  let shuffle = read.shuffle;
   if (speed === 'loop' && group !== null) fail('--group belongs to the commit and nightly sets');
-  const ordered = process.env.LAWCHECK_ORDER_SEED;
-  if (shuffle === null && ordered !== undefined && /^\d+$/.test(ordered)) shuffle = ordered;
   if (shard !== null && (speed !== 'commit' || group !== null || targets.length > 0 || repeat > 1)) fail('--shard splits the whole commit set, with no group, target or --repeat');
-  return { speed, group, repeat, shuffle, targets, shard, skips, started: read.started };
+  return { speed, group, repeat, targets, shard, skips, started: read.started };
 }
 
 function changedFiles(): string[] {
@@ -119,13 +113,10 @@ function shardPlan(shard: { index: number; count: number }): Plan {
   const planned = readPlan().shards[process.platform];
   if (planned === undefined || planned.length !== shard.count) fail(`tests/harness/shards.json plans ${planned?.length ?? 'no'} shards for ${process.platform}, not ${shard.count}`);
   const files = planned[shard.index - 1]!;
-  const system = process.platform as System;
-  const perPush = perPushFiles(system);
-  const stray = files.filter((file) => !perPush.includes(file));
-  if (stray.length > 0) fail(`tests/harness/shards.json names ${stray.join(', ')} in shard ${shard.index}, which is not a test file of the per-push set of ${process.platform}`);
-  const selected = perPushTests(system, files);
-  const exact = (name: string): string => `/^${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$/`;
-  return { files, patterns: selected === null ? [] : selected.map(exact), notes: [] };
+  const set = commitFiles();
+  const stray = files.filter((file) => !set.includes(file));
+  if (stray.length > 0) fail(`tests/harness/shards.json names ${stray.join(', ')} in shard ${shard.index}, which is not a test file of the commit set`);
+  return { files, patterns: [], notes: [] };
 }
 
 type Planning = Plan & { found: Set<string>; mapped: (path: string) => string[] | undefined };
@@ -255,7 +246,7 @@ function runEnv(parsed: Parsed, narrowed: boolean, patterns: string[], seed: str
   const all = parsed.targets.length === 0 && parsed.group === null && parsed.shard === null;
   const target = narrowed ? null : parsed.speed === 'loop' ? LOOP_TARGET_MS : parsed.speed === 'commit' && all ? COMMIT_TARGET_MS : null;
   const whole = parsed.speed !== 'loop' && all && patterns.length === 0;
-  const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_SPEED: parsed.speed, LAWCHECK_SEED: seed, LAWCHECK_TARGET_MS: target === null ? '' : String(target), LAWCHECK_TIE: whole ? '1' : '', LAWCHECK_SHUFFLE: parsed.shuffle ?? '' };
+  const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_SPEED: parsed.speed, LAWCHECK_SEED: seed, LAWCHECK_TARGET_MS: target === null ? '' : String(target), LAWCHECK_TIE: whole ? '1' : '' };
   if (parsed.started) env[STARTED_VARIABLE] = '1';
   // A test that starts this runner itself must run all it names, whatever the run around it chose.
   delete env.LAWCHECK_ONLY;
@@ -266,7 +257,6 @@ function runRounds(parsed: Parsed, narrowed: (Plan & { wanted: string[] }) | nul
   const seed = process.env.LAWCHECK_SEED ?? String(SEED);
   process.stdout.write(`${describe(parsed)}: ${files.length} test files, seed ${seed}${parsed.repeat > 1 ? `, ${parsed.repeat} times` : ''}\n`);
   if (parsed.started) process.stdout.write('every run of the tool is the started program\n');
-  if (parsed.shuffle !== null) process.stdout.write(`order seed ${parsed.shuffle}\nrerun with --shuffle=${parsed.shuffle}\n`);
   const slowest = Math.max(testBudget(''), ...Object.keys(SLOW_TESTS).map((key) => testBudget(key)));
   const base = ['--test', `--import=${HARNESS}`, `--test-timeout=${slowest + TEST_BUDGET_MS}`];
   const reporter = (verdict: string): string => `${REPORTER}?${narrowed === null ? '' : `chosen=${encodeURIComponent(narrowed.wanted.join(','))}&`}verdict=${encodeURIComponent(verdict)}`;

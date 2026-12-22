@@ -99,7 +99,7 @@ test('check-slice §6: file-unreadable, in text and in JSON, and its next line g
   assert.deepEqual(await runCases([UNREADABLE]), []);
 });
 
-test('test 1643: file-changed, in text and in JSON, and its next line gets further', async (t) => {
+test('test 1655: file-changed, in text and in JSON, and its next line gets further', async (t) => {
   const skip = platformSkip('the whole test');
   if (skip !== null) return t.skip(skip);
   assert.deepEqual(await runCases([CHANGED]), []);

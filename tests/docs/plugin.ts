@@ -6,7 +6,6 @@ import type { Claims, Page } from '../contract/docs-blocks.ts';
 export const claims: Claims = {
   'block 1 under "The Claude Code plugin"': SCENARIO,
   'block 1 under "SessionStart"': 'tests/acceptance/plugin-session.test.ts > S6-5: with a reviewer rule and no reviewer set, prime says so and the session start tells the user once',
-  'block 1 under "The end of a turn"': 'tests/acceptance/plugin-notices.test.ts > test 851: the end of a turn that added a waiver or changed the law tells the user once, and a waiver from before the turn is not named',
 };
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
@@ -21,7 +20,7 @@ const SETUP_SENTENCES = [
 
 export async function scenario(page: Page): Promise<void> {
   const text = readFileSync(new URL('../../docs/plugin.md', import.meta.url), 'utf8');
-  const section = text.slice(text.indexOf('\n## The setup skill\n'), text.indexOf('\n## The settings\n'));
+  const section = text.slice(text.indexOf('\n## The setup skill\n'), text.indexOf('\nNext: '));
   for (const sentence of SETUP_SENTENCES) assert.ok(section.includes(sentence), `the part "The setup skill" lacks "${sentence}"`);
   const marketplace = read('.claude-plugin/marketplace.json') as { name: string; plugins: { name: string; source: { path: string } }[] };
   const manifest = read('package.json') as { repository: { url: string } };

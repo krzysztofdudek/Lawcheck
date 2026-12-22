@@ -36,7 +36,7 @@ export const EMPTY_GROUPS: Record<'commit' | 'nightly', string[]> = {
 };
 
 // Folders under tests/ that hold repositories, inputs and recorded results for the tests, never tests of their own.
-export const FIXTURES = ['tests/sample', 'tests/reviewer-sample', 'tests/uses-sample', 'tests/languages-sample', 'tests/agent/fixture', 'tests/agent/samples', 'tests/stability/fixture', 'tests/security/attacks'];
+export const FIXTURES = ['tests/sample', 'tests/reviewer-sample', 'tests/uses-sample', 'tests/languages-sample', 'tests/agent/samples', 'tests/stability/fixture', 'tests/security/attacks'];
 
 export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
@@ -97,7 +97,7 @@ export function groupDirs(speed: 'commit' | 'nightly', group: string | null): st
 
 export type System = 'linux' | 'win32' | 'darwin';
 
-// The behaviours of Windows and macOS that make a test run there per push, each with the systems it holds on. An entry of PLATFORM_TESTS or PLATFORM_PROMISES names those its test exercises, and a contract test holds every entry to this list; whether a test really exercises what it names is for its reviewer to judge, and no check of the words of a reason can stand in for that. The suite guard reads this object as plain data, so it stays literals.
+// The behaviours of Windows and macOS that a test meets, each with the systems it holds on. An entry of PLATFORM_TESTS or PLATFORM_PROMISES names those its test exercises, and a contract test holds every entry to this list; whether a test really exercises what it names is for its reviewer to judge, and no check of the words of a reason can stand in for that. The suite guard reads this object as plain data, so it stays literals.
 export const PLATFORM_BEHAVIOURS = {
   'cmd-shims': { systems: ['win32'], behaviour: 'a program found as a .cmd file is started through cmd.exe, with its quoting and its search of the current folder' },
   'path-lookup': { systems: ['win32'], behaviour: 'a program is looked up on PATH, spelled Path, split at ; and tried with the endings of PATHEXT' },
@@ -137,7 +137,7 @@ export interface PlatformTest {
   reason: string;
 }
 
-// Per push, Linux runs every test of the commit set, and Windows and macOS run only the tests listed here, each on the systems it names; the nightly runs every test on every system. A test is listed when what it checks behaves differently on that system: it names those behaviours of PLATFORM_BEHAVIOURS, and its reason says how the test meets them. `test` is the whole name of a top-level test, as in PLATFORM_SKIPS. The suite guard reads this list as plain data, so it stays literals.
+// The tests that meet a behaviour of Windows or macOS, each with the systems it meets it on. The list chooses no run: the release gate runs every test on every system. A test is listed when what it checks behaves differently on that system: it names those behaviours of PLATFORM_BEHAVIOURS, and its reason says how the test meets them. `test` is the whole name of a top-level test, as in PLATFORM_SKIPS. The suite guard reads this list as plain data, so it stays literals.
 export const PLATFORM_TESTS: PlatformTest[] = [
   { file: 'tests/acceptance/changes.test.ts', test: 'test 12: a path with letters outside ASCII', systems: ['win32', 'darwin'], behaviours: ['file-names', 'unicode-names'], reason: 'non-ASCII file names: UTF-16 names on Windows, Unicode normalization on macOS' },
   { file: 'tests/acceptance/changes.test.ts', test: 'test 14: the root below the top of the git tree', systems: ['win32'], behaviours: ['windows-paths'], reason: 'git names the top with forward slashes and a drive letter on Windows' },
@@ -163,10 +163,8 @@ export const PLATFORM_TESTS: PlatformTest[] = [
   { file: 'tests/acceptance/plugin-session.test.ts', test: 'test 154: the session start gives prime at the root, for every source', systems: ['win32'], behaviours: ['cmd-shims', 'windows-paths'], reason: 'the hook starts lawcheck through a .cmd shim, in a root compared as a Windows path' },
   { file: 'tests/acceptance/plugin-session.test.ts', test: 'test 156: prime that does not run', systems: ['win32'], behaviours: ['path-lookup', 'cmd-shims'], reason: 'a missing program is looked up by PATH and PATHEXT, with .cmd shims on Windows' },
   { file: 'tests/acceptance/plugin-session.test.ts', test: 'test 158: every runner starts the same Lawcheck with its own words', systems: ['win32'], behaviours: ['cmd-shims'], reason: 'npx, pnpm, yarn and bun start as .cmd shims through cmd.exe quoting on Windows' },
-  { file: 'tests/acceptance/plugin-session.test.ts', test: 'test 159: an edit that breaks the law, by Write, by Edit, from another directory, and a notebook', systems: ['win32'], behaviours: ['windows-paths'], reason: 'an edited path with Windows backslashes and a drive root becomes ./src/... with forward slashes' },
   { file: 'tests/acceptance/plugin.test.ts', test: 'test 163: the deadline, and a hook that is stopped', systems: ['win32'], behaviours: ['process-ends'], reason: 'Windows has no signals: taskkill ends the tree, and a stopped hook ends at once' },
   { file: 'tests/acceptance/plugin.test.ts', test: 'plugin-slice §5: the call ends 2 seconds after Lawcheck exits while a child holds its output', systems: ['win32'], behaviours: ['process-ends'], reason: 'Windows has no process groups: a child holding the output is ended by taskkill' },
-  { file: 'tests/acceptance/plugin-notices.test.ts', test: 'S6-10: with the law below the top of the work tree, the check before finishing sees the turn\'s files', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'windows-paths', 'real-paths'], reason: 'the hook finds the root below the top by its real path and asks git for its prefix: on Windows it starts lawcheck through a .cmd shim and joins the prefix to backslash paths, and on macOS the real path of the temporary folder lies under /private' },
   { file: 'tests/acceptance/plugin-setup.test.ts', test: 'test 908: the setup skill has advice and a target, each with its reference file and the one proposal file it writes, each format marked as no law, the skill starts them only on the user\'s words and offers neither at the end', systems: ['win32'], behaviours: ['case-folding', 'windows-paths'], reason: 'NTFS lists a folder in an order that ignores case, so on Windows the files of references come before SKILL.md, with backslashes in their relative paths; the test sorts the names and joins them with slashes before it compares' },
   { file: 'tests/acceptance/program-providers.test.ts', test: 'test 406: codex', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'process-ends', 'process-listing'], reason: 'a .cmd shim and taskkill on Windows; ps finds an escaped child on macOS' },
   { file: 'tests/acceptance/program-providers.test.ts', test: 'test 407: gemini-cli', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'process-ends', 'process-listing'], reason: 'a .cmd shim and taskkill on Windows; ps finds an escaped child on macOS' },
@@ -230,12 +228,7 @@ export const PLATFORM_TESTS: PlatformTest[] = [
   { file: 'tests/contract/starts.test.ts', test: 'question 95: only tests/harness/ starts Lawcheck, a hook or the tarball', systems: ['win32'], behaviours: ['windows-paths'], reason: 'test paths turned from backslashes to slashes on Windows' },
   { file: 'tests/environments/git-faults.test.ts', test: 'S7-15: a repository owned by another user gives no-git with the safe.directory command of git, quoted for a POSIX shell, and that command run there lets check through', systems: ['win32'], behaviours: ['git-for-windows'], reason: 'git prints Windows paths for dubious ownership, run through Git Bash' },
   { file: 'tests/environments/git-faults.test.ts', test: 'R-1: a repository whose HEAD git cannot read gives no-git that sends the user to repair it, and the repair lets check through', systems: ['win32'], behaviours: ['windows-paths'], reason: 'the repository path in the next line is a Windows path, resolved by realpath' },
-  { file: 'tests/environments/hook-shapes.test.ts', test: 'S6-1: the check before finishing hands back a breach written in the turn, in every repository shape', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'real-paths'], reason: 'hooks start lawcheck from PATH as a .cmd shim on Windows; links and realpath through /private on macOS' },
-  { file: 'tests/environments/hook-shapes.test.ts', test: 'I-shape-2: control, a clean change lets the agent finish in every repository shape', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'real-paths'], reason: 'hooks start lawcheck from PATH as a .cmd shim on Windows; links and realpath through /private on macOS' },
-  { file: 'tests/environments/hook-shapes.test.ts', test: 'I-shape-2: the hook after an edit hands back a breach in every repository shape', systems: ['win32', 'darwin'], behaviours: ['windows-paths', 'cmd-shims', 'real-paths'], reason: 'an absolute Windows file path from the edit and a .cmd shim; links and realpath through /private on macOS' },
   { file: 'tests/environments/hook-shapes.test.ts', test: 'I-shape-2: the session start gives the primer in every repository shape', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'real-paths'], reason: 'hooks start lawcheck from PATH as a .cmd shim on Windows; links and realpath through /private on macOS' },
-  { file: 'tests/environments/hook-shapes.test.ts', test: 'I-shape-2: a law broken in the turn is handed back under its header in every repository shape', systems: ['win32', 'darwin'], behaviours: ['cmd-shims', 'real-paths'], reason: 'hooks start lawcheck from PATH as a .cmd shim on Windows; links and realpath through /private on macOS' },
-  { file: 'tests/environments/hook-shapes.test.ts', test: 'S6-1: a check before finishing that cannot take its snapshot says so', systems: ['win32', 'darwin'], behaviours: ['path-lookup', 'real-paths'], reason: 'the PATH is split by ; on Windows, git missing from it; links and realpath through /private on macOS' },
   { file: 'tests/environments/refusal.test.ts', test: 'R-18: I-env-1, every command but --version, --help and docs refuses an unsupported runtime in its first line, naming it, and doctor leads with the same line', systems: ['win32'], behaviours: ['cmd-shims'], reason: 'Node under --permission is given the entry by its own path, as the .cmd shims of Windows give it' },
   { file: 'tests/environments/refusal.test.ts', test: 'I-env-1: control, posed as Node 24 the same commands answer', systems: ['win32'], behaviours: ['cmd-shims'], reason: 'Node under --permission is given the entry by its own path, as the .cmd shims of Windows give it' },
   { file: 'tests/environments/refusal.test.ts', test: 'S8-2: on Bun with no node on the PATH a check names Bun in its first line, and says to install Node beside it', systems: ['win32', 'darwin'], behaviours: ['path-lookup', 'real-paths'], reason: 'node is looked up by PATHEXT on Windows and compared by realpath with this program, which macOS resolves through /private' },
@@ -379,14 +372,4 @@ export const PLATFORM_TESTS: PlatformTest[] = [
   { file: 'tests/contract/codes.test.ts', test: 'check-slice §6: base-unreachable, rule-crashed, parser-failed, internal, link-outside-root, path-unsupported and runner-failed, in text and in JSON, and the commands their next lines name', systems: ['win32'], behaviours: ['file-names', 'line-ends'], reason: 'on Windows a file name cannot hold a star, so the path-unsupported case is skipped there, and the other codes are reproduced through the shims and paths of Windows, runner-failed with the words Node prints on standard error in lines ended with CRLF' },
 ];
 
-export function perPushFiles(system: System, files: string[] = setFiles('commit', groupDirs('commit', null)!)): string[] {
-  if (system === 'linux') return files;
-  const holding = new Set(PLATFORM_TESTS.filter((entry) => entry.systems.includes(system)).map((entry) => entry.file));
-  return files.filter((file) => holding.has(file));
-}
-
-export function perPushTests(system: System, files: string[]): string[] | null {
-  if (system === 'linux') return null;
-  const named = new Set(files);
-  return PLATFORM_TESTS.filter((entry) => entry.systems.includes(system) && named.has(entry.file)).map((entry) => entry.test);
-}
+export const commitFiles = (): string[] => setFiles('commit', groupDirs('commit', null)!);

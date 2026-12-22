@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes lawcheck when a vX.Y.Z tag is pushed. Nothing else publishes: no job here creates tags, and the owner pushes the tag.
+# Publishes lawcheck when a vX.Y.Z tag is pushed on a commit with a green release gate (release-gate.yml). Nothing else publishes: no job here creates tags, and the owner pushes the tag.
 # npm trusted publishing is configured on npmjs.com for this repository and this workflow file, release.yml, with no environment: the file keeps that name, and the jobs publish and alpha keep id-token: write and no environment. The trusted publisher also needs "Allow npm dist-tag" turned on, for the job alpha.
 on:
   push:
@@ -15,123 +15,55 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The commit set at the tagged commit, on Linux, Windows and macOS; a red or missing job stops the publish.
-  # ci.yml's merge jobs read the start of their run through the API, and a called workflow gets no permission its caller withholds.
-  verify:
+  # Nothing is built or tested here: the gate did both on this commit, and this job takes its package. It runs code of the repository with a read-only token and no id-token, so that code cannot mint the publishing token.
+  check:
+    name: a green release gate on the tagged commit
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
-    uses: ./.github/workflows/ci.yml
-    with:
-      systems: all
-
-  # Everything that runs code of the repository or of its dependencies happens here, with a read-only token and no id-token, so no install script can mint the publishing token.
-  pack:
-    name: pack
-    needs: [verify]
-    runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.version.outputs.version }}
-      disttag: ${{ steps.version.outputs.disttag }}
-      published: ${{ steps.npm-check.outputs.published }}
+      version: ${{ steps.gate.outputs.version }}
+      disttag: ${{ steps.gate.outputs.disttag }}
+      published: ${{ steps.gate.outputs.published }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Version and tag agree
-        id: version
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          VERSION=$(jq -r '.version' package.json)
-          if [ "${TAG}" != "v${VERSION}" ]; then
-            echo "::error::Tag ${TAG} does not match package.json version ${VERSION}. Bump package.json (and CHANGELOG.md) first, then tag v${VERSION}."
-            exit 1
-          fi
-          for f in package-lock.json plugin/.claude-plugin/plugin.json; do
-            if [ "$(jq -r '.version' "$f")" != "${VERSION}" ]; then
-              echo "::error::$f does not say ${VERSION}."
-              exit 1
-            fi
-          done
-          # The agents install the plugin of the tag that the marketplace names, so a release that names another one would never reach them.
-          PIN=$(jq -r '.plugins[] | select(.name == "lawcheck").source | .ref? // "no tag"' .claude-plugin/marketplace.json)
-          if [ "${PIN}" != "${TAG}" ]; then
-            echo "::error::.claude-plugin/marketplace.json names ${PIN}, not ${TAG}. Set the ref of the plugin's source to ${TAG} in the version commit."
-            exit 1
-          fi
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          # A prerelease X.Y.Z-<id>.N publishes under <id> when <id> starts with a letter (alpha, beta, rc), except that an alpha goes under latest (see the publish job); a numeric prerelease such as X.Y.Z-1 publishes under 'next', because npm refuses a dist-tag that parses as a version range. A stable X.Y.Z publishes under 'latest'.
-          if [[ "${VERSION}" == *-* ]]; then
-            PRE="${VERSION#*-}"
-            PRE="${PRE%%.*}"
-            if [[ "${PRE}" =~ ^[A-Za-z][A-Za-z0-9-]*$ ]]; then
-              echo "disttag=${PRE}" >> "$GITHUB_OUTPUT"
-            else
-              echo "disttag=next" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "disttag=latest" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Check npm for an existing version
-        id: npm-check
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          if npm view "lawcheck@${VERSION}" version > /dev/null 2>&1; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Version ${VERSION} is already on npm. Skipping publish and the GitHub release."
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
-      # Runs before the publish on purpose: npm publish cannot be taken back, and a version without its CHANGELOG section must never reach the registry.
-      - name: Release notes from CHANGELOG
-        if: steps.npm-check.outputs.published == 'false'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          mkdir -p "${RUNNER_TEMP}/release"
-          awk -v want="## [${VERSION}]" '
-            /^## \[/ { if (found) exit; found = (index($0, want) == 1); next }
-            found { print }
-          ' CHANGELOG.md | sed '/./,$!d' > "${RUNNER_TEMP}/release/notes.md"
-          if [ ! -s "${RUNNER_TEMP}/release/notes.md" ]; then
-            echo "::error::CHANGELOG.md has no section for ${VERSION}. Add '## [${VERSION}] - <date>' before releasing."
-            exit 1
-          fi
-          {
-            printf '\n## Install\n\n'
-            printf '```\n'
-            printf 'npm install --global lawcheck@%s\n' "${VERSION}"
-            printf '```\n'
-          } >> "${RUNNER_TEMP}/release/notes.md"
       - uses: actions/setup-node@v7
-        if: steps.npm-check.outputs.published == 'false'
         with:
           node-version: 24
-      - run: npm ci
-        if: steps.npm-check.outputs.published == 'false'
-      # prepack fetches the grammars, checks each against its pinned sha256 and builds dist/.
-      - name: Pack the tarball
-        if: steps.npm-check.outputs.published == 'false'
+      - name: The run of the gate
+        id: gate
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          LAWCHECK_TAG: ${{ github.ref_name }}
+        run: node tests/release/allowed.ts
+      - uses: actions/download-artifact@v8
+        if: steps.gate.outputs.published == 'false'
+        with:
+          pattern: '{package,release-gate}'
+          run-id: ${{ steps.gate.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: The package is the one the gate judged
+        if: steps.gate.outputs.published == 'false'
         run: |
-          npm pack --pack-destination "${RUNNER_TEMP}/release"
-          test -s "${RUNNER_TEMP}/release/lawcheck-${VERSION}.tgz"
+          node tests/release/allowed.ts package
+          mkdir release
+          cp package/*.tgz release-gate/notes.md release/
       - uses: actions/upload-artifact@v7
-        if: steps.npm-check.outputs.published == 'false'
+        if: steps.gate.outputs.published == 'false'
         with:
           name: release
-          path: ${{ runner.temp }}/release
+          path: release
           if-no-files-found: error
           retention-days: 5
 
-  # Publishes the packed tarball and runs nothing of the repository: no checkout, no install, and --ignore-scripts. The OIDC token this job can mint is the only publishing credential.
+  # Publishes that package and runs nothing of the repository: no checkout, no install, and --ignore-scripts. The OIDC token this job can mint is the only publishing credential.
   publish:
     name: publish
-    needs: pack
-    if: needs.pack.outputs.published == 'false'
+    needs: check
+    if: needs.check.outputs.published == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -152,8 +84,8 @@ jobs:
       # An alpha goes under latest, and the job alpha then adds the dist-tag alpha to that version. Under its own tag, the alpha would leave latest where it was.
       - name: Publish to npm
         env:
-          VERSION: ${{ needs.pack.outputs.version }}
-          DISTTAG: ${{ needs.pack.outputs.disttag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          DISTTAG: ${{ needs.check.outputs.disttag }}
         run: |
           TAG="${DISTTAG}"
           if [ "${DISTTAG}" = alpha ]; then
@@ -164,8 +96,8 @@ jobs:
   # latest names the newest release, and alpha names the same version, so lawcheck@alpha never installs a release older than latest. The publish sets latest to the alpha or stable version it publishes, and this job adds the dist-tag alpha to that version. npm runs dist-tag over OIDC from npm 11.21.0, and only when the trusted publisher of release.yml on npmjs.com has "Allow npm dist-tag" turned on. This job needs that setting to add alpha. A re-run of this job alone repeats only the move of alpha. The job also runs when the publish was skipped because npm already holds the version, so a re-run of all jobs after a good publish moves alpha too.
   alpha:
     name: npm alpha on the new version
-    needs: [pack, publish]
-    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.pack.outputs.disttag == 'alpha' || needs.pack.outputs.disttag == 'latest') && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    needs: [check, publish]
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.check.outputs.disttag == 'alpha' || needs.check.outputs.disttag == 'latest') && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -182,7 +114,7 @@ jobs:
       # Versions are ordered as semver orders them: ~ in place of - makes sort -V rank X.Y.Z-alpha.N below X.Y.Z.
       - name: latest still names this version
         env:
-          VERSION: ${{ needs.pack.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
           newest() {
@@ -217,11 +149,11 @@ jobs:
           exit 1
       - name: Move alpha to the new version
         env:
-          VERSION: ${{ needs.pack.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: npm dist-tag add "lawcheck@${VERSION}" alpha
       - name: alpha and latest name the new version
         env:
-          VERSION: ${{ needs.pack.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
           newest() {
@@ -264,18 +196,18 @@ jobs:
             fi
           done
 
-  # What reached the registry is not the commit that verify tested: pack builds it apart, and npm installs it with the dependencies of that day. This job installs the published version from npm on three systems and takes a new user's first steps. It runs after the publish, which cannot be taken back, so a red here stops nothing: it says the release needs a fix. It also runs when the publish was skipped because npm already holds the version.
+  # The gate installed the same package from its file. This job installs the published version from npm on three systems and takes a new user's first steps. It runs after the publish, which cannot be taken back, so a red here stops nothing: it says the release needs a fix. It also runs when the publish was skipped because npm already holds the version.
   published:
     name: the package from npm
-    needs: [pack, publish]
-    if: ${{ !cancelled() && needs.pack.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    needs: [check, publish]
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     uses: ./.github/workflows/published.yml
     with:
-      version: ${{ needs.pack.outputs.version }}
+      version: ${{ needs.check.outputs.version }}
 
   github-release:
     name: GitHub release
-    needs: [pack, publish]
+    needs: [check, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -288,4 +220,4 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           body_path: release/notes.md
-          prerelease: ${{ contains(needs.pack.outputs.version, '-') }}
+          prerelease: ${{ contains(needs.check.outputs.version, '-') }}
