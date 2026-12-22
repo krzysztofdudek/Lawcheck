@@ -775,3 +775,27 @@ The job `weekly plugin install` installs both plugins: the one of `main`, from a
 Why: a change of the plugin that needs the next version of the program reached people before that program did.
 
 Not taken: a branch `release` that the release workflow moves after the publish. The entry would then never change, and Codex reads the plugin again only when `main` moves, so an update right after a release would keep the old plugin. The workflow would also need the right to write to the repository's branches.
+
+## 243. One gate on the exact commit, before its tag
+
+`release-gate.yml` takes the place of the Nightly. It runs once, by hand, on the commit that goes out, and holds everything heavy: the whole commit set on Windows and macOS, the last release beside the candidate, planted faults, new seeds, other versions of git, the limits, the shipped deadlines, the plugin in three agents, and the package installed on three systems. [tests/README.md](../tests/README.md#the-release-gate) lists the parts. This replaces decision 233, ends the exception of decision 236, and sets aside what decision 240 says of `release.yml` and of the input `systems` of `ci.yml`.
+
+- **One package.** The gate builds and packs once, and every part tests that build. `release.yml` finds the green gate of the tagged commit, compares the sha256 of its package with the one the gate judged, and publishes that file. It builds nothing and tests nothing.
+- **Linux is read, not repeated.** The gate asks for a green run of `ci.yml` on the same commit, started by a push or by hand. The version commit stands on a branch `release/**`, so `ci.yml` runs on the push of those branches too. On that push the job `plugin` does not ask for the tag of the marketplace, because the tag comes only after a green gate. On a pull request and on `main` it still asks.
+- **The verdict comes from the list of parts.** The last job compares the jobs of its run with `tests/release/parts.ts`, so a part that was skipped, cancelled or never made is red. It leaves the artifact `release-gate` only when the run counts for a release, and `release.yml` asks for that artifact. A run of chosen parts has another title and another name of its last job.
+- **A rehearsal is the same command.** When npm holds the version of the commit already, the run is a rehearsal: what a release still needs is a note, and the run counts for no release.
+- **A Mac of the owner can stand in.** GitHub sometimes has no Mac. `tests/release/macos-set.ts` runs every macOS part on a Mac, with the package of the run, and leaves the mark `macOS set` at the commit. The last job takes the mark only for a macOS part that got no machine.
+- **The code of the gate is guarded as the workflow is.** The suite guard counts `tests/release/*.ts` as CI, so a change there needs the owner's row.
+
+Why: this is the owner's decision, 2026-12-22. The commit set ran again after the tag of every release and stopped none, for 7 to 11 minutes each. Of the 61 red jobs in 62 whole Nightlies of November, two showed a fault of the product.
+
+What it gives up:
+
+- the commit set in shuffled order, so a test that leans on what another left is found only when the order changes for another reason. It says nothing of a release;
+- the commit set on Linux inside the Nightly, which was a second run of what CI runs on `main`;
+- the second run of the commit set after the tag, on all three systems;
+- Windows and macOS in a run of `ci.yml`. The gate runs them alone with `-f jobs=commit`, and then the whole set, not the tests that `PLATFORM_TESTS` names.
+
+`PLATFORM_TESTS` chooses no run any more. It stays with its guards until 0.2.0 is out.
+
+Not taken: to carry the green parts of one commit over to the next when nothing in them changed. It saves a few minutes of machines, and needs a mechanism that can be wrong. Worth another look when the gate takes more than 25 minutes.

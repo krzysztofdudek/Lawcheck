@@ -6,9 +6,9 @@ Lawcheck 0.1.0 runs on Node 24 or later with git 2.34 or later, on Linux, macOS 
 
 | Program or system | Lawcheck needs | What the tests run it on |
 |---|---|---|
-| Node | 24 or later, as `engines` in `package.json` says | every pull request: the newest Node 24 on Linux; every push to `main`: also Node 24.0.0 and the newest Node on Linux; before every release: all of these, and the newest Node 24 on Windows and macOS |
-| git | 2.34 or later | in the long test run that a person starts by hand before a release: the git of Ubuntu 22.04, Debian 12, Ubuntu 24.04 and Debian sid |
-| Linux | a system that runs Node 24 | every push, on the newest Ubuntu machine of GitHub Actions; in the same long run, in the Node 24 images of Debian and Alpine |
+| Node | 24 or later, as `engines` in `package.json` says | every pull request: the newest Node 24 on Linux; every push to `main`: also Node 24.0.0 and the newest Node on Linux; before every release: all of these, and the newest Node 24 on Windows and macOS, on the commit that is released |
+| git | 2.34 or later | before every release: the git of Ubuntu 22.04, Debian 12, Ubuntu 24.04 and Debian sid |
+| Linux | a system that runs Node 24 | every push, on the newest Ubuntu machine of GitHub Actions; before every release, also in the Node 24 images of Debian and Alpine |
 | macOS | a version that runs Node 24 | before every release, on the newest macOS machine of GitHub Actions |
 | Windows | a version that runs Node 24 | before every release, on the newest Windows machine of GitHub Actions |
 
@@ -16,7 +16,7 @@ Lawcheck 0.1.0 runs on Node 24 or later with git 2.34 or later, on Linux, macOS 
 
 Lawcheck installs as a package of the project or as a global package. The `runner` setting in `.lawcheck/config.yaml` names the command that starts it ([Settings](config.md)).
 
-A person starts the long test run by hand before a release. In it, the tests install the package in a new project with npm, pnpm, Yarn 1, Yarn 4 and Bun. For Yarn 4, they install it once with each of the two linker settings in the table below. The tests then run `doctor`, `check` and `try` through the command of the `runner` setting:
+Before every release, the tests install the package in a new project with npm, pnpm, Yarn 1, Yarn 4 and Bun. For Yarn 4, they install it once with each of the two linker settings in the table below. The tests then run `doctor`, `check` and `try` through the command of the `runner` setting:
 
 | Package manager | Lawcheck starts as | `runner` |
 |---|---|---|
