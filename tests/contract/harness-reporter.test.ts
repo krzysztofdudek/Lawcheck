@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import plainAssert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { skipReason } from '../harness/skips.ts';
@@ -179,11 +179,13 @@ test('test 1711: a test that changes the checkout fails the run after the tests 
     // A checkout of its own, with the harness alone, so the change is in no file another test compares.
     cpSync(join(ROOT, 'tests', 'harness'), join(dir, 'tests', 'harness'), { recursive: true });
     cpSync(join(ROOT, 'tests', 'numbers.ts'), join(dir, 'tests', 'numbers.ts'));
+    cpSync(join(ROOT, 'tests', 'guard'), join(dir, 'tests', 'guard'), { recursive: true });
+    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), WINDOWS ? 'junction' : 'dir');
     writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
     writeFileSync(join(dir, 'tests', 'a.test.ts'), "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { writeFileSync } from 'node:fs';\ntest('test 7: a', () => assert.equal(writeFileSync(new URL('../left.txt', import.meta.url), 'x'), undefined));\n");
     const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_TIE: '' };
     delete env.NODE_TEST_CONTEXT;
-    const reporter = pathToFileURL(join(dir, 'tests', 'harness', 'reporter.ts')).href;
+    const reporter = pathToFileURL(join(ROOT, 'tests', 'harness', 'reporter.ts')).href;
     const harness = pathToFileURL(join(dir, 'tests', 'harness', 'tool.ts')).href;
     const run = spawnSync(process.execPath, ['--test', `--import=${harness}`, `--test-reporter=${reporter}`, '--test-reporter-destination=stdout', join('tests', 'a.test.ts')], { cwd: dir, env, encoding: 'utf8' });
     assert.equal(run.status, 1, run.stdout + run.stderr);

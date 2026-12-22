@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { append, F_PATH, F_PRIME, GIT_ENV, inTemp, newRepository, NO_CONSOLE, pathWith, programDir, setRule, withR, withSample, write } from '../acceptance/helpers.ts';
 import { defaultResponder, withFake } from '../acceptance/fake-reviewer.ts';
 import type { Reply } from '../acceptance/fake-reviewer.ts';
 import { INSIDE_FILES, runInside, runsInside, STARTED_VARIABLE } from '../harness/inside.ts';
-import { expectBroken, platformSkip, ROOT } from '../harness/tool.ts';
+import { expectBroken, platformSkip, ROOT, testFolder } from '../harness/tool.ts';
 import type { ToolOptions } from '../harness/tool.ts';
 import { Streams } from '../harness/streams.ts';
 
@@ -151,6 +151,26 @@ test('test 1702: a run inside that crashes while a rule works ends its runner, t
     assert.equal((await runInside(s, args, GIT_ENV)).stdout, sound);
     assert.match((await expectBroken('harness-5', () => crashing({}))).message, /nothing caught: Error: while a rule works\n +at .*inside\.test\.ts/);
   });
+});
+
+test('test 1712: a folder a test makes while a run inside goes on lies outside the temporary folder of the run', async () => {
+  const beside: string[] = [];
+  await withFake(
+    async (fake) => {
+      await withR(async (r) => {
+        write(r, F_PATH, F_PRIME);
+        assert.equal((await runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url } })).code, 0);
+      });
+    },
+    (request, fake) => {
+      const made = testFolder();
+      beside.push(dirname(made.dir), tmpdir());
+      made.remove();
+      return defaultResponder(request, fake);
+    },
+  );
+  assert.equal(beside.length, 2);
+  assert.notEqual(beside[0], beside[1]);
 });
 
 test('test 1611: a process that a run inside leaves alive fails it', async () => {
