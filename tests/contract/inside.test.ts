@@ -10,6 +10,7 @@ import type { Reply } from '../acceptance/fake-reviewer.ts';
 import { INSIDE_FILES, runInside, runsInside, STARTED_VARIABLE } from '../harness/inside.ts';
 import { expectBroken, platformSkip, ROOT } from '../harness/tool.ts';
 import type { ToolOptions } from '../harness/tool.ts';
+import { Streams } from '../harness/streams.ts';
 
 const [LISTED] = INSIDE_FILES;
 
@@ -86,6 +87,70 @@ test('test 1610: a run inside keeps the checks of a run: standard error, the rep
       return defaultResponder(request, fake);
     },
   );
+});
+
+test('test 1700: a run inside answers internal at once for an error nothing catches, thrown in a callback or by a promise nobody waits for', async () => {
+  const listening = () => [process.rawListeners('uncaughtException'), process.rawListeners('unhandledRejection')];
+  const before = listening();
+  const crashes = {
+    'thrown in a callback': () => void setImmediate(() => {
+      throw new Error('thrown in a callback');
+    }),
+    'nobody waits for it': () => void Promise.reject(new Error('nobody waits for it')),
+    'rejected with the reason "no error"': () => void Promise.reject('no error'),
+  };
+  for (const [text, crash] of Object.entries(crashes)) {
+    const held = Promise.withResolvers<Reply>();
+    await withFake(
+      async (fake) => {
+        await withR(async (r) => {
+          write(r, F_PATH, F_PRIME);
+          const run = await runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url }, internal: true, stderr: /reviewer call/ });
+          assert.equal(run.code, 2, run.stdout);
+          assert.match(run.stdout, new RegExp(`^error\\[internal\\] .*${text}`, 'm'));
+        });
+        held.resolve({ status: 401, body: '{}' });
+      },
+      () => {
+        crash();
+        return held.promise;
+      },
+    );
+  }
+  await withR(async (r) => {
+    // This run ends within one turn, so the error comes when its result is already made.
+    setImmediate(() => {
+      throw new Error('thrown beside the result');
+    });
+    assert.match((await runInside(r, ['--version'], GIT_ENV, { internal: true })).stdout, /^error\[internal\]  thrown beside the result$/m);
+  });
+  assert.deepEqual(listening(), before);
+});
+
+test('test 1702: a run inside that crashes while a rule works ends its runner, the run after it holds nothing of it, and a crash no test expects shows its stack', async () => {
+  await withSample(async (s) => {
+    const args = ['check', '--base', 'main'];
+    append(s, 'src/core/price.ts', 'export const more = 1;\n');
+    const sound = (await runInside(s, args, GIT_ENV)).stdout;
+    // The crash comes when the rule prints, so its runner is alive then.
+    const crashing = (options: ToolOptions) => {
+      setRule(s, 'no-console', NO_CONSOLE.replace('export function check(', "console.log('working');\nwhile (true);\nexport function check("));
+      const write = Streams.prototype.take;
+      Streams.prototype.take = function take(name, chunk) {
+        write.call(this, name, chunk);
+        if (String(chunk).includes('working')) setImmediate(() => {
+          throw new Error('while a rule works');
+        });
+      };
+      return runInside(s, args, GIT_ENV, { ...options, stderr: /^working\n$/ }).finally(() => {
+        Streams.prototype.take = write;
+      });
+    };
+    assert.match((await crashing({ internal: true })).stdout, /^error\[internal\]  while a rule works$/m);
+    setRule(s, 'no-console', NO_CONSOLE);
+    assert.equal((await runInside(s, args, GIT_ENV)).stdout, sound);
+    assert.match((await expectBroken('harness-5', () => crashing({}))).message, /nothing caught: Error: while a rule works\n +at .*inside\.test\.ts/);
+  });
 });
 
 test('test 1611: a process that a run inside leaves alive fails it', async () => {
