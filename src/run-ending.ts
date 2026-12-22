@@ -76,6 +76,8 @@ export class RunEnding {
   }
 
   signalled(signal: string): void {
+    // The code of a run that leaves is settled, so a line that says a signal stopped it would be false.
+    if (this.isLeaving) return;
     // The result is written whole, so its code stands; only lines that rules printed are left behind.
     if (this.ended !== null) return this.exit(this.ended);
     this.fail(stoppedBy(signal));

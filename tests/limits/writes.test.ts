@@ -252,3 +252,29 @@ test('test 1903: a signal while git runs ends the run by itself, though a progra
     assert.equal(left(), 'by itself');
   });
 });
+
+// The hook holds the process after the run is over, and sends the signal once the worker of the command has ended, so it always comes while the run leaves.
+const SIGNAL_WHILE_LEAVING = [
+  "import workers from 'node:worker_threads';",
+  "import { syncBuiltinESMExports } from 'node:module';",
+  'if (workers.isMainThread) {',
+  '  setInterval(() => {}, 60_000);',
+  '  const Base = workers.Worker;',
+  "  workers.Worker = class extends Base { constructor(...args) { super(...args); this.once('exit', () => process.kill(process.pid, 'SIGTERM')); } };",
+  '  syncBuiltinESMExports();',
+  '}',
+  '',
+].join('\n');
+
+test('test 1904: a signal after the whole result is written leaves the result, its code and an empty standard error', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'signal.mjs');
+    writeFileSync(hook, SIGNAL_WHILE_LEAVING);
+    const result = await run(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href] });
+    assert.equal(result.stdout, 'lawcheck: PASS  nothing changed against main\n');
+    assert.equal(result.stderr, '');
+    assert.equal(result.code, 0);
+  });
+});
