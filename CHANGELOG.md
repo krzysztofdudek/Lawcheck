@@ -29,7 +29,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent.
+- The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent. When you move a type, the note now also names each rule the type gets or loses from its new and old parents.
 - On Windows, a hook of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hook now ends a run by its id only while it is still running.
 - On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
 

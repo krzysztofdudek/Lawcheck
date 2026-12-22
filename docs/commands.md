@@ -145,25 +145,9 @@ Name `prime` in the instructions of an agent other than Claude Code. The Claude 
 $ lawcheck prime
 ```
 
-For a law of three types and one rule:
+The text ends with what the agent may do unasked. For a law with no reviewer rule:
 
 ```output
-Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 3 types, 1 rule.
-
-How to work here
-- Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
-- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
-- Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
-- Never report work as done while lawcheck check exits 1.
-- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
-- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.
-- Findings outside your change are debt. Leave them unless the user asks.
-
-Only on the user's word
-- a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
-- deleting a rule, or changing its status or its why
-- any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
-
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
 - write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
