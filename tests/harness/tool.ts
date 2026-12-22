@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createRequire, register, syncBuiltinESMExports } from 'node:module';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -142,7 +142,6 @@ if (!registry[REGISTERED]) {
   registry[REGISTERED] = true;
   guardStarts();
   countAssertions();
-  if (process.env.LAWCHECK_SHUFFLE) register(new URL('./shuffle-hooks.mjs', import.meta.url), { data: { target: new URL('./shuffled-test.mjs', import.meta.url).href } });
   observe({
     budget: () => current?.budget ?? testBudget(''),
     folders: () => current?.folders ?? [],

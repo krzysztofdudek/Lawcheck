@@ -244,7 +244,7 @@ export const STOPPED: Case = {
 
 // The two codes whose limits are minutes of run time, which no test entry shortens: tests 251 and 255 reach them whole every night, and their next lines are followed by no test until the finding each names is fixed.
 export const UNREACHED: { code: string; test: string; finding: string }[] = [
-  { code: 'rules-too-slow', test: 'tests/limits/large.nightly.test.ts > test 251: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds', finding: 'R-89' },
+  { code: 'rules-too-slow', test: 'tests/limits/large.nightly.test.ts > test 1640: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds', finding: 'R-89' },
   { code: 'step-too-slow', test: 'tests/limits/large.nightly.test.ts > test 255: S1-1, a step that never ends, typing against a content pattern that backtracks, ends as step-too-slow after 30 seconds', finding: 'R-89' },
 ];
 

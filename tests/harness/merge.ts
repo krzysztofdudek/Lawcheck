@@ -3,9 +3,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMMIT_TARGET_MS } from '../numbers.ts';
 import { failuresOf, judgeRun, type Held } from './reporter.ts';
-import { PLATFORM_TESTS, perPushFiles, perPushTests, ROOT, type System } from './sets.ts';
+import { commitFiles, ROOT, type System } from './sets.ts';
 import { readPlan, repoPath, SYSTEMS, type Plan } from './shards.ts';
-import { PLATFORM_SKIPS } from './skips.ts';
 
 export interface Meta { system: string; node: string; root?: string; slots?: number; shard: number; of: number; files: string[]; started: number; ended: number; status: number }
 export type Event = { type: string; data: { file?: string; name?: string; nesting?: number; skip?: unknown; todo?: unknown; duration_ms?: number; details?: { type?: string; duration_ms?: number; error?: { failureType?: string } } } };
@@ -91,50 +90,17 @@ function metaProblems(system: string, count: number, meta: Meta): string[] {
   return problems;
 }
 
-// Each top-level test the shards ran, by its file and name, how often, and which of them did not run as a skip or a todo.
-function topTests(shards: Shard[]): { ran: Map<string, number>; notRun: Map<string, string> } {
-  const ran = new Map<string, number>();
-  const notRun = new Map<string, string>();
-  for (const s of shards) for (const e of s.events) {
-    if ((e.type !== 'test:pass' && e.type !== 'test:fail') || e.data.nesting !== 0 || !e.data.file) continue;
-    const file = rel(e.data.file);
-    if (e.data.name === e.data.file || e.data.name === file) continue;
-    const key = `${file} > ${e.data.name}`;
-    ran.set(key, (ran.get(key) ?? 0) + 1);
-    if (e.data.skip !== undefined) notRun.set(key, 'skipped');
-    else if (e.data.todo !== undefined) notRun.set(key, 'marked todo');
-  }
-  return { ran, notRun };
-}
-
-function selectedProblems(system: string, shards: Shard[], selected: { file: string; test: string }[]): string[] {
-  const problems: string[] = [];
-  const { ran, notRun } = topTests(shards);
-  const excused = (t: { file: string; test: string }) => PLATFORM_SKIPS.some((skip) => skip.file === t.file && skip.test === t.test && skip.part === 'the whole test' && skip.platform === system);
-  for (const t of selected) {
-    const key = `${t.file} > ${t.test}`;
-    const n = ran.get(key) ?? 0;
-    if (n === 0) problems.push(`${key} is selected for ${system} and did not run`);
-    else if (notRun.has(key) && !excused(t)) problems.push(`${key} is selected for ${system} and was ${notRun.get(key)}, so it did not run, and PLATFORM_SKIPS does not excuse it there`);
-    if (n > 1) problems.push(`${key} ran ${n} times on ${system}`);
-  }
-  const wanted = new Set(selected.map((t) => `${t.file} > ${t.test}`));
-  for (const key of ran.keys()) if (!wanted.has(key)) problems.push(`${key} ran on ${system}, and PLATFORM_TESTS does not select it there`);
-  return problems;
-}
-
 // What makes the shards of one system one run: every planned shard reported, each with the plan's count, and the files they ran are the commit set, each once.
-export function mergeProblems(planned: Planned, shards: Shard[], files: string[], selected: { file: string; test: string }[] | null = null): string[] {
+export function mergeProblems(planned: Planned, shards: Shard[], files: string[]): string[] {
   const { system } = planned;
   const problems = shardProblems(planned, shards);
   const where = new Map<string, number[]>();
   for (const s of shards) for (const file of ranFiles(s.events)) where.set(file, [...(where.get(file) ?? []), s.meta.shard]);
   for (const s of shards) for (const file of s.meta.files) if (!ranFiles(s.events).has(file)) problems.push(`${file} was planned for shard ${s.meta.shard} and reported no test`);
   for (const file of files) if (!where.has(file)) problems.push(`${file} ran in no shard on ${system}`);
-  if (selected !== null) problems.push(...selectedProblems(system, shards, selected));
   for (const [file, in_] of where) {
     if (in_.length > 1) problems.push(`${file} ran in shards ${in_.join(' and ')} on ${system}`);
-    if (!files.includes(file)) problems.push(`${file} ran in shard ${in_[0]} on ${system}, and it is not a test file of the per-push set of ${system}`);
+    if (!files.includes(file)) problems.push(`${file} ran in shard ${in_[0]} on ${system}, and it is not a test file of the commit set`);
   }
   return problems;
 }
@@ -192,23 +158,17 @@ export function profile(system: string, shards: Shard[], sinceRun: number | null
 
 export type Judge = typeof judgeRun;
 
-// The run-time tie of decision 79 (tests/contract/tie.ts) checks the whole commit set, so only the merged run of a system that runs all of it per push is judged with it; the selection of Windows and macOS, and any single shard, would read as tests gone missing.
-export function tied(system: System, files: string[]): boolean {
-  return perPushTests(system, files) === null;
-}
-
 // One system's shards judged as one run: red when the shards are not one whole run, a test failed, or the reporter judges the merged events red, whatever made it so.
 export async function judgeShards({ system, plan }: { system: System; plan: Plan }, shards: Shard[], files: string[], { verdict = judgeRun, unread = [] }: { verdict?: Judge; unread?: string[] } = {}): Promise<{ text: string; failed: boolean }> {
   const ordered = [...shards].sort((a, b) => a.meta.shard - b.meta.shard);
-  const selected = perPushTests(system, files) === null ? null : PLATFORM_TESTS.filter((t) => t.systems.includes(system as 'win32' | 'darwin') && files.includes(t.file)).map((t) => ({ file: t.file, test: t.test }));
-  const problems = [...unread, ...mergeProblems({ system, plan }, ordered, files, selected)];
+  const problems = [...unread, ...mergeProblems({ system, plan }, ordered, files)];
   const events = ordered.flatMap((s) => s.events);
   const { wall, summed } = times(ordered);
   const lines = [`the commit set on ${system} in ${ordered.length} shards: ${ordered.map((s) => `${s.meta.shard}: ${s.meta.files.length} files in ${((s.meta.ended - s.meta.started) / 1000).toFixed(0)} s`).join(', ')}; ${(wall / 1000).toFixed(0)} s of wall time from the first shard's start to the last one's end, ${(summed / 1000).toFixed(0)} s summed over the shards`];
   const env = { LAWCHECK_SPEED: process.env.LAWCHECK_SPEED, LAWCHECK_TIE: process.env.LAWCHECK_TIE };
   process.env.LAWCHECK_SPEED = 'commit';
-  if (tied(system, files)) process.env.LAWCHECK_TIE = '1';
-  else delete process.env.LAWCHECK_TIE;
+  // The tie of decision 79 (tests/contract/tie.ts) checks the whole commit set, which only the merged shards are.
+  process.env.LAWCHECK_TIE = '1';
   let judged: Awaited<ReturnType<Judge>>;
   try {
     judged = await verdict(replay(events), { system, started: Date.now() - wall, target: COMMIT_TARGET_MS });
@@ -243,7 +203,7 @@ export function parseRunStarted(value: string): number | null {
 // runStarted is undefined when no start was asked for, and null when it was asked for and could not be read: the verdict is the tests' either way.
 export async function judge(dir: string, system: System, out: { profile?: string; summary?: string; runStarted?: number | null; now?: () => number } = {}): Promise<{ text: string; failed: boolean }> {
   const { shards, problems } = readShards(dir);
-  const judged = await judgeShards({ system, plan: readPlan() }, shards, perPushFiles(system), { unread: problems });
+  const judged = await judgeShards({ system, plan: readPlan() }, shards, commitFiles(), { unread: problems });
   const sinceRun = out.runStarted === undefined || out.runStarted === null ? null : (out.now ?? Date.now)() - out.runStarted;
   const asked = out.runStarted === undefined ? undefined : sinceRun;
   if (out.profile !== undefined) writeFileSync(out.profile, `${JSON.stringify(profile(system, shards, sinceRun), null, 2)}\n`);

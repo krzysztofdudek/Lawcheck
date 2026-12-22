@@ -97,7 +97,7 @@ export function groupDirs(speed: 'commit' | 'nightly', group: string | null): st
 
 export type System = 'linux' | 'win32' | 'darwin';
 
-// The behaviours of Windows and macOS that make a test run there per push, each with the systems it holds on. An entry of PLATFORM_TESTS or PLATFORM_PROMISES names those its test exercises, and a contract test holds every entry to this list; whether a test really exercises what it names is for its reviewer to judge, and no check of the words of a reason can stand in for that. The suite guard reads this object as plain data, so it stays literals.
+// The behaviours of Windows and macOS that a test meets, each with the systems it holds on. An entry of PLATFORM_TESTS or PLATFORM_PROMISES names those its test exercises, and a contract test holds every entry to this list; whether a test really exercises what it names is for its reviewer to judge, and no check of the words of a reason can stand in for that. The suite guard reads this object as plain data, so it stays literals.
 export const PLATFORM_BEHAVIOURS = {
   'cmd-shims': { systems: ['win32'], behaviour: 'a program found as a .cmd file is started through cmd.exe, with its quoting and its search of the current folder' },
   'path-lookup': { systems: ['win32'], behaviour: 'a program is looked up on PATH, spelled Path, split at ; and tried with the endings of PATHEXT' },
@@ -137,7 +137,7 @@ export interface PlatformTest {
   reason: string;
 }
 
-// Per push, Linux runs every test of the commit set, and Windows and macOS run only the tests listed here, each on the systems it names; the nightly runs every test on every system. A test is listed when what it checks behaves differently on that system: it names those behaviours of PLATFORM_BEHAVIOURS, and its reason says how the test meets them. `test` is the whole name of a top-level test, as in PLATFORM_SKIPS. The suite guard reads this list as plain data, so it stays literals.
+// The tests that meet a behaviour of Windows or macOS, each with the systems it meets it on. The list chooses no run: the release gate runs every test on every system. A test is listed when what it checks behaves differently on that system: it names those behaviours of PLATFORM_BEHAVIOURS, and its reason says how the test meets them. `test` is the whole name of a top-level test, as in PLATFORM_SKIPS. The suite guard reads this list as plain data, so it stays literals.
 export const PLATFORM_TESTS: PlatformTest[] = [
   { file: 'tests/acceptance/changes.test.ts', test: 'test 12: a path with letters outside ASCII', systems: ['win32', 'darwin'], behaviours: ['file-names', 'unicode-names'], reason: 'non-ASCII file names: UTF-16 names on Windows, Unicode normalization on macOS' },
   { file: 'tests/acceptance/changes.test.ts', test: 'test 14: the root below the top of the git tree', systems: ['win32'], behaviours: ['windows-paths'], reason: 'git names the top with forward slashes and a drive letter on Windows' },
@@ -379,14 +379,4 @@ export const PLATFORM_TESTS: PlatformTest[] = [
   { file: 'tests/contract/codes.test.ts', test: 'check-slice §6: base-unreachable, rule-crashed, parser-failed, internal, link-outside-root, path-unsupported and runner-failed, in text and in JSON, and the commands their next lines name', systems: ['win32'], behaviours: ['file-names', 'line-ends'], reason: 'on Windows a file name cannot hold a star, so the path-unsupported case is skipped there, and the other codes are reproduced through the shims and paths of Windows, runner-failed with the words Node prints on standard error in lines ended with CRLF' },
 ];
 
-export function perPushFiles(system: System, files: string[] = setFiles('commit', groupDirs('commit', null)!)): string[] {
-  if (system === 'linux') return files;
-  const holding = new Set(PLATFORM_TESTS.filter((entry) => entry.systems.includes(system)).map((entry) => entry.file));
-  return files.filter((file) => holding.has(file));
-}
-
-export function perPushTests(system: System, files: string[]): string[] | null {
-  if (system === 'linux') return null;
-  const named = new Set(files);
-  return PLATFORM_TESTS.filter((entry) => entry.systems.includes(system) && named.has(entry.file)).map((entry) => entry.test);
-}
+export const commitFiles = (): string[] => setFiles('commit', groupDirs('commit', null)!);
