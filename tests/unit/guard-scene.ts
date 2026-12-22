@@ -6,41 +6,44 @@ import { join } from 'node:path';
 import { ticksAt } from '../../dist/adapters/processes/process-table.js';
 import { withCopy } from '../acceptance/helpers.ts';
 import type { Copy } from '../acceptance/helpers.ts';
-import { GUARD_ENDS_MS, waitFor } from '../acceptance/reviewer-bench.ts';
 
 // Windows gives the id of an ended process to a new one only by chance, so here the real guard and the tool's side of its calls run as on Windows, on every system, over lists of processes that the test makes up. The guard ends nothing: each id it would end is written down.
+// Node's os module keeps the platform it finds when it is first loaded, and gives a temporary folder that does not exist when that platform is not the real one, so the tool would start no guard. The version of Node decides what has loaded it by then, so it is loaded here before the platform changes.
 const AS_WINDOWS = `import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import 'node:os';
 Object.defineProperty(process, 'platform', { value: 'win32' });
 const at = (name) => new URL(name, import.meta.url);
+const tell = (name, text) => writeFileSync(at(name), String(text));
 export function watchGuard() {
   const { kill, ppid: tool } = process;
   process.kill = (pid, signal) => {
     if (signal !== 0) return appendFileSync(at('ended.txt'), pid + '\\n');
+    const now = Date.now();
     try {
-      return kill.call(process, pid, 0);
+      kill.call(process, pid, 0);
     } catch (error) {
-      if (pid === tool) writeFileSync(at('tool gone'), '');
+      if (pid === tool) tell('tool gone', '');
       throw error;
     }
+    if (pid === tool) tell('looked.txt', now);
+    return true;
   };
-  const every = globalThis.setInterval;
+  const { setInterval: every, setTimeout: after } = globalThis;
   globalThis.setInterval = (look, ms) => every(() => { if (!existsSync(at('hold looks'))) look(); }, ms);
-  writeFileSync(at('guard.txt'), String(process.pid));
+  globalThis.setTimeout = (act, ms) => after(function unheld() { if (existsSync(at('hold end'))) after(unheld, 20); else act(); }, ms);
+  globalThis.guardRead = (list) => tell('read.txt', /^turn (\\d+)$/m.exec(list)?.[1] ?? '');
+  tell('guard.txt', process.pid);
 }
 `;
 
 // Prints the lists as the guard's PowerShell does, or one list when it is told to.
-const LISTS = `import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+const LISTS = `import { existsSync, readFileSync } from 'node:fs';
 const at = (name) => new URL(name, import.meta.url);
-const rows = () => (existsSync(at('rows.txt')) ? readFileSync(at('rows.txt'), 'utf8') : '0\\n').split('\\n');
-if (process.argv[2] === 'once') process.stdout.write(rows().slice(1).join('\\n'));
+const rows = () => (existsSync(at('rows.txt')) ? readFileSync(at('rows.txt'), 'utf8') : '');
+if (process.argv[2] === 'once') process.stdout.write(rows());
 else {
-  let printed = 0;
   setInterval(() => {
-    if (existsSync(at('hold lists'))) return;
-    const begun = Date.now();
-    const [turn, ...list] = rows();
-    process.stdout.write([begun, ...list, '--', ''].join('\\n'), () => writeFileSync(at('printed.txt'), turn + ' ' + ++printed));
+    if (!existsSync(at('hold lists'))) process.stdout.write([Date.now(), rows(), '--', ''].join('\\n'));
   }, 50);
 }
 `;
@@ -58,6 +61,7 @@ const does = {
   'runner-ended': (pid) => runners.get(pid).emit('exit', 1, null),
 };
 lifetime.startListing();
+process.stdout.write((lifetime.guard.child?.pid ?? 0) + '\\n');
 createInterface({ input: process.stdin }).on('line', (line) => {
   const [what, ...given] = line.split(' ');
   process.stdout.write((does[what](...given.map(Number)) ?? 0) + '\\n');
@@ -82,6 +86,8 @@ function plant(copy: Copy): void {
   swapped(join(copy.dir, 'dist', 'adapters', 'processes', 'process-lists.js'), [
     [`spawn${shell}script]`, `spawn${lister}'on']`],
     [`spawnSync${shell}PROCESS_TABLE]`, `spawnSync${lister}'once']`],
+    ['const LIST_MS = 10_000;', 'const LIST_MS = 600_000;'],
+    ['this.listed = true;', 'this.listed = true; globalThis.guardRead(list);'],
   ]);
   const guard = join(copy.dir, 'dist', 'guard', 'guard.js');
   // On Windows the guard's input did not close when the tool was killed while claude ran, so here its end is not told to the guard.
@@ -95,19 +101,33 @@ interface Row {
   at: number;
 }
 
+// Waits for what a process does, for as long as that process runs: a busy computer makes it late, and only its end makes it fail. A process that hangs meets the time limit of the test run.
+async function until(done: () => boolean, running: () => boolean, failure: string): Promise<void> {
+  while (!done()) {
+    if (!running()) {
+      assert.ok(done(), failure);
+      return;
+    }
+    await new Promise((next) => setTimeout(next, 20));
+  }
+}
+
 class Scene {
   private readonly said: string[] = [];
   private readonly gone: Promise<unknown>;
   private readonly dir: string;
   private readonly child: ChildProcess;
+  private guard = 0;
   private turn = 0;
+  private toolRuns = true;
   private guardSeenDead = false;
   private last = Date.now();
 
   constructor(dir: string, child: ChildProcess) {
     this.dir = dir;
     this.child = child;
-    this.gone = new Promise((done) => child.on('exit', done));
+    this.gone = new Promise((done) => child.on('close', done));
+    void this.gone.then(() => (this.toolRuns = false));
     child.stdout!.setEncoding('utf8').on('data', (text: string) => this.said.push(...text.split('\n').filter(Boolean)));
   }
 
@@ -119,10 +139,27 @@ class Scene {
     return existsSync(this.file(name)) ? readFileSync(this.file(name), 'utf8') : '';
   }
 
+  private guardRuns(): boolean {
+    this.guardSeenDead ||= this.guard === 0 || !runs(this.guard);
+    return !this.guardSeenDead;
+  }
+
+  private untilGuard(done: () => boolean, failure: string): Promise<void> {
+    return until(done, () => this.guardRuns(), failure);
+  }
+
+  // The tool says the id of the guard it started, and the guard says that it runs.
+  async starts(): Promise<void> {
+    await until(() => this.said.length > 0, () => this.toolRuns, 'the tool ended before it started its guard');
+    this.guard = Number(this.said[0]);
+    assert.notEqual(this.guard, 0, 'the tool started no guard');
+    await this.untilGuard(() => this.read('guard.txt') !== '', 'the guard did not start');
+  }
+
   async tool(what: string, pid: number, started = 0): Promise<number> {
     const before = this.said.length;
     this.child.stdin!.write(`${what} ${pid} ${started}\n`);
-    assert.ok(await waitFor(() => this.said.length > before, GUARD_ENDS_MS), `the tool did not answer ${what}`);
+    await until(() => this.said.length > before, () => this.toolRuns, `the tool did not answer ${what}`);
     return Number(this.said.at(-1));
   }
 
@@ -132,21 +169,23 @@ class Scene {
     return { pid, parent, at: this.last };
   }
 
-  // Ends once the guard has read a list that shows these processes: a second such list begins only after the first was printed.
+  // Ends once the guard has read a list that shows these processes, and has seen the tool run after they were made, unless its looks are held or the tool is gone.
   async lists(rows: Row[]): Promise<void> {
-    rmSync(this.file('hold lists'), { force: true });
-    assert.ok(await waitFor(() => this.read('guard.txt') !== '', GUARD_ENDS_MS), 'the guard did not start');
     const turn = String(++this.turn);
-    const own = { pid: Number(this.read('guard.txt')), parent: ELSEWHERE, at: 0 };
-    writeFileSync(this.file('rows.part'), [turn, ...[own, ...rows].map(({ pid, parent, at }) => `${pid} ${parent} ${ticksAt(at)}`), ''].join('\n'));
+    const own = { pid: this.guard, parent: ELSEWHERE, at: 0 };
+    writeFileSync(this.file('rows.part'), [`turn ${turn}`, ...[own, ...rows].map(({ pid, parent, at }) => `${pid} ${parent} ${ticksAt(at)}`)].join('\n'));
     renameSync(this.file('rows.part'), this.file('rows.txt'));
-    const shown = new Set<string>();
-    const read = () => {
-      const [of, count] = this.read('printed.txt').split(' ');
-      if (of === turn && count !== undefined) shown.add(count);
-      return shown.size >= 2;
-    };
-    assert.ok(await waitFor(read, GUARD_ENDS_MS), 'the guard took no list of these processes');
+    rmSync(this.file('hold lists'), { force: true });
+    await this.untilGuard(() => this.read('read.txt') === turn, 'the guard took no list of these processes');
+    if (this.toolRuns && !existsSync(this.file('hold looks'))) await this.guardLooks();
+  }
+
+  // The guard takes the time of a look just before the look itself, so only a look after one that is late enough surely has a later time.
+  private async guardLooks(): Promise<void> {
+    const looked = () => Number(this.read('looked.txt'));
+    await this.untilGuard(() => looked() > this.last, 'the guard did not look at the tool');
+    const late = looked();
+    await this.untilGuard(() => looked() > late, 'the guard did not look at the tool again');
   }
 
   holdLists(): void {
@@ -158,33 +197,31 @@ class Scene {
     writeFileSync(this.file('hold looks'), '');
   }
 
+  // The guard ends what the tool left only once ended() is called, so the test can first say what its lists show after the kill.
   async killTool(): Promise<void> {
+    writeFileSync(this.file('hold end'), '');
     this.child.kill('SIGKILL');
     await this.gone;
   }
 
   // The guard keeps the last list it read before it finds the tool gone, so a list that comes after this is not that one.
   async guardFindsToolGone(): Promise<void> {
-    assert.ok(await waitFor(() => existsSync(this.file('tool gone')), GUARD_ENDS_MS), 'the guard did not find the tool gone');
+    await this.untilGuard(() => existsSync(this.file('tool gone')), 'the guard did not find the tool gone');
   }
 
   // The ids the guard ends, once it has ended itself.
   async ended(): Promise<number[]> {
-    rmSync(this.file('hold looks'), { force: true });
-    assert.ok(await this.guardEnds(), 'the guard is still running');
+    await this.guardEnds();
     return this.read('ended.txt').split('\n').filter(Boolean).map(Number).sort((a, b) => a - b);
   }
 
-  private async guardEnds(): Promise<boolean> {
-    if (this.guardSeenDead) return true;
-    const guard = Number(this.read('guard.txt'));
-    this.guardSeenDead = await waitFor(() => guard === 0 || !runs(guard), GUARD_ENDS_MS);
-    return this.guardSeenDead;
+  private async guardEnds(): Promise<void> {
+    for (const held of ['hold looks', 'hold lists', 'hold end']) rmSync(this.file(held), { force: true });
+    while (this.guardRuns()) await new Promise((next) => setTimeout(next, 20));
   }
 
   async close(): Promise<void> {
     await this.killTool();
-    for (const held of ['hold looks', 'hold lists']) rmSync(this.file(held), { force: true });
     await this.guardEnds();
   }
 }
@@ -206,6 +243,7 @@ export async function withScene(body: (scene: Scene) => Promise<void>): Promise<
     const child = spawn(process.execPath, [join(copy.dir, 'tool.mjs')], { cwd: copy.dir, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
     const scene = new Scene(copy.dir, child);
     try {
+      await scene.starts();
       await body(scene);
     } finally {
       await scene.close();
