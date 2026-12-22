@@ -809,6 +809,13 @@ Where a rule finds something in a changed file, the same rule judges the text th
 - **A rule that loads `node:fs` is not compared.** It reads the work tree whichever text it judges, so a catalogue changed with the code would make a new finding look old. Its findings block as before, and a note names it.
 - **A rule that fails on the old text alone does not end the run.** What it finds in that file counts as new, and a note says so.
 
+What counts as equal, moved and new:
+
+- **Pairs.** Findings are equal when they have the same file, rule or code and message, and both or neither give an `amount`. An old one covers one new one, whose amount is the same or smaller. As many new ones are covered as any pairing can cover. Where one of several must stay new, it is one on a line the base did not have; among those the smaller amount, then the later line. A new finding names as the number before the largest old amount no new one took, and each old amount is named once, so a new finding may have none.
+- **Lines of a moved file.** Counted are the lines that hold a letter or a digit, without the comment and blank lines the file starts with, and equal lines as often as they stand. A licence header and closing braces so make no two files alike. At least three such lines must be shared. A copy that keeps every line also counts with fewer when it keeps its name. A file with no text moves nowhere.
+- **Ties.** An exact copy goes first. Then the larger share, the same folder and name, the same name, the more shared lines, and the first path. Each file takes part in one move.
+- **A bound.** A line that more than 50 deleted files hold names no candidate, and an added file is compared line by line with 8 deleted files at most, chosen by their rarest shared lines, folder and name. A moved and edited file past that bound counts as new, which is the stricter answer. Exact copies are always found.
+
 Why: a rule with many old findings could only be advisory, and an advisory rule stops nothing, so its debt grew. A list of old findings in the repository would do the same and needs upkeep at every merge; the merge base holds the old text already. The old text is read only for a pair of a rule and a file with a finding, so a change with no finding pays nothing.
 
 What it gives up: a change may touch a file and leave its old breaches. There is no setting for the earlier behaviour. `--strict`, and a check of named files, judge every finding.

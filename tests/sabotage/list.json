@@ -862,5 +862,37 @@
     "find": ": safeText(stdout) };",
     "replace": ": stdout };",
     "killedBy": "S1-5: file names cannot forge a line of check, explain or try, and each finding stays one line"
+  },
+  {
+    "id": "old-finding-worse-passes",
+    "promise": "test 1783",
+    "file": "src/core/judgement/old-findings.ts",
+    "find": "if (present(sorted[middle]) < value)",
+    "replace": "if (present(sorted[middle]) > value)",
+    "killedBy": "test 1783: of several amounts each old one covers one new one, as many as can be, and a worse one never passes"
+  },
+  {
+    "id": "old-finding-any-line",
+    "promise": "test 1781",
+    "file": "src/core/judgement/old-findings.ts",
+    "find": "Number(a.onNewLine) - Number(b.onNewLine)",
+    "replace": "0",
+    "killedBy": "test 1781: of equal findings as many are old as the old text held, and the new one stands on a line it did not have"
+  },
+  {
+    "id": "moved-under-half",
+    "promise": "test 1788",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "shared * 2 < longer",
+    "replace": "shared * 3 < longer",
+    "killedBy": "test 1788: an added file moved from a deleted one when half of the lines of the longer one are in both"
+  },
+  {
+    "id": "moved-header-counts",
+    "promise": "test 1789",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "while (start < lines.length && HEADER.test",
+    "replace": "while (start < 0 && HEADER.test",
+    "killedBy": "test 1789: empty files, braces, a licence header and fewer than three lines that say something move nothing"
   }
 ]
