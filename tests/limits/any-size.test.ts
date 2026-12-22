@@ -132,7 +132,8 @@ test('test 1928: explain --tree --json of a file whose nodes do not fit says to 
 test('test 1929: the memory a container allows counts as the memory of the machine, in the limit of the run and in its message', async () => {
   await withSample(async (s, dir) => {
     setRule(s, 'no-console', TODO);
-    large(s, A, ['TODO', '\n'.repeat(50e6)]);
+    // Too much for the container, and far from too much for a machine of its own.
+    large(s, A, ['TODO', '\n'.repeat(20e6)]);
     const ends = await run(s, CHECK, { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
     assert.deepEqual([ends.code, errorLines(ends.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 255 MiB of memory it may hold while judging the files for the script rule no-console`]]);
   });
