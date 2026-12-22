@@ -13,7 +13,7 @@ function errorOf(error: unknown): ErrorItem | null {
   if (error instanceof VerdictsUnreadable) {
     return fileUnreadable(VERDICTS, error.cause, { next: error.cause.startsWith('it holds more') ? FULL_NEXT : null });
   }
-  if (error instanceof NoGit) return errorItem('no-git', error.message);
+  if (error instanceof NoGit) return errorItem('no-git', error.message, { next: error.next });
   const damaged = damagedRepository(error);
   if (damaged === null && error instanceof GitFailed) throw new Internal(error.message);
   return damaged;

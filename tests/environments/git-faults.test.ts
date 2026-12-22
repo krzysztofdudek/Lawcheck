@@ -89,7 +89,7 @@ test('S1-10: a base taken from a dangling origin/HEAD says where it came from, a
     git(s, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/upstream/main');
     const run = await lawcheck(s, ['check']);
     assert.equal(run.stdout.split('\n')[2], "error[base-unreachable]  the base 'upstream/main', which origin/HEAD names, names no commit here");
-    assert.equal(nextLine(run.stdout), 'pass --base with a branch or a commit that exists here, or point origin/HEAD at one with git remote set-head origin --auto');
+    assert.equal(nextLine(run.stdout), 'run git remote set-head origin --auto, which points origin/HEAD at the main branch of the remote, then run lawcheck check');
     assert.equal(run.code, 2);
   });
 });

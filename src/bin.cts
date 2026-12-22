@@ -10,7 +10,7 @@ function refuse(): void {
   const why = 'Lawcheck answers only where its rules and readers are known to run';
   const next = `start Lawcheck with NODE_OPTIONS free of --permission, then run lawcheck ${command === 'check' ? 'check' : `${command} again`}`;
   const error = { code: 'unsupported-environment', file: null, line: null, message, why };
-  const document = { schema: 'lawcheck-error/1', errors: [error], next: { command: null, text: next } };
+  const document = { schema: 'lawcheck-error/1', result: 'error', errors: [error], findings: [], next: { command: null, text: next } };
   const lines = [`lawcheck: ERROR  ${message}`, '', `error[unsupported-environment]  ${message}`, `  why:  ${why}`, '', `next: ${next}`, ''];
   const text = args.includes('--json') ? JSON.stringify(document, null, 2) + '\n' : lines.join('\n');
   process.stdout.write(text, () => process.exit(2));

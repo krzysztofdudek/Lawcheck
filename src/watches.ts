@@ -36,7 +36,13 @@ class MemoryReads {
   ) {}
 
   next(): ErrorItem | null {
-    const rss = process.memoryUsage.rss();
+    let rss: number;
+    try {
+      rss = process.memoryUsage.rss();
+    } catch {
+      // Linux reads it from a file, which cannot be opened with no handle left; the step that needs one fails and names that.
+      return null;
+    }
     const last = lastStep(this.progress);
     if (last.at !== this.stepAt) {
       this.stepAt = last.at;

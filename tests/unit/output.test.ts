@@ -68,7 +68,7 @@ test('S3-9: an error that follows reviewer calls says how many, after the count 
   assert.equal(renderErrors(calls, false, { command: 'check', limit: Infinity, calls: 1 }).split('\n')[0], 'lawcheck: ERROR  1 error, 1 reviewer call');
   assert.equal(JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 3 })).calls_made, 3);
   assert.equal('calls_made' in JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 0 })), false);
-  assert.deepEqual(Object.keys(JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 3 }))), ['schema', 'errors', 'calls_made', 'next']);
+  assert.deepEqual(Object.keys(JSON.parse(renderErrors(calls, true, { command: 'check', limit: Infinity, calls: 3 }))), ['schema', 'result', 'errors', 'findings', 'calls_made', 'next']);
 });
 
 test('check-slice §6: an error may carry its own next', () => {

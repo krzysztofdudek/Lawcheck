@@ -13,7 +13,7 @@ export async function companionsFor(tools: RunningTools, opened: Opened, rules: 
   const paired = rules.filter((rule) => reviewers.get(rule)?.companion != null);
   if (paired.length === 0 || files.length === 0) return new Map();
   guardRunner(tools, root);
-  const view = ruleView(tools.readers, opened, typeAll(tools, opened).typed);
+  const view = ruleView(tools.readers, opened, typeAll(tools, opened).typed, false);
   const bound = paired.map((rule) => ({ rule, files }));
   return withinRulesTime(tools.rules, (signal) => resolveCompanions(tools, { view, reviewers, signal }, bound));
 }

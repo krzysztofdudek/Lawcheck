@@ -38,16 +38,19 @@ function regularFiles(entries: Map<string, TreeEntry>): string[] {
   return [...entries].filter(([, { type, mode }]) => type === 'blob' && FILE_MODES.includes(mode)).map(([path]) => path);
 }
 
+const WITHIN_LIMITS = 'pass --law-from with a commit whose law keeps its limits (1 MiB, 10,000 rules and 1,000 types)';
+
 function lawIn(bytes: Buffer, said: string): Law {
   if (bytes.length > LAW_BYTES) {
     const message = `the law holds ${count(bytes.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold${said}`;
-    throw new Stop([errorItem('file-too-large', message, { file: LAW, line: 1 })]);
+    throw new Stop([errorItem('file-too-large', message, { file: LAW, line: 1, next: WITHIN_LIMITS })]);
   }
   const { law, problems } = parseLaw(decode(bytes));
   if (law !== null) return law;
   throw new Stop(
     problems.map(({ line, message, tooLarge }) => {
-      return tooLarge ? errorItem('file-too-large', `${message}${said}`, { file: LAW, line }) : lawInvalid(line, `${message}${said}`);
+      const full = `${message}${said}`;
+      return tooLarge ? errorItem('file-too-large', full, { file: LAW, line, next: WITHIN_LIMITS }) : lawInvalid(line, full);
     }),
   );
 }

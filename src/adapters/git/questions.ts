@@ -82,7 +82,9 @@ export function mergeBase(git: Git, root: string, commit: string): string | null
 
 export function resolveCommit(git: Git, root: string, base: string): string | null {
   const result = git.run(root, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${base}^{commit}`]);
-  return result.status === 0 ? outputText(result.stdout).trim() : null;
+  const commit = outputText(result.stdout).trim();
+  // A base such as ^main names a commit to leave out, which git prints with its ^ and merge-base refuses.
+  return result.status === 0 && /^[0-9a-f]+$/.test(commit) ? commit : null;
 }
 
 export function remoteNames(git: Git, root: string): string[] {

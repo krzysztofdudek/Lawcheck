@@ -88,9 +88,9 @@ export class UsesReads {
   }
 
   private outcomeOf(read: Judged[], asker: string | undefined): Promise<ReadOutcome> {
-    const { root, files, bytes, ownerOf, record, grammarDir } = this.reading.input;
+    const { root, files, bytes, ownerOf, record, grammarDir, cacheWrites } = this.reading.input;
     const named = { ...(grammarDir === undefined ? {} : { grammarDir }), ...(asker === undefined ? {} : { asker }) };
-    return readUses({ root, files, bytes, ownerOf, record, read, ownFailures: true, ...named }, this.reading.runes);
+    return readUses({ root, files, bytes, ownerOf, record, read, cacheWrites, ownFailures: true, ...named }, this.reading.runes);
   }
 
   private forRules({ line, answer }: Use): RuleUse {

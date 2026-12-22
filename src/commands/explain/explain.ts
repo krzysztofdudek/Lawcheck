@@ -1,3 +1,4 @@
+import { patternFor } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
 import { walkPath } from '../../core/law/typing.js';
 import { usage } from '../../core/report/errors.js';
@@ -105,6 +106,7 @@ async function presentAnswer(tools: RunningTools, ctx: Opened, path: string, kin
   const unseen = unseenReason(tools, ctx, path, kind);
   if (unseen !== null) return untypedAnswer(path, true, unseen);
   if (!ctx.law.types.some((type) => type.matches(path))) {
+    if (patternFor(ctx.law.required, path) !== null && isBinary(bytesOf(ctx.read, path))) return untypedAnswer(path, true, 'it is binary, so no rule judges it');
     return underRequired(ctx, untypedAnswer(path, true, "no type's paths match it, so no rule judges it"));
   }
   tools.record.step(`typing ${path}`);

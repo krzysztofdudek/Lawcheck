@@ -35,7 +35,7 @@ const PASS_DOC = {
   next: null,
 };
 
-const ERROR_DOC = { schema: 'lawcheck-error/1', errors: [{ code: 'usage', file: null, line: null, message: 'm', why: 'w' }], next: { command: null, text: 't' } };
+const ERROR_DOC = { schema: 'lawcheck-error/1', result: 'error', errors: [{ code: 'usage', file: null, line: null, message: 'm', why: 'w' }], findings: [], next: { command: null, text: 't' } };
 
 test('question 95: harness: a run that keeps every invariant passes, and its outputs reach the test', async () => {
   await inTemp(async (dir) => {

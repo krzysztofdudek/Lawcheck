@@ -19,7 +19,7 @@ export interface Viewed {
   read: Read;
 }
 
-export function ruleView(readers: ReadersDoor, { root, law, files, read }: Viewed, typed: TypedFile[]): RuleView {
-  const serve = readers.ruleReads({ root, files, read, typed });
+export function ruleView(readers: ReadersDoor, { root, law, files, read }: Viewed, typed: TypedFile[], cacheWrites = true): RuleView {
+  const serve = readers.ruleReads({ root, files, read, typed, cacheWrites });
   return { root, files, listed: new Set(files), read, filesOf: filesOfTypes(typed, law), serve };
 }

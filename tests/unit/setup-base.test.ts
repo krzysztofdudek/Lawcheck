@@ -90,8 +90,8 @@ test('R-43: with no base at all, a plain check counts every file, and in a CI jo
           code: 'base-unreachable',
           file: null,
           line: null,
-          message: 'no base in this CI job: no --base, no LAWCHECK_BASE, no variable of the CI service for a pull request or push, and no origin/HEAD, and a check of the change without one would count every file as changed',
-          next: 'pass --base origin/<the branch the change goes into> or set LAWCHECK_BASE, with the history fetched (fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI, fetchDepth: 0 in Azure Pipelines); or judge every file with lawcheck check --full',
+          message: 'no base in this CI job: no --base, no LAWCHECK_BASE, no variable of the CI service for a pull request or push, no base in .lawcheck/config.yaml, and no origin/HEAD, and a check of the change without one would count every file as changed',
+          next: 'pass --base origin/<the branch the change goes into>, with the history fetched (fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI, fetchDepth: 0 in Azure Pipelines); only a job that is to judge the whole code runs lawcheck check --full',
         }]);
         return true;
       });
@@ -155,7 +155,7 @@ test('R-43: a base that cannot be reached is base-unreachable, with what is wron
     git(repo, 'config', '--add', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*');
     assert.deepEqual(
       unreachable(repo, null),
-      one("the base 'origin/gone', which origin/HEAD names, names no commit here", 'pass --base with a branch or a commit that exists here, or point origin/HEAD at one with git remote set-head origin --auto', 'git remote set-head origin --auto'),
+      one("the base 'origin/gone', which origin/HEAD names, names no commit here", 'run git remote set-head origin --auto, which points origin/HEAD at the main branch of the remote, then run lawcheck check', 'git remote set-head origin --auto'),
     );
     git(repo, 'symbolic-ref', '--delete', 'refs/remotes/origin/HEAD');
     git(repo, 'checkout', '-q', '--orphan', 'orph');
@@ -168,7 +168,7 @@ test('R-43: a base that cannot be reached is base-unreachable, with what is wron
     git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/orph');
     assert.deepEqual(
       unreachable(repo, null),
-      one("the base 'origin/orph', which origin/HEAD names, shares no history with HEAD", 'pass --base with a branch or a commit that exists here, or point origin/HEAD at one with git remote set-head origin --auto', 'git remote set-head origin --auto'),
+      one("the base 'origin/orph', which origin/HEAD names, shares no history with HEAD", 'pass --base with a branch that shares history with HEAD'),
     );
     assert.deepEqual(unreachable(repo, null, { GITHUB_ACTIONS: 'true', GITHUB_BASE_REF: 'orph' }), one("the base 'origin/orph', which GITHUB_BASE_REF names, shares no history with HEAD"));
   });

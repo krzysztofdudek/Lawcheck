@@ -20,7 +20,7 @@ const property = (text) => data(text).replace(/:/g, '%3A').replace(/,/g, '%2C');
 const folder = execFileSync('git', ['rev-parse', '--show-prefix'], { encoding: 'utf8' }).replace(/\n$/, '');
 
 const document = JSON.parse(readFileSync(0, 'utf8'));
-for (const item of document.findings ?? document.errors ?? []) {
+for (const item of document.errors ?? document.findings ?? []) {
   const level = item.blocking === false ? (item.debt ? 'notice' : 'warning') : 'error';
   const properties = [`title=${property(item.code)}`];
   if (item.file) properties.push(`file=${property(folder + item.file)}`);
