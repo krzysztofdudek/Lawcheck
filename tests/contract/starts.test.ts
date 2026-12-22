@@ -55,6 +55,7 @@ test('question 95: a test that starts the tool makes its folders with testFolder
 test('question 95: the harness knows both entries of the built tool, and each hand start it allows names a test of its file', () => {
   assert.notEqual(namesTool([join(ROOT, 'dist', 'bin.cjs')]), null);
   assert.notEqual(namesTool(['/elsewhere/dist/bin.cjs']), null);
+  assert.equal(namesTool(['node', '--allow-fs-read=/home/me/lawcheck']), null);
   assert.ok(namesToolInLine('node dist/bin.cjs check'));
   for (const entry of HAND_STARTS) {
     const text = readFileSync(join(ROOT, entry.file), 'utf8');

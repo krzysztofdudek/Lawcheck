@@ -55,7 +55,7 @@ export function namesTool(words: unknown[]): string | null {
   for (const word of words) {
     if (typeof word !== 'string') continue;
     const text = slash(word);
-    if (TOOL_PATHS.includes(text) || /(^|[\s"'/])dist\/(cli\.js|bin\.cjs)(["'\s]|$)/.test(text) || /(lawcheck-hook|hook-with-deadline|tool-with-limits)\.mjs(["'\s]|$)/.test(text) || /^(.*\/)?lawcheck(\.cmd|\.exe)?$/.test(text)) return word;
+    if (TOOL_PATHS.includes(text) || /(^|[\s"'/])dist\/(cli\.js|bin\.cjs)(["'\s]|$)/.test(text) || /(lawcheck-hook|hook-with-deadline|tool-with-limits)\.mjs(["'\s]|$)/.test(text) || /^(?!-)(.*\/)?lawcheck(\.cmd|\.exe)?$/.test(text)) return word;
   }
   return null;
 }
