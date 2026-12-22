@@ -6,7 +6,20 @@ import { pure, within } from './support.ts';
 import type { Speed } from './support.ts';
 
 // The pattern matcher of docs/law.md, written as the backtracking regular expression it reads as; right on small input, slow on adversarial input.
+function eachWritten(pattern: string): string[] {
+  const brace = /\{([^{}]*)\}/.exec(pattern);
+  if (brace === null) return [pattern];
+  const [before, after] = [pattern.slice(0, brace.index), pattern.slice(brace.index + brace[0].length)];
+  return brace[1]!.split(',').flatMap((alternative) => eachWritten(before + alternative + after));
+}
+
+// A brace that holds a '/' or a '**' makes the pattern mean each pattern it writes out; any other stays inside its segment.
 function reference(pattern: string): RegExp {
+  const crosses = (pattern.match(/\{[^{}]*\}/g) ?? []).some((brace) => brace.includes('/') || brace.includes('**'));
+  return new RegExp((crosses ? eachWritten(pattern) : [pattern]).map(referenceSource).join('|'), 'u');
+}
+
+function referenceSource(pattern: string): string {
   const special = new Set(['^', '$', '\\', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/']);
   const segment = (text: string) => {
     let out = '';
@@ -32,7 +45,7 @@ function reference(pattern: string): RegExp {
     if (part === '**') source += last ? '[\\s\\S]+' : '(?:[^/]+/)*';
     else source += segment(part) + (last ? '' : '/');
   });
-  return new RegExp(source + '$', 'u');
+  return source + '$';
 }
 
 const letter = fc.constantFrom('a', 'b', '.', 'ż');

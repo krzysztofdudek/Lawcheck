@@ -135,7 +135,7 @@ usage: lawcheck prime [--json]
 - it reads no [use](concepts.md#use);
 - it calls no reviewer.
 
-For what holds for one file, the text sends the agent to [`lawcheck explain <path>`](#explain). With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
+With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
 
 Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without the number of types and rules, then the errors. An extra word after `prime` ends it with `usage`.
 
