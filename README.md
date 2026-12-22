@@ -8,7 +8,7 @@ You can write a rule such as "the business logic must not import the HTTP layer"
 
 - `CLAUDE.md` or `AGENTS.md`. The agent reads the rule. Nothing checks the code against it, so you do, by reading the code.
 - Your linter. eslint-plugin-boundaries, import-linter or ArchUnit hold the rule for one language, in CI.
-- The law of Lawcheck. One file holds the rule for TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. The plugin gives the agent the law when a session starts, and the agent runs `lawcheck check` itself. A git hook and CI check the same law, with no key and no network.
+- The law of Lawcheck. One file holds the rule for TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. When a session starts, the plugin tells the agent how to work with the law. The agent asks `lawcheck explain <path>` what holds for a file, and runs `lawcheck check` itself. A git hook and CI check the same law, with no key and no network.
 
 ## A law, a rule and a finding
 

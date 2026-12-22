@@ -37,7 +37,7 @@ const contextUnread: Fault = {
 const tooLarge: Fault = {
   name: 'a prompt past its limit',
   plant: (r) => write(r, '.lawcheck/config.yaml', `${REVIEWER_CONFIG}  max_chars: 100\n`),
-  says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file; raising reviewer.max_chars is the user's decision"],
+  says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file, or ask the user to raise reviewer.max_chars in .lawcheck/config.yaml"],
 };
 
 const tooMany: Fault = {

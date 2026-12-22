@@ -8,6 +8,7 @@ import type { Lifetime } from '../processes/lifetime.js';
 import { processesMarked } from '../processes/marked-processes.js';
 import { startProgram } from '../processes/start-program.js';
 import type { PipedProgram } from '../processes/start-program.js';
+import type { SettingPlaces } from '../../core/report/setting-steps.js';
 import { MAX_REPLY_BYTES } from './http.js';
 import { noAnswerInTime } from './program-answer.js';
 import type { Ended } from './program-answer.js';
@@ -30,6 +31,7 @@ export interface ProgramCall {
   // The time this call may take, which after an earlier call is less than the limit a failure names.
   limitMs: number;
   timeoutSeconds: number;
+  from?: SettingPlaces;
 }
 
 type Failed = Extract<Asked, { failure: string }>;
@@ -134,7 +136,7 @@ class RunningCall {
 
   private outOfTime(): void {
     if (!this.running()) return this.finish();
-    this.settle(noAnswerInTime(this.call.name, this.call.timeoutSeconds));
+    this.settle(noAnswerInTime(this.call.name, this.call.timeoutSeconds, this.call.from));
     this.kill('SIGTERM');
     this.killTimer = setTimeout(() => {
       this.kill('SIGKILL');

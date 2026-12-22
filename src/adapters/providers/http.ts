@@ -1,5 +1,7 @@
 import type { Hide } from '../../core/review/masking.js';
 import type { Resend } from '../../core/review/provider.js';
+import { checkStep, placeOfSetting } from '../../core/report/setting-steps.js';
+import type { SettingPlaces } from '../../core/report/setting-steps.js';
 import { keyFix } from './env.js';
 import { timeoutFix } from './program-answer.js';
 
@@ -15,6 +17,7 @@ interface Where {
   // The time this call may take, which after an earlier call is less than the limit a failure names.
   seconds: number;
   timeoutSeconds: number;
+  from?: SettingPlaces;
 }
 
 export interface Call extends Partial<Where> {
@@ -63,21 +66,26 @@ export function cause(error: unknown): string {
   return first.slice(0, 200);
 }
 
+// The connection was made and then lost, so the address can be reached.
+const LOST = new Set(['ECONNRESET', 'UND_ERR_SOCKET', 'terminated', 'other side closed']);
+
 export function noAnswer(why: string, base: string): string {
   if (why === 'ECONNREFUSED') return `nothing answers at ${base}: the connection was refused (${why})`;
   if (why === 'ENOTFOUND' || why === 'EAI_AGAIN') return `the host of ${base} is not found (${why})`;
   if (why === 'bad port') return `${base} names a port that fetch refuses to call (${why})`;
   if (why === 'ETIMEDOUT' || why === 'EHOSTUNREACH' || why === 'ENETUNREACH') return `${base} cannot be reached from this machine (${why})`;
-  if (why === 'ECONNRESET' || why === 'UND_ERR_SOCKET' || why === 'terminated' || why === 'other side closed') return `the connection to ${base} ended before the reply did (${why})`;
+  if (LOST.has(why)) return `the connection to ${base} ended before the reply did (${why})`;
   return `the connection to ${base} gave no answer (${why})`;
 }
 
 function statusFix(status: number, where: Where): string {
   if (status === 401 || status === 403) {
-    return where.keyName === null ? `the server at ${where.base} wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key` : `check the key in ${where.keyName}`;
+    if (where.keyName !== null) return `check the key in ${where.keyName}`;
+    const { ask, name } = placeOfSetting('provider', where.from);
+    return `the server at ${where.base} wants a key, which this provider never sends; ${ask}set ${name} to openai-compatible and LAWCHECK_REVIEWER_KEY to the key`;
   }
   if (status === 404) {
-    const model = 'ask the user to check reviewer.model in .lawcheck/config.yaml';
+    const model = checkStep('model', where.from);
     return where.fromVariable ? `check LAWCHECK_REVIEWER_ENDPOINT, ${where.base}; when the address is right, ${model}` : model;
   }
   if (status === 429) return "wait until the provider's rate limit allows another call";
@@ -86,11 +94,14 @@ function statusFix(status: number, where: Where): string {
   return "the reply above is the provider's own; when it does not say what to change, ask the user";
 }
 
-function noConnectionFix({ base, fromVariable, keyName }: Where): string {
+const CERTIFICATE = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY/;
+
+function noConnectionFix(why: string, { base, fromVariable, keyName }: Where): string {
+  if (CERTIFICATE.test(why)) return `ask the user to check the certificate of ${base}, which this machine does not accept; NODE_EXTRA_CA_CERTS can name the file of a certificate to trust`;
   if (fromVariable) return `start the server at ${base}, or correct LAWCHECK_REVIEWER_ENDPOINT`;
   // Ollama alone sends no key, and its own address is a server of this machine, which the network has no part in.
   if (keyName === null) return `start the Ollama server at ${base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs`;
-  return `check the network of this machine: ${base} cannot be reached`;
+  return `check the network of this machine: ${LOST.has(why) ? `the connection to ${base} was lost` : `${base} cannot be reached`}`;
 }
 
 async function readCapped(response: Response): Promise<string | null> {
@@ -130,15 +141,17 @@ async function exchange(url: string, init: RequestInit, where: Where): Promise<S
       return {
         failure: `the reviewer gave no answer within ${where.timeoutSeconds} seconds`,
         resend: false,
-        fix: timeoutFix(where.timeoutSeconds),
+        fix: timeoutFix(where.timeoutSeconds, where.from),
       };
     }
-    return { failure: noAnswer(cause(error), where.base), resend: 'at-once', fix: noConnectionFix(where) };
+    const why = cause(error);
+    return { failure: noAnswer(why, where.base), resend: 'at-once', fix: noConnectionFix(why, where) };
   }
 }
 
-function whereOf(url: string, { base = url, fromVariable = false, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds }: Call): Where {
-  return { base, fromVariable, keyName, timeoutSeconds, seconds: Math.min(timeoutSeconds, seconds) };
+function whereOf(url: string, call: Call): Where {
+  const { base = url, fromVariable = false, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds, from } = call;
+  return { base, fromVariable, keyName, from, timeoutSeconds, seconds: Math.min(timeoutSeconds, seconds) };
 }
 
 export async function post({ url, headers, body }: Request, call: Call): Promise<Posted> {

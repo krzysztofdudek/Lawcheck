@@ -63,7 +63,8 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
     return { errors: [configTooLarge(error)] };
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
-  const { config, from, base } = configured;
+  const { from, base } = configured;
+  const config = { ...configured.config, from };
   if (config.provider !== null) hideKeysOf(config);
   return { config, from, baseSetting: base };
 }

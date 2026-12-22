@@ -139,6 +139,7 @@ test('test 1740: a slash inside a brace means the patterns the brace writes out'
     ['{apps/web,packages}/**', ['apps/web/**', 'packages/**']],
     ['src/{a/b,c}/*.{ts,js}', ['src/a/b/*.ts', 'src/a/b/*.js', 'src/c/*.ts', 'src/c/*.js']],
     ['{**,x}/a.ts', ['**/a.ts', 'x/a.ts']],
+    ['{apps/web,packages,src}/*/*.ts', ['apps/web/*/*.ts', 'packages/*/*.ts', 'src/*/*.ts']],
     ['src/{core/**,cli}', ['src/core/**', 'src/cli']],
   ] as const) {
     assert.equal(patternProblem(pattern), null, pattern);
@@ -158,6 +159,9 @@ test('test 1741: a pattern a slash brace writes out is refused for what the writ
     '{../a,b}': "holds the segment '..'",
     '{a/.,b}': "holds the segment '.'",
     'a{**,b}': 'holds ** beside other characters in one segment',
+    'src/{a/*,b}*': 'makes a ** of two * that meet at the edge of a brace',
+    '*{*,a}/{b/c,d}': 'makes a ** of two * that meet at the edge of a brace',
+    '{b/c,d}/{*,a}{*,b}': 'makes a ** of two * that meet at the edge of a brace',
     '{a/b,{c}}': 'nests a brace',
     '{a/b,}': 'holds an empty alternative',
   };
@@ -169,6 +173,7 @@ test('test 1742: one pattern writes out at most 256 patterns, and braces with no
   assert.equal(patternProblem(two(8)), null);
   assert.equal(patternProblem(two(10)), 'writes out 1,024 patterns, more than the 256 one pattern may');
   assert.equal(patternProblem(two(9)), 'writes out 512 patterns, more than the 256 one pattern may');
+  assert.equal(patternProblem(two(2000)), 'writes out more than 1,000,000 patterns, more than the 256 one pattern may');
   assert.equal(patternProblem('{a,b}'.repeat(40)), null);
   assert.ok(matches(two(8), `b${'a'.repeat(7)}`));
 });

@@ -33,6 +33,8 @@ export interface ReviewerConfig {
   maxChars: number;
   parallel: number;
   maxCalls: number;
+  // Where each value was set, so that a next step names the place that wins.
+  from?: Sources;
 }
 
 export const DEFAULT_CONFIG: ReviewerConfig = {

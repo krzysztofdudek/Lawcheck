@@ -34,7 +34,11 @@ export function ollama(config: ReviewerConfig, env: Env, hide: Hide): Provider {
       };
       const posted = await post(
         { url: `${base}/api/chat`, headers: {}, body },
-        { timeoutSeconds: config.timeout, hide, base, fromVariable: endpoint !== null, keyName: null, seconds },
+        {
+          timeoutSeconds: config.timeout,
+          from: config.from,
+          hide, base, fromVariable: endpoint !== null, keyName: null, seconds,
+        },
       );
       if ('failure' in posted) return posted;
       const content = (posted.body as { message?: { content?: unknown } } | null)?.message?.content;

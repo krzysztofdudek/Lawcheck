@@ -379,7 +379,7 @@ Lawcheck checks this repository's code against its law: the types of its files, 
 
 How to work here
 - Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
-- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI, where the repository has one, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
 - Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
 - Never report work as done while lawcheck check exits 1.
 - A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
@@ -428,7 +428,7 @@ next: fix src/core/price.ts:2
 {
   "name": "lawcheck",
   "version": "0.1.0",
-  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. The plugin gives the agent the law of the repository at the start of every session and tells it to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill, /lawcheck:setup, writes the first law of a repository from its code and asks you before it forbids a use that the code already makes.",
+  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. At the start of every session the plugin tells the agent how to work with the law of the repository, to ask lawcheck explain what holds for a file, and to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill, /lawcheck:setup, writes the first law of a repository from its code and asks you before it forbids a use that the code already makes.",
   "author": { "name": "Krzysztof Dudek", "url": "https://github.com/krzysztofdudek" },
   "homepage": "https://lawcheck.dev",
   "repository": "https://github.com/krzysztofdudek/Lawcheck.git",
@@ -452,8 +452,8 @@ next: fix src/core/price.ts:2
 {
   "name": "lawcheck-marketplace",
   "owner": { "name": "Krzysztof Dudek" },
-  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. The Lawcheck plugin gives your agent the law when a session starts, in Claude Code, Codex and GitHub Copilot CLI.",
-  "plugins": [ { "name": "lawcheck", "source": { "source": "git-subdir", "url": "https://github.com/krzysztofdudek/Lawcheck.git", "path": "plugin", "ref": "the tag of the version of package.json" }, "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. The plugin gives the agent the law of the repository at the start of every session and tells it to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill writes the first law of a repository from its code and asks you before it forbids a use that the code already makes; you start it with /lawcheck:setup in Claude Code and in Copilot CLI, and with $lawcheck:setup in Codex." } ]
+  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. When a session starts, the Lawcheck plugin tells your agent how to work with the law, in Claude Code, Codex and GitHub Copilot CLI.",
+  "plugins": [ { "name": "lawcheck", "source": { "source": "git-subdir", "url": "https://github.com/krzysztofdudek/Lawcheck.git", "path": "plugin", "ref": "the tag of the version of package.json" }, "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. At the start of every session the plugin tells the agent how to work with the law of the repository, to ask lawcheck explain what holds for a file, and to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill writes the first law of a repository from its code and asks you before it forbids a use that the code already makes; you start it with /lawcheck:setup in Claude Code and in Copilot CLI, and with $lawcheck:setup in Codex." } ]
 }
 ```
 

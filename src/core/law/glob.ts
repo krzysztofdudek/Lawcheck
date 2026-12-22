@@ -2,6 +2,8 @@ import { count } from '../text/numbers.js';
 import { present } from '../text/present.js';
 
 const MOST_WRITTEN_OUT = 256;
+// Past this the count is said as a bound, since the product of many braces has more digits than anybody reads.
+const MOST_COUNTED = 1_000_000;
 const BRACE = /(\{[^{}]*\})/;
 
 export function patternProblem(pattern: string): string | null {
@@ -40,18 +42,25 @@ function crossingParts(body: string): string[][] | null {
   return parts.map((part, index) => (index % 2 === 1 ? part.slice(1, -1).split(',') : [part]));
 }
 
-function writtenOut(body: string): string[] {
+// With a mark at each edge of a brace, a '**' that two '*' make across an edge can be told from one that was written.
+const EDGE = '\0';
+
+function writtenOut(body: string, edge = ''): string[] {
   const parts = crossingParts(body);
   if (parts === null) return [body];
-  return parts.reduce((starts, alternatives) => starts.flatMap((start) => alternatives.map((alternative) => start + alternative)), ['']);
+  const joined = (start: string, alternatives: string[]) => alternatives.map((alternative) => start + edge + alternative);
+  return parts.reduce((starts, alternatives) => starts.flatMap((start) => joined(start, alternatives)), ['']);
 }
 
 function writtenProblem(body: string): string | null {
   const total = (crossingParts(body) ?? []).reduce((product, alternatives) => product * alternatives.length, 1);
-  if (total > MOST_WRITTEN_OUT) return `writes out ${count(total)} patterns, more than the ${MOST_WRITTEN_OUT} one pattern may`;
-  for (const written of writtenOut(body)) {
-    const problem = segmentProblem(written);
+  const said = total > MOST_COUNTED ? `more than ${count(MOST_COUNTED)}` : count(total);
+  if (total > MOST_WRITTEN_OUT) return `writes out ${said} patterns, more than the ${MOST_WRITTEN_OUT} one pattern may`;
+  for (const marked of writtenOut(body, EDGE)) {
+    const problem = segmentProblem(marked.replaceAll(EDGE, ''));
     if (problem !== null) return problem;
+    const joined = marked.split('/').some((segment) => !segment.includes('**') && segment.replaceAll(EDGE, '') === '**');
+    if (joined) return 'makes a ** of two * that meet at the edge of a brace';
   }
   return null;
 }

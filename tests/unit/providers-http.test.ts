@@ -155,3 +155,16 @@ test('test 1765: a bad header of a request with no key name asks to set the key 
   assert.ok('failure' in posted);
   assert.equal(posted.fix, 'set LAWCHECK_REVIEWER_KEY to the key alone, with no space or line break');
 });
+
+test('test 1761: a refused certificate and a lost connection are not told as an address that cannot be reached', async (t) => {
+  const fixOf = async (code: string) => {
+    t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code }) })));
+    const posted = await post('https://api.example/v1', {}, {}, { timeoutSeconds: 5, where: { base: 'B' } });
+    assert.ok('failure' in posted);
+    return posted.fix;
+  };
+  const refused = 'ask the user to check the certificate of B, which this machine does not accept; NODE_EXTRA_CA_CERTS can name the file of a certificate to trust';
+  for (const code of ['SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'CERT_HAS_EXPIRED']) assert.equal(await fixOf(code), refused, code);
+  assert.equal(await fixOf('ECONNRESET'), 'check the network of this machine: the connection to B was lost');
+  assert.equal(await fixOf('ENOTFOUND'), 'check the network of this machine: B cannot be reached');
+});

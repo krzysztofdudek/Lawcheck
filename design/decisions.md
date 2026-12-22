@@ -680,8 +680,6 @@ The release workflow asks for one green whole run of nightly.yml, started by han
 
 A dispatch of nightly.yml takes three inputs: `jobs`, `tests` and `os`. With none of them every job runs whole. `tests` reaches `tests/run.ts` as `LAWCHECK_ONLY`, which narrows each run to the named tests and takes the variable out of the environment of the tests it starts, so a test that starts the runner itself is not narrowed. The job `chosen` refuses inputs that would leave a job or a test out without a red. A run with any input takes a run name that begins `Nightly of chosen parts`, a run with none takes `Nightly, whole`, and the release workflow counts only runs of that second name.
 
-Three lines of the text describe what stands today and change with the piece that changes it. The line on writing a rule names `lawcheck try <rule> <files>`; the piece of decision 248 writes `--rule-file` there. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
-
 Why: this is the owner's decision. A second whole run and repeated rounds of the commit set cost more time than the faults they were meant to show were worth, and proving one fix must not take a whole run. A skipped job does not turn a run red, so GitHub reports a run of chosen jobs as a success like a whole one. The run name is what the list of runs says about the inputs of a run, so the release workflow can tell the two apart with the one request it already makes. A name it asks for exactly leaves out every run whose workflow file did not set it.
 
 ## 234. A test that fails only its time budget runs once more alone
@@ -855,6 +853,7 @@ What counts as equal, moved and new:
 - **Lines of a moved file.** Counted are the lines that hold a letter or a digit, without the comment and blank lines the file starts with, and equal lines as often as they stand. A licence header and closing braces so make no two files alike. At least three such lines must be shared. A copy that keeps every line also counts with fewer when it keeps its name. A file with no text moves nowhere.
 - **Ties.** An exact copy goes first. Then the larger share, the same folder and name, the same name, the more shared lines, and the first path. Each file takes part in one move.
 - **A bound.** A line that more than 50 deleted files hold names no candidate, and an added file is compared line by line with 8 deleted files at most, chosen by their rarest shared lines, folder and name. A moved and edited file past that bound counts as new, which is the stricter answer. Exact copies are always found.
+- **What is kept of a text.** A hash of the whole and one number for each counted line. Whoever reads the texts lets each go before the next, so the comparison adds no text to what a portion holds.
 
 Why: a rule with many old findings could only be advisory, and an advisory rule stops nothing, so its debt grew. A list of old findings in the repository would do the same and needs upkeep at every merge; the merge base holds the old text already. The old text is read only for a pair of a rule and a file with a finding, so a change with no finding pays nothing.
 
@@ -892,7 +891,7 @@ Why a name with no ending and not every unread file: the README and the settings
 
 ## 251. A brace may hold a slash
 
-A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. A `**` as a whole part of an alternative is written out the same way. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused.
+A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. A `**` as a whole part of an alternative is written out the same way. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused. So is a `**` that two `*` make at the edge of a brace, because nobody wrote it and it would match any depth.
 
 ## 252. `check --tap` gives every rule a result
 
@@ -905,5 +904,7 @@ Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does 
 ## 253. The session start holds instructions and no law
 
 `lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
+
+Three lines of the text describe what stands today and change with the piece that changes it. The line on writing a rule names `lawcheck try <rule> <files>`; the piece of decision 248 writes `--rule-file` there. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
 
 Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.

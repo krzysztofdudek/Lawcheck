@@ -891,8 +891,16 @@
     "id": "moved-header-counts",
     "promise": "test 1789",
     "file": "src/core/judgement/moved-files.ts",
-    "find": "while (start < lines.length && HEADER.test",
-    "replace": "while (start < 0 && HEADER.test",
+    "find": "while (at < lines.length)",
+    "replace": "while (at < 0)",
     "killedBy": "test 1789: empty files, braces, a licence header and fewer than three lines that say something move nothing"
+  },
+  {
+    "id": "moved-header-block",
+    "promise": "test 1789",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "for (const [opens, closes] of HEADER_BLOCKS)",
+    "replace": "for (const [opens, closes] of HEADER_BLOCKS.slice(0, 1))",
+    "killedBy": "test 1789: a licence header is no shared text in any form of a comment"
   }
 ]

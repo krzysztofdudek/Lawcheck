@@ -2,7 +2,7 @@
 
 Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules in a git hook and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. One [law](concepts.md#law) reads imports and other uses in 12 languages. It is free and open source under the MIT license, and it runs on your machine. It calls an AI model only for a [rule written in prose](concepts.md#reviewer-rule), and only when you run `lawcheck check --review`, through a provider you pick and pay for, or a local Ollama.
 
-A rule in `CLAUDE.md` or `AGENTS.md` is read by the agent, and Claude Code does not check the code against it. Your linter holds a rule for one language and runs in CI. The Lawcheck plugin gives the agent the law when a session starts, and a git hook or CI checks the code against it ([Lawcheck and the tools you already use](other-tools.md)).
+A rule in `CLAUDE.md` or `AGENTS.md` is read by the agent, and Claude Code does not check the code against it. Your linter holds a rule for one language and runs in CI. The Lawcheck plugin tells the agent how to work with the law when a session starts, and a git hook or CI checks the code against it ([Lawcheck and the tools you already use](other-tools.md)).
 
 ## A law and a finding
 
@@ -93,9 +93,9 @@ A [reviewer rule](reviewer-rules.md) is written in prose, such as "each error a 
 
 ## Lawcheck in your agent and in CI
 
-- [Claude Code](claude-code.md): the plugin gives the agent the law when a session starts. The agent runs `lawcheck check` itself.
-- [Codex](codex-cli.md): the same plugin gives the agent the law when a session starts.
-- [GitHub Copilot CLI](copilot-cli.md): the same plugin gives the agent the law when a session starts.
+- [Claude Code](claude-code.md): when a session starts, the plugin tells the agent how to work with the law. The agent asks `lawcheck explain <path>` what holds for a file, and runs `lawcheck check` itself.
+- [Codex](codex-cli.md): the same plugin, with the same text when a session starts.
+- [GitHub Copilot CLI](copilot-cli.md): the same plugin, with the same text when a session starts.
 - [Any other agent](other-agents.md): one line in its instructions file tells the agent to run `lawcheck prime`. That command prints how to work with the law and the commands that check the code.
 - [A git hook](ci.md#git-hooks): `lawcheck check` stops a commit or a push that breaks the law.
 - [CI](ci.md): `lawcheck check --base origin/main` judges the files of the pull request. It needs no key and no network, unless you set the job up to review rules written in prose.
@@ -109,7 +109,7 @@ claude plugin install lawcheck@lawcheck-marketplace
 lawcheck init
 ```
 
-Start a new agent session after you install the plugin, so the agent gets the law. `lawcheck init` creates an empty law. In your own repository, type `/lawcheck:setup` and the agent describes your folders as types ([Let a coding agent write the first law](agent-setup.md)). To practise on a new repository by hand, `lawcheck docs quick-start` takes you to a first finding. Codex and Copilot CLI install the same plugin with their own two commands ([Codex](codex-cli.md), [GitHub Copilot CLI](copilot-cli.md)).
+Start a new agent session after you install the plugin, so the agent gets its instructions. `lawcheck init` creates an empty law. In your own repository, type `/lawcheck:setup` and the agent describes your folders as types ([Let a coding agent write the first law](agent-setup.md)). To practise on a new repository by hand, `lawcheck docs quick-start` takes you to a first finding. Codex and Copilot CLI install the same plugin with their own two commands ([Codex](codex-cli.md), [GitHub Copilot CLI](copilot-cli.md)).
 
 The quick start ends on a rule about which layer may import which. For a first rule about the text of a file, such as no `console.log` in one folder, read [The first type and the first rule](first-law.md) or run `lawcheck docs first-law`.
 

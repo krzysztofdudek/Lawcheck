@@ -27,7 +27,7 @@ interface Item<T> {
   onNewLine: boolean;
 }
 
-const keyOf = (found: Comparable): string => JSON.stringify([found.file, found.rule, found.message, found.amount !== undefined]);
+const findingKey = (found: Comparable): string => JSON.stringify([found.file, found.rule, found.message, found.amount !== undefined]);
 
 function itemOf<T extends Comparable>(finding: T, at: number, newLines: ReadonlyMap<string, ReadonlySet<number>>): Item<T> {
   const line = finding.line ?? 0;
@@ -53,7 +53,7 @@ function compareGroup<T extends Comparable>(now: Item<T>[], oldAmounts: number[]
   const uncovered: Item<T>[] = [];
   for (const item of order) {
     const index = firstAtLeast(left, item.amount);
-    const old = index < left.length;
+    const old = index < left.length && present(left[index]) >= item.amount;
     if (old) left.splice(index, 1);
     else uncovered.push(item);
     answer[item.at] = { finding: item.finding, old, before: null };
@@ -71,14 +71,14 @@ export function compareFindings<T extends Comparable>(
 ): Compared<T>[] {
   const oldAmounts = new Map<string, number[]>();
   for (const found of before) {
-    const key = keyOf(found);
+    const key = findingKey(found);
     const amounts = oldAmounts.get(key) ?? [];
-    amounts.push(found.amount ?? 0);
+    if (!Number.isNaN(found.amount)) amounts.push(found.amount ?? 0);
     oldAmounts.set(key, amounts);
   }
   const groups = new Map<string, Item<T>[]>();
   now.forEach((finding, at) => {
-    const key = keyOf(finding);
+    const key = findingKey(finding);
     const items = groups.get(key) ?? [];
     items.push(itemOf(finding, at, newLines));
     groups.set(key, items);

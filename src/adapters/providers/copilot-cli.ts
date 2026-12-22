@@ -55,7 +55,7 @@ export function copilotCli(config: ReviewerConfig, env: Env, run: OfRun): Provid
     {
       name: 'copilot',
       args: (_aside, servers) => copilotArguments(config.model, servers),
-      read: plainOutput('copilot', run.hide),
+      read: plainOutput('copilot', run.hide, config.from),
       find: (e) => findCopilot(e),
       prepare: async (list) => {
         const listed = await list(['mcp', 'list', '--json']);
@@ -63,6 +63,6 @@ export function copilotCli(config: ReviewerConfig, env: Env, run: OfRun): Provid
         return copilotServers(listed.answer);
       },
     },
-    { ...run, env, timeoutSeconds: config.timeout },
+    { ...run, env, timeoutSeconds: config.timeout, from: config.from },
   );
 }

@@ -2038,6 +2038,10 @@
     "tests/unit/setup-targets.test.ts",
     "tests/unit/verdicts.test.ts"
   ],
+  "src/core/report/setting-steps.ts": [
+    "tests/acceptance/reviewer-config.test.ts",
+    "tests/acceptance/providers.test.ts"
+  ],
   "src/core/report/shapes.ts": [
     "tests/acceptance/cli.test.ts",
     "tests/unit/output.test.ts"

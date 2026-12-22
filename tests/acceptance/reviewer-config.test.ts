@@ -3,8 +3,8 @@ import { fakeWrites } from '../harness/tool.ts';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { withFake, writeFakeProgram } from './fake-reviewer.ts';
-import { append, F, F_PATH, git, lawcheck, pathWith, run, SECOND, withR, write } from './helpers.ts';
+import { withFake, writeFakeProgram, type Responder } from './fake-reviewer.ts';
+import { append, F, F_PATH, git, lawcheck, pathWith, REVIEWER_CONFIG, run, SECOND, withR, write } from './helpers.ts';
 import { CLAUDE_ARGS, CLAUDE_CONFIG } from './reviewer-bench.ts';
 
 const LOCAL = '.lawcheck/config.local.yaml';
@@ -265,4 +265,78 @@ test('test 1766: a key, a provider that is no string and a temperature for a pro
       assert.doesNotMatch(result.stdout, /sk-secret/);
     }
   });
+});
+
+interface Placed {
+  config?: string;
+  local?: string;
+  env?: NodeJS.ProcessEnv;
+  file?: string;
+  respond?: Responder;
+  called?: boolean;
+}
+
+// The next line of one review of F by the fake server, with the reviewer settings in the places the test names.
+async function nextOfReview({ config = REVIEWER_CONFIG, local, env, file = F, respond, called = false }: Placed): Promise<string> {
+  let next = '';
+  await withFake(async (fake) => {
+    if (respond !== undefined) fake.respond = respond;
+    await withR(async (r) => {
+      write(r, F_PATH, file);
+      if (local !== undefined) write(r, LOCAL, local);
+      const expect = called ? { stderr: 'lawcheck: 1 reviewer call to openai-compatible\n' } : {};
+      const result = await run(r, fake, ['--review', '--base', 'main'], { env, expect });
+      next = (result.stdout.split('\n').find((line) => line.startsWith('next: ')) ?? result.stdout).split(fake.url).join('<server>');
+    }, committed(config));
+  });
+  return next;
+}
+
+const hangs: Responder = () => ({ hang: true });
+const missing: Responder = () => ({ status: 404, body: '' });
+const LONG = `${F}// ${'x'.repeat(50_000)}\n`;
+const AGAIN = 'then run the same command again; what was answered is kept, so it asks only the rest';
+
+test('test 1772: after a timeout that LAWCHECK_REVIEWER_TIMEOUT set, the step raises the variable and asks nobody', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_TIMEOUT: '1' }, respond: hangs, called: true });
+  assert.equal(next, `next: run it once more; when it runs out of time again, raise LAWCHECK_REVIEWER_TIMEOUT (now 1), ${AGAIN}`);
+});
+
+test('test 1773: after a timeout that config.local.yaml set, the step asks the user to raise it in that file', async () => {
+  const next = await nextOfReview({ local: 'reviewer:\n  timeout: 1\n', respond: hangs, called: true });
+  assert.equal(next, `next: run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now 1) in ${LOCAL}, ${AGAIN}`);
+});
+
+test('test 1774: a prompt over a max_chars that LAWCHECK_REVIEWER_MAX_CHARS set asks the user for a higher value of the variable', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MAX_CHARS: '10' } });
+  assert.match(next, /^next: split src\/core\/refund\.ts, or ask the user to raise LAWCHECK_REVIEWER_MAX_CHARS to \d+ or more$/);
+});
+
+test('test 1775: a prompt over a max_chars that config.local.yaml set names that file, and over the default it asks the user to set one in config.yaml', async () => {
+  const local = await nextOfReview({ local: 'reviewer:\n  max_chars: 10\n' });
+  assert.match(local, /^next: split src\/core\/refund\.ts, or ask the user to raise reviewer\.max_chars in \.lawcheck\/config\.local\.yaml to \d+ or more$/);
+  const unset = await nextOfReview({ file: LONG });
+  assert.match(unset, /^next: split src\/core\/refund\.ts, or ask the user to raise reviewer\.max_chars in \.lawcheck\/config\.yaml to \d+ or more$/);
+});
+
+test('test 1776: after a 404, a model that LAWCHECK_REVIEWER_MODEL set is checked at the variable', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MODEL: 'env-model' }, respond: missing, called: true });
+  assert.equal(next, `next: check LAWCHECK_REVIEWER_ENDPOINT, <server>; when the address is right, check LAWCHECK_REVIEWER_MODEL, ${AGAIN}`);
+});
+
+test('test 1777: after a 404, a model that config.local.yaml set is checked in that file', async () => {
+  const next = await nextOfReview({ local: 'reviewer:\n  model: local-model\n', respond: missing, called: true });
+  assert.equal(next, `next: check LAWCHECK_REVIEWER_ENDPOINT, <server>; when the address is right, ask the user to check reviewer.model in ${LOCAL}, ${AGAIN}`);
+});
+
+test('test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MAX_CALLS: '0' } });
+  assert.equal(next, 'next: 1 reviewer calls are needed and the limit is 0; ask the user to raise LAWCHECK_REVIEWER_MAX_CALLS');
+});
+
+test('test 1779: calls over a limit that config.local.yaml set ask the user to raise it in the file that set it', async () => {
+  const local = await nextOfReview({ local: 'reviewer:\n  max_calls: 0\n' });
+  assert.equal(local, `next: 1 reviewer calls are needed and the limit is 0; ask the user to raise reviewer.max_calls in ${LOCAL}`);
+  const committedLimit = await nextOfReview({ config: REVIEWER_CONFIG + '  max_calls: 0\n' });
+  assert.equal(committedLimit, 'next: 1 reviewer calls are needed and the limit is 0; ask the user to raise reviewer.max_calls in .lawcheck/config.yaml');
 });

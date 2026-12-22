@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
-import { NO_LAW, NO_REVIEWER, primer, primeText } from '../../dist/output/prime.js';
+import { NO_LAW, NO_REVIEWER, primer, primeText, unreadLawText } from '../../dist/output/prime.js';
 
 const said = (reviewers: boolean, mayUse: boolean, folders = false, noReviewer = false) => primer({ reviewers, mayUse, folders, noReviewer });
 
@@ -46,6 +46,9 @@ test('test 1750: the counts, the start command and the line on a law git ignores
   assert.ok(first[1]!.startsWith('Git ignores .lawcheck/law.yaml'), first[1]);
   assert.equal(first[2], '');
   assert.ok(!said(false, false).includes('The law here'));
+  const unread = unreadLawText(' Start it here as: x', 'the errors');
+  assert.ok(unread.split('\n')[0]!.endsWith('in .lawcheck/rules/. Start it here as: x'), unread);
+  assert.ok(unread.endsWith('\n\nthe errors'), unread);
 });
 
 test('R-150: a law with may_use leaves adding a pattern to ignored to the user, as a law with required or ignored does, since a pattern of ignored takes a file out of the may_use list in force', () => {
