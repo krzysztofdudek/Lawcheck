@@ -68,7 +68,7 @@ export class Lifetime {
   }
 
   // Outside Windows a group keeps its number while any process of it lives, and the system gives a free number again only after it has gone through the others, so at the moment the tool sees the program end the number is still the group's: the group is ended then, for what the program left in it, and the guard forgets it.
-  // On Windows the id is the program's until Node closes its handle to the program, which it does only after the listeners of the program's exit return. A caller calls this in such a listener, so the guard is told of the end before the id can be a stranger's. It keeps the group until the call is over, as a tool killed before that still leaves what the program had started.
+  // On Windows the id is the program's until Node closes its handle to the program, which it does only after the listeners of the program's exit return. A caller calls this in such a listener, so the guard is told of the end before the id can be a stranger's, unless a signal or a limit stops the run: Node then closes the handle with no listener run. It keeps the group until the call is over, as a tool killed before that still leaves what the program had started.
   programEnded(pid: number, started?: number): void {
     if (process.platform === 'win32') {
       if (this.groupAt(pid, started) >= 0) this.guard.tell(guardLine({ about: 'end', pid, started, at: Date.now() }), false);
