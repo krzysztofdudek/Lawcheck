@@ -13,6 +13,7 @@ const TEST82 = {
       code: 'forbidden-use', rule: null, severity: 'error', blocking: true, debt: false,
       file: 'src/core/report.ts', line: 2, type: 'library',
       message: 'library may not use command (src/cli/main.ts); it takes may_use [library] from source',
+      amount: null,
       why: "a type's may_use names every type its files may use",
     },
   ],
