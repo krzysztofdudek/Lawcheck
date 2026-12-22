@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { Server } from 'node:net';
 import type { Lifetime } from '../../dist/adapters/processes/lifetime.js';
 import type { Expect, Start } from './scope.ts';
 import { checked, CLI, CouldNotRun, prepared, trackerOf, underway } from './start.ts';
@@ -17,6 +18,9 @@ export const INSIDE_FILES = [
   'tests/acceptance/explain.test.ts',
   'tests/acceptance/first-law-docs.test.ts',
   'tests/acceptance/hostile.test.ts',
+  'tests/acceptance/http-answers.test.ts',
+  'tests/acceptance/http-keys.test.ts',
+  'tests/acceptance/http-providers.test.ts',
   'tests/acceptance/init.test.ts',
   'tests/acceptance/languages-rules.test.ts',
   'tests/acceptance/languages.test.ts',
@@ -26,6 +30,15 @@ export const INSIDE_FILES = [
   'tests/acceptance/law.test.ts',
   'tests/acceptance/paths.test.ts',
   'tests/acceptance/prime.test.ts',
+  'tests/acceptance/program-providers.test.ts',
+  'tests/acceptance/providers.test.ts',
+  'tests/acceptance/reviewer-companion.test.ts',
+  'tests/acceptance/reviewer-config.test.ts',
+  'tests/acceptance/reviewer-law.test.ts',
+  'tests/acceptance/reviewer-order.test.ts',
+  'tests/acceptance/reviewer-signers.test.ts',
+  'tests/acceptance/reviewer-verdicts.test.ts',
+  'tests/acceptance/reviewer.test.ts',
   'tests/acceptance/runes-limits.test.ts',
   'tests/acceptance/sarif.test.ts',
   'tests/acceptance/self-law-outside.test.ts',
@@ -52,6 +65,12 @@ export const INSIDE_FILES = [
   'tests/properties/law.test.ts',
   'tests/properties/names.test.ts',
   'tests/properties/rules.test.ts',
+  'tests/security/key-everywhere.test.ts',
+  'tests/security/key-forms.test.ts',
+  'tests/security/linked.test.ts',
+  'tests/security/links.test.ts',
+  'tests/security/output-sources.test.ts',
+  'tests/security/secrets.test.ts',
 ];
 
 // Set to 1 by --started of tests/run.ts and of tests/sabotage/run.ts: every run of the tool is then the built program again, in each file of the list.
@@ -178,6 +197,34 @@ async function ending<T>(work: () => Promise<T>, budget: number): Promise<Ending
   }
 }
 
+const HERE = ['127.0.0.1', 'localhost', '[::1]'];
+
+// The ports of the servers this process listens on: the fake providers of the test.
+function ownPorts(): number[] {
+  const handles = (process as unknown as { _getActiveHandles(): unknown[] })._getActiveHandles();
+  return handles.flatMap((handle) => {
+    const address = handle instanceof Server ? handle.address() : null;
+    return address !== null && typeof address === 'object' ? [address.port] : [];
+  });
+}
+
+// A run inside reaches the test's own fake providers and nothing else, so no key of a test leaves the process and no model is called. A port of this computer that is not the test's answers as one where nothing listens. A name under .invalid never resolves, so it needs no refusal. Any other address fails the run.
+async function fenced<T>(work: () => Promise<T>): Promise<{ result: T; outside: string[] }> {
+  const open = globalThis.fetch;
+  const outside: string[] = [];
+  globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.hostname.endsWith('.invalid') || (HERE.includes(url.hostname) && ownPorts().includes(Number(url.port)))) return open(input, init);
+    if (!HERE.includes(url.hostname)) outside.push(url.origin);
+    return Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ECONNREFUSED ${url.host}`), { code: 'ECONNREFUSED' }) }));
+  };
+  try {
+    return { result: await work(), outside };
+  } finally {
+    globalThis.fetch = open;
+  }
+}
+
 // The lifetime lists what the run started or made and has not let go of, on every system.
 function heldBy(lifetime: Lifetime): string[] {
   const { runners, groups, folders } = lifetime as unknown as { runners: Set<{ pid: number }>; groups: { pid: number }[]; folders: Set<string> };
@@ -221,7 +268,11 @@ async function ranInside(start: Start, expect: Expect): Promise<Run> {
   const streams = new Streams();
   const keys = new loaded.Keys(env);
   const began = Date.now();
-  const ended = await withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys }, streams), made.budget)));
+  const { result: ended, outside } = await fenced(() => withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys }, streams), made.budget))));
+  if (outside.length > 0) {
+    giveUp(loaded);
+    throw new Error(`harness: a run inside asked for ${outside.join(', ')}, which is no server of the test; start the program for it`);
+  }
   const overran = ended === null || Date.now() - began > made.budget;
   const crash = ended !== null && 'crash' in ended ? ended : null;
   // A program that ends by an error takes its runners with it.

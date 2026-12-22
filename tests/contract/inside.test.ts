@@ -173,6 +173,20 @@ test('test 1712: a folder a test makes while a run inside goes on lies outside t
   assert.notEqual(beside[0], beside[1]);
 });
 
+test('test 1713: a run inside reaches the fake provider of the test and no other server', async () => {
+  await withFake(async (fake) => {
+    await withR(async (r) => {
+      write(r, F_PATH, F_PRIME);
+      const review = (endpoint: string) => runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { env: { LAWCHECK_REVIEWER_ENDPOINT: endpoint, LAWCHECK_REVIEWER_KEY: 'sk-test-1713' } });
+      await assert.rejects(review('http://192.0.2.1:9/v1'), /asked for http:\/\/192\.0\.2\.1:9, which is no server of the test/);
+      assert.equal((await review('http://127.0.0.1:1/v1')).code, 2);
+      assert.equal(fake.requests.length, 0);
+      assert.equal((await review(fake.url)).code, 0);
+      assert.ok(fake.requests.length > 0);
+    });
+  });
+});
+
 test('test 1611: a process that a run inside leaves alive fails it', async () => {
   if (platformSkip('the whole test') !== null) return;
   await inTemp(async (dir) => {
