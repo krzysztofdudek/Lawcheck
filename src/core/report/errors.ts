@@ -32,6 +32,12 @@ export function errorItem(code: Exclude<ErrorCode, OwnBuilder>, message: string,
   return item(code, message, at);
 }
 
+// beside names the files read together with this one when the read cannot tell which of them changed.
+export function fileChanged(file: string, beside: string[] = []): ErrorItem {
+  const which = beside.length === 0 ? 'the file' : `the file, or one that goes into its prompt (${beside.join(', ')}),`;
+  return errorItem('file-changed', `${which} changed while the run read it`, { file });
+}
+
 export function fileUnreadable(file: string, cause: string, { next, also }: { next?: string | null; also?: string } = {}): ErrorItem {
   return item('file-unreadable', `the file cannot be read (${cause})${also === undefined ? '' : `; ${also}`}`, { file, next });
 }
@@ -88,6 +94,12 @@ export function tooLargeError(error: FileTooLarge | TextTooLarge): ErrorItem {
   return errorItem('text-too-large', message, { file: error.path });
 }
 
+export class FileChanged extends Error {
+  constructor(readonly path: string) {
+    super(`${path} changed while the run read it`);
+  }
+}
+
 export class NotRegular extends Error {
   constructor(readonly path: string) {
     super(`${path} is no regular file`);
@@ -101,6 +113,7 @@ export function codeOf(error: unknown): string | undefined {
 }
 
 export function readError(path: string, error: unknown): ErrorItem {
+  if (error instanceof FileChanged) return fileChanged(path);
   if (error instanceof NotRegular) return fileUnreadable(path, 'it is no regular file');
   if (error instanceof FileTooLarge || error instanceof TextTooLarge) return tooLargeError(error);
   return fileUnreadable(path, codeOf(error) ?? 'an error');

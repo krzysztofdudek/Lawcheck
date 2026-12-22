@@ -1,22 +1,23 @@
-import type { ReadersDoor, ReadOutcome, ScriptView } from '../../core/doors/readers.js';
-import type { UsesRead } from '../../core/judgement/judge.js';
-import { listInForce } from '../../core/law/may-use.js';
-import type { Read, TypedFile } from '../../core/law/typing.js';
-import { Stop } from '../../core/report/errors.js';
-import { USES_FILE_BYTES } from '../../core/report/limits.js';
-import { LAW } from '../../core/report/paths.js';
-import { count, mib } from '../../core/text/numbers.js';
-import { comparePaths } from '../../core/text/order.js';
-import { judgeUses } from '../../core/uses/judge-uses.js';
-import type { Target } from '../../core/uses/judge-uses.js';
-import { notRead } from '../../core/uses/not-read.js';
+import type { ReadersDoor, ReadOutcome, ScriptView } from '../../../core/doors/readers.js';
+import type { UsesRead } from '../../../core/judgement/judge.js';
+import { listInForce } from '../../../core/law/may-use.js';
+import type { Read, TypedFile } from '../../../core/law/typing.js';
+import { Stop } from '../../../core/report/errors.js';
+import { USES_FILE_BYTES } from '../../../core/report/limits.js';
+import { LAW } from '../../../core/report/paths.js';
+import { count, mib } from '../../../core/text/numbers.js';
+import { comparePaths } from '../../../core/text/order.js';
+import { judgeUses } from '../../../core/uses/judge-uses.js';
+import type { Target } from '../../../core/uses/judge-uses.js';
+import { notRead } from '../../../core/uses/not-read.js';
+import type { PortionFile } from './texts.js';
 
 export interface UsesToRead {
   toRead: { path: string; view: ScriptView | null }[];
   unread: TypedFile[];
 }
 
-export function usesToRead(readers: ReadersDoor, files: string[], judged: TypedFile[]): UsesToRead {
+export function usesToRead(readers: ReadersDoor, files: string[], judged: PortionFile[]): UsesToRead {
   const siblings = readers.siblingsOf(files);
   const out: UsesToRead = { toRead: [], unread: [] };
   for (const file of judged) {
@@ -43,7 +44,7 @@ export interface UsesAsked {
   files: string[];
   read: Read;
   typed: TypedFile[];
-  run: TypedFile[];
+  run: PortionFile[];
   changed: Set<string>;
 }
 

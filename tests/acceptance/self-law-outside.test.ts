@@ -136,3 +136,21 @@ test('test 1590: the hook of the plugin uses its parts, and no part uses the hoo
     'forbidden-use plugin/hooks/lib/tool.mjs:1 plugin-part may not use text (src/core/text/words.ts); its may_use is [plugin-part]',
   ]);
 });
+
+test('test 1653: a step of a portion reaches the steps that open a run and no step of the whole run', async () => {
+  const findings = await found(null, {
+    'src/steps/opening/work-files.ts': 'export const files = 1;\n',
+    'src/steps/running/review-calls.ts': 'export const calls = 1;\n',
+    'src/steps/running/portion/calls.ts': "import { calls } from '../review-calls.js';\nexport const more = calls;\n",
+    'src/steps/running/portion/texts.ts': "import { files } from '../../opening/work-files.js';\nexport const texts = files;\n",
+  });
+  assert.deepEqual(findings.map(({ code, file, line, message }) => `${code} ${file}:${line} ${message}`), [
+    'forbidden-use src/steps/running/portion/calls.ts:1 portion may not use running (src/steps/running/review-calls.ts); its may_use is [portion, opening, core]',
+  ]);
+  await judge('layer-imports', {
+    'src/steps/running/portion/probe.ts': [
+      ["import { join } from 'node:path';"],
+      ["import { readFileSync } from 'node:fs';", 'imports node:fs, which portion may not; it may import from outside: node:path'],
+    ],
+  });
+});

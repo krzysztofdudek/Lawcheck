@@ -9,13 +9,13 @@ import type { Arguments } from '../../steps/opening/args.js';
 import { openLaw } from '../../steps/opening/open-law.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
-import { resolveCompanions } from '../../steps/running/companions.js';
-import type { Companions } from '../../steps/running/companions.js';
-import { reviewOf } from '../../steps/running/review-state.js';
+import { resolveCompanions } from '../../steps/running/portion/companions.js';
+import type { Companions } from '../../steps/running/portion/companions.js';
+import { reviewOf } from '../../steps/running/portion/review-state.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
-import { guardRunner } from '../../steps/running/script-guard.js';
-import { runScript } from '../../steps/running/script-rules.js';
-import { ruleView } from '../../steps/running/script-view.js';
+import { guardRunner, withinRulesTime } from '../../steps/running/script-guard.js';
+import { runScript } from '../../steps/running/portion/script-rules.js';
+import { ruleView } from '../../steps/running/portion/script-view.js';
 import { stopped } from '../../steps/running/stopped.js';
 import { requireFlagsOf, tryOptions } from './options.js';
 import type { TryOptions } from './options.js';
@@ -64,7 +64,10 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
 
 async function byScript(tools: RunningTools, { options: { id }, opened, targets, waiversOf, severity }: Trying): Promise<Outcome> {
   const files = targets.chosen;
-  const found = await runScript(tools, ruleView(tools.readers, opened, targets.typed), { rule: id, files });
+  const { root } = opened;
+  const view = ruleView(tools.readers, opened, targets.typed);
+  guardRunner(tools, root);
+  const found = await withinRulesTime(tools.rules, (signal) => runScript(tools, { view, modules: root, signal }, { rule: id, files }));
   return { runs: scriptRuns({ id, files, waiversOf, severity }, found), calls: 0 };
 }
 
@@ -73,13 +76,14 @@ async function companionsOf(tools: RunningTools, { options: { id }, opened, targ
   if (present(reviewers.get(id)).companion === null) return new Map();
   guardRunner(tools, root);
   const view = ruleView(tools.readers, opened, targets.typed);
-  return resolveCompanions(tools, { view, reviewers }, [{ rule: id, files: targets.chosen }]);
+  const bound = [{ rule: id, files: targets.chosen }];
+  return withinRulesTime(tools.rules, (signal) => resolveCompanions(tools, { view, reviewers, signal }, bound));
 }
 
 async function byReviewer(context: CommandContext, trying: Trying): Promise<Outcome> {
   const { options: { id, times, maxCalls, dryRun }, opened, targets, waiversOf, severity } = trying;
   const { root, law, config, kinds: { reviewers } } = opened;
-  const run = { root, law, config, reviewers, companions: await companionsOf(context.tools, trying) };
+  const run = { root, law, config, reviewers, read: opened.read, companions: await companionsOf(context.tools, trying) };
   const prompts = targets.chosen.map(({ path, text }) => reviewOf(run, { path, text, waivers: present(waiversOf.get(path)) }, id).asked());
   if (dryRun) return { runs: dryRuns(prompts, times ?? 1), calls: 0 };
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {

@@ -10,11 +10,16 @@ import { ruleReads as readsWith } from '../../dist/adapters/readers/rule-reads.j
 import { RUNES } from '../../dist/adapters/readers/runes.js';
 import type { Runes } from '../../dist/adapters/readers/runes.js';
 import { Unreadable } from '../../dist/adapters/readers/unreadable.js';
+import { isBinary } from '../../dist/core/text/lines.js';
 import { record } from '../../dist/thread.js';
 
-export const readUses = (input: Omit<ReadInput, 'record'>, runes?: Runes) => readWith({ record, ...input }, runes);
+type Plain<Input> = Omit<Input, 'record' | 'bytes'> & { bytes: (path: string) => Uint8Array };
 
-export const ruleReads = (input: Omit<RuleReadsInput, 'record'>, runes?: Runes) => readsWith({ record, ...input }, runes);
+const asRead = (bytes: (path: string) => Uint8Array) => Object.assign((path: string) => bytes(path), { startsBinary: (path: string) => isBinary(bytes(path)) });
+
+export const readUses = (input: Plain<ReadInput>, runes?: Runes) => readWith({ record, ...input, bytes: asRead(input.bytes) }, runes);
+
+export const ruleReads = (input: Plain<RuleReadsInput>, runes?: Runes) => readsWith({ record, ...input, bytes: asRead(input.bytes) }, runes);
 
 export type Hint = { kind: 'path'; specifier: string } | { kind: 'symbol'; symbolKey: string };
 

@@ -4,7 +4,6 @@ import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
 import { decode, isBinary } from '../text/lines.js';
 import type { ContextItem, Law, Rule } from './law.js';
-import type { Read } from './typing.js';
 import { present } from '../text/present.js';
 
 export interface RuleText {
@@ -17,6 +16,8 @@ export interface ReviewerRule {
   context: RuleText[];
   companion: RuleText | null;
 }
+
+type ReadBytes = (path: string) => Uint8Array;
 
 export interface Kinds {
   errors: ErrorItem[];
@@ -32,7 +33,7 @@ class KindsReader {
 
   constructor(
     private readonly files: string[],
-    private readonly read: Read,
+    private readonly read: ReadBytes,
     private readonly isLink: (path: string) => boolean,
   ) {
     this.present = new Set(files);
@@ -133,7 +134,7 @@ class KindsReader {
   }
 }
 
-export function ruleKinds(law: Law, files: string[], read: Read, isLink: (path: string) => boolean = () => false): Kinds {
+export function ruleKinds(law: Law, files: string[], read: ReadBytes, isLink: (path: string) => boolean = () => false): Kinds {
   const reader = new KindsReader(files, read, isLink);
   for (const rule of law.rules.values()) reader.rule(rule);
   reader.strays();

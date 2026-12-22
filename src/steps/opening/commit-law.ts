@@ -92,7 +92,7 @@ export function lawAt(tools: RunTools, root: string, ref: string): LawAt {
 export function kindsAt(at: LawAt, workFiles: string[], read: Read): Kinds {
   const ofCommit = [...at.files].filter(([, bytes]) => bytes !== null).map(([path]) => path);
   const files = [...workFiles.filter((path) => !touchesLaw(path)), ...ofCommit].sort();
-  const readAt: Read = (path) => {
+  const readAt = (path: string): Uint8Array => {
     if (!touchesLaw(path)) return read(path);
     const bytes = at.files.get(path);
     if (bytes == null) throw Object.assign(new Error(`no file ${path} at ${at.ref}`), { code: 'ENOENT' });

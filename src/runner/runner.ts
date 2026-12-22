@@ -45,6 +45,7 @@ hookImports();
 
 let check: Check | null = null;
 let companion: Companion | null = null;
+let filesOf = new Map<string, string[]>();
 let repo: Repo | null = null;
 let limits: AnswerLimits | null = null;
 let loaded = false;
@@ -84,7 +85,7 @@ function send(message: FromRunner): void {
   }
 }
 
-async function load({ file, rule, filesOf, limits: given }: ToRunner & { kind: 'load' }, entry: Entry): Promise<void> {
+async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, entry: Entry): Promise<void> {
   check = null;
   companion = null;
   loaded = false;
@@ -148,7 +149,8 @@ async function call(file: CallFile): Promise<void> {
 process.on('message', (data: unknown) => {
   countOwn();
   const message = readToRunner(data);
-  if (message?.kind === 'load') void load(message, message.entry === 'companion' ? 'companion' : 'check');
+  if (message?.kind === 'types') filesOf = message.filesOf;
+  else if (message?.kind === 'load') void load(message, message.entry === 'companion' ? 'companion' : 'check');
   else if (message?.kind === 'finish') void finish();
   else if (message?.kind === 'answer') settleAsk(message.id, message.value);
   else if (message?.kind === 'call') void call(message.file);

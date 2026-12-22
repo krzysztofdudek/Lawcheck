@@ -16,11 +16,11 @@ import { isBehindLink, kindOfNamed, namedPath, otherRepositoryReason } from '../
 import { openLaw } from '../../steps/opening/open-law.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
+import type { RunningTools } from '../../steps/running/running-tools.js';
 import { bytesOf } from '../../steps/opening/work-files.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { recordedPasses } from '../../steps/running/review-passes.js';
-import { reviewOf } from '../../steps/running/review-state.js';
-import type { RunningTools } from '../../steps/running/running-tools.js';
+import { reviewOf } from '../../steps/running/portion/review-state.js';
 import { stopped } from '../../steps/running/stopped.js';
 import { absentAnswer } from './absent.js';
 import { companionsFor } from './companions.js';

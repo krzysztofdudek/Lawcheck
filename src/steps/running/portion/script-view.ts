@@ -1,7 +1,7 @@
-import type { Reads, ReadersDoor } from '../../core/doors/readers.js';
-import type { Law } from '../../core/law/law.js';
-import { filesOfTypes } from '../../core/law/typing.js';
-import type { Read, TypedFile } from '../../core/law/typing.js';
+import type { Reads, ReadersDoor } from '../../../core/doors/readers.js';
+import type { Law } from '../../../core/law/law.js';
+import { filesOfTypes } from '../../../core/law/typing.js';
+import type { Read, TypedFile } from '../../../core/law/typing.js';
 
 export interface RuleView {
   root: string;
