@@ -30,7 +30,7 @@ export class ProcessLists {
 
   constructor(private readonly env: Env) {}
 
-  // Called once the guard has found the tool gone. A list printed after that may show a stranger that took a root's id after the kill, which as the earlier list would pass for the root, and the guard would end that stranger and what it made.
+  // Called once the guard has found the tool gone. The guard finds a process below one that has ended since only in a list that still shows both, so it keeps the list from nearest the tool's life.
   keepLatest(): void {
     this.kept = true;
   }

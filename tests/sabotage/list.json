@@ -718,5 +718,29 @@
     "find": "if (old !== undefined && old.status !== now.status)",
     "replace": "if (old !== undefined && old.why !== now.why)",
     "killedBy": "test 302: S7-3, the changes are told in a fixed order, and a law that only gains a note says that"
+  },
+  {
+    "id": "guard-program-end",
+    "promise": "test 1561",
+    "file": "src/guard/records.ts",
+    "find": "    this.ends.set(callOf(pid, started), at);",
+    "replace": "    this.ends.set(callOf(pid, started), at + 60_000);",
+    "killedBy": "test 1561: on Windows the guard of a tool killed after a program ended and before its call was over leaves alive the child of a process that took the program's id and ended too"
+  },
+  {
+    "id": "guard-last-look",
+    "promise": "test 1563",
+    "file": "src/guard/guard.ts",
+    "find": "  records.sawTool(at);",
+    "replace": "  records.sawTool(at + 60_000);",
+    "killedBy": "test 1563: on Windows the guard leaves alive the child of a process that took a program's id between the tool's end and the guard's next look at the tool, and ended too"
+  },
+  {
+    "id": "guard-alive-line",
+    "promise": "test 1571",
+    "file": "src/guard/guard.ts",
+    "find": "  if (line.about === 'alive') return records.sawTool(line.at);",
+    "replace": "  if (line.about === 'alive') return;",
+    "killedBy": "test 1571: on Windows the guard that did not look at the tool from a program's start to the tool's end ends what the program had started before the tool told of it"
   }
 ]

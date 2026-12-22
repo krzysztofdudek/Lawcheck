@@ -153,15 +153,16 @@ interface State {
 // The timer can fire late, after the run has ended, when the harness was busy with other runs; only a run still alive then has overrun.
 function budgetTimer(child: ChildProcessWithoutNullStreams, budget: number, state: State): NodeJS.Timeout {
   const pid = child.pid!;
-  const overrun = () => {
+  // Windows may give the id of an ended program to a stranger. Elsewhere the id still names the group of what the program left.
+  const overrun = (ended: boolean) => {
     state.overran = true;
-    killTree(pid);
+    if (!ended || !WINDOWS) killTree(pid);
     child.stdout.destroy();
     child.stderr.destroy();
   };
   return setTimeout(() => {
-    if (running(pid)) overrun();
-    else setTimeout(() => !state.closed && overrun(), KILLED_GRACE_MS).unref();
+    if (child.exitCode === null && child.signalCode === null && running(pid)) overrun(false);
+    else setTimeout(() => !state.closed && overrun(true), KILLED_GRACE_MS).unref();
   }, budget);
 }
 
