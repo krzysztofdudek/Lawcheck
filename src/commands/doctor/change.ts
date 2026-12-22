@@ -13,7 +13,8 @@ export function baseRow({ tools, base: option, env }: Inputs, found: Found): Row
   const root = present(found.root);
   const files = found.files.length > 0 ? found.files : workFiles(tools, root).files;
   // The config stands before origin/HEAD, so without it neither origin/HEAD nor the lack of a base can be named.
-  if (found.baseSetting === undefined && option === null && !env.LAWCHECK_BASE && ciBase(env) === null) return { state: 'skip', message: 'needs config', next: null };
+  const named = option !== null || Boolean(env.LAWCHECK_BASE) || ciBase(env) !== null;
+  if (found.baseSetting === undefined && !named) return { state: 'skip', message: 'needs config', next: null };
   try {
     found.change = theChange(git, { root, files, option, env, setting: found.baseSetting ?? null });
   } catch (error) {
