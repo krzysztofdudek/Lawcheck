@@ -18,7 +18,13 @@ export function lastLine(text: string): string | null {
 }
 
 // The keys are hidden before the reason is cut, since a key cut in half is found no more.
-export function programFailure(name: string, ended: Ended, hide: Hide, first: string | null = null, from?: SettingPlaces): Asked {
+// What the caller knows beside how the program ended: the reason it reported itself, and where the settings were set.
+interface Known {
+  first?: string | null;
+  from?: SettingPlaces;
+}
+
+export function programFailure(name: string, ended: Ended, hide: Hide, { first = null, from }: Known = {}): Asked {
   const said = first ?? lastLine(ended.stderr) ?? lastLine(ended.stdout);
   const reason = said ?? (ended.signal === null ? `${name} exited with ${ended.code}` : `${name} was ended by ${ended.signal}`);
   const how = ended.signal === null ? `ended with ${ended.code}` : `was ended by ${ended.signal}`;
@@ -40,7 +46,7 @@ function saidFix(name: string, from: SettingPlaces | undefined): string {
 }
 
 export function plainOutput(name: string, hide: Hide, from?: SettingPlaces): (ended: Ended) => Asked {
-  return (ended) => (ended.code === 0 ? { answer: ended.stdout } : programFailure(name, ended, hide, null, from));
+  return (ended) => (ended.code === 0 ? { answer: ended.stdout } : programFailure(name, ended, hide, { from }));
 }
 
 export function timeoutFix(timeoutSeconds: number, from?: SettingPlaces): string {

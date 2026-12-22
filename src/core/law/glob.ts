@@ -48,7 +48,8 @@ const EDGE = '\0';
 function writtenOut(body: string, edge = ''): string[] {
   const parts = crossingParts(body);
   if (parts === null) return [body];
-  return parts.reduce((starts, alternatives) => starts.flatMap((start) => alternatives.map((alternative) => start + edge + alternative)), ['']);
+  const joined = (start: string, alternatives: string[]) => alternatives.map((alternative) => start + edge + alternative);
+  return parts.reduce((starts, alternatives) => starts.flatMap((start) => joined(start, alternatives)), ['']);
 }
 
 function writtenProblem(body: string): string | null {

@@ -36,7 +36,7 @@ export function readOutput(ended: Ended, hide: Hide, from?: ReviewerConfig['from
     envelope = null;
   }
   const result = envelope !== null && typeof envelope.result === 'string' ? envelope.result : null;
-  if (code !== 0 || envelope?.is_error === true) return programFailure('claude', ended, hide, result, from);
+  if (code !== 0 || envelope?.is_error === true) return programFailure('claude', ended, hide, { first: result, from });
   return { answer: envelope?.type === 'result' && result !== null ? result : stdout };
 }
 

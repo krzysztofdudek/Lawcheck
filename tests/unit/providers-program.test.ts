@@ -12,7 +12,7 @@ import { hide } from '../../dist/keys.js';
 import { lifetime } from '../../dist/thread.js';
 import { writeFakeProgram } from '../acceptance/fake-reviewer.ts';
 
-const failure = (name: string, ended: Ended, first: string | null = null) => programFailure(name, ended, hide, first);
+const failure = (name: string, ended: Ended, first: string | null = null) => programFailure(name, ended, hide, { first });
 const ended = (code: number | null, signal: string | null, stdout: string, stderr: string) => ({ code, signal, stdout, stderr });
 
 test('test 406: the last non-empty line', () => {
