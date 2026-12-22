@@ -110,7 +110,7 @@ Why: a file left out of the list is never judged and nothing says so, so a pull 
 
 ## 87. No base in CI
 
-In CI, a check of the change, which is a `check` that names no path and does not use `--full`, with or without `--review`, and finds no base ends as `base-unreachable`, exit 2. Its `next:` line names `--base origin/<the branch the change goes into>`, `LAWCHECK_BASE` with the history fetched, or `lawcheck check --full`. A job is in CI when `CI` is set and is not empty, `0`, `false`, `no` or `off`; without `CI`, when the variable of a known CI service is set. Outside CI, a check with no base judges every file as changed.
+In CI, a check of the change, which is a `check` that names no path and does not use `--full`, with or without `--review`, and finds no base ends as `base-unreachable`, exit 2. Its `next:` line names `--base origin/<the branch the change goes into>` with the history fetched, and `lawcheck check --full` only for a job that is to judge the whole code. A job is in CI when `CI` is set and is not empty, `0`, `false`, `no` or `off`; without `CI`, when the variable of a known CI service is set. Outside CI, a check with no base judges every file as changed.
 
 Why: in CI a missing base is a forgotten setting, and failing the whole repository would read as bad code.
 
@@ -178,7 +178,7 @@ Decision [245](#245-a-run-judges-its-files-in-portions) reads the uses of one po
 
 ## 163. The base from the variables of the CI service
 
-A plain `check` in a CI job takes its base from `--base`, then from `LAWCHECK_BASE`, then from the variables below, then from `origin/HEAD`. The order puts the owner's explicit words first and the guess last. Each service has its variables, and Lawcheck reads them only when the service's own variable is set (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`) and `CI` is not off, so a stray variable on a developer's machine changes nothing.
+A plain `check` in a CI job takes its base from `--base`, then from `LAWCHECK_BASE`, then from the variables below, then from `base` in the settings (decision [249](#249-the-settings-name-the-base-of-the-repository)), then from `origin/HEAD`. The order puts the owner's explicit words first and the guess last. Each service has its variables, and Lawcheck reads them only when the service's own variable is set (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`) and `CI` is not off, so a stray variable on a developer's machine changes nothing.
 
 - GitHub Actions: `GITHUB_BASE_REF`, "the name of the base ref or target branch of the pull request in a workflow run" (docs.github.com, Actions, Variables reference). The page lists no variable for the commit before a push, so a push has no base from the variables.
 - GitLab CI: `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, "the target branch name of the merge request", then `CI_COMMIT_BEFORE_SHA`, "the previous latest commit present on a branch or tag", which GitLab sets to zeros for a merge request pipeline, a new branch and a manual run (docs.gitlab.com, CI/CD, Predefined variables). A value of zeros counts as not set.

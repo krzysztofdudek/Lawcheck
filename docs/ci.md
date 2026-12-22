@@ -116,7 +116,12 @@ echo node_modules/ >> .gitignore
 
 ### 5. Give the base on another CI service
 
-`--base` chooses which files are the change, and `--law-from` [which law judges them](#the-law-that-judges-a-change). `--law-from` has no default: without it, the law in the checkout judges. `--base` has one: without the flag, a [check of the change](concepts.md#check-of-the-change) takes its base from `LAWCHECK_BASE`, then from the variables of the CI service below, then from `base` in `.lawcheck/config.yaml`, then from `origin/HEAD`. In CI, give `--base` or the variable: a change can edit the setting, and on the base's own branch a check finds nothing changed. Lawcheck reads those variables only when the service's own variable, such as `GITHUB_ACTIONS`, is set. With `CI` set to `false`, `no`, `0`, `off` or an empty value, it reads none. The base is `origin/` and the branch name. For Azure Pipelines, Lawcheck first removes the prefix `refs/heads/`.
+`--base` chooses which files are the change, and `--law-from` [which law judges them](#the-law-that-judges-a-change). `--law-from` has no default: without it, the law in the checkout judges. `--base` has one: without the flag, a [check of the change](concepts.md#check-of-the-change) takes its base from `LAWCHECK_BASE`, then from the variables of the CI service below, then from `base` in `.lawcheck/config.yaml`, then from `origin/HEAD`. Lawcheck reads those variables only when the service's own variable, such as `GITHUB_ACTIONS`, is set. With `CI` set to `false`, `no`, `0`, `off` or an empty value, it reads none. The base is `origin/` and the branch name. For Azure Pipelines, Lawcheck first removes the prefix `refs/heads/`.
+
+In CI, do not rely on `base` in `.lawcheck/config.yaml`. Pass `--base`, or set `LAWCHECK_BASE`, on each service and event below that sets no variable, for two reasons:
+
+- A pull request can edit the setting. With `base: HEAD` in the pull request, the check finds nothing changed and passes, whatever the code holds.
+- After a push to the branch that the setting names, that branch is the base of itself. The check finds nothing changed and passes.
 
 | CI service | Variable | What it holds |
 |---|---|---|
