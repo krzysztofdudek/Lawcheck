@@ -1,3 +1,4 @@
+import { present } from '../text/present.js';
 const OPEN = 0x7b;
 const CLOSE = 0x7d;
 const OPEN_LIST = 0x5b;
@@ -104,7 +105,7 @@ export class Spans {
 
   at(start: number): Span | null {
     if (!this.known.has(start)) this.read(start);
-    return this.known.get(start)!;
+    return this.known.get(start) ?? null;
   }
 
   // One pass of a JSON reader with an explicit stack, from the `{` at start. Every object it closes and every object it was inside when it failed is remembered, so no later start reads that text again; a text is read at most once in each of the three states a reader can be in at a character (outside a string, inside one, after a backslash inside one), so the work is linear in the answer.
@@ -119,7 +120,7 @@ export class Spans {
   }
 
   private step(stack: Frame[], i: number): After {
-    const top = stack[stack.length - 1]!;
+    const top = present(stack[stack.length - 1]);
     const c = this.text.charCodeAt(i);
     if (closes(top, c)) return this.close(stack, i);
     switch (top.expect) {
@@ -160,7 +161,7 @@ export class Spans {
   }
 
   private close(stack: Frame[], i: number): After {
-    const frame = stack.pop()!;
+    const frame = present(stack.pop());
     if (frame.object) this.known.set(frame.start, { end: i, verdicts: frame.verdicts });
     valueDone(stack[stack.length - 1]);
     return i + 1;

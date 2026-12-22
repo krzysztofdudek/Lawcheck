@@ -99,11 +99,12 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
     const { chain, stop } = walkPath(law.types, path, text);
     const overlapped = stop.length > 1;
     if (overlapped) overlaps.push(errorItem('type-overlap', `the file matches the types ${names(stop)} of one level`, { file: path }));
-    if (chain.length === 0 || overlapped) {
+    const type = chain.at(-1);
+    if (type === undefined || overlapped) {
       if (required && !overlapped) untyped.push(path);
       continue;
     }
-    typed.push(new LinedFile(path, chain[chain.length - 1]!, rulesOf(chain), text));
+    typed.push(new LinedFile(path, type, rulesOf(chain), text));
   }
   return { typed, untyped, unreadable, overlaps };
 }

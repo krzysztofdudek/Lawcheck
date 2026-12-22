@@ -2,6 +2,7 @@ import { named } from '../text/escapes.js';
 import { takesWaivers } from './law.js';
 import type { Law, Rule, TypeDef } from './law.js';
 import { allows, listInForce } from './may-use.js';
+import { present } from '../text/present.js';
 
 export const LINE_ITEMS = 5;
 
@@ -54,8 +55,8 @@ function ofType(old: TypeDef | undefined, now: TypeDef, before: Law, after: Law)
 }
 
 export function lawDifference(before: Law, after: Law): string[] {
-  const rules = [...after.rules.keys()].sort().map((id) => ({ old: before.rules.get(id), now: after.rules.get(id)! }));
-  const types = [...after.byId.keys()].sort().map((id) => ({ old: before.byId.get(id), now: after.byId.get(id)! }));
+  const rules = [...after.rules.keys()].sort().map((id) => ({ old: before.rules.get(id), now: present(after.rules.get(id)) }));
+  const types = [...after.byId.keys()].sort().map((id) => ({ old: before.byId.get(id), now: present(after.byId.get(id)) }));
   return [
     ...ofFolders('required', before.required.patterns, after.required.patterns),
     ...ofFolders('ignored', before.ignored.patterns, after.ignored.patterns),

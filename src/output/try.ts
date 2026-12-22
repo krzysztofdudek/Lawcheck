@@ -2,6 +2,7 @@ import type { Hide } from '../core/review/masking.js';
 import { plural } from '../core/text/numbers.js';
 import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Shown } from './safe.js';
+import { present } from '../core/text/present.js';
 
 const LIMIT = 50;
 
@@ -63,7 +64,7 @@ export function tryJson(tried: Tried): string {
 
 function countsText({ dryRun, times, files, runs, maxChars }: Tried, { findings, filesWithFindings }: Tally): string {
   const judged = plural(files.length, 'file');
-  if (dryRun) return `dry run: ${plural(runs.filter((run) => run.prompt_chars! <= maxChars).length, 'reviewer call')}, none made`;
+  if (dryRun) return `dry run: ${plural(runs.filter((run) => present(run.prompt_chars) <= maxChars).length, 'reviewer call')}, none made`;
   if (times > 1) {
     const fails = runs.filter((run) => run.verdict === 'fail').length;
     return `${plural(runs.length, 'answer')} for ${judged}: ${fails} fail, ${runs.length - fails} pass`;
@@ -72,7 +73,7 @@ function countsText({ dryRun, times, files, runs, maxChars }: Tried, { findings,
 }
 
 function callLine({ file, prompt_chars }: TriedRun, { times, maxChars }: Tried, shown: Shown): string {
-  if (prompt_chars! > maxChars) return `${shown(file)}  too large: a prompt of ${prompt_chars} characters; reviewer.max_chars is ${maxChars}`;
+  if (present(prompt_chars) > maxChars) return `${shown(file)}  too large: a prompt of ${prompt_chars} characters; reviewer.max_chars is ${maxChars}`;
   return `${shown(file)}  ${plural(times, 'call')}, a prompt of ${prompt_chars} characters`;
 }
 

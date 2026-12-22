@@ -1528,6 +1528,11 @@
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
   ],
+  "src/core/text/present.ts": [
+    "tests/acceptance/paths.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
   "src/core/uses/judge-uses.ts": [
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/languages.test.ts",
