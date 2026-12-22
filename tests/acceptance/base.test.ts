@@ -76,13 +76,19 @@ test('test 1872: a base in the config that is no branch, tag or commit is config
   });
 });
 
-test('test 1873: a base in the config that names no commit here is base-unreachable and sends the reader to the setting', async () => {
+test('test 1873: a base in the config that names no commit here, or shares no history with HEAD, is base-unreachable and sends the reader to the setting', async () => {
   await withSample(async (s) => {
     write(s, CONFIG, 'base: origin/develop\n');
     const run = await lawcheck(s, ['check']);
     assert.equal(run.code, 2);
     assert.ok(run.stdout.includes("error[base-unreachable]  the base 'origin/develop', which base in .lawcheck/config.yaml names, names no commit here\n"), run.stdout);
     assert.equal(nextOf(run.stdout), CORRECT);
+    git(s, 'checkout', '-q', '--orphan', 'apart');
+    git(s, 'commit', '-q', '-m', 'apart');
+    write(s, CONFIG, 'base: main\n');
+    const apart = await lawcheck(s, ['check']);
+    assert.ok(apart.stdout.includes("error[base-unreachable]  the base 'main', which base in .lawcheck/config.yaml names, shares no history with HEAD\n"), apart.stdout);
+    assert.equal(nextOf(apart.stdout), 'pass --base with a branch that shares history with HEAD, or ask the user to correct base in .lawcheck/config.yaml');
   });
 });
 

@@ -64,6 +64,13 @@ function fixOfHead({ from }: Base): Fix {
   return { next: thenCheck(`run ${SET_HEAD}, which points origin/HEAD at the main branch of the remote`), command: SET_HEAD };
 }
 
+// git remote set-head changes nothing here: origin/HEAD already leads to a commit, and HEAD grew apart from it.
+function fixOfNoHistory({ from }: Base): Fix {
+  const next = 'pass --base with a branch that shares history with HEAD';
+  if (from === SETTING) return { next: `${next}, or ask the user to correct base in ${CONFIG}` };
+  return from === 'origin/HEAD' ? { next } : {};
+}
+
 function fetchOf(git: GitDoor, root: string, base: string, shallow: boolean): string | null {
   const remote = git.remoteNames(root).find((name) => base.startsWith(`${name}/`) && base.length > name.length + 1);
   if (remote === undefined || (!shallow && git.fetchesEveryBranch(root, remote))) return null;
@@ -99,7 +106,7 @@ function forkWith(git: GitDoor, root: string, named: Base): string {
   if (fork !== null) return fork;
   const message = `${shownBase(named)} shares no history with HEAD`;
   if (git.isShallow(root)) throw unreachable(`${message} in this clone, which is shallow`, historyFix(git, root, named.base));
-  throw unreachable(message, fixOfHead(named));
+  throw unreachable(message, fixOfNoHistory(named));
 }
 
 export function theChange(git: GitDoor, asked: ChangeAsked): Change {

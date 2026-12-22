@@ -168,7 +168,7 @@ test('R-43: a base that cannot be reached is base-unreachable, with what is wron
     git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/orph');
     assert.deepEqual(
       unreachable(repo, null),
-      one("the base 'origin/orph', which origin/HEAD names, shares no history with HEAD", 'run git remote set-head origin --auto, which points origin/HEAD at the main branch of the remote, then run lawcheck check', 'git remote set-head origin --auto'),
+      one("the base 'origin/orph', which origin/HEAD names, shares no history with HEAD", 'pass --base with a branch that shares history with HEAD'),
     );
     assert.deepEqual(unreachable(repo, null, { GITHUB_ACTIONS: 'true', GITHUB_BASE_REF: 'orph' }), one("the base 'origin/orph', which GITHUB_BASE_REF names, shares no history with HEAD"));
   });

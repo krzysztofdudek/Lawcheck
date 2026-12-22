@@ -581,6 +581,7 @@ The step depends on the cause:
 - for the push of a new branch, pass `--base` with the branch that the new one came from;
 - in a CI job with no base, pass `--base` with the branch the change goes into, or set `LAWCHECK_BASE`. On a pull request, GitHub Actions, GitLab CI and Azure Pipelines set a variable that Lawcheck reads. A job on a pull request there needs neither ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service));
 - for a `base` in `.lawcheck/config.yaml` that names no commit here, ask the user to correct it, and pass `--base` for this run;
+- for a base that shares no history with `HEAD`, pass `--base` with a branch that does;
 - for an `origin/HEAD` that names no commit here, run `git remote set-head origin --auto`;
 - in a repository with no commit, make the first commit, or name the files to check, as in `lawcheck check src/`.
 
