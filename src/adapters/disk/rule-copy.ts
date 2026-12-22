@@ -33,14 +33,38 @@ function madeHere(local: string): boolean {
   }
 }
 
-// Whether the folder was made now, so that the run removes only a folder it made.
-function makeLocal(root: string, local: string): boolean {
-  const made = orCannot(() => {
-    if (!lstatSync(join(root, '.lawcheck')).isDirectory()) throw cannot('.lawcheck is no folder');
-    return madeHere(local);
+// The folders the run removes once empty: those it made. A repository with no law has no .lawcheck until a law from a folder is copied, and of the runs that share it the last one out removes it, whichever made it.
+function makeLocal(root: string, local: string): string[] {
+  const top = join(root, '.lawcheck');
+  return orCannot(() => {
+    const made = madeHere(top) ? [top] : [];
+    if (!lstatSync(top).isDirectory()) throw cannot('.lawcheck is no folder');
+    if (madeHere(local)) made.unshift(local);
+    if (!lstatSync(local).isDirectory()) throw cannot('it is no folder');
+    return lstatSync(join(top, 'law.yaml'), { throwIfNoEntry: false }) === undefined ? [local, top] : made;
   });
-  if (!lstatSync(local).isDirectory()) throw cannot('it is no folder');
-  return made;
+}
+
+function removeEmpty(folders: string[]): void {
+  for (const folder of folders) {
+    try {
+      rmdirSync(folder);
+    } catch {
+      // Another run, or the reader cache, holds something there, and then the folder stays.
+    }
+  }
+}
+
+// A run beside this one removes the folders it made once they are empty, which may be between their making here and the copy's.
+function placeForCopy(root: string, folders: Folders, local: string): { folder: string; made: string[] } {
+  for (let tries = 1; ; tries++) {
+    try {
+      const made = makeLocal(root, local);
+      return { folder: orCannot(() => folders.guardedFolder('law-from-', local)), made };
+    } catch (error) {
+      if (!(error instanceof Unwritable) || error.cause !== 'ENOENT' || tries === 100) throw error;
+    }
+  }
 }
 
 function writeInto(folder: string, files: [string, Uint8Array | string][]): void {
@@ -52,17 +76,10 @@ function writeInto(folder: string, files: [string, Uint8Array | string][]): void
 }
 
 export function writeCopy(root: string, folders: Folders, files: [string, Uint8Array | string][]): FolderCopy {
-  const local = join(root, LOCAL);
-  const made = makeLocal(root, local);
-  const folder = orCannot(() => folders.guardedFolder('law-from-', local));
+  const { folder, made } = placeForCopy(root, folders, join(root, LOCAL));
   const release = () => {
     folders.releaseFolder(folder);
-    if (!made) return;
-    try {
-      rmdirSync(local);
-    } catch {
-      // The reader cache may have written into the folder during the run, and then it stays.
-    }
+    removeEmpty(made);
   };
   try {
     orCannot(() => writeInto(folder, files));
