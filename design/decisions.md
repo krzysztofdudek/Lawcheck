@@ -680,6 +680,8 @@ The release workflow asks for one green whole run of nightly.yml, started by han
 
 A dispatch of nightly.yml takes three inputs: `jobs`, `tests` and `os`. With none of them every job runs whole. `tests` reaches `tests/run.ts` as `LAWCHECK_ONLY`, which narrows each run to the named tests and takes the variable out of the environment of the tests it starts, so a test that starts the runner itself is not narrowed. The job `chosen` refuses inputs that would leave a job or a test out without a red. A run with any input takes a run name that begins `Nightly of chosen parts`, a run with none takes `Nightly, whole`, and the release workflow counts only runs of that second name.
 
+Three lines of the text describe what stands today and change with the piece that changes it. The line on writing a rule names `lawcheck try <rule> <files>`; the piece of decision 248 writes `--rule-file` there. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
+
 Why: this is the owner's decision. A second whole run and repeated rounds of the commit set cost more time than the faults they were meant to show were worth, and proving one fix must not take a whole run. A skipped job does not turn a run red, so GitHub reports a run of chosen jobs as a success like a whole one. The run name is what the list of runs says about the inputs of a run, so the release workflow can tell the two apart with the one request it already makes. A name it asks for exactly leaves out every run whose workflow file did not set it.
 
 ## 234. A test that fails only its time budget runs once more alone
@@ -885,9 +887,7 @@ Why a name with no ending and not every unread file: the README and the settings
 
 ## 251. A brace may hold a slash
 
-(not built yet: today such a pattern is `law-invalid`)
-
-A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused.
+A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. A `**` as a whole part of an alternative is written out the same way. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused.
 
 ## 252. `check --tap` gives every rule a result
 
@@ -898,8 +898,6 @@ A pattern with a slash inside a brace means the patterns it writes out, so `{app
 Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does not fail the run, and none for a run with no result.
 
 ## 253. The session start holds instructions and no law
-
-(not built yet: today `prime` prints the law in short and shortens it to 8,000 characters)
 
 `lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
 

@@ -34,8 +34,8 @@ export async function prime(args: Arguments, { cwd, json, tools }: CommandContex
   if (extra !== null) return { errors: usage(extra).errors };
   const { hide } = tools;
   const root = findRoot(tools.disk, cwd);
-  const answer = (text: string, step: number | null): Result => ({ code: 0, stdout: json ? primeJson(text, step) : text });
-  if (root === null) return answer(NO_LAW, null);
+  const answer = (text: string): Result => ({ code: 0, stdout: json ? primeJson(text) : text });
+  if (root === null) return answer(NO_LAW);
   const read = await stopped(() => {
     requireGit(tools.git, root);
     const law = loadLaw(tools, root);
@@ -47,6 +47,5 @@ export async function prime(args: Arguments, { cwd, json, tools }: CommandContex
     const start = startPart(tools.disk, root);
     return { code: 2, stdout: unreadLawText(start, renderErrors(read.errors, { json, hide, command: 'prime', limit: ERRORS_SHOWN })) };
   }
-  const { text, step } = primeText({ ...read, hide, start: startPart(tools.disk, root), noReviewer: lacksReviewer(tools, root) });
-  return answer(text, step);
+  return answer(primeText({ ...read, start: startPart(tools.disk, root), noReviewer: lacksReviewer(tools, root) }));
 }

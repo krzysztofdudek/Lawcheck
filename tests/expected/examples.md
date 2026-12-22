@@ -375,14 +375,14 @@ usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 
 <!-- example: prime-s -->
 ```
-Lawcheck checks this repository's code against its law: the file types and the rules each type keeps. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/.
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 4 types, 2 rules.
 
 How to work here
-- Before you create a file, or first edit a file of a type new to you: lawcheck explain <path>
-- After you change code, run lawcheck check yourself: no plugin of Lawcheck runs it for you, and the gate of the repository, a git hook or CI, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
-- Exit 0: nothing blocks; warnings are advisory. Exit 1: the code breaks the law; fix the code. Exit 2: Lawcheck or the law is broken; fix what the error names, not the code.
+- Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
+- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
 - Never report work as done while lawcheck check exits 1.
-- A failing run ends with a next line; do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
+- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
 - A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.
 - Findings outside your change are debt. Leave them unless the user asks.
 
@@ -391,43 +391,11 @@ Only on the user's word
 - deleting a rule, or changing its status or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
 
-You may, unasked
+You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
 - write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
 
-The law here: 4 types, 2 rules
-source  src/**/*.ts, !src/**/*.d.ts  Everything that ships.  rules: no-todo
-  library  src/core/**  Code the commands call.  rules: no-console
-  command  src/cli/**  The command layer.
-script  tools/**/*.{mjs,js}  content: ^#!  Executable helpers.  rules: no-todo
-
-Rules
-no-console  script  Only the command layer writes to the terminal.
-no-todo  script  advisory  A TODO without an issue number gets forgotten.
-
 More: lawcheck docs
-```
-
-<!-- example: prime-r-part -->
-```
-The law here: 4 types, 3 rules
-source  src/**/*.ts, !src/**/*.d.ts  Everything that ships.  rules: no-todo
-  library  src/core/**  Code the commands call.  rules: no-console, clear-errors
-  command  src/cli/**  The command layer.
-script  tools/**/*.{mjs,js}  content: ^#!  Executable helpers.  rules: no-todo
-
-Rules
-no-console  script  Only the command layer writes to the terminal.
-no-todo  script  advisory  A TODO without an issue number gets forgotten.
-clear-errors  reviewer  An error a caller sees says what happened and what to do next.
-```
-
-<!-- example: prime-u-types -->
-```
-source  src/**/*.ts, !src/**/*.d.ts  Everything that ships.  rules: no-todo  may use: library
-  library  src/core/**  Code the commands call.  rules: no-console  may use: library (from source)
-  command  src/cli/**  The command layer.  may use: command, library
-script  tools/**/*.{mjs,js}  content: ^#!  Executable helpers.  rules: no-todo  may use: source
 ```
 
 <!-- example: change-paragraph -->
@@ -502,5 +470,5 @@ next: fix src/core/price.ts:2
 
 <!-- example: prime-runner-pnpm -->
 ```
-Lawcheck checks this repository's code against its law: the file types and the rules each type keeps. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/. Start it here as: pnpm exec lawcheck
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 4 types, 2 rules. Start it here as: pnpm exec lawcheck
 ```

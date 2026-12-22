@@ -123,12 +123,11 @@ lawcheck: 0.1.0
 usage: lawcheck prime [--json]
 ```
 
-`prime` prints the text that a coding agent reads at the start of a session. The text has four parts:
+`prime` prints the text that a coding agent reads at the start of a session. The text starts with the number of types and rules of the law, and names none of them. It has three parts:
 
 - how to work with Lawcheck in this repository;
 - the steps that are the user's alone to take;
-- what the agent may do unasked;
-- the law in short.
+- what the agent may do unasked.
 
 `prime` reads the law, the rule files and the [`runner`](config.md#runner) setting. It writes nothing, and it does none of the work of a check:
 
@@ -136,9 +135,9 @@ usage: lawcheck prime [--json]
 - it reads no [use](concepts.md#use);
 - it calls no reviewer.
 
-The text holds at most 8,000 characters. For a large law, Lawcheck shortens the text in up to four steps. The text then says what it left out. With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
+For what holds for one file, the text sends the agent to [`lawcheck explain <path>`](#explain). With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
 
-Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without its part about the law, then the errors. An extra word after `prime` ends it with `usage`.
+Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without the number of types and rules, then the errors. An extra word after `prime` ends it with `usage`.
 
 Name `prime` in the instructions of an agent other than Claude Code. The Claude Code plugin runs `prime` at the start of each session ([The Claude Code plugin](plugin.md)).
 
@@ -146,16 +145,28 @@ Name `prime` in the instructions of an agent other than Claude Code. The Claude 
 $ lawcheck prime
 ```
 
-The text ends with the law in short:
+For a law of three types and one rule:
 
 ```output
-The law here: 3 types, 1 rule
-source  src/**/*.ts
-  library  src/core/**  rules: no-console
-  command  src/cli/**
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 3 types, 1 rule.
 
-Rules
-no-console  script  Only the command layer writes to the terminal.
+How to work here
+- Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
+- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
+- Never report work as done while lawcheck check exits 1.
+- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
+- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.
+- Findings outside your change are debt. Leave them unless the user asks.
+
+Only on the user's word
+- a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
+- deleting a rule, or changing its status or its why
+- any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
+
+You may, unasked, unless this project's instructions keep the law from you
+- add a type for a new kind of file, or make a type finer
+- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
 
 More: lawcheck docs
 ```

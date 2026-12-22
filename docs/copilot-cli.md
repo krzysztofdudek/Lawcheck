@@ -25,7 +25,7 @@ The hook needs `node` on the `PATH`. The hook runs the `lawcheck` program on you
 
 ## 3. Start a session
 
-At the start of a session, the plugin gives the agent the text that `lawcheck prime` prints. The text says how to work in this repository, which steps need your word, and what the law holds, in short. You read the same text with:
+At the start of a session, the plugin gives the agent the text that `lawcheck prime` prints. The text says how to work in this repository, which steps need your word, and how to ask what holds for a file. You read the same text with:
 
 ```text
 $ lawcheck prime

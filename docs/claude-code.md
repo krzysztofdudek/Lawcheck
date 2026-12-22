@@ -30,7 +30,7 @@ The plugin gives the agent the text that `lawcheck prime` prints, at these momen
 - after `/clear`;
 - after Claude Code compacts the conversation into a summary.
 
-The text says how to work in this repository, which steps need your word, and what the law holds, in short. [Other coding agents](other-agents.md) shows the whole text. You read the same text with:
+The text says how to work in this repository, which steps need your word, and how to ask what holds for a file. [Other coding agents](other-agents.md) shows the whole text. You read the same text with:
 
 ```text
 $ lawcheck prime

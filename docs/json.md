@@ -153,7 +153,6 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 | Field | Value |
 |---|---|
 | `text` | the whole text output |
-| `step` | 1 to 4, the step of shortening that fit within 8,000 characters, or null without a law |
 | `characters` | the length of `text` in code points |
 
 ## lawcheck-explain/0

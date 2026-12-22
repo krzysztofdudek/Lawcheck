@@ -22,7 +22,7 @@ export const USAGE = {
   prime: [
     'usage: lawcheck prime [--json]',
     '',
-    "Prints how to work with Lawcheck here, then this repository's law in short.",
+    'Prints how to work with Lawcheck here, and which steps are yours. It names no type or rule.',
     '',
     '  --json  print one JSON document',
     '',

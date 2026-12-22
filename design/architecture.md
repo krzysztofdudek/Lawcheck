@@ -120,7 +120,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, and their next step for the command that ran |
 | `src/output/explain-file.ts`, `src/output/explain-law.ts`, `src/output/explain-tree.ts` | what `explain` says of a file, of a folder, a type or a rule, and of a syntax tree |
 | `src/output/try.ts`, `src/output/doctor.ts`, `src/output/init.ts`, `src/output/docs.ts` | what each of these commands prints |
-| `src/output/prime.ts` | the primer, shortened until it fits its budget |
+| `src/output/prime.ts` | the primer: how to work, what is the user's, and the count of types and rules |
 | `src/output/usage.ts` | the usage of every command |
 
 The runner, the guard and the thread that parses are programs of their own, and what crosses between them and the tool is a message of `src/protocol/`:

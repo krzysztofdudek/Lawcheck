@@ -96,7 +96,7 @@ A [reviewer rule](reviewer-rules.md) is written in prose, such as "each error a 
 - [Claude Code](claude-code.md): the plugin gives the agent the law when a session starts. The agent runs `lawcheck check` itself.
 - [Codex](codex-cli.md): the same plugin gives the agent the law when a session starts.
 - [GitHub Copilot CLI](copilot-cli.md): the same plugin gives the agent the law when a session starts.
-- [Any other agent](other-agents.md): one line in its instructions file tells the agent to run `lawcheck prime`. That command prints the law and the commands that check it.
+- [Any other agent](other-agents.md): one line in its instructions file tells the agent to run `lawcheck prime`. That command prints how to work with the law and the commands that check the code.
 - [A git hook](ci.md#git-hooks): `lawcheck check` stops a commit or a push that breaks the law.
 - [CI](ci.md): `lawcheck check --base origin/main` judges the files of the pull request. It needs no key and no network, unless you set the job up to review rules written in prose.
 

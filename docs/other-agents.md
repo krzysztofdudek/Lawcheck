@@ -1,6 +1,6 @@
 # Other coding agents
 
-Gemini CLI and other coding agents work with Lawcheck through one line in their instructions file. That line tells the agent to run `lawcheck prime` at the start of every session. The text that `lawcheck prime` prints is the primer. The primer lists the types and rules of the [law](concepts.md#law). It tells the agent to check its code with `lawcheck check` after each change.
+Gemini CLI and other coding agents work with Lawcheck through one line in their instructions file. That line tells the agent to run `lawcheck prime` at the start of every session. The text that `lawcheck prime` prints is the primer. The primer says how to work with the [law](concepts.md#law) and names no type and no rule of it. It tells the agent to run `lawcheck explain <path>` before it changes a file, and `lawcheck check` after each change.
 
 Lawcheck has a plugin for Claude Code, Codex and GitHub Copilot CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With every agent, Lawcheck checks an edit only when the agent runs `lawcheck check`.
 
@@ -40,14 +40,14 @@ $ lawcheck prime
 ```
 
 ```output
-Lawcheck checks this repository's code against its law: the file types and the rules each type keeps. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/.
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 2 types, 1 rule.
 
 How to work here
-- Before you create a file, or first edit a file of a type new to you: lawcheck explain <path>
-- After you change code, run lawcheck check yourself: no plugin of Lawcheck runs it for you, and the gate of the repository, a git hook or CI, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
-- Exit 0: nothing blocks; warnings are advisory. Exit 1: the code breaks the law; fix the code. Exit 2: Lawcheck or the law is broken; fix what the error names, not the code.
+- Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
+- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
 - Never report work as done while lawcheck check exits 1.
-- A failing run ends with a next line; do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
+- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
 - A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.
 - Findings outside your change are debt. Leave them unless the user asks.
 
@@ -56,16 +56,9 @@ Only on the user's word
 - deleting a rule, or changing its status or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
 
-You may, unasked
+You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
 - write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
-
-The law here: 2 types, 1 rule
-library  src/core/**  The code every command shares.  rules: no-console
-command  src/cli/**  The entry points of the command line.
-
-Rules
-no-console  script  Only the command layer writes to the terminal.
 
 More: lawcheck docs
 ```
@@ -77,11 +70,11 @@ The part `Only on the user's word` lists the changes that the agent leaves to yo
 - deleting a rule, or changing its `status` or its `why`;
 - an edit of `.lawcheck/verdicts` or of `.lawcheck/config.yaml`.
 
-For a law with `may_use`, the part holds two more changes. One is widening a `may_use` list. The other is adding a pattern to [`ignored`](law.md#ignored), which takes a file out of the list in force. For a law with [`required`](law.md#required) or `ignored`, the part holds two changes: adding a pattern to `ignored`, and taking a pattern from `required`.
+For a law with `may_use`, the part also holds widening a `may_use` list. For a law with `may_use`, [`required`](law.md#required) or [`ignored`](law.md#ignored), it holds adding a pattern to `ignored` and taking a pattern from `required`. A pattern of `ignored` takes a file out of the `may_use` list in force. For a law with [reviewer rules](concepts.md#reviewer-rule), it also holds `lawcheck check --review --again` and a `--max-calls` above [`reviewer.max_calls`](config.md).
 
-When git ignores `.lawcheck/law.yaml`, no commit carries the law. The primer then says so under its line `The law here`, and asks the agent to tell you once.
+When git ignores `.lawcheck/law.yaml`, no commit carries the law. The primer then says so under its first paragraph, and asks the agent to tell you once.
 
-The primer holds at most 8,000 characters. For a large law, Lawcheck shortens the part about the law. The last line then names the commands that show a type or a rule in full.
+The first paragraph ends with the number of types and rules of the law. Apart from those numbers, the text is as long for a large law as for a small one. `lawcheck explain <path>` tells the agent what holds for one file.
 
 Without a law, `lawcheck prime` prints two lines and exits 0. The first line says that the folder has no law. The second says that the agent starts a law only when you ask, by the steps of [Let a coding agent write the first law](agent-setup.md).
 
