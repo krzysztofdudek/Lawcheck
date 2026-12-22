@@ -6,7 +6,7 @@ import { CONFIG, LOCAL_CONFIG } from '../report/paths.js';
 import { RUNNER_ONE_LINE, RUNNERS, runnerOf, unknownRunner } from './runners.js';
 import { REVIEWER_KEYS, TOP_KEYS } from './settings.js';
 import type { ReviewerKey, SettingProblem } from './settings.js';
-import { describe, stringOf } from './values.js';
+import { describe, numberOf, stringOf } from './values.js';
 import type { Entries } from './values.js';
 
 const KEY_PLACES = "set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment";
@@ -60,7 +60,7 @@ export class ConfigReader {
       return;
     }
     const name = stringOf(value);
-    if (name === null || name === '' || name.startsWith('-')) this.problem(line, `base takes a branch, a tag or a commit, not ${describe(value)}`);
+    if (name === null || name === '' || name.startsWith('-')) this.problem(line, `base takes a branch, a tag or a commit, not ${describe(value)}${numberOf(value) === null ? '' : '; write a name of digits in quotes'}`);
     else this.base = name;
   }
 

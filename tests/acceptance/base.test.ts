@@ -63,7 +63,7 @@ test('test 1872: a base in the config that is no branch, tag or commit is config
     const refusals: [string, string, string][] = [
       [CONFIG, "base: ''", 'base takes a branch, a tag or a commit, not the string ""'],
       [CONFIG, 'base: -n', 'base takes a branch, a tag or a commit, not the string "-n"'],
-      [CONFIG, 'base: 5', 'base takes a branch, a tag or a commit, not 5'],
+      [CONFIG, 'base: 5', 'base takes a branch, a tag or a commit, not 5; write a name of digits in quotes'],
       ['.lawcheck/config.local.yaml', 'base: main', 'base is not read from .lawcheck/config.local.yaml; one machine sets LAWCHECK_BASE'],
     ];
     for (const [file, text, message] of refusals) {
