@@ -31,8 +31,8 @@ function lineProblem(line: unknown, lineCount: number): string | null {
 export function validate(rule: string, value: unknown, file: RuleFile): { findings: RawFinding[] } | { problem: string } {
   if (!Array.isArray(value)) return { problem: 'no list' };
   const findings: RawFinding[] = [];
+  const lineCount = file.lines.length;
   const items: unknown[] = value;
-  const lineCount = items.length === 0 ? 0 : file.lines.length;
   for (const item of items) {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) return { problem: 'a finding that is no object' };
     const { message, file: path, line }: { message?: unknown; file?: unknown; line?: unknown } = item;
