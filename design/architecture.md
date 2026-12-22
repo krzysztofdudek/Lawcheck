@@ -210,7 +210,28 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/running/review-ask.ts`, `src/steps/running/review-signer.ts`, `src/steps/running/review-calls.ts` | the checks before the first call, the signer of the passes, and the calls |
 | `src/steps/running/provider.ts`, `src/steps/running/running-tools.ts`, `src/steps/running/stopped.ts` | the provider in force, the door to the runners a step takes from its thread, and the errors of a run that a step ended |
 
-`.lawcheck/law.yaml` has a type for each of these folders: `app`, `commands`, `steps`, `adapters`, `output`, `core`, `protocol`, `runner`, `guard` and `parser`, and one for the files that lie in `src/` itself. Folders inside `core`, `adapters` and `steps` have types of their own, and so has the file that opens the doors. The type `app` may use no adapter, and the programs may use no command, so there is one composition. The type `source` takes all of `src/` with the one pattern `src/**`, so its script rules hold on every file there ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
+A check is to judge its files in portions of 8 MiB, so its memory does not grow with the repository ([decision 243](decisions.md#243-a-run-judges-its-files-in-portions)). `src/steps/running/portion/` is the place for what a run does with one portion. These steps alone hold the text of a file, they use no step of the whole run, and they let the text go with the portion:
+
+| Module | What it does | What it keeps |
+|---|---|---|
+| `src/core/law/typing.ts` | a typed file is a path, a type, its rules and its size, with no text (not built yet) | nothing |
+| `src/core/doors/disk.ts`, `src/adapters/disk/` | one reader of the repository's files, which tells a binary file by its first bytes, gives the size and the text, and refuses a file that changed during the run (not built yet) | three numbers for each file looked at, for the run |
+| `src/steps/running/portion/cut.ts` | cuts a list of typed files by their size (not built yet) | nothing |
+| `src/steps/running/portion/` | the script rules, what a rule sees, the companions, the uses, the waivers, the state of each review, the budget of findings, and the order of these steps for one portion (not built yet) | the texts of the portion |
+| `src/steps/running/script-guard.ts` | the guard of the runners and the 600 seconds of the rules belong to the run, so a step of a portion is handed the signal and starts neither (not built yet) | the time the rules have used |
+| `src/steps/opening/run-tools.ts` | takes in the type `RunningTools`, which both folders need (not built yet) | nothing |
+| `src/core/doors/readers.ts` | gives one reader for a run, and from it one for each portion that is let go with it (not built yet) | the declared names and the resolver, for the run |
+| `src/adapters/readers/` | one parse gives the tree and the uses, and `kept-trees.ts`, `uses-reads.ts` and the bound of the trees go (not built yet) | the trees and the uses of the portion |
+| `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, the uses, the names (not built yet) | the grammars of the thread |
+| `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another (not built yet) | the runners, for the run |
+| `src/protocol/runner-messages.ts`, `src/runner/` | a runner gets the paths of the types once, and a call brings the text and no lines (not built yet) | the paths of the types |
+| `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches (not built yet) | one number |
+| `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` (not built yet) | nothing |
+| `src/core/uses/not-read.ts` | the endings of documents and data files (not built yet) | nothing |
+
+Three things stay as they are when a run has several portions. The error a run reports is the one of the earliest step, whichever portion met it, and after a fault of the rules the later portions still run their rules, so every rule that crashes is named. The 600 seconds count only while rules run. The count of findings that ends a run, and its exit, do not depend on the portions; which file `too-many-findings` names can.
+
+`.lawcheck/law.yaml` has a type for each of these folders: `app`, `commands`, `steps`, `adapters`, `output`, `core`, `protocol`, `runner`, `guard` and `parser`, and one for the files that lie in `src/` itself. Folders inside `core`, `adapters` and `steps` have types of their own, `src/steps/running/portion/` among them, and so has the file that opens the doors. The type `app` may use no adapter, and the programs may use no command, so there is one composition. The type `source` takes all of `src/` with the one pattern `src/**`, so its script rules hold on every file there ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 
 ## The plugin
 

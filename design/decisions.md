@@ -68,6 +68,8 @@ Every input has a named, measured limit: the largest file read as text, the coun
 
 Why: reading every file as a stream would be a large rewrite for text files over 512 MB, which almost nobody has.
 
+Decision [243](#243-a-run-judges-its-files-in-portions) takes the limits on the size of a file and of the text of a run away. The named limit of an input is then the memory of the run.
+
 ## 75. When the tests with a live model run
 
 The tests with a live model run when the files they guard change (the prompt, the providers, the plugin) and before every release. A release does not go out when the last result is older than those files. They run through `claude` on the host, on the owner's subscription, never with an API key.
@@ -171,6 +173,8 @@ Why: a block that kept an old version would be false from the day of the release
 A rule calls `file.tree()` and `file.uses()`, and the runner asks the tool for them during that call. The law declares nothing for it. The tool parses the file in its own process and sends the tree as numbers, eight to a node in preorder. The runner builds the nodes from them, so neither process recurses on a deep tree. The tree is plain data with Lawcheck's own keys (`type`, `named`, `field`, `start`, `end`, `line`, `column`, `children`). The rule gets no object of the parsing library. The first ask for uses in a run reads the uses of every file the rule judges in that run, with `readUses`, the code that `may_use` uses. A reader failure on a file the rule judges fails that file, and the other files are read again without it. Any other failure fails the files that share it, and the batch is read again one language or name-binding group at a time, so a failure never costs one read of a whole group per file. A file past 512 KiB, a file with no reader and a reader that fails give `absent`, never an error of the run. The time the tool spends on an ask does not count toward the call's 30 seconds.
 
 Why: a rule that does not ask parses nothing, and a key in the law would only repeat what the call already says. The runner reads only the root and Lawcheck's folder, and a package manager can install the parsing library outside that folder. Opening another folder to the runner would change the promise I-runner-1. The library's own objects change between its versions, while Lawcheck's keys stay. A batch per rule parses a name-binding group, Java or C#, once per rule instead of once per file. Krzysztof, 2026-11-23 (translated from Polish): "I want script rules to have access to the AST of the file."
+
+Decision [243](#243-a-run-judges-its-files-in-portions) reads the uses of one portion of the files at a time, in one read for the rules and for `may_use`, and gives a file past 512 KiB its tree and its uses.
 
 ## 163. The base from the variables of the CI service
 
@@ -287,6 +291,8 @@ A run keeps the uses of each file it has read for a rule. A rule's first `uses()
 
 Why: the uses of a file do not depend on the batch that reads them (decision 162), so a second read gives nothing new. On a C# repository of 1,062 files, two rules that call `uses()` parsed 2,124 files and took 526 MiB, against 1,062 files and 385 MiB for one rule. While the tool read for the first rule, the first `uses()` of the second waited 3.1 seconds, and its 30 seconds ran. A rule that loops forever while other rules read gets that time on top of its 30 seconds; the 600 seconds of the run still bound it. A read waits for its grammar between the step that names its file and the parse, so a second read let in then wrote its own step, and memory-too-large named the other read's file and rule; the tool parses on one thread, so taking turns costs no time. When a batch failed as a whole on a file that could not be read, every file of the batch in its language failed with it, and the rule that asked first decided what every other rule got for those files. Runes keeps what it has read for a resolver, and a read that stops part-way leaves its entry half built: two TypeScript files importing an in-repo package, with another package.json unreadable, gave the first reader-failed and the second a use that leaves the repository.
 
+Decision [243](#243-a-run-judges-its-files-in-portions) keeps the uses for one portion of the files and no longer for the run.
+
 ## 181. A pass beside a doubtful verdict is a bad answer
 
 A pass is a bad answer when an object of the answer holds the key `verdict` twice, or when another verdict object of the answer holds a verdict that is neither `pass` nor `fail`. A fail stays a fail beside either. Only the verdict objects that the reading of the answer counts are looked at: an object inside a verdict object is not one. The bad answer is asked once more, as every bad answer is.
@@ -326,6 +332,8 @@ Why: `npx` already starts such a build, so a sixth value, such as a path to `dis
 Lawcheck ends a line at a line feed, with or without a carriage return before it, and never at a lone carriage return. A use in a file with lone CR line ends is on the line that holds its start in that count, so an import that an editor shows on line 3 is reported on line 1. A file with a byte of value 0 in its first 8,000 bytes is binary, has no type and is judged by no rule, and a file in UTF-16 holds such bytes. `uses-not-read` counts each file of a typed folder that no reader takes by its extension, `tsconfig.json` and `package.json` among them.
 
 Why: a finding's line, a waiver's line, the `lines` of a rule's file and the numbered lines of a reviewer's prompt are one count, and promise I-lines-1 says every finding's line lies inside the file's `lines`. A reader that numbered by its own count would put a finding on a line the file does not have. Runes counts a lone CR as a line end, so Lawcheck maps its line back to its own. The NUL test is the one git applies when it calls a file binary. A file that git shows as binary is binary here, and a UTF-16 file would need its encoding found and converted in every reader, rule and prompt, for a file a repository of code almost never holds. A list of file names that `uses-not-read` leaves out would be a second definition of what a use is, beside the readers; the warning never fails a run, and a `!` pattern in the type's `paths` clears it (docs/codes.md). `docs/languages.md` and `docs/law.md` state all three behaviours, and the tests named S4-9 hold the first two.
+
+Decision [243](#243-a-run-judges-its-files-in-portions) gives documents and data files no `uses-not-read`.
 
 ## 187. A pass beside a fail that does not parse is a bad answer
 
@@ -642,6 +650,8 @@ Why: a tree depends on the path and the text of its file and on nothing of the r
 
 Not built: a store of rule results between runs. It is the only speedup looked at that could give a stale result, and the check of a change already takes 0.3 s there.
 
+Decision [243](#243-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
+
 ## 230. The script rules of a check go through few runners, one whole rule after another
 
 A check started one Node process, a runner, for each script rule. It now starts one runner, which takes one whole rule after another, each rule over all its files in order. While rules still wait, more runners start: one more after 75 ms, then twice as many after each further 75 ms, never more than the processors the run may use. `lawcheck try` and the unit of one rule keep a runner of their own. The count of processors is Node's, or the share of processor time a cgroup gives the process where that is smaller, since Node counts 14 processors in a container limited to one.
@@ -662,6 +672,8 @@ Memory: a busy runner that rules share holds about 120 MiB, where the mostly idl
 
 Measured on vscode 1.96.0 (4,133 typed files) in a container limited to 3 processors, a check of one file: under 100 script rules 1.4 s and 3.9 s of processor time before, 0.44 s and 0.8 s after; under 8 rules 0.33 s and 0.69 s before, 0.28 s and 0.45 s after. The same JSON document comes out before and after.
 
+Decision [243](#243-a-run-judges-its-files-in-portions) gives a rule the files of one portion after another, so "one whole rule after another" holds within a portion.
+
 ## 231. The trees script rules ask for are parsed on a pool of threads
 
 A rule that asks for the tree of one of its files will most likely ask for the next ones. When 8 files or more are left to parse, the tool hands the file and up to 31 files after it to a pool of worker threads, at most as many as the processors the run may use, and every rule takes the trees from there. A check of a few files starts no thread, and a run with one processor has no pool. Once the kept trees have reached their bound, nothing is parsed ahead.
@@ -673,6 +685,8 @@ The memory guard reads the memory of the whole process, so it cannot tell which 
 The kept trees and the threads are sized by the memory the run has: the bound of the kept trees is a third of what a run may hold, counted from the limit of the cgroup where that is less than the machine, and never more than a quarter of the spare memory; the threads are at most as many as a quarter of the spare memory holds at 96 MiB each, and a pool needs two, so a run with less than 768 MiB of spare memory, which is less than 1 GiB that the system can give, starts no thread. Measured in containers with 4 processors on vscode 1.96.0 with 8 rules on each file: under 800 MiB the code before took 30 s and this 31 s, under 1,000 MiB 30 s and 29 s, and under 600 MiB the code before stopped with `memory-too-large` and this finished in 34 s, each with the same bytes of output. So a container with little memory gets the speed of before, and the gain needs about 1.5 GiB that the system can give. A parse that takes more than 5 seconds in the pool, and a thread that fails, end the pool too. Every file then goes through the tool's own parse, one at a time and under the step that names the file and the rule, where `memory-too-large` and `step-too-slow` name the file as before.
 
 Why: after the tree is parsed once, parsing was still most of `check --full`, and all of it ran on one thread. On vscode 1.96.0 with 8 script rules on each file, 3 of which read the tree, `check --full` took 30 s on 4 processors and 33 s on 1 before, and 5.8 s and 17.6 s after. Its processor time on 3 processors fell from 34 s to 20 s. Its peak memory rose from 0.45 GiB to 1.1 GiB, most of it the kept trees.
+
+Decision [243](#243-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
 
 ## 232. A run ends the command's worker before it exits
 
@@ -749,3 +763,27 @@ On a pull request and on a push to `main`, `ci.yml` runs the commit set on Linux
 Why: this is the owner's decision, 2026-12-22. Ordinary runs are on Linux.
 
 What it gives up: a fault that only Windows or macOS shows is found before the release and no longer before the merge, so it can stand on `main` for days.
+
+## 243. A run judges its files in portions
+
+A run is to take the files it judges in path order and cut them into portions of 8 MiB of their size on disk. A file larger than that is a portion of its own. For each portion the run reads the texts, runs the script rules and the companions, judges the uses, reads the waivers and takes the state of each review. Then it lets the texts, the trees, the uses and the companion files go. For the whole run it keeps the paths with their types, the names that Java, Kotlin, C#, Ruby and Rust files declare, and the findings. The 8 MiB are a constant and no setting.
+
+It is built in pieces: the law and the documents; the whole run as one portion; many portions; files of any size; one parse of each file; the limit of memory as a setting; true counts. Until its piece lands, each decision this one changes holds as it is written. [architecture.md](architecture.md) marks what is not built yet.
+
+What it changes in earlier decisions:
+
+- 74: the limits of 512 KiB, 16 MiB, 1,048,576 lines, 128 MiB and 384 MiB go. The memory of the run is the limit, and an error names the file that is too much for it.
+- 162 and 180: one read gives the uses to the rules and to `may_use`, for one portion at a time. The declared names are read once, before the first portion.
+- 186: a document or a data file, by a list of endings, gives no `uses-not-read`.
+- 229 and 231: a tree lives as long as its portion, so the kept trees need no bound.
+- 230: a rule judges its files of one portion after another, in path order and one at a time. It may get them in more than one runner.
+
+A typed file has no text, so no list of files can hold their texts, and the steps of a portion have a type of their own in the law. The run reads a file more than once this way: its first bytes for the type, its text in its portion, its names for five languages, its text again for the prompt of a review. So it remembers the size of each file and the times its content and its entry changed. When a later look finds others, or no file, the run ends with `file-changed`. It compares numbers and no hash, because a hash would read every file whole at the start. A change of the same size within one tick of the file system's clock is not seen, and neither is a file that changes after its portion was judged; the answer is then true of the version that was read.
+
+Why: a run held every text, most trees and notes on every use until its end, so its memory grew with the repository. On t3code (8,041 typed files, 94.4 million characters) a law of 139 types and 18 rules ended with `memory-too-large`. In a trial without limits it took 1,832 MiB and 45.9 s. In portions of 8 MiB, under the limit of 1,536 MiB, it took 1,214 MiB and 33.9 s, with the same 27,793 findings. With one parse of each file it took 12.7 to 16.2 s. Portions of 2 MiB peaked at 1,119 MiB, of 4 MiB at 1,081, of 8 MiB at 1,072 and of 32 MiB at 1,489, so smaller ones save nothing and larger ones cost memory. Each number is one run on a computer that did other work beside some of them.
+
+The lines of a file still come to the runner with its text at each call. Made in the runner when a rule first read them, they saved no time in checks of every file of guava and t3code, and the runner that held the most rose from about 148 to 206 MB on guava and from about 130 to 225 MB on t3code.
+
+Why not one file at a time: that needs a process for each rule or a fresh load of each rule for each file, and both cost far more than a portion does.
+
+What it gives up: a rule that keeps something from one file for the next, which docs/script-rules.md forbids, happens to work when one runner judges all its files, and can miss findings in a repository of several portions.
