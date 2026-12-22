@@ -76,8 +76,8 @@ async function endWatched(): Promise<void> {
   // On Windows the tool starts the guard before it calls a program reviewer (startListing), so no process of a group's tree was made before the guard; and none was made before the time the tool took just before it started the group's root, which tells the root from an earlier holder of its id when no earlier list shows the root.
   const floor = createdIn(fresh).get(process.pid);
   const roots = records.roots();
-  // The tool gives no time at which it started a runner, so only a runner that both lists show can be told from an earlier holder of its id.
-  const pids = [...roots.pids, ...inBoth(before, fresh, [...runners.keys()])];
+  // The tool gives no time at which it started a runner, so only a runner that both lists show can be told from an earlier holder of its id, and only one made while the tool ran from a later holder.
+  const pids = [...roots.pids, ...inBoth(before, fresh, [...runners.keys()], roots.gone)];
   for (const pid of toEnd(before, fresh, { ...roots, pids, floor })) kill(pid);
 }
 

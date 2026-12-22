@@ -16,7 +16,7 @@ export function createdIn(table: string): Map<number, string> {
 }
 
 // The processes whose trees the guard ends. floor is a time before every root was made: for a root the earlier list does not show, it stands in for the root's own time, and a process that holds the root's id then may be the root or a stranger, so nothing made after it is ended from the list. since gives, for a root the tool told the time of, a time before the root was made: a process an earlier list shows with the root's id made before it is an earlier holder of that id, and below the root nothing made before it is the root's.
-// gone is the last time the tool was known to run, and ended the time the tool saw a root end. Windows gives no process the id of another while a handle to that one is open, and the tool holds a handle to each root until it has told the guard of the root's end, so before the root's time in ended, or else before gone, the id was the root's; from then on it may be a stranger's.
+// gone is the last time the tool was known to run, and ended the time the tool saw a root end. Windows gives no process the id of another while a handle to that one is open, and a tool whose worker runs holds a handle to each root until it has told the guard of the root's end. So before the root's time in ended, or else before gone, the id is taken for the root's, and from then on for a stranger's. A run that a signal or a limit stops ends its worker first, which closes the handles and tells of no end, while the main thread still runs for up to WORKER_END_MS: a stranger that takes the id of an ended root in that time is taken for the root.
 export interface Roots {
   pids: number[];
   floor?: string;
@@ -54,11 +54,11 @@ export function toEnd(before: string, after: string, roots: Roots): number[] {
   return [...new Set([...stillListed(before, after, roots), ...left])];
 }
 
-// The processes of these that both lists show with the same id and the same time of making.
-export function inBoth(before: string, after: string, pids: number[]): number[] {
+// The processes of these that both lists show with the same id and the same time of making, made before gone: the id of one made later may be a stranger's.
+export function inBoth(before: string, after: string, pids: number[], gone?: string): number[] {
   const known = listedIn(before);
   const now = listedIn(after);
-  return pids.filter((pid) => stillHolds(known, now, pid));
+  return pids.filter((pid) => stillHolds(known, now, pid) && madeWithin(known.made.get(pid), undefined, [gone]));
 }
 
 function stillHolds(known: Listed, now: Listed, pid: number): boolean {

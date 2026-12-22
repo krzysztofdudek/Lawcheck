@@ -327,6 +327,19 @@ test('test 1566: on Windows the guard of a tool killed during a program call lea
   });
 });
 
+test('test 1572: on Windows the guard of a tool killed during a program call leaves alive the child of an earlier holder of a rule runner\'s id when a stranger took that id before the guard\'s next look at the tool', async () => {
+  await withScene(async (scene) => {
+    await scene.tool('start', PROGRAM);
+    const its = scene.made(STRANGER_CHILD, RUNNER);
+    await scene.tool('runner', RUNNER);
+    await scene.lists([its, scene.made(RUNNER, ELSEWHERE)]);
+    scene.holdLooks();
+    await scene.killTool();
+    await scene.lists([its, scene.made(RUNNER, ELSEWHERE)]);
+    assert.deepEqual(await scene.ended(), []);
+  });
+});
+
 test('test 1571: on Windows the guard that did not look at the tool from a program\'s start to the tool\'s end ends what the program had started before the tool told of it', async () => {
   await withScene(async (scene) => {
     await scene.lists([]);
