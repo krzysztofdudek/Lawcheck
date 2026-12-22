@@ -36,7 +36,7 @@ function errors(line: string, why: string, next: string): string {
 }
 
 const finding = (f: { code: string; severity: string; debt: boolean; file: string; line: number; type: string; message: string; why: string }) => ({
-  code: f.code, rule: f.code, severity: f.severity, blocking: f.severity === 'error', debt: f.debt, file: f.file, line: f.line, type: f.type, message: f.message, why: f.why,
+  code: f.code, rule: f.code, severity: f.severity, blocking: f.severity === 'error', debt: f.debt, file: f.file, line: f.line, type: f.type, message: f.message, amount: null, why: f.why,
 });
 
 // The document of docs/json.md, with its three debt findings and the keys law_changed, unresolved and reviews.

@@ -837,7 +837,7 @@ What it gives up: a rule that keeps something from one file for the next, which 
 
 ## 246. A finding the change did not bring does not block
 
-(not built yet: today every finding in a changed file blocks, on a line the change left alone too)
+(not built yet: today every finding in a changed file blocks, on a line the change left alone too. One part stands: a finding may hold `amount`, which Lawcheck checks, writes where the message holds `{amount}` and gives in the JSON. Nothing compares it.)
 
 Where a rule finds something in a changed file, the same rule judges the text that file had at the merge base, and Lawcheck compares the two lists. A finding is old when the base held the same file, the same rule or code and the same message; the line does not count, and equal findings are counted. An old finding is debt: a warning, and an error only under `--strict`. This holds for script rules, `forbidden-use`, `untyped-file` and the codes of waivers. Reviewer rules stay as they are.
 

@@ -1,3 +1,5 @@
+import { MESSAGE_CHARS } from '../report/limits.js';
+import { count, points, withAmount } from '../text/numbers.js';
 import type { RawFinding, RuleFile } from './shapes.js';
 
 export function normalizeMessage(message: string): string {
@@ -14,7 +16,10 @@ function valueName(value: unknown): string {
 
 function messageProblem(message: unknown): string | null {
   if (message === undefined || message === null || message === '') return 'a finding without a message';
-  return typeof message === 'string' ? null : `a finding whose message is ${valueName(message)}, not a string`;
+  if (typeof message !== 'string') return `a finding whose message is ${valueName(message)}, not a string`;
+  // The runner refuses a long message, but a rule can write past it, and a number written into each {amount} of a message of megabytes makes a text no string can hold.
+  const length = points(message);
+  return length > MESSAGE_CHARS ? `a message of ${count(length)} characters, and a message holds at most ${count(MESSAGE_CHARS)},` : null;
 }
 
 function placeProblem(path: unknown, file: RuleFile): string | null {
@@ -28,6 +33,14 @@ function lineProblem(line: unknown, lineCount: number): string | null {
   return line < 1 || line > lineCount ? `a finding at line ${line}, outside lines 1 to ${lineCount}` : null;
 }
 
+function amountProblem(amount: unknown, message: string): string | null {
+  if (amount === undefined) return null;
+  if (typeof amount !== 'number') return 'a finding whose amount is no finite number';
+  if (!Number.isFinite(amount)) return `a finding whose amount is the number ${amount}, not a finite number`;
+  const length = points(withAmount(message, amount));
+  return length > MESSAGE_CHARS ? `a message of ${count(length)} characters with its amount, and a message holds at most ${count(MESSAGE_CHARS)},` : null;
+}
+
 export function validate(rule: string, value: unknown, file: RuleFile): { findings: RawFinding[] } | { problem: string } {
   if (!Array.isArray(value)) return { problem: 'no list' };
   const findings: RawFinding[] = [];
@@ -35,10 +48,13 @@ export function validate(rule: string, value: unknown, file: RuleFile): { findin
   const items: unknown[] = value;
   for (const item of items) {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) return { problem: 'a finding that is no object' };
-    const { message, file: path, line }: { message?: unknown; file?: unknown; line?: unknown } = item;
+    const { message, file: path, line, amount }: { message?: unknown; file?: unknown; line?: unknown; amount?: unknown } = item;
     const problem = messageProblem(message) ?? placeProblem(path, file) ?? lineProblem(line, lineCount);
     if (problem !== null) return { problem };
     const finding: RawFinding = { rule, file: file.path, message: normalizeMessage(String(message)) };
+    const wrong = amountProblem(amount, finding.message);
+    if (wrong !== null) return { problem: wrong };
+    if (typeof amount === 'number') finding.amount = amount;
     if (typeof line === 'number') finding.line = line;
     findings.push(finding);
   }

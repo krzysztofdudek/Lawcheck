@@ -1,6 +1,6 @@
 import { readNodes } from '../protocol/flat-tree.js';
 import type { Absent, TreeAnswer } from '../protocol/flat-tree.js';
-import type { Asked, FromRunner, ToRunner } from '../protocol/runner-messages.js';
+import type { Asked, Entry, FromRunner, ToRunner } from '../protocol/runner-messages.js';
 
 interface TreeNode {
   type: string;
@@ -24,6 +24,7 @@ function treeOf(answer: TreeAnswer): { language: string | null; root: TreeNode |
 }
 
 export interface Call {
+  of: Entry;
   ended: boolean;
   asks: Promise<unknown>[];
 }
@@ -41,7 +42,7 @@ interface Asking {
 function asking(what: Asked, call: Call, { send, read }: Asking): () => Promise<unknown> {
   let answer: Promise<unknown> | null = null;
   return () => {
-    if (call.ended) return Promise.reject(new Error(`${what}() was called after its call of check ended`));
+    if (call.ended) return Promise.reject(new Error(`${what}() was called after its call of ${call.of} ended`));
     if (answer === null) {
       const id = asked++;
       answer = new Promise<Answered>((resolve) => answers.set(id, resolve)).then(read);

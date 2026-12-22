@@ -12,7 +12,9 @@ export interface RawFinding {
   rule: string;
   file: string;
   line?: number;
+  // As the rule wrote it, with {amount} still in its place.
   message: string;
+  amount?: number;
 }
 
 export type Crash = { crash: string; missing?: MissingImport };

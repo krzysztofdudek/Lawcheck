@@ -12,6 +12,12 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The plugins for Claude Code, Codex and GitHub Copilot CLI no longer check your code. In 0.1.0 they ran `lawcheck check` after an edit and before the agent finished, and sent the agent back while its files broke the law. If you have the plugin and no git hook or CI job that runs `lawcheck check`, nothing checks the code after the update unless you or the agent run that command. Set up one of the two before you update the plugin: `lawcheck docs ci` has both.
 - The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
 - In Codex, open `/hooks` after the update and trust the hook of Lawcheck again. Codex does not run a changed hook until you do.
+- A finding of a script rule now has a field `amount`, which takes a finite number. 0.1.0 ignored the field, so a rule that already returns an `amount` of another kind, such as a string or `null`, now stops the run with `rule-crashed`. Give the field another name, or leave it out where there is no number.
+
+### Added
+
+- A script rule and a companion can ask `file.is('library')`. It is true for a file of that type or of a type below it, where `type === 'library'` misses the subtypes (`lawcheck docs script-rules`).
+- A finding can give a number as `amount`, such as the lines of a function. Lawcheck writes it where the message holds `{amount}`, and `check --json` and `try --json` give it as `amount`, which is null for a finding with no number.
 
 ### Changed
 
@@ -34,6 +40,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent. When you move a type, the note now also names each rule the type gets or loses from its new and old parents.
+- After a companion returned, `tree()` or `uses()` on a file it had kept said that its call of `check` had ended. It now names `companion`.
+- A script rule that wrote a message with a missing part to the channel of its process could end the run with `internal`. It now stops with `rule-crashed`.
 - On Windows, a hook of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hook now ends a run by its id only while it is still running.
 - On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
 - On Linux and macOS, the agent plugins said that Lawcheck was not installed when the environment held a variable named `path` before `PATH`.
