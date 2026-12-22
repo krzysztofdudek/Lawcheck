@@ -38,7 +38,7 @@ export function namesOfRule({ given, id }: FileRule, law: string | null): NameOf
 // No rule is read through a symbolic link, as one in force is not.
 function bytesOfRule({ disk }: RunTools, cwd: string, { given }: FileRule): Buffer {
   const full = resolve(disk.realPath(resolve(cwd)), given);
-  if (!disk.isThere(full)) throw new Stop([fileUnreadable(given, 'ENOENT')]);
+  if (!disk.mayBeThere(full)) throw new Stop([fileUnreadable(given, 'ENOENT')]);
   if (disk.isLink(dirname(full), basename(full))) {
     throw new Stop([errorItem('usage', `--rule-file names ${given}, a symbolic link, and Lawcheck reads no rule through one`)]);
   }

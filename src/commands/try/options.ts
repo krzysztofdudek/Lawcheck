@@ -43,12 +43,17 @@ export function tryOptions(args: Arguments): TryOptions {
   return { id, words, times, maxCalls: numberFlag(args, '--max-calls'), dryRun, law: textFlag(args, '--law'), ruleFile, types };
 }
 
-export function requireFlagsOf({ id, times, maxCalls, dryRun, types }: TryOptions, kind: 'script' | 'reviewer'): void {
+// What a command that the user is told to run instead holds besides, so that the same law judges it.
+export function givenLawPart(law: string | null): string {
+  return law === null ? '' : ' --law <folder>';
+}
+
+export function requireFlagsOf({ id, times, maxCalls, dryRun, types, law }: TryOptions, kind: 'script' | 'reviewer'): void {
   if (kind === 'script' && (times !== null || dryRun || maxCalls !== null)) {
     throw usage(`--times, --dry-run and --max-calls go only with a reviewer rule, and ${id} is a script rule`);
   }
   if (kind === 'reviewer' && types !== null) {
-    throw usage(`--types goes only with a script rule, since a reviewer rule makes one call for each file you name: lawcheck try ${id} <file>...`);
+    throw usage(`--types goes only with a script rule, since a reviewer rule makes one call for each file you name: lawcheck try ${id} <file>...${givenLawPart(law)}`);
   }
   if (dryRun && maxCalls !== null) throw usage('--max-calls does not go with --dry-run, which makes no call');
 }

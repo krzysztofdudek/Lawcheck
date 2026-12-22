@@ -1,4 +1,5 @@
 import { lstatSync, readdirSync } from 'node:fs';
+import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import type { FolderFile } from '../../core/doors/disk.js';
 import { readWhole } from './read-file.js';
@@ -14,7 +15,12 @@ function fileAt(full: string, path: string): FolderFile {
 // What a folder holds below a path of its own, as git would list it: no dot file, no special file, and nothing beyond a symbolic link, which is named with no bytes.
 export function folderFiles(folder: string, path: string): FolderFile[] {
   const full = join(folder, path);
-  const stat = lstatSync(full, { throwIfNoEntry: false });
+  let stat: Stats | undefined;
+  try {
+    stat = lstatSync(full, { throwIfNoEntry: false });
+  } catch (error) {
+    return [{ path, bytes: null, error }];
+  }
   if (stat === undefined) return [];
   if (stat.isSymbolicLink()) return [{ path, bytes: null }];
   if (stat.isFile()) return [fileAt(full, path)];

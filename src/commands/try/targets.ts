@@ -10,6 +10,7 @@ import { isListedFile, isNamedFolder, isPattern, selectTargets } from '../../ste
 import type { Typed } from '../../steps/opening/targets.js';
 import { bytesOf, typeAll } from '../../steps/opening/work-files.js';
 import type { CommandContext } from '../../steps/running/command.js';
+import { givenLawPart } from './options.js';
 import type { TryOptions } from './options.js';
 
 export function requireRule(law: Law, id: string): void {
@@ -18,8 +19,8 @@ export function requireRule(law: Law, id: string): void {
   throw usage(`the law has no rule '${id}'${nearPart(id, [...law.rules.keys()])}`);
 }
 
-function requireNamedFiles(named: Typed, id: string, words: string[]): void {
-  if (words.length === 0) throw usage(`a reviewer rule is tried on the files you name, one call each: lawcheck try ${id} <file>...`);
+function requireNamedFiles(named: Typed, { id, words, law }: TryOptions): void {
+  if (words.length === 0) throw usage(`a reviewer rule is tried on the files you name, one call each: lawcheck try ${id} <file>...${givenLawPart(law)}`);
   for (const word of words) {
     if (isPattern(word) && !isListedFile(named, word)) throw usage(`a reviewer rule takes files one by one, and '${word}' is a pattern`);
     if (isNamedFolder(named, word)) throw usage(`a reviewer rule takes files one by one, and '${word}' is a directory`);
@@ -42,9 +43,10 @@ function ofTypes(typed: TypedFile[], law: Law, ids: string[]): string[] {
   return paths;
 }
 
-export function targetsOf(opened: Opened, { id, words, types }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
+export function targetsOf(opened: Opened, options: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
+  const { id, words, types, law } = options;
   const { root, files, listed, read } = opened;
-  if (kind === 'reviewer') requireNamedFiles({ tools, root, cwd, files }, id, words);
+  if (kind === 'reviewer') requireNamedFiles({ tools, root, cwd, files }, options);
   const binary = (path: string) => bytesOf(read.startsBinary, path);
   const named = selectTargets({ tools, root, cwd, files, binary, listed }, words);
   const { typed } = typeAll(tools, opened);
@@ -52,7 +54,7 @@ export function targetsOf(opened: Opened, { id, words, types }: TryOptions, kind
   const listing = () => typed.filter((file) => file.rules.includes(id)).map((file) => file.path);
   const paths = types !== null ? ofTypes(typed, opened.law, types) : words.length > 0 ? named : listing();
   if (types === null && words.length === 0 && paths.length === 0) {
-    throw usage(`no file has a type that lists ${id}; name the files to try it on: lawcheck try ${id} <path or pattern>`);
+    throw usage(`no file has a type that lists ${id}; name the files to try it on: lawcheck try ${id} <path or pattern>${givenLawPart(law)}`);
   }
   const chosen = paths.map((path) => {
     const text = decode(bytesOf(read, path));

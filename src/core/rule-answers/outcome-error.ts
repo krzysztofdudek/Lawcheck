@@ -40,7 +40,9 @@ export function namedAs(text: string, nameOf: NameOf): string {
 function outsideGiven(file: string, { again, fileAt, nameOf }: CopyOfRules & { nameOf: NameOf }, missing: MissingImport): ErrorItem | null {
   const target = missing.url === null ? null : fileAt(missing.url);
   const module = missing.parent === null ? null : fileAt(missing.parent);
-  if (target === null || module === null || target.startsWith(RULES_DIR)) return null;
+  // A relative import that leaves the copy leads to a place that the folder the user gave does not have.
+  const leaves = target === null ? missing.url !== null && missing.specifier.startsWith('.') : !target.startsWith(RULES_DIR);
+  if (module === null || !leaves) return null;
   const from = nameOf(module);
   const message = `fails to load: ${from} imports '${missing.specifier}', which leads outside the rules, and such a rule loads only the files of its rules`;
   return errorItem('rule-crashed', message, { file: nameOf(file), next: thenRun(`import what ${from} needs from a file of lib/ beside it`, again) });

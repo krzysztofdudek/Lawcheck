@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { check, findingLines, git, inTemp, lawcheck, NO_CONSOLE, startLawcheck, withSample, write } from './helpers.ts';
 import { withFake } from './fake-reviewer.ts';
@@ -233,6 +233,64 @@ test('test 1960: the JSON of a check names the ref of --law-from in scope.law, a
     const scope = async (...args: string[]) => JSON.parse((await check(s, '--base', 'main', '--json', ...args)).stdout).scope.law;
     assert.equal(await scope(), null);
     assert.equal(await scope('--law-from', 'main'), 'main');
+  });
+});
+
+// The law of another checkout: its folder is named .lawcheck too, so a path in it holds the path of the law in force.
+const THEIRS = '../other/.lawcheck';
+
+test('test 1995: an error about the law of another checkout names each of its files once, by the folder given, and its next step runs the same command', async () => {
+  await withSample(async (s, dir) => {
+    const many = "export const check = ({ files: [file] }) => Array.from({ length: 200_001 }, () => ({ file: file.path, message: 'm' }));\n";
+    const cases: [() => void, string, string][] = [
+      [() => write(dir, 'other/.lawcheck/rules/notes.txt', 'n\n'), `${THEIRS}/rules/notes.txt  error[rule-file-without-entry]  the file is no rule of the law and lies outside ${THEIRS}/rules/lib/`, `add a rule for ${THEIRS}/rules/notes.txt to the law, or move the file to ${THEIRS}/rules/lib/`],
+      [() => draft(dir, 'other/.lawcheck', `${lawText()}${'#'.repeat(1024 * 1024)}\n`), `${THEIRS}/law.yaml:1  error[file-too-large]`, `make ${THEIRS}/law.yaml hold less than its limits (1 MiB, 10,000 rules and 1,000 types)`],
+      [() => write(dir, 'other/.lawcheck/rules/lib/data.txt', 'a'.repeat(16 * 1024 * 1024 + 1)), `${THEIRS}/rules/lib/data.txt  error[file-too-large]`, `make ${THEIRS}/rules/lib/data.txt smaller than 16 MiB`],
+      [() => draft(dir, 'other/.lawcheck', lawText(), many), `${THEIRS}/rules/no-console.mjs  error[too-many-findings]`, 'make the rules return fewer findings, or ask the user to narrow the types that list them'],
+      [() => draft(dir, 'other/.lawcheck', lawText(), "import '../../../gone.mjs';\nexport const check = () => [];\n"), `${THEIRS}/rules/no-console.mjs  error[rule-crashed]  fails to load: ${THEIRS}/rules/no-console.mjs imports '../../../gone.mjs', which leads outside the rules`, `import what ${THEIRS}/rules/no-console.mjs needs from a file of lib/ beside it`],
+    ];
+    for (const [change, error, next] of cases) {
+      rmSync(join(dir, 'other'), { recursive: true, force: true });
+      draft(dir, 'other/.lawcheck');
+      change();
+      const run = await check(s, 'src/core/price.ts', '--law', THEIRS);
+      assert.ok(run.stdout.split('\n')[2]!.startsWith(error), run.stdout);
+      assert.ok(run.stdout.trimEnd().endsWith(`next: ${next}, then run lawcheck check --law ${THEIRS}`), run.stdout);
+      assert.equal(run.code, 2);
+    }
+  });
+});
+
+test('test 1996: a file given in place of the folder and a copy that cannot be written end with an error that says so, and a folder with a $ in its name is named as given', async () => {
+  await withSample(async (s) => {
+    draft(s, 'drafts/$&');
+    const file = await check(s, '--law', 'drafts/$&/law.yaml');
+    assert.equal(file.stdout.split('\n')[2], 'error[usage]  --law names drafts/$&/law.yaml, which holds no law.yaml; give a folder shaped as .lawcheck is');
+    const rule = await lawcheck(s, ['try', '--rule-file', 'drafts/$&/law.yaml/no-log.mjs', 'src']);
+    assert.match(rule.stdout, /^drafts\/\$&\/law\.yaml\/no-log\.mjs {2}error\[file-unreadable\]/m, rule.stdout);
+    write(s, 'drafts/$&/law.yaml', `${lawText()}oops: 1\n`);
+    const broken = await check(s, '--law', 'drafts/$&');
+    assert.ok(broken.stdout.trimEnd().endsWith('next: fix drafts/$&/law.yaml, then run lawcheck check --law drafts/$&'), broken.stdout);
+    draft(s, 'drafts/law');
+    write(s, '.lawcheck/.local', 'a file\n');
+    const unwritten = await check(s, '--law', 'drafts/law');
+    assert.ok(unwritten.stdout.trimEnd().endsWith('next: make .lawcheck/.local writable, then run lawcheck check --law drafts/law'), unwritten.stdout);
+  });
+});
+
+test('test 1997: a folder and a rule file that this user may not open are named as unreadable', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+  await withSample(async (s) => {
+    draft(s, 'drafts/law');
+    write(s, 'drafts/law/rules/lib/word.mjs', '');
+    for (const [folder, mode, named] of [['drafts/law', 0o000, 'drafts/law/law.yaml'], ['drafts/law/rules/lib', 0o444, 'drafts/law/rules/lib/word.mjs']] as const) {
+      chmodSync(join(s, folder), mode);
+      try {
+        const run = await check(s, '--law', 'drafts/law');
+        assert.equal(run.stdout.split('\n')[2], `${named}  error[file-unreadable]  the file cannot be read (EACCES)`, run.stdout);
+      } finally {
+        chmodSync(join(s, folder), 0o755);
+      }
+    }
   });
 });
 

@@ -5,7 +5,7 @@ import { addedWaiversLine, judgedByFolderLine, lawChangedLine, lawEditedLine } f
 import { shownWith } from '../../output/safe.js';
 import type { Change } from '../../steps/opening/change.js';
 import { lawChanges } from '../../steps/opening/law-changes.js';
-import { namesIn } from '../../steps/opening/folder-law.js';
+import { namesIn, stepAsNamed } from '../../steps/opening/folder-law.js';
 import { unseenRepositories } from '../../steps/opening/other-repositories.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
 import type { Front } from './front.js';
@@ -21,7 +21,7 @@ export interface Noted {
 function nameTheFolder(report: Report, nameOf: NameOf): void {
   const file = nameOf(LAW);
   for (const finding of [...report.findings, ...report.debt]) if (finding.code === 'uses-not-read' && finding.file === LAW) finding.file = file;
-  if (report.next) report.next = { ...report.next, text: report.next.text.replaceAll(LAW, file) };
+  if (report.next) report.next = { ...report.next, text: stepAsNamed(report.next.text, nameOf) };
 }
 
 export function addNotes(tools: RunTools, report: Report, { options, front, change: { base, changed } }: Noted): void {
