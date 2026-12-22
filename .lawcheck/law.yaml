@@ -123,7 +123,7 @@ types:
             may_use: [doors, law-model, settings, review, rule-answers, uses, report, text, protocol]
 
       output:
-        about: Everything that becomes standard output, as text, as JSON and as SARIF. It takes data and returns a string.
+        about: Everything that becomes standard output, as text, as JSON, as SARIF and as TAP. It takes data and returns a string.
         paths: ["src/output/**"]
         may_use: [output, core]
         rules: [pure-layers, errors-name-the-fix, next-keeps-the-users-word]
@@ -182,7 +182,7 @@ types:
         rules: [pure-layers, errors-name-the-fix, next-keeps-the-users-word]
         types:
           opening:
-            about: Opens a run, with its root, its law from the work tree or a commit, the settings, the files, the change and the targets.
+            about: Opens a run, with its root, its law from the work tree, a commit or a folder, the settings, the files, the change and the targets.
             paths: ["src/steps/opening/**"]
             may_use: [opening, core]
           running:
