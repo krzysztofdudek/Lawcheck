@@ -19,6 +19,8 @@ Every command below runs inside the dev container, except `npm run agent-trial` 
 | `npm run agent-trial -- --host copilot --model gpt-4o` | the trial of the plugin in GitHub Copilot CLI, in a container with the `copilot` program; `LAWCHECK_TRIAL_BASE_URL` and `LAWCHECK_TRIAL_API_KEY` name an OpenAI-compatible endpoint, which gets `--model` as the name of its model, else it takes the sign-in of `COPILOT_GITHUB_TOKEN`; writes `tests/agent/result-copilot.json` |
 | `node tests/live/run.ts` | the attack files through the real reviewer, `claude-code` on the host; writes `tests/live/result.json` |
 
+On a pull request and on a push to `main`, CI runs the commit set on Linux alone. The required check `commit set` accepts the jobs of Windows and macOS as skipped there. They run before a release, where `release.yml` asks `ci.yml` for all three systems on the commit of the tag, and in a run of CI started by hand, whose input `systems` is `all` (the default), `windows`, `macos` or `linux` ([decision 240](../design/decisions.md#240-windows-and-macos-run-before-a-release-not-before-a-merge)).
+
 CI runs `npm run real` in its job `real`; `npm run agent-trial` runs by hand, and no release of the Claude Code plugin waits for it ([decision 58](../design/decisions.md#58-acceptance-tests-that-run-outside-npm-test)). `npm run stability` and `node tests/live/run.ts` run when the prompt, the providers or the plugin changed since their last result ([decision 75](../design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
 Two checks stand around a release ([design/decisions.md](../design/decisions.md), "The release gate moves from the release before, and each publish is followed by an install from npm"). The nightly test `environments/upgrade.nightly.test.ts` installs the release before from npm, lets it work in a repository, and runs the build of the checkout on what it left; it needs the network. After a publish, the release workflow installs the new version from npm on Linux, macOS and Windows and runs `node tests/environments/published.ts <version>`, the first steps of the quick start with the `lawcheck` on `PATH`. For a version already on npm, `gh workflow run published.yml -f version=<version>` runs the same.
@@ -44,7 +46,7 @@ To prove one fix, choose what runs:
 
 The job `nightly chosen inputs` turns the run red for a job or a test that does not exist, for a chosen job that holds none of the tests, and for a test that no chosen job holds. The tests reach `tests/run.ts` in `LAWCHECK_ONLY`, which narrows a step to those of them it runs, so you can set it on your machine too. A step that runs none of them says so and runs nothing. A step in which one of its chosen tests does not run is red and names that test.
 
-A run with any of these inputs is named `Nightly of chosen parts`, and a run with none `Nightly, whole`. The release workflow counts only the second: before a tag, one whole run on the tagged commit must be green ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)).
+A run with any of these inputs is named `Nightly of chosen parts`, and a run with none `Nightly, whole`. Only the second counts for a release: before a tag, one whole run on the tagged commit must be green, and today a person checks that it is ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)).
 
 ## The layers
 

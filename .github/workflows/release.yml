@@ -15,13 +15,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The commit set at the tagged commit; a red job stops the publish.
+  # The commit set at the tagged commit, on Linux, Windows and macOS; a red or missing job stops the publish.
   # ci.yml's merge jobs read the start of their run through the API, and a called workflow gets no permission its caller withholds.
   verify:
     permissions:
       contents: read
       actions: read
     uses: ./.github/workflows/ci.yml
+    with:
+      systems: all
 
   # Everything that runs code of the repository or of its dependencies happens here, with a read-only token and no id-token, so no install script can mint the publishing token.
   pack:

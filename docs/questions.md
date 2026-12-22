@@ -6,7 +6,7 @@ Lawcheck installs with npm, pnpm, Yarn 1, Yarn 4 with `nodeLinker: node-modules`
 
 ## Windows and macOS
 
-Lawcheck runs on Linux, macOS and Windows, with Node 24 or later and git 2.34 or later. On every push, Lawcheck's tests run on Linux and on the newest Windows and macOS machines of GitHub Actions. [Supported environments](support.md#node-git-and-the-systems) says what the tests run on each system.
+Lawcheck runs on Linux, macOS and Windows, with Node 24 or later and git 2.34 or later. Lawcheck's tests run on Linux on every push. Before every release, they also run on the newest Windows and macOS machines of GitHub Actions. [Supported environments](support.md#node-git-and-the-systems) says what the tests run on each system.
 
 ## Code that leaves the machine
 
