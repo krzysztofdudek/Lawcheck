@@ -23,6 +23,17 @@ test('test 1003: tests/sabotage/list.json reads as entries with every field, eac
   assert.deepEqual(problems, []);
 });
 
+test('test 1701: a test held by a nightly file and by another file is taken from the other one', async () => {
+  await inTemp(async (dir) => {
+    mkdirSync(join(dir, 'tests'));
+    const body = "import { test } from 'node:test';\ntest('test 7: a', () => {});\n";
+    for (const file of ['a.nightly.test.ts', 'a.test.ts', 'b.nightly.test.ts']) writeFileSync(join(dir, 'tests', file), body);
+    writeFileSync(join(dir, 'tests', 'c.nightly.test.ts'), body.replace('test 7: a', 'test 8: b'));
+    assert.equal(findTest(dir, 'test 7: a'), 'tests/a.test.ts');
+    assert.equal(findTest(dir, 'test 8: b'), 'tests/c.nightly.test.ts');
+  });
+});
+
 test('test 1003: the list is refused when it is no array, holds an empty field, uses an id twice or replaces a text with itself', () => {
   const refused = (value: unknown, message: RegExp) => assert.throws(() => readEntries(JSON.stringify(value)), message);
   refused({}, /not a JSON array/);

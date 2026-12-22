@@ -942,5 +942,61 @@
     "find": "return `; the laws below it are in ${shown}`;",
     "replace": "return '';",
     "killedBy": "S5-5: at the top of a monorepo whose law lives in pkg/, not-initialized names that law and the step that gets further, and doctor says the same"
+  },
+  {
+    "id": "sarif-line-lost",
+    "promise": "S7-13",
+    "file": "src/output/sarif.ts",
+    "find": "startLine: finding.line ?? 1",
+    "replace": "startLine: 1",
+    "killedBy": "test 1030: check --sarif writes SARIF 2.1.0 that both schemas and GitHub accept, one result per finding with its file, line and rule, and prints what it prints without it"
+  },
+  {
+    "id": "untyped-target-permitted",
+    "promise": "test 85",
+    "file": "src/core/uses/judge-uses.ts",
+    "find": "return target.kind === 'binary' || (target.kind",
+    "replace": "return target.kind !== 'typed' || (target.kind",
+    "killedBy": "test 85: untyped, binary, ignored and outside targets, and what is not read"
+  },
+  {
+    "id": "one-permitted-candidate-passed-over",
+    "promise": "S4-4",
+    "file": "src/core/uses/judge-uses.ts",
+    "find": "if (permitted(judging, target)) return null;\n    out.push",
+    "replace": "if (permitted(judging, target)) continue;\n    out.push",
+    "killedBy": "S4-4: a use that names one of two files, of two types the list forbids, is a forbidden-use and stays an unresolved use; with one allowed type among them it is no finding"
+  },
+  {
+    "id": "waivers-false-read",
+    "promise": "T6",
+    "file": "src/core/law/read-types.ts",
+    "find": "type.waivers = value.value;",
+    "replace": "type.waivers = value.value || null;",
+    "killedBy": "T6: a type with waivers: false reads a waiver marker in its files as text"
+  },
+  {
+    "id": "flag-number-past-safe",
+    "promise": "S5-10",
+    "file": "src/steps/opening/args.ts",
+    "find": "!Number.isSafeInteger(Number(value))",
+    "replace": "!Number.isInteger(Number(value))",
+    "killedBy": "S5-10: a number past 9007199254740991 is usage, and an empty path names no file"
+  },
+  {
+    "id": "too-large-said-no-reader",
+    "promise": "test 775",
+    "file": "src/adapters/readers/uses-reads.ts",
+    "find": "absent: 'too-large' }",
+    "replace": "absent: 'no-reader' }",
+    "killedBy": "test 775: a file over the size limit, a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run"
+  },
+  {
+    "id": "law-from-rules-of-the-change",
+    "promise": "T7",
+    "file": "src/steps/opening/commit-rules.ts",
+    "find": "SAFE_PART.test(part))) files.push",
+    "replace": "SAFE_PART.test(part)) && !path.includes('/lib/')) files.push",
+    "killedBy": "test 1072: T7, under --law-from the script rules and their helpers are those of the commit, and a rule the change adds neither runs nor stops the run"
   }
 ]
