@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withFake, writeFakeClaude } from '../acceptance/fake-reviewer.ts';
-import { F, F_PATH, inTemp, lawcheck, makeSample, pathWith, setRule, withR, write } from '../acceptance/helpers.ts';
+import { CLI, F, F_PATH, inTemp, lawcheck, lawcheckAt, makeSample, pathWith, setRule, withR, write } from '../acceptance/helpers.ts';
 import type { Run } from '../acceptance/helpers.ts';
 
 const KEY = 'sk-live-ABCDEF0123456789abcdef';
@@ -82,7 +82,8 @@ test("S3-2: what a script rule prints holding the key reaches standard error as 
     const s = makeSample(dir);
     setRule(s, 'no-console', "export function check({ files }) { console.error('saw ' + files[0].lines[0]); return []; }\n");
     write(s, 'src/core/discount.ts', `const key = '${KEY}';\n`);
-    const run = await lawcheck(s, ['check', '--base', 'main'], ENV, { expect: { stderr: /^saw const key = '\[key\]';\n$/ } });
+    // src/thread.ts masks what a rule prints, and the harness stands in for it inside, so only a program shows it.
+    const run = await lawcheckAt(CLI, s, ['check', '--base', 'main'], { env: ENV, expect: { stderr: /^saw const key = '\[key\]';\n$/ } });
     assertHidden([run], s);
     assert.ok(run.stderr.includes("saw const key = '[key]';"), run.stderr);
   });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openai, withFake } from '../acceptance/fake-reviewer.ts';
-import { git, inTemp, lawcheck, write } from '../acceptance/helpers.ts';
+import { CLI, git, inTemp, lawcheck, lawcheckAt, write } from '../acceptance/helpers.ts';
 import type { Run } from '../acceptance/helpers.ts';
 import { expectedField, expectedLine, jsonProblem, outputProblem } from './oracle.ts';
 
@@ -237,7 +237,8 @@ test("I-out-1: what a script rule prints on its own streams reaches the tool's s
     const printed = `console.log(${JSON.stringify('::error title=forged::x')}); console.error(${JSON.stringify(`${NO_BREAK}\r##[group]g`)}); process.stdout.write('no line end ##vso[task.complete]');`;
     const r = repo(dir, { rules: { shout: `export function check() { ${printed} return [{ line: 1, message: "named" }]; }\n` } });
     for (const args of [['check', '--base', 'main'], ['try', 'shout', 'a.ts']]) {
-      const run = await lawcheck(r, args, {}, { expect: { stderr: /forged/ } });
+      // src/thread.ts escapes what a rule prints, and the harness stands in for it inside, so only a program shows it.
+      const run = await lawcheckAt(CLI, r, args, { expect: { stderr: /forged/ } });
       assert.equal(run.code, 1, run.stdout + run.stderr);
       assert.equal(outputProblem(run.stderr), null, run.stderr);
       assert.ok(run.stderr.includes('\\x3a:error title=forged::x'), run.stderr);
