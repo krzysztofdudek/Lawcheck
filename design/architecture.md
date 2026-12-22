@@ -8,7 +8,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 
 1. `src/bin.cts` is the installed entry. It looks at Node's permission model before it imports anything of Lawcheck, because under that model every import of the tool's own modules fails. It is CommonJS, since Node 24.2 to 24.6 under the permission model cannot read `package.json`. Then it imports `src/cli.ts`.
 2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things (`src/watches.ts`). A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output and exits with its code (`src/run-ending.ts`).
-3. `src/main.ts` runs in the worker. It answers `--version` and `--help`, reads the arguments (`src/steps/opening/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/steps/opening/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
+3. `src/main.ts` runs in the worker. It hands the real doors, the keys, the Node of the run and the version to `src/app/run.ts`, which is the whole run without its process: it returns the exit code and the output, writes neither, and keeps nothing for the next call. It answers `--version` and `--help`, reads the arguments (`src/steps/opening/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/steps/opening/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
 4. `src/commands/check/check.ts` is the command `check`. Its steps:
    - `src/steps/opening/open-law.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`);
@@ -31,10 +31,19 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 | `src/watches.ts`, `src/memory-error.ts` | the watch on the time of a step and on the memory of the run, and the error of a run that outgrew its memory |
 | `src/run-ending.ts` | the write of the one result, and the exit |
 | `src/work.ts` | the worker that runs one command |
-| `src/main.ts` | the choice of command, the environment refusal, `internal` |
+| `src/main.ts` | the call of `src/app/run.ts` with what is real: the doors, the keys, the Node of the run and the version |
 | `src/runtime.ts` | what the process says of the Node that runs it |
-| `src/keys.ts` | the keys of a run, which Lawcheck writes as `[key]` in everything it prints or writes |
-| `src/thread.ts` | what a thread of the tool holds once and hands to every step: the record of the step, what must not outlive the tool, and one door to each thing outside the process, built from its adapter |
+| `src/keys.ts` | the keys of the one run of a thread |
+| `src/thread.ts` | what a thread of the tool holds once: the record of the step, what must not outlive the tool, and the real doors |
+
+`src/app/` composes a run. It imports no adapter, so the program and a test call one function and differ in what they hand it:
+
+| File | What it holds |
+|---|---|
+| `src/app/run.ts` | the choice of command, the environment refusal, `internal`, and the output with its keys hidden and its characters escaped |
+| `src/app/keys.ts` | the environment of a run and its keys, which Lawcheck writes as `[key]` in everything it prints or writes |
+
+Two runs in one process share nothing when each has its own `Keys` and its own call of `openDoors`. Four things stay with the caller. It makes the entries of `PATH` absolute, as `src/cli.ts` does. It writes the lines that `warn` and `print` give it: it escapes their characters, and it hides the keys in those of `print`. It ends the lifetime it handed in. And the temporary folder comes from the process, so two runs that need different ones take turns.
 
 `src/commands/` has a folder for each command. A command takes its arguments and a context, calls the steps in order, and returns an exit code and text. No command imports another, and none imports an adapter: it reaches the disk, git, the clock and the rest through the doors in its context:
 
@@ -130,10 +139,11 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/protocol/git-requests.ts`, `src/protocol/command-thread.ts`, `src/protocol/parse-thread.ts` | the messages between the threads of the tool |
 | `src/protocol/progress-layout.ts` | the layout of the memory that holds the current step of the run |
 
-`src/adapters/` has a folder for each thing outside the process. Only the adapters and the programs read the clock or the system, and the `door.ts` of a folder builds the door that `src/thread.ts` hands out:
+`src/adapters/` has a folder for each thing outside the process. Only the adapters and the programs read the clock or the system, and the `door.ts` of a folder builds its door:
 
 | File | What it holds |
 |---|---|
+| `src/adapters/open-doors.ts` | opens every real door for one run |
 | `src/adapters/own-files/package.ts` | the paths of Lawcheck's own programs and grammars, its docs, and its version |
 | `src/adapters/machine/capacity.ts` | the processors and the memory a run may use |
 | `src/adapters/machine/step-record.ts` | the current step of the run, shared with the main thread |
@@ -200,7 +210,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/running/review-ask.ts`, `src/steps/running/review-signer.ts`, `src/steps/running/review-calls.ts` | the checks before the first call, the signer of the passes, and the calls |
 | `src/steps/running/provider.ts`, `src/steps/running/running-tools.ts`, `src/steps/running/stopped.ts` | the provider in force, the door to the runners a step takes from its thread, and the errors of a run that a step ended |
 
-`.lawcheck/law.yaml` has a type for each of these folders: `commands`, `steps`, `adapters`, `output`, `core`, `protocol`, `runner`, `guard` and `parser`, and one for the files that lie in `src/` itself. Folders inside `core`, `adapters` and `steps` have types of their own. The type `source` takes all of `src/` with the one pattern `src/**`, so its script rules hold on every file there ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
+`.lawcheck/law.yaml` has a type for each of these folders: `app`, `commands`, `steps`, `adapters`, `output`, `core`, `protocol`, `runner`, `guard` and `parser`, and one for the files that lie in `src/` itself. Folders inside `core`, `adapters` and `steps` have types of their own, and so has the file that opens the doors. The type `app` may use no adapter, and the programs may use no command, so there is one composition. The type `source` takes all of `src/` with the one pattern `src/**`, so its script rules hold on every file there ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
 
 ## The plugin
 
