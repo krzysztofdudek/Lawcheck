@@ -24,24 +24,27 @@ export function tagProblem(api: Api, tag: string, commit: string, wanted: string
   return named?.sha === commit ? null : `the tag ${tag} now names ${named?.sha}, and this run is for ${commit}; the push of the tag there starts its own run`;
 }
 
+const isWhole = (run: Run): boolean => run.event === 'workflow_dispatch' && run.display_title === WHOLE;
+
 function refusal(api: Api, run: Run): string | null {
-  if (run.event !== 'workflow_dispatch' || run.display_title !== WHOLE) return 'not a whole run of the gate';
-  if (run.status !== 'completed') return 'it has not ended';
+  if (!isWhole(run)) return 'not a whole run of the gate';
+  if (run.status !== 'completed') return 'it is still going, and the release waits for it';
   const judge = jobsOf(api, String(run.id)).get(JUDGE);
-  if (judge?.conclusion !== 'success') return `its job ${JUDGE} is ${judge?.conclusion ?? judge?.status ?? 'missing'}`;
+  if (judge?.conclusion !== 'success') return `its job ${JUDGE} is ${judge?.conclusion ?? judge?.status ?? 'missing'}, and the run ended as ${run.conclusion}`;
   const kept = api(`actions/runs/${run.id}/artifacts?per_page=100`).flatMap((page) => (page as { artifacts: { name: string; expired: boolean }[] }).artifacts).filter((artifact) => !artifact.expired).map((artifact) => artifact.name);
   // The job leaves release-gate only when its run counts for a release, so a rehearsal has none.
   const gone = ['release-gate', 'package'].filter((name) => !kept.includes(name));
   return gone.length === 0 ? null : `it kept no ${gone.join(' and no ')}: it was a rehearsal, or it is older than 30 days`;
 }
 
-// The run of the gate whose package is released, or why each run on the commit does not count.
+// The run of the gate whose package is released, or why each run on the commit does not count. The newest whole run decides alone: an older green one would hide what a newer one found with its new seeds.
 export function gateRun(api: Api, commit: string): { run: number | null; refused: string[] } {
   const refused: string[] = [];
   for (const run of runsOf(api, 'release-gate.yml', commit)) {
     const why = refusal(api, run);
     if (why === null) return { run: run.id, refused };
     refused.push(`${run.html_url}: ${why}`);
+    if (isWhole(run)) break;
   }
   return { run: null, refused };
 }
@@ -73,7 +76,7 @@ async function main(): Promise<void> {
   const { run, refused } = published ? { run: null, refused: [] } : gateRun(github, commit);
   if (published) process.stdout.write(`::notice::${wanted} is on npm already, so nothing is published\n`);
   for (const line of refused) process.stdout.write(`${line}\n`);
-  if (!published && run === null) refuse(`${commit} has no green release gate. Start one with no inputs (gh workflow run release-gate.yml --ref <the branch at that commit>), and when it is green, run this run again`);
+  if (!published && run === null) refuse(`${commit} is not released. ${refused.at(-1) ?? 'It has no release gate'}. The newest whole gate on the commit decides: once it is green, run this run again (gh workflow run release-gate.yml --ref <the branch at that commit> starts one)`);
   if (output !== undefined) appendFileSync(output, `version=${wanted}\ndisttag=${disttag(wanted)}\npublished=${published}\nrun=${run ?? ''}\n`);
 }
 

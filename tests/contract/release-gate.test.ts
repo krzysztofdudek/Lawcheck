@@ -151,11 +151,16 @@ test('test 1643: the gate is green only when every part is: one that is red, can
   assert.match(judged(but('papers', ended('papers', 'success', { completed_at: '2026-12-22T10:12:30Z' }))).text, /^\| papers \| green \| 12:30 \| longer than 12 minutes: split it \|$/m);
 });
 
-test('test 1644: a part that ran again counts by its last attempt, green or red', () => {
-  const twice = (first: string, second: string) => judged(but('papers', ended('papers', second, { run_attempt: 2 }), ended('papers', first)));
+test('test 1644: only the last attempt of a run counts: a part that ran again by its new result, and a part the last attempt never made as missing', () => {
+  const again = (jobs: Job[]): Job[] => jobs.map((job) => ({ ...job, run_attempt: 2 }));
+  const twice = (first: string, second: string) => judged([...again(but('papers', ended('papers', second))), ...but('papers', ended('papers', first))]);
   assert.equal(twice('failure', 'success').green, true);
   assert.equal(twice('success', 'failure').green, false);
   assert.equal(twice('success', 'cancelled').green, false);
+  // "Re-run all jobs", then cancelled once the package was built: GitHub made no part, and those of the first attempt were tested with another package.
+  const cut = judged([...green, ...again([ended('package', 'success')])]);
+  assert.deepEqual([cut.green, cut.counts], [false, false]);
+  for (const part of all) assert.ok(cut.text.includes(`| ${part.name} | missing |`), part.name);
 });
 
 test('test 1645: the mark of the macOS set stands in only for a macOS part that GitHub gave no machine', () => {
@@ -257,7 +262,7 @@ test('test 1649: a release takes the package of a green whole gate on its commit
     [{ judge: null }, /its job release gate is missing/],
     [{ run: { display_title: 'Chosen parts of the release gate (jobs=limits tests=all os=all)' } }, /not a whole run of the gate/],
     [{ run: { event: 'push' } }, /not a whole run of the gate/],
-    [{ run: { status: 'in_progress', conclusion: null } }, /it has not ended/],
+    [{ run: { status: 'in_progress', conclusion: null } }, /it is still going, and the release waits for it/],
     [{ kept: ['package'] }, /it kept no release-gate: it was a rehearsal/],
     [{ expired: true }, /it kept no release-gate and no package/],
   ] as [Made, RegExp][]) {
@@ -266,7 +271,29 @@ test('test 1649: a release takes the package of a green whole gate on its commit
     assert.match(refused.join(), why);
   }
   assert.deepEqual(gateRun(gitHub('another', [{}]), 'c'), { run: null, refused: [] });
-  assert.equal(gateRun(gitHub('c', [{ run: { conclusion: 'cancelled' } }, { judge: 'failure' }]), 'c').run, 1, 'macOS parts with no machine leave the run cancelled, and its verdict green');
+  assert.equal(gateRun(gitHub('c', [{ run: { conclusion: 'cancelled' } }]), 'c').run, 1, 'macOS parts with no machine leave the run cancelled, and its verdict green');
+});
+
+test('test 1652: the newest whole gate on a commit decides alone: an older green one does not stand in for a red, cancelled or unfinished one, and a run of chosen parts changes nothing', () => {
+  const chosen: Made = { run: { display_title: 'Chosen parts of the release gate (jobs=limits tests=all os=all)' }, judge: 'failure' };
+  for (const [newest, why] of [
+    [{ judge: 'failure', run: { conclusion: 'failure' } }, /its job release gate is failure, and the run ended as failure$/],
+    [{ judge: 'cancelled', run: { conclusion: 'cancelled' } }, /its job release gate is cancelled, and the run ended as cancelled$/],
+    [{ judge: null, run: { conclusion: 'cancelled' } }, /its job release gate is missing, and the run ended as cancelled$/],
+    [{ judge: null, run: { status: 'in_progress', conclusion: null } }, /it is still going, and the release waits for it$/],
+    [{ judge: null, run: { status: 'queued', conclusion: null } }, /it is still going, and the release waits for it$/],
+  ] as [Made, RegExp][]) {
+    const url = 'https://example.invalid/2';
+    const { run, refused } = gateRun(gitHub('c', [{}, { ...newest, run: { ...newest.run, html_url: url } }, chosen]), 'c');
+    assert.equal(run, null, String(why));
+    assert.equal(refused.length, 2, refused.join('; '));
+    assert.match(refused[1]!, why);
+    assert.ok(refused[1]!.startsWith(`${url}: `), refused[1]);
+  }
+  assert.equal(gateRun(gitHub('c', [{ judge: 'failure' }, {}]), 'c').run, 2, 'a newer green one after a red one');
+  assert.equal(gateRun(gitHub('c', [{}, chosen]), 'c').run, 1, 'chosen parts that ran later');
+  const twoAttempts: Api = (path) => (path.includes('/jobs?') ? [{ jobs: [ended(JUDGE, 'success'), ended('package', 'success', { run_attempt: 2 })] }] : gitHub('c', [{ run: { conclusion: 'cancelled' } }])(path));
+  assert.match(gateRun(twoAttempts, 'c').refused.join(), /its job release gate is missing/, 'the verdict of an earlier attempt');
 });
 
 test('test 1650: a release refuses a tag of another version, a tag moved since it was pushed, and a package other than the one the gate judged', () => {

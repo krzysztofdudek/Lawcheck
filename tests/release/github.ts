@@ -16,13 +16,11 @@ export interface Job {
   run_attempt: number;
 }
 
-// filter=all, because a part that was not run again stands only in its own attempt; the last attempt of each job is the one that counts.
+// The jobs of the last attempt of a run. GitHub lists every job in each attempt, those that did not run again as copies, so a job the last attempt lacks was never made there, and its result in an earlier attempt may be about another package.
 export function jobsOf(api: Api, run: string): Map<string, Job> {
-  const last = new Map<string, Job>();
-  for (const job of api(`actions/runs/${run}/jobs?filter=all&per_page=100`).flatMap((page) => (page as { jobs: Job[] }).jobs)) {
-    if (job.run_attempt >= (last.get(job.name)?.run_attempt ?? 0)) last.set(job.name, job);
-  }
-  return last;
+  const jobs = api(`actions/runs/${run}/jobs?filter=all&per_page=100`).flatMap((page) => (page as { jobs: Job[] }).jobs);
+  const last = Math.max(0, ...jobs.map((job) => job.run_attempt));
+  return new Map(jobs.filter((job) => job.run_attempt === last).map((job) => [job.name, job]));
 }
 
 export interface Run {

@@ -63,7 +63,7 @@ The release goes out in this order. The marketplace names the plugin by the tag 
 Until step 5, `main` names the release before, so a red at any earlier step changes nothing for the agents:
 
 - **The gate is red.** I wait for the end of the run, so that I see every fault at once. A part that lost its machine or its network runs again alone, with "Re-run failed jobs". Any other red is mended, and the gate runs whole on the new commit.
-- **The release workflow refuses the tag.** Nothing is published. When only the gate was missing, I start it and run the release workflow again. When the commit has to change, I delete the tag and push it again on the new commit, after its own green gate.
+- **The release workflow refuses the tag.** Nothing is published. The newest whole gate on the commit decides, so a red, cancelled or unfinished one is refused although an older one is green, and the message names it. When only the gate was missing, I start it and run the release workflow again. When the commit has to change, I delete the tag and push it again on the new commit, after its own green gate.
 - **The publish fails.** I run the job `publish` again. The gate still stands, and its package is kept for 30 days.
 
 Four points need a person or a model, so they are no part of the gate. The gate reads their results from `tests/release/results.json`, where each has the version it was run for and the word `green`. A release without them is red: `projects` (projects that already have a law get the same result from both versions), `reviewers` (each real reviewer rejects a bad file and passes a good one), `setup` (the setup skill writes laws that work) and `texts` (the README, the site, the plugin and the changed pages of `docs/` are true for this version).

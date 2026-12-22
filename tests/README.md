@@ -48,7 +48,7 @@ The Weekly workflow installs two plugins in the newest Claude Code, Codex CLI an
 
 Linux is not run again. The job `release gate` reads the newest run of CI on the same commit that a push or a person started, and is red when that run is red or missing. A run of a pull request does not count, because it has one Node and runs some tests inside their own process.
 
-The gate is green only when every part is. A part that is red, cancelled, skipped or missing turns it red. A part that ran again counts by its last attempt. A part longer than 12 minutes is a note in the table: it is due to be split.
+The gate is green only when every part is. A part that is red, cancelled, skipped or missing turns it red. Only the last attempt of a run counts, so a part that this attempt never made is missing, whatever an earlier one said. A part longer than 12 minutes is a note in the table: it is due to be split.
 
 A red part of `seeds` shows its seed in its command. Run that command again on your machine to meet the same cases.
 
