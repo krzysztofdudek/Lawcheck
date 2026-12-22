@@ -24,7 +24,7 @@ export function ollama(config: ReviewerConfig, env: Env, hide: Hide): Provider {
       return { at: base };
     },
     async ask(prompt, seconds) {
-      if (endpoint !== null && 'problem' in endpoint) return { failure: 'LAWCHECK_REVIEWER_ENDPOINT holds no valid address', resend: false, fix: ENDPOINT_FIX };
+      if (endpoint !== null && 'problem' in endpoint) return { failure: endpoint.problem, resend: false, fix: ENDPOINT_FIX };
       const body = {
         model: config.model,
         messages: [{ role: 'user', content: prompt }],
@@ -34,7 +34,7 @@ export function ollama(config: ReviewerConfig, env: Env, hide: Hide): Provider {
       };
       const posted = await post(
         { url: `${base}/api/chat`, headers: {}, body },
-        { timeoutSeconds: config.timeout, hide, base, keyName: null, seconds },
+        { timeoutSeconds: config.timeout, hide, base, fromVariable: endpoint !== null, keyName: null, seconds },
       );
       if ('failure' in posted) return posted;
       const content = (posted.body as { message?: { content?: unknown } } | null)?.message?.content;

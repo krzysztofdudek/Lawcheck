@@ -95,7 +95,7 @@ test('test 1518: of two faults of neighbouring steps try of a reviewer rule repo
     says: [
       'lawcheck: ERROR  1 error, 1 reviewer call',
       `${F_PATH}  error[reviewer-unreachable]  clear-errors: HTTP 400 Bad Request`,
-      'next: fix what the reviewer at <fake> says, then run the same command again; try keeps no answer, so it makes every call again',
+      'next: the reply above is the provider\'s own; when it does not say what to change, ask the user, then run the same command again; try keeps no answer, so it makes every call again',
     ],
     calls: 1,
   };

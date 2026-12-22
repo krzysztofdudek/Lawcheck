@@ -56,7 +56,7 @@ export function pastTimeout({ program }: Bench): Promise<void> {
     await running.output(/error\[reviewer-unreachable\]/, 'stdout');
     const shown = Date.now();
     const result = await running.ended;
-    const next = `check that ${program.name} answers when started by hand, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml, ${AGAIN}`;
+    const next = `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${pastSeconds}) in .lawcheck/config.yaml, ${AGAIN}`;
     assert.equal(result.stdout, after(stopped(UNREACHABLE(`${program.name} gave no answer within ${pastSeconds} seconds`), 'reviewer-unreachable', next), 1));
     assert.equal(result.code, 2);
     const seen = record(dir);
@@ -262,7 +262,7 @@ function sharedTimeoutCase({ program, upper }: Bench): Promise<void> {
   return withR(async (r, dir) => {
     write(r, F_PATH, F);
     const result = await run(r, null, ['--review', '--base', 'main'], { env: fakeEnv(program, dir, 'late', { [`FAKE_${upper}_LIST_DELAY`]: String(LIST_DELAY_MS), [`FAKE_${upper}_DELAY`]: String(LATE_ANSWER_MS) }) });
-    const next = `check that ${program.name} answers when started by hand, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml, ${AGAIN}`;
+    const next = `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${pastSeconds}) in .lawcheck/config.yaml, ${AGAIN}`;
     assert.equal(result.stdout, after(stopped(UNREACHABLE(`${program.name} gave no answer within ${SHARED_TIMEOUT_S} seconds`), 'reviewer-unreachable', next), 1));
     assert.equal(result.code, 2);
   }, configOf(program.provider, `  timeout: ${SHARED_TIMEOUT_S}\n`));

@@ -6,7 +6,7 @@ import type { Extraction } from './extraction.js';
 import { ownLine } from './own-line.js';
 import type { Parse } from './parse-plan.js';
 import type { Runes } from './runes.js';
-import { readerFailure, ReadStopped, Unreadable } from './unreadable.js';
+import { ISSUES, readerFailure, ReadStopped, Unreadable } from './unreadable.js';
 import type { UnreadableConfig } from '../../core/doors/readers.js';
 
 interface Project {
@@ -94,7 +94,7 @@ export class Resolution {
       return scopes;
     } catch (error) {
       if (error instanceof Unreadable) throw error;
-      const next = 'report the failure of the C# project reader; until it is fixed, no C# use can be judged';
+      const next = `report it at ${ISSUES}, or ask the user to leave the C# files out of the types whose may_use is in force`;
       throw new ReadStopped(errorItem('parser-failed', `the C# project reader fails: ${firstLine(error)}`, { next }));
     }
   }

@@ -17,15 +17,16 @@ export function lastLine(text: string): string | null {
 
 // The keys are hidden before the reason is cut, since a key cut in half is found no more.
 export function programFailure(name: string, ended: Ended, hide: Hide, first: string | null = null): Asked {
-  const reason =
-    first ??
-    lastLine(ended.stderr) ??
-    lastLine(ended.stdout) ??
-    (ended.signal === null ? `${name} exited with ${ended.code}` : `${name} was ended by ${ended.signal}`);
+  const said = first ?? lastLine(ended.stderr) ?? lastLine(ended.stdout);
+  const reason = said ?? (ended.signal === null ? `${name} exited with ${ended.code}` : `${name} was ended by ${ended.signal}`);
+  const how = ended.signal === null ? `ended with ${ended.code}` : `was ended by ${ended.signal}`;
   return {
     failure: [...hide(reason)].slice(0, FAILURE_LENGTH).join(''),
     resend: false,
-    fix: `ask the user to do what ${name} says, such as signing in or setting reviewer.model in .lawcheck/config.yaml to a model ${name} has`,
+    fix:
+      said === null
+        ? `ask the user to start ${name} by hand, since it ${how} and said nothing`
+        : `ask the user to do what ${name} says, such as signing in or setting reviewer.model in .lawcheck/config.yaml to a model ${name} has`,
   };
 }
 
@@ -33,10 +34,14 @@ export function plainOutput(name: string, hide: Hide): (ended: Ended) => Asked {
   return (ended) => (ended.code === 0 ? { answer: ended.stdout } : programFailure(name, ended, hide));
 }
 
+export function timeoutFix(timeoutSeconds: number): string {
+  return `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${timeoutSeconds}) in .lawcheck/config.yaml`;
+}
+
 export function noAnswerInTime(name: string, timeoutSeconds: number): Asked {
   return {
     failure: `${name} gave no answer within ${timeoutSeconds} seconds`,
     resend: false,
-    fix: `check that ${name} answers when started by hand, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml`,
+    fix: timeoutFix(timeoutSeconds),
   };
 }
