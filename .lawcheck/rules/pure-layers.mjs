@@ -21,7 +21,11 @@ const AMBIENT = [
   { found: [/(?<![\w$.])set(?:Timeout|Interval|Immediate)\s*\(/], what: 'starts a timer' },
 ];
 
+// The programs and the adapters are where the clock and the system are read.
+const OUTSIDE = [/^src\/adapters\//, /^src\/(?:runner|guard|parser)\//, /^src\/[^/]+\.c?ts$/];
+
 export function check({ files: [file] }) {
+  if (OUTSIDE.some((outside) => outside.test(file.path))) return [];
   const article = /^(?:[aeio]|u(?!se))/.test(file.type) ? 'an' : 'a';
   return file.lines.flatMap((text, index) => {
     const code = bare(text);

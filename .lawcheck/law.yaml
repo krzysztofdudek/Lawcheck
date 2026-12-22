@@ -47,7 +47,7 @@ types:
     about: Lawcheck's own code. A file outside every folder below may use nothing.
     paths: ["src/**"]
     may_use: []
-    rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, errors-come-from-builders, catches-say-why, values-are-checked-where-they-enter, comments-say-why]
+    rules: [layer-imports, programs-own-the-process, modules-only-declare, no-import-cycles, own-paths-in-one-place, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, errors-come-from-builders, catches-say-why, values-are-checked-where-they-enter, comments-say-why, pure-layers]
     types:
       tool:
         about: The tool as a program, its entry, its main thread and its worker. It reads the arguments and the environment, runs one command, prints and exits.
