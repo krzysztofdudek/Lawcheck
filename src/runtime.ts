@@ -9,6 +9,7 @@ function otherNode(): string | null {
   try {
     return realpathSync(found) === realpathSync(process.execPath) ? null : found;
   } catch {
+    // A node that cannot be resolved counts as another node, so it is named.
     return found;
   }
 }

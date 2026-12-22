@@ -16,6 +16,7 @@ function failureText(root: string, key: string): string | null {
   try {
     return textOrNull(failurePath(root, key));
   } catch {
+    // A kept failure that cannot be read is no kept failure, and the reviewer is asked again.
     return null;
   }
 }
@@ -25,6 +26,7 @@ function recordIn(text: string): { rule?: unknown; findings?: unknown } | null {
     const value: unknown = JSON.parse(text);
     return typeof value !== 'object' || value === null || Array.isArray(value) ? null : value;
   } catch {
+    // A kept failure that is no JSON is no kept failure, and the reviewer is asked again.
     return null;
   }
 }

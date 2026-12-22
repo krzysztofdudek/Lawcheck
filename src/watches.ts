@@ -1,3 +1,4 @@
+import { errorItem } from './core/report/errors.js';
 import { totalmem } from 'node:os';
 import { availableNow } from './adapters/machine/capacity.js';
 import { askPoolToEnd } from './adapters/machine/step-record.js';
@@ -17,7 +18,7 @@ export function watchSteps(progress: SharedArrayBuffer, ending: RunEnding): void
     if (ending.writing || Date.now() - last.at <= STEP_MS) return;
     clearInterval(watch);
     const message = `one step of the run took more than ${STEP_MS / 1000} seconds without an end: ${last.what}`;
-    ending.fail({ code: 'step-too-slow', file: null, line: null, message });
+    ending.fail(errorItem('step-too-slow', message));
   }, 1000);
   watch.unref();
 }

@@ -75,6 +75,7 @@ function startedFile(): string | null {
   try {
     return process.argv[1] === undefined ? null : realpathSync(process.argv[1]);
   } catch {
+    // A script path that cannot be resolved is not this file started as a program.
     return null;
   }
 }

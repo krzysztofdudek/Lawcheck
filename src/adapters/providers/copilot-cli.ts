@@ -31,6 +31,7 @@ export function copilotServers(listed: string): Prepared {
   try {
     value = JSON.parse(listed);
   } catch {
+    // The parser's own words give an agent nothing to act on; the failure names the command to run.
     return { failure: 'copilot mcp list --json printed no JSON', resend: false, fix };
   }
   const servers = (value as { mcpServers?: unknown } | null)?.mcpServers;

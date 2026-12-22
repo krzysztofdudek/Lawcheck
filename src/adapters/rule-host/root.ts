@@ -19,6 +19,7 @@ function nativePath(path: string): string {
   try {
     return realpathSync.native(path);
   } catch {
+    // A path that does not resolve is compared as written.
     return path;
   }
 }
@@ -34,6 +35,7 @@ export function linksOut(root: string, top: string, links: { name: string; bytes
       // The native call takes the name as bytes; the other one decodes it first and loses a name that is not UTF-8.
       target = realpathSync.native(Buffer.concat([Buffer.from(root + sep), link.bytes]));
     } catch {
+      // A link that leads nowhere lets a rule read nothing outside the tree.
       continue;
     }
     if (!isInside(target, tree) && !isInside(target, own)) out.push({ path: link.name, target });

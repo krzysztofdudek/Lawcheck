@@ -30,6 +30,7 @@ export function killTree(env: Env, pid: number, signal: NodeJS.Signals, orphans 
     process.kill(-pid, signal);
     return true;
   } catch {
+    // No group answers the signal: it has ended already, or it is not this user's to end.
     return false;
   }
 }

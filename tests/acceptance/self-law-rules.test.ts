@@ -147,6 +147,11 @@ const BREAKS: Break[] = [
   { rule: 'files-stay-small', path: 'src/core/text/tall.ts', line: null, clean: many(400, (i) => `export const n${i} = ${i};\n`), broken: many(401, (i) => `export const n${i} = ${i};\n`) },
   { rule: 'lines-stay-readable', path: 'src/core/text/wide.ts', line: 1, clean: wide(140), broken: wide(141) },
   { rule: 'names-have-one-home', path: 'src/core/text/named.ts', line: 1, clean: 'export function onlyHere(): void {}\n', broken: 'export function elsewhere(): void {}\n' },
+  { rule: 'errors-come-from-builders', path: 'src/steps/opening/lost.ts', line: 1, clean: "export const lost = () => errorItem('no-git', 'git is gone');\n", broken: "export const lost = () => ({ code: 'no-git', file: null, line: null, message: 'git is gone' });\n" },
+  { rule: 'errors-come-from-builders', path: 'src/steps/opening/step.ts', line: 1, clean: 'export const step = (fix: string) => thenCheck(fix);\n', broken: 'export const step = (fix: string) => `${fix}, then run lawcheck check`;\n' },
+  { rule: 'errors-come-from-builders', path: 'src/steps/opening/handed.ts', line: 1, clean: 'export const handed = (code: string, message: string) => errorItem(code, message);\n', broken: 'export const handed = (code: string, message: string) => ({ code, file: null, line: null, message });\n' },
+  { rule: 'catches-say-why', path: 'src/steps/opening/outer.ts', line: 4, clean: 'export function outer(read: () => void, tidy: () => void): void {\n  try {\n    read();\n  } catch {\n    // Tidying only saves room.\n    try {\n      tidy();\n    } catch {\n      // Tidying may fail.\n    }\n  }\n}\n', broken: 'export function outer(read: () => void, tidy: () => void): void {\n  try {\n    read();\n  } catch {\n    try {\n      tidy();\n    } catch {\n      // Tidying may fail.\n    }\n  }\n}\n' },
+  { rule: 'catches-say-why', path: 'src/steps/opening/quiet.ts', line: 5, clean: 'export function quiet(read: () => void): boolean {\n  try {\n    read();\n    return true;\n  } catch {\n    // A read that fails counts as no read.\n    return false;\n  }\n}\n', broken: 'export function quiet(read: () => void): boolean {\n  try {\n    read();\n    return true;\n  } catch {\n    return false;\n  }\n}\n' },
 ];
 
 const BESIDE: Record<string, string> = {
@@ -154,6 +159,7 @@ const BESIDE: Record<string, string> = {
   'src/commands/one/own.ts': 'export const own = 1;\n',
   'src/commands/two/index.ts': 'export const two = 2;\n',
   'src/core/report/home.ts': 'export const elsewhere = (): void => undefined;\n',
+  'src/core/report/codes.ts': "export const TABLE = {\n  'no-git': { kind: 'exit 2' },\n};\n",
 };
 
 // The law with its script rules alone: a file no reviewer has judged is a finding of every reviewer rule.

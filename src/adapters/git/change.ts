@@ -37,6 +37,7 @@ function copyOfIndex(index: string, folder: string, keepTime: boolean): string |
     utimesSync(copy, atimeMs / 1000, time);
     return copy;
   } catch {
+    // Without the copy the diff reads the index itself, which gives the same change.
     return null;
   }
 }

@@ -6,10 +6,9 @@ import { parseLaw } from '../../core/law/parse-law.js';
 import { ruleKinds } from '../../core/law/rule-files.js';
 import type { Kinds } from '../../core/law/rule-files.js';
 import type { Read } from '../../core/law/typing.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, lawInvalid, Stop } from '../../core/report/errors.js';
 import { CONFIG_BYTES, LAW_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LAW, RULES_DIR, touchesLaw } from '../../core/report/paths.js';
-import type { ErrorItem } from '../../core/report/shapes.js';
 import { decode } from '../../core/text/lines.js';
 import { count, mib } from '../../core/text/numbers.js';
 import { loadConfigured } from './configured.js';
@@ -34,7 +33,7 @@ function saidOf(ref: string): string {
 
 function unreachableLaw(message: string): Stop {
   const next = `pass --law-from with a commit here that holds ${LAW}, such as the base of the change`;
-  return new Stop([{ code: 'law-from-unreachable', file: null, line: null, message, next }]);
+  return new Stop([errorItem('law-from-unreachable', message, { next })]);
 }
 
 function regularFiles(entries: Map<string, TreeEntry>): string[] {
@@ -44,12 +43,14 @@ function regularFiles(entries: Map<string, TreeEntry>): string[] {
 function lawIn(bytes: Buffer, said: string): Law {
   if (bytes.length > LAW_BYTES) {
     const message = `the law holds ${count(bytes.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold${said}`;
-    throw new Stop([{ code: 'file-too-large', file: LAW, line: 1, message }]);
+    throw new Stop([errorItem('file-too-large', message, { file: LAW, line: 1 })]);
   }
   const { law, problems } = parseLaw(decode(bytes));
   if (law !== null) return law;
   throw new Stop(
-    problems.map(({ line, message, tooLarge }): ErrorItem => ({ code: tooLarge ? 'file-too-large' : 'law-invalid', file: LAW, line, message: `${message}${said}` })),
+    problems.map(({ line, message, tooLarge }) => {
+      return tooLarge ? errorItem('file-too-large', `${message}${said}`, { file: LAW, line }) : lawInvalid(line, `${message}${said}`);
+    }),
   );
 }
 
@@ -57,7 +58,7 @@ function lawIn(bytes: Buffer, said: string): Law {
 function configIn(tools: RunTools, root: string, bytes: Buffer | null, said: string): Configured {
   if (bytes !== null && bytes.length > CONFIG_BYTES) {
     const message = `the file holds ${count(bytes.length)} bytes, more than the ${mib(CONFIG_BYTES)} the config may hold${said}`;
-    throw new Stop([{ code: 'file-too-large', file: CONFIG, line: null, message }]);
+    throw new Stop([errorItem('file-too-large', message, { file: CONFIG })]);
   }
   return loadConfigured(tools, root, { text: bytes === null ? null : decode(bytes), said });
 }
@@ -89,7 +90,7 @@ export function lawAt(tools: RunTools, root: string, ref: string): LawAt {
   return { ref, law, ...configured, files, manifests: manifestsAt(tools, root, commit) };
 }
 
-// What the law of the commit binds is judged on the work tree, so its rule files and the law's own files come from the commit and every other file from the work tree.
+// --law-from promises the law as it was committed, so an edit of a rule file in the work tree cannot loosen how the work tree is judged.
 export function kindsAt(at: LawAt, workFiles: string[], read: Read): Kinds {
   const ofCommit = [...at.files].filter(([, bytes]) => bytes !== null).map(([path]) => path);
   const files = [...workFiles.filter((path) => !touchesLaw(path)), ...ofCommit].sort();

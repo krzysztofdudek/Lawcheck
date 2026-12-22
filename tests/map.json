@@ -1779,6 +1779,13 @@
     "tests/limits/reviews-locks.test.ts",
     "tests/limits/sizes.test.ts"
   ],
+  "src/core/report/next-steps.ts": [
+    "tests/acceptance/cli.test.ts",
+    "tests/acceptance/doctor.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/unit/doctor.test.ts",
+    "tests/unit/output.test.ts"
+  ],
   "src/core/report/paths.ts": [
     "tests/contract/docs-inventory.test.ts",
     "tests/unit/config.test.ts",

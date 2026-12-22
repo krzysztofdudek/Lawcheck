@@ -31,6 +31,7 @@ export function isListedFile({ root, cwd, files }: Typed, word: string): boolean
   try {
     return files.includes(fromCwd(root, cwd, word));
   } catch {
+    // A word that names no path below the root is no listed file, and is read as a pattern.
     return false;
   }
 }

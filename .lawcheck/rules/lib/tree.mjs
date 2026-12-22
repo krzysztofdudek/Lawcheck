@@ -14,3 +14,7 @@ export function* below(node, into = () => true) {
     if (into(child)) yield* below(child, into);
   }
 }
+
+export function textOf(node, text) {
+  return text.slice(node.start, node.end);
+}

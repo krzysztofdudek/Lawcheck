@@ -1,5 +1,5 @@
 import { isFunction } from './functions.mjs';
-import { below, fieldOf } from './tree.mjs';
+import { below, fieldOf, textOf } from './tree.mjs';
 
 export const KEEP = '; pass the state in, or hold it in an object the caller creates';
 const AT_LOAD = 'when the module loads; make it a function';
@@ -15,10 +15,6 @@ const CHANGES = new Set(['assignment_expression', 'augmented_assignment_expressi
 
 export function unwrapped(value) {
   return WRAPPERS.has(value.type) ? unwrapped(value.children.find((child) => child.named && child.type !== 'comment')) : value;
-}
-
-function textOf(node, text) {
-  return text.slice(node.start, node.end);
 }
 
 function partsOf(node) {

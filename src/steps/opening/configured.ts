@@ -1,9 +1,10 @@
+import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
 import { isReadThroughLink, isSeen } from '../../adapters/disk/places.js';
 import { fileNow, readWhole } from '../../adapters/disk/read-file.js';
 import { ConfigTooLarge, readSettings } from '../../adapters/disk/settings-files.js';
 import type { Git } from '../../adapters/git/git.js';
-import { Stop } from '../../core/report/errors.js';
+import { errorItem, Stop } from '../../core/report/errors.js';
 import { CONFIG_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
@@ -31,28 +32,26 @@ function isTracked(git: Git, root: string, file: string): boolean {
 
 function trackedLocalConfig(): ErrorItem {
   const message = `git tracks ${LOCAL_CONFIG}, and Lawcheck reads that file only as the settings of one machine`;
-  const next = `ask the user to take it out of git with git rm --cached ${LOCAL_CONFIG}, or to move its settings into ${CONFIG}, then run lawcheck check`;
-  return { code: 'config-invalid', file: LOCAL_CONFIG, line: null, message, next };
+  const next = thenCheck(`ask the user to take it out of git with git rm --cached ${LOCAL_CONFIG}, or to move its settings into ${CONFIG}`);
+  return errorItem('config-invalid', message, { file: LOCAL_CONFIG, next });
 }
 
 function configTooLarge({ file, bytes }: ConfigTooLarge): ErrorItem {
   const message = `the file holds ${count(bytes)} bytes, more than the ${mib(CONFIG_BYTES)} the config may hold`;
-  return { code: 'file-too-large', file, line: null, message, next: `ask the user to make ${file} smaller than ${mib(CONFIG_BYTES)}, then run lawcheck check` };
+  return errorItem('file-too-large', message, { file, next: thenCheck(`ask the user to make ${file} smaller than ${mib(CONFIG_BYTES)}`) });
 }
 
 function problemError({ file, line, message }: SettingProblem, committed?: Committed): ErrorItem {
   const said = file === CONFIG && committed !== undefined ? committed.said : '';
-  const error: ErrorItem = { code: 'config-invalid', file, line, message: `${message}${said}` };
-  if (file === LOCAL_CONFIG) error.next = `ask the user to fix ${LOCAL_CONFIG}, then run lawcheck check`;
-  if (file === null) error.next = `ask the user to set the variable as the message says or to unset it, then run lawcheck check`;
-  return error;
+  const next = file === LOCAL_CONFIG ? `ask the user to fix ${LOCAL_CONFIG}` : file === null ? 'ask the user to set the variable as the message says or to unset it' : null;
+  return errorItem('config-invalid', `${message}${said}`, { file, line, next: next === null ? null : thenCheck(next) });
 }
 
 function problemErrors(root: string, problems: SettingProblem[], committed?: Committed): ErrorItem[] {
   const onDiskHere = (file: string) => !(file === CONFIG && committed !== undefined);
   const files = [...new Set(problems.map(({ file }) => file))];
   const linked = files.find((file) => file !== null && onDiskHere(file) && isReadThroughLink(root, file));
-  if (linked != null) return [{ code: 'config-invalid', file: linked, line: null, message: throughLink(linked) }];
+  if (linked != null) return [errorItem('config-invalid', throughLink(linked), { file: linked })];
   return problems.map((problem) => problemError(problem, committed));
 }
 
@@ -81,6 +80,7 @@ export function runnerNamed(root: string): string | null {
     const bytes = readWhole(join(root, CONFIG), CONFIG);
     return bytes.length > CONFIG_BYTES ? null : runnerOf(decode(bytes));
   } catch {
+    // Only prime asks, and it starts a session and ends nothing; check names what is wrong with the config.
     return null;
   }
 }

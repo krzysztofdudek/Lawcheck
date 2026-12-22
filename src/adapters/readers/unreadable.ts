@@ -1,3 +1,4 @@
+import { errorItem, fileUnreadable } from '../../core/report/errors.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { firstLine } from '../../core/text/lines.js';
 
@@ -9,8 +10,7 @@ export class Unreadable extends Error {
     readonly path: string,
     cause: string | ErrorItem,
   ) {
-    const item: ErrorItem =
-      typeof cause === 'string' ? { code: 'file-unreadable', file: path, line: null, message: `the file cannot be read (${cause})` } : cause;
+    const item = typeof cause === 'string' ? fileUnreadable(path, cause) : cause;
     super(`${path}: ${item.message}`);
     this.item = item;
   }
@@ -24,11 +24,6 @@ export class ReadStopped extends Error {
 
 export function readerFailure(language: string, path: string, error: unknown): ReadStopped {
   if (error instanceof Unreadable) return new ReadStopped(error.item);
-  return new ReadStopped({
-    code: 'parser-failed',
-    file: path,
-    line: null,
-    message: `the ${language} reader fails on this file: ${firstLine(error)}`,
-    next: `report the failure of the ${language} reader on ${path}; until it is fixed, no ${language} use can be judged`,
-  });
+  const next = `report the failure of the ${language} reader on ${path}; until it is fixed, no ${language} use can be judged`;
+  return new ReadStopped(errorItem('parser-failed', `the ${language} reader fails on this file: ${firstLine(error)}`, { file: path, next }));
 }

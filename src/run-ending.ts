@@ -1,3 +1,4 @@
+import { fileUnwritable, stoppedBy } from './core/report/errors.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
@@ -49,7 +50,8 @@ export class RunEnding {
     process.stdout.write(bytes, (error) => {
       if (!error || readerGone(error)) return this.end(code);
       const cause = (error as NodeJS.ErrnoException).code ?? 'an error';
-      process.stderr.write(`error[file-unwritable]  standard output cannot be written (${cause}), so the result is lost\n`, () => this.exit(2));
+      const { code: lost, message } = fileUnwritable(null, { message: `standard output cannot be written (${cause}), so the result is lost` });
+      process.stderr.write(`error[${lost}]  ${message}\n`, () => this.exit(2));
     });
   }
 
@@ -67,7 +69,7 @@ export class RunEnding {
   signalled(signal: string): void {
     // The result is written whole, so its code stands; only lines that rules printed are left behind.
     if (this.ended !== null) return this.exit(this.ended);
-    this.fail({ code: 'stopped', file: null, line: null, message: `stopped by ${signal}` });
+    this.fail(stoppedBy(signal));
   }
 
   private end(code: number): void {

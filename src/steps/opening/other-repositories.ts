@@ -18,6 +18,7 @@ export function inOtherRepositories({ root, cwd, words, listed }: NamedPaths, ch
     try {
       path = fromCwd(root, cwd, word);
     } catch {
+      // A word that names no path below the root lies in no other repository; the choice of files names it.
       continue;
     }
     const nested = repositoryHolding(root, path, listed);
