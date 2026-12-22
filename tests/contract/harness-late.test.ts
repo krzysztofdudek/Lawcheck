@@ -208,6 +208,21 @@ test('test 1603: a test past its budget that also fails another check of the har
   });
 });
 
+test('test 1907: a run that gives its answer and never ends turns its test red at once, which never runs alone and never counts as slow under load', async () => {
+  await inTemp(async (dir) => {
+    const hangs = join(dir, 'hangs.mjs');
+    writeFileSync(hangs, "process.stdout.write('{}\\n');\nsetTimeout(() => {}, 60000);\n");
+    const harness = pathToFileURL(join(ROOT, 'tests', 'harness', 'tool.ts')).href;
+    const lines = [`test('test 12: a run that hangs', async () => {`, `  appendFileSync(join(${JSON.stringify(dir)}, 'runs-0.log'), 'run\\n');`, `  const { startProgram } = await import(${JSON.stringify(harness)});`, `  assert.equal((await startProgram([${JSON.stringify(hangs)}], ${JSON.stringify(dir)}, process.env).ended).code, 0);`, '});'];
+    const { red, out, events } = round(dir, [madeUp(dir, 'hangs', [lines])]);
+    assert.equal(red, true, out);
+    assert.equal(runsOf(dir, 0), 1, out);
+    assert.match(out, /got {6}harness-6: the run did not end within its budget of 1000 ms; .*: it gave its answer and hung/);
+    assert.doesNotMatch(out, /LATE |once more alone|not run alone|slow under load/);
+    assert.equal(recorded(events).filter((e) => e.type === ALONE).length, 0);
+  });
+});
+
 test('test 1604: with --repeat, a second run alone that is red in any round stays red in the record, whatever a later round says', async () => {
   await inTemp(async (dir) => {
     const { events } = round(dir, [madeUp(dir, 'repeated', [timed(dir, 0, LATE_FIRST, { slow: 'first' })])]);

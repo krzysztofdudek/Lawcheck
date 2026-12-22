@@ -913,7 +913,11 @@ A run that has written its result ends the command's worker, sets the exit code 
 
 A run that a signal or a limit ends does not wait for a reader that has stopped taking its output. It closes standard output and standard error, and what the reader has not taken is lost, as `process.exit` would lose it. Node has no public call for this, so the run closes the handle of the stream.
 
+What a signal makes the run say, its result as stopped or the line on standard error, waits at most 1 second for a reader. Before, a run whose caller read neither stream waited for one forever, and only SIGKILL ended it. A limit of the run still waits for the reader of standard output, because nobody has asked the run to go and the error says what to do.
+
 One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
+
+The second is not shorter on purpose. A run that nothing holds never reaches it, but on a busy machine the end of a killed git can take more than 100 milliseconds, and the run would then call `process.exit`, which this decision avoids. A module of the user that sends or writes something once the work is done also gets that time.
 
 Why: decision [232](#232-a-run-ends-the-commands-worker-before-it-exits) ended the worker first, and runs of 0.1.0 still wrote their whole result and never ended. The thread that waits needs no worker. V8 compiles functions of the main thread on background threads. When such a thread needs memory while a collection runs and the heap is far past its limit, it asks the main thread to collect and waits. `process.exit` ends the background threads before it lets go of the heap, so the main thread waits for the thread that waits for it. A large result makes this likely, because its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, and that frees the thread.
 

@@ -235,6 +235,23 @@ test('test 1902: a run that a signal ends while its caller has not taken the res
   );
 });
 
+test('test 1905: a signal ends a run whose caller takes neither the result nor standard error, though the line that says it was stopped can no longer be written', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  const both = "export function check({ files: [file] }) { const line = 'noise '.repeat(100); for (let i = 0; i < 20000; i++) console.log(line); const out = []; for (let i = 0; i < 9000; i++) out.push({ line: 1, message: `${file.path} ${i} ${'x'.repeat(375)}` }); return out; }\n";
+  await withSample(
+    async (s, dir) => {
+      const { env, left } = leftBy(dir);
+      const result = await startProgram([LATE_READER, CLI, 'signal', 'check', '--full', '--json'], s, GIT_ENV, { env, stderr: /^noise /, outside: ['exit.txt'] }).ended;
+      assert.equal(result.code, 2);
+      assert.ok(result.stdout.length < 9_000_000, `the caller took ${result.stdout.length} characters`);
+      assert.ok(!result.stderr.includes('error[stopped]'));
+      assert.equal(left(), 'by itself');
+    },
+    { onMain: (s) => setRule(s, 'no-console', both) },
+  );
+});
+
 test('test 1903: a signal while git runs ends the run by itself, though a program git started still holds the output of git', async (t) => {
   const skipped = platformSkip('the whole test');
   if (skipped !== null) return t.skip(skipped);

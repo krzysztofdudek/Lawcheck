@@ -173,6 +173,19 @@ test('harness-6: a run past its budget fails, and a budget names a time of tests
   });
 });
 
+test('test 1906: a run that gives its whole answer and does not end is told apart from one that has not finished, with what its threads wait for on Linux', async () => {
+  await inTemp(async (dir) => {
+    const over = (body: string) => expectBroken('harness-6', () => tool(dir, `${body} setTimeout(() => {}, 60000);`, ['check', '--json'], { expect: { budget: 'LEFTOVER_GRACE_MS' } }));
+    const hung = (await over(printed(PASS_DOC))).message;
+    assert.match(hung, /did not end within its budget of 2000 ms; it last printed \d+ ms after its start, and standard output holds a whole JSON document: it gave its answer and hung/);
+    if (process.platform === 'linux') assert.match(hung, /; its threads waited in: \S/);
+    const cut = (await over("process.stdout.write('{\\n  \"schema\"');")).message;
+    assert.match(cut, /; it last printed \d+ ms after its start/);
+    assert.doesNotMatch(cut, /whole JSON document/);
+    assert.match((await over('')).message, /; it had printed nothing/);
+  });
+});
+
 test('harness-6: a process the run leaves alive fails it, however quickly it left', async () => {
   if (platformSkip('a process left alive') !== null) return;
   await inTemp(async (dir) => {
