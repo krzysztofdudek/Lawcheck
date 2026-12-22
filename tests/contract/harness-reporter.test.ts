@@ -68,6 +68,13 @@ test('test 1004: the count of killed processes is read from memory.events of the
   assert.equal(killsSince(() => reset.shift() ?? null)(), 0);
 });
 
+test('test 1800: the reporter counts no test for a test file that node reports as a whole under its path with backslashes, as on Windows', async () => {
+  const file = join(ROOT, 'tests', 'unit', 'x.test.ts');
+  const passed = (name: string) => ({ type: 'test:pass', data: { name, file, nesting: 0, details: { duration_ms: 1 } } });
+  const { text } = await judgeRun(stream(passed('test 5: a test'), passed('tests\\unit\\x.test.ts')), { system: 'win32', started: null, target: 0 });
+  assert.match(text, /ran 1 test files, 1 tests: 1 passed/);
+});
+
 function nodeTest(dir: string, name: string, body: string): { code: number | null; out: string } {
   const file = join(dir, 'scratch.test.ts');
   const harness = pathToFileURL(join(ROOT, 'tests', 'harness', 'tool.ts')).href;
