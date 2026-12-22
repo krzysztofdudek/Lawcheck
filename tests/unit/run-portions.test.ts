@@ -378,3 +378,20 @@ test('test 1819: the 600 seconds of the script rules count while rules run and s
   await rules(1);
   assert.equal(time.signal.aborted, true);
 });
+
+const KIND = "export function check({ files: [file] }) {\n  return [{ message: `a lib: ${file.is('lib')}, at {amount}`, amount: file.path.length }];\n}\n";
+
+test('test 1839: file.is() and amount answer in every portion, also in the portions after the first', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, {
+      '.lawcheck/law.yaml': law('  lib:\n    paths: ["lib/**"]\n    types:\n      money:\n        paths: ["lib/money/**"]\n        rules: [kind]\n', why('kind')),
+      '.lawcheck/rules/kind.mjs': KIND,
+      ...many(3, (at) => [`lib/money/m${pad(at)}.ts`, `export const m = ${at};\n`]),
+    });
+    const answers = answersOf(repo, [[...FULL, '--json']]);
+    const one = await answers(ONE);
+    const findings = (JSON.parse(one[0]![2]) as { findings: { message: string; amount: number }[] }).findings;
+    assert.deepEqual(findings.map(({ message, amount }) => [message, amount]), Array.from({ length: 3 }, () => ['a lib: true, at 18', 18]));
+    assert.deepEqual(one, await answers(EVERY));
+  });
+});
