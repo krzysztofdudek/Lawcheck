@@ -202,18 +202,15 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 
 | What | Value | Code |
 |---|---|---|
-| The text of one file | 16 MiB and 1,048,576 lines | `file-too-large` |
-| The text of one run | 128 MiB | `text-too-large` |
+| One file | 536,870,888 bytes, the longest text Node can hold | `file-too-large` |
 | The law | 1 MiB, 10,000 rules and 1,000 types | `file-too-large` |
 | The settings | 1 MiB | `file-too-large` |
-| A file read for its uses | 512 KiB | `uses-not-read` |
 | The findings of one run | 200,000, with 16 MiB of messages | `too-many-findings` |
 | One message of a script rule | 4,096 characters | `rule-crashed` |
 | A script rule's load, and each call | 30 seconds | `rule-crashed` |
 | All script rules of a run | 600 seconds | `rules-too-slow` |
-| One step of a run | 30 seconds | `step-too-slow` |
+| One step of a run, such as reading one file | 30 seconds | `step-too-slow` |
 | The memory of a run | 1,536 MiB, or 85 percent of the machine's memory if less | `memory-too-large` |
-| The memory one file adds | 384 MiB | `memory-too-large` |
 | The memory the system has left | 128 MiB | `memory-too-large` |
 | A reviewer prompt | `reviewer.max_chars` | `too-large-to-review` |
 | The reviewer requests of one run | `reviewer.max_calls`, or `--max-calls <n>` for one run | `too-many-reviews` |

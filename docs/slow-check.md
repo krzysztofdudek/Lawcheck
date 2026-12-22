@@ -170,24 +170,26 @@ Pass `--base` with the branch you started from, as the steps above do, or set `L
 
 ## The limits of a run
 
-A run that goes over one of the limits below stops with exit 2. A file over 512 KiB is the one exception. It gets the [finding](concepts.md#finding) `uses-not-read`, and the run goes on. The table gives the code that the run prints for each limit:
+A repository of any number of files and a file of any size are checked while the run stays within its memory and time. A run that goes over one of the limits below stops with exit 2, and the error names the file when one file is too much. Leave that file out of the types with a `!` pattern, or keep the rule that the error names from reading its tree or its uses. A type's `paths` are the user's decision. The table gives the code that the run prints for each limit:
 
 | Limit | Code |
 |---|---|
 | a script rule: 30 seconds to load, and 30 seconds for each call | [`rule-crashed`](codes.md#rule-crashed) |
 | all script rules of a run: 600 seconds together | [`rules-too-slow`](codes.md#rules-too-slow) |
-| one step of a run, such as typing one file: 30 seconds | [`step-too-slow`](codes.md#step-too-slow) |
+| one step of a run, such as typing one file or reading its tree: 30 seconds | [`step-too-slow`](codes.md#step-too-slow) |
 | a reviewer call: its `timeout` | [`reviewer-unreachable`](codes.md#reviewer-unreachable) |
-| a file over 512 KiB, for its uses | [`uses-not-read`](codes.md#uses-not-read) |
 | one run: 1536 MiB of memory, or 85 percent of the machine's memory where that is less | [`memory-too-large`](codes.md#memory-too-large) |
+| one file: 536,870,888 bytes, the longest text Node can hold | [`file-too-large`](codes.md#file-too-large) |
 
 ## If it goes wrong
 
 - `step-too-slow` can come while Lawcheck gives a file its [type](concepts.md#type). A `content` expression of the law then takes too long on that file. Take `^(a|a)+$`: each `a` can match either branch. On a line of 80 `a` and a `!`, the expression tries every way to match, and the run goes over the limit. Write `^a+$` instead. It matches the same lines, with one way to match each `a`.
+- `step-too-slow` can also name the read of one file, such as 12 MB of quotes. Leave that file out of the types whose files Lawcheck reads for that step, as the `next:` line says.
 - The `next:` line of `memory-too-large` names the step that went past the limit. The fix depends on that step:
   - for a file whose uses Lawcheck reads, leave the file out of the types whose `may_use` is in force;
   - for a file that Lawcheck reads only for the names it declares, keep it out of the files git lists: run `git rm --cached` on it, and add a line to `.gitignore`;
-  - for a whole run, narrow the `paths` of the types whose `may_use` is in force, or run Lawcheck on a machine with more memory.
+  - for a file that a rule judges, leave the file out of the types that list the rule;
+  - for a whole run, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where 85 percent of its memory is less than 1,536 MiB.
 - [`internal`](codes.md#internal) is a fault of Lawcheck. Run the command again, and report the error if it comes back.
 
 Next: [The commands](commands.md)

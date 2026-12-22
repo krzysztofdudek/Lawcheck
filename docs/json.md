@@ -245,7 +245,7 @@ For a tree, from `explain <path> --tree --json`, these fields follow `schema` an
 |---|---|
 | `path` | the path from the root |
 | `language` | the language the reader parsed, such as `typescript`; null for a file with no reader |
-| `absent` | null, or why the tree is absent: `no-reader`, `too-large` or `reader-failed` |
+| `absent` | null, or why the tree is absent: `no-reader` or `reader-failed` |
 | `nodes` | every node of the tree, each before its children, in the order of the text; null when the tree is absent |
 | `nodes.type` | the node's type in the grammar |
 | `nodes.named` | false for a keyword or a punctuation mark, true for the other nodes |

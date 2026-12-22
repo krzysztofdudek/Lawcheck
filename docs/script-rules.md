@@ -114,12 +114,11 @@ A Vue or Svelte file gets the tree of its script blocks. Lawcheck parses that fi
 
 The tree of a file depends on its path and its text. The tree of a C or C++ header also depends on the other files of its folder: they decide whether Lawcheck reads it as C or as C++ ([Languages and uses](languages.md)). A [plain check](concepts.md#plain-check) and `--full` give a rule the same tree for the same file.
 
-The tree is absent in three cases:
+The tree is absent in two cases:
 
 | `absent` | When |
 |---|---|
 | `no-reader` | no reader reads the file's language ([Languages and uses](languages.md)), or a Vue or Svelte file has no script block |
-| `too-large` | the parsed text holds more than 512 KiB; Lawcheck reads the uses of no file larger than that either |
 | `reader-failed` | Lawcheck cannot load the grammar of the language, or the parser fails on the file |
 
 An absent tree stops nothing. The rule decides what to report for that file.

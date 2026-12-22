@@ -28,8 +28,7 @@ Five terms recur below. The root is the folder that holds `.lawcheck/`. A rule b
 | `rule-file-without-entry` | exit 2 | a file in `.lawcheck/rules/` outside `lib/` is no rule of the law, or a rule has both files | a rule file that the law does not name never runs |
 | `file-unreadable` | exit 2 | Lawcheck cannot read a file it must read | a file that cannot be read cannot be typed or judged |
 | `file-changed` | exit 2 | a file changes while a run reads it | findings over two versions of a file hold for neither |
-| `file-too-large` | exit 2 | one file passes its limit | a run holds every file it reads as text in memory, so one file may hold only so much |
-| `text-too-large` | exit 2 | the files a run reads hold more than 128 MiB of text | a run holds the text it reads in memory, so all of it may hold only so much |
+| `file-too-large` | exit 2 | one file passes its limit | a file is read as one text, and one text may hold only so much |
 | `file-unwritable` | exit 2 | Lawcheck cannot write a file or folder it must write | what Lawcheck cannot write is lost, so the run cannot say it is done |
 | `type-overlap` | exit 2 | two types of one level match one file | a file has one type, so the rules that bind it are never in doubt |
 | `base-unreachable` | exit 2 | the base names no commit, shares no history with `HEAD`, or the repository has no commit; or a CI job has no base | without its base a change cannot be told from debt |
@@ -426,13 +425,13 @@ next: run lawcheck check again once nothing writes to src/core/discount.ts
 
 One file goes over the limit of what Lawcheck reads from it. The limits are:
 
-- 16 MiB and 1,048,576 lines for a file read as text;
+- 536,870,888 bytes for a file read as text, which is the longest text Node can hold;
 - 1 MiB each for the law and the config;
 - 10,000 rules and 1,000 types for the law.
 
 **Typical cause**
 
-A type's `paths` match a generated file, a bundle or a data dump.
+A type's `paths` match a dump of data or a log.
 
 **Fix**
 
@@ -444,36 +443,10 @@ Make the file smaller. For a law or a config over 1 MiB, shorten that file. A fi
 $ lawcheck check --base main
 lawcheck: ERROR  1 error
 
-src/core/edge.ts  error[file-too-large]  the file holds 16,777,217 bytes, more than the 16 MiB a file read as text may hold
-  why:  a run holds every file it reads as text in memory, so one file may hold only so much
+src/core/edge.ts  error[file-too-large]  the file holds 600,000,000 bytes, more than the 536,870,888 a file read as text may hold
+  why:  a file is read as one text, and one text may hold only so much
 
-next: make src/core/edge.ts smaller than 16 MiB, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check
-```
-
-## text-too-large
-
-**Meaning**
-
-The files one run reads hold more than 128 MiB of text together. The error names the file that went over the limit.
-
-**Typical cause**
-
-The types match large files whose text adds up to more than 128 MiB, such as a folder of generated code or test data.
-
-**Fix**
-
-Make the files that the types match smaller, so that together they hold at most 128 MiB of text. You can add `!` patterns to the `paths` of the types instead. The user decides whether to leave files out.
-
-**Example**
-
-```text
-$ lawcheck check --base main
-lawcheck: ERROR  1 error
-
-src/core/big/t9.ts  error[text-too-large]  the text of the files read in this run reaches 141,557,827 bytes with this file, more than the 128 MiB one run may read
-  why:  a run holds the text it reads in memory, so all of it may hold only so much
-
-next: make the files that the types match smaller, so that together they hold at most 128 MiB of text, or ask the user to narrow the paths of the types in .lawcheck/law.yaml, then run lawcheck check
+next: make src/core/edge.ts hold at most 536,870,888 bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check
 ```
 
 ## file-unwritable
@@ -1021,19 +994,22 @@ The run went over the memory it may hold. Lawcheck ended the run before the syst
 
 The cause is one of these:
 
-- one file adds more than 384 MiB of memory while Lawcheck reads it;
+- one file takes more memory than the run has, such as a file of code of 24 MB, or a small one the parser cannot make sense of;
 - the run holds more than 1,536 MiB;
 - the run holds more than 85 percent of the machine's memory, on a machine where that share is below 1,536 MiB;
 - the system has less than 128 MiB of memory left.
+
+The limit counts the memory of Lawcheck's own process. In a container, the container's limit of memory counts as the machine's memory. The error names a file when that file alone took more than a quarter of what the run may hold.
 
 **Fix**
 
 The `next:` line names the step for the case. A type with a `may_use` list on it, or on a type above it, is a type whose files Lawcheck reads for their uses ([`may_use`](law.md#may-use)).
 
 - For one file that Lawcheck reads for its uses, leave the file out of every such type with a `!` pattern.
+- For one file that a rule judges, leave the file out of the types that list the rule.
 - For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
-- For a whole run over its memory, narrow the `paths` of those types, or run Lawcheck on a machine with more memory.
-- For a system short of memory, free memory on the machine.
+- For a whole run over its memory, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where 85 percent of its memory is less than 1,536 MiB.
+- For a system short of memory, free memory on the machine, or leave out the file that the error names.
 
 Lawcheck also reads a file for its uses when a script rule calls `uses()` on that file ([The uses](script-rules.md#the-uses)). The companion of a reviewer rule can call `uses()` too. The error then names that rule. Its `next:` line names the types whose files the rule judges, or says to keep the rule from calling `uses()` on the file. A rule that calls `tree()` makes Lawcheck read the [syntax tree](script-rules.md#the-syntax-tree) of the file. The error then names the rule and `tree()`. A law with no `may_use` list can end with this error too.
 
@@ -1045,7 +1021,7 @@ Lawcheck reads the uses of a file once per run, for the rule that asks first. Wh
 $ lawcheck check --base main
 lawcheck: ERROR  1 error
 
-cs/gen/Big.cs  error[memory-too-large]  the run grew by more than the 384 MiB of memory one file may add while reading what cs/gen/Big.cs declares
+cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares
   why:  a run past its memory would be ended by the system
 
 next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again
@@ -1055,18 +1031,19 @@ next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a
 
 **Meaning**
 
-One step of the run did not end within 30 seconds. Lawcheck counts two kinds of work as a step: giving one file its type, and one call of git. The error names the step.
+One step of the run did not end within 30 seconds. Lawcheck counts each of these as a step: giving one file its type, reading the tree or the uses of one file, and one call of git. The error names the step.
 
 **Typical cause**
 
-A pattern backtracks when matching it on a line takes a number of tries that grows with the length of the line. Lawcheck gives this code in two cases:
+Lawcheck gives this code in three cases:
 
-- a type's `content` pattern backtracks on a long line, such as `^(a|a)+$`;
+- a type's `content` pattern backtracks on a long line, such as `^(a|a)+$`, so matching it takes a number of tries that grows with the length of the line;
+- the parser needs more than 30 seconds for one file, such as 12 MB of quotes;
 - git does not answer.
 
 **Fix**
 
-For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For git, the error names the git command that hung. Run that command by hand to see what it waits for.
+For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For a file that is slow to read, leave it out of the types whose files Lawcheck reads for that step, as the `next:` line says. For git, the error names the git command that hung. Run that command by hand to see what it waits for.
 
 **Example**
 
@@ -1232,22 +1209,15 @@ next: fix src/core/report.ts:2
 
 **Meaning**
 
-A file falls under the `may_use` list of its own type, or of the nearest type above it that has one ([`may_use`](law.md#may-use)). Lawcheck cannot read the uses of some files under such a list. It cannot check the list for those files. It reports them in one of three ways:
-
-- for files with no reader, a warning at the type's line of the law;
-- for a changed file over 512 KiB, an error at the file;
-- for a file over 512 KiB in debt, a warning at the file.
+A file falls under the `may_use` list of its own type, or of the nearest type above it that has one ([`may_use`](law.md#may-use)). Lawcheck cannot read the uses of some files under such a list. It cannot check the list for those files. It reports them with one warning at the type's line of the law.
 
 **Typical cause**
 
-The cause is one of these:
-
-- a type's `paths` take files in a language that Lawcheck has no reader for, such as `.json` files;
-- a file is over 512 KiB.
+A type's `paths` take files in a language that Lawcheck has no reader for, such as `.json` files.
 
 **Fix**
 
-Leave the files out of the type with a `!` pattern, such as `"!src/**/*.json"`, or make the large file smaller. `lawcheck docs languages` lists what Lawcheck reads.
+Leave the files out of the type with a `!` pattern, such as `"!src/**/*.json"`. `lawcheck docs languages` lists what Lawcheck reads.
 
 **Example**
 

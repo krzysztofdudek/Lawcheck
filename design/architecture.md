@@ -224,11 +224,12 @@ A check judges its files in portions of 8 MiB, so what it holds of their texts, 
 
 | Module | What it does | What it keeps |
 |---|---|---|
-| `src/steps/running/portion/texts.ts` | cuts a list of typed files as it reads them | nothing |
+| `src/steps/running/portion/texts.ts` | cuts a list of typed files by the size the first look at each found | nothing |
 | `src/core/doors/readers.ts` | gives one reader for one state of the repository, which lets go of what it read for a portion | what `run-names.ts` holds |
 | `src/adapters/readers/run-names.ts` | holds the names a language declares, read once, before the first portion that needs them | the declared names and the globals, for the run |
+| `src/adapters/readers/own-thread.ts`, `src/parser/found-in.ts` | read a file over 8 MiB in a thread that ends with it: its tree, or its uses and the names it declares. The pool's threads end before it, and one runner at a time judges it | nothing |
 | `src/adapters/readers/` | one parse gives the tree and the uses, and `kept-trees.ts`, `uses-reads.ts` and the bound of the trees go (not built yet) | the trees and the uses of the portion |
-| `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, the uses, the names (not built yet) | the grammars of the thread |
+| `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, or the uses and the names. A file up to 8 MiB still asks for the tree alone (the rest is not built yet) | the grammars of the thread |
 | `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another, and its 600 seconds | the runners, for the run |
 | `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches (not built yet) | one number |
 | `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` (not built yet) | nothing |
