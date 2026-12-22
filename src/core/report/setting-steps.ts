@@ -4,16 +4,15 @@ import { CONFIG, LOCAL_CONFIG } from './paths.js';
 export type SettingPlaces = Partial<Record<string, string>>;
 
 export interface Place {
-  // Who takes a step on the setting: config.yaml is the user's, and a variable or the config of one machine is the reader's own.
+  // Who takes a step on the setting: the files are the user's, and so is the limit of calls, which is money; another variable is the reader's own.
   ask: '' | 'ask the user to ';
   name: string;
 }
 
 export function placeOfSetting(key: string, from: SettingPlaces | undefined, note = ''): Place {
   const set = from?.[key];
-  if (set === LOCAL_CONFIG) return { ask: '', name: `reviewer.${key}${note} in ${LOCAL_CONFIG}` };
-  if (set !== undefined && set !== CONFIG) return { ask: '', name: `${set}${note}` };
-  return { ask: 'ask the user to ', name: `reviewer.${key}${note} in ${CONFIG}` };
+  if (set !== undefined && set !== CONFIG && set !== LOCAL_CONFIG) return { ask: key === 'max_calls' ? 'ask the user to ' : '', name: `${set}${note}` };
+  return { ask: 'ask the user to ', name: `reviewer.${key}${note} in ${set ?? CONFIG}` };
 }
 
 export function raiseStep(key: string, from: SettingPlaces | undefined, note = ''): string {
