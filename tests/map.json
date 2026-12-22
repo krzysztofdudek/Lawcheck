@@ -11,7 +11,8 @@
   ".lawcheck/law.yaml": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts",
-    "tests/acceptance/self-law-process.test.ts"
+    "tests/acceptance/self-law-process.test.ts",
+    "tests/acceptance/self-law-outside.test.ts"
   ],
   ".lawcheck/rules/commands-stay-apart.mjs": [
     "tests/acceptance/self-law.test.ts",
@@ -40,17 +41,24 @@
   ".lawcheck/rules/layer-imports.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts",
-    "tests/acceptance/self-law-process.test.ts"
+    "tests/acceptance/self-law-process.test.ts",
+    "tests/acceptance/self-law-outside.test.ts"
   ],
   ".lawcheck/rules/lib/code.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts",
-    "tests/acceptance/self-law-process.test.ts"
+    "tests/acceptance/self-law-process.test.ts",
+    "tests/acceptance/self-law-outside.test.ts"
   ],
   ".lawcheck/rules/lib/functions.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts",
     "tests/acceptance/self-law-process.test.ts"
+  ],
+  ".lawcheck/rules/lib/names.mjs": [
+    "tests/acceptance/self-law-outside.test.ts",
+    "tests/acceptance/self-law.test.ts",
+    "tests/acceptance/self-law-rules.test.ts"
   ],
   ".lawcheck/rules/lib/state.mjs": [
     "tests/acceptance/self-law.test.ts",
@@ -60,7 +68,8 @@
   ".lawcheck/rules/lib/tree.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts",
-    "tests/acceptance/self-law-process.test.ts"
+    "tests/acceptance/self-law-process.test.ts",
+    "tests/acceptance/self-law-outside.test.ts"
   ],
   ".lawcheck/rules/lines-stay-readable.mjs": [
     "tests/acceptance/self-law.test.ts",
@@ -98,7 +107,8 @@
   ".lawcheck/rules/pure-layers.mjs": [
     "tests/acceptance/self-law.test.ts",
     "tests/acceptance/self-law-rules.test.ts",
-    "tests/acceptance/self-law-process.test.ts"
+    "tests/acceptance/self-law-process.test.ts",
+    "tests/acceptance/self-law-outside.test.ts"
   ],
   ".lawcheck/verdicts": [
     "tests/acceptance/self-law.test.ts"
