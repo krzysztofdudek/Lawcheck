@@ -629,6 +629,7 @@
     "tests/environments/git-faults.test.ts",
     "tests/limits/internals.test.ts",
     "tests/limits/signals.test.ts",
+    "tests/limits/writes.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"

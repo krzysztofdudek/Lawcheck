@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeSync, openSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, setRule, withSample, write } from '../acceptance/helpers.ts';
-import { CLI, platformSkip, startByHand, startProgram } from '../harness/tool.ts';
-import { assertSameText } from './support.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, pathWith, programDir, setRule, startLawcheck, withSample, write } from '../acceptance/helpers.ts';
+import { CLI, platformSkip, startByHand, startProgram, waitUntil } from '../harness/tool.ts';
+import { assertSameText, run } from './support.ts';
 
 const LOST = /^error\[file-unwritable\]  standard output cannot be written \(([A-Z]+)\), so the result is lost\n$/;
 
@@ -131,4 +131,167 @@ test('test 1355: a run that memory-too-large ends while its caller has not taken
     },
     { onMain: (s) => setRule(s, 'no-console', floodThenUses) },
   );
+});
+
+// The hook brings the main thread, at the exit of the process, into the state a large result can leave it in: V8 compiles its functions on a background thread, and that thread needs memory while the bytes of the result have put the heap far past its limit and a collection has begun. How many calls V8 wants before it compiles a function differs between versions of Node, so each function is called one time more than the one before it. In that state process.exit hangs in some runs and not in others, so the hook also writes how the run left: a call of process.exit is red on every try.
+const COMPILES_AT_EXIT = [
+  "import { isMainThread, MessageChannel, receiveMessageOnPort } from 'node:worker_threads';",
+  "import { writeFileSync } from 'node:fs';",
+  'if (isMainThread) {',
+  "  const lines = Array.from({ length: 5000 }, (_, k) => `if (a[${k % 60}] > ${k}) s += a[${k % 60}] * ${k}; else s ^= a[${k % 60}] + s;`).join('\\n');",
+  '  const input = Array.from({ length: 60 }, (_, i) => i);',
+  '  const held = [];',
+  '  const exit = process.exit;',
+  "  let left = 'by itself';",
+  "  process.exit = function (code) { left = 'by process.exit'; return exit.call(process, code); };",
+  "  process.on('exit', () => {",
+  "    const large = Array.from({ length: 6 }, (_, i) => new Function('a', `let s = ${i}; ${lines} return s;`));",
+  '    large.forEach((one, calls) => { for (let i = 0; i < calls; i++) one(input); });',
+  '    const { port1, port2 } = new MessageChannel();',
+  '    const bytes = new ArrayBuffer(64 * 1024 * 1024);',
+  '    port2.postMessage(bytes, [bytes]);',
+  '    gc();',
+  '    for (const one of large) one(input);',
+  '    held.push(receiveMessageOnPort(port1).message, new ArrayBuffer(1024 * 1024));',
+  "    writeFileSync(process.env.LAWCHECK_TEST_EXIT, left);",
+  '  });',
+  '}',
+  '',
+].join('\n');
+const COMPILE_IN_BACKGROUND = ['--expose-gc', '--concurrent-sparkplug', '--baseline-batch-compilation-threshold=1', '--invocation-count-for-feedback-allocation=1'];
+
+test('test 1900: a run ends by itself, with its whole result and its code, while V8 still compiles code of the main thread and waits for that thread to collect its heap', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'compiles.mjs');
+    const seen = join(dir, 'exit.txt');
+    writeFileSync(hook, COMPILES_AT_EXIT);
+    write(s, 'src/core/discount.ts', "console.log('x');\n");
+    const result = await run(s, ['check', '--base', 'main', '--json'], { env: { LAWCHECK_TEST_EXIT: seen }, node: [...COMPILE_IN_BACKGROUND, '--import', pathToFileURL(hook).href], outside: ['exit.txt'] });
+    assert.equal(result.code, 1);
+    assert.equal(JSON.parse(result.stdout).result, 'fail');
+    assert.equal(readFileSync(seen, 'utf8'), 'by itself');
+  });
+});
+
+test('test 1901: a run exits with its code although a module of the user holds the process with a timer', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'timer.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (isMainThread) setInterval(() => {}, 60_000);\n");
+    write(s, 'src/core/discount.ts', "console.log('x');\n");
+    const result = await run(s, ['check', '--base', 'main', '--json'], { node: ['--import', pathToFileURL(hook).href] });
+    assert.equal(result.code, 1);
+    assert.equal(JSON.parse(result.stdout).result, 'fail');
+  });
+});
+
+// The hook writes how the run left. In a process whose memory holds a large result, process.exit can wait forever for a thread of V8, but only now and then, so a call of it is red on every try.
+const LEFT_BY = [
+  "import { isMainThread } from 'node:worker_threads';",
+  "import { writeFileSync } from 'node:fs';",
+  "if (isMainThread && (process.argv[1] ?? '').endsWith('cli.js')) {",
+  '  const exit = process.exit;',
+  "  let left = 'by itself';",
+  "  process.exit = function (code) { left = 'by process.exit'; return exit.call(process, code); };",
+  "  process.on('exit', () => writeFileSync(process.env.LAWCHECK_TEST_EXIT, left));",
+  '}',
+  '',
+].join('\n');
+
+function leftBy(dir: string): { env: NodeJS.ProcessEnv; left: () => string } {
+  const hook = join(dir, 'left.mjs');
+  const seen = join(dir, 'exit.txt');
+  writeFileSync(hook, LEFT_BY);
+  return { env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}`, LAWCHECK_TEST_EXIT: seen }, left: () => readFileSync(seen, 'utf8') };
+}
+
+test('test 1902: a run that a signal ends while its caller has not taken the result or standard error ends by itself, without process.exit', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  const many = "export function check({ files: [file] }) { const out = []; for (let i = 0; i < 9000; i++) out.push({ line: 1, message: `${file.path} ${i} ${'x'.repeat(375)}` }); return out; }\n";
+  const flood = "export function check() { const line = 'noise '.repeat(100); for (let i = 0; i < 20000; i++) console.log(line); return [{ message: 'm' }]; }\n";
+  await withSample(
+    async (s, dir) => {
+      const { env, left } = leftBy(dir);
+      const result = await startProgram([LATE_READER, CLI, 'signal', 'check', '--full', '--json'], s, GIT_ENV, { env, stderr: /^error\[stopped\]  stopped by SIGTERM\n$/, outside: ['exit.txt'] }).ended;
+      assert.equal(result.code, 2);
+      assert.ok(result.stdout.length < 9_000_000, `the caller took ${result.stdout.length} characters`);
+      assert.equal(left(), 'by itself');
+    },
+    { onMain: (s) => setRule(s, 'no-console', many) },
+  );
+  await withSample(
+    async (s, dir) => {
+      write(s, 'src/core/discount.ts', 'export const d = 1;\n');
+      const { env, left } = leftBy(dir);
+      const running = startProgram([LATE_READER, CLI, 'exit', 'check', '--base', 'main', '--json'], s, GIT_ENV, { env, stderr: /^noise /, outside: ['exit.txt'] });
+      await running.output(/\n\}\n$/, 'stdout');
+      running.kill('SIGTERM');
+      const result = await running.ended;
+      assert.equal(result.code, 1);
+      assert.ok(result.stderr.length < 'noise '.repeat(100).length * 20_000);
+      assert.equal(left(), 'by itself');
+    },
+    { onMain: (s) => setRule(s, 'no-console', flood) },
+  );
+});
+
+test('test 1905: a signal ends a run whose caller takes neither the result nor standard error, though the line that says it was stopped can no longer be written', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  const both = "export function check({ files: [file] }) { const line = 'noise '.repeat(100); for (let i = 0; i < 20000; i++) console.log(line); const out = []; for (let i = 0; i < 9000; i++) out.push({ line: 1, message: `${file.path} ${i} ${'x'.repeat(375)}` }); return out; }\n";
+  await withSample(
+    async (s, dir) => {
+      const { env, left } = leftBy(dir);
+      const result = await startProgram([LATE_READER, CLI, 'signal', 'check', '--full', '--json'], s, GIT_ENV, { env, stderr: /^noise /, outside: ['exit.txt'] }).ended;
+      assert.equal(result.code, 2);
+      assert.ok(result.stdout.length < 9_000_000, `the caller took ${result.stdout.length} characters`);
+      assert.ok(!result.stderr.includes('error[stopped]'));
+      assert.equal(left(), 'by itself');
+    },
+    { onMain: (s) => setRule(s, 'no-console', both) },
+  );
+});
+
+test('test 1903: a signal while git runs ends the run by itself, though a program git started still holds the output of git', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  await withSample(async (s, dir) => {
+    const { env, left } = leftBy(dir);
+    const started = join(dir, 'git.started');
+    write(dir, 'bin/git', `#!/bin/sh\ncase "$*" in *"ls-files -z --cached"*) sleep 3 & : > "${started}"; exec sleep 30;; esac\nexec "${join(programDir('git'), 'git')}" "$@"\n`);
+    chmodSync(join(dir, 'bin', 'git'), 0o755);
+    const running = startLawcheck(s, ['check', '--base', 'main'], { env: { ...env, PATH: pathWith(join(dir, 'bin')) }, outside: ['git.started', 'exit.txt'] });
+    assert.ok(await waitUntil(() => existsSync(started), 'RUN_BUDGET_MS'), 'git did not start');
+    running.kill('SIGTERM');
+    const result = await running.ended;
+    assert.match(result.stdout, /^error\[stopped\]  stopped by SIGTERM$/m);
+    assert.equal(result.code, 2);
+    assert.equal(left(), 'by itself');
+  });
+});
+
+// The hook holds the process after the run is over, and sends the signal once the worker of the command has ended, so it always comes while the run leaves.
+const SIGNAL_WHILE_LEAVING = [
+  "import workers from 'node:worker_threads';",
+  "import { syncBuiltinESMExports } from 'node:module';",
+  'if (workers.isMainThread) {',
+  '  setInterval(() => {}, 60_000);',
+  '  const Base = workers.Worker;',
+  "  workers.Worker = class extends Base { constructor(...args) { super(...args); this.once('exit', () => process.kill(process.pid, 'SIGTERM')); } };",
+  '  syncBuiltinESMExports();',
+  '}',
+  '',
+].join('\n');
+
+test('test 1904: a signal after the whole result is written leaves the result, its code and an empty standard error', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'signal.mjs');
+    writeFileSync(hook, SIGNAL_WHILE_LEAVING);
+    const result = await run(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href] });
+    assert.equal(result.stdout, 'lawcheck: PASS  nothing changed against main\n');
+    assert.equal(result.stderr, '');
+    assert.equal(result.code, 0);
+  });
 });

@@ -19,6 +19,24 @@ export interface Ended {
   overran: boolean;
 }
 
+function isWhole(stdout: string): boolean {
+  try {
+    JSON.parse(stdout);
+    return true;
+  } catch {
+    // Text that is cut is no JSON, and that is the answer here.
+    return false;
+  }
+}
+
+// A run the harness ended had either not finished its work or given its whole answer and then not ended, which no slow machine explains, so the message says which. Only a document of --json shows by itself that it is whole.
+export function overrunProblem(budget: number, { stdout, lastMs, waits = [] }: { stdout: string; lastMs: number | null; waits?: string[] | undefined }): Problem {
+  const printed = lastMs === null ? 'it had printed nothing' : `it last printed ${lastMs} ms after its start`;
+  const whole = isWhole(stdout) ? ', and standard output holds a whole JSON document: it gave its answer and hung' : '';
+  const threads = waits.length === 0 ? '' : `; its threads waited in: ${waits.join(', ')}`;
+  return ['harness-6', `the run did not end within its budget of ${budget} ms; ${printed}${whole}${threads}`];
+}
+
 const CATCHABLE: NodeJS.Signals[] = ['SIGTERM', 'SIGINT', 'SIGHUP'];
 
 export function caughtSignal(sent: NodeJS.Signals | null): boolean {

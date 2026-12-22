@@ -8,11 +8,14 @@ type Where = 'stdout' | 'stderr';
 export class Streams {
   stdout = '';
   stderr = '';
+  // When the run last printed anything, by the clock of the harness.
+  last: number | null = null;
   readonly bytes: { stdout: Buffer[]; stderr: Buffer[] } = { stdout: [], stderr: [] };
   private readonly live = { stdout: new StringDecoder('utf8'), stderr: new StringDecoder('utf8') };
   private readonly waiting: { pattern: RegExp; where: Where; done: (m: RegExpExecArray) => void }[] = [];
 
   take(where: Where, chunk: Buffer): void {
+    this.last = Date.now();
     this.bytes[where].push(chunk);
     this[where] += this.live[where].write(chunk);
     for (const w of [...this.waiting]) {
