@@ -42,17 +42,25 @@ export class Lifetime {
     if (child.pid === undefined) return;
     this.runners.add(child);
     this.guard.tell(guardLine({ about: 'runner', adding: true, pid: child.pid }), true);
+    // Windows may give the id of a runner that ended by itself to a stranger, which the guard would take for the runner.
+    if (process.platform === 'win32') child.once('exit', () => this.forgetRunner(child));
   }
 
   releaseRunner(child: ChildProcess): void {
-    if (this.runners.delete(child)) this.guard.tell(guardLine({ about: 'runner', adding: false, pid: child.pid! }), false);
+    this.forgetRunner(child);
     child.kill('SIGKILL');
+  }
+
+  private forgetRunner(child: ChildProcess): void {
+    if (this.runners.delete(child)) this.guard.tell(guardLine({ about: 'runner', adding: false, pid: child.pid! }), false);
   }
 
   // started is the time just before the program was started, which the guard takes as a time before the program was made.
   watchGroup(pid: number, started?: number, running: () => boolean = () => true): void {
     this.groups.push({ pid, started, running });
-    this.guard.tell(guardLine({ about: 'group', adding: true, pid, started }), true);
+    // A tool killed before the guard looks at it again still shows by this time that it ran when the program had started.
+    const alive = process.platform === 'win32' ? guardLine({ about: 'alive', at: Date.now() }) : '';
+    this.guard.tell(guardLine({ about: 'group', adding: true, pid, started }) + alive, true);
   }
 
   killGroup(pid: number, signal: NodeJS.Signals, running = true): boolean {
@@ -60,8 +68,12 @@ export class Lifetime {
   }
 
   // Outside Windows a group keeps its number while any process of it lives, and the system gives a free number again only after it has gone through the others, so at the moment the tool sees the program end the number is still the group's: the group is ended then, for what the program left in it, and the guard forgets it.
+  // On Windows the id is the program's until Node closes its handle to the program, which it does only after the listeners of the program's exit return. A caller calls this in such a listener, so the guard is told of the end before the id can be a stranger's. It keeps the group until the call is over, as a tool killed before that still leaves what the program had started.
   programEnded(pid: number, started?: number): void {
-    if (process.platform === 'win32') return;
+    if (process.platform === 'win32') {
+      if (this.groupAt(pid, started) >= 0) this.guard.tell(guardLine({ about: 'end', pid, started, at: Date.now() }), false);
+      return;
+    }
     killTree(this.env, pid, 'SIGKILL');
     this.forgetGroup(pid, started);
   }
@@ -72,10 +84,14 @@ export class Lifetime {
   }
 
   private forgetGroup(pid: number, started?: number): void {
-    const at = this.groups.findIndex((group) => group.pid === pid && group.started === started);
+    const at = this.groupAt(pid, started);
     if (at < 0) return;
     this.groups.splice(at, 1);
     this.guard.tell(guardLine({ about: 'group', adding: false, pid, started }), false);
+  }
+
+  private groupAt(pid: number, started: number | undefined): number {
+    return this.groups.findIndex((group) => group.pid === pid && group.started === started);
   }
 
   // A folder made before the guard knows of it outlives a tool killed by SIGKILL in between, so the guard learns its name first and the folder is made after.

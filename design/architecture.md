@@ -20,7 +20,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
    - `src/steps/opening/law-changes.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
 5. `src/output/check.ts` renders the report as text or as JSON, and `src/output/safe.ts` escapes every character that `I-out-1` keeps out of the output. Exit 0 is a pass, 1 a failure, 2 an error.
 
-`src/guard/guard.ts` is a separate process. It ends the runners, program calls and temporary folders that would outlive the tool when the tool itself is killed.
+`src/guard/guard.ts` is a separate process. It ends the runners, program calls and temporary folders that would outlive the tool when the tool itself is killed. On Windows it ends a process only when the times of making tell that the tool started it, or that it descends from one the tool started (decision 239).
 
 ## The source files
 

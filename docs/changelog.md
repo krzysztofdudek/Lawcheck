@@ -7,6 +7,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - On Windows, the hooks of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hooks now end a run by its id only while it is still running.
+- On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
 
 ## [0.1.0] - 2026-11-27
 

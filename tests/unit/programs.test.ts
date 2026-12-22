@@ -8,9 +8,10 @@ import * as ends from '../../dist/adapters/processes/end-program.js';
 import { findProgram } from '../../dist/adapters/processes/find-program.js';
 import * as tables from '../../dist/adapters/processes/process-table.js';
 import { startProgram } from '../../dist/adapters/processes/start-program.js';
+import { withScene } from './guard-scene.ts';
 
 const { createdIn, descendantsIn, ticksAt } = tables;
-type Listed = { pids: number[]; floor?: string; since?: Map<number, string>; gone?: string };
+type Listed = { pids: number[]; floor?: string; since?: Map<number, string>; gone?: string; ended?: Map<number, string> };
 const stillListed: (before: string, after: string, listed: Listed) => number[] = tables.stillListed;
 const toEnd: (before: string, after: string, listed: Listed) => number[] = tables.toEnd;
 const killTree = (pid: number, signal: NodeJS.Signals, orphans?: boolean): boolean => ends.killTree(process.env, pid, signal, orphans);
@@ -188,4 +189,154 @@ test('test 1121: below a root the list made after the end no longer shows, the g
   assert.deepEqual(toEnd('', taken, { pids: [100], floor: '400', since: new Map([[100, '480']]), gone: '600' }).sort((a, b) => a - b), [101, 102]);
   const running = ['100 1 500', '101 100 501', '300 100 620', ''].join('\r\n');
   assert.deepEqual(toEnd(before, running, { pids: [100], floor: '400', since: new Map(), gone: '600' }).sort((a, b) => a - b), [100, 101, 300]);
+});
+
+test('test 1567: a process an earlier list shows with a root\'s id is the root only when it was made before the tool saw the root end, and before the tool was last known to run, and below that id nothing made from then on is the root\'s', () => {
+  const since = new Map([[100, '480']]);
+  const stranger = ['101 100 501', '100 1 620', '300 100 630', ''].join('\r\n');
+  const alone = ['101 100 501', '300 100 630', ''].join('\r\n');
+  const ended = new Map([[100, '600']]);
+  for (const [says, roots] of [['ended', { ended, gone: '900' }], ['gone', { gone: '600' }]] as const) {
+    for (const list of [stranger, alone]) {
+      assert.deepEqual(toEnd(list, list, { pids: [100], floor: '400', since, ...roots }), [101], `${says}: ${list}`);
+      assert.deepEqual(stillListed(list, list, { pids: [100], floor: '400', since, ...roots }), [101], `${says}: ${list}`);
+    }
+  }
+});
+
+test('test 1568: an earlier list that shows both a root and a child made below its id after the tool was last known to run ends that child only when the later list still shows the root', () => {
+  const before = ['100 1 500', '101 100 501', '300 100 630', ''].join('\r\n');
+  const roots = { pids: [100], floor: '400', since: new Map([[100, '480']]), gone: '600' };
+  assert.deepEqual(toEnd(before, ['101 100 501', '300 100 630', ''].join('\r\n'), roots), [101]);
+  assert.deepEqual(toEnd(before, before, roots).sort((a, b) => a - b), [100, 101, 300]);
+});
+
+test('test 1569: a process whose time of making the list does not give is not taken for a root\'s', () => {
+  const list = ['101 100', '102 100 501', ''].join('\r\n');
+  assert.deepEqual(toEnd('', list, { pids: [100], floor: '400', since: new Map([[100, '480']]), gone: '600' }), [102]);
+});
+
+const PROGRAM = 4_000_004;
+const CHILD = 4_000_008;
+const MIDDLE = 4_000_012;
+const GRANDCHILD = 4_000_016;
+const LATE = 4_000_020;
+const STRANGER_CHILD = 4_000_024;
+const RUNNER = 4_000_028;
+const ELSEWHERE = 4;
+
+test('test 1560: on Windows the guard of a tool killed after a program ended and before its call was over leaves alive the process that took the program\'s id, with its child, and ends what the program left', async () => {
+  await withScene(async (scene) => {
+    const started = await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const child = scene.made(CHILD, PROGRAM);
+    await scene.lists([program, child]);
+    await scene.tool('ended', PROGRAM, started);
+    const stranger = scene.made(PROGRAM, ELSEWHERE);
+    const its = scene.made(STRANGER_CHILD, PROGRAM);
+    await scene.lists([child, stranger, its]);
+    await scene.killTool();
+    assert.deepEqual(await scene.ended(), [CHILD]);
+  });
+});
+
+test('test 1561: on Windows the guard of a tool killed after a program ended and before its call was over leaves alive the child of a process that took the program\'s id and ended too', async () => {
+  await withScene(async (scene) => {
+    const started = await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const child = scene.made(CHILD, PROGRAM);
+    await scene.lists([program, child]);
+    await scene.tool('ended', PROGRAM, started);
+    const its = scene.made(STRANGER_CHILD, PROGRAM);
+    await scene.lists([child, its]);
+    await scene.killTool();
+    assert.deepEqual(await scene.ended(), [CHILD]);
+  });
+});
+
+test('test 1562: on Windows the guard that has listed the processes between the tool\'s end and its own next look at the tool leaves alive the process that took a program\'s id in that time, with its child, and ends what the program left', async () => {
+  await withScene(async (scene) => {
+    await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const child = scene.made(CHILD, PROGRAM);
+    await scene.lists([program, child]);
+    scene.holdLooks();
+    await scene.killTool();
+    const stranger = scene.made(PROGRAM, ELSEWHERE);
+    const its = scene.made(STRANGER_CHILD, PROGRAM);
+    await scene.lists([child, stranger, its]);
+    assert.deepEqual(await scene.ended(), [CHILD]);
+  });
+});
+
+test('test 1563: on Windows the guard leaves alive the child of a process that took a program\'s id between the tool\'s end and the guard\'s next look at the tool, and ended too', async () => {
+  await withScene(async (scene) => {
+    await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const child = scene.made(CHILD, PROGRAM);
+    await scene.lists([program, child]);
+    scene.holdLooks();
+    await scene.killTool();
+    const its = scene.made(STRANGER_CHILD, PROGRAM);
+    await scene.lists([child, its]);
+    assert.deepEqual(await scene.ended(), [CHILD]);
+  });
+});
+
+test('test 1564: on Windows the guard of a tool killed while a program runs ends the whole tree the program left, also below a process of it that has ended and what its processes started after the kill', async () => {
+  await withScene(async (scene) => {
+    await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const child = scene.made(CHILD, PROGRAM);
+    const middle = scene.made(MIDDLE, PROGRAM);
+    const grandchild = scene.made(GRANDCHILD, MIDDLE);
+    await scene.lists([program, child, middle, grandchild]);
+    await scene.killTool();
+    await scene.guardFindsToolGone();
+    const late = scene.made(LATE, CHILD);
+    await scene.lists([child, grandchild, late]);
+    assert.deepEqual(await scene.ended(), [CHILD, GRANDCHILD, LATE]);
+  });
+});
+
+test('test 1565: on Windows the guard of a tool killed during a program call leaves alive the process that took the id of a rule runner that had ended by itself, with its child', async () => {
+  await withScene(async (scene) => {
+    await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    await scene.tool('runner', RUNNER);
+    await scene.lists([program, scene.made(RUNNER, ELSEWHERE)]);
+    await scene.tool('runner-ended', RUNNER);
+    await scene.lists([program, scene.made(RUNNER, ELSEWHERE), scene.made(STRANGER_CHILD, RUNNER)]);
+    await scene.killTool();
+    assert.deepEqual(await scene.ended(), [PROGRAM]);
+  });
+});
+
+test('test 1566: on Windows the guard of a tool killed during a program call leaves alive the child of an earlier holder of a rule runner\'s id, which its last list still showed', async () => {
+  await withScene(async (scene) => {
+    await scene.tool('start', PROGRAM);
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const holder = scene.made(RUNNER, ELSEWHERE);
+    const its = scene.made(STRANGER_CHILD, RUNNER);
+    await scene.lists([program, holder, its]);
+    scene.holdLists();
+    await scene.tool('runner', RUNNER);
+    await scene.killTool();
+    await scene.lists([its]);
+    assert.deepEqual(await scene.ended(), []);
+  });
+});
+
+test('test 1571: on Windows the guard that did not look at the tool from a program\'s start to the tool\'s end ends what the program had started before the tool told of it', async () => {
+  await withScene(async (scene) => {
+    await scene.lists([]);
+    scene.holdLooks();
+    const program = scene.made(PROGRAM, ELSEWHERE);
+    const child = scene.made(CHILD, PROGRAM);
+    await scene.lists([program, child]);
+    await scene.tool('told', PROGRAM, program.at);
+    await scene.killTool();
+    await scene.lists([child]);
+    assert.deepEqual(await scene.ended(), [CHILD]);
+  });
 });

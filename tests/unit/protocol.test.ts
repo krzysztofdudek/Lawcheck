@@ -26,6 +26,19 @@ test('test 1527: a line to the guard reads back as what the tool wrote, and a te
   for (const text of ['', 'w', '+', '-', '+g', '+x12', '-0', '+1.5', '12']) assert.equal(readGuardLine(text), null, text);
 });
 
+test('test 1570: the time at which the tool ran and the end of a program read back from their lines to the guard', () => {
+  const lines = [
+    [{ about: 'alive', at: 1_700_000_000_000 }, '+a1700000000000\n'],
+    [{ about: 'end', pid: 12, at: 1_700_000_000_500, started: 1_700_000_000_000 }, '-e12 1700000000500 1700000000000\n'],
+    [{ about: 'end', pid: 12, at: 1_700_000_000_500, started: undefined }, '-e12 1700000000500\n'],
+  ] as const;
+  for (const [line, text] of lines) {
+    assert.equal(guardLine(line), text);
+    assert.deepEqual(readGuardLine(text.slice(0, -1)), line);
+  }
+  for (const text of ['+a', '-a5', '+a5 6', '+e12 5', '-e12', '-e0 5', '-e12 x']) assert.equal(readGuardLine(text), null, text);
+});
+
 const TREE = { language: 'typescript', tree: { types: ['program'], fields: [], nodes: new Int32Array(8) }, absent: null };
 
 const TO_RUNNER = [
