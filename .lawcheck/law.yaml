@@ -203,20 +203,16 @@ types:
     rules: [layer-imports, modules-only-declare, no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
     types:
       plugin-program:
-        about: The hook as a program. The agent's host starts it once for each event.
+        about: The hook as a program. The agent's host starts it once for each session start.
         paths: ["plugin/hooks/*.mjs"]
-        may_use: [plugin-event, plugin-part]
-      plugin-event:
-        about: One module for each moment the hook answers.
-        paths: ["plugin/hooks/events/**"]
-        may_use: [plugin-event, plugin-part]
+        may_use: [plugin-part]
       plugin-part:
-        about: What the events share, such as the state of a session, the snapshot of a turn, programs and texts.
-        paths: ["plugin/hooks/lib/**"]
+        about: What the hook is made of, such as the answer to a session start, the start of Lawcheck and the texts.
+        paths: ["plugin/hooks/*/**"]
         may_use: [plugin-part]
 
   plugin-settings:
-    about: The plugin's manifests and its hook settings, which the agents' hosts read.
+    about: The plugin's manifests and the settings of its hook, which the agents' hosts read.
     paths: ["plugin/**/*.json"]
 
   build-script:

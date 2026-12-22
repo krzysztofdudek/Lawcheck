@@ -214,14 +214,20 @@ The runner, the guard and the thread that parses are programs of their own, and 
 
 ## The plugin
 
-The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it. It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. `plugin/hooks/hooks.json` maps four events to `plugin/hooks/lawcheck-hook.mjs`:
+The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it. It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. It has one hook: `plugin/hooks/hooks.json` maps the session start to `plugin/hooks/lawcheck-hook.mjs`, which hands the agent the output of `lawcheck prime`. `codex.json` and `copilot.json` beside it map the same event in Codex and in Copilot CLI. The plugin checks no file and keeps none; the gate of the repository judges the code ([decision 240](decisions.md#240-the-plugin-has-one-hook-the-session-start-and-the-gate-of-the-repository-checks-the-code)).
 
-- at the session start, the hook gives the agent the output of `lawcheck prime`;
-- when the user sends a prompt, it records the state of the turn;
-- after `Write`, `Edit` or `NotebookEdit`, it runs `lawcheck check ./<file>` and hands a breach to the agent;
-- before the agent finishes, it runs `lawcheck check` on the files that changed in the turn and sends the agent back, at most three times, while they break the law.
+`.lawcheck/law.yaml` has two types for its code. `plugin-program` is the program that the agent starts: it reads the arguments and the input, and prints one answer. `plugin-part` is every folder below `plugin/hooks/`, and no part may use the program:
 
-`snapshot.mjs` lists the files of a turn with git, `turn.mjs` finds the waivers and the files of the law that a turn added or changed and writes the message about them, `state.mjs` keeps the state of a session, `start.mjs` finds and starts programs, `fit.mjs` cuts a text to the size Claude Code takes, and `names.mjs` holds its own copy of the file name escapes of `src/core/text/names.ts`.
+| File | What it holds |
+|---|---|
+| `lib/session-start.mjs` | the answer to a session start: the primer, or the text that stands in for it |
+| `lib/hosts.mjs` | what differs between the agents, and the folder the session runs in |
+| `lib/repository.mjs` | the root of the law, and the command that starts Lawcheck there |
+| `lib/lawcheck.mjs`, `lib/call.mjs`, `lib/deadline.mjs` | the run of `lawcheck prime`, and its end at the deadline or at a signal |
+| `lib/programs.mjs` | how a program is found, started and ended on each system |
+| `lib/messages.mjs`, `lib/fit.mjs`, `lib/text.mjs` | the texts, their size, and their characters |
+
+The plugin shares no code with the tool, so `programs.mjs`, `repository.mjs`, `messages.mjs` and `text.mjs` hold copies of small pieces of it. Test 1520 lists each copy and holds it equal to the tool's.
 
 ## The tests
 
