@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ALLOWED_NAMES } from './allowed-names.ts';
-import { stringsOf } from './spec-map.ts';
+import { stringsOf } from './blank.ts';
 
 // It reads capitalised words and the first word of code spans and command lines; a tool written in lower case in plain prose is out of its reach.
 const REPO = new URL('../../', import.meta.url);
@@ -84,10 +84,10 @@ function refused(found: Record<string, string[]>): string[] {
   const out: string[] = [];
   for (const [file, texts] of Object.entries(found)) {
     const seen = new Set<string>();
-    for (const text of texts) {
-      const read = namesOf(text, PROSE_FILES.test(file));
-      for (const problem of read.problems) out.push(`${file}: ${problem}`);
-      for (const name of read.names) if (!ALLOWED.has(name) && !seen.has(name)) out.push(`${file}: ${name}`), seen.add(name);
+    const fresh = (name: string): boolean => !ALLOWED.has(name) && !seen.has(name) && seen.add(name) !== undefined;
+    for (const read of texts.map((text) => namesOf(text, PROSE_FILES.test(file)))) {
+      out.push(...read.problems.map((problem) => `${file}: ${problem}`));
+      out.push(...[...read.names].filter(fresh).map((name) => `${file}: ${name}`));
     }
   }
   return out;

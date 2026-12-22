@@ -29,7 +29,7 @@ export const claims: Claims = {
   'block 1 under "1. Record the reviews before you push"': SCENARIO,
   'block 2 under "1. Record the reviews before you push"': SCENARIO,
   'block 1 under "2. Commit the verdicts"': SCENARIO,
-  'example doctor-in-ci': 'tests/acceptance/ci-docs.test.ts > S7-16: the CI page says doctor is for a machine, and in a job that reads the committed verdicts doctor fails where check passes',
+  'example doctor-in-ci': 'tests/acceptance/ci-findings.test.ts > S7-16: the CI page says doctor is for a machine, and in a job that reads the committed verdicts doctor fails where check passes',
   'block 1 under "A change to the law"': SCENARIO,
   'example ci-law-own': CHOICES,
   'example ci-law-base': CHOICES,
@@ -121,129 +121,146 @@ export async function scenario(page: Page): Promise<void> {
   });
 }
 
-async function sections(page: Page): Promise<void> {
-  const all: [name: string, section: () => Promise<void>][] = [
-    ['the reviews recorded before the push', async () => {
-      const record = args(page.text('block 1 under "1. Record the reviews before you push"'));
-      await withFake(async (fake) => {
-        await inTemp(async (dir) => {
-          const clone = job(dir, { '.lawcheck/law.yaml': REVIEWED, '.lawcheck/rules/clear-errors.md': 'Every error message a caller can see says what happened and what the caller can do next.\n', '.lawcheck/config.yaml': 'reviewer:\n  provider: anthropic\n  model: your-model-id\n' });
-          write(clone, 'src/core/refund.ts', REFUND);
-          const plain = record.filter((word) => word !== '--review');
-          const missing = await lawcheck(clone, plain, withCache({ CI: 'true' }));
-          assert.deepEqual([missing.code, missing.stdout], [1, output(page, 'block 1 under "Reviewer rules in CI"')], 'the job with no verdict');
-          const recorded = await lawcheck(clone, record, withCache({ LAWCHECK_REVIEWER_ENDPOINT: fake.base, LAWCHECK_REVIEWER_KEY: 'fake-key' }));
-          assert.deepEqual([recorded.code, recorded.stdout], [0, output(page, 'block 2 under "1. Record the reviews before you push"')], 'the review');
-          git(clone, 'add', 'src/core/refund.ts', '.lawcheck/verdicts', '.lawcheck/.gitattributes');
-          git(clone, 'commit', '-q', '-m', 'refund');
-          const calls = fake.requests.length;
-          const passed = await lawcheck(clone, plain, withCache({ CI: 'true' }));
-          assert.deepEqual([passed.code, passed.stdout], [0, output(page, 'block 1 under "2. Commit the verdicts"')], 'the job after the commit');
-          assert.equal(fake.requests.length, calls, 'the job calls no reviewer');
-        });
-      }, (request) => anthropic(defaultAnswer(request.prompt)));
-    }],
-
-    ['the jobs of GitLab CI and Azure Pipelines', () => inTemp(async (dir) => {
-      const origin = newRepository(join(dir, 'origin'), { '.lawcheck/law.yaml': LAW, '.lawcheck/rules/no-console.mjs': NO_CONSOLE, '.gitignore': 'node_modules/\n' });
-      git(origin, 'checkout', '-q', '-b', 'work');
-      write(origin, 'src/core/total.ts', TOTAL);
-      git(origin, 'add', '-A');
-      git(origin, 'commit', '-q', '-m', 'total');
-      const services: [step: string, clone: string[], env: NodeJS.ProcessEnv][] = [
-        ['6. Give the base on GitLab CI', ['--single-branch', '--branch', 'work'], { GITLAB_CI: 'true', CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'main' }],
-        ['7. Give the base on Azure Pipelines', ['--branch', 'work'], { TF_BUILD: 'True', SYSTEM_PULLREQUEST_TARGETBRANCH: 'refs/heads/main' }],
-        ['7. Give the base on Azure Pipelines', ['--branch', 'work'], { TF_BUILD: 'True', SYSTEM_PULLREQUEST_TARGETBRANCH: 'main' }],
-      ];
-      await atOnce(services, services.length, ([step, , env]) => `${step} (${JSON.stringify(env)})`, async ([step, options, env], at) => {
-        const clone = join(dir, `job-${at}`);
-        git(dir, 'clone', '-q', '--shared', ...options, origin, clone);
-        if (step.includes('GitLab')) assert.throws(() => git(clone, 'rev-parse', '--verify', '-q', 'origin/main'), 'the job fetched its own branch alone');
-        standIn(clone);
-        // A script file inside the clone would count as a changed file.
-        const script = join(dir, `job-${at}.sh`);
-        write(dir, `job-${at}.sh`, page.text(`block 1 under "${step}"`) + '\n');
-        const job = await started('sh', [script], clone, withCache({ ...GIT_ENV, npm_config_update_notifier: 'false', ...env }));
-        assert.equal(job.status, 1, `${step}\n${job.stdout}${job.stderr}`);
-        assert.equal(job.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against origin/main)', step);
-        assert.match(job.stdout, /^src\/core\/total\.ts:2  error\[no-console\]/m, step);
+async function recordedReviews(page: Page): Promise<void> {
+    const record = args(page.text('block 1 under "1. Record the reviews before you push"'));
+    await withFake(async (fake) => {
+      await inTemp(async (dir) => {
+        const clone = job(dir, { '.lawcheck/law.yaml': REVIEWED, '.lawcheck/rules/clear-errors.md': 'Every error message a caller can see says what happened and what the caller can do next.\n', '.lawcheck/config.yaml': 'reviewer:\n  provider: anthropic\n  model: your-model-id\n' });
+        write(clone, 'src/core/refund.ts', REFUND);
+        const plain = record.filter((word) => word !== '--review');
+        const missing = await lawcheck(clone, plain, withCache({ CI: 'true' }));
+        assert.deepEqual([missing.code, missing.stdout], [1, output(page, 'block 1 under "Reviewer rules in CI"')], 'the job with no verdict');
+        const recorded = await lawcheck(clone, record, withCache({ LAWCHECK_REVIEWER_ENDPOINT: fake.base, LAWCHECK_REVIEWER_KEY: 'fake-key' }));
+        assert.deepEqual([recorded.code, recorded.stdout], [0, output(page, 'block 2 under "1. Record the reviews before you push"')], 'the review');
+        git(clone, 'add', 'src/core/refund.ts', '.lawcheck/verdicts', '.lawcheck/.gitattributes');
+        git(clone, 'commit', '-q', '-m', 'refund');
+        const calls = fake.requests.length;
+        const passed = await lawcheck(clone, plain, withCache({ CI: 'true' }));
+        assert.deepEqual([passed.code, passed.stdout], [0, output(page, 'block 1 under "2. Commit the verdicts"')], 'the job after the commit');
+        assert.equal(fake.requests.length, calls, 'the job calls no reviewer');
       });
-    })],
+    }, (request) => anthropic(defaultAnswer(request.prompt)));
+}
 
-    ['a change to the law', () => inTemp(async (dir) => {
-      const clone = job(dir, {});
-      git(clone, 'checkout', '-q', '-b', 'law', 'origin/main');
-      write(clone, '.lawcheck/law.yaml', LAW.replace('    rules: [no-console]\n', ''));
-      write(clone, 'src/core/total.ts', TOTAL);
-      const loosened = await lawcheck(clone, args(page.text('block 3 under "5. Give the base on another CI service"')), withCache());
-      assert.deepEqual([loosened.code, loosened.stdout], [0, output(page, 'block 1 under "A change to the law"')], 'the first check of a change that loosens the law');
-      git(clone, 'add', '-A');
-      git(clone, 'commit', '-q', '-m', 'law');
-      const second = await lawcheck(clone, [...args(page.text('block 3 under "5. Give the base on another CI service"')), '--law-from', 'origin/main'], withCache());
-      assert.equal(second.code, 1, 'the check with the law of the base fails');
-      assert.match(second.stdout, /^src\/core\/total\.ts:2  error\[no-console\]/m);
-    })],
-
-    ['the pre-commit hook', () => inTemp(async (dir) => {
-      const clone = job(dir, { '.gitignore': 'node_modules/\n' });
-      write(clone, '.githooks/pre-commit', page.text('example pre-commit-hook') + '\n');
+function gitlabAndAzure(page: Page): Promise<void> {
+  return inTemp(async (dir) => {
+    const origin = newRepository(join(dir, 'origin'), { '.lawcheck/law.yaml': LAW, '.lawcheck/rules/no-console.mjs': NO_CONSOLE, '.gitignore': 'node_modules/\n' });
+    git(origin, 'checkout', '-q', '-b', 'work');
+    write(origin, 'src/core/total.ts', TOTAL);
+    git(origin, 'add', '-A');
+    git(origin, 'commit', '-q', '-m', 'total');
+    const services: [step: string, clone: string[], env: NodeJS.ProcessEnv][] = [
+      ['6. Give the base on GitLab CI', ['--single-branch', '--branch', 'work'], { GITLAB_CI: 'true', CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'main' }],
+      ['7. Give the base on Azure Pipelines', ['--branch', 'work'], { TF_BUILD: 'True', SYSTEM_PULLREQUEST_TARGETBRANCH: 'refs/heads/main' }],
+      ['7. Give the base on Azure Pipelines', ['--branch', 'work'], { TF_BUILD: 'True', SYSTEM_PULLREQUEST_TARGETBRANCH: 'main' }],
+    ];
+    await atOnce(services, services.length, ([step, , env]) => `${step} (${JSON.stringify(env)})`, async ([step, options, env], at) => {
+      const clone = join(dir, `job-${at}`);
+      git(dir, 'clone', '-q', '--shared', ...options, origin, clone);
+      if (step.includes('GitLab')) assert.throws(() => git(clone, 'rev-parse', '--verify', '-q', 'origin/main'), 'the job fetched its own branch alone');
       standIn(clone);
-      const run = async (block: string): Promise<{ status: number | null; stdout: string; stderr: string }> => {
-        const [program, ...args] = words(page.text(block).slice(2));
-        return started(program!, args, clone, withCache({ ...GIT_ENV, npm_config_update_notifier: 'false' }));
-      };
-      for (const block of ['block 1 under "2. Make it executable"', 'block 1 under "3. Make git read the folder"']) {
-        const made = await run(block);
-        assert.equal(made.status, 0, `${block}\n${made.stdout}${made.stderr}`);
-      }
-      write(clone, 'src/core/total.ts', TOTAL);
-      git(clone, 'add', 'src/core/total.ts');
-      const refused = await run('block 1 under "4. Commit a breach"');
-      assert.equal(refused.status, 1, 'the hook refuses the commit');
-      assert.equal(refused.stdout + refused.stderr, page.text('block 2 under "4. Commit a breach"') + '\n');
-      assert.equal(git(clone, 'rev-list', '--count', 'origin/main..HEAD').trim(), '0', 'git keeps the commit out');
-    })],
+      // A script file inside the clone would count as a changed file.
+      const script = join(dir, `job-${at}.sh`);
+      write(dir, `job-${at}.sh`, page.text(`block 1 under "${step}"`) + '\n');
+      const job = await started('sh', [script], clone, withCache({ ...GIT_ENV, npm_config_update_notifier: 'false', ...env }));
+      assert.equal(job.status, 1, `${step}\n${job.stdout}${job.stderr}`);
+      assert.equal(job.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against origin/main)', step);
+      assert.match(job.stdout, /^src\/core\/total\.ts:2  error\[no-console\]/m, step);
+    });
+  });
+}
 
-    ['the base on another CI service', () => inTemp(async (dir) => {
-      const clone = job(dir, {});
-      write(clone, 'src/core/total.ts', TOTAL);
-      const step = '5. Give the base on another CI service';
-      const none = await lawcheck(clone, args(page.text(`block 1 under "${step}"`)), withCache({ CI: 'true' }));
-      assert.deepEqual([none.code, none.stdout], [2, output(page, `block 2 under "${step}"`)], 'a CI job with no base');
-      const given = await lawcheck(clone, args(page.text(`block 3 under "${step}"`)), withCache({ CI: 'true' }));
-      assert.deepEqual([given.code, given.stdout], [1, output(page, `block 4 under "${step}"`)], 'the base given');
-    })],
+function lawChange(page: Page): Promise<void> {
+  return inTemp(async (dir) => {
+    const clone = job(dir, {});
+    git(clone, 'checkout', '-q', '-b', 'law', 'origin/main');
+    write(clone, '.lawcheck/law.yaml', LAW.replace('    rules: [no-console]\n', ''));
+    write(clone, 'src/core/total.ts', TOTAL);
+    const loosened = await lawcheck(clone, args(page.text('block 3 under "5. Give the base on another CI service"')), withCache());
+    assert.deepEqual([loosened.code, loosened.stdout], [0, output(page, 'block 1 under "A change to the law"')], 'the first check of a change that loosens the law');
+    git(clone, 'add', '-A');
+    git(clone, 'commit', '-q', '-m', 'law');
+    const second = await lawcheck(clone, [...args(page.text('block 3 under "5. Give the base on another CI service"')), '--law-from', 'origin/main'], withCache());
+    assert.equal(second.code, 1, 'the check with the law of the base fails');
+    assert.match(second.stdout, /^src\/core\/total\.ts:2  error\[no-console\]/m);
+  });
+}
 
-    ['node_modules kept out of the change by .gitignore', async () => {
-      const ignore = /^echo (\S+) >> (\S+)$/.exec(page.text('block 2 under "4. Keep cache folders out of the change"'));
-      assert.ok(ignore, 'the block appends one line to a file');
-      await inTemp(async (dir) => {
-        const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  source:\n    paths: ["src/**/*.ts"]\n', 'src/price.ts': 'export const price = 1;\n', '.gitignore': '.env\n' });
-        git(repo, 'checkout', '-q', '-b', 'work');
-        write(repo, 'node_modules/left-pad/index.js', 'module.exports = 1;\n');
-        write(repo, 'node_modules/left-pad/package.json', '{"name":"left-pad"}\n');
-        const installed = await lawcheck(repo, ['check', '--base', 'main'], withCache());
-        assert.deepEqual([installed.code, installed.stdout], [0, 'lawcheck: PASS  2 changed files (against main)\n'], 'the files of node_modules count as changed');
-        appendFileSync(join(repo, ignore[2]!), `${ignore[1]}\n`);
-        const ignored = await lawcheck(repo, ['check', '--base', 'main'], withCache());
-        assert.deepEqual([ignored.code, ignored.stdout], [0, 'lawcheck: PASS  1 changed file (against main)\n'], 'only the edited .gitignore is in the change');
-      });
-    }],
+function preCommitHook(page: Page): Promise<void> {
+  return inTemp(async (dir) => {
+    const clone = job(dir, { '.gitignore': 'node_modules/\n' });
+    write(clone, '.githooks/pre-commit', page.text('example pre-commit-hook') + '\n');
+    standIn(clone);
+    const run = async (block: string): Promise<{ status: number | null; stdout: string; stderr: string }> => {
+      const [program, ...args] = words(page.text(block).slice(2));
+      return started(program!, args, clone, withCache({ ...GIT_ENV, npm_config_update_notifier: 'false' }));
+    };
+    for (const block of ['block 1 under "2. Make it executable"', 'block 1 under "3. Make git read the folder"']) {
+      const made = await run(block);
+      assert.equal(made.status, 0, `${block}\n${made.stdout}${made.stderr}`);
+    }
+    write(clone, 'src/core/total.ts', TOTAL);
+    git(clone, 'add', 'src/core/total.ts');
+    const refused = await run('block 1 under "4. Commit a breach"');
+    assert.equal(refused.status, 1, 'the hook refuses the commit');
+    assert.equal(refused.stdout + refused.stderr, page.text('block 2 under "4. Commit a breach"') + '\n');
+    assert.equal(git(clone, 'rev-list', '--count', 'origin/main..HEAD').trim(), '0', 'git keeps the commit out');
+  });
+}
 
-    ['the cache folders kept out of the change by .git/info/exclude', async () => {
-      const exclude = /^echo (\S+) >> (\S+)$/.exec(page.text('block 1 under "4. Keep cache folders out of the change"'));
-      assert.ok(exclude, 'the block appends one line to a file');
-      await inTemp(async (dir) => {
-        const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  source:\n    paths: ["src/**/*.ts"]\n', 'src/price.ts': 'export const price = 1;\n' });
-        git(repo, 'checkout', '-q', '-b', 'work');
-        write(repo, '.npm/_cacache/index-v5/00/index', 'a cache entry\n');
-        const cached = await lawcheck(repo, ['check', '--base', 'main'], withCache());
-        assert.deepEqual([cached.code, cached.stdout], [0, 'lawcheck: PASS  1 changed file (against main)\n'], 'the cache folder counts as changed');
-        appendFileSync(join(repo, exclude[2]!), `${exclude[1]}\n`);
-        const excluded = await lawcheck(repo, ['check', '--base', 'main'], withCache());
-        assert.deepEqual([excluded.code, excluded.stdout], [0, 'lawcheck: PASS  nothing changed against main\n'], 'the excluded cache folder is not in the change');
-      });
-    }],
+function baseElsewhere(page: Page): Promise<void> {
+  return inTemp(async (dir) => {
+    const clone = job(dir, {});
+    write(clone, 'src/core/total.ts', TOTAL);
+    const step = '5. Give the base on another CI service';
+    const none = await lawcheck(clone, args(page.text(`block 1 under "${step}"`)), withCache({ CI: 'true' }));
+    assert.deepEqual([none.code, none.stdout], [2, output(page, `block 2 under "${step}"`)], 'a CI job with no base');
+    const given = await lawcheck(clone, args(page.text(`block 3 under "${step}"`)), withCache({ CI: 'true' }));
+    assert.deepEqual([given.code, given.stdout], [1, output(page, `block 4 under "${step}"`)], 'the base given');
+  });
+}
+
+async function nodeModulesIgnored(page: Page): Promise<void> {
+    const ignore = /^echo (\S+) >> (\S+)$/.exec(page.text('block 2 under "4. Keep cache folders out of the change"'));
+    assert.ok(ignore, 'the block appends one line to a file');
+    await inTemp(async (dir) => {
+      const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  source:\n    paths: ["src/**/*.ts"]\n', 'src/price.ts': 'export const price = 1;\n', '.gitignore': '.env\n' });
+      git(repo, 'checkout', '-q', '-b', 'work');
+      write(repo, 'node_modules/left-pad/index.js', 'module.exports = 1;\n');
+      write(repo, 'node_modules/left-pad/package.json', '{"name":"left-pad"}\n');
+      const installed = await lawcheck(repo, ['check', '--base', 'main'], withCache());
+      assert.deepEqual([installed.code, installed.stdout], [0, 'lawcheck: PASS  2 changed files (against main)\n'], 'the files of node_modules count as changed');
+      appendFileSync(join(repo, ignore[2]!), `${ignore[1]}\n`);
+      const ignored = await lawcheck(repo, ['check', '--base', 'main'], withCache());
+      assert.deepEqual([ignored.code, ignored.stdout], [0, 'lawcheck: PASS  1 changed file (against main)\n'], 'only the edited .gitignore is in the change');
+    });
+}
+
+async function cacheExcluded(page: Page): Promise<void> {
+    const exclude = /^echo (\S+) >> (\S+)$/.exec(page.text('block 1 under "4. Keep cache folders out of the change"'));
+    assert.ok(exclude, 'the block appends one line to a file');
+    await inTemp(async (dir) => {
+      const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  source:\n    paths: ["src/**/*.ts"]\n', 'src/price.ts': 'export const price = 1;\n' });
+      git(repo, 'checkout', '-q', '-b', 'work');
+      write(repo, '.npm/_cacache/index-v5/00/index', 'a cache entry\n');
+      const cached = await lawcheck(repo, ['check', '--base', 'main'], withCache());
+      assert.deepEqual([cached.code, cached.stdout], [0, 'lawcheck: PASS  1 changed file (against main)\n'], 'the cache folder counts as changed');
+      appendFileSync(join(repo, exclude[2]!), `${exclude[1]}\n`);
+      const excluded = await lawcheck(repo, ['check', '--base', 'main'], withCache());
+      assert.deepEqual([excluded.code, excluded.stdout], [0, 'lawcheck: PASS  nothing changed against main\n'], 'the excluded cache folder is not in the change');
+    });
+}
+
+
+async function sections(page: Page): Promise<void> {
+  const all: [name: string, section: (page: Page) => Promise<void>][] = [
+    ['the reviews recorded before the push', recordedReviews],
+    ['the jobs of GitLab CI and Azure Pipelines', gitlabAndAzure],
+    ['a change to the law', lawChange],
+    ['the pre-commit hook', preCommitHook],
+    ['the base on another CI service', baseElsewhere],
+    ['node_modules kept out of the change by .gitignore', nodeModulesIgnored],
+    ['the cache folders kept out of the change by .git/info/exclude', cacheExcluded],
   ];
-  await atOnce(all, all.length, ([name]) => name, ([, section]) => section());
+  await atOnce(all, all.length, ([name]) => name, ([, section]) => section(page));
 }

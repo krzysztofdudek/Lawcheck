@@ -47,7 +47,7 @@ test('test 1395: the candidate reads what the release before it left in a reposi
     t.diagnostic(`the release before the candidate: lawcheck ${previous.version}`);
 
     await withFake(async (fake) => {
-      const review = (cli: string, repo: string) => lawcheckAt(cli, repo, ['check', '--review', '--base', 'main'], { LAWCHECK_REVIEWER_ENDPOINT: fake.url });
+      const review = (cli: string, repo: string) => lawcheckAt(cli, repo, ['check', '--review', '--base', 'main'], { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url } });
       const worked = reviewed(join(dir, 'worked'));
       const before = await review(previous.cli, worked);
       assert.equal(before.code, 1, before.stdout);

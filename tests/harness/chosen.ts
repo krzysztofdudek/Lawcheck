@@ -42,18 +42,15 @@ export const NIGHTLY_JOBS: Record<string, { speed: Exclude<Speed, 'loop'>; group
 
 export const SEVERAL_SYSTEMS = ['commit', 'deadlines'];
 
-// A job left out is skipped and a step without a chosen test runs nothing, and GitHub shows both without a red, so a name that matches nothing has to be refused here.
-export function inputProblems(jobs: string, tests: string, os: string): string[] {
+function jobProblems(asked: string[], chosen: string[], os: string): string[] {
   const names = Object.keys(NIGHTLY_JOBS);
-  const problems: string[] = [];
-  const asked = jobs === '' ? [] : jobs.split(',');
-  for (const job of asked) if (!names.includes(job)) problems.push(`jobs: there is no job '${job}'; name any of ${names.join(',')}, comma separated with no spaces`);
-  const chosen = jobs === '' ? names : asked.filter((job) => names.includes(job));
+  const problems = asked.filter((job) => !names.includes(job)).map((job) => `jobs: there is no job '${job}'; name any of ${names.join(',')}, comma separated with no spaces`);
   if (os !== '' && os !== 'all' && !chosen.some((job) => SEVERAL_SYSTEMS.includes(job))) problems.push(`os: only the jobs ${SEVERAL_SYSTEMS.join(' and ')} run on several systems, and none of them is chosen`);
-  const ids = chosenTests(tests);
-  if (tests !== '' && ids.length === 0) problems.push('tests: it names no test id');
-  if (ids.length === 0) return problems;
-  if (jobs === '') return [...problems, 'tests: name the jobs that hold the tests too, with -f jobs=<job>,<job>'];
+  return problems;
+}
+
+function testProblems(chosen: string[], ids: string[]): string[] {
+  const problems: string[] = [];
   const held = new Set<string>();
   for (const job of chosen) {
     const { speed, group } = NIGHTLY_JOBS[job]!;
@@ -67,6 +64,19 @@ export function inputProblems(jobs: string, tests: string, os: string): string[]
     else if (!held.has(id)) problems.push(`tests: no chosen job holds a test named ${id}`);
   }
   return problems;
+}
+
+// A job left out is skipped and a step without a chosen test runs nothing, and GitHub shows both without a red, so a name that matches nothing has to be refused here.
+export function inputProblems(jobs: string, tests: string, os: string): string[] {
+  const names = Object.keys(NIGHTLY_JOBS);
+  const asked = jobs === '' ? [] : jobs.split(',');
+  const chosen = jobs === '' ? names : asked.filter((job) => names.includes(job));
+  const problems = jobProblems(asked, chosen, os);
+  const ids = chosenTests(tests);
+  if (tests !== '' && ids.length === 0) problems.push('tests: it names no test id');
+  if (ids.length === 0) return problems;
+  if (jobs === '') return [...problems, 'tests: name the jobs that hold the tests too, with -f jobs=<job>,<job>'];
+  return [...problems, ...testProblems(chosen, ids)];
 }
 
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

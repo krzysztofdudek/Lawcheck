@@ -43,7 +43,7 @@ const SHAPES: Record<string, { openai: Shape; anthropic: Shape }> = {
 };
 const PROMPT_HOLDER = { prompt: '' };
 
-function assertNoKey(runs: Run[], dir: string, secret: string, fake: Fake | null, header: { name: string; value: string } | null): void {
+function assertNoKey(runs: Run[], dir: string, secret: string, { fake, header }: { fake: Fake | null; header: { name: string; value: string } | null }): void {
   for (const run of runs) assert.ok(!(run.stdout + run.stderr).includes(secret), run.stdout + run.stderr);
   assert.deepEqual(holding(dir, secret), []);
   for (const request of fake?.requests ?? []) {
@@ -74,8 +74,8 @@ for (const provider of ['openai-compatible', 'anthropic'] as const) {
             assert.ok(fake.requests.length > 0);
             const header = provider === 'openai-compatible' ? { name: 'authorization', value: `Bearer ${KEY}` } : { name: 'x-api-key', value: KEY };
             assert.ok(fake.requests.every((request) => request.headers[header.name] === header.value), 'the key travels in its own header');
-            assertNoKey(runs, dir, KEY, fake, header);
-            assertNoKey(runs, dir, OTHER_KEY, fake, null);
+            assertNoKey(runs, dir, KEY, { fake, header });
+            assertNoKey(runs, dir, OTHER_KEY, { fake, header: null });
           });
         },
         (request) => {
@@ -148,7 +148,7 @@ for (const provider of ['openai-compatible', 'anthropic'] as const) {
             const runs: Run[] = [];
             for (const args of COMMANDS) runs.push(await lawcheck(r, args, env));
             const header = provider === 'openai-compatible' ? { name: 'authorization', value: `Bearer ${KEY}` } : { name: 'x-api-key', value: KEY };
-            assertNoKey(runs, dir, KEY, fake, header);
+            assertNoKey(runs, dir, KEY, { fake, header });
             if (echo.shown !== null) assert.ok(runs.some((run) => run.stdout.includes(echo.shown!)), runs.map((run) => run.stdout).join('\n'));
           });
         },

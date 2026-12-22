@@ -140,32 +140,46 @@ const COUNTS: Record<string, (document: any) => string | null> = {
   'lawcheck-explain/0': (d) => (d.subject === 'directory' ? differ([['files', d.files, d.types.reduce((n: number, t: any) => n + t.files, 0)]]) : null),
 };
 
-export function jsonProblem(stdout: string, code: number | null): { problem: string | null; document: unknown } {
+function parsed(stdout: string): { problem: string | null; document: unknown } {
   if (!stdout.endsWith('\n')) return { problem: 'standard output does not end with a line end', document: undefined };
-  let document: unknown;
   try {
-    document = JSON.parse(stdout);
+    return { problem: null, document: JSON.parse(stdout) };
   } catch (error) {
     return { problem: `standard output is not one JSON document: ${(error as Error).message}`, document: undefined };
   }
-  if (document === null || typeof document !== 'object' || Array.isArray(document)) return { problem: 'the document is not an object', document };
+}
+
+function shapeProblem(document: unknown): string | null {
+  if (document === null || typeof document !== 'object' || Array.isArray(document)) return 'the document is not an object';
   const keys = Object.keys(document);
-  if (keys[0] !== 'schema') return { problem: `the first key is ${JSON.stringify(keys[0])}, not schema`, document };
+  if (keys[0] !== 'schema') return `the first key is ${JSON.stringify(keys[0])}, not schema`;
   const schema = (document as { schema: unknown }).schema;
-  if (typeof schema !== 'string') return { problem: 'schema is not a string', document };
+  if (typeof schema !== 'string') return 'schema is not a string';
   const validate = validatorOf(schema);
-  if (validate === null) return { problem: `no schema file for ${schema} in tests/harness/schemas`, document };
+  if (validate === null) return `no schema file for ${schema} in tests/harness/schemas`;
   if (!validate(document)) {
     const errors = (validate.errors ?? []).slice(0, 5).map((e) => `${e.instancePath || '/'} ${e.message ?? ''}`.trim());
-    return { problem: `the document breaks ${schema}: ${errors.join('; ')}`, document };
+    return `the document breaks ${schema}: ${errors.join('; ')}`;
   }
+  return null;
+}
+
+function meaningProblem(schema: string, document: unknown, code: number | null, stdout: string): string | null {
   const counts = COUNTS[schema]?.(document);
-  if (counts) return { problem: `${schema}: ${counts}`, document };
+  if (counts) return `${schema}: ${counts}`;
   const exits = EXIT[schema]?.(document) ?? [];
-  if (!exits.includes(code ?? -1)) return { problem: `${schema} with exit ${code}; the document means exit ${exits.join(' or ')}`, document };
+  if (!exits.includes(code ?? -1)) return `${schema} with exit ${code}; the document means exit ${exits.join(' or ')}`;
   const units = (c: string) => [...Array(c.length).keys()].map((i) => `\\u${c.charCodeAt(i).toString(16).padStart(4, '0')}`).join('');
   if (stdout !== JSON.stringify(document, null, 2).replace(RAW_IN_JSON, units) + '\n') {
-    return { problem: 'standard output is not exactly JSON.stringify(document, null, 2) with the characters of I-out-1 as \\u escapes, and a line end, as docs/json.md and docs/codes.md say', document };
+    return 'standard output is not exactly JSON.stringify(document, null, 2) with the characters of I-out-1 as \\u escapes, and a line end, as docs/json.md and docs/codes.md say';
   }
-  return { problem: null, document };
+  return null;
+}
+
+export function jsonProblem(stdout: string, code: number | null): { problem: string | null; document: unknown } {
+  const read = parsed(stdout);
+  if (read.problem !== null) return read;
+  const { document } = read;
+  const problem = shapeProblem(document) ?? meaningProblem((document as { schema: string }).schema, document, code, stdout);
+  return { problem, document };
 }

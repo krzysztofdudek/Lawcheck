@@ -253,20 +253,18 @@ types:
   test-code:
     about: The test suite. It reaches the tool through its build and shares no code with it.
     paths: ["tests/**/*.{ts,mjs}"]
+    rules: [functions-stay-small, files-stay-small]
     waivers: false
     types:
       test-harness:
         about: Starts the tool for a test and checks what holds for every run.
-        paths: ["tests/harness/**", "!tests/harness/{alone,chosen,fakes,invariants,merge,processes,reporter,shards,start,tool}.ts"]
-        rules: [functions-stay-small, files-stay-small]
+        paths: ["tests/harness/**"]
       suite-guard:
         about: Judges whether a change weakens the suite. It runs from a copy of its folder alone.
-        paths: ["tests/guard/**", "!tests/guard/{constants,guard,guard.test,source}.ts"]
-        rules: [functions-stay-small, files-stay-small]
+        paths: ["tests/guard/**"]
       merge-gate:
         about: Repeats the gate of a pull request on one machine.
         paths: ["tests/gate/**"]
-        rules: [functions-stay-small, files-stay-small]
 
   film:
     about: The tools of the films, parked.

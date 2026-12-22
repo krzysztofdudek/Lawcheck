@@ -47,7 +47,7 @@ try {
     mkdirSync(dirname(join(repo, path)), { recursive: true });
     writeFileSync(join(repo, path), text);
   };
-  const step = (repo: string, what: string, command: string, output: string, code: number): void => {
+  const step = (repo: string, what: string, command: string, { output, code }: { output: string; code: number }): void => {
     const done = run(command.replace(/^\$ /, ''), repo);
     same(`${what}: exit ${code}`, done.code, code);
     same(`${what}: the output the page shows`, done.stdout, output + '\n');
@@ -62,10 +62,10 @@ try {
   same('git init shop', run('git init shop', home).code, 0);
   const repo = join(home, 'shop');
   write(repo, 'src/cli/print.ts', block('block 3 under "Quick start"') + '\n');
-  step(repo, 'step 1, lawcheck init', block('block 1 under "1. Start the law"'), block('block 2 under "1. Start the law"'), 0);
+  step(repo, 'step 1, lawcheck init', block('block 1 under "1. Start the law"'), { output: block('block 2 under "1. Start the law"'), code: 0 });
   write(repo, '.lawcheck/law.yaml', block('block 1 under "3. Add one may_use line"') + '\n');
   write(repo, 'src/core/receipt.ts', block('block 1 under "4. Write a file that breaks it"') + '\n');
-  step(repo, 'step 5, lawcheck check', block('block 1 under "5. Check"'), block('block 2 under "5. Check"'), 1);
+  step(repo, 'step 5, lawcheck check', block('block 1 under "5. Check"'), { output: block('block 2 under "5. Check"'), code: 1 });
 } finally {
   rmSync(home, { recursive: true, force: true, maxRetries: 10 });
 }

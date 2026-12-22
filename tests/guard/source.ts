@@ -7,83 +7,80 @@ export type Token =
 
 const REGEX_BEFORE = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await', 'instanceof']);
 
+function regexAllowed(tokens: Token[]): boolean {
+  const last = tokens[tokens.length - 1];
+  if (!last) return true;
+  if (last.type === 'name') return REGEX_BEFORE.has(last.value);
+  if (last.type === 'punct') return !(last.value === ')' || last.value === ']' || last.value === '}');
+  return false;
+}
+
+function countLines(text: string, from: number, to: number): number {
+  let n = 0;
+  for (let k = from; k < to; k++) if (text[k] === '\n') n++;
+  return n;
+}
+
+function commentEnd(text: string, at: number): number {
+  if (text[at] !== '/') return -1;
+  if (text[at + 1] === '/') {
+    const end = text.indexOf('\n', at);
+    return end === -1 ? text.length : end;
+  }
+  if (text[at + 1] !== '*') return -1;
+  const end = text.indexOf('*/', at + 2);
+  return end === -1 ? text.length : end + 2;
+}
+
+function nameEnd(text: string, at: number): number {
+  let j = at + 1;
+  while (j < text.length && /[\w$]/.test(text[j]!)) j++;
+  return j;
+}
+
+function numberEnd(text: string, at: number): number {
+  let j = at + 1;
+  while (j < text.length && /[\w.]/.test(text[j]!)) {
+    if ((text[j] === 'e' || text[j] === 'E') && (text[j + 1] === '-' || text[j + 1] === '+')) j++;
+    j++;
+  }
+  return j;
+}
+
+function readToken(text: string, at: number, line: number, regexOk: boolean): Token {
+  const c = text[at]!;
+  if (c === '"' || c === "'") {
+    const { end, value } = readQuoted(text, at);
+    return { type: 'string', value, line, start: at, end };
+  }
+  if (c === '`') {
+    const { end, value, dynamic } = readTemplate(text, at + 1);
+    return { type: 'template', value, dynamic, line, start: at, end };
+  }
+  const other = (end: number): Token => ({ type: 'other', value: text.slice(at, end), line, start: at, end });
+  if (c === '/' && regexOk) return other(skipRegex(text, at));
+  if (/[A-Za-z_$]/.test(c)) {
+    const end = nameEnd(text, at);
+    return { type: 'name', value: text.slice(at, end), line, start: at, end };
+  }
+  if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(text[at + 1] ?? ''))) return other(numberEnd(text, at));
+  return { type: 'punct', value: c, line, start: at, end: at + 1 };
+}
+
 export function tokenize(text: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   let line = 1;
-  const regexAllowed = (): boolean => {
-    const last = tokens[tokens.length - 1];
-    if (!last) return true;
-    if (last.type === 'name') return REGEX_BEFORE.has(last.value);
-    if (last.type === 'punct') return !(last.value === ')' || last.value === ']' || last.value === '}');
-    return false;
-  };
-  const lines = (from: number, to: number): number => {
-    let n = 0;
-    for (let k = from; k < to; k++) if (text[k] === '\n') n++;
-    return n;
-  };
   while (i < text.length) {
     const c = text[i]!;
     if (c === '\n') { line++; i++; continue; }
     if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
-    if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; continue; }
-    if (c === '/' && text[i + 1] === '*') {
-      const end = text.indexOf('*/', i + 2);
-      const stop = end === -1 ? text.length : end + 2;
-      line += lines(i, stop);
-      i = stop;
-      continue;
-    }
-    if (c === '"' || c === "'") {
-      const { end, value } = readQuoted(text, i);
-      tokens.push({ type: 'string', value, line, start: i, end });
-      line += lines(i, end);
-      i = end;
-      continue;
-    }
-    if (c === '`') {
-      const { end, value, dynamic } = readTemplate(text, i + 1);
-      tokens.push({ type: 'template', value, dynamic, line, start: i, end });
-      line += lines(i, end);
-      i = end;
-      continue;
-    }
-    if (c === '/' && regexAllowed()) {
-      let j = i + 1;
-      let inClass = false;
-      while (j < text.length && text[j] !== '\n') {
-        if (text[j] === '\\') { j += 2; continue; }
-        if (text[j] === '[') inClass = true;
-        else if (text[j] === ']') inClass = false;
-        else if (text[j] === '/' && !inClass) break;
-        j++;
-      }
-      j++;
-      while (j < text.length && /[a-z]/i.test(text[j]!)) j++;
-      tokens.push({ type: 'other', value: text.slice(i, j), line, start: i, end: j });
-      i = j;
-      continue;
-    }
-    if (/[A-Za-z_$]/.test(c)) {
-      let j = i + 1;
-      while (j < text.length && /[\w$]/.test(text[j]!)) j++;
-      tokens.push({ type: 'name', value: text.slice(i, j), line, start: i, end: j });
-      i = j;
-      continue;
-    }
-    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(text[i + 1] ?? ''))) {
-      let j = i + 1;
-      while (j < text.length && /[\w.]/.test(text[j]!)) {
-        if ((text[j] === 'e' || text[j] === 'E') && (text[j + 1] === '-' || text[j + 1] === '+')) j++;
-        j++;
-      }
-      tokens.push({ type: 'other', value: text.slice(i, j), line, start: i, end: j });
-      i = j;
-      continue;
-    }
-    tokens.push({ type: 'punct', value: c, line, start: i, end: i + 1 });
-    i++;
+    const comment = commentEnd(text, i);
+    if (comment >= 0) { line += countLines(text, i, comment); i = comment; continue; }
+    const token = readToken(text, i, line, regexAllowed(tokens));
+    tokens.push(token);
+    if (token.type === 'string' || token.type === 'template') line += countLines(text, i, token.end);
+    i = token.end;
   }
   return tokens;
 }
@@ -135,6 +132,13 @@ function skipRegex(text: string, from: number): number {
   return j;
 }
 
+function skipLiteral(text: string, at: number): number {
+  const c = text[at];
+  if (c === '"' || c === "'") return readQuoted(text, at).end;
+  if (c === '`') return readTemplate(text, at + 1).end;
+  return commentEnd(text, at);
+}
+
 function skipExpression(text: string, from: number): number {
   let depth = 1;
   let j = from;
@@ -143,10 +147,8 @@ function skipExpression(text: string, from: number): number {
     const c = text[j]!;
     if (c === '/' && text[j + 1] !== '/' && text[j + 1] !== '*' && /[(,=:[!&|?{};+\-*%<>~^]/.test(last)) { j = skipRegex(text, j); last = 'x'; continue; }
     if (!/\s/.test(c)) last = c;
-    if (c === '"' || c === "'") { j = readQuoted(text, j).end; continue; }
-    if (c === '`') { j = readTemplate(text, j + 1).end; continue; }
-    if (c === '/' && text[j + 1] === '/') { while (j < text.length && text[j] !== '\n') j++; continue; }
-    if (c === '/' && text[j + 1] === '*') { const end = text.indexOf('*/', j + 2); j = end === -1 ? text.length : end + 2; continue; }
+    const literal = skipLiteral(text, j);
+    if (literal >= 0) { j = literal; continue; }
     if (c === '{') depth++;
     if (c === '}') { depth--; if (depth === 0) return j + 1; }
     j++;
@@ -235,106 +237,125 @@ function textOf(text: string, tokens: Token[], from: number, to: number): string
   return text.slice(tokens[from]!.start, tokens[to - 1]!.end).replace(/\s+/g, ' ').trim();
 }
 
+function optionMarker(text: string, tokens: Token[], [a, b]: [number, number]): Marker | null {
+  const key = tokens[a];
+  if (!key || (key.type !== 'name' && key.type !== 'string') || !MODIFIERS.has(key.value)) return null;
+  const kind = key.value as Marker['kind'];
+  if (!isPunctAt(tokens, a + 1, ':')) return a + 1 === b ? { kind, line: key.line, text: key.value, strings: [] } : null;
+  const value = textOf(text, tokens, a + 2, b);
+  if (value === 'false' || value === 'undefined' || value === "''" || value === '""') return null;
+  return { kind, line: key.line, text: value, strings: stringsIn(tokens, a + 2, b) };
+}
+
 function optionKeys(text: string, tokens: Token[], from: number): Marker[] {
-  const out: Marker[] = [];
-  if (tokens[from]?.type !== 'punct' || tokens[from]!.value !== '{') return out;
-  const close = matching(tokens, from);
-  const props = splitArgs(tokens, from, close);
-  for (const [a, b] of props) {
-    const key = tokens[a];
-    const colon = tokens[a + 1];
-    if (!key || (key.type !== 'name' && key.type !== 'string') || !MODIFIERS.has(key.value)) continue;
-    if (!colon || colon.type !== 'punct' || colon.value !== ':') {
-      if (a + 1 === b) out.push({ kind: key.value as Marker['kind'], line: key.line, text: key.value, strings: [] });
-      continue;
-    }
-    const value = textOf(text, tokens, a + 2, b);
-    if (value === 'false' || value === 'undefined' || value === "''" || value === '""') continue;
-    out.push({ kind: key.value as Marker['kind'], line: key.line, text: value, strings: stringsIn(tokens, a + 2, b) });
+  if (!isPunctAt(tokens, from, '{')) return [];
+  return splitArgs(tokens, from, matching(tokens, from))
+    .map((range) => optionMarker(text, tokens, range))
+    .filter((m): m is Marker => m !== null);
+}
+
+const isPunctAt = (tokens: Token[], k: number, value: string): boolean => tokens[k]?.type === 'punct' && tokens[k]!.value === value;
+
+type Reading = { text: string; tokens: Token[]; skipCalls: readonly string[]; open: Array<{ id: string; dynamic: boolean; end: number }>; out: Source };
+
+function readAssert({ text, tokens, out }: Reading, k: number): void {
+  let m = k + 1;
+  let method = 'ok';
+  if (isPunctAt(tokens, m, '.') && tokens[m + 1]?.type === 'name') { method = tokens[m + 1]!.value; m += 2; }
+  if (!isPunctAt(tokens, m, '(')) return;
+  const close = matching(tokens, m);
+  out.assertions.push({ method, text: textOf(text, tokens, k, close + 1), line: tokens[k]!.line });
+}
+
+function readSkipCall({ text, tokens, out }: Reading, k: number): void {
+  const t = tokens[k]!;
+  const receiver = tokens[k - 2];
+  if (receiver?.type === 'name' && TEST_NAMES.has(receiver.value)) return;
+  if (!isPunctAt(tokens, k + 1, '(')) return;
+  const close = matching(tokens, k + 1);
+  const args = textOf(text, tokens, k + 2, close);
+  if (t.value !== 'runOnly') out.markers.push({ kind: t.value as 'skip' | 'todo', line: t.line, text: args, strings: stringsIn(tokens, k + 2, close) });
+  else if (args !== 'false') out.markers.push({ kind: 'only', line: t.line, text: `runOnly(${args})`, strings: [] });
+}
+
+function readPlatformCall({ text, tokens, out }: Reading, k: number): void {
+  const t = tokens[k]!;
+  const close = matching(tokens, k + 1);
+  out.markers.push({ kind: 'platform', line: t.line, text: `${t.value}(${textOf(text, tokens, k + 2, close)})`, strings: stringsIn(tokens, k + 2, close) });
+}
+
+function readIfReturn({ text, tokens, out }: Reading, k: number): void {
+  const close = matching(tokens, k + 1);
+  const condition = textOf(text, tokens, k + 2, close);
+  const at = isPunctAt(tokens, close + 1, '{') ? close + 2 : close + 1;
+  const ret = tokens[at];
+  const next = tokens[at + 1];
+  const bare = next === undefined || (next.type === 'punct' && (next.value === ';' || next.value === '}')) || (next.line > ret!.line);
+  if (ret?.type === 'name' && ret.value === 'return' && bare && PLATFORM.test(condition)) {
+    out.markers.push({ kind: 'skip', line: tokens[k]!.line, text: `if (${condition}) return, with no skip`, strings: [] });
   }
-  return out;
+}
+
+function modifierAt(tokens: Token[], m: number): string | null {
+  if (!isPunctAt(tokens, m, '.') || tokens[m + 1]?.type !== 'name' || !MODIFIERS.has(tokens[m + 1]!.value)) return null;
+  return tokens[m + 1]!.value;
+}
+
+function pushTest({ text, tokens, open, out }: Reading, k: number, self: { id: string; dynamic: boolean }, close: number): void {
+  const t = tokens[k]!;
+  while (open.length > 0 && open[open.length - 1]!.end < k) open.pop();
+  out.tests.push({
+    ...self,
+    line: t.line,
+    body: text.slice(t.start, tokens[close]!.end),
+    top: open.length > 0 ? { id: open[0]!.id, dynamic: open[0]!.dynamic } : self,
+  });
+  open.push({ ...self, end: close });
+}
+
+function modifierMarker({ text, tokens }: Reading, { k, modifier, name }: { k: number; modifier: string; name: string }, args: Array<[number, number]>): Marker {
+  const t = tokens[k]!;
+  const rest = args.slice(1).map(([a, b]) => textOf(text, tokens, a, b)).filter((s) => !s.startsWith('(') && !s.startsWith('async') && !s.startsWith('function')).join(', ');
+  return { kind: modifier as Marker['kind'], line: t.line, text: `${t.value}.${modifier}(${JSON.stringify(name)})${rest ? ` ${rest}` : ''}`, strings: [] };
+}
+
+function readTest(r: Reading, k: number): void {
+  const { text, tokens, out } = r;
+  const modifier = modifierAt(tokens, k + 1);
+  const m = modifier ? k + 3 : k + 1;
+  if (!isPunctAt(tokens, m, '(')) return;
+  const first = tokens[m + 1];
+  if (!first || (first.type !== 'string' && first.type !== 'template')) return;
+  const close = matching(tokens, m);
+  const args = splitArgs(tokens, m, close);
+  pushTest(r, k, { id: first.value, dynamic: first.type === 'template' && first.dynamic }, close);
+  if (modifier) out.markers.push(modifierMarker(r, { k, modifier, name: first.value }, args));
+  for (const [a] of args.slice(1)) out.markers.push(...optionKeys(text, tokens, a));
+}
+
+function isTestName(tokens: Token[], k: number, afterDot: boolean): boolean {
+  const name = tokens[k]!.value;
+  if (!TEST_NAMES.has(name)) return false;
+  return !afterDot || (name === 'test' && tokens[k - 2]?.type === 'name');
+}
+
+function readName(r: Reading, k: number): void {
+  const { tokens } = r;
+  const t = tokens[k]!;
+  const afterDot = isPunctAt(tokens, k - 1, '.');
+  if (t.value === 'assert' && !afterDot) return readAssert(r, k);
+  if (afterDot && (t.value === 'skip' || t.value === 'todo' || t.value === 'runOnly')) return readSkipCall(r, k);
+  const call = !afterDot && isPunctAt(tokens, k + 1, '(');
+  if (call && r.skipCalls.includes(t.value)) return readPlatformCall(r, k);
+  if (call && t.value === 'if') return readIfReturn(r, k);
+  if (isTestName(tokens, k, afterDot)) readTest(r, k);
 }
 
 export function readSource(text: string, skipCalls: readonly string[] = ['platformSkip']): Source {
   const tokens = tokenize(text);
-  const tests: TestCall[] = [];
-  const markers: Marker[] = [];
-  const assertions: Assertion[] = [];
-  const open_: Array<{ id: string; dynamic: boolean; end: number }> = [];
-  for (let k = 0; k < tokens.length; k++) {
-    const t = tokens[k]!;
-    if (t.type !== 'name') continue;
-    const prev = tokens[k - 1];
-    const afterDot = prev?.type === 'punct' && prev.value === '.';
-    if (t.value === 'assert' && !afterDot) {
-      let m = k + 1;
-      let method = 'ok';
-      if (tokens[m]?.type === 'punct' && tokens[m]!.value === '.' && tokens[m + 1]?.type === 'name') { method = tokens[m + 1]!.value; m += 2; }
-      if (tokens[m]?.type === 'punct' && tokens[m]!.value === '(') {
-        const close = matching(tokens, m);
-        assertions.push({ method, text: textOf(text, tokens, k, close + 1), line: t.line });
-      }
-      continue;
-    }
-    if (afterDot && (t.value === 'skip' || t.value === 'todo' || t.value === 'runOnly')) {
-      const receiver = tokens[k - 2];
-      if (receiver?.type === 'name' && TEST_NAMES.has(receiver.value)) continue;
-      const open = tokens[k + 1];
-      if (open?.type !== 'punct' || open.value !== '(') continue;
-      const close = matching(tokens, k + 1);
-      const args = textOf(text, tokens, k + 2, close);
-      if (t.value === 'runOnly') { if (args !== 'false') markers.push({ kind: 'only', line: t.line, text: `runOnly(${args})`, strings: [] }); continue; }
-      markers.push({ kind: t.value as 'skip' | 'todo', line: t.line, text: args, strings: stringsIn(tokens, k + 2, close) });
-      continue;
-    }
-    if (skipCalls.includes(t.value) && !afterDot && tokens[k + 1]?.type === 'punct' && tokens[k + 1]!.value === '(') {
-      const close = matching(tokens, k + 1);
-      markers.push({ kind: 'platform', line: t.line, text: `${t.value}(${textOf(text, tokens, k + 2, close)})`, strings: stringsIn(tokens, k + 2, close) });
-      continue;
-    }
-    if (t.value === 'if' && !afterDot && tokens[k + 1]?.type === 'punct' && tokens[k + 1]!.value === '(') {
-      const close = matching(tokens, k + 1);
-      const condition = textOf(text, tokens, k + 2, close);
-      let r = close + 1;
-      if (tokens[r]?.type === 'punct' && tokens[r]!.value === '{') r++;
-      const ret = tokens[r];
-      const next = tokens[r + 1];
-      const bare = next === undefined || (next.type === 'punct' && (next.value === ';' || next.value === '}')) || (next.line > ret!.line);
-      if (ret?.type === 'name' && ret.value === 'return' && bare && PLATFORM.test(condition)) {
-        markers.push({ kind: 'skip', line: t.line, text: `if (${condition}) return, with no skip`, strings: [] });
-      }
-      continue;
-    }
-    if (!TEST_NAMES.has(t.value)) continue;
-    if (afterDot && (t.value !== 'test' || tokens[k - 2]?.type !== 'name')) continue;
-    let m = k + 1;
-    let modifier: string | null = null;
-    if (tokens[m]?.type === 'punct' && tokens[m]!.value === '.' && tokens[m + 1]?.type === 'name' && MODIFIERS.has(tokens[m + 1]!.value)) {
-      modifier = tokens[m + 1]!.value;
-      m += 2;
-    }
-    const open = tokens[m];
-    if (open?.type !== 'punct' || open.value !== '(') continue;
-    const first = tokens[m + 1];
-    if (!first || (first.type !== 'string' && first.type !== 'template')) continue;
-    const close = matching(tokens, m);
-    const args = splitArgs(tokens, m, close);
-    while (open_.length > 0 && open_[open_.length - 1]!.end < k) open_.pop();
-    const self = { id: first.value, dynamic: first.type === 'template' && first.dynamic };
-    tests.push({
-      ...self,
-      line: t.line,
-      body: text.slice(t.start, tokens[close]!.end),
-      top: open_.length > 0 ? { id: open_[0]!.id, dynamic: open_[0]!.dynamic } : self,
-    });
-    open_.push({ ...self, end: close });
-    if (modifier) {
-      const rest = args.slice(1).map(([a, b]) => textOf(text, tokens, a, b)).filter((s) => !s.startsWith('(') && !s.startsWith('async') && !s.startsWith('function')).join(', ');
-      markers.push({ kind: modifier as Marker['kind'], line: t.line, text: `${t.value}.${modifier}(${JSON.stringify(first.value)})${rest ? ` ${rest}` : ''}`, strings: [] });
-    }
-    for (const [a] of args.slice(1)) markers.push(...optionKeys(text, tokens, a));
-  }
-  return { tests, markers, assertions };
+  const r: Reading = { text, tokens, skipCalls, open: [], out: { tests: [], markers: [], assertions: [] } };
+  tokens.forEach((t, k) => { if (t.type === 'name') readName(r, k); });
+  return r.out;
 }
 
 export function namePattern(id: string, dynamic: boolean): RegExp {

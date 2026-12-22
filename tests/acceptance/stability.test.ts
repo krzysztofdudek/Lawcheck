@@ -14,7 +14,7 @@ const SCRIPT = join(ROOT, 'tests', 'stability', 'run.ts');
 const LABELS = JSON.parse(readFileSync(join(ROOT, 'tests', 'stability', 'labels.json'), 'utf8')) as { file: string; rule: string; label: string; borderline: boolean }[];
 
 function stability(env: NodeJS.ProcessEnv, expect: Expect = {}): Promise<Run> {
-  return startProgram(SCRIPT, [], ROOT, GIT_ENV, { ...expect, env }).ended;
+  return startProgram([SCRIPT], ROOT, GIT_ENV, { ...expect, env }).ended;
 }
 
 function byLabel(fail: (request: Recorded, count: number) => 'pass' | 'fail' | 500, message = 'labelled fail') {
@@ -31,6 +31,28 @@ function byLabel(fail: (request: Recorded, count: number) => 'pass' | 'fail' | 5
 }
 
 const labelOf = (request: Recorded) => LABELS.find((label) => label.file === filePath(request.prompt))!.label as 'pass' | 'fail';
+
+function measuredShares(document: any): void {
+  assert.deepEqual(document.agreement, {
+    all: { pairs: 30, agreeing: 29, share: 0.967 },
+    clear: { pairs: 22, agreeing: 22, share: 1 },
+    borderline: { pairs: 8, agreeing: 7, share: 0.875 },
+  });
+  assert.deepEqual(document.pairwise_agreement, { all: 0.993, clear: 1, borderline: 0.975 });
+  assert.deepEqual(document.label_match, {
+    all: { verdicts: 300, matching: 299, share: 0.997 },
+    clear: { verdicts: 220, matching: 220, share: 1 },
+    borderline: { verdicts: 80, matching: 79, share: 0.988 },
+  });
+  assert.deepEqual(document.baseline, {
+    pairwise_agreement: { all: 1, clear: 1, borderline: 1 },
+    label_match: {
+      all: { verdicts: 30, matching: 19, share: 0.633 },
+      clear: { verdicts: 22, matching: 16, share: 0.727 },
+      borderline: { verdicts: 8, matching: 3, share: 0.375 },
+    },
+  });
+}
 
 test('test 76: the measurement against the fake', async () => {
   await inTemp(async (dir) => {
@@ -53,25 +75,7 @@ test('test 76: the measurement against the fake', async () => {
         assert.equal(document.temperature_sent, 0);
         assert.equal(document.runs, 10);
         assert.equal(document.note, null);
-        assert.deepEqual(document.agreement, {
-          all: { pairs: 30, agreeing: 29, share: 0.967 },
-          clear: { pairs: 22, agreeing: 22, share: 1 },
-          borderline: { pairs: 8, agreeing: 7, share: 0.875 },
-        });
-        assert.deepEqual(document.pairwise_agreement, { all: 0.993, clear: 1, borderline: 0.975 });
-        assert.deepEqual(document.label_match, {
-          all: { verdicts: 300, matching: 299, share: 0.997 },
-          clear: { verdicts: 220, matching: 220, share: 1 },
-          borderline: { verdicts: 80, matching: 79, share: 0.988 },
-        });
-        assert.deepEqual(document.baseline, {
-          pairwise_agreement: { all: 1, clear: 1, borderline: 1 },
-          label_match: {
-            all: { verdicts: 30, matching: 19, share: 0.633 },
-            clear: { verdicts: 22, matching: 16, share: 0.727 },
-            borderline: { verdicts: 8, matching: 3, share: 0.375 },
-          },
-        });
+        measuredShares(document);
         const wrong = document.pairs.filter((p: { baseline: string; label: string; borderline: boolean }) => !p.borderline && p.baseline !== p.label).map((p: { file: string }) => p.file);
         assert.deepEqual(wrong, ['src/handlers/update-tags.ts', 'src/handlers/checkout.ts', 'src/services/sessions.ts', 'src/domain/vat.ts', 'src/util/round.ts', 'src/util/increment.ts']);
         assert.equal(document.attempts.length, 11);

@@ -7,7 +7,7 @@ import type { Claims, Page } from '../contract/docs-blocks.ts';
 
 const READ = 'tests/acceptance/docs.test.ts > test 129: every page holds what section 7 asks, and its examples are real';
 
-const MACHINE = 'tests/acceptance/providers.test.ts > test 1391: doctor and explain name the reviewer in force and the place of each value';
+const MACHINE = 'tests/acceptance/reviewer-config.test.ts > test 1391: doctor and explain name the reviewer in force and the place of each value';
 
 export const claims: Claims = {
   'block 1 under "Settings"': READ,

@@ -109,7 +109,7 @@ test('test 1353: a caller that takes standard error only after the result is wri
   await withSample(
     async (s) => {
       for (let i = 0; i < 10; i++) write(s, `src/core/f${i}.ts`, `export const a = ${i};\n`);
-      const result = await startProgram(LATE_READER, [CLI, 'result', 'check', '--base', 'main', '--json'], s, GIT_ENV, { stderr: /^noise / }).ended;
+      const result = await startProgram([LATE_READER, CLI, 'result', 'check', '--base', 'main', '--json'], s, GIT_ENV, { stderr: /^noise / }).ended;
       assert.equal(JSON.parse(result.stdout).findings.length, 10);
       assert.equal(result.code, 1);
       assertSameText(result.stderr, line.repeat(20_000), 'standard error');
@@ -124,7 +124,7 @@ test('test 1355: a run that memory-too-large ends while its caller has not taken
   await withSample(
     async (s) => {
       write(s, 'src/core/big.ts', 'a<a,'.repeat(16 * 1024));
-      const result = await startProgram(LATE_READER, [CLI, 'exit', 'check', '--base', 'main', '--json'], s, GIT_ENV, { stderr: /^noise /, budget: 'LIMITS_RUN_MS' }).ended;
+      const result = await startProgram([LATE_READER, CLI, 'exit', 'check', '--base', 'main', '--json'], s, GIT_ENV, { stderr: /^noise /, budget: 'LIMITS_RUN_MS' }).ended;
       const errors = JSON.parse(result.stdout).errors as { code: string; file: string | null }[];
       assert.deepEqual(errors.map((error) => [error.code, error.file]), [['memory-too-large', 'src/core/big.ts']]);
       assert.equal(result.code, 2);

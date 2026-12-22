@@ -16,6 +16,15 @@ export const MARK = 'LAWCHECK_HARNESS_RUN';
 const PROC = existsSync('/proc/self/stat');
 const PS = !PROC && process.platform !== 'win32';
 
+function carries(name: string, needle: Buffer | null): boolean {
+  if (needle === null) return false;
+  try {
+    return readFileSync(`/proc/${name}/environ`).includes(needle);
+  } catch {
+    return false;
+  }
+}
+
 function listProc(mark: string | null): Map<number, Proc> {
   const out = new Map<number, Proc>();
   const needle = mark === null ? null : Buffer.from(`${MARK}=${mark}\0`);
@@ -24,14 +33,7 @@ function listProc(mark: string | null): Map<number, Proc> {
     try {
       const stat = readFileSync(`/proc/${name}/stat`, 'utf8');
       const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-      let marked = false;
-      if (needle !== null) {
-        try {
-          marked = readFileSync(`/proc/${name}/environ`).includes(needle);
-        } catch {
-          marked = false;
-        }
-      }
+      const marked = carries(name, needle);
       out.set(Number(name), { pid: Number(name), ppid: Number(fields[1]), group: Number(fields[2]), start: fields[19]!, zombie: fields[0] === 'Z', marked });
     } catch {
       continue;
@@ -146,19 +148,24 @@ export class Tracker {
     this.timer = null;
   }
 
+  private known(p: Proc): boolean {
+    return (this.seen.has(p.pid) && (this.seen.get(p.pid) === '' || this.seen.get(p.pid) === p.start)) || p.marked || this.groups.has(p.group);
+  }
+
+  // A process the run did not start or mark, whose working folder lies in a folder of the run.
+  private inside(p: Proc, byFolder: boolean): boolean {
+    if (!byFolder || !PROC || p.ppid === process.pid || this.folders.length === 0) return false;
+    const cwd = cwdOf(p.pid);
+    return cwd !== null && this.folders.some((folder) => cwd === folder || cwd.startsWith(folder + sep));
+  }
+
   alive(byFolder = true): number[] {
     if (!this.tracks) return [];
     const procs = list(this.mark, this.began);
     const left: number[] = [];
     for (const p of procs.values()) {
       if (p.zombie || p.pid === process.pid) continue;
-      const known = this.seen.has(p.pid) && (this.seen.get(p.pid) === '' || this.seen.get(p.pid) === p.start);
-      let inside = false;
-      if (!known && !p.marked && !this.groups.has(p.group) && byFolder && PROC && p.ppid !== process.pid && this.folders.length > 0) {
-        const cwd = cwdOf(p.pid);
-        inside = cwd !== null && this.folders.some((folder) => cwd === folder || cwd.startsWith(folder + sep));
-      }
-      if (known || p.marked || this.groups.has(p.group) || inside) left.push(p.pid);
+      if (this.known(p) || this.inside(p, byFolder)) left.push(p.pid);
     }
     return left.sort((a, b) => a - b);
   }

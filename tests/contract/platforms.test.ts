@@ -152,14 +152,15 @@ test('question 95: no entry runs a test per push on a system where its whole bod
   for (const entry of PLATFORM_TESTS) for (const system of entry.systems) assert.ok(!wholeSkip(entry, system), `${entry.file} > ${entry.test}: skipped whole on ${system}`);
 });
 
+function undeclared(skip: (typeof PLATFORM_SKIPS)[number]): string[] {
+  const declared = (system: Other) => entriesOf(skip.file, (name) => name === skip.test).some((entry: PlatformTest) => entry.systems.includes(system));
+  if ((skip.platform === 'win32' || skip.platform === 'darwin') && skip.part !== 'the whole test') return declared(skip.platform) ? [] : [`${skip.file} > ${skip.test} on ${skip.platform}`];
+  if (skip.platform !== 'linux' || skip.part !== 'the whole test') return [];
+  return OTHERS.filter((system) => !wholeSkip(skip, system) && !declared(system)).map((system) => `${skip.file} > ${skip.test} on ${system}`);
+}
+
 test('question 95: a test with a part skipped on Windows or macOS runs there per push, and one skipped whole on Linux runs per push where it is not skipped', () => {
-  const missing: string[] = [];
-  for (const skip of PLATFORM_SKIPS) {
-    if (skip.file === 'tests/harness' || nightly(skip.file)) continue;
-    const declared = (system: Other) => entriesOf(skip.file, (name) => name === skip.test).some((entry: PlatformTest) => entry.systems.includes(system));
-    if ((skip.platform === 'win32' || skip.platform === 'darwin') && skip.part !== 'the whole test' && !declared(skip.platform)) missing.push(`${skip.file} > ${skip.test} on ${skip.platform}`);
-    if (skip.platform === 'linux' && skip.part === 'the whole test') for (const system of OTHERS) if (!wholeSkip(skip, system) && !declared(system)) missing.push(`${skip.file} > ${skip.test} on ${system}`);
-  }
+  const missing = PLATFORM_SKIPS.filter((skip) => skip.file !== 'tests/harness' && !nightly(skip.file)).flatMap(undeclared);
   assert.deepEqual(missing, []);
 });
 
@@ -176,20 +177,22 @@ function partsByFunction(): Map<string, Set<string>> {
     }
   }
   const parts = new Map([...bodies].map(([name, body]) => [name, new Set([...body.matchAll(ASKED)].map((m) => m[1]!))]));
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const [name, body] of bodies) {
-      for (const [other, asked] of parts) {
-        if (other === name || !new RegExp(`\\b${other}\\(`).test(body)) continue;
-        const own = parts.get(name)!;
-        for (const part of asked) if (!own.has(part)) {
-          own.add(part);
-          changed = true;
-        }
-      }
+  while (spreadOnce(bodies, parts));
+  return parts;
+}
+
+// One pass that gives each function the parts of the functions it calls; whether any function gained one.
+function spreadOnce(bodies: Map<string, string>, parts: Map<string, Set<string>>): boolean {
+  let changed = false;
+  for (const [name, body] of bodies) {
+    const own = parts.get(name)!;
+    const called = [...parts].filter(([other]) => other !== name && new RegExp(`\\b${other}\\(`).test(body));
+    for (const part of called.flatMap(([, asked]) => [...asked])) if (!own.has(part)) {
+      own.add(part);
+      changed = true;
     }
   }
-  return parts;
+  return changed;
 }
 
 function askedParts(t: Declared, byFunction: Map<string, Set<string>>): string[] {
@@ -225,19 +228,18 @@ test('question 95: every id of PLATFORM_PROMISES is a promise the spec map resol
   }
 });
 
+function linuxOnly(t: (typeof tests)[number], id: string): string[] {
+  const promise = PLATFORM_PROMISES[id];
+  if (promise === undefined) return [];
+  const entries = entriesOf(t.file, t.matches);
+  const skipped = (system: string) => PLATFORM_SKIPS.some((skip) => skip.file === t.file && t.matches(skip.test) && skip.part === 'the whole test' && skip.platform === system);
+  return promise.systems
+    .filter((system) => !skipped(system) && (entries.length === 0 || entries.some((entry) => !entry.systems.includes(system))))
+    .map((system) => `${t.file} > ${t.name}: ${id} on ${system}`);
+}
+
 test('question 95: no test that carries a promise of PLATFORM_PROMISES is Linux only on a system the promise names', () => {
-  const missing: string[] = [];
-  for (const t of tests) {
-    for (const id of testIds(t.name)) {
-      const promise = PLATFORM_PROMISES[id];
-      if (promise === undefined) continue;
-      const entries = entriesOf(t.file, t.matches);
-      for (const system of promise.systems) {
-        if (PLATFORM_SKIPS.some((skip) => skip.file === t.file && t.matches(skip.test) && skip.part === 'the whole test' && skip.platform === system)) continue;
-        if (entries.length === 0 || entries.some((entry) => !entry.systems.includes(system))) missing.push(`${t.file} > ${t.name}: ${id} on ${system}`);
-      }
-    }
-  }
+  const missing = tests.flatMap((t) => testIds(t.name).flatMap((id) => linuxOnly(t, id)));
   assert.deepEqual(missing, []);
 });
 

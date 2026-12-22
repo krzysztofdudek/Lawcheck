@@ -1,4 +1,5 @@
-import { invariantsOf, questionNumbers, scanTests, sectionLabels, sourcesOf } from './spec-map.ts';
+import { invariantsOf, questionNumbers, sectionLabels, sourcesOf } from './spec-map.ts';
+import { scanTests } from './test-scan.ts';
 import type { Inputs } from './spec-map.ts';
 
 export interface Ran {

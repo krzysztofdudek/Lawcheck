@@ -14,7 +14,7 @@ const POSED = ['--import', 'data:text/javascript,Object.defineProperty(process.v
 
 export async function scenario(page: Page): Promise<void> {
   await inTemp(async (dir) => {
-    const run = await lawcheck(makeSample(dir), ['check', '--base', 'main'], {}, POSED);
+    const run = await lawcheck(makeSample(dir), ['check', '--base', 'main'], {}, { nodeArgs: POSED });
     assert.deepEqual([run.code, run.stdout], [2, page.text(NODE_22) + '\n']);
   });
 }

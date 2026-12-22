@@ -7,7 +7,7 @@ import { selectTargets as selectWith } from '../../dist/steps/opening/targets.js
 import { Stop } from '../../dist/core/report/errors.js';
 import { tools } from '../../dist/thread.js';
 
-const selectTargets = (root: string, cwd: string, targets: string[], files: string[], binary: (path: string) => boolean) => selectWith({ tools, root, cwd, files, binary }, targets);
+const selectTargets = (root: string, cwd: string, targets: string[], { files, binary }: { files: string[]; binary: (path: string) => boolean }) => selectWith({ tools, root, cwd, files, binary }, targets);
 
 const FILES = ['README.md', 'src/cli/main.ts', 'src/core/blob.bin', 'src/core/price.ts', 'src/core/tax.ts'];
 const binary = (path: string) => path.endsWith('.bin');
@@ -27,22 +27,22 @@ const refused = (body: () => unknown, pattern: RegExp) =>
 
 test('commands-slice §5: paths, directories and patterns select files once, in path order, binary ones left out', () => {
   inRoot((root) => {
-    assert.deepEqual(selectTargets(root, root, ['src/core/tax.ts', 'src/core'], FILES, binary), ['src/core/price.ts', 'src/core/tax.ts']);
-    assert.deepEqual(selectTargets(root, root, ['.'], FILES, binary), ['README.md', 'src/cli/main.ts', 'src/core/price.ts', 'src/core/tax.ts']);
-    assert.deepEqual(selectTargets(root, root, ['src/**/*.ts'], FILES, binary), ['src/cli/main.ts', 'src/core/price.ts', 'src/core/tax.ts']);
-    assert.deepEqual(selectTargets(root, join(root, 'src'), ['c*/*.ts'], FILES, binary), ['src/cli/main.ts', 'src/core/price.ts', 'src/core/tax.ts']);
-    assert.deepEqual(selectTargets(root, join(root, 'src/core'), ['price.ts'], FILES, binary), ['src/core/price.ts']);
-    assert.deepEqual(selectTargets(root, root, ['src/{cli,core}/m*.ts'], FILES, binary), ['src/cli/main.ts']);
+    assert.deepEqual(selectTargets(root, root, ['src/core/tax.ts', 'src/core'], { files: FILES, binary }), ['src/core/price.ts', 'src/core/tax.ts']);
+    assert.deepEqual(selectTargets(root, root, ['.'], { files: FILES, binary }), ['README.md', 'src/cli/main.ts', 'src/core/price.ts', 'src/core/tax.ts']);
+    assert.deepEqual(selectTargets(root, root, ['src/**/*.ts'], { files: FILES, binary }), ['src/cli/main.ts', 'src/core/price.ts', 'src/core/tax.ts']);
+    assert.deepEqual(selectTargets(root, join(root, 'src'), ['c*/*.ts'], { files: FILES, binary }), ['src/cli/main.ts', 'src/core/price.ts', 'src/core/tax.ts']);
+    assert.deepEqual(selectTargets(root, join(root, 'src/core'), ['price.ts'], { files: FILES, binary }), ['src/core/price.ts']);
+    assert.deepEqual(selectTargets(root, root, ['src/{cli,core}/m*.ts'], { files: FILES, binary }), ['src/cli/main.ts']);
   });
 });
 
 test('commands-slice §5: a target that selects nothing says why', () => {
   inRoot((root) => {
-    refused(() => selectTargets(root, root, ['nope.ts'], FILES, binary), /git ignores it or it does not exist/);
-    refused(() => selectTargets(root, root, ['src/core/blob.bin'], FILES, binary), /it is binary/);
-    refused(() => selectTargets(root, root, ['src/**/*.zzz'], FILES, binary), /matches no file/);
-    refused(() => selectTargets(root, root, ['empty'], FILES, binary), /matches no file/);
-    refused(() => selectTargets(root, root, ['src/{a'], FILES, binary), /brace/);
-    refused(() => selectTargets(root, root, ['../x'], FILES, binary), /outside/);
+    refused(() => selectTargets(root, root, ['nope.ts'], { files: FILES, binary }), /git ignores it or it does not exist/);
+    refused(() => selectTargets(root, root, ['src/core/blob.bin'], { files: FILES, binary }), /it is binary/);
+    refused(() => selectTargets(root, root, ['src/**/*.zzz'], { files: FILES, binary }), /matches no file/);
+    refused(() => selectTargets(root, root, ['empty'], { files: FILES, binary }), /matches no file/);
+    refused(() => selectTargets(root, root, ['src/{a'], { files: FILES, binary }), /brace/);
+    refused(() => selectTargets(root, root, ['../x'], { files: FILES, binary }), /outside/);
   });
 });

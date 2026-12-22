@@ -28,7 +28,7 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
     process.exit(2);
   }
   try {
-    const report = judge(args.repo, args.base, args.head, loadConfig());
+    const report = judge(args.repo, { base: args.base, head: args.head }, loadConfig());
     process.stdout.write(args.json ? `${JSON.stringify(report, null, 2)}\n` : render(report));
     process.exitCode = report.passed ? 0 : 1;
   } catch (error) {

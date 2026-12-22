@@ -60,57 +60,88 @@ export interface Tools {
 
 const REAL: Tools = { copyWorkingTree, linkShared, build, runTests };
 
+interface Sabotaging {
+  dir: string;
+  tools: Tools;
+  outcomes: Outcome[];
+  baseline: Map<string, Verdict>;
+  baselineTap: Map<string, string>;
+  dirty: boolean;
+}
+
+const tail = (output: string, lines: number): string => output.trimEnd().split('\n').slice(-lines).join('\n');
+
+function baselineOf(r: Sabotaging, entry: Entry, testFile: string, pattern: RegExp): Verdict {
+  if (!r.baseline.has(entry.killedBy)) {
+    if (r.dirty) {
+      const again = r.tools.build(r.dir);
+      if (!again.ok) throw new Error(`the copy does not build again after the earlier break was undone:\n${tail(again.output, 20)}`);
+      r.dirty = false;
+    }
+    const first = r.tools.runTests(r.dir, testFile, [pattern]).tap;
+    r.baseline.set(entry.killedBy, verdictOf(readTap(first), pattern));
+    r.baselineTap.set(entry.killedBy, first);
+  }
+  return r.baseline.get(entry.killedBy)!;
+}
+
+function readOriginal(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function brokenRun(r: Sabotaging, entry: Entry, testFile: string, pattern: RegExp): Outcome {
+  r.dirty = true;
+  const broken = r.tools.build(r.dir);
+  if (!broken.ok) return { entry, result: 'error', detail: `the broken code does not build:\n${tail(broken.output, 5)}` };
+  const verdict = verdictOf(readTap(r.tools.runTests(r.dir, testFile, [pattern]).tap), pattern);
+  if (verdict === 'red') return { entry, result: 'killed', detail: `'${entry.killedBy}' is red` };
+  return { entry, result: 'SURVIVED', detail: `'${entry.killedBy}' ${said(verdict)} with the break in place` };
+}
+
+function tryEntry(r: Sabotaging, entry: Entry): Outcome {
+  const fail = (detail: string): Outcome => ({ entry, result: 'error', detail });
+  const testFile = findTest(r.dir, entry.killedBy);
+  if (!testFile) return fail(`no test is named '${entry.killedBy}'`);
+  const pattern = namePattern(entry.killedBy, false);
+  const before = baselineOf(r, entry, testFile, pattern);
+  if (before !== 'green') return fail(`'${entry.killedBy}' ${said(before)} on the unbroken code, so its red would prove nothing${before === 'red' ? `\n${whyRed(r.baselineTap.get(entry.killedBy)!)}` : ''}`);
+  const path = join(r.dir, entry.file);
+  const original = readOriginal(path);
+  if (original === null) return fail(`${entry.file} does not exist`);
+  const hits = count(original, entry.find);
+  if (hits !== 1) return fail(`its find text occurs ${hits} times in ${entry.file}, not once`);
+  writeFileSync(path, original.replace(entry.find, () => entry.replace));
+  try {
+    return brokenRun(r, entry, testFile, pattern);
+  } finally {
+    writeFileSync(path, original);
+  }
+}
+
+const LOGGED: Record<Outcome['result'], (o: Outcome) => string> = {
+  error: (o) => `error     ${o.entry.id}: ${o.detail}`,
+  killed: (o) => `killed    ${o.entry.id}`,
+  SURVIVED: (o) => `SURVIVED  ${o.entry.id}`,
+};
+
 export function sabotage(root: string, entries: Entry[], log: (line: string) => void = () => {}, tools: Tools = REAL): Outcome[] {
   const tmp = tempDir('sabotage');
   try {
     tools.copyWorkingTree(root, tmp.dir);
     tools.linkShared(root, tmp.dir);
     const clean = tools.build(tmp.dir);
-    if (!clean.ok) throw new Error(`the unbroken copy does not build:\n${clean.output.trimEnd().split('\n').slice(-20).join('\n')}`);
-    const outcomes: Outcome[] = [];
-    const baseline = new Map<string, Verdict>();
-    const baselineTap = new Map<string, string>();
-    let dirty = false;
+    if (!clean.ok) throw new Error(`the unbroken copy does not build:\n${tail(clean.output, 20)}`);
+    const r: Sabotaging = { dir: tmp.dir, tools, outcomes: [], baseline: new Map(), baselineTap: new Map(), dirty: false };
     for (const entry of entries) {
-      const fail = (detail: string): void => { outcomes.push({ entry, result: 'error', detail }); log(`error     ${entry.id}: ${detail}`); };
-      const testFile = findTest(tmp.dir, entry.killedBy);
-      if (!testFile) { fail(`no test is named '${entry.killedBy}'`); continue; }
-      const pattern = namePattern(entry.killedBy, false);
-      if (!baseline.has(entry.killedBy)) {
-        if (dirty) {
-          const again = tools.build(tmp.dir);
-          if (!again.ok) throw new Error(`the copy does not build again after the earlier break was undone:\n${again.output.trimEnd().split('\n').slice(-20).join('\n')}`);
-          dirty = false;
-        }
-        const first = tools.runTests(tmp.dir, testFile, [pattern]).tap;
-        baseline.set(entry.killedBy, verdictOf(readTap(first), pattern));
-        baselineTap.set(entry.killedBy, first);
-      }
-      const before = baseline.get(entry.killedBy)!;
-      if (before !== 'green') { fail(`'${entry.killedBy}' ${said(before)} on the unbroken code, so its red would prove nothing${before === 'red' ? `\n${whyRed(baselineTap.get(entry.killedBy)!)}` : ''}`); continue; }
-      const path = join(tmp.dir, entry.file);
-      let original: string;
-      try {
-        original = readFileSync(path, 'utf8');
-      } catch {
-        fail(`${entry.file} does not exist`);
-        continue;
-      }
-      const hits = count(original, entry.find);
-      if (hits !== 1) { fail(`its find text occurs ${hits} times in ${entry.file}, not once`); continue; }
-      writeFileSync(path, original.replace(entry.find, () => entry.replace));
-      try {
-        dirty = true;
-        const broken = tools.build(tmp.dir);
-        if (!broken.ok) { fail(`the broken code does not build:\n${broken.output.trimEnd().split('\n').slice(-5).join('\n')}`); continue; }
-        const verdict = verdictOf(readTap(tools.runTests(tmp.dir, testFile, [pattern]).tap), pattern);
-        if (verdict === 'red') { outcomes.push({ entry, result: 'killed', detail: `'${entry.killedBy}' is red` }); log(`killed    ${entry.id}`); }
-        else { outcomes.push({ entry, result: 'SURVIVED', detail: `'${entry.killedBy}' ${said(verdict)} with the break in place` }); log(`SURVIVED  ${entry.id}`); }
-      } finally {
-        writeFileSync(path, original);
-      }
+      const outcome = tryEntry(r, entry);
+      r.outcomes.push(outcome);
+      log(LOGGED[outcome.result](outcome));
     }
-    return outcomes;
+    return r.outcomes;
   } finally {
     tmp.done();
   }

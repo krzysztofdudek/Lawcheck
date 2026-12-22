@@ -57,7 +57,7 @@ async function report(faults: Fault[], argv: (args: string[]) => string[], setti
       };
       const cli = faults.find((fault) => fault.cli !== undefined)?.cli ?? CLI;
       const stderr = winner!.stderr;
-      const result = await lawcheckAt(cli, r, argv(faults.flatMap((fault) => fault.args ?? [])), env, { writes: [/^\.lawcheck\/\.local(\/|$)/, '.lawcheck/verdicts'], ...(stderr === undefined ? {} : { stderr }) });
+      const result = await lawcheckAt(cli, r, argv(faults.flatMap((fault) => fault.args ?? [])), { env, expect: { writes: [/^\.lawcheck\/\.local(\/|$)/, '.lawcheck/verdicts'], ...(stderr === undefined ? {} : { stderr }) } });
       const says = winner!.says.map((line) => (typeof line === 'string' ? line.replace('<fake>', fake.url).replace('<dir>', dir) : line));
       const printed = result.stdout.split('\n').filter((line) => line !== '' && !line.startsWith('  why:  '));
       const lines = printed.map((line, at) => {
@@ -208,7 +208,7 @@ export const withBrokenRunner = (run: string, body: (fault: Fault) => Promise<vo
   );
 
 // The rules of a run may take ten minutes together; in the copy they may take eight seconds, and the rule never ends.
-export const withSlowRule = (run: string, module: string, source: string, spinsOn: string, body: (fault: Fault) => Promise<void>): Promise<void> =>
+export const withSlowRule = (run: string, { module, source, spinsOn }: { module: string; source: string; spinsOn: string }, body: (fault: Fault) => Promise<void>): Promise<void> =>
   withChanged('core/report/limits.js', 'RULES_RUN_MS = 600_000', 'RULES_RUN_MS = 8_000', (cli) =>
     body({
       name: 'a rule still running when the time of the rules is over',

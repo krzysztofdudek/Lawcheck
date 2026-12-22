@@ -44,27 +44,25 @@ const control = (b: Buffer) => b.some((x) => x < 0x20 || x === 0x7f);
 const LEADS = /[\xc0\xc1\xf5-\xff]|\xe0[\x80-\x9f]|\xed[\xa0-\xbf]|\xf0[\x80-\x8f]|\xf4[\x90-\xbf]|[\xc2-\xf4](?![\x80-\xbf])/;
 const multiByte = (b: Buffer) => LEADS.test(b.toString('latin1'));
 
+function characterAt(b: Buffer, at: number): { text: string; taken: number } | null {
+  for (let n = 1; n <= 4 && at + n <= b.length; n++) {
+    try {
+      const ch = strict.decode(b.subarray(at, at + n));
+      if ([...ch].length === 1) return { text: ch === '\\' ? '\\\\' : ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : ch, taken: n };
+    } catch {
+      // Not a character of n bytes.
+    }
+  }
+  return null;
+}
+
 // The names of decision 80 of design/decisions.md, read the slow way and apart from the tool: at each byte, the shortest run of one to four bytes that a strict decoder reads as one character is that character; a byte that starts none is \xHH.
 function referenceName(b: Buffer): string {
   let out = '';
   for (let at = 0; at < b.length; ) {
-    let taken = 0;
-    for (let n = 1; n <= 4 && at + n <= b.length && taken === 0; n++) {
-      try {
-        const ch = strict.decode(b.subarray(at, at + n));
-        if ([...ch].length === 1) {
-          out += ch === '\\' ? '\\\\' : ch === '\n' ? '\\n' : ch === '\r' ? '\\r' : ch;
-          taken = n;
-        }
-      } catch {
-        // Not a character of n bytes.
-      }
-    }
-    if (taken === 0) {
-      out += `\\x${b[at]!.toString(16).padStart(2, '0')}`;
-      taken = 1;
-    }
-    at += taken;
+    const ch = characterAt(b, at) ?? { text: `\\x${b[at]!.toString(16).padStart(2, '0')}`, taken: 1 };
+    out += ch.text;
+    at += ch.taken;
   }
   return out;
 }
@@ -100,79 +98,79 @@ function refused(name: Buffer): string | null {
   return null;
 }
 
+function nameMapsBack(speed: Speed) {
+  pure(
+    speed,
+    bytes,
+    { classes: { 'a control character': control, 'invalid UTF-8': (b) => !valid(b), 'an invalid multi-byte sequence': multiByte, 'a backslash': (b) => b.includes(0x5c), 'a byte-order mark': (b) => b.includes(Buffer.from('\ufeff')) }, least: { 'a byte-order mark': 0.05 } },
+    (b) => {
+      const name = nameOf(b);
+      assert.equal(name, referenceName(b));
+      assert.deepEqual(referenceBytes(name), b);
+      assert.doesNotMatch(name, /[\n\r]/);
+      assert.deepEqual(bytesOfName(name), b);
+      assert.equal(hooks.nameOf(b), name);
+      assert.deepEqual(hooks.bytesOfName(name), bytesOfName(name));
+      if (process.platform !== 'win32') assert.equal(canonicalName(name), name);
+    },
+  );
+}
+
+async function everyNameJudged(speed: Speed) {
+  let filtered = 0;
+  const allowed = source.filter((b) => {
+    const ok = refused(Buffer.concat([Buffer.from('src/core/'), b])) === null;
+    if (!ok) filtered++;
+    return ok;
+  });
+  const prefixes = (list: Buffer[]) => {
+    const names = list.map((b) => b.toString('latin1'));
+    return !names.some((a) => names.some((b) => b.startsWith(`${a.slice(0, -3)}/`) || b.startsWith(`${a}/`)));
+  };
+  const names = fc.uniqueArray(allowed, { minLength: 1, maxLength: 4, selector: (b) => b.toString('hex') }).filter(prefixes);
+  const windows = process.platform === 'win32';
+  const classes: Record<string, (list: Buffer[]) => boolean> = windows
+    ? { 'a bidi mark or a line separator': (list) => list.some((b) => /\u202e|\u2028|\u200f/.test(b.toString('utf8'))), 'a character outside ASCII': (list) => list.some((b) => b.some((x) => x >= 0x80)) }
+    : { 'a control character': (list) => list.some(control), 'a backslash': (list) => list.some((b) => b.includes(0x5c)), 'a segment over 200 bytes': (list) => list.some((b) => b.toString('latin1').split('/').some((p) => p.length > 200)), ...(process.platform === 'linux' ? { 'an invalid multi-byte sequence': (list: Buffer[]) => list.some(multiByte) } : {}) };
+  await tool(speed, names, { classes }, async (list) => {
+    const t = temp();
+    try {
+      const s = makeSample(t.dir);
+      const written: Buffer[] = [];
+      for (const name of list) {
+        const parts = name.toString('latin1').split('/');
+        if (parts.length > 1) mkdirSync(Buffer.concat([Buffer.from(`${s}/src/core/`), Buffer.from(parts.slice(0, -1).join('/'), 'latin1')]), { recursive: true });
+        writeFileSync(Buffer.concat([Buffer.from(`${s}/src/core/`), name]), "console.log('x');\n");
+        written.push(Buffer.concat([Buffer.from('src/core/'), name]));
+      }
+      const run = await check(s, '--full', '--base', 'main', '--json');
+      assert.ok(run.ms <= TOOL_RUN_BUDGET_MS);
+      assert.equal(run.code, 1, run.stdout);
+      const document = JSON.parse(run.stdout);
+      const judged = new Set<string>(document.findings.filter((f: { code: string }) => f.code === 'no-console').map((f: { file: string }) => f.file));
+      for (const file of written) {
+        const name = referenceName(file);
+        assert.ok(judged.has(name), `${JSON.stringify(name)} was not judged: ${run.stdout}`);
+      }
+      for (const name of judged) if (name.startsWith('src/core/') && name !== 'src/core/price.ts') assert.ok(existsSync(Buffer.concat([Buffer.from(`${s}/`), referenceBytes(name)])), `${name} maps to no file on disk`);
+      const text = await check(s, '--full', '--base', 'main');
+      assert.equal(text.stdout.split('\n').filter((line) => /^src\/core\/[^\n]*  error\[no-console\]  /.test(line)).length, written.length, text.stdout);
+      for (const file of written.slice(0, 2)) {
+        const explained = await lawcheck(s, ['explain', referenceName(file)]);
+        assert.equal(explained.code, 0, explained.stdout);
+        assert.equal(explained.stdout.split('\n')[1], '  type:  library  (source > library)  Code the commands call.', explained.stdout);
+      }
+    } finally {
+      t.remove();
+    }
+  });
+  process.stdout.write(`I-files-1: ${filtered} generated names left out on ${process.platform}, which its file system refuses\n`);
+}
+
 // Each property by its name, for tests/properties/names.test.ts and names.nightly.test.ts to register with its name written out.
 export function namesProperties(speed: Speed): Record<string, () => unknown> {
-  const out: Record<string, () => unknown> = {};
-  const test = (name: string, body: () => unknown) => {
-    out[name] = body;
+  return {
+    'I-files-1: a name maps back to its bytes, holds no line break, and the hooks write it the same way': () => nameMapsBack(speed),
+    'I-files-1: every file a type matches is judged, whatever bytes its name holds, and its JSON path maps back to the file on disk': () => everyNameJudged(speed),
   };
-  test('I-files-1: a name maps back to its bytes, holds no line break, and the hooks write it the same way', () => {
-    pure(
-      speed,
-      bytes,
-      { classes: { 'a control character': control, 'invalid UTF-8': (b) => !valid(b), 'an invalid multi-byte sequence': multiByte, 'a backslash': (b) => b.includes(0x5c), 'a byte-order mark': (b) => b.includes(Buffer.from('\ufeff')) }, least: { 'a byte-order mark': 0.05 } },
-      (b) => {
-        const name = nameOf(b);
-        assert.equal(name, referenceName(b));
-        assert.deepEqual(referenceBytes(name), b);
-        assert.doesNotMatch(name, /[\n\r]/);
-        assert.deepEqual(bytesOfName(name), b);
-        assert.equal(hooks.nameOf(b), name);
-        assert.deepEqual(hooks.bytesOfName(name), bytesOfName(name));
-        if (process.platform !== 'win32') assert.equal(canonicalName(name), name);
-      },
-    );
-  });
-
-  test('I-files-1: every file a type matches is judged, whatever bytes its name holds, and its JSON path maps back to the file on disk', async () => {
-    let filtered = 0;
-    const allowed = source.filter((b) => {
-      const ok = refused(Buffer.concat([Buffer.from('src/core/'), b])) === null;
-      if (!ok) filtered++;
-      return ok;
-    });
-    const prefixes = (list: Buffer[]) => {
-      const names = list.map((b) => b.toString('latin1'));
-      return !names.some((a) => names.some((b) => b.startsWith(`${a.slice(0, -3)}/`) || b.startsWith(`${a}/`)));
-    };
-    const names = fc.uniqueArray(allowed, { minLength: 1, maxLength: 4, selector: (b) => b.toString('hex') }).filter(prefixes);
-    const windows = process.platform === 'win32';
-    const classes: Record<string, (list: Buffer[]) => boolean> = windows
-      ? { 'a bidi mark or a line separator': (list) => list.some((b) => /\u202e|\u2028|\u200f/.test(b.toString('utf8'))), 'a character outside ASCII': (list) => list.some((b) => b.some((x) => x >= 0x80)) }
-      : { 'a control character': (list) => list.some(control), 'a backslash': (list) => list.some((b) => b.includes(0x5c)), 'a segment over 200 bytes': (list) => list.some((b) => b.toString('latin1').split('/').some((p) => p.length > 200)), ...(process.platform === 'linux' ? { 'an invalid multi-byte sequence': (list: Buffer[]) => list.some(multiByte) } : {}) };
-    await tool(speed, names, { classes }, async (list) => {
-      const t = temp();
-      try {
-        const s = makeSample(t.dir);
-        const written: Buffer[] = [];
-        for (const name of list) {
-          const parts = name.toString('latin1').split('/');
-          if (parts.length > 1) mkdirSync(Buffer.concat([Buffer.from(`${s}/src/core/`), Buffer.from(parts.slice(0, -1).join('/'), 'latin1')]), { recursive: true });
-          writeFileSync(Buffer.concat([Buffer.from(`${s}/src/core/`), name]), "console.log('x');\n");
-          written.push(Buffer.concat([Buffer.from('src/core/'), name]));
-        }
-        const run = await check(s, '--full', '--base', 'main', '--json');
-        assert.ok(run.ms <= TOOL_RUN_BUDGET_MS);
-        assert.equal(run.code, 1, run.stdout);
-        const document = JSON.parse(run.stdout);
-        const judged = new Set<string>(document.findings.filter((f: { code: string }) => f.code === 'no-console').map((f: { file: string }) => f.file));
-        for (const file of written) {
-          const name = referenceName(file);
-          assert.ok(judged.has(name), `${JSON.stringify(name)} was not judged: ${run.stdout}`);
-        }
-        for (const name of judged) if (name.startsWith('src/core/') && name !== 'src/core/price.ts') assert.ok(existsSync(Buffer.concat([Buffer.from(`${s}/`), referenceBytes(name)])), `${name} maps to no file on disk`);
-        const text = await check(s, '--full', '--base', 'main');
-        assert.equal(text.stdout.split('\n').filter((line) => /^src\/core\/[^\n]*  error\[no-console\]  /.test(line)).length, written.length, text.stdout);
-        for (const file of written.slice(0, 2)) {
-          const explained = await lawcheck(s, ['explain', referenceName(file)]);
-          assert.equal(explained.code, 0, explained.stdout);
-          assert.equal(explained.stdout.split('\n')[1], '  type:  library  (source > library)  Code the commands call.', explained.stdout);
-        }
-      } finally {
-        t.remove();
-      }
-    });
-    process.stdout.write(`I-files-1: ${filtered} generated names left out on ${process.platform}, which its file system refuses\n`);
-  });
-  return out;
 }

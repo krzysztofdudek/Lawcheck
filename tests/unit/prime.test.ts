@@ -5,7 +5,7 @@ import { points as length } from '../../dist/core/text/numbers.js';
 import { cutTo60 as cut, firstPart, NO_LAW, NO_REVIEWER, primeText as made } from '../../dist/output/prime.js';
 
 type Primed = Parameters<typeof made>[0];
-const primeText = (law: Primed['law'], kinds: Primed['kinds'], budget: number, start = '', noReviewer = false) => made({ law, kinds, hide: (text) => text, budget, start, noReviewer });
+const primeText = (law: Primed['law'], kinds: Primed['kinds'], budget: number, { start = '', noReviewer = false }: { start?: string; noReviewer?: boolean } = {}) => made({ law, kinds, hide: (text) => text, budget, start, noReviewer });
 
 const FIRST_PART = firstPart(false, false);
 
@@ -140,6 +140,6 @@ test('S6-5: with no reviewer set, the line on not-reviewed says so and leaves th
   assert.equal(NO_REVIEWER, "- not-reviewed: no reviewer is set in .lawcheck/config.yaml, so a plain lawcheck check and CI fail on every file a reviewer rule judges; tell the user once, since setting a reviewer is the user's decision.");
   assert.ok(!unset.includes('then run lawcheck check --review'));
   assert.equal(firstPart(false, false, false, true), FIRST_PART);
-  assert.ok(primeText(law, kinds([]), 100000, '', true).text.includes(NO_REVIEWER));
-  assert.ok(!primeText(law, kinds(['r1', 'r2']), 100000, '', true).text.includes('not-reviewed'));
+  assert.ok(primeText(law, kinds([]), 100000, { start: '', noReviewer: true }).text.includes(NO_REVIEWER));
+  assert.ok(!primeText(law, kinds(['r1', 'r2']), 100000, { start: '', noReviewer: true }).text.includes('not-reviewed'));
 });
