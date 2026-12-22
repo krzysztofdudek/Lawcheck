@@ -67,9 +67,20 @@ export interface Typing {
   overlaps: ErrorItem[];
 }
 
+// What a read threw. A content pattern can throw too while it runs over the text, and that says nothing of the file.
+class Unread extends Error {}
+
+function reading<T>(look: () => T): T {
+  try {
+    return look();
+  } catch (error) {
+    throw new Unread('a read failed', { cause: error });
+  }
+}
+
 function readOnce(read: Read, path: string): () => string {
   let text: string | null = null;
-  return () => (text ??= decode(read(path)));
+  return () => (text ??= decode(reading(() => read(path))));
 }
 
 export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: TypingSource): Typing {
@@ -87,10 +98,12 @@ export function typeFiles(paths: string[], law: Law, { read, binaryAt, step }: T
     }
     let walked: Walked;
     try {
-      if (read.startsBinary(path)) continue;
+      if (reading(() => read.startsBinary(path))) continue;
       const text = readOnce(read, path);
       walked = walkPath(law.types, path, text);
-    } catch (error) {
+    } catch (thrown) {
+      if (!(thrown instanceof Unread)) throw thrown;
+      const { cause: error } = thrown;
       unreadable.push(readError(path, error));
       if (error instanceof TextTooLarge) break;
       continue;

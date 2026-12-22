@@ -157,3 +157,8 @@ test('R-44: a file keeps each rule of its types once, in the order they come dow
   const unordered = filesOfTypes(typeFiles('/nowhere', ['src/in/a.ts', 'src/c.ts', 'src/b.ts'], law, { read: () => bytes('x\n') }).typed, law);
   assert.deepEqual(unordered.get('top'), ['src/b.ts', 'src/c.ts', 'src/in/a.ts']);
 });
+
+test('test 1661: a content pattern that overflows on a long text ends the typing with its own error, and is no fault of the file', () => {
+  const law = lawOf('types:\n  all:\n    paths: ["src/**"]\n    content: "^(?:(a)|(b))*z"\n');
+  assert.throws(() => typeFiles('/nowhere', ['src/a.ts'], law, { read: () => Buffer.alloc(15 * 1024 * 1024, 'a') }), RangeError);
+});
