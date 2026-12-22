@@ -103,7 +103,7 @@ const DEBT = [
   ['src/core/tax.ts', 1, 'library', 'no-todo', 'TODO without an issue number', 'A TODO without an issue number gets forgotten.'],
   ['tools/release.mjs', 2, 'script', 'no-todo', 'TODO without an issue number', 'A TODO without an issue number gets forgotten.'],
 ].map(([file, line, type, rule, message, why]) => ({
-  code: rule, rule, severity: 'warning', blocking: false, debt: true, file, line, type, message, why,
+  code: rule, rule, severity: 'warning', blocking: false, debt: true, file, line, type, message, amount: null, why,
 }));
 
 test('test 41: JSON', async () => {
@@ -120,12 +120,14 @@ test('test 41: JSON', async () => {
           code: 'no-console', rule: 'no-console', severity: 'error', blocking: true, debt: false,
           file: 'src/core/discount.ts', line: 2, type: 'library',
           message: 'writes to the terminal with console.log',
+          amount: null,
           why: 'Only the command layer writes to the terminal.',
         },
         {
           code: 'no-todo', rule: 'no-todo', severity: 'warning', blocking: false, debt: false,
           file: 'src/core/discount.ts', line: 3, type: 'library',
           message: 'TODO without an issue number',
+          amount: null,
           why: 'A TODO without an issue number gets forgotten.',
         },
         ...DEBT,
