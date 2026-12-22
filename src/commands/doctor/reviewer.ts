@@ -6,6 +6,7 @@ import { plural } from '../../core/text/numbers.js';
 import { providerOf } from '../../steps/running/provider.js';
 import { fail, ok, stepTo } from './rows.js';
 import type { Found, Inputs, Row } from './rows.js';
+import { present } from '../../core/text/present.js';
 
 const TEST_PROMPT = 'Answer with this JSON object and nothing else: {"verdict": "pass", "findings": []}';
 const ANSWER_SHOWN = 200;
@@ -39,11 +40,11 @@ async function testCall(provider: Provider, named: string, hide: Hide): Promise<
 }
 
 export async function reviewerRow({ tools, env, reviewer: asked }: Inputs, found: Found): Promise<Row> {
-  const config = found.config!;
-  const count = found.kinds!.reviewers.size;
+  const config = present(found.config);
+  const count = present(found.kinds).reviewers.size;
   if (config.provider === null) return unsetRow(count, asked);
   if (count === 0 && !asked) return ok(NONE_NEEDED);
-  const provider = providerOf(tools, config, env)!;
+  const provider = present(providerOf(tools, config, env));
   const named = `${plural(count, 'reviewer rule')}; ${config.provider}`;
   const place = await probed(provider);
   if ('problem' in place) return fail(`${named} cannot be called: ${place.problem}`, stepTo(thenRun(place.fix, 'lawcheck doctor')));

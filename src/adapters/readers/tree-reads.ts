@@ -5,11 +5,11 @@ import type { TreeAnswer } from '../../protocol/flat-tree.js';
 import { cores, memoryTotal, spare } from '../machine/capacity.js';
 import { GRAMMARS } from '../own-files/package.js';
 import { isTooLarge, languageBesideEnding, readerOf } from './choose-reader.js';
-import type { ScriptView } from './choose-reader.js';
+import type { ScriptView, RuleFileText } from '../../core/doors/readers.js';
 import { collectGarbage } from './collect-garbage.js';
 import { KeptTrees } from './kept-trees.js';
 import { ALONE, ParsePool } from './parse-pool.js';
-import type { Reading, RuleFileText } from './rule-asks.js';
+import type { Reading } from './rule-asks.js';
 import { RUNES } from './runes.js';
 import type { Host } from './runes.js';
 

@@ -1,3 +1,4 @@
+import { present } from '../text/present.js';
 export function patternProblem(pattern: string): string | null {
   if (pattern === '') return 'is empty';
   const body = pattern.startsWith('!') ? pattern.slice(1) : pattern;
@@ -60,7 +61,7 @@ class Automaton {
   }
 
   link(from: number, to: number): void {
-    this.outs[from]!.push(to);
+    present(this.outs[from]).push(to);
   }
 
   step(tail: number, kind: number, point = 0): number {
@@ -98,7 +99,7 @@ function segmentStates(nfa: Automaton, tail: number, segment: string): number {
     } else if (ch === '?') {
       tail = nfa.step(tail, NOT_SLASH);
     } else {
-      tail = nfa.step(tail, CHARACTER, ch.codePointAt(0)!);
+      tail = nfa.step(tail, CHARACTER, present(ch.codePointAt(0)));
     }
   }
   return tail;
@@ -149,7 +150,7 @@ function build(pattern: string): Automaton {
 function columnsOf(nfa: Automaton): Map<number, number> {
   const columns = new Map<number, number>([[SLASH, 1]]);
   nfa.kinds.forEach((kind, state) => {
-    const point = nfa.points[state]!;
+    const point = present(nfa.points[state]);
     if (kind === CHARACTER && !columns.has(point)) columns.set(point, columns.size + 1);
   });
   return columns;
@@ -158,11 +159,11 @@ function columnsOf(nfa: Automaton): Map<number, number> {
 function leadingStates(nfa: Automaton): Uint8Array {
   const leads = new Uint8Array(nfa.kinds.length);
   const back: number[][] = nfa.kinds.map(() => []);
-  nfa.outs.forEach((outs, state) => outs.forEach((next) => back[next]!.push(state)));
+  nfa.outs.forEach((outs, state) => outs.forEach((next) => present(back[next]).push(state)));
   const queue = nfa.kinds.flatMap((kind, state) => (kind === MATCH ? [state] : []));
   for (const state of queue) leads[state] = 1;
   while (queue.length > 0) {
-    for (const before of back[queue.pop()!]!) {
+    for (const before of present(back[present(queue.pop())])) {
       if (leads[before] === 1) continue;
       leads[before] = 1;
       queue.push(before);
@@ -178,7 +179,7 @@ function takes(nfa: Automaton, state: number, point: number): boolean {
 
 export interface Pattern {
   test(path: string): boolean;
-  // Whether some path that starts with this prefix matches.
+  // True also for a folder no pattern matches itself, when a path below it can match.
   reaches(prefix: string): boolean;
 }
 
@@ -202,12 +203,12 @@ class Matcher implements Pattern {
 
   test(path: string): boolean {
     const at = this.run(path);
-    return at !== null && this.accepting[at]!;
+    return at !== null && present(this.accepting[at]);
   }
 
   reaches(prefix: string): boolean {
     const at = this.run(prefix);
-    return at !== null && this.sets[at]!.some((state) => this.leads[state] === 1);
+    return at !== null && present(this.sets[at]).some((state) => this.leads[state] === 1);
   }
 
   private reset(): void {
@@ -223,10 +224,10 @@ class Matcher implements Pattern {
     const out: number[] = [];
     const stack = [...seeds];
     while (stack.length > 0) {
-      const state = stack.pop()!;
+      const state = present(stack.pop());
       if (this.mark[state] === this.generation) continue;
       this.mark[state] = this.generation;
-      if (this.nfa.kinds[state] === EPSILON) for (const next of this.nfa.outs[state]!) stack.push(next);
+      if (this.nfa.kinds[state] === EPSILON) for (const next of present(this.nfa.outs[state])) stack.push(next);
       else out.push(state);
     }
     return out.sort((a, b) => a - b);
@@ -246,9 +247,9 @@ class Matcher implements Pattern {
 
   private move(from: number, point: number, column: number): number {
     const seeds: number[] = [];
-    for (const state of this.sets[from]!) if (takes(this.nfa, state, point)) seeds.push(...this.nfa.outs[state]!);
+    for (const state of present(this.sets[from])) if (takes(this.nfa, state, point)) seeds.push(...present(this.nfa.outs[state]));
     const to = this.intern(this.close(seeds));
-    this.moves[from]![column] = to;
+    present(this.moves[from])[column] = to;
     return to;
   }
 
@@ -256,11 +257,11 @@ class Matcher implements Pattern {
     if (this.sets.length > MOST_STATES) this.reset();
     let at = 0;
     for (const ch of path) {
-      const point = ch.codePointAt(0)!;
+      const point = present(ch.codePointAt(0));
       const column = this.columns.get(point) ?? 0;
-      const known = this.moves[at]![column]!;
+      const known = present(present(this.moves[at])[column]);
       at = known >= 0 ? known : this.move(at, point, column);
-      if (this.sets[at]!.length === 0) return null;
+      if (present(this.sets[at]).length === 0) return null;
     }
     return at;
   }

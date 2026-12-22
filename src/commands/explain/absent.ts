@@ -6,9 +6,9 @@ import type { RunTools } from '../../steps/opening/run-tools.js';
 import { matchedBy, ruleItems, usesOfType } from './typed.js';
 import { alternatives, BEHIND, ignoredReason, underRequired, untypedAnswer } from './untyped.js';
 
-function outsideReason({ git }: RunTools, { root, law, listed }: Opened, path: string): string | null {
-  if (isBehindLink(root, path)) return BEHIND;
-  const reason = otherRepositoryReason(root, path, listed);
+function outsideReason({ git, disk }: RunTools, { root, law, listed }: Opened, path: string): string | null {
+  if (isBehindLink(disk, root, path)) return BEHIND;
+  const reason = otherRepositoryReason(git, root, path, listed);
   if (reason !== null) return reason;
   if (isIgnoredByGit(git, root, path)) return 'git ignores this path, so Lawcheck would never see it';
   return ignoredReason(law, path);
@@ -33,7 +33,7 @@ export function absentAnswer(tools: RunTools, opened: Opened, path: string): Fil
     matched: matchedBy(chain, path),
     notMatched: [],
     then: stop.length === 0 ? null : alternatives(stop, deepest).then,
-    uses: usesOfType(opened, deepest, path, ''),
+    uses: usesOfType(tools.readers, opened, deepest, { path, text: '' }),
     rules: ruleItems(opened, chain, null),
     waivers: [],
   };

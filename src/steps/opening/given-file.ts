@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
-import { writeOver } from '../../adapters/disk/new-file.js';
+import type { DiskDoor } from '../../core/doors/disk.js';
 
-export function writeGiven(cwd: string, path: string, text: string): string | null {
-  return writeOver(resolve(cwd, path), text);
+export function writeGiven(disk: DiskDoor, cwd: string, path: string, text: string): string | null {
+  return disk.writeOver(resolve(cwd, path), text);
 }

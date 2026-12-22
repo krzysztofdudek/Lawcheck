@@ -14,21 +14,20 @@ import { tools } from '../../dist/thread.js';
 import { inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
 
-const { git: toolGit, record } = tools;
 
 type Law = Parameters<typeof loadRuleFilesWith>[2];
 
-const lawErrors = (root: string) => lawErrorsWith(record, root);
+const lawErrors = (root: string) => lawErrorsWith(tools, root);
 
-const loadLaw = (root: string) => loadLawWith(record, root);
+const loadLaw = (root: string) => loadLawWith(tools, root);
 
 const configErrors = (root: string) => configErrorsWith(tools, root);
 
 const loadConfig = (root: string) => loadConfigured(tools, root).config;
 
-const ruleFileErrors = (root: string, law: Law) => ruleFileErrorsWith(toolGit, root, law);
+const ruleFileErrors = (root: string, law: Law) => ruleFileErrorsWith(tools, root, law);
 
-const loadRuleFiles = (root: string, law: Law, withContext?: boolean) => loadRuleFilesWith(toolGit, root, law, withContext);
+const loadRuleFiles = (root: string, law: Law, withContext?: boolean) => loadRuleFilesWith(tools, root, law, withContext);
 
 test('R-43: a file read twice is counted once, a binary one stays binary, a failure stays the same failure, and a run reads at most 128 MiB', async () => {
   await inTemp(async (dir) => {

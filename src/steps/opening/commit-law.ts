@@ -1,6 +1,4 @@
-import { blobsAt, treeAt } from '../../adapters/git/blobs.js';
-import type { TreeEntry } from '../../adapters/git/blobs.js';
-import { resolveCommit } from '../../adapters/git/questions.js';
+import type { TreeEntry } from '../../core/doors/git.js';
 import type { Law } from '../../core/law/law.js';
 import { parseLaw } from '../../core/law/parse-law.js';
 import { ruleKinds } from '../../core/law/rule-files.js';
@@ -64,20 +62,20 @@ function configIn(tools: RunTools, root: string, bytes: Buffer | null, said: str
 }
 
 function manifestsAt(tools: RunTools, root: string, commit: string): Map<string, Buffer> {
-  const paths = regularFiles(treeAt(tools.git, root, commit, MANIFESTS)).filter((path) => MANIFESTS.includes(path));
+  const paths = regularFiles(tools.git.treeAt(root, commit, MANIFESTS)).filter((path) => MANIFESTS.includes(path));
   const manifests = new Map<string, Buffer>();
-  for (const [path, bytes] of blobsAt(tools.git, root, commit, paths)) if (bytes !== null) manifests.set(path, bytes);
+  for (const [path, bytes] of tools.git.blobsAt(root, commit, paths)) if (bytes !== null) manifests.set(path, bytes);
   return manifests;
 }
 
 export function lawAt(tools: RunTools, root: string, ref: string): LawAt {
   const { git, record } = tools;
-  const commit = resolveCommit(git, root, ref);
+  const commit = git.resolveCommit(root, ref);
   if (commit === null) throw unreachableLaw(`the ref '${ref}' that --law-from names is no commit here`);
-  const entries = treeAt(git, root, commit, [LAW, CONFIG, RULES_DIR.slice(0, -1)]);
+  const entries = git.treeAt(root, commit, [LAW, CONFIG, RULES_DIR.slice(0, -1)]);
   const regular = regularFiles(entries);
   if (!regular.includes(LAW)) throw unreachableLaw(`the commit '${ref}' that --law-from names holds no ${LAW}`);
-  const blobs = blobsAt(git, root, commit, regular);
+  const blobs = git.blobsAt(root, commit, regular);
   const said = saidOf(ref);
   record.step('reading the law');
   const law = lawIn(blobs.get(LAW) ?? Buffer.alloc(0), said);

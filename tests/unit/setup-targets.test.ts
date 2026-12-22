@@ -9,24 +9,27 @@ import { isFolder as isDirectory } from '../../dist/adapters/disk/places.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { ruleKind, ruleKinds } from '../../dist/core/law/rule-files.js';
 import { Stop } from '../../dist/core/report/errors.js';
+import { tools } from '../../dist/thread.js';
 import { inTemp, write } from '../acceptance/helpers.ts';
 
-const listedFile = (root: string, cwd: string, word: string, files: string[]) => isListedFile({ root, cwd, files }, word);
+const { disk } = tools;
 
-const selectTargets = (root: string, cwd: string, targets: string[], { files, binary, lenient, listed }: { files: string[]; binary: (path: string) => boolean; lenient?: boolean; listed?: Set<string> }) => selectWith({ root, cwd, files, binary, lenient, listed }, targets);
+const listedFile = (root: string, cwd: string, word: string, files: string[]) => isListedFile({ tools, root, cwd, files }, word);
+
+const selectTargets = (root: string, cwd: string, targets: string[], { files, binary, lenient, listed }: { files: string[]; binary: (path: string) => boolean; lenient?: boolean; listed?: Set<string> }) => selectWith({ tools, root, cwd, files, binary, lenient, listed }, targets);
 
 test('R-43: a path from the root of the law names a file, and the root itself, and nothing outside it', () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-setup-')));
   try {
     mkdirSync(join(dir, 'src'));
-    const usage = (word: string, message: string) => assert.throws(() => fromCwd(dir, join(dir, 'src'), word), (error: unknown) => error instanceof Stop && error.errors.length === 1 && error.errors[0]!.code === 'usage' && error.errors[0]!.message === message);
+    const usage = (word: string, message: string) => assert.throws(() => fromCwd(disk, dir, join(dir, 'src'), word), (error: unknown) => error instanceof Stop && error.errors.length === 1 && error.errors[0]!.code === 'usage' && error.errors[0]!.message === message);
     usage('', 'an empty path names no file');
     usage('../..', "the path '../..' lies outside the root of the law");
     usage('../../x', "the path '../../x' lies outside the root of the law");
-    assert.throws(() => fromCwd(dir, dir, '..'), (error: unknown) => error instanceof Stop && error.errors[0]!.message === "the path '..' lies outside the root of the law");
-    assert.equal(fromCwd(dir, dir, '..hidden/x'), '..hidden/x');
-    assert.equal(fromCwd(dir, join(dir, 'src'), '.'), 'src');
-    assert.equal(fromCwd(dir, dir, '.'), '.');
+    assert.throws(() => fromCwd(disk, dir, dir, '..'), (error: unknown) => error instanceof Stop && error.errors[0]!.message === "the path '..' lies outside the root of the law");
+    assert.equal(fromCwd(disk, dir, dir, '..hidden/x'), '..hidden/x');
+    assert.equal(fromCwd(disk, dir, join(dir, 'src'), '.'), 'src');
+    assert.equal(fromCwd(disk, dir, dir, '.'), '.');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

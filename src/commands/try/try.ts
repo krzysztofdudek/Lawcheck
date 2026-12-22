@@ -23,6 +23,7 @@ import { callRuns, dryRuns } from './reviewer.js';
 import { scriptRuns } from './script.js';
 import { requireRule, targetsOf } from './targets.js';
 import type { Targets } from './targets.js';
+import { present } from '../../core/text/present.js';
 
 interface Trying {
   options: TryOptions;
@@ -50,7 +51,7 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
   const kind = ruleKind(kinds, id);
   requireFlagsOf(options, kind);
   const targets = targetsOf(opened, options, kind, context);
-  const { status, why } = law.rules.get(id)!;
+  const { status, why } = present(law.rules.get(id));
   const ruleIds = waivable(law);
   const waiversOf = new Map(targets.chosen.map((file) => [file.path, waiversIn(file, ruleIds).waivers]));
   const trying: Trying = { options, opened, targets, waiversOf, severity: status === 'enforced' ? 'error' : 'warning' };
@@ -63,15 +64,15 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
 
 async function byScript(tools: RunningTools, { options: { id }, opened, targets, waiversOf, severity }: Trying): Promise<Outcome> {
   const files = targets.chosen;
-  const found = await runScript(tools, ruleView(tools.record, opened, targets.typed), { rule: id, files });
+  const found = await runScript(tools, ruleView(tools.readers, opened, targets.typed), { rule: id, files });
   return { runs: scriptRuns({ id, files, waiversOf, severity }, found), calls: 0 };
 }
 
 async function companionsOf(tools: RunningTools, { options: { id }, opened, targets }: Trying): Promise<Companions> {
   const { root, kinds: { reviewers } } = opened;
-  if (reviewers.get(id)!.companion === null) return new Map();
-  guardRunner(tools.git, root);
-  const view = ruleView(tools.record, opened, targets.typed);
+  if (present(reviewers.get(id)).companion === null) return new Map();
+  guardRunner(tools, root);
+  const view = ruleView(tools.readers, opened, targets.typed);
   return resolveCompanions(tools, { view, reviewers }, [{ rule: id, files: targets.chosen }]);
 }
 
@@ -79,7 +80,7 @@ async function byReviewer(context: CommandContext, trying: Trying): Promise<Outc
   const { options: { id, times, maxCalls, dryRun }, opened, targets, waiversOf, severity } = trying;
   const { root, law, config, kinds: { reviewers } } = opened;
   const run = { root, law, config, reviewers, companions: await companionsOf(context.tools, trying) };
-  const prompts = targets.chosen.map(({ path, text }) => reviewOf(run, { path, text, waivers: waiversOf.get(path)! }, id).asked());
+  const prompts = targets.chosen.map(({ path, text }) => reviewOf(run, { path, text, waivers: present(waiversOf.get(path)) }, id).asked());
   if (dryRun) return { runs: dryRuns(prompts, times ?? 1), calls: 0 };
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {
     const message = `the prompt for ${id} holds ${characters} characters; reviewer.max_chars is ${config.maxChars}`;

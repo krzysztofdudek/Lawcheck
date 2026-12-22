@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { GITIGNORE, lawText } from '../../dist/commands/init/law-text.js';
 import { writeNew } from '../../dist/steps/opening/first-law.js';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
+import { tools } from '../../dist/thread.js';
 import { inTemp, lawcheck, makeSample, newRepository } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
 
@@ -31,9 +32,9 @@ test('commands-slice §3: a file that exists is never written over', () => {
   try {
     const path = join(dir, 'law.yaml');
     writeFileSync(path, 'kept\n');
-    assert.equal(writeNew(path, 'new\n'), false);
+    assert.equal(writeNew(tools.disk, path, 'new\n'), false);
     assert.equal(readFileSync(path, 'utf8'), 'kept\n');
-    assert.equal(writeNew(join(dir, 'fresh.yaml'), 'new\n'), true);
+    assert.equal(writeNew(tools.disk, join(dir, 'fresh.yaml'), 'new\n'), true);
     assert.equal(readFileSync(join(dir, 'fresh.yaml'), 'utf8'), 'new\n');
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -103,15 +104,15 @@ test('R-41: a file that cannot be made is file-unwritable, with the code of the 
   const dir = mkdtempSync(join(tmpdir(), 'lawcheck-init-'));
   try {
     assert.throws(
-      () => writeNew(join(dir, 'missing', 'law.yaml'), 'x\n', '.lawcheck/law.yaml'),
+      () => writeNew(tools.disk, join(dir, 'missing', 'law.yaml'), 'x\n', '.lawcheck/law.yaml'),
       (error: unknown) => {
         const { errors } = error as { errors: { code: string; file: string; line: null; message: string; next: string }[] };
         assert.deepEqual(errors, [{ code: 'file-unwritable', file: '.lawcheck/law.yaml', line: null, message: 'cannot be written (ENOENT)', next: 'ask the user to make .lawcheck/law.yaml writable and to run lawcheck init again' }]);
         return true;
       },
     );
-    assert.equal(writeNew(join(dir, 'made.yaml'), 'x\n'), true);
-    assert.equal(writeNew(join(dir, 'made.yaml'), 'y\n'), false);
+    assert.equal(writeNew(tools.disk, join(dir, 'made.yaml'), 'x\n'), true);
+    assert.equal(writeNew(tools.disk, join(dir, 'made.yaml'), 'y\n'), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

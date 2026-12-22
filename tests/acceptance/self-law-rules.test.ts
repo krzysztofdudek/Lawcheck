@@ -128,7 +128,8 @@ const wide = (width: number): string => `export const wide = [${'1'.repeat(width
 const BREAKS: Break[] = [
   { rule: 'layer-imports', path: 'src/core/text/imports.ts', line: 1, clean: "import { join } from 'node:path';\n", broken: "import { readFileSync } from 'node:fs';\n" },
   { rule: 'pure-layers', path: 'src/core/report/clock.ts', line: 1, clean: 'export const at = (now: number) => now;\n', broken: 'export const at = () => Date.now();\n' },
-  { rule: 'programs-own-the-process', path: 'src/steps/opening/home.ts', line: 1, clean: 'export const home = (env: { HOME: string }) => env.HOME;\n', broken: 'export const home = () => process.env.HOME;\n' },
+  { rule: 'pure-layers', path: 'src/elsewhere/clock.ts', line: 1, clean: 'export const elsewhereAt = (now: number) => now;\n', broken: 'export const elsewhereAt = () => Date.now();\n' },
+  { rule: 'programs-own-the-process', path: 'src/adapters/disk/home.ts', line: 1, clean: 'export const home = (env: { HOME: string }) => env.HOME;\n', broken: 'export const home = () => process.env.HOME;\n' },
   { rule: 'modules-only-declare', path: 'src/steps/opening/count.ts', line: 1, clean: 'export const count = 1;\n', broken: 'export let count = 1;\n' },
   { rule: 'modules-only-declare', path: 'src/steps/opening/server.ts', line: 1, clean: 'export const server = () => createServer().listen(3000);\n', broken: 'export const server = createServer().listen(3000);\n' },
   { rule: 'modules-only-declare', path: 'src/steps/opening/digest.ts', line: 1, clean: "export const digest = 'b a'.split(' ').sort().join(' ');\n", broken: "export const digest = createHash('sha256').update('x').digest('hex');\n" },
@@ -152,6 +153,12 @@ const BREAKS: Break[] = [
   { rule: 'errors-come-from-builders', path: 'src/steps/opening/handed.ts', line: 1, clean: 'export const handed = (code: string, message: string) => errorItem(code, message);\n', broken: 'export const handed = (code: string, message: string) => ({ code, file: null, line: null, message });\n' },
   { rule: 'catches-say-why', path: 'src/steps/opening/outer.ts', line: 4, clean: 'export function outer(read: () => void, tidy: () => void): void {\n  try {\n    read();\n  } catch {\n    // Tidying only saves room.\n    try {\n      tidy();\n    } catch {\n      // Tidying may fail.\n    }\n  }\n}\n', broken: 'export function outer(read: () => void, tidy: () => void): void {\n  try {\n    read();\n  } catch {\n    try {\n      tidy();\n    } catch {\n      // Tidying may fail.\n    }\n  }\n}\n' },
   { rule: 'catches-say-why', path: 'src/steps/opening/quiet.ts', line: 5, clean: 'export function quiet(read: () => void): boolean {\n  try {\n    read();\n    return true;\n  } catch {\n    // A read that fails counts as no read.\n    return false;\n  }\n}\n', broken: 'export function quiet(read: () => void): boolean {\n  try {\n    read();\n    return true;\n  } catch {\n    return false;\n  }\n}\n' },
+  { rule: 'values-are-checked-where-they-enter', path: 'src/steps/opening/cast.ts', line: 1, clean: 'export const cast = (a: unknown) => a;\n', broken: 'export const cast = (a: unknown) => a as string;\n' },
+  { rule: 'values-are-checked-where-they-enter', path: 'src/steps/opening/angled.ts', line: 1, clean: 'export const angled = (a: unknown) => [a] as const;\n', broken: 'export const angled = (a: unknown) => <string>a;\n' },
+  { rule: 'values-are-checked-where-they-enter', path: 'src/steps/opening/checked.ts', line: 1, clean: 'export const checked = (a: string[]) => [a] satisfies string[][];\n', broken: 'export const checked = (a: string[]) => a[0]!;\n' },
+  { rule: 'values-are-checked-where-they-enter', path: 'src/steps/opening/later.ts', line: 2, clean: 'export function later(): void {\n  let a: string;\n}\n', broken: 'export function later(): void {\n  let a!: string;\n}\n' },
+  { rule: 'values-are-checked-where-they-enter', path: 'src/steps/opening/held.ts', line: 2, clean: 'export class Held {\n  name?: string;\n}\n', broken: 'export class Held {\n  name!: string;\n}\n' },
+  { rule: 'values-are-checked-where-they-enter', path: 'src/output/read.ts', line: 1, clean: 'export const read = (a: string) => a;\n', broken: 'export const read = (a: unknown) => a as string;\n' },
 ];
 
 const BESIDE: Record<string, string> = {

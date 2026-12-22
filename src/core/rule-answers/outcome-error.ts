@@ -5,6 +5,7 @@ import { thenRun } from '../report/next-steps.js';
 import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
 import type { Crash, RuleFailure } from './shapes.js';
+import { present } from '../text/present.js';
 
 export function slowMessage(where: string): string {
   return `had ${where} when the script rules of this run passed the ${RULES_RUN_MS / 1000} seconds they may take together`;
@@ -13,7 +14,7 @@ export function slowMessage(where: string): string {
 // A rule whose load read a package in a node_modules outside the root needs that package installed below the root, not a change of its file.
 function crashNext(crash: string, again = 'lawcheck check'): string | undefined {
   const found = /^fails to load: reads .*[\\/]node_modules[\\/]((?:@[^\\/\s]+[\\/])?[^\\/\s]+)/.exec(crash);
-  return found === null ? undefined : thenRun(`install ${found[1]!.replace(/\\/g, '/')} in a node_modules below the root`, again);
+  return found === null ? undefined : thenRun(`install ${present(found[1]).replace(/\\/g, '/')} in a node_modules below the root`, again);
 }
 
 // The copy of a commit's rules that a run under --law-from loads, and the names its files have in that commit.

@@ -1,12 +1,7 @@
 import { bytesOfName } from '../../core/text/names.js';
 import { splitZ } from './git.js';
 import type { Git } from './git.js';
-
-export interface TreeEntry {
-  mode: string;
-  type: string;
-  id: string;
-}
+import type { TreeEntry } from '../../core/doors/git.js';
 
 function treeEntries(git: Git, root: string, args: string[]): Map<string, TreeEntry> {
   const result = git.run(root, args);

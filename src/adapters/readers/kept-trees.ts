@@ -1,5 +1,5 @@
 import type { FlatTree, TreeAnswer } from '../../protocol/flat-tree.js';
-import type { RuleFileText } from './rule-asks.js';
+import type { RuleFileText } from '../../core/doors/readers.js';
 
 // A tree depends on the path and the text of its file and on nothing of the rule that asks, so one parse serves every rule of the run.
 export class KeptTrees {

@@ -12,7 +12,7 @@ export async function companionsFor(tools: RunningTools, opened: Opened, rules: 
   const { root, kinds: { reviewers } } = opened;
   const paired = rules.filter((rule) => reviewers.get(rule)?.companion != null);
   if (paired.length === 0 || files.length === 0) return new Map();
-  guardRunner(tools.git, root);
-  const view = ruleView(tools.record, opened, typeAll(tools.record, opened).typed);
+  guardRunner(tools, root);
+  const view = ruleView(tools.readers, opened, typeAll(tools, opened).typed);
   return resolveCompanions(tools, { view, reviewers }, paired.map((rule) => ({ rule, files })));
 }

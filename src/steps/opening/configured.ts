@@ -1,9 +1,7 @@
 import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
-import { isReadThroughLink, isSeen } from '../../adapters/disk/places.js';
-import { fileNow, readWhole } from '../../adapters/disk/read-file.js';
-import { ConfigTooLarge, readSettings } from '../../adapters/disk/settings-files.js';
-import type { Git } from '../../adapters/git/git.js';
+import { ConfigTooLarge } from '../../core/doors/disk.js';
+import type { DiskDoor } from '../../core/doors/disk.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
 import { CONFIG_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../../core/report/paths.js';
@@ -26,10 +24,6 @@ export interface Committed {
   said: string;
 }
 
-function isTracked(git: Git, root: string, file: string): boolean {
-  return git.run(root, ['ls-files', '--error-unmatch', '--', file]).status === 0;
-}
-
 function trackedLocalConfig(): ErrorItem {
   const message = `git tracks ${LOCAL_CONFIG}, and Lawcheck reads that file only as the settings of one machine`;
   const next = thenCheck(`ask the user to take it out of git with git rm --cached ${LOCAL_CONFIG}, or to move its settings into ${CONFIG}`);
@@ -47,37 +41,37 @@ function problemError({ file, line, message }: SettingProblem, committed?: Commi
   return errorItem('config-invalid', `${message}${said}`, { file, line, next: next === null ? null : thenCheck(next) });
 }
 
-function problemErrors(root: string, problems: SettingProblem[], committed?: Committed): ErrorItem[] {
+function problemErrors(disk: DiskDoor, root: string, problems: SettingProblem[], committed?: Committed): ErrorItem[] {
   const onDiskHere = (file: string) => !(file === CONFIG && committed !== undefined);
   const files = [...new Set(problems.map(({ file }) => file))];
-  const linked = files.find((file) => file !== null && onDiskHere(file) && isReadThroughLink(root, file));
+  const linked = files.find((file) => file !== null && onDiskHere(file) && disk.isReadThroughLink(root, file));
   if (linked != null) return [errorItem('config-invalid', throughLink(linked), { file: linked })];
   return problems.map((problem) => problemError(problem, committed));
 }
 
 export function configErrors(tools: RunTools, root: string, committed?: Committed): Configured | { errors: ErrorItem[] } {
-  const { git, env, hideKeysOf } = tools;
+  const { git, disk, env, hideKeysOf } = tools;
   // A config.local.yaml in git would reach every checkout, and under --law-from a change could bring one that sets the reviewer over the law of the base.
-  if (isSeen(join(root, LOCAL_CONFIG)) && isTracked(git, root, LOCAL_CONFIG)) return { errors: [trackedLocalConfig()] };
-  let configured: ReturnType<typeof readSettings>;
+  if (disk.isSeen(join(root, LOCAL_CONFIG)) && git.isTracked(root, LOCAL_CONFIG)) return { errors: [trackedLocalConfig()] };
+  let configured: ReturnType<DiskDoor['readSettings']>;
   try {
-    configured = readSettings(root, env, committed?.text);
+    configured = disk.readSettings(root, env, committed?.text);
   } catch (error) {
     if (!(error instanceof ConfigTooLarge)) throw error;
     return { errors: [configTooLarge(error)] };
   }
-  if ('problems' in configured) return { errors: problemErrors(root, configured.problems, committed) };
+  if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
   if (configured.config.provider !== null) hideKeysOf(configured.config);
   return configured;
 }
 
-export function configText(root: string): string | null {
-  return fileNow(join(root, CONFIG))?.toString('utf8') ?? null;
+export function configText(disk: DiskDoor, root: string): string | null {
+  return disk.fileNow(join(root, CONFIG))?.toString('utf8') ?? null;
 }
 
-export function runnerNamed(root: string): string | null {
+export function runnerNamed(disk: DiskDoor, root: string): string | null {
   try {
-    const bytes = readWhole(join(root, CONFIG), CONFIG);
+    const bytes = disk.readWhole(join(root, CONFIG), CONFIG);
     return bytes.length > CONFIG_BYTES ? null : runnerOf(decode(bytes));
   } catch {
     // Only prime asks, and it starts a session and ends nothing; check names what is wrong with the config.

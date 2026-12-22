@@ -18,7 +18,13 @@ type Check = (input: { files: RuleFile[]; repo: Repo }) => unknown;
 
 type Companion = (input: { file: RuleFile; repo: Repo }) => unknown;
 
-type Blockable = { _handle?: { setBlocking?(blocking: boolean): unknown } };
+function isCheck(value: unknown): value is Check {
+  return typeof value === 'function';
+}
+
+function isCompanion(value: unknown): value is Companion {
+  return typeof value === 'function';
+}
 
 // Started without a channel, the runner only shows that Node can start it: the tool does this to learn why a runner did not start.
 if (process.send === undefined) process.exit(0);
@@ -29,7 +35,7 @@ process.send = undefined;
 for (const name of Object.keys(process.env)) delete process.env[name];
 
 // Node makes a pipe of standard output and standard error blocking on Windows only; elsewhere a print that does not fit in the pipe waits in the runner, so a rule that prints faster than the tool relays piles up gigabytes there, out of the memory guard's sight.
-for (const stream of [process.stdout, process.stderr] as Blockable[]) stream._handle?.setBlocking?.(true);
+for (const stream of [process.stdout, process.stderr]) Reflect.get(stream, '_handle')?.setBlocking?.(true);
 
 closeNetwork();
 keepTimersReferenced();
@@ -93,7 +99,7 @@ async function load({ file, rule, filesOf, limits: given }: ToRunner & { kind: '
       return [...list];
     },
   };
-  let module: { check?: unknown; companion?: unknown };
+  let module: object;
   try {
     module = await import(`${pathToFileURL(file).href}?rule=${rule}`);
   } catch (error) {
@@ -104,12 +110,13 @@ async function load({ file, rule, filesOf, limits: given }: ToRunner & { kind: '
   await turn();
   loaded = true;
   if (reported) return;
-  if (typeof module[entry] !== 'function') {
+  const exported: unknown = Reflect.get(module, entry);
+  if (entry === 'check' && isCheck(exported)) check = exported;
+  else if (entry === 'companion' && isCompanion(exported)) companion = exported;
+  else {
     send({ kind: 'load-failed', message: `the module exports no function ${entry}` });
     return;
   }
-  if (entry === 'check') check = module.check as Check;
-  else companion = module.companion as Companion;
   send({ kind: 'loaded' });
 }
 
@@ -119,8 +126,11 @@ async function call(file: CallFile): Promise<void> {
   const state: Call = { ended: false, asks: [] };
   const argument: RuleFile = { ...file, ...readersOf(state, send) };
   try {
-    value = companion === null ? await check!({ files: [argument], repo: repo! }) : await companion({ file: argument, repo: repo! });
-    over = companion === null ? oversized(value, limits!) : null;
+    if (repo === null || limits === null) throw new Error('no rule is loaded');
+    if (companion !== null) value = await companion({ file: argument, repo });
+    else if (check !== null) value = await check({ files: [argument], repo });
+    else throw new Error('no rule is loaded');
+    over = companion === null ? oversized(value, limits) : null;
     if (companion === null && over === null) value = withoutExtras(value);
     // An answer the rule did not wait for still comes before the result, so the tool never meets an ask of a call it has closed.
     for (let at = 0; at < state.asks.length; at++) await state.asks[at];

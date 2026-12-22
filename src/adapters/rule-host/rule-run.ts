@@ -4,36 +4,18 @@ import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
 import { pathsIn, validate } from '../../core/rule-answers/validate.js';
 import { count } from '../../core/text/numbers.js';
-import type { TreeAnswer, UsesAnswer } from '../../protocol/flat-tree.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
-import type { Asked, Entry, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
+import type { Asked, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { whyNotStarted } from '../processes/runner-program.js';
 import type { RunnerProcess } from '../processes/runner-program.js';
 import { CallClock } from './clock.js';
 import type { ReadClock } from './clock.js';
 import type { Runners } from './runners.js';
+import type { RuleRun } from '../../core/doors/rules.js';
 
 // docs/script-rules.md: 30 seconds for the load and for each call. Only a test changes it, from an entry of its own that sets it before it starts the tool; no option, variable or file a user controls reaches it, and a rule runs in a process of its own, which cannot.
 export const LIMITS = { ruleMs: 30_000 };
-
-export type Serve = (what: Asked, file: RuleFile) => Promise<TreeAnswer | UsesAnswer<unknown>>;
-
-export interface RuleRun {
-  root: string;
-  rule: string;
-  ruleFile: string;
-  files: RuleFile[];
-  filesOf: Map<string, string[]>;
-  timeoutMs?: number;
-  budget?: FindingBudget;
-  signal?: AbortSignal;
-  serve?: Serve;
-  entry?: Entry;
-  shared?: boolean;
-  quiet?: boolean;
-  giveUp?: AbortSignal;
-}
 
 export interface Shared {
   record: StepRecord;

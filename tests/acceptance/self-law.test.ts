@@ -142,19 +142,25 @@ test('question 160: a committed break of each script rule and a forbidden use ar
     write(repo, 'src/steps/opening/cycle.ts', ["import { count } from './break.js';", 'export const other = (): number => count;', ''].join('\n'));
     write(repo, 'src/commands/one/break.ts', ["import { two } from '../two/break.js';", `export const one = (a: 1, b: 2, c: 3, d: 4, e: 5) => [two, a, b, c, d, e, ${'1'.repeat(80)}];`, ...Array.from({ length: 399 }, () => '// a line'), ''].join('\n'));
     write(repo, 'src/commands/two/break.ts', 'export const two = 2;\nexport const other = () => two;\n');
+    write(repo, 'src/steps/running/break.ts', "import { realPath } from '../../adapters/disk/places.js';\nexport const throughTheDisk = (path: string): string => realPath(path);\n");
+    write(repo, 'src/commands/two/clock.ts', 'export const stamp = (): string => `${process.platform} ${Date.now()}`;\n');
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'break');
     const { found } = await blocking(repo);
     const unread = (file: string) => ['comments-say-why', 'next-keeps-the-users-word'].map((rule) => `${file}: warning[not-reviewed] ${rule} has no verdict for this content`);
     const twin = (file: string) => `warning[names-have-one-home] defines the function other, and so does ${file}; keep one and import it, or name what differs`;
     assert.deepEqual(found, [
-      ...['src/core/law/break.ts', 'src/steps/opening/break.ts', 'src/steps/opening/cycle.ts', 'src/commands/one/break.ts', 'src/commands/two/break.ts'].flatMap(unread),
+      ...['src/core/law/break.ts', 'src/steps/opening/break.ts', 'src/steps/opening/cycle.ts', 'src/commands/one/break.ts', 'src/commands/two/break.ts', 'src/steps/running/break.ts', 'src/commands/two/clock.ts'].flatMap(unread),
       'src/core/law/break.ts:1 warning[layer-imports] imports node:fs, which law-model may not; it may import from outside: yaml',
       'src/core/law/break.ts:2 warning[forbidden-use] law-model may not use opening (src/steps/opening/break.ts); its may_use is [law-model, report, text]',
       'src/core/law/break.ts:3 warning[pure-layers] reads the clock; a law-model module takes what it needs as an argument',
       'src/steps/opening/break.ts:1 warning[no-import-cycles] imports src/steps/opening/cycle.ts, which imports this file back; move what both need into a module that imports neither',
       'src/steps/opening/break.ts:2 warning[modules-only-declare] keeps the variable count between calls; pass the state in, or hold it in an object the caller creates',
       'src/steps/opening/break.ts:3 warning[programs-own-the-process] uses process.env outside the programs; take it from the context the program passes',
+      'src/steps/opening/break.ts:3 warning[pure-layers] reads process; an opening module takes what it needs as an argument',
+      'src/steps/running/break.ts:1 warning[forbidden-use] running may not use disk (src/adapters/disk/places.ts); its may_use is [running, opening, core]',
+      'src/commands/two/clock.ts:1 warning[pure-layers] reads process; a command module takes what it needs as an argument',
+      'src/commands/two/clock.ts:1 warning[pure-layers] reads the clock; a command module takes what it needs as an argument',
       "src/steps/opening/break.ts:4 warning[own-paths-in-one-place] reads import.meta; src/adapters/own-files/ computes every path into Lawcheck's own folder, so ask it",
       'src/steps/opening/cycle.ts:1 warning[no-import-cycles] imports src/steps/opening/break.ts, which imports this file back; move what both need into a module that imports neither',
       `src/steps/opening/cycle.ts:2 ${twin('src/commands/two/break.ts')}`,

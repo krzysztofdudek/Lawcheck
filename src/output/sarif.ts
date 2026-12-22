@@ -1,3 +1,4 @@
+import { present } from '../core/text/present.js';
 export interface SarifFinding {
   code: string;
   severity: 'error' | 'warning';
@@ -36,7 +37,7 @@ export function sarifLog(findings: readonly SarifFinding[], codes: ReadonlySet<s
   const ids = [...first.keys()].sort();
   const index = new Map(ids.map((id, at) => [id, at]));
   const rules = ids.map((id) => {
-    const finding = first.get(id)!;
+    const finding = present(first.get(id));
     return {
       id,
       shortDescription: { text: finding.why },
@@ -46,7 +47,7 @@ export function sarifLog(findings: readonly SarifFinding[], codes: ReadonlySet<s
   });
   const results = findings.map((finding) => ({
     ruleId: finding.code,
-    ruleIndex: index.get(finding.code)!,
+    ruleIndex: present(index.get(finding.code)),
     level: finding.severity,
     message: { text: finding.message },
     locations: [

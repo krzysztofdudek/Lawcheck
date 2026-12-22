@@ -22,9 +22,9 @@ export function openFront({ lawFrom, paths }: CheckOptions, { cwd, tools }: Comm
   const opened = openLaw(tools, { cwd, lawFrom, withContext: false });
   const { root, law, listed, files, read, kinds } = opened;
   const binary = (path: string) => isBinary(bytesOf(read, path));
-  const chosen = paths.length === 0 ? null : selectTargets({ root, cwd, files, binary, lenient: true }, paths);
-  const types = typeAll(tools.record, { root, law, files, read, unreadable: kinds.unreadable });
-  const elsewhere = chosen === null ? [] : inOtherRepositories({ root, cwd, listed, words: paths }, chosen);
+  const chosen = paths.length === 0 ? null : selectTargets({ tools, root, cwd, files, binary, lenient: true }, paths);
+  const types = typeAll(tools, { root, law, files, read, unreadable: kinds.unreadable });
+  const elsewhere = chosen === null ? [] : inOtherRepositories(tools, { root, cwd, listed, words: paths }, chosen);
   return { ...opened, ...types, chosen, elsewhere, modules: root };
 }
 

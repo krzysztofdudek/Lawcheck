@@ -36,3 +36,7 @@ export function unknownRunner(value: string): string {
 }
 
 export const RUNNER_ONE_LINE = 'write runner on one line of its own at the top level, as runner: pnpm';
+
+export function isRunner(name: string): name is Runner {
+  return Object.hasOwn(RUNNER_COMMANDS, name);
+}

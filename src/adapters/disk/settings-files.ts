@@ -9,15 +9,7 @@ import { DEFAULT_CONFIG } from '../../core/settings/settings.js';
 import type { ConfigProblem, ReviewerConfig, SettingProblem, Settings } from '../../core/settings/settings.js';
 import { decode } from '../../core/text/lines.js';
 import { readWhole } from './read-file.js';
-
-export class ConfigTooLarge extends Error {
-  constructor(
-    readonly bytes: number,
-    readonly file: string = CONFIG,
-  ) {
-    super(`${file} holds ${bytes} bytes`);
-  }
-}
+import { ConfigTooLarge } from '../../core/doors/disk.js';
 
 function settingsText(root: string, file: string): { text: string | null } | { problems: SettingProblem[] } {
   const path = join(root, file);

@@ -26,16 +26,16 @@ export interface Opened extends RuleFiles, Configured {
   at: LawAt | null;
 }
 
-export function openRoot({ git }: RunTools, cwd: string): string {
-  const root = locate(git, cwd);
-  requireGit(git, root);
+export function openRoot(tools: RunTools, cwd: string): string {
+  const root = locate(tools, cwd);
+  requireGit(tools.git, root);
   return root;
 }
 
 function ofCommit(tools: RunTools, root: string, ref: string): Opened {
   const at = lawAt(tools, root, ref);
-  const work = workFiles(tools.git, root);
-  localConfigOfChange(tools.git, root, work.listed);
+  const work = workFiles(tools, root);
+  localConfigOfChange(tools, root, work.listed);
   packagesOfChange(work.listed, ref);
   return { root, at, law: at.law, config: at.config, from: at.from, ...work, kinds: kindsAt(at, work.files, work.read) };
 }
@@ -43,8 +43,8 @@ function ofCommit(tools: RunTools, root: string, ref: string): Opened {
 export function openLaw(tools: RunTools, { cwd, lawFrom = null, withContext = true, named }: LawAsked): Opened {
   const root = openRoot(tools, cwd);
   if (lawFrom !== null) return ofCommit(tools, root, lawFrom);
-  const law = loadLaw(tools.record, root);
+  const law = loadLaw(tools, root);
   named?.(law);
   const configured = loadConfigured(tools, root);
-  return { root, at: null, law, ...configured, ...loadRuleFiles(tools.git, root, law, withContext) };
+  return { root, at: null, law, ...configured, ...loadRuleFiles(tools, root, law, withContext) };
 }

@@ -1,26 +1,20 @@
-This file may build text that Lawcheck prints: the `message` of an error or of a finding, a `next` step, a problem text it returns to a caller, a line of a command's output, or a text a hook hands to a coding agent. `<context>` holds every code Lawcheck prints and when it prints it.
+Lawcheck prints texts that a user or a coding agent acts on: the message of an error or of a finding, a `next` step, a note, a line of a command's output, and what a hook says to an agent. Judge each such text that this file writes.
 
-A reader must be able to act on such a text without opening Lawcheck's source. So each text:
+Report a text that does one of these, and nothing else:
 
-1. names the thing it is about, as the user wrote it: the path, the key, the flag, the rule id, the value;
-2. says what is wrong as a fact about that thing, such as "the base 'x' names no commit here";
-3. says which values are taken, where the set is small and fixed;
-4. as a `next` step, names one action: a command to run, a file and what to change in it, or a decision to put to the user.
+1. It says that something is invalid, wrong, unsupported or failed, and gives no fact: neither what was found, nor what was expected, nor the cause.
+2. It is about one path, key, flag, rule or value of the user's, and the reader cannot tell which one from the text or from what is printed with it.
+3. It shows the reader the name of a function, a class or a variable of Lawcheck's code, a stack trace, or a whole error object.
+4. It is a `next` step and gives the reader nothing to do: no command, no file to change, no question to the user, no fault to report.
+5. It says "please" or "you must", or ends in an exclamation mark.
 
-Report a text that:
+Read a text as its reader gets it:
 
-- says only that something is invalid, failed, is wrong or is not supported, and names no thing or no fact;
-- shows a name the user never wrote and cannot look up: a function, a class or a variable of Lawcheck, a stack trace, an error object printed whole;
-- as a `next` step, names no action, or names two commands and does not say when each one applies;
-- addresses the reader with "please", "you must" or an exclamation mark.
+- A `file` and a `line` passed beside a message are printed with it, so they name the thing.
+- A value put into a text, as `${path}`, names what it holds. A command put into a text names the files it runs on, and so does the output that the text says follows.
+- An error that brings no `next` gets the step of its code from another file. A missing `next` is no finding.
+- A `next` step may offer two ways out.
+- A text passed in from another file, git or the system is not written here. A piece that a caller puts into its own sentence, such as `is empty`, is not a whole text.
+- The reason in a `why`, a prompt for a reviewer model, a comment, and an `Error` thrown for a mistake in Lawcheck's own code are not such texts.
 
-Not a violation:
-
-- a file that builds no such text;
-- a problem text that its caller completes, such as "is empty" after the caller has named the pattern;
-- the first line of the system's own error, or of git's, passed on inside a message that names the thing;
-- a `why` text, which gives the reason for a code and not the fix;
-- the message of the code `internal`, which passes on the first line of a failure Lawcheck did not expect;
-- a prompt sent to a reviewer model.
-
-Give one finding per text, at the line where the text is written.
+A file that writes no such text keeps the rule. Give one finding per text, at its line. Quote the text and give the number of the point it breaks.

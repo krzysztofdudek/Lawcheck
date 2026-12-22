@@ -1,11 +1,7 @@
 import { lstatSync } from 'node:fs';
 import { onDisk } from '../../core/text/names.js';
 import { comparePaths } from '../../core/text/order.js';
-
-export interface Nested {
-  dir: string;
-  submodule: boolean;
-}
+import type { Nested } from '../../core/doors/git.js';
 
 // A submodule is listed as its directory, and an untracked repository inside the work tree as its directory with a trailing slash; git lists no file of either.
 export function nestedRepositories(root: string, listed: Set<string>): Nested[] {

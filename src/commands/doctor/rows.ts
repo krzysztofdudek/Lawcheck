@@ -11,6 +11,7 @@ import type { Check } from '../../output/doctor.js';
 import { commandIn, nextOfErrors } from '../../output/next.js';
 import type { Change } from '../../steps/opening/change.js';
 import type { CommandContext } from '../../steps/running/command.js';
+import { present } from '../../core/text/present.js';
 
 export interface Inputs extends Pick<CommandContext, 'cwd' | 'tools' | 'runtime' | 'programAt'> {
   env: Record<string, string | undefined>;
@@ -52,12 +53,12 @@ export function fail(message: string, next: Next, details: string[] = []): Row {
 }
 
 export function failOf(errors: ErrorItem[], hide: Hide): Row {
-  const first = sortErrors(errors)[0]!;
+  const first = present(sortErrors(errors)[0]);
   const place = placeOf(first.file, first.line);
   const more = errors.length > 1 ? `; and ${errors.length - 1} more` : '';
   return fail(`${place === null ? '' : `${place}  `}${first.message}${more}`, stepTo(nextOfErrors(errors, 'doctor', hide), first.command));
 }
 
 export function doctorStep({ next, command }: ErrorItem): Next {
-  return stepTo(forCommand(next!, 'doctor'), command);
+  return stepTo(forCommand(present(next), 'doctor'), command);
 }

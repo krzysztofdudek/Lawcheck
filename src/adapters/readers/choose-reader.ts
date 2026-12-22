@@ -4,16 +4,7 @@ import { sfcScriptView } from '@chrisdudek/runes/relations';
 import { USES_FILE_BYTES } from '../../core/report/limits.js';
 import { RUNES } from './runes.js';
 import type { Runes } from './runes.js';
-
-export interface ScriptView {
-  language: string;
-  parsePath: string;
-  content: string;
-}
-
-export type Reader = { reader: false } | { reader: true; view: ScriptView | null };
-
-export type Siblings = (path: string) => string[];
+import type { ScriptView, Reader, Siblings } from '../../core/doors/readers.js';
 
 const SFC = new Set(['.vue', '.svelte']);
 

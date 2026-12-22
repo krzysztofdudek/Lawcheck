@@ -1,4 +1,4 @@
-import { fileUnwritable, stoppedBy } from './core/report/errors.js';
+import { codeOf, fileUnwritable, stoppedBy } from './core/report/errors.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
@@ -8,7 +8,7 @@ const WORKER_END_MS = 1_000;
 
 // macOS reports a write to a pipe whose reader closed as ENOTCONN, as well as EPIPE.
 export function readerGone(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException | null)?.code;
+  const code = codeOf(error);
   return code === 'EPIPE' || code === 'ENOTCONN';
 }
 
@@ -49,7 +49,7 @@ export class RunEnding {
     process.stdout.on('error', () => undefined);
     process.stdout.write(bytes, (error) => {
       if (!error || readerGone(error)) return this.end(code);
-      const cause = (error as NodeJS.ErrnoException).code ?? 'an error';
+      const cause = codeOf(error) ?? 'an error';
       const { code: lost, message } = fileUnwritable(null, { message: `standard output cannot be written (${cause}), so the result is lost` });
       process.stderr.write(`error[${lost}]  ${message}\n`, () => this.exit(2));
     });

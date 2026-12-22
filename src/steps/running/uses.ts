@@ -1,9 +1,4 @@
-import type { StepRecord } from '../../adapters/machine/step-record.js';
-import { readerOf, siblingsOf } from '../../adapters/readers/choose-reader.js';
-import type { ScriptView } from '../../adapters/readers/choose-reader.js';
-import { ownersOf } from '../../adapters/readers/owners.js';
-import { readUses } from '../../adapters/readers/read-uses.js';
-import type { ReadOutcome } from '../../adapters/readers/read-uses.js';
+import type { ReadersDoor, ReadOutcome, ScriptView } from '../../core/doors/readers.js';
 import type { UsesRead } from '../../core/judgement/judge.js';
 import { listInForce } from '../../core/law/may-use.js';
 import type { Read, TypedFile } from '../../core/law/typing.js';
@@ -21,12 +16,12 @@ export interface UsesToRead {
   unread: TypedFile[];
 }
 
-export function usesToRead(files: string[], judged: TypedFile[]): UsesToRead {
-  const siblings = siblingsOf(files);
+export function usesToRead(readers: ReadersDoor, files: string[], judged: TypedFile[]): UsesToRead {
+  const siblings = readers.siblingsOf(files);
   const out: UsesToRead = { toRead: [], unread: [] };
   for (const file of judged) {
     if (listInForce(file.type) === null) continue;
-    const reader = readerOf(file.path, file.text, siblings);
+    const reader = readers.readerOf(file.path, file.text, siblings);
     if (reader.reader) out.toRead.push({ path: file.path, view: reader.view });
     else out.unread.push(file);
   }
@@ -38,8 +33,8 @@ export interface LanguageRead {
   language: string | null;
 }
 
-export function languageRead(files: string[], path: string, text: string): LanguageRead {
-  const reader = readerOf(path, text, siblingsOf(files));
+export function languageRead(readers: ReadersDoor, files: string[], path: string, text: string): LanguageRead {
+  const reader = readers.readerOf(path, text, readers.siblingsOf(files));
   return reader.reader ? { read: true, language: reader.view?.language ?? null } : { read: false, language: null };
 }
 
@@ -59,15 +54,15 @@ function skippedMessage({ bytes, uses }: Skipped): string {
   return uses ? `its uses are not read: ${size}` : `the uses of it are not judged: it is read for what it declares, and ${size}`;
 }
 
-export async function readTheUses(record: StepRecord, { root, files, read, typed, run, changed }: UsesAsked): Promise<UsesRead> {
-  const { toRead, unread } = usesToRead(files, run);
+export async function readTheUses(readers: ReadersDoor, { root, files, read, typed, run, changed }: UsesAsked): Promise<UsesRead> {
+  const { toRead, unread } = usesToRead(readers, files, run);
   const out: UsesRead = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
   out.notRead = notRead(unread.map(({ path, type }) => ({ path, type, debt: !changed.has(path) })));
   if (toRead.length === 0) return out;
 
   const typeOf = new Map(typed.map(({ path, type }) => [path, type]));
-  const { bytes, ownerOf } = ownersOf(files, read, typed);
-  const outcome = await readUses({ root, files, bytes, ownerOf, record, read: toRead });
+  const { bytes, ownerOf } = readers.ownersOf(files, read, typed);
+  const outcome = await readers.readUses({ root, files, bytes, ownerOf, read: toRead });
   if ('error' in outcome) throw new Stop([outcome.error]);
   for (const skipped of outcome.skipped) {
     out.tooLarge.push({ file: skipped.path, message: skippedMessage(skipped), type: typeOf.get(skipped.path)?.id ?? '' });

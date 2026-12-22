@@ -12,10 +12,10 @@ import { inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { platformSkip } from '../harness/tool.ts';
 import { tools } from '../../dist/thread.js';
 
-const { git: toolGit } = tools;
+const { git: toolGit, disk } = tools;
 
 
-const locate = (cwd: string) => locateWith(toolGit, cwd);
+const locate = (cwd: string) => locateWith(tools, cwd);
 
 const lawsBelow = (cwd: string) => lawsBelowWith(toolGit, cwd);
 
@@ -25,11 +25,11 @@ test('commands-slice §2: a path typed from a directory below the root is made r
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-setup-')));
   try {
     mkdirSync(join(dir, 'src/core'), { recursive: true });
-    assert.equal(fromCwd(dir, join(dir, 'src/core'), 'price.ts'), 'src/core/price.ts');
-    assert.equal(fromCwd(dir, join(dir, 'src'), '..'), '.');
-    assert.equal(fromCwd(dir, dir, 'src/'), 'src');
+    assert.equal(fromCwd(disk, dir, join(dir, 'src/core'), 'price.ts'), 'src/core/price.ts');
+    assert.equal(fromCwd(disk, dir, join(dir, 'src'), '..'), '.');
+    assert.equal(fromCwd(disk, dir, dir, 'src/'), 'src');
     for (const word of ['../x', '/etc/passwd']) {
-      assert.throws(() => fromCwd(dir, dir, word), (error: unknown) => error instanceof Stop && error.errors[0]!.code === 'usage');
+      assert.throws(() => fromCwd(disk, dir, dir, word), (error: unknown) => error instanceof Stop && error.errors[0]!.code === 'usage');
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -99,13 +99,13 @@ test('R-43: the root of the law is the nearest folder above that holds something
 });
 
 test('R-43: a git that cannot see the work tree is no-git, with the repair git itself asks for when there is one', () => {
-  assert.deepEqual(noGit('/x', 'git does not see a work tree here: fatal: not a git repository (or any of the parent directories): .git'), {
+  assert.deepEqual(noGit(toolGit, '/x', 'git does not see a work tree here: fatal: not a git repository (or any of the parent directories): .git'), {
     code: 'no-git',
     file: null,
     line: null,
     message: 'git does not see a work tree here: fatal: not a git repository (or any of the parent directories): .git',
   });
-  assert.deepEqual(noGit('/x', "git does not see a work tree here: fatal: detected dubious ownership in repository at '/x'"), {
+  assert.deepEqual(noGit(toolGit, '/x', "git does not see a work tree here: fatal: detected dubious ownership in repository at '/x'"), {
     code: 'no-git',
     file: null,
     line: null,
@@ -126,8 +126,8 @@ test('R-43: a law file that this user may not look at is still the law of that f
     chmodSync(join(inner, '.lawcheck'), 0o000);
     try {
       assert.throws(() => statSync(join(inner, '.lawcheck/law.yaml')), (error: unknown) => (error as NodeJS.ErrnoException).code === 'EACCES');
-      assert.equal(findRoot(inner), realpathSync(inner));
-      assert.equal(findRoot(top), realpathSync(top));
+      assert.equal(findRoot(disk, inner), realpathSync(inner));
+      assert.equal(findRoot(disk, top), realpathSync(top));
     } finally {
       chmodSync(join(inner, '.lawcheck'), 0o755);
     }

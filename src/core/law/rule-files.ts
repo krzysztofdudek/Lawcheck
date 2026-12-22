@@ -5,6 +5,7 @@ import type { ErrorItem } from '../report/shapes.js';
 import { decode, isBinary } from '../text/lines.js';
 import type { ContextItem, Law, Rule } from './law.js';
 import type { Read } from './typing.js';
+import { present } from '../text/present.js';
 
 export interface RuleText {
   path: string;
@@ -76,7 +77,7 @@ class KindsReader {
 
   private script(rule: Rule): void {
     this.kinds.scripts.add(rule.id);
-    if (rule.context !== null) this.invalid(rule.contextLine!, `the script rule '${rule.id}' takes no 'context'; only a reviewer rule does`);
+    if (rule.context !== null) this.invalid(present(rule.contextLine), `the script rule '${rule.id}' takes no 'context'; only a reviewer rule does`);
     if (rule.companion !== null) this.invalid(rule.companion.line, `the script rule '${rule.id}' takes no 'companion'; only a reviewer rule does`);
   }
 

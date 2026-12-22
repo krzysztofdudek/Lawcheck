@@ -55,7 +55,7 @@ function readWords(command: CommandName, given: string[]): Read {
     const value = left.next().value;
     const problem = valueProblem(word, kind, value);
     if (problem !== null) return { problem, command };
-    flags.set(word, value!);
+    flags.set(word, value ?? '');
   }
   return { arguments: { command, flags, words } };
 }

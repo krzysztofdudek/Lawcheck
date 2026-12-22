@@ -33,10 +33,10 @@ export interface Targets {
 
 export function targetsOf(opened: Opened, { id, words }: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {
   const { root, files, listed, read } = opened;
-  if (kind === 'reviewer') requireNamedFiles({ root, cwd, files }, id, words);
+  if (kind === 'reviewer') requireNamedFiles({ tools, root, cwd, files }, id, words);
   const binary = (path: string) => isBinary(bytesOf(read, path));
-  const named = selectTargets({ root, cwd, files, binary, listed }, words);
-  const { typed } = typeAll(tools.record, opened);
+  const named = selectTargets({ tools, root, cwd, files, binary, listed }, words);
+  const { typed } = typeAll(tools, opened);
   const typeOf = new Map(typed.map((file) => [file.path, file.type]));
   const paths = words.length > 0 ? named : typed.filter((file) => file.rules.includes(id)).map((file) => file.path);
   if (words.length === 0 && paths.length === 0) {

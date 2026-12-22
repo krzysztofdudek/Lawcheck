@@ -1,28 +1,6 @@
-import { SIGNING_KEY, hidden, hiddenInJson } from './core/review/masking.js';
+import { Keys } from './app/keys.js';
 
-// The environment key goes to whichever HTTP provider is configured, so it is hidden in every run; the configured provider adds the keys it would send or pass on once the config is read.
-export const KEY_VARIABLES = ['LAWCHECK_REVIEWER_KEY'];
+// A thread of the tool runs one command, so it holds one set of keys.
+export const keys = new Keys();
 
-let known: string[] = [];
-let environment: Record<string, string | undefined> = {};
-
-export function useKeys(env: Record<string, string | undefined>): void {
-  environment = env;
-  known = [...KEY_VARIABLES, SIGNING_KEY].map((name) => env[name] ?? '').filter((key) => key !== '');
-}
-
-export function keyEnvironment(): Record<string, string | undefined> {
-  return environment;
-}
-
-export function addKeys(keys: string[]): void {
-  known = [...new Set([...known, ...keys])];
-}
-
-export function hide(text: string): string {
-  return hidden(text, known);
-}
-
-export function hiddenJson(text: string): string {
-  return hiddenInJson(text, known);
-}
+export const { hide, hiddenJson, use: useKeys } = keys;

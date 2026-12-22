@@ -94,14 +94,20 @@ export class NotRegular extends Error {
   }
 }
 
+// The code of a failure of Node, such as ENOENT.
+export function codeOf(error: unknown): string | undefined {
+  const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
+  return code === undefined || code === null ? undefined : String(code);
+}
+
 export function readError(path: string, error: unknown): ErrorItem {
   if (error instanceof NotRegular) return fileUnreadable(path, 'it is no regular file');
   if (error instanceof FileTooLarge || error instanceof TextTooLarge) return tooLargeError(error);
-  return fileUnreadable(path, (error as NodeJS.ErrnoException).code ?? 'an error');
+  return fileUnreadable(path, codeOf(error) ?? 'an error');
 }
 
 export function readFailure(error: unknown): string {
   if (error instanceof FileTooLarge) return `it holds more than ${mib(FILE_TEXT_BYTES)}`;
   if (error instanceof NotRegular) return 'it is no regular file';
-  return (error as NodeJS.ErrnoException).code ?? 'an error';
+  return codeOf(error) ?? 'an error';
 }

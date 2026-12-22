@@ -11,16 +11,16 @@ function shut(target: object, names: string[]): void {
 // Node 24's permission model has no permission for the network; Node 25 and later refuse it themselves. A rule reaches the classes of a TCP handle and of a pipe handle through the handle of a socket, as a TLS socket with no socket of its own makes one. A pipe handle opens no network on its own, so its open stays for the runner's standard streams.
 export function closeNetwork(): void {
   const net = process.getBuiltinModule('node:net');
-  const tls = new (process.getBuiltinModule('node:tls').TLSSocket)(null as never) as unknown as { _handle: { _parent: object }; destroy(): void };
-  shut(Object.getPrototypeOf(tls._handle._parent), ['open', 'bind', 'bind6', 'listen', 'connect', 'connect6']);
+  const tls = Reflect.construct(process.getBuiltinModule('node:tls').TLSSocket, [null]);
+  shut(Object.getPrototypeOf(Reflect.get(Reflect.get(tls, '_handle'), '_parent')), ['open', 'bind', 'bind6', 'listen', 'connect', 'connect6']);
   tls.destroy();
-  shut(Object.getPrototypeOf((process.stdout as unknown as { _handle: object })._handle), ['bind', 'listen', 'connect']);
+  shut(Object.getPrototypeOf(Reflect.get(process.stdout, '_handle')), ['bind', 'listen', 'connect']);
   shut(net, ['connect', 'createConnection', '_createServerHandle', 'BoundSocket', '_TransferredBoundSocket']);
   shut(net.Socket.prototype, ['connect']);
   shut(net.Server.prototype, ['listen', '_listen2']);
-  for (const id of ['node:dgram', 'node:dns', 'node:dns/promises']) {
-    const module = process.getBuiltinModule(id) as Record<string, unknown>;
-    shut(module, Object.keys(module).filter((name) => typeof module[name] === 'function'));
+  for (const id of ['node:dgram', 'node:dns', 'node:dns/promises'] as const) {
+    const module = process.getBuiltinModule(id);
+    shut(module, Object.keys(module).filter((name) => typeof Reflect.get(module, name) === 'function'));
   }
   shut(process.getBuiltinModule('node:http'), ['WebSocket']);
   shut(globalThis, ['fetch', 'WebSocket', 'EventSource']);

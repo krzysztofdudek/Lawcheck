@@ -22,7 +22,7 @@ import { providerOf } from '../../steps/running/provider.js';
 import { askReviewer } from '../../steps/running/review-ask.js';
 import type { ReviewsMade } from '../../steps/running/review-ask.js';
 import { passesWith, verdictRoom } from '../../steps/running/review-passes.js';
-import type { Passes } from '../../steps/running/review-passes.js';
+import type { Passes } from '../../core/doors/verdicts.js';
 import { reviewOf } from '../../steps/running/review-state.js';
 import type { Ask, ReviewRun } from '../../steps/running/review-state.js';
 import { rulesOfCommit } from '../../steps/running/rules-copy.js';
@@ -42,6 +42,7 @@ import type { Front } from './front.js';
 import { addNotes } from './notes.js';
 import { againCommand, checkOptions, reviewCommand } from './options.js';
 import type { CheckOptions } from './options.js';
+import { present } from '../../core/text/present.js';
 
 export async function check(args: Arguments, context: CommandContext): Promise<Answer> {
   return stopped(async () => {
@@ -52,10 +53,10 @@ export async function check(args: Arguments, context: CommandContext): Promise<A
 }
 
 async function reportOf(options: CheckOptions, context: CommandContext): Promise<Report> {
-  const { git, hide } = context.tools;
+  const { tools } = context;
   const front = openFront(options, context);
   if (front.at === null || !loadsRules(front)) return judgeFront(options, context, front);
-  const { modules, copy, release } = rulesOfCommit(git, front.root, front.at, againCommand(options, hide));
+  const { modules, copy, release } = rulesOfCommit(tools, front.root, front.at, againCommand(options, tools.hide));
   try {
     return await judgeFront(options, context, { ...front, modules, copy });
   } finally {
@@ -79,9 +80,9 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const untyped = untypedFindings(law, options.full ? front.untyped : front.untyped.filter((path) => changed.has(path)));
   const budget = new FindingBudget();
 
-  const companionRun: CompanionRun = { view: ruleView(tools.record, front, typed), reviewers, modules, copy };
+  const companionRun: CompanionRun = { view: ruleView(tools.readers, front, typed), reviewers, modules, copy };
   const { raw, companions } = await runRules(tools, front, { companionRun, run, budget });
-  const uses = await readTheUses(tools.record, { root, files, read, typed, run, changed });
+  const uses = await readTheUses(tools.readers, { root, files, read, typed, run, changed });
   spendByFile(budget, [...usesFindings(uses), ...untyped]);
   const waiversOf = readWaivers(law, run, budget);
 
@@ -120,8 +121,8 @@ async function runRules(tools: RunningTools, front: Front, { companionRun, run, 
   const { root, kinds, modules, copy } = front;
   const scripts = boundTo(kinds.scripts, run);
   const paired = pairedWith(kinds.reviewers, run);
-  if (scripts.length > 0 || paired.length > 0) guardRunner(tools.git, root);
-  return withinRulesTime(async (signal) => {
+  if (scripts.length > 0 || paired.length > 0) guardRunner(tools, root);
+  return withinRulesTime(tools.rules, async (signal) => {
     const raw = await runScripts(tools, { view: companionRun.view, modules, copy, signal }, scripts, budget);
     const companions = await resolveCompanions(tools, { ...companionRun, signal }, paired);
     return { raw, companions };
@@ -149,7 +150,7 @@ interface Reviewed {
 
 async function review(options: CheckOptions, { tools, warn }: CommandContext, toReview: ToReview): Promise<Reviewed> {
   const { reviews, run, waiversOf, roomOf, budget } = toReview;
-  const passes = await passesWith(reviews, roomOf);
+  const passes = await passesWith(tools, reviews, roomOf);
   const { raw, builtIn, asks } = reviewStates(reviews, { run, waiversOf, passes, again: options.again }, budget);
   if (!options.review || asks.length === 0) {
     return { raw, builtIn: [...builtIn, ...missingReviews(asks, passes, budget)], sent: 0, passesRecorded: 0 };
@@ -190,7 +191,7 @@ function reviewStates(reviews: ReviewRun, { run, waiversOf, passes, again }: Jud
   const { reviewers, config } = reviews;
   const states: ReviewStates = { raw: [], builtIn: [], asks: [] };
   for (const { path: file, text, rules } of run) {
-    const reviewed = { path: file, text, waivers: waiversOf.get(file)!.waivers };
+    const reviewed = { path: file, text, waivers: present(waiversOf.get(file)).waivers };
     for (const rule of rules.filter((id) => reviewers.has(id)).sort(comparePaths)) {
       const found = reviewOf(reviews, reviewed, rule).state(passes, again);
       if (found.state === 'failed') takeFindings(states.raw, { file, rule, findings: found.findings }, budget);

@@ -1,5 +1,4 @@
-import { keptFailure } from '../../adapters/verdicts/failures.js';
-import type { Passes } from '../../adapters/verdicts/passes.js';
+import type { Passes } from '../../core/doors/verdicts.js';
 import type { Law } from '../../core/law/law.js';
 import type { ReviewerRule } from '../../core/law/rule-files.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -11,6 +10,7 @@ import { waivedLines } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
 import { contextOf } from './companions.js';
 import type { Companions } from './companions.js';
+import { present } from '../../core/text/present.js';
 
 export interface ReviewRun {
   root: string;
@@ -50,10 +50,10 @@ export interface Review {
 
 // The one place that puts together what the reviewer judges: the same parts make the key of a verdict and the prompt, so no command can hold a file reviewed that another holds not reviewed.
 export function reviewOf(run: ReviewRun, file: ReviewedFile, rule: string): Review {
-  const reviewer = run.reviewers.get(rule)!;
+  const reviewer = present(run.reviewers.get(rule));
   const { config } = run;
   const parts = {
-    why: run.law.rules.get(rule)!.why,
+    why: present(run.law.rules.get(rule)).why,
     ruleText: reviewer.text,
     context: contextOf(reviewer, run.companions, rule, file.path),
     filePath: file.path,
@@ -69,7 +69,7 @@ export function reviewOf(run: ReviewRun, file: ReviewedFile, rule: string): Revi
   };
   const state = (passes: Passes, again = false): ReviewState => {
     if (passes.has(pair)) return { state: 'reviewed' };
-    const findings = again ? null : keptFailure(run.root, key, rule, splitLines(file.text).length);
+    const findings = again ? null : passes.keptFailure(key, rule, splitLines(file.text).length);
     if (findings !== null) return { state: 'failed', findings };
     const { ask, characters } = asked();
     if (characters > config.maxChars) {

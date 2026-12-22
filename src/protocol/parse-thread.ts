@@ -27,3 +27,8 @@ export function readParseJob(message: unknown): ParseJob {
 export function readParseAnswer(message: unknown): ParseAnswer {
   return message as ParseAnswer;
 }
+
+export function threadPort<Port>(port: Port | null): Port {
+  if (port === null) throw new Error('this module runs in a worker thread only');
+  return port;
+}
