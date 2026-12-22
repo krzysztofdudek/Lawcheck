@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { Server } from 'node:net';
+import { connect, Server } from 'node:net';
 import type { Lifetime } from '../../dist/adapters/processes/lifetime.js';
 import type { Expect, Start } from './scope.ts';
 import { checked, CLI, CouldNotRun, prepared, trackerOf, underway } from './start.ts';
@@ -208,18 +208,30 @@ function ownPorts(): number[] {
   });
 }
 
-// A run inside reaches the test's own fake providers and nothing else, so no key of a test leaves the process and no model is called. A port of this computer that is not the test's answers as one where nothing listens. A name under .invalid never resolves, so it needs no refusal. Any other address fails the run.
+function listens(url: URL): Promise<boolean> {
+  return new Promise((done) => {
+    const socket = connect({ port: Number(url.port || 80), host: url.hostname.replace(/^\[|\]$/g, '') });
+    socket.once('connect', () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once('error', () => done(false));
+  });
+}
+
+// A run inside reaches the test's own fake providers and nothing else, so no key of a test leaves the process and no model is called. A port of this computer where something else listens answers as one where nothing does, and one where nothing listens is left to fetch, which also refuses some ports by itself. A name under .invalid never resolves, so it needs no refusal. Any other address fails the run.
 async function fenced<T>(work: () => Promise<T>): Promise<{ result: T; outside: string[] }> {
   const open = globalThis.fetch;
-  const outside: string[] = [];
-  globalThis.fetch = (input, init) => {
+  const outside = new Set<string>();
+  globalThis.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    if (url.hostname.endsWith('.invalid') || (HERE.includes(url.hostname) && ownPorts().includes(Number(url.port)))) return open(input, init);
-    if (!HERE.includes(url.hostname)) outside.push(url.origin);
-    return Promise.reject(new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ECONNREFUSED ${url.host}`), { code: 'ECONNREFUSED' }) }));
+    const here = HERE.includes(url.hostname);
+    if (url.hostname.endsWith('.invalid') || (here && (ownPorts().includes(Number(url.port)) || !(await listens(url))))) return open(input, init);
+    if (!here) outside.add(url.origin);
+    throw new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ECONNREFUSED ${url.host}`), { code: 'ECONNREFUSED' }) });
   };
   try {
-    return { result: await work(), outside };
+    return { result: await work(), outside: [...outside] };
   } finally {
     globalThis.fetch = open;
   }

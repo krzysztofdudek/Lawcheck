@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -185,6 +186,20 @@ test('test 1713: a run inside reaches the fake provider of the test and no other
       assert.ok(fake.requests.length > 0);
     });
   });
+  const other = spawn(process.execPath, ['-e', "require('node:http').createServer((q, s) => { console.log('asked'); s.end(); }).listen(0, '127.0.0.1', function () { console.log(this.address().port); })"], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    let said = '';
+    other.stdout.on('data', (chunk: Buffer) => (said += chunk));
+    await once(other.stdout, 'data');
+    await withR(async (r) => {
+      write(r, F_PATH, F_PRIME);
+      const run = await runInside(r, ['check', '--review', '--base', 'main'], GIT_ENV, { env: { LAWCHECK_REVIEWER_ENDPOINT: `http://127.0.0.1:${said.trim()}/v1`, LAWCHECK_REVIEWER_KEY: 'sk-test-1713' } });
+      assert.match(run.stdout, /ECONNREFUSED/);
+    });
+    assert.match(said, /^\d+\n$/);
+  } finally {
+    other.kill();
+  }
 });
 
 test('test 1611: a process that a run inside leaves alive fails it', async () => {
