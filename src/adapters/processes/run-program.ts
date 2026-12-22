@@ -27,7 +27,14 @@ export class Runs {
   private readonly running = new Set<ChildProcess>();
 
   start(request: GitRequest, done: (reply: GitReply) => void): void {
-    const child = spawn(request.program, request.args, { cwd: request.root, env: request.env, stdio: streamsOf(request) });
+    let child: ChildProcess;
+    try {
+      child = spawn(request.program, request.args, { cwd: request.root, env: request.env, stdio: streamsOf(request) });
+    } catch (error) {
+      // spawn throws some refusals of the system, E2BIG among them, where spawnSync returns them.
+      done({ error: failureOf(error as Error), status: null, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() });
+      return;
+    }
     this.running.add(child);
     if (request.input !== undefined) {
       // A program that ends before it reads all its input closes the pipe; its status says why.

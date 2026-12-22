@@ -74,6 +74,8 @@ export interface FilesRead {
   files: string[];
   read: Read;
   typed: TypedFile[];
+  // False for a command that writes nothing in the repository.
+  cacheWrites?: boolean;
 }
 
 export interface ReadersDoor {

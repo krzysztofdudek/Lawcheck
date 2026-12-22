@@ -70,6 +70,8 @@ Lawcheck neither reads nor writes the cache in these cases:
 
 A commit therefore cannot bring a cache in. When Lawcheck cannot write the folder, the run gives the same output. The next run parses every file of the group again.
 
+`lawcheck check` writes the cache. `doctor`, `try` and `explain` never write it.
+
 To clear the cache, delete `.lawcheck/.local/readers/`. The next run parses every file of each group it reads.
 
 ## Unresolved uses

@@ -207,12 +207,13 @@ The cause is one of these:
 
 - the folder is outside any git work tree;
 - git is not on the `PATH`;
+- the system refuses to start git, as with `E2BIG` for an argument such as `--base` that is too long;
 - the repository is damaged;
 - git refuses the repository because another user owns it.
 
 **Fix**
 
-Run Lawcheck inside a git work tree, with git on the `PATH`. For a repository another user owns, run the `git config --global --add safe.directory` command of the `next:` line. For a repository that git cannot read, such as one with a corrupt `.git/index`, repair it until `git status` works there.
+Run Lawcheck inside a git work tree, with git on the `PATH`. For a repository another user owns, run the `git config --global --add safe.directory` command of the `next:` line. For a repository that git cannot read, such as one with a corrupt `.git/index`, repair it until `git status` works there. When the message says that git cannot be started, run `git --version` there to see whether the system starts it.
 
 **Example**
 

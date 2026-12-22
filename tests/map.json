@@ -381,6 +381,7 @@
     "tests/unit/runner.test.ts"
   ],
   "src/adapters/git/git.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/paths.test.ts",
@@ -620,6 +621,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/adapters/processes/run-program.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/paths.test.ts",
@@ -859,6 +861,7 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/door.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/providers.test.ts",
@@ -992,6 +995,7 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/rule-asks.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
@@ -1064,6 +1068,7 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/uses-reads.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
@@ -1333,6 +1338,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/bin.cts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/environments/refusal.test.ts"
   ],
   "src/cli.ts": [
@@ -1490,6 +1496,7 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/commands/doctor/doctor.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -1570,6 +1577,7 @@
     "tests/unit/explain.test.ts"
   ],
   "src/commands/explain/companions.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -1583,6 +1591,7 @@
     "tests/unit/explain.test.ts"
   ],
   "src/commands/explain/explain.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -1701,6 +1710,7 @@
     "tests/unit/try.test.ts"
   ],
   "src/commands/try/try.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/try.test.ts",
     "tests/acceptance/try-reviewer.test.ts",
@@ -1735,6 +1745,7 @@
     "tests/unit/verdicts.test.ts"
   ],
   "src/core/doors/git.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/paths.test.ts",
@@ -1766,6 +1777,7 @@
     "tests/unit/providers-index.test.ts"
   ],
   "src/core/doors/readers.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
@@ -1902,6 +1914,7 @@
     "tests/unit/uses.test.ts"
   ],
   "src/core/law/nodes.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
@@ -1918,6 +1931,7 @@
     "tests/unit/law.test.ts"
   ],
   "src/core/law/parse-law.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
@@ -2007,6 +2021,7 @@
     "tests/limits/sizes.test.ts"
   ],
   "src/core/report/next-steps.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/environments/refusal.test.ts",
@@ -2110,6 +2125,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/core/rule-answers/validate.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/rule-results.test.ts",
     "tests/properties/rules.test.ts",
     "tests/unit/rules.test.ts",
@@ -2118,6 +2134,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/core/settings/layers.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -2360,6 +2377,7 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/output/errors.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/contract/plugin-copies.test.ts",
     "tests/environments/refusal.test.ts",
@@ -2386,6 +2404,7 @@
     "tests/limits/sizes.test.ts"
   ],
   "src/output/init.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/first-law-docs.test.ts",
     "tests/acceptance/init.test.ts"
   ],
@@ -2675,6 +2694,7 @@
     "tests/unit/setup-targets.test.ts"
   ],
   "src/steps/opening/commit-law.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/law-change.test.ts",
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
@@ -2870,6 +2890,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/steps/running/portion/script-view.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/rules.test.ts"
@@ -2971,6 +2992,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/steps/running/stopped.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/environments/git-faults.test.ts",
     "tests/unit/setup.test.ts",
     "tests/unit/setup-files.test.ts",

@@ -37,7 +37,10 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
   if (json) {
     return documentOf({
       schema: 'lawcheck-error/1',
+      // Beside an empty list, so a program that reads findings alone does not take a broken law for a pass.
+      result: 'error',
       errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
+      findings: [],
       ...(calls === 0 ? {} : { calls_made: calls }),
       next: { command: commandIn(next, errors[0]?.command), text: next },
     });

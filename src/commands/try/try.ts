@@ -65,7 +65,7 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
 async function byScript(tools: RunningTools, { options: { id }, opened, targets, waiversOf, severity }: Trying): Promise<Outcome> {
   const files = targets.chosen;
   const { root } = opened;
-  const view = ruleView(tools.readers, opened, targets.typed);
+  const view = ruleView(tools.readers, opened, targets.typed, false);
   guardRunner(tools, root);
   const found = await withinRulesTime(tools.rules, (signal) => runScript(tools, { view, modules: root, signal }, { rule: id, files }));
   return { runs: scriptRuns({ id, files, waiversOf, severity }, found), calls: 0 };
@@ -75,7 +75,7 @@ async function companionsOf(tools: RunningTools, { options: { id }, opened, targ
   const { root, kinds: { reviewers } } = opened;
   if (present(reviewers.get(id)).companion === null) return new Map();
   guardRunner(tools, root);
-  const view = ruleView(tools.readers, opened, targets.typed);
+  const view = ruleView(tools.readers, opened, targets.typed, false);
   const bound = [{ rule: id, files: targets.chosen }];
   return withinRulesTime(tools.rules, (signal) => resolveCompanions(tools, { view, reviewers, signal }, bound));
 }

@@ -19,6 +19,9 @@ export function thenAgain(step: string, command: string): string {
 
 export function forCommand(text: string, command: string): string {
   if (command === 'check') return text;
-  const at = text.indexOf(`then run ${CHECK}`);
-  return at < 0 ? text : `${text.slice(0, at)}then run lawcheck ${command} again`;
+  const said = `then run ${CHECK}`;
+  const at = text.indexOf(said);
+  if (at < 0) return text;
+  const rest = text.slice(at + said.length).replace(/^ again/, '');
+  return `${text.slice(0, at)}then run lawcheck ${command} again${rest.startsWith(';') ? rest : ''}`;
 }

@@ -8,8 +8,8 @@ import type { RuleReadsInput } from './rule-asks.js';
 import { ruleReads } from './rule-reads.js';
 import { wholeTree } from './whole-tree.js';
 
-function readsOf(record: StepRecord, { root, files, read, typed }: FilesRead): RuleReadsInput {
-  return { root, files, record, ...ownersOf(files, read, typed) };
+function readsOf(record: StepRecord, { root, files, read, typed, cacheWrites }: FilesRead): RuleReadsInput {
+  return { root, files, record, cacheWrites, ...ownersOf(files, read, typed) };
 }
 
 export function readersDoor(record: StepRecord): ReadersDoor {

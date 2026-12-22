@@ -8,6 +8,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 - `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
 - `file-changed` is now a code of Lawcheck, so a law with a rule of that id stops with `law-invalid`. Give the rule another id, and rename its file in `.lawcheck/rules/`.
+- The JSON of a run that exits with code 2 (`lawcheck-error/1`) now holds `"result": "error"` and an empty `findings` list. A script that tells such a run by a missing `findings` takes it for a pass. Read `result` first. If you copied `lawcheck-annotations.mjs` from `lawcheck docs ci-findings`, copy it again, or it shows no errors of such a run.
 - `lawcheck prime --json` has no `step` field, because the text is no longer shortened. A program that reads `step` has to stop reading it.
 - The plugins for Claude Code, Codex and GitHub Copilot CLI no longer check your code. In 0.1.0 they ran `lawcheck check` after an edit and before the agent finished, and sent the agent back while its files broke the law. If you have the plugin and no git hook or CI job that runs `lawcheck check`, nothing checks the code after the update unless you or the agent run that command. Set up one of the two before you update the plugin: `lawcheck docs ci` has both.
 - The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
@@ -30,6 +31,9 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.
 - The `config-invalid` messages about a key in the config, about `provider` and about `temperature` name the setting and say what to do with it.
 - The `next:` lines for a missing base changed. In a CI job with no base, it now asks for `--base` and keeps `check --full` for a job that judges the whole code. When `origin/HEAD` names a branch that is not there, it gives the one command that repairs it.
+- When the same key stands twice in the law or in the config, the message names the key and the line of the first one.
+- For a law over its limits at the commit of `--law-from`, the `next:` line asks for another commit, and no longer for a smaller file.
+- A finding whose `file` is not a path now says what it is, such as an object, and names the path it may be.
 
 ### Removed
 
@@ -45,6 +49,11 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When `.lawcheck/law.yaml` was a folder, the agent plugins said that the repository had no law, while `lawcheck check` stopped on it. The plugins now hand the agent the error.
 - A `too-many-reviews` error could be answered only by a higher limit: `docs codes` told you to name fewer paths to `check`, which `--review` refuses. It now says to review the change in parts.
 - `lawcheck doctor --help` did not say that `doctor` takes the base from a CI service.
+- A git that the system could not start, for example with a `--base` of 131,000 characters, ended the run with a stack trace and exit code 1. It now ends with `no-git` and exit code 2.
+- `lawcheck explain` of a binary file under `required` said that `check` reports it as `untyped-file`. No rule judges a binary file.
+- `lawcheck try` and `lawcheck explain` wrote the reader cache in `.lawcheck/.local/`.
+- On a path with `*` or `\`, `lawcheck try` and `lawcheck explain` cut off the end of the `next:` line.
+- `lawcheck init --json` did not name the command that shows which line makes git ignore the law.
 
 ## [0.1.0] - 2026-11-27
 

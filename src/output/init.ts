@@ -13,7 +13,7 @@ export interface Started {
 const NEXT = 'describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)';
 
 export function initJson({ prefix, created, kept, ignored }: Started): string {
-  const text = ignored ? `git ignores ${LAW}, so remove the line that ignores it, then ${NEXT}` : NEXT;
+  const text = ignored ? `git ignores ${LAW}, so remove the line that ignores it, which git check-ignore -v ${LAW} shows, then ${NEXT}` : NEXT;
   return documentOf({ schema: 'lawcheck-init/0', root: prefix, created, kept, next: { command: null, text } });
 }
 

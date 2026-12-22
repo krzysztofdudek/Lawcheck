@@ -17,7 +17,9 @@ export interface ConfigText {
 function entriesOf(file: string, text: string, problems: SettingProblem[]): { entries: Entries; base: string | null } | null {
   const counter = new LineCounter();
   const { doc, errors } = parseUnique(text, counter);
-  for (const error of errors) problems.push({ file, line: counter.linePos(error.pos).line, message: `the config does not parse: ${error.message.split('\n')[0]}` });
+  for (const { pos, message, whole } of errors) {
+    problems.push({ file, line: counter.linePos(pos).line, message: whole === true ? message : `the config does not parse: ${message.split('\n')[0]}` });
+  }
   if (errors.length > 0) return null;
   const reader = new ConfigReader(new YamlNodes(doc, counter), text, file);
   const entries = reader.read();

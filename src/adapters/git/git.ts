@@ -1,5 +1,6 @@
 import { devNull } from 'node:os';
 import type { MessagePort } from 'node:worker_threads';
+import { thenCheck } from '../../core/report/next-steps.js';
 import { nameOf } from '../../core/text/names.js';
 import type { GitReply, GitRequest } from '../../protocol/git-requests.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -55,6 +56,16 @@ function findGit(env: Env): string | null {
   return findProgram('git', { ...Object.fromEntries(others), PATHEXT: '.EXE' });
 }
 
+// Codes by which the system refuses to start a program at all, so git never ran.
+const NOT_STARTED = ['E2BIG', 'ENAMETOOLONG', 'EAGAIN', 'EMFILE', 'ENFILE', 'ENOMEM', 'ENOEXEC', 'ETXTBSY'];
+
+function notStarted(code: string): NoGit {
+  // Windows names the refusal of a command line that is too long ENAMETOOLONG.
+  const why = code === 'E2BIG' || code === 'ENAMETOOLONG' ? '; E2BIG means that an argument such as --base is too long' : '';
+  const step = thenCheck('run git --version here to see whether the system starts it');
+  return new NoGit(`git cannot be started (${code})`, `${step} again${why}`);
+}
+
 export class Git {
   private program: string | null | undefined;
   private readonly filters = new Map<string, string[]>();
@@ -79,6 +90,7 @@ export class Git {
     if (result.error) {
       const { code, message } = result.error;
       if (code === 'ENOENT' || code === 'EACCES') throw new NoGit(`git cannot be started: ${message}`);
+      if (code !== null && NOT_STARTED.includes(code)) throw notStarted(code);
       throw new GitFailed(`git ${args[0]} failed: ${message}`);
     }
     if (result.status === null) throw new GitFailed(`git ${args[0]} ended by the signal ${result.signal}`);

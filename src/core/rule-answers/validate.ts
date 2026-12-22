@@ -18,7 +18,10 @@ function messageProblem(message: unknown): string | null {
 }
 
 function placeProblem(path: unknown, file: RuleFile): string | null {
-  return path === undefined || path === file.path ? null : `a finding about '${String(path)}'`;
+  if (path === undefined || path === file.path) return null;
+  if (typeof path === 'string') return `a finding about '${path}'`;
+  const kind = path === null ? 'null' : typeof path === 'object' && !Array.isArray(path) ? 'an object' : valueName(path);
+  return `a finding whose file is ${kind}, not the path ${file.path}`;
 }
 
 function lineProblem(line: unknown, lineCount: number): string | null {
