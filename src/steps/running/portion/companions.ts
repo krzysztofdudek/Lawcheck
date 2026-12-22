@@ -40,10 +40,10 @@ class FileRefused extends Error {
 }
 
 // The prompt already holds the judged file and the rule's context, so a path the module returns again adds nothing to it.
-function filesFor({ view }: CompanionRun, { context, companion }: ReviewerRule, file: RuleFile, paths: string[]): ContextFile[] {
+function filesFor({ view, copy }: CompanionRun, { context, companion }: ReviewerRule, file: RuleFile, paths: string[]): ContextFile[] {
   const refuse = (path: string, why: string) => {
     const message = `returns '${path}' for ${file.path}, which ${why}`;
-    return new FileRefused(errorItem('rule-crashed', message, { file: present(companion).path }));
+    return new FileRefused(errorItem('rule-crashed', message, { file: copy?.nameOf?.(present(companion).path) ?? present(companion).path }));
   };
   const held = new Set([file.path, ...context.map(({ path }) => path)]);
   return [...new Set(paths)].filter((path) => !held.has(path)).map((path) => {

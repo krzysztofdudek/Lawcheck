@@ -1,4 +1,5 @@
 import type { DiskDoor } from '../../core/doors/disk.js';
+import { folderFiles } from './folder-files.js';
 import { createFile, makeFolder, writeOver } from './new-file.js';
 import { onceReader } from './once-reader.js';
 import * as place from './places.js';
@@ -9,6 +10,7 @@ import { readSettings } from './settings-files.js';
 
 export function diskDoor(folders: Folders): DiskDoor {
   return {
+    folderFiles,
     realPath: place.realPath,
     mayBeThere: place.mayBeThere,
     isThere: place.isThere,

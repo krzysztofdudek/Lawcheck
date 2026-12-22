@@ -62,6 +62,7 @@ function reportDocument(report: Report, { errors, warnings, waivers, unresolved 
       base: report.base,
       files: report.changed,
       law_changed: report.lawChanged ?? false,
+      law: report.law ?? null,
       ...(lawChanges.length > 0 ? { law_changes: lawChanges } : {}),
     },
     summary: { errors, warnings, debt: report.debt.length, waivers, unresolved },

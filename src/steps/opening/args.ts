@@ -7,9 +7,9 @@ type Flags = Record<string, 'switch' | Value>;
 const FLAGS: Record<CommandName, Flags> = {
   init: { '--json': 'switch' },
   prime: { '--json': 'switch' },
-  check: { '--full': 'switch', '--strict': 'switch', '--base': 'ref', '--law-from': 'ref', '--review': 'switch', '--again': 'switch', '--max-calls': 'digits', '--sarif': 'path', '--json': 'switch' },
+  check: { '--full': 'switch', '--strict': 'switch', '--base': 'ref', '--law-from': 'ref', '--law': 'path', '--review': 'switch', '--again': 'switch', '--max-calls': 'digits', '--sarif': 'path', '--json': 'switch' },
   explain: { '--type': 'id', '--rule': 'id', '--tree': 'switch', '--json': 'switch' },
-  try: { '--times': 'digits', '--dry-run': 'switch', '--max-calls': 'digits', '--json': 'switch' },
+  try: { '--law': 'path', '--times': 'digits', '--dry-run': 'switch', '--max-calls': 'digits', '--json': 'switch' },
   docs: { '--json': 'switch' },
   doctor: { '--base': 'ref', '--reviewer': 'switch', '--json': 'switch' },
 };

@@ -13,5 +13,5 @@ export interface RulesOfCommit {
 // again is the command that runs these rules once more, for the errors that name a file of the copy.
 export function rulesOfCommit({ disk, rules }: Pick<RunningTools, 'disk' | 'rules'>, root: string, at: LawAt, again: string): RulesOfCommit {
   const written = writeRules(disk, root, at);
-  return { modules: written.folder, copy: rules.copyOfRules(written.folder, at.ref, again), release: () => written.release() };
+  return { modules: written.folder, copy: rules.copyOfRules(written.folder, at.ref, again, at.nameOf), release: () => written.release() };
 }

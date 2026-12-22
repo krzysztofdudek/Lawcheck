@@ -1,5 +1,5 @@
 import { usage } from '../../core/report/errors.js';
-import { numberFlag } from '../../steps/opening/args.js';
+import { numberFlag, textFlag } from '../../steps/opening/args.js';
 import type { Arguments } from '../../steps/opening/args.js';
 
 export interface TryOptions {
@@ -8,6 +8,7 @@ export interface TryOptions {
   times: number | null;
   maxCalls: number | null;
   dryRun: boolean;
+  law: string | null;
 }
 
 export function tryOptions(args: Arguments): TryOptions {
@@ -15,7 +16,7 @@ export function tryOptions(args: Arguments): TryOptions {
   if (id === undefined) throw usage('try takes the id of a rule: lawcheck try <rule> [<path or pattern>...]');
   const times = numberFlag(args, '--times');
   if (times === 0) throw usage('the flag --times takes a number of at least 1');
-  return { id, words, times, maxCalls: numberFlag(args, '--max-calls'), dryRun: args.flags.has('--dry-run') };
+  return { id, words, times, maxCalls: numberFlag(args, '--max-calls'), dryRun: args.flags.has('--dry-run'), law: textFlag(args, '--law') };
 }
 
 export function requireFlagsOf({ id, times, maxCalls, dryRun }: TryOptions, kind: 'script' | 'reviewer'): void {

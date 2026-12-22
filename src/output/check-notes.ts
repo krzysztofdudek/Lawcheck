@@ -13,6 +13,10 @@ export function addedWaiversLine(waivers: WaiverEntry[], shown: Shown): string |
   return `note: this change adds ${plural(added.length, 'waiver')}: ${items.join('; ')}${rest > 0 ? `; and ${rest} more` : ''}`;
 }
 
+export function judgedByFolderLine(folder: string): string {
+  return `note: the law in ${folder} judged this run, not .lawcheck/law.yaml, and nothing was recorded`;
+}
+
 export function lawChangedLine(base: string | null): string {
   return `note: the law changed in this change; lawcheck check --full${base === null ? '' : ` --base ${base}`} shows what it finds in the rest of the code`;
 }

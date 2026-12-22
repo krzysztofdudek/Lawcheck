@@ -17,9 +17,12 @@ export interface Viewed {
   law: Law;
   files: string[];
   read: Read;
+  cacheWrites?: boolean;
 }
 
-export function ruleView(readers: ReadersDoor, { root, law, files, read }: Viewed, typed: TypedFile[], cacheWrites = true): RuleView {
+export function ruleView(readers: ReadersDoor, viewed: Viewed, typed: TypedFile[], writes?: boolean): RuleView {
+  const { root, law, files, read } = viewed;
+  const cacheWrites = writes ?? viewed.cacheWrites ?? true;
   const serve = readers.ruleReads({ root, files, read, typed, cacheWrites });
   return { root, files, listed: new Set(files), read, filesOf: filesOfTypes(typed, law), serve };
 }

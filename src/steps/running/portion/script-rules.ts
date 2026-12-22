@@ -65,7 +65,7 @@ export async function runScripts({ rules }: Runners, run: RulesRun, bound: Bound
 export async function runScript({ rules }: Runners, run: RulesRun, one: BoundRule): Promise<RawFinding[]> {
   const budget = new FindingBudget();
   const outcome = await rules.runRule(taskOf(run, one, budget).run);
-  if (!('findings' in outcome)) throw new Stop([outcomeError(ruleFileOf(one.rule), outcome)]);
+  if (!('findings' in outcome)) throw new Stop([outcomeError(ruleFileOf(one.rule), outcome, run.copy)]);
   if (budget.passed()) throw new Stop(tooManyFindings(budget));
   return outcome.findings;
 }

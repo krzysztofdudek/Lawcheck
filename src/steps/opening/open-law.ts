@@ -4,16 +4,19 @@ import type { LawAt } from './commit-law.js';
 import { localConfigOfChange, packagesOfChange } from './commit-rules.js';
 import { loadConfigured } from './configured.js';
 import type { Configured } from './configured.js';
-import { locate, requireGit } from './root.js';
+import { findRoot, locate, realFolder, requireGit } from './root.js';
 import type { RunTools } from './run-tools.js';
 import { loadRuleFiles, workFiles } from './work-files.js';
 import type { RuleFiles } from './work-files.js';
 import { loadLaw } from './work-law.js';
+import { kindsInFolder, lawFromFolder } from './folder-law.js';
 
 export interface LawAsked {
   cwd: string;
   // The commit --law-from names, whose law judges in place of the one in the work tree.
   lawFrom?: string | null;
+  // The folder --law names, shaped as .lawcheck is, whose law judges in place of the one in the work tree.
+  lawFolder?: string | null;
   // Whether a context file that cannot be read ends the run here; a run that types the files reports it with theirs.
   withContext?: boolean;
   // Judges the words of the user that name a part of the law, before the settings and the rule files are read.
@@ -24,6 +27,8 @@ export interface Opened extends RuleFiles, Configured {
   root: string;
   law: Law;
   at: LawAt | null;
+  // False for a run that judges by what the user gave, which records nothing.
+  cacheWrites?: boolean;
 }
 
 export function openRoot(tools: RunTools, cwd: string): string {
@@ -41,7 +46,20 @@ function ofCommit(tools: RunTools, root: string, ref: string): Opened {
   return { root, at, law: at.law, config, from, baseSetting, ...work, kinds: kindsAt(at, work.files, work.read) };
 }
 
-export function openLaw(tools: RunTools, { cwd, lawFrom = null, withContext = true, named }: LawAsked): Opened {
+// A law from a folder needs none in the repository, and then the current folder is the root, as for init.
+function ofFolder(tools: RunTools, cwd: string, folder: string, named: LawAsked['named']): Opened {
+  const root = findRoot(tools.disk, cwd) ?? realFolder(tools.disk, cwd);
+  requireGit(tools.git, root);
+  const at = lawFromFolder(tools, root, cwd, folder);
+  named?.(at.law);
+  const work = workFiles(tools, root);
+  const { law, config, from, baseSetting, nameOf = (path) => path } = at;
+  const kinds = kindsInFolder(at, nameOf, work.files, work.read);
+  return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds };
+}
+
+export function openLaw(tools: RunTools, { cwd, lawFrom = null, lawFolder = null, withContext = true, named }: LawAsked): Opened {
+  if (lawFolder !== null) return ofFolder(tools, cwd, lawFolder, named);
   const root = openRoot(tools, cwd);
   if (lawFrom !== null) return ofCommit(tools, root, lawFrom);
   const law = loadLaw(tools, root);

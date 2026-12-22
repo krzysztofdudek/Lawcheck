@@ -26,6 +26,8 @@ export interface TriedRun {
 
 export interface Tried {
   rule: string;
+  // The folder of --law, or null.
+  law: string | null;
   kind: 'script' | 'reviewer';
   status: string;
   why: string;
@@ -51,11 +53,12 @@ function tallyOf({ runs }: Tried): Tally {
   };
 }
 
-export function tryJson(tried: Tried): string {
+export function tryJson(tried: Tried, hide: Hide): string {
   const { findings, filesWithFindings, waived } = tallyOf(tried);
   return documentOf({
     schema: 'lawcheck-try/0',
     rule: tried.rule,
+    law: tried.law === null ? null : hide(tried.law),
     files: tried.files.length,
     summary: { findings, files_with_findings: filesWithFindings, waived, calls_made: tried.calls },
     runs: tried.runs,

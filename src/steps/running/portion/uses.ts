@@ -46,6 +46,7 @@ export interface UsesAsked {
   typed: TypedFile[];
   run: PortionFile[];
   changed: Set<string>;
+  cacheWrites?: boolean;
 }
 
 type Skipped = Exclude<ReadOutcome, { error: unknown }>['skipped'][number];
@@ -55,7 +56,8 @@ function skippedMessage({ bytes, uses }: Skipped): string {
   return uses ? `its uses are not read: ${size}` : `the uses of it are not judged: it is read for what it declares, and ${size}`;
 }
 
-export async function readTheUses(readers: ReadersDoor, { root, files, read, typed, run, changed }: UsesAsked): Promise<UsesRead> {
+export async function readTheUses(readers: ReadersDoor, asked: UsesAsked): Promise<UsesRead> {
+  const { root, files, read, typed, run, changed, cacheWrites } = asked;
   const { toRead, unread } = usesToRead(readers, files, run);
   const out: UsesRead = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
   out.notRead = notRead(unread.map(({ path, type }) => ({ path, type, debt: !changed.has(path) })));

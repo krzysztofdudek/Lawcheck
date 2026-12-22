@@ -7,17 +7,23 @@ export interface CheckOptions {
   strict: boolean;
   base: string | null;
   lawFrom: string | null;
+  // The folder --law names, or null.
+  law: string | null;
   review: boolean;
   again: boolean;
   maxCalls: number | null;
   paths: string[];
 }
 
+const LAW_TWICE = '--law and --law-from each name the law that judges; give one';
+const LAW_REVIEW = '--review does not go with --law, since a pass is recorded for the law in force; lawcheck try <rule> <file> --law <folder> asks the reviewer and records nothing';
 const NOT_WITH_PATHS = ['--full', '--strict', '--base', '--law-from', '--review', '--again', '--max-calls', '--sarif'];
 
 export function checkOptions(args: Arguments): { options: CheckOptions } | { problem: string } {
   const review = args.flags.has('--review');
-  if (args.words.length > 0 && NOT_WITH_PATHS.some((flag) => args.flags.has(flag))) return { problem: 'paths go with --json alone' };
+  if (args.words.length > 0 && NOT_WITH_PATHS.some((flag) => args.flags.has(flag))) return { problem: 'a check of named files takes --law and --json alone' };
+  if (args.flags.has('--law') && args.flags.has('--law-from')) return { problem: LAW_TWICE };
+  if (args.flags.has('--law') && review) return { problem: LAW_REVIEW };
   if (!review && args.flags.has('--again')) return { problem: 'the flag --again works only with --review' };
   if (!review && args.flags.has('--max-calls')) return { problem: 'the flag --max-calls works only with --review' };
   return {
@@ -25,6 +31,7 @@ export function checkOptions(args: Arguments): { options: CheckOptions } | { pro
       full: args.flags.has('--full') || args.flags.has('--strict'),
       strict: args.flags.has('--strict'), base: textFlag(args, '--base'),
       lawFrom: textFlag(args, '--law-from'),
+      law: textFlag(args, '--law'),
       review,
       again: args.flags.has('--again'),
       maxCalls: numberFlag(args, '--max-calls'),
@@ -40,8 +47,8 @@ export function parseArguments(argv: string[]): { options: CheckOptions } | { pr
   return checkOptions(read.arguments);
 }
 
-function againstPart({ base, lawFrom }: CheckOptions, hide: Hide): string {
-  return `${base === null ? '' : ` --base ${hide(base)}`}${lawFrom === null ? '' : ` --law-from ${hide(lawFrom)}`}`;
+function againstPart({ base, lawFrom, law }: CheckOptions, hide: Hide): string {
+  return `${law === null ? '' : ` --law ${hide(law)}`}${base === null ? '' : ` --base ${hide(base)}`}${lawFrom === null ? '' : ` --law-from ${hide(lawFrom)}`}`;
 }
 
 export function againCommand(options: CheckOptions, hide: Hide): string {

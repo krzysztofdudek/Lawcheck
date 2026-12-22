@@ -1,5 +1,5 @@
 import type { FindingBudget } from '../rule-answers/budget.js';
-import type { CopyOfRules } from '../rule-answers/outcome-error.js';
+import type { CopyOfRules, NameOf } from '../rule-answers/outcome-error.js';
 import type { RuleFile, RuleOutcome } from '../rule-answers/shapes.js';
 import type { TreeAnswer, UsesAnswer } from '../../protocol/flat-tree.js';
 import type { Asked, Entry } from '../../protocol/runner-messages.js';
@@ -38,5 +38,5 @@ export interface RulesDoor {
   rulesDeadline(): Deadline;
   runnerProblem(root: string): string | null;
   linksOut(root: string, top: string, links: { name: string; bytes: Buffer }[]): { path: string; target: string }[];
-  copyOfRules(folder: string, ref: string, again: string): CopyOfRules;
+  copyOfRules(folder: string, ref: string, again: string, nameOf?: NameOf): CopyOfRules;
 }

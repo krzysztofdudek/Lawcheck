@@ -113,7 +113,7 @@ test('test 41: JSON', async () => {
     const expected = {
       schema: 'lawcheck-check/0',
       result: 'fail',
-      scope: { mode: 'full', base: 'main', files: 1, law_changed: false },
+      scope: { mode: 'full', base: 'main', files: 1, law_changed: false, law: null },
       summary: { errors: 1, warnings: 1, debt: 3, waivers: 1, unresolved: 0 },
       findings: [
         {
@@ -204,7 +204,7 @@ test('test 44: version and help', async () => {
     const version = await lawcheck(dir, ['--version']);
     assert.equal(version.stdout, '0.1.0\n');
     assert.equal(version.code, 0);
-    for (const [args, first] of [[['--help'], 'usage: lawcheck <command> [<arguments>] [--json]'], [['check', '--help'], 'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]']] as const) {
+    for (const [args, first] of [[['--help'], 'usage: lawcheck <command> [<arguments>] [--json]'], [['check', '--help'], 'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]']] as const) {
       const run = await lawcheck(dir, [...args]);
       assert.equal(run.stdout.split('\n')[0], first);
       assert.equal(run.code, 0);
@@ -287,7 +287,7 @@ test('test 777: --strict fails on the debt that --full lists, as an error where 
     for (const flags of [['--strict', 'src/core/price.ts'], ['src/core/price.ts', '--strict']]) {
       const named = await lawcheck(s, ['check', ...flags]);
       assert.equal(named.code, 2, flags.join(' '));
-      assert.match(named.stdout, /error\[usage\]  paths go with --json alone/);
+      assert.match(named.stdout, /error\[usage\]  a check of named files takes --law and --json alone/);
     }
   });
 });
