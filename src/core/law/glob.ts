@@ -179,7 +179,7 @@ function takes(nfa: Automaton, state: number, point: number): boolean {
 
 export interface Pattern {
   test(path: string): boolean;
-  // Whether some path that starts with this prefix matches.
+  // True also for a folder no pattern matches itself, when a path below it can match.
   reaches(prefix: string): boolean;
 }
 
