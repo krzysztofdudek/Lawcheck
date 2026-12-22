@@ -4,7 +4,8 @@ import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
 import { renderErrors } from './output/errors.js';
 
-const WORKER_END_MS = 1_000;
+// How long a process whose run is over may take to end by itself, when something Lawcheck did not start holds it, such as a module of NODE_OPTIONS with a timer.
+const LEAVE_MS = 1_000;
 
 // macOS reports a write to a pipe whose reader closed as ENOTCONN, as well as EPIPE.
 export function readerGone(error: unknown): boolean {
@@ -77,11 +78,17 @@ export class RunEnding {
     this.ended = code;
   }
 
-  // process.exit joins the command's worker from inside native code, and a worker with a large heap takes that long to end; a compile of V8 in the background that waits meanwhile for the main thread to collect its heap then waits forever, and the process never exits (seen on Node 24.22 after a result of 8 MB). So the worker ends first, while the main thread still answers V8, and process.exit has nothing left to join.
+  // process.exit ends the background threads of V8 before it lets go of the heap. A thread that is compiling code of the main thread and needs memory waits for the main thread to collect its heap, the main thread waits for the thread, and the process never ends; a large result makes it likely, since its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, which frees such a thread. So the run ends its worker, which is the last thing that holds the process, and leaves the end to Node.
   private exit(code: number): void {
     if (this.isLeaving) return;
     this.isLeaving = true;
-    setTimeout(() => process.exit(code), WORKER_END_MS);
-    void this.started.endWorker().then(() => process.exit(code));
+    process.exitCode = code;
+    void this.started.endWorker().then(() => this.leave(code));
+  }
+
+  // What the reader of standard error has not taken holds the process for as long as that reader likes, so a run that does not wait for it still exits at once.
+  private leave(code: number): void {
+    if (this.unwritten > 0) process.exit(code);
+    setTimeout(() => process.exit(code), LEAVE_MS).unref();
   }
 }

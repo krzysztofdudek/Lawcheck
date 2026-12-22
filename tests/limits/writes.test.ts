@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeSync, openSync, writeFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, setRule, withSample, write } from '../acceptance/helpers.ts';
 import { CLI, platformSkip, startByHand, startProgram } from '../harness/tool.ts';
-import { assertSameText } from './support.ts';
+import { assertSameText, run } from './support.ts';
 
 const LOST = /^error\[file-unwritable\]  standard output cannot be written \(([A-Z]+)\), so the result is lost\n$/;
 
@@ -131,4 +131,55 @@ test('test 1355: a run that memory-too-large ends while its caller has not taken
     },
     { onMain: (s) => setRule(s, 'no-console', floodThenUses) },
   );
+});
+
+// The hook brings the main thread, at the exit of the process, into the state a large result can leave it in: V8 compiles its functions on a background thread, and that thread needs memory while the bytes of the result have put the heap far past its limit and a collection has begun. How many calls V8 wants before it compiles a function differs between versions of Node, so each function is called one time more than the one before it. In that state process.exit hangs in some runs and not in others, so the hook also writes how the run left: a call of process.exit is red on every try.
+const COMPILES_AT_EXIT = [
+  "import { isMainThread, MessageChannel, receiveMessageOnPort } from 'node:worker_threads';",
+  "import { writeFileSync } from 'node:fs';",
+  'if (isMainThread) {',
+  "  const lines = Array.from({ length: 5000 }, (_, k) => `if (a[${k % 60}] > ${k}) s += a[${k % 60}] * ${k}; else s ^= a[${k % 60}] + s;`).join('\\n');",
+  '  const input = Array.from({ length: 60 }, (_, i) => i);',
+  '  const held = [];',
+  '  const exit = process.exit;',
+  "  let left = 'by itself';",
+  "  process.exit = function (code) { left = 'by process.exit'; return exit.call(process, code); };",
+  "  process.on('exit', () => {",
+  "    const large = Array.from({ length: 6 }, (_, i) => new Function('a', `let s = ${i}; ${lines} return s;`));",
+  '    large.forEach((one, calls) => { for (let i = 0; i < calls; i++) one(input); });',
+  '    const { port1, port2 } = new MessageChannel();',
+  '    const bytes = new ArrayBuffer(64 * 1024 * 1024);',
+  '    port2.postMessage(bytes, [bytes]);',
+  '    gc();',
+  '    for (const one of large) one(input);',
+  '    held.push(receiveMessageOnPort(port1).message, new ArrayBuffer(1024 * 1024));',
+  "    writeFileSync(process.env.LAWCHECK_TEST_EXIT, left);",
+  '  });',
+  '}',
+  '',
+].join('\n');
+const COMPILE_IN_BACKGROUND = ['--expose-gc', '--concurrent-sparkplug', '--baseline-batch-compilation-threshold=1', '--invocation-count-for-feedback-allocation=1'];
+
+test('test 1900: a run ends by itself, with its whole result and its code, while V8 still compiles code of the main thread and waits for that thread to collect its heap', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'compiles.mjs');
+    const seen = join(dir, 'exit.txt');
+    writeFileSync(hook, COMPILES_AT_EXIT);
+    write(s, 'src/core/discount.ts', "console.log('x');\n");
+    const result = await run(s, ['check', '--base', 'main', '--json'], { env: { LAWCHECK_TEST_EXIT: seen }, node: [...COMPILE_IN_BACKGROUND, '--import', pathToFileURL(hook).href], outside: ['exit.txt'] });
+    assert.equal(result.code, 1);
+    assert.equal(JSON.parse(result.stdout).result, 'fail');
+    assert.equal(readFileSync(seen, 'utf8'), 'by itself');
+  });
+});
+
+test('test 1901: a run exits with its code although a module of the user holds the process with a timer', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'timer.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (isMainThread) setInterval(() => {}, 60_000);\n");
+    write(s, 'src/core/discount.ts', "console.log('x');\n");
+    const result = await run(s, ['check', '--base', 'main', '--json'], { node: ['--import', pathToFileURL(hook).href] });
+    assert.equal(result.code, 1);
+    assert.equal(JSON.parse(result.stdout).result, 'fail');
+  });
 });
