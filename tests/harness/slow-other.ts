@@ -164,7 +164,6 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/security/secrets.test.ts > S3-2: a key in the environment of claude-code appears in no output, file or temporary file, with claude in mode expired (I-secret-1)': { fixed: 0, measured: { win32: 8_348 } },
   'tests/security/secrets.test.ts > S3-2: the key of anthropic appears in no output, file, temporary file or request but its own header, for a reply that is 429 then pass (I-secret-1)': { fixed: 2_000, measured: { win32: 8_112 } },
   'tests/security/secrets.test.ts > S3-2: the key of openai-compatible appears in no output, file, temporary file or request but its own header, for a reply that is bad answer twice (I-secret-1)': { fixed: 0, measured: { win32: 8_002 } },
-  'tests/contract/order.test.ts > R-57: the tests of a file run in the order of the seed, the same order for the same seed, and in definition order without one': { fixed: 0, measured: { win32: 7_982 } },
   'tests/security/links.test.ts > I-runner-1: a tracked link that leads outside the root stops the run before any rule runs, naming the link': { fixed: 0, measured: { win32: 7_979 } },
   'tests/environments/refusal.test.ts > test 210: doctor fails its config row when the runner the config names has no program on the PATH, and names it when it has': { fixed: 0, measured: { win32: 7_962 } },
   'tests/security/secrets.test.ts > S3-2: the key of anthropic appears in no output, file, temporary file or request but its own header, for a reply that is 401 (I-secret-1)': { fixed: 0, measured: { win32: 7_940 } },
