@@ -54,7 +54,7 @@ holds:
     - { title: Script rules, text: "A JavaScript file that gets one file and returns findings. It can read the syntax tree.", page: script-rules }
     - { title: Rules in prose, text: "A model you pick judges them on `--review`. A recorded verdict saves the next call.", page: reviewer-rules }
     - { title: Debt, text: "A check judges the change. `--full` lists older breaches as debt, which does not fail the run.", page: adopt-in-an-existing-repository }
-    - { title: Waivers, text: "One rule off on one line, with the reason in the code. A check of a change names each one it adds.", page: waivers }
+    - { title: Waivers, text: "One rule off on one line, with the reason in the code. A check notes those a change adds.", page: waivers }
 measured:
   before: "In a small pilot, with no rule written down, Claude Code made the business logic import the HTTP handlers in"
   count: 8 of 20
