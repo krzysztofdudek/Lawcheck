@@ -199,6 +199,10 @@ test('R-32: I-env-1, Node with --permission in NODE_OPTIONS, given the entry by 
       assert.equal(run.stderr, '', argv.join(' '));
       assert.equal(run.code, 2);
     }
+    if (!ENTRY_UNREADABLE) {
+      const json = JSON.parse((await lawcheckAt(entry, s, ['check', '--json'], { env: { NODE_OPTIONS: '--permission' } })).stdout);
+      assert.deepEqual([json.schema, json.result, json.findings], ['lawcheck-error/1', 'error', []], 'the entry writes this document by itself, beside the one of src/output/');
+    }
     const plain = await lawcheckAt(entry, s, ['check', '--base', 'main']);
     assert.equal(plain.stdout, TEST4, 'control: the entry without --permission runs the check');
   });
