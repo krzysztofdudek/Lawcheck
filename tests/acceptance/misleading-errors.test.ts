@@ -3,6 +3,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { append, git, inTemp, LAW, lawcheck, read, setRule, withSample, write } from './helpers.ts';
+import { refusedStarts } from './spawn-refused.ts';
 import { eachBeforeTheNext, withUnsupportedPath } from './two-faults.ts';
 
 const nextOf = (stdout: string): string => stdout.split('\n').find((line) => line.startsWith('next: '))!.slice('next: '.length);
@@ -20,6 +21,17 @@ test('test 1880: a git that the system cannot start ends the run as no-git, in c
     const doctor = await lawcheck(s, ['doctor']);
     assert.equal(doctor.code, 2);
     assert.match(doctor.stdout, /\nfail  base  git cannot be started \((E2BIG|ENAMETOOLONG)\)\n/);
+  });
+});
+
+test('test 1889: a system with no file handle or process left for git ends the run as no-git, with no stack trace', async () => {
+  await withSample(async (s) => {
+    for (const code of ['EAGAIN', 'EMFILE', 'ENFILE']) {
+      const run = await lawcheck(s, ['check'], refusedStarts(code));
+      assert.equal(run.code, 2, run.stdout + run.stderr);
+      assert.ok(run.stdout.includes(`\nerror[no-git]  git cannot be started (${code})\n`), run.stdout);
+      assert.equal(nextOf(run.stdout), `run git --version here to see whether the system starts it, then run lawcheck check again`);
+    }
   });
 });
 

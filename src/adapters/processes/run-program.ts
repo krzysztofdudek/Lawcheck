@@ -14,6 +14,10 @@ function failureOf(error: Error): { code: string | null; message: string } {
   return { code: (error as NodeJS.ErrnoException).code ?? null, message: error.message };
 }
 
+function replyOfRefusal(error: Error): GitReply {
+  return { error: failureOf(error), status: null, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() };
+}
+
 export function runAndWait(request: GitRequest): GitReply {
   const { program, args, root, env, input } = request;
   const result = spawnSync(program, args, { cwd: root, env, input, maxBuffer: OUTPUT_BYTES, stdio: streamsOf(request) });
@@ -32,7 +36,12 @@ export class Runs {
       child = spawn(request.program, request.args, { cwd: request.root, env: request.env, stdio: streamsOf(request) });
     } catch (error) {
       // spawn throws some refusals of the system, E2BIG among them, where spawnSync returns them.
-      done({ error: failureOf(error as Error), status: null, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() });
+      done(replyOfRefusal(error as Error));
+      return;
+    }
+    // With no file handle left, spawn gives a child with no streams, and that child never closes.
+    if (!child.stdout || !child.stderr) {
+      child.once('error', (error) => done(replyOfRefusal(error)));
       return;
     }
     this.running.add(child);
@@ -53,8 +62,8 @@ export class Runs {
       }
       if (failed === null) into.push(chunk);
     };
-    child.stdout!.on('data', collect(out));
-    child.stderr!.on('data', collect(err));
+    child.stdout.on('data', collect(out));
+    child.stderr.on('data', collect(err));
     child.on('error', (error) => {
       failed ??= failureOf(error);
     });

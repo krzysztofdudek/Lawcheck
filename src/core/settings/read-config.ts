@@ -60,7 +60,7 @@ export class ConfigReader {
       return;
     }
     const name = stringOf(value);
-    if (name === null || name === '' || name.startsWith('-')) this.problem(line, `base takes a branch, a tag or a commit, not ${describe(value)}${numberOf(value) === null ? '' : '; write a name of digits in quotes'}`);
+    if (name === null || !/^[^-\p{Cc}]\P{Cc}*$/u.test(name)) this.problem(line, `base takes a branch, a tag or a commit, not ${describe(value)}${numberOf(value) === null ? '' : '; write a name of digits in quotes'}`);
     else this.base = name;
   }
 

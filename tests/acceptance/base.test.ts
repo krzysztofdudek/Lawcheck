@@ -64,6 +64,7 @@ test('test 1872: a base in the config that is no branch, tag or commit is config
       [CONFIG, "base: ''", 'base takes a branch, a tag or a commit, not the string ""'],
       [CONFIG, 'base: -n', 'base takes a branch, a tag or a commit, not the string "-n"'],
       [CONFIG, 'base: 5', 'base takes a branch, a tag or a commit, not 5; write a name of digits in quotes'],
+      [CONFIG, 'base: "a\\0b"', 'base takes a branch, a tag or a commit, not the string "a\\u0000b"'],
       ['.lawcheck/config.local.yaml', 'base: main', 'base is not read from .lawcheck/config.local.yaml; one machine sets LAWCHECK_BASE'],
     ];
     for (const [file, text, message] of refusals) {
@@ -71,6 +72,7 @@ test('test 1872: a base in the config that is no branch, tag or commit is config
       const run = await lawcheck(s, ['check']);
       assert.equal(run.code, 2);
       assert.ok(run.stdout.includes(`${file}:1  error[config-invalid]  ${message}\n`), run.stdout);
+      assert.ok(run.stdout.includes('  why:  a misspelled setting changes what a run does without a word\n'), run.stdout);
       write(s, file, '');
     }
   });
@@ -83,6 +85,13 @@ test('test 1873: a base in the config that names no commit here, or shares no hi
     assert.equal(run.code, 2);
     assert.ok(run.stdout.includes("error[base-unreachable]  the base 'origin/develop', which base in .lawcheck/config.yaml names, names no commit here\n"), run.stdout);
     assert.equal(nextOf(run.stdout), CORRECT);
+    for (const written of ['^main', 'main..work', 'main...work', 'HEAD^@']) {
+      write(s, CONFIG, `base: '${written}'\n`);
+      const range = await lawcheck(s, ['check']);
+      assert.ok(range.stdout.includes(`error[base-unreachable]  the base '${written}', which base in .lawcheck/config.yaml names, names no commit here\n`), range.stdout);
+      const flag = await lawcheck(s, ['check', '--base', written]);
+      assert.ok(flag.stdout.includes(`error[base-unreachable]  the base '${written}' names no commit here\n`), flag.stdout);
+    }
     git(s, 'checkout', '-q', '--orphan', 'apart');
     git(s, 'commit', '-q', '-m', 'apart');
     write(s, CONFIG, 'base: main\n');
@@ -123,6 +132,9 @@ test('test 1876: the help of check and of doctor names the five places of the ba
 test('test 1877: doctor over a config that cannot be read does not name a base that the config could have set', async () => {
   await withSample(async (s) => {
     write(s, CONFIG, 'base: [\n');
+    assert.equal(await baseLine(s), 'skip  base  needs config');
+    git(s, 'remote', 'add', 'origin', s);
+    git(s, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/gone');
     assert.equal(await baseLine(s), 'skip  base  needs config');
     assert.equal(await baseLine(s, ['--base', 'main']), 'ok  base  main, from --base; the change holds 1 file');
   });

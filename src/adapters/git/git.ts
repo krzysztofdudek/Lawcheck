@@ -66,6 +66,12 @@ function notStarted(code: string): NoGit {
   return new NoGit(`git cannot be started (${code})`, `${step} again${why}`);
 }
 
+function refusalOf(args: string[], { code, message }: NonNullable<GitReply['error']>): Error {
+  if (code === 'ENOENT' || code === 'EACCES') return new NoGit(`git cannot be started: ${message}`);
+  if (code !== null && NOT_STARTED.includes(code)) return notStarted(code);
+  return new GitFailed(`git ${args[0]} failed: ${message}`);
+}
+
 export class Git {
   private program: string | null | undefined;
   private readonly filters = new Map<string, string[]>();
@@ -87,12 +93,7 @@ export class Git {
     const program = this.located();
     this.record.step(`running git ${args.join(' ')}`);
     const result = this.start({ program, root, args, env: { ...this.startsNothing(root), ...extra }, input });
-    if (result.error) {
-      const { code, message } = result.error;
-      if (code === 'ENOENT' || code === 'EACCES') throw new NoGit(`git cannot be started: ${message}`);
-      if (code !== null && NOT_STARTED.includes(code)) throw notStarted(code);
-      throw new GitFailed(`git ${args[0]} failed: ${message}`);
-    }
+    if (result.error) throw refusalOf(args, result.error);
     if (result.status === null) throw new GitFailed(`git ${args[0]} ended by the signal ${result.signal}`);
     return { status: result.status, stdout: bufferOver(result.stdout), stderr: bufferOver(result.stderr) };
   }
@@ -108,6 +109,7 @@ export class Git {
     if (keys === undefined) {
       const args = ['config', '-z', '--name-only', '--get-regexp', '^filter\\.'];
       const listed = this.start({ program: this.located(), root: cwd, args, env: { ...this.env, GIT_OPTIONAL_LOCKS: '0' } });
+      if (listed.error) throw refusalOf(args, listed.error);
       const names = listed.status === 0 ? new TextDecoder().decode(listed.stdout).split('\0') : [];
       keys = names.filter((key) => /^filter\..+\.(clean|smudge|process)$/.test(key));
       this.filters.set(cwd, keys);
