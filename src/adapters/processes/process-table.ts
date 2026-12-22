@@ -105,7 +105,7 @@ function madeWithin(made: string | undefined, start: string | undefined, ends: (
   return ends.every((end) => end === undefined || earlier(made, end));
 }
 
-// A process that an earlier list shows with a root's id is the root only when it was made while the id was the root's.
+// An earlier list is no proof by itself: it may have been printed after Windows had already given a root's id to a stranger.
 function rootMade(made: string | undefined, { floor, started, until }: Record<'floor' | 'started' | 'until', string | undefined>): string | undefined {
   if (made !== undefined && madeWithin(made, started, [until])) return made;
   if (floor === undefined || started === undefined) return started ?? floor;
