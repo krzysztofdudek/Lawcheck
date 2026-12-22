@@ -27,7 +27,7 @@ test('question 95: tests/map.json names the tests of every file of src/', () => 
 test('question 95: tests/map.json names the tests of every file of plugin/hooks/, and a file that lacks a key is named (control)', () => {
   const unmapped = (paths: string[]) => paths.filter((path) => map[path] === undefined || map[path]!.length === 0);
   const hooks = files(join(ROOT, 'plugin', 'hooks'));
-  assert.ok(hooks.includes('plugin/hooks/lib/turn.mjs'), hooks.join(', '));
+  assert.ok(hooks.includes('plugin/hooks/lib/session-start.mjs'), hooks.join(', '));
   assert.deepEqual(unmapped(hooks), []);
   assert.deepEqual(unmapped([...hooks, 'plugin/hooks/planted.mjs']), ['plugin/hooks/planted.mjs']);
 });

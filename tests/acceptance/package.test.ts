@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { ROOT } from './helpers.ts';
-import { DEADLINES_VARIABLE, HOOK_WITH_DEADLINES, LIMITS_VARIABLE, TOOL_WITH_LIMITS } from '../harness/tool.ts';
+import { DEADLINE_VARIABLE, HOOK_WITH_DEADLINE, LIMITS_VARIABLE, TOOL_WITH_LIMITS } from '../harness/tool.ts';
 
 interface Packed {
   files: { path: string }[];
@@ -45,8 +45,8 @@ function pluginFiles(dir = join(ROOT, 'plugin')): string[] {
 test('release-readiness §Package: package: nothing the tarball or the plugin ships holds a test entry, names one or its variable, or changes the shipped limits and deadlines', () => {
   const shipped = [...packed(), ...pluginFiles()];
   assert.ok(shipped.includes('dist/steps/running/script-rules.js') && shipped.includes('plugin/hooks/lib/programs.mjs'), shipped.join(', '));
-  const names = [basename(HOOK_WITH_DEADLINES), basename(TOOL_WITH_LIMITS), DEADLINES_VARIABLE, LIMITS_VARIABLE];
-  const writes = /\b(LIMITS|DEADLINES)\s*(\.\s*[\w$]+|\[[^\]]*\])\s*([-+*/]?=(?!=)|\+\+|--)|Object\.(assign|defineProperty|defineProperties|setPrototypeOf)\(\s*(LIMITS|DEADLINES)\b/;
+  const names = [basename(HOOK_WITH_DEADLINE), basename(TOOL_WITH_LIMITS), DEADLINE_VARIABLE, LIMITS_VARIABLE];
+  const writes = /\b(LIMITS|DEADLINE)\s*(\.\s*[\w$]+|\[[^\]]*\])\s*([-+*/]?=(?!=)|\+\+|--)|Object\.(assign|defineProperty|defineProperties|setPrototypeOf)\(\s*(LIMITS|DEADLINE)\b/;
   const found: string[] = [];
   for (const path of shipped) {
     if (path.startsWith('tests/')) found.push(`${path} is a file of the tests`);

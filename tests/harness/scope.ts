@@ -60,9 +60,9 @@ function prefixOf(dir: string, top: string): string {
 
 const READERS = '\\.lawcheck/\\.local/(\\.gitignore|readers/(jvm|csharp|ruby|rust))';
 
-// The files and folders each command writes by contract: init, docs/files.md; check --review, the verdicts of docs/reviewer-rules.md; check and the hooks that start it, the reader cache of docs/files.md.
+// The files and folders each command writes by contract: init, docs/files.md; check --review, the verdicts of docs/reviewer-rules.md; check, the reader cache of docs/files.md.
 function contractWrites(start: Start, top: string): (string | RegExp)[] {
-  if (start.kind === 'hook') return [new RegExp(`^(.*/)?${READERS}$`)];
+  if (start.kind === 'hook') return [];
   if (start.kind !== 'cli') return [];
   const cwd = real(start.cwd);
   const command = start.args[0];

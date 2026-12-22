@@ -2,7 +2,6 @@ import type { Slow } from '../numbers.ts';
 
 export const SLOW_TESTS: Record<string, Slow> = {
   // A check per counted run of the committed trial.
-  'tests/acceptance/agent-result.test.ts > test 181: the committed result of the trial': { fixed: 0, measured: { darwin: 20_939, linux: 10_314, win32: 53_052 } },
   // A run of the tool per case.
   'tests/acceptance/cli.test.ts > test 38: the base': { fixed: 0, measured: { win32: 4_385 } },
   // A run of the tool per case.
@@ -28,17 +27,12 @@ export const SLOW_TESTS: Record<string, Slow> = {
   // A run of the tool per case.
   'tests/acceptance/plugin-session.test.ts > test 158: every runner starts the same Lawcheck with its own words': { fixed: 0, measured: { darwin: 9_922, linux: 7_839, win32: 19_425 } },
   // A run of the tool per case.
-  'tests/acceptance/plugin-session.test.ts > test 160: edits that pass, and inputs the hook leaves alone': { fixed: 0, measured: { win32: 16_411 } },
   // The test deadlines of the edit and stop hooks, 3 and 4 seconds, and on Linux and macOS the SIGKILL 2 seconds after SIGTERM.
   'tests/acceptance/plugin.test.ts > test 163: the deadline, and a hook that is stopped': { fixed: 7_000, measured: { linux: 9_515, win32: 8_375 } },
-  // The test deadlines of the session-start and prompt hooks, 5 and 6 seconds.
-  'tests/acceptance/plugin.test.ts > R-86: the session-start and prompt hooks each end at their own deadline': { fixed: 11_000, measured: { linux: 11_817, win32: 13_487 } },
   // Three waits of PAST_USER_SET_MS past the deadline of 1 second the variable would set (session-start and edit at once, prompt, stop).
   'tests/acceptance/plugin.test.ts > R-87: the hook a user runs keeps its shipped deadline for every event when the variable of the test entry is set': { fixed: 7_500, measured: { linux: 9_447, win32: 16_939 } },
   // A run of the tool per case.
-  'tests/acceptance/plugin-turns.test.ts > test 166 and 167: the hand-back, and the guard': { fixed: 0, measured: { darwin: 8_965, win32: 14_528 } },
   // A run of the tool per case.
-  'tests/acceptance/plugin-turns.test.ts > test 169: what counts as changed in the turn': { fixed: 0, measured: { darwin: 7_137, win32: 22_195 } },
   // One 429, answered after 2 seconds (docs/providers.md).
   'tests/acceptance/providers.test.ts > test 57: what the HTTP reviewer answers': { fixed: 2_000, measured: { darwin: 7_372, linux: 5_364, win32: 26_763 } },
   // A run of the tool per case.
@@ -105,15 +99,12 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/acceptance/paths.test.ts > test 143: directories, patterns, a file twice, an untyped file, files that select nothing, and a name that starts with -': { fixed: 0, measured: { win32: 11_583 } },
   'tests/acceptance/uses-grammars.test.ts > test 89: no grammar is loaded where no list reaches, and only the grammars a run parses': { fixed: 0, measured: { win32: 11_275 } },
   'tests/acceptance/reviewer-config.test.ts > test 63: no reviewer set': { fixed: 0, measured: { win32: 12_233 } },
-  'tests/acceptance/plugin-session.test.ts > test 162: the two switches': { fixed: 0, measured: { win32: 11_228 } },
   'tests/acceptance/http-keys.test.ts > test 412: doctor asks the Ollama server whether it is there, and names its address': { fixed: 0, measured: { win32: 11_219 } },
   'tests/acceptance/http-keys.test.ts > test 413: the next line of a reviewer that cannot be called names the fix': { fixed: 0, measured: { win32: 11_163 } },
-  'tests/acceptance/plugin-turns.test.ts > test 168: a fix lets the agent finish, and an empty turn checks nothing': { fixed: 0, measured: { win32: 10_836 } },
   'tests/acceptance/reviewer-verdicts.test.ts > test 71: two branches merge their verdicts': { fixed: 0, measured: { win32: 10_648 } },
   'tests/acceptance/hostile.test.ts > S1-14: an edit of a file marked assume-unchanged or skip-worktree is in the change': { fixed: 0, measured: { win32: 10_222 } },
   'tests/acceptance/uses.test.ts > test 86: a waiver of forbidden-use, unused, and of a code that cannot be waived': { fixed: 0, measured: { win32: 9_994 } },
   'tests/acceptance/prime.test.ts > test 103: a law that cannot be read': { fixed: 0, measured: { win32: 9_818 } },
-  'tests/acceptance/plugin-notices.test.ts > test 177: no hook asks the reviewer': { fixed: 0, measured: { win32: 9_738 } },
   'tests/acceptance/law-change.test.ts > test 317: S7-3, a waiver the change adds is named in the line, and one the base already had is not': { fixed: 0, measured: { win32: 9_726 } },
   'tests/acceptance/uses.test.ts > test 85: untyped, binary, ignored and outside targets, and what is not read': { fixed: 0, measured: { win32: 8_927 } },
   'tests/acceptance/prime.test.ts > test 104: the budget takes the first step that fits': { fixed: 0, measured: { win32: 8_704 } },
@@ -146,9 +137,6 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/acceptance/try.test.ts > test 120: a file with no type reaches a rule with type null': { fixed: 0, measured: { win32: 7_765 } },
   'tests/acceptance/law-change.test.ts > R-99: a waiver of forbidden-use that the change adds is named in the line, in text and in JSON, as a waiver of a rule is': { fixed: 0, measured: { win32: 7_741 } },
   'tests/acceptance/self-law-rules.test.ts > question 160: layer-imports, an outside import a row does not hold, and a door taken by another file, are found; what a row holds passes': { fixed: 0, measured: { win32: 7_722 } },
-  'tests/acceptance/plugin-turns.test.ts > test 172: a stop without a state': { fixed: 0, measured: { win32: 7_677 } },
-  'tests/acceptance/plugin-notices.test.ts > test 176: a background agent keeps the turn open and says so; a background shell does not': { fixed: 0, measured: { win32: 7_483 } },
-  'tests/acceptance/plugin-session.test.ts > test 161: a broken law reaches the agent once': { fixed: 0, measured: { win32: 7_469 } },
   'tests/acceptance/cli.test.ts > test 39: no base': { fixed: 0, measured: { win32: 7_426 } },
   'tests/acceptance/first-law-docs.test.ts > test 309: R-7, the first-law page walked top to bottom in a new repository: every command it gives prints, byte for byte, the output the page shows after it': { fixed: 0, measured: { win32: 7_290 } },
   'tests/acceptance/targets.test.ts > dependency-slice §3.1: a name of the same package written without an import is a use': { fixed: 0, measured: { win32: 7_191 } },
@@ -157,19 +145,15 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/acceptance/package.test.ts > release-readiness §Package: package: every shipped grammar is named in the licence file': { fixed: 0, measured: { win32: 7_046 } },
   'tests/acceptance/try-reviewer.test.ts > test 123: a reviewer rule is asked with check prompt, records nothing, and runs dry': { fixed: 0, measured: { win32: 7_016 } },
   'tests/acceptance/rules.test.ts > test 26: the runner stops writes, programs, workers and reads outside': { fixed: 0, measured: { win32: 6_988 } },
-  'tests/acceptance/plugin-turns.test.ts > test 173: a broken law, touched by the turn or not': { fixed: 0, measured: { win32: 6_965 } },
   'tests/acceptance/reviewer.test.ts > test 53: a cached failure is asked again only with --again': { fixed: 0, measured: { win32: 6_899 } },
   'tests/acceptance/try-reviewer.test.ts > test 126: JSON of a reviewer rule asked twice': { fixed: 0, measured: { win32: 6_866 } },
   'tests/acceptance/law.test.ts > test 16: types that overlap': { fixed: 0, measured: { win32: 6_862 } },
-  'tests/acceptance/plugin.test.ts > R-110: the edit hook given the longest deadline the test entry takes waits for a lawcheck slower than its test deadline, as the test of R-88 needs on a loaded runner': { fixed: 3_500, measured: { win32: 6_718 } },
   'tests/acceptance/hostile.test.ts > S1-9: S5-8, a type that reaches into a submodule is named in a note, and explain and try give the true reason': { fixed: 0, measured: { win32: 6_713 } },
   'tests/acceptance/changes.test.ts > test 13: renames, deletions and staged edits': { fixed: 0, measured: { win32: 6_698 } },
   'tests/acceptance/hostile.test.ts > S1-9: S5-8, a type that reaches into a repository of its own is named in a note, and explain and try give the true reason': { fixed: 0, measured: { win32: 6_629 } },
   'tests/acceptance/waivers.test.ts > test 32: a waiver without a reason': { fixed: 0, measured: { win32: 6_563 } },
   'tests/acceptance/try.test.ts > test 116: a script rule on the files it binds, on a file, and on a file it does not bind': { fixed: 0, measured: { win32: 6_549 } },
-  'tests/acceptance/plugin-notices.test.ts > S6-6: a session_id of 5,000 characters keeps its state under its hash, and the hooks go on': { fixed: 0, measured: { win32: 6_491 } },
   'tests/acceptance/explain.test.ts > test 105: explain a file, from a subdirectory, with content, and one that does not exist': { fixed: 0, measured: { win32: 6_429 } },
-  'tests/acceptance/plugin-turns.test.ts > test 171: a turn that never reached a stop is checked with the next': { fixed: 0, measured: { win32: 6_398 } },
   'tests/acceptance/paths.test.ts > test 145: a waiver in a named file, and a repository with no commit': { fixed: 0, measured: { win32: 6_341 } },
   'tests/acceptance/program-providers.test.ts > test 409: a copilot inside the folder of the VS Code extension is passed over': { fixed: 0, measured: { win32: 6_251 } },
   "tests/acceptance/waiver-key.test.ts > T6: waivers takes true or false, and a subtype takes its parent's value": { fixed: 0, measured: { win32: 6_232 } },
@@ -202,7 +186,6 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/acceptance/reviewer-law.test.ts > test 74: the new flags': { fixed: 0, measured: { win32: 5_194 } },
   'tests/acceptance/reviewer.test.ts > test 50: --full lists the missing reviews of the debt': { fixed: 0, measured: { win32: 5_188 } },
   'tests/acceptance/waiver-key.test.ts > T6: a type with waivers: false reads a waiver marker in its files as text': { fixed: 0, measured: { win32: 5_175 } },
-  'tests/acceptance/plugin-session.test.ts > test 159: an edit that breaks the law, by Write, by Edit, from another directory, and a notebook': { fixed: 0, measured: { win32: 5_171 } },
   'tests/acceptance/law-change.test.ts > test 315: S7-3, a name in the law folder holding a format character is told as an escape, in text and in JSON': { fixed: 0, measured: { win32: 5_111 } },
   'tests/acceptance/rule-results.test.ts > S2-6: a rejection after a timer and several turns gives the same rule-crashed on one file and on two': { fixed: 0, measured: { win32: 5_104 } },
   'tests/acceptance/rule-results.test.ts > S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner': { fixed: 0, measured: { win32: 5_104 } },
@@ -229,7 +212,6 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/acceptance/try.test.ts > test 118: a reviewer rule takes files alone': { fixed: 0, measured: { win32: 4_348 } },
   'tests/acceptance/self-law.test.ts > question 160: a committed break of each script rule and a forbidden use are found by the same check': { fixed: 0, measured: { win32: 4_301 } },
   'tests/acceptance/hostile.test.ts > S1-14: with the law below it, in pkg/, a marked file with no edit passes and an edited one is in the change': { fixed: 0, measured: { win32: 4_262 } },
-  'tests/acceptance/plugin-turns.test.ts > test 175: a check that does not run is told once per session': { fixed: 0, measured: { win32: 4_241 } },
   'tests/acceptance/changes.test.ts > check-slice §4: a file staged and then put back is not in the change': { fixed: 0, measured: { win32: 4_188 } },
   'tests/acceptance/try.test.ts > commands-slice §5: a target that names a file git lists is that file, before it is a pattern': { fixed: 0, measured: { win32: 4_171 } },
   'tests/acceptance/hostile.test.ts > S1-14: with the law at the top of the work tree, a marked file with no edit passes and an edited one is in the change': { fixed: 0, measured: { win32: 4_138 } },

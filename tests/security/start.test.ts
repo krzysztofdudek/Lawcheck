@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } 
 import { delimiter, dirname, join } from 'node:path';
 import { writeFakeClaude } from '../acceptance/fake-reviewer.ts';
 import { CLI, F, F_PATH, git, inTemp, lawcheck, makeR, makeSample, ROOT, write } from '../acceptance/helpers.ts';
-import { fakeWrites, platformSkip, startHook } from '../harness/tool.ts';
+import { platformSkip, startHook } from '../harness/tool.ts';
 
 const WINDOWS = process.platform === 'win32';
 const NODE_DIR = dirname(process.execPath);
@@ -39,8 +39,6 @@ function globalLawcheck(dir: string): string {
 }
 
 async function hook(cwd: string, data: string, env: NodeJS.ProcessEnv): Promise<string> {
-  // The plugin keeps its state under CLAUDE_PLUGIN_DATA.
-  fakeWrites(dirname(data), ['data/']);
   const input = JSON.stringify({ session_id: 's1', cwd, hook_event_name: 'SessionStart', source: 'startup' });
   const run = await startHook('session-start', input, { ...SYSTEM_ENV, CLAUDE_PLUGIN_ROOT: join(ROOT, 'plugin'), CLAUDE_PLUGIN_DATA: data, ...env }).ended;
   return run.stdout;

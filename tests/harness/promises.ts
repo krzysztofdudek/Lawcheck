@@ -21,7 +21,6 @@ export const PLATFORM_PROMISES: Record<string, { systems: ('win32' | 'darwin')[]
   'test 144': { systems: ['win32'], behaviours: ['windows-paths'], behaviour: 'a path outside the root is told by separators and drive letters on Windows' },
   'test 156': { systems: ['win32'], behaviours: ['path-lookup', 'cmd-shims'], behaviour: 'the hook finds lawcheck and pnpm on the PATH, as .cmd shims on Windows' },
   'test 158': { systems: ['win32'], behaviours: ['cmd-shims'], behaviour: 'npx, pnpm, yarn and bun start as .cmd shims through cmd.exe quoting on Windows' },
-  'test 159': { systems: ['win32'], behaviours: ['windows-paths'], behaviour: 'an edited file is given by an absolute path with a drive letter and backslashes on Windows' },
   'test 163': { systems: ['win32'], behaviours: ['process-ends'], behaviour: 'Windows has no signals: a stopped hook ends at once, and its process tree is ended by taskkill' },
   'test 202': { systems: ['win32', 'darwin'], behaviours: ['case-folding'], behaviour: 'the file systems of Windows and macOS ignore case' },
   'test 203': { systems: ['darwin'], behaviours: ['unicode-names'], behaviour: 'macOS git precomposes Unicode names, and its file systems normalize them' },
