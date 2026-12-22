@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, setRule, withSample, write } from '../acceptance/helpers.ts';
-import { CLI, platformSkip, startByHand, startProgram } from '../harness/tool.ts';
+import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, pathWith, programDir, setRule, startLawcheck, withSample, write } from '../acceptance/helpers.ts';
+import { CLI, platformSkip, startByHand, startProgram, waitUntil } from '../harness/tool.ts';
 import { assertSameText, run } from './support.ts';
 
 const LOST = /^error\[file-unwritable\]  standard output cannot be written \(([A-Z]+)\), so the result is lost\n$/;
@@ -233,4 +233,22 @@ test('test 1902: a run that a signal ends while its caller has not taken the res
     },
     { onMain: (s) => setRule(s, 'no-console', flood) },
   );
+});
+
+test('test 1903: a signal while git runs ends the run by itself, though a program git started still holds the output of git', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  await withSample(async (s, dir) => {
+    const { env, left } = leftBy(dir);
+    const started = join(dir, 'git.started');
+    write(dir, 'bin/git', `#!/bin/sh\ncase "$*" in *"ls-files -z --cached"*) sleep 3 & : > "${started}"; exec sleep 30;; esac\nexec "${join(programDir('git'), 'git')}" "$@"\n`);
+    chmodSync(join(dir, 'bin', 'git'), 0o755);
+    const running = startLawcheck(s, ['check', '--base', 'main'], { env: { ...env, PATH: pathWith(join(dir, 'bin')) }, outside: ['git.started', 'exit.txt'] });
+    assert.ok(await waitUntil(() => existsSync(started), 'RUN_BUDGET_MS'), 'git did not start');
+    running.kill('SIGTERM');
+    const result = await running.ended;
+    assert.match(result.stdout, /^error\[stopped\]  stopped by SIGTERM$/m);
+    assert.equal(result.code, 2);
+    assert.equal(left(), 'by itself');
+  });
 });
