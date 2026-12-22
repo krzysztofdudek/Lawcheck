@@ -1021,6 +1021,6 @@
     "file": "src/steps/opening/folder-law.ts",
     "find": "return path === LAW || path.startsWith(RULES_DIR);",
     "replace": "return path === LAW;",
-    "killedBy": "test 1953: runs at once with other folders, in a repository with no law, each judge by their own folder and leave no .lawcheck behind"
+    "killedBy": "test 1951: T7, after check and try under --law .lawcheck/ holds the same files with the same bytes, a missing review is a warning, and no pass is recorded"
   }
 ]
