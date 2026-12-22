@@ -1,6 +1,8 @@
 import { mib } from '../text/numbers.js';
 import { FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
 import { andThen, thenAgain, thenCheck } from './next-steps.js';
+import { raiseStep } from './setting-steps.js';
+import type { SettingPlaces } from './setting-steps.js';
 
 // What a next step may name: the place and the message of what was found, and the command that ran, or null when the program was started without one.
 export interface Found {
@@ -8,6 +10,7 @@ export interface Found {
   line?: number | null;
   message: string;
   command: string | null;
+  from?: SettingPlaces;
 }
 
 // The kinds of the table in docs/codes.md: a code ends the run with exit 2, or names a finding of its report.
@@ -45,10 +48,10 @@ function reviewerNext({ message }: Found): string {
   return andThen('check the reviewer key in the environment', ASK_THE_REST);
 }
 
-function tooLargeNext({ file, message }: Found): string {
+function tooLargeNext({ file, message, from }: Found): string {
   const held = /holds (\d+) characters/.exec(message);
   const enough = held === null ? '' : ` to ${held[1]} or more`;
-  return `split ${file}, or ask the user to raise reviewer.max_chars in .lawcheck/config.yaml${enough}`;
+  return `split ${file}, or ${raiseStep('max_chars', from)}${enough}`;
 }
 
 // The message of step-too-slow ends with the step, which src/watches.ts writes after the first colon.

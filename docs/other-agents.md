@@ -44,7 +44,7 @@ Lawcheck checks this repository's code against its law: the types of its files, 
 
 How to work here
 - Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
-- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI, where the repository has one, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
 - Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
 - Never report work as done while lawcheck check exits 1.
 - A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.

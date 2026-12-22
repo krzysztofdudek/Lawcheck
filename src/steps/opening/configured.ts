@@ -62,7 +62,7 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
   if (configured.config.provider !== null) hideKeysOf(configured.config);
-  return configured;
+  return { config: { ...configured.config, from: configured.from }, from: configured.from };
 }
 
 export function configText(disk: DiskDoor, root: string): string | null {

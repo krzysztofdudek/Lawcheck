@@ -25,7 +25,7 @@ export function claudeArguments(model: string | null): string[] {
   ];
 }
 
-export function readOutput(ended: Ended, hide: Hide): Asked {
+export function readOutput(ended: Ended, hide: Hide, from?: ReviewerConfig['from']): Asked {
   const { code, stdout } = ended;
   let envelope: Record<string, unknown> | null = null;
   try {
@@ -36,7 +36,7 @@ export function readOutput(ended: Ended, hide: Hide): Asked {
     envelope = null;
   }
   const result = envelope !== null && typeof envelope.result === 'string' ? envelope.result : null;
-  if (code !== 0 || envelope?.is_error === true) return programFailure('claude', ended, hide, result);
+  if (code !== 0 || envelope?.is_error === true) return programFailure('claude', ended, hide, result, from);
   return { answer: envelope?.type === 'result' && result !== null ? result : stdout };
 }
 
@@ -45,8 +45,8 @@ export function claudeCode(config: ReviewerConfig, env: Env, run: OfRun): Provid
     {
       name: 'claude',
       args: () => claudeArguments(config.model),
-      read: (ended) => readOutput(ended, run.hide),
+      read: (ended) => readOutput(ended, run.hide, config.from),
     },
-    { ...run, env, timeoutSeconds: config.timeout },
+    { ...run, env, timeoutSeconds: config.timeout, from: config.from },
   );
 }

@@ -29,7 +29,11 @@ export function anthropic(config: ReviewerConfig, env: Env, hide: Hide): Provide
       };
       const posted = await post(
         { url: `${keyed.url}/messages`, headers, body },
-        { timeoutSeconds: config.timeout, hide, base: owned.base, fromVariable: owned.fromVariable, keyName: owned.keyName, seconds },
+        {
+          timeoutSeconds: config.timeout,
+          from: config.from,
+          hide, base: owned.base, fromVariable: owned.fromVariable, keyName: owned.keyName, seconds,
+        },
       );
       if ('failure' in posted) return posted;
       const content = (posted.body as { content?: unknown } | null)?.content;

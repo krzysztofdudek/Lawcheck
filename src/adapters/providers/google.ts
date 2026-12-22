@@ -27,7 +27,11 @@ export function google(config: ReviewerConfig, env: Env, hide: Hide): Provider {
       const url = `${keyed.url}/models/${encodeURIComponent(config.model ?? '')}:generateContent`;
       const posted = await post(
         { url, headers: { 'x-goog-api-key': keyed.key }, body },
-        { timeoutSeconds: config.timeout, hide, base: owned.base, fromVariable: owned.fromVariable, keyName: owned.keyName, seconds },
+        {
+          timeoutSeconds: config.timeout,
+          from: config.from,
+          hide, base: owned.base, fromVariable: owned.fromVariable, keyName: owned.keyName, seconds,
+        },
       );
       if ('failure' in posted) return posted;
       const parts = (posted.body as { candidates?: { content?: { parts?: unknown } }[] } | null)?.candidates?.[0]?.content?.parts;

@@ -71,13 +71,13 @@ export function codex(config: ReviewerConfig, env: Env, run: OfRun): Provider {
     {
       name: 'codex',
       args: (_aside, servers) => codexArguments(config.model, servers),
-      read: plainOutput('codex', run.hide),
+      read: plainOutput('codex', run.hide, config.from),
       prepare: async (list) => {
         const listed = await list(['mcp', 'list', '--json']);
         if ('failure' in listed) return { failure: `codex could not list its MCP servers: ${listed.failure}`, resend: false, fix: listed.fix };
         return codexServers(listed.answer);
       },
     },
-    { ...run, env, timeoutSeconds: config.timeout },
+    { ...run, env, timeoutSeconds: config.timeout, from: config.from },
   );
 }

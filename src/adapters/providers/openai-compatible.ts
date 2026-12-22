@@ -19,7 +19,7 @@ export async function chatCompletion({ url, key }: Server, config: ReviewerConfi
     temperature: config.temperature,
     response_format: { type: 'json_object' },
   };
-  const posted = await post({ url: `${url}/chat/completions`, headers, body }, { ...call, timeoutSeconds: config.timeout });
+  const posted = await post({ url: `${url}/chat/completions`, headers, body }, { ...call, timeoutSeconds: config.timeout, from: config.from });
   if ('failure' in posted) return posted;
   const content = (posted.body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content;
   return { answer: typeof content === 'string' ? content : '' };

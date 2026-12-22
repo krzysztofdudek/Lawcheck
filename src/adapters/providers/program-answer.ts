@@ -1,4 +1,6 @@
 import type { Hide } from '../../core/review/masking.js';
+import { placeOfSetting, raiseStep } from '../../core/report/setting-steps.js';
+import type { SettingPlaces } from '../../core/report/setting-steps.js';
 import type { Asked } from '../../core/review/provider.js';
 
 const FAILURE_LENGTH = 300;
@@ -16,7 +18,7 @@ export function lastLine(text: string): string | null {
 }
 
 // The keys are hidden before the reason is cut, since a key cut in half is found no more.
-export function programFailure(name: string, ended: Ended, hide: Hide, first: string | null = null): Asked {
+export function programFailure(name: string, ended: Ended, hide: Hide, first: string | null = null, from?: SettingPlaces): Asked {
   const said = first ?? lastLine(ended.stderr) ?? lastLine(ended.stdout);
   const reason = said ?? (ended.signal === null ? `${name} exited with ${ended.code}` : `${name} was ended by ${ended.signal}`);
   const how = ended.signal === null ? `ended with ${ended.code}` : `was ended by ${ended.signal}`;
@@ -26,22 +28,29 @@ export function programFailure(name: string, ended: Ended, hide: Hide, first: st
     fix:
       said === null
         ? `ask the user to start ${name} by hand, since it ${how} and said nothing`
-        : `ask the user to do what ${name} says, such as signing in or setting reviewer.model in .lawcheck/config.yaml to a model ${name} has`,
+        : saidFix(name, from),
   };
 }
 
-export function plainOutput(name: string, hide: Hide): (ended: Ended) => Asked {
-  return (ended) => (ended.code === 0 ? { answer: ended.stdout } : programFailure(name, ended, hide));
+function saidFix(name: string, from: SettingPlaces | undefined): string {
+  const model = placeOfSetting('model', from);
+  const first = `ask the user to do what ${name} says, such as signing in`;
+  if (model.ask === '') return `${first}; when it is the model, set ${model.name} to a model ${name} has`;
+  return `${first} or setting ${model.name} to a model ${name} has`;
 }
 
-export function timeoutFix(timeoutSeconds: number): string {
-  return `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${timeoutSeconds}) in .lawcheck/config.yaml`;
+export function plainOutput(name: string, hide: Hide, from?: SettingPlaces): (ended: Ended) => Asked {
+  return (ended) => (ended.code === 0 ? { answer: ended.stdout } : programFailure(name, ended, hide, null, from));
 }
 
-export function noAnswerInTime(name: string, timeoutSeconds: number): Asked {
+export function timeoutFix(timeoutSeconds: number, from?: SettingPlaces): string {
+  return `run it once more; when it runs out of time again, ${raiseStep('timeout', from, ` (now ${timeoutSeconds})`)}`;
+}
+
+export function noAnswerInTime(name: string, timeoutSeconds: number, from?: SettingPlaces): Asked {
   return {
     failure: `${name} gave no answer within ${timeoutSeconds} seconds`,
     resend: false,
-    fix: timeoutFix(timeoutSeconds),
+    fix: timeoutFix(timeoutSeconds, from),
   };
 }
