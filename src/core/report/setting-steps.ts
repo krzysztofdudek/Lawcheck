@@ -11,7 +11,10 @@ export interface Place {
 
 export function placeOfSetting(key: string, from: SettingPlaces | undefined, note = ''): Place {
   const set = from?.[key];
-  if (set !== undefined && set !== CONFIG && set !== LOCAL_CONFIG) return { ask: key === 'max_calls' || key === 'max_chars' ? 'ask the user to ' : '', name: `${set}${note}` };
+  if (set !== undefined && set !== CONFIG && set !== LOCAL_CONFIG) {
+    const costsMoney = key === 'max_calls' || key === 'max_chars';
+    return { ask: costsMoney ? 'ask the user to ' : '', name: `${set}${note}` };
+  }
   return { ask: 'ask the user to ', name: `reviewer.${key}${note} in ${set ?? CONFIG}` };
 }
 
