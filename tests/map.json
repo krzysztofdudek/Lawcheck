@@ -3007,5 +3007,11 @@
     "tests/acceptance/plugin-copilot.test.ts",
     "tests/acceptance/plugin-cursor.test.ts",
     "tests/environments/hook-shapes.test.ts"
+  ],
+  "src/core/judgement/moved-files.ts": [
+    "tests/unit/moved-files.test.ts"
+  ],
+  "src/core/judgement/old-findings.ts": [
+    "tests/unit/old-findings.test.ts"
   ]
 }
