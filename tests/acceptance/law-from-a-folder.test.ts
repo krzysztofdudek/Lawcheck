@@ -148,7 +148,7 @@ test('test 1961: --law takes a folder inside .lawcheck/, named from the root of 
   });
 });
 
-test('test 1955: under --law a rule file that is a symbolic link is not read, and a law.yaml that is one shows none of its text', { skip: process.platform === 'win32' }, async () => {
+test('test 1955: under --law a rule file that is a symbolic link is not read, and a law.yaml that is one shows none of its text', async () => {
   await withSample(async (s, dir) => {
     draft(s, 'drafts/law', lawText(), null);
     write(dir, 'secret.mjs', "export const check = () => [];\n");
@@ -216,7 +216,7 @@ test('test 1958: every error of a run under --law names the file of the folder, 
   });
 });
 
-test('test 1959: I-runner-1: a rule of a folder reads no file outside the repository, as a rule in force reads none', async () => {
+test('test 1959: T7, a rule of a folder reads no file outside the repository, as a rule in force reads none', async () => {
   await withSample(async (s, dir) => {
     write(dir, 'secret.txt', 'kept');
     const reads = `import { readFileSync } from 'node:fs';\nexport const check = () => { readFileSync(${JSON.stringify(join(dir, 'secret.txt'))}); return []; };\n`;
@@ -317,7 +317,7 @@ test('test 1966: an error of a rule from a file names the file given, a missing 
   });
 });
 
-test('test 1967: a rule file that is a symbolic link is not read', { skip: process.platform === 'win32' }, async () => {
+test('test 1967: a rule file that is a symbolic link is not read', async () => {
   await withSample(async (s, dir) => {
     write(dir, 'outside.mjs', RAW);
     write(s, 'drafts/keep.txt', 'x');
