@@ -51,7 +51,6 @@ export function runnerProbe(): string {
   return `${path!.slice(0, -2)}probe.ts`;
 }
 
-const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 interface Finding {
   code: string;
   rule: string | null;
@@ -85,18 +84,14 @@ export function cloneOfHead(dir: string): string {
   return repo;
 }
 
-export async function blocking(repo: string): Promise<{ report: Report; found: string[] }> {
+export async function fullCheck(repo: string): Promise<Report> {
   const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--json']);
   assert.equal(run.stderr, '');
   assert.equal(run.code, 0, run.stdout);
   const report = JSON.parse(run.stdout) as Report;
   assert.equal(report.result, 'pass');
   assert.equal(report.scope.mode, 'full');
-  const found = report.findings
-    .filter((f) => f.rule === null || !ADVISORY.has(f.rule))
-    .map((f) => `${f.file}:${f.line ?? ''} ${f.severity}[${f.code}] ${f.message}`)
-    .sort();
-  return { report, found };
+  return report;
 }
 
 export async function judge(rule: string, probes: Record<string, Line[]>, others: Record<string, string> = {}, law?: (text: string) => string): Promise<void> {

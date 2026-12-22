@@ -6,8 +6,9 @@ import { parse, stringify } from 'yaml';
 import { git, inTemp, lawcheck, read, ROOT, write } from './helpers.ts';
 import { judge, loadConfig, render } from '../guard/guard.ts';
 import { matchesAny } from '../guard/glob.ts';
-import { blocking, cloneOfHead, type Report, seeRepository } from './self-law-bench.ts';
+import { cloneOfHead, fullCheck, type Report, seeRepository } from './self-law-bench.ts';
 
+const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
 // The suite guard reads every test file of both trees with one git process each, which is most of this test's time on a slow runner. The tests are left out before the commits it judges, so no test changes between them and the verdict on the law file depends on none of them; the clone keeps the guard, which judges by the base's own copy, the harness, and the ledgers the guard reads on every run.
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
@@ -22,6 +23,15 @@ function exempted(lawText: string): string[] {
       const list = /^!((?:[\w-]+\/)+)\{([^}]*)\}\.ts$/.exec(pattern);
       return list === null ? [pattern.slice(1)] : list[2]!.split(',').map((name) => `${list[1]}${name}.ts`);
     });
+}
+
+async function blocking(repo: string): Promise<{ report: Report; found: string[] }> {
+  const report = await fullCheck(repo);
+  const found = report.findings
+    .filter((f) => f.rule === null || !ADVISORY.has(f.rule))
+    .map((f) => `${f.file}:${f.line ?? ''} ${f.severity}[${f.code}] ${f.message}`)
+    .sort();
+  return { report, found };
 }
 
 test('question 160: the committed tree has no finding of an enforced rule and none of a built-in code, and only the waivers and the unresolved use listed here', async () => {

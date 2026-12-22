@@ -146,7 +146,7 @@ export const REVIEW_CASES: Case[] = [
       git(s, 'add', 'outside');
       git(s, 'commit', '-q', '-m', 'a link');
       write(s, D_PATH, D);
-      return { cwd: s, argv: CHECK, follow: { fix: () => git(s, 'rm', '-q', '-f', 'outside') } };
+      return { cwd: s, argv: CHECK, follow: { fix: () => { git(s, 'rm', '-q', '-f', 'outside'); } } };
     },
   },
   {

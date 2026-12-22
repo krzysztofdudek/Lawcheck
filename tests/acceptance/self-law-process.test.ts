@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parse, stringify } from 'yaml';
 import { matchesAny } from '../guard/glob.ts';
 import { git, inTemp, write } from './helpers.ts';
-import { type Line, type SourceType, blocking, cloneOfHead, judge, runnerProbe } from './self-law-bench.ts';
+import { type Line, type SourceType, cloneOfHead, fullCheck, judge, runnerProbe } from './self-law-bench.ts';
 
 const KEEP = '; pass the state in, or hold it in an object the caller creates';
 
@@ -229,7 +229,7 @@ test('test 1541: an error and a next step written by hand outside src/core/repor
     write(repo, 'src/core/report/by-hand.ts', "export const built = { code: 'no-git', file: null, line: null, message: 'git is gone', next: 'fix it, then run lawcheck check' };\n");
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'by hand');
-    const { report } = await blocking(repo);
+    const report = await fullCheck(repo);
     const rules = new Set(['errors-come-from-builders', 'catches-say-why']);
     const found = report.findings.filter((f) => f.rule !== null && rules.has(f.rule)).map((f) => `${f.file}:${f.line ?? ''} ${f.rule} ${f.message}`);
     const fix = 'use the error, or say why it may go in a comment inside the catch or on the line above its statement';
