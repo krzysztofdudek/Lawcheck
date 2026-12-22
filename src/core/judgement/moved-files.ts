@@ -73,7 +73,7 @@ function headerLength(lines: string[]): number {
   return at;
 }
 
-// 53 bits, the most a number holds exactly. Two lines that met on one number would count as one shared line, which among millions of lines is not expected once, so a hash of node:crypto, which this layer may not import, would add nothing.
+// 53 bits, the most a number holds exactly. Two lines that met on one number would count as one shared line, which among millions of lines is not expected once.
 function hashOf(text: string): number {
   let high = 0xdeadbeef;
   let low = 0x41c6ce57;

@@ -40,6 +40,11 @@ test('test 1783: of several amounts each old one covers one new one, as many as 
   assert.deepEqual(verdicts(amounts(12, 7, 20), amounts(10, 8)), [[false, null], [true, null], [false, 10]]);
 });
 
+test('test 1783: an amount that is no number is never old and covers nothing', () => {
+  assert.deepEqual(verdicts([found(1, { amount: NaN })], [found(1, { amount: 1 })]), [[false, 1]]);
+  assert.deepEqual(verdicts([found(1, { amount: 1 })], [found(1, { amount: NaN })]), [[false, null]]);
+});
+
 test('test 1784: a finding with an amount and one without are not the same finding', () => {
   assert.deepEqual(verdicts([found(1, { amount: 1 })], [found(1)]), [[false, null]]);
   assert.deepEqual(verdicts([found(1)], [found(1, { amount: 1 })]), [[false, null]]);

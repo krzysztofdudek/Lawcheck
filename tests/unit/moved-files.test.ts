@@ -17,6 +17,7 @@ test('test 1788: an added file moved from a deleted one when half of the lines o
   // The same name makes the deleted file a candidate whatever lines are rarest, so this asks the measure itself.
   assert.deepEqual(moves([file('y/a.ts', 1, 2, 3, 7, 8, 9, 10)], [old]), []);
   assert.deepEqual(moves([file('b.ts', 6, 5, 4, 3, 2, 1)], [old]), ['a.ts > b.ts']);
+  assert.deepEqual(moves([file('b.ts', 1, 2, 3)], [file('a.ts', 1, 1, 1, 1, 1, 2, 3)]), [], 'equal lines count as often as they stand');
 });
 
 test('test 1789: empty files, braces, a licence header and fewer than three lines that say something move nothing', () => {

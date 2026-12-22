@@ -53,7 +53,7 @@ function compareGroup<T extends Comparable>(now: Item<T>[], oldAmounts: number[]
   const uncovered: Item<T>[] = [];
   for (const item of order) {
     const index = firstAtLeast(left, item.amount);
-    const old = index < left.length;
+    const old = index < left.length && present(left[index]) >= item.amount;
     if (old) left.splice(index, 1);
     else uncovered.push(item);
     answer[item.at] = { finding: item.finding, old, before: null };
@@ -73,7 +73,7 @@ export function compareFindings<T extends Comparable>(
   for (const found of before) {
     const key = findingKey(found);
     const amounts = oldAmounts.get(key) ?? [];
-    amounts.push(found.amount ?? 0);
+    if (!Number.isNaN(found.amount)) amounts.push(found.amount ?? 0);
     oldAmounts.set(key, amounts);
   }
   const groups = new Map<string, Item<T>[]>();

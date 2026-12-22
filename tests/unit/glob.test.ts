@@ -139,6 +139,7 @@ test('test 1740: a slash inside a brace means the patterns the brace writes out'
     ['{apps/web,packages}/**', ['apps/web/**', 'packages/**']],
     ['src/{a/b,c}/*.{ts,js}', ['src/a/b/*.ts', 'src/a/b/*.js', 'src/c/*.ts', 'src/c/*.js']],
     ['{**,x}/a.ts', ['**/a.ts', 'x/a.ts']],
+    ['{apps/web,packages,src}/*/*.ts', ['apps/web/*/*.ts', 'packages/*/*.ts', 'src/*/*.ts']],
     ['src/{core/**,cli}', ['src/core/**', 'src/cli']],
   ] as const) {
     assert.equal(patternProblem(pattern), null, pattern);
