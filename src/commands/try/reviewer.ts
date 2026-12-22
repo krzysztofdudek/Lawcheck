@@ -56,7 +56,10 @@ function triedRun({ attempt, characters }: Attempt, { ask, findings, answer }: A
     file: ask.file,
     attempt,
     verdict: left.length === 0 ? 'pass' : 'fail',
-    findings: left.map(({ line, message }) => ({ ...(line === null ? {} : { line }), message: cleanMessage(message), severity })),
+    findings: left.map(({ line, message }) => {
+      const shown = { message: cleanMessage(message), amount: null, severity };
+      return line === null ? shown : { line, ...shown };
+    }),
     waived: findings.length - left.length,
     answer,
     prompt_chars: characters,

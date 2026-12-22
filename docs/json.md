@@ -49,6 +49,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
       "line": 2,
       "type": "library",
       "message": "writes to the terminal with console.log",
+      "amount": null,
       "why": "Only the command layer writes to the terminal."
     }
   ],
@@ -91,6 +92,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `findings.line` | the line, from 1; absent for a finding about the whole file |
 | `findings.type` | the id of the file's type, or an empty string for a file with no type, as in `untyped-file` |
 | `findings.message` | what is wrong |
+| `findings.amount` | the number a script rule gave with the finding, else null ([Script rules](script-rules.md#the-return-value)) |
 | `findings.why` | the rule's `why`, or the line that explains the code |
 | `waivers` | every waiver, in the change and in the debt |
 | `waivers.file` | the file of the waiver |
@@ -278,6 +280,7 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 | `runs.findings` | the findings after waivers; empty in a dry run |
 | `runs.findings.line` | the line, or absent for the whole file |
 | `runs.findings.message` | what is wrong |
+| `runs.findings.amount` | the number the script rule gave with the finding, else null |
 | `runs.findings.severity` | `error` for an enforced rule, `warning` for an advisory one |
 | `runs.waived` | the findings that waivers dropped |
 | `runs.answer` | the reviewer's answer as it came, or null for a script rule and in a dry run |

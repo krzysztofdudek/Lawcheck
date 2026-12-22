@@ -24,3 +24,11 @@ export function count(value: number): string {
 export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
+
+// Fifteen significant digits, so 0.1 + 0.2 prints as 0.3, in digits alone, with no exponent and no grouping.
+const AMOUNT = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 15 });
+
+export function withAmount(message: string, amount: number | undefined): string {
+  // Adding zero turns -0 into 0.
+  return amount === undefined ? message : message.replaceAll('{amount}', AMOUNT.format(amount + 0));
+}

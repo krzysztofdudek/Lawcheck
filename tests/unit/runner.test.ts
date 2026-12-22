@@ -191,3 +191,49 @@ test('S2-6: an immediate that the runner still has pending when the first messag
     },
   );
 });
+
+const BELOW = new Map([['source', ['a.ts', 'b.ts']], ['library', ['a.ts']], ['command', []]]);
+
+const HAS = "const has = (file) => ['source', 'library', 'command'].filter((id) => file.is(id)).join(',');\n";
+
+test('test 1850: file.is is true for the type of the file and each type above it, false for a file of no type, and an unknown id throws', async () => {
+  await withRule(`${HAS}export function check({ files: [file] }) { return [{ message: has(file) || 'none' }]; }\n`, async (root, ruleFile) => {
+    const outcome = await runRule({ root, rule: 'r', ruleFile, files: [file('a.ts', ['x']), file('b.ts', ['y']), file('c.ts', ['z'])], filesOf: BELOW });
+    assert.deepEqual(outcome, {
+      findings: [
+        { rule: 'r', file: 'a.ts', message: 'source,library' },
+        { rule: 'r', file: 'b.ts', message: 'source' },
+        { rule: 'r', file: 'c.ts', message: 'none' },
+      ],
+    });
+  });
+  await withRule("export function check({ files: [file] }) { return file.is('nope') ? [] : []; }\n", async (root, ruleFile) => {
+    const outcome = await runRule({ root, rule: 'r', ruleFile, files: [file('a.ts', ['x'])], filesOf: BELOW });
+    assert.deepEqual(outcome, { crash: "throws on a.ts: unknown type 'nope'" });
+  });
+});
+
+test('test 1851: the file a companion gets has is(), and tree() on a file it kept names the call of companion', async () => {
+  await withRule(
+    `${HAS}let last = null;\nexport async function companion({ file }) {\n  const before = last;\n  last = file;\n  if (before === null) return [has(file)];\n  try { await before.tree(); return []; } catch (error) { return [error.message]; }\n}\n`,
+    async (root, ruleFile) => {
+      const { serve } = serving(() => null);
+      const outcome = await runRule({ root, rule: 'r', ruleFile, files: [file('a.ts', ['x']), file('b.ts', ['y'])], filesOf: BELOW, serve, entry: 'companion' });
+      assert.ok('paths' in outcome, JSON.stringify(outcome));
+      assert.deepEqual([...outcome.paths!], [['a.ts', ['source,library']], ['b.ts', ['tree() was called after its call of companion ended']]]);
+    },
+  );
+});
+
+test("test 1852: a message that a rule forges on the runner's channel without what its kind holds crashes the rule", async () => {
+  const forged = ["{ kind: 'too-long' }", "{ kind: 'too-many' }", "{ kind: 'too-many', count: 1, chars: 'x' }", "{ kind: 'threw' }", "{ kind: 'uncloneable', message: 7 }"];
+  for (const message of forged) {
+    await withRule(
+      `export function check() {\n  process._send(${message}, undefined, {}, () => {});\n  return new Promise(() => {});\n}\n`,
+      async (root, ruleFile) => {
+        const outcome = await runRule({ root, rule: 'r', ruleFile, files: [file('a.ts', ['x'])], filesOf, timeoutMs: 5000 });
+        assert.deepEqual(outcome, { crash: "writes to the runner's channel on a.ts" }, message);
+      },
+    );
+  }
+});

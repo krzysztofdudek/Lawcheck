@@ -9,6 +9,7 @@ const LIMIT = 50;
 export interface TriedFinding {
   line?: number;
   message: string;
+  amount: number | null;
   severity: 'error' | 'warning';
 }
 

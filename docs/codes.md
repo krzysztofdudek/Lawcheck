@@ -745,6 +745,7 @@ The rule does one of these:
 - it throws;
 - it returns something other than a list of findings;
 - it returns a message over 4,096 characters;
+- it returns a finding whose `amount` is no finite number;
 - it takes more than 30 seconds on one file.
 
 A rule that imports a package installed above the root does not load.
