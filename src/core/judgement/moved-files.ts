@@ -100,12 +100,12 @@ function tokensOf(lines: string[]): Float64Array {
   return Float64Array.from(new Set(tokens)).sort();
 }
 
-const wholeOf = (text: string): string => `${text.length} ${hashOf(text)}`;
+const fingerprintOf = (text: string): string => `${text.length} ${hashOf(text)}`;
 
 export function linesOf({ path, text }: FileText): FileLines {
   const lines = splitLines(text);
   const parts = path.split('/');
-  const whole = text.trim() === '' ? null : wholeOf(lines.join('\n'));
+  const whole = text.trim() === '' ? null : fingerprintOf(lines.join('\n'));
   return { path, name: parts.slice(-1).join('/'), tail: parts.slice(-2).join('/'), whole, tokens: tokensOf(lines) };
 }
 
