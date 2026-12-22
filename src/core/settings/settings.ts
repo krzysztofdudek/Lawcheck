@@ -55,6 +55,8 @@ export interface SettingProblem {
   file: string | null;
   line: number | null;
   message: string;
+  // The step for a problem that has one of its own, without the command that follows it.
+  next?: string;
 }
 
 export type Settings = { config: ReviewerConfig; from: Sources } | { problems: SettingProblem[] };

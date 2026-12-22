@@ -10,8 +10,6 @@ import { describe } from './values.js';
 import type { Entries } from './values.js';
 
 const KEY_PLACES = "set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment";
-const NO_KEYS = `a key never goes into a committed file; ${KEY_PLACES}`;
-const NO_KEYS_LOCAL = `a key never goes into ${LOCAL_CONFIG}; ${KEY_PLACES}`;
 
 export class ConfigReader {
   readonly problems: SettingProblem[] = [];
@@ -40,7 +38,7 @@ export class ConfigReader {
     const line = this.nodes.lineOf(pair.key);
     if (key === 'reviewer') this.readReviewer(this.nodes.resolve(pair.value), line, entries);
     else if (key === 'runner') this.readRunner(this.nodes.resolve(pair.value), line);
-    else if (key === 'keys') this.noKeys(line);
+    else if (key === 'keys') this.noKeys('keys', line);
     else this.problem(line, unknownKey(key, this.local ? ['reviewer'] : TOP_KEYS, 'at the top of the config'));
   }
 
@@ -63,14 +61,16 @@ export class ConfigReader {
     const key = this.keyOf(pair);
     if (key === null) return;
     const line = this.nodes.lineOf(pair.key);
-    if (key === 'keys') this.noKeys(line);
+    if (key === 'keys') this.noKeys('reviewer.keys', line);
     else if (key === 'endpoint') this.problem(line, 'reviewer.endpoint is not read: the address comes from the variable LAWCHECK_REVIEWER_ENDPOINT');
     else if (!(REVIEWER_KEYS as readonly string[]).includes(key)) this.problem(line, unknownKey(key, [...REVIEWER_KEYS], "in 'reviewer'"));
     else entries.set(key as ReviewerKey, { value: this.nodes.resolve(pair.value), name: `reviewer.${key}`, file: this.file, line, section });
   }
 
-  private noKeys(line: number): void {
-    this.problem(line, this.local ? NO_KEYS_LOCAL : NO_KEYS);
+  private noKeys(name: string, line: number): void {
+    const into = this.local ? LOCAL_CONFIG : 'a committed file';
+    const message = `${name} holds a key, and a key never goes into ${into}; ${KEY_PLACES}`;
+    this.problems.push({ file: this.file, line, message, next: `ask the user to take ${name} out of ${this.file}` });
   }
 
   private keyOf(pair: Pair): string | null {

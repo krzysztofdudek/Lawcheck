@@ -120,9 +120,9 @@ test('test 1392: a wrong value of config.local.yaml or of a variable is config-i
 
     for (const [text, message] of [
       ['runner: pnpm\n', `runner is not read from ${LOCAL}: the plugin takes it from .lawcheck/config.yaml alone`],
-      ['reviewer:\n  keys: x\n', /^a key never goes into \.lawcheck\/config\.local\.yaml; set LAWCHECK_REVIEWER_KEY/],
+      ['reviewer:\n  keys: x\n', /^reviewer\.keys holds a key, and a key never goes into \.lawcheck\/config\.local\.yaml; set LAWCHECK_REVIEWER_KEY/],
       ['reviewer:\n  provider: openai\n', "the provider 'openai' needs reviewer.model"],
-      ['reviewer:\n  temperature: 0.5\n', 'the provider claude-code takes no temperature: the claude program runs at its own'],
+      ['reviewer:\n  temperature: 0.5\n', 'reviewer.temperature does not go with the provider claude-code, which runs at its own; take it out'],
     ] as [string, string | RegExp][]) {
       write(r, LOCAL, text);
       [error] = await errors(r, twoPrograms(dir));
@@ -246,5 +246,23 @@ test('test 64: the endpoint and the key come from the environment', async () => 
       const all = JSON.stringify(headers);
       assert.ok(!all.includes('k2') && !all.includes('k3'), all);
     });
+  });
+});
+
+test('test 1766: a key, a provider that is no string and a temperature for a program are each named by their setting, with the step for each', async () => {
+  const fixed = 'ask the user to fix .lawcheck/config.yaml, then run lawcheck check';
+  const cases = [
+    ['reviewer:\n  keys: sk-secret\n', "reviewer.keys holds a key, and a key never goes into a committed file; set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment", 'ask the user to take reviewer.keys out of .lawcheck/config.yaml, then run lawcheck check'],
+    ['reviewer:\n  provider: 5\n', 'reviewer.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, not 5', fixed],
+    ['reviewer:\n  provider: codex\n  temperature: 0\n', 'reviewer.temperature does not go with the provider codex, which runs at its own; take it out', fixed],
+  ];
+  await withR(async (r) => {
+    for (const [text, message, next] of cases) {
+      write(r, '.lawcheck/config.yaml', text!);
+      const result = await run(r, null, ['--base', 'main', '--json']);
+      const document = JSON.parse(result.stdout) as { errors: { message: string }[]; next: { text: string } };
+      assert.deepEqual([result.code, document.errors[0]!.message, document.next.text], [2, message, next], text);
+      assert.doesNotMatch(result.stdout, /sk-secret/);
+    }
   });
 });
