@@ -171,9 +171,9 @@
     "id": "types-text-limit-stops",
     "promise": "R-44",
     "file": "src/core/law/typing.ts",
-    "find": "if (error instanceof TextTooLarge) break;",
-    "replace": "if (error instanceof TextTooLarge) continue;",
-    "killedBy": "R-44: files that cannot be read are listed in the order given, and a run past its text limit stops there"
+    "find": "unreadable.push(readError(path, error));",
+    "replace": "unreadable.unshift(readError(path, error));",
+    "killedBy": "R-44: files that cannot be read are listed in the order given"
   },
   {
     "id": "providers-fragment-alone",
@@ -195,9 +195,9 @@
     "id": "setup-run-text-limit",
     "promise": "R-43",
     "file": "src/adapters/disk/once-reader.ts",
-    "find": "if (total > RUN_TEXT_BYTES) throw new TextTooLarge(path, total);",
-    "replace": "if (total > RUN_TEXT_BYTES * 2) throw new TextTooLarge(path, total);",
-    "killedBy": "R-43: a file read twice is counted once, a binary one stays binary, a failure stays the same failure, and a run reads at most 128 MiB"
+    "find": "looks.set(path, error as Error);",
+    "replace": "void path;",
+    "killedBy": "R-43: a file read twice gives the same bytes, a binary one stays binary, and a failure stays the same failure"
   },
   {
     "id": "setup-ci-services",
@@ -307,17 +307,17 @@
     "id": "limit-step-memory",
     "promise": "test 276",
     "file": "src/core/report/limits.ts",
-    "find": "export const STEP_MEMORY_BYTES = 384 * MiB;",
-    "replace": "export const STEP_MEMORY_BYTES = 385 * MiB;",
-    "killedBy": "test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
+    "find": "const FILE_SHARE = 1 / 4;",
+    "replace": "const FILE_SHARE = 1 / 3;",
+    "killedBy": "test 276: R-83, the memory guard ends a run past its bound, with the file that took more than a quarter of it, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
   },
   {
     "id": "limit-memory-reserve",
     "promise": "test 276",
     "file": "src/core/report/limits.ts",
-    "find": "read.available < MEMORY_RESERVE_BYTES) return 'system';",
-    "replace": "read.available <= MEMORY_RESERVE_BYTES) return 'system';",
-    "killedBy": "test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
+    "find": "read.available < MEMORY_RESERVE_BYTES",
+    "replace": "read.available <= MEMORY_RESERVE_BYTES",
+    "killedBy": "test 276: R-83, the memory guard ends a run past its bound, with the file that took more than a quarter of it, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
   },
   {
     "id": "limit-cgroup-slab",
@@ -329,19 +329,11 @@
   },
   {
     "id": "limit-file-bytes",
-    "promise": "test 232",
+    "promise": "test 1911",
     "file": "src/adapters/disk/read-file.ts",
-    "find": "if (size > limit) throw new FileTooLarge(path, size);",
-    "replace": "if (size >= limit) throw new FileTooLarge(path, size);",
-    "killedBy": "test 232: a text file of exactly 16 MiB is judged, and one byte more is file-too-large"
-  },
-  {
-    "id": "limit-file-lines",
-    "promise": "test 262",
-    "file": "src/adapters/disk/read-file.ts",
-    "find": "if (lines > FILE_LINES) throw new FileTooLarge(path, got, lines);",
-    "replace": "if (lines >= FILE_LINES) throw new FileTooLarge(path, got, lines);",
-    "killedBy": "test 262: a text file may hold 1,048,576 lines, and one more line is file-too-large"
+    "find": "if (size > limit) throw new FileTooLarge(path, size, limit);",
+    "replace": "if (size >= limit) throw new FileTooLarge(path, size, limit);",
+    "killedBy": "test 1911: a file may hold as many bytes as the longest text, and one byte more is file-too-large"
   },
   {
     "id": "check-max-chars",
@@ -355,8 +347,8 @@
     "id": "check-waiver-taken",
     "promise": "S1-15",
     "file": "src/core/judgement/judge.ts",
-    "find": "other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0",
-    "replace": "other !== waiver && other.rule === waiver.rule && other.covers !== waiver.covers && other.waived > 0",
+    "find": "const taken = used.get(coverOf(waiver));",
+    "replace": "const taken = used.get(waiver.rule);",
     "killedBy": "S1-15: of two waivers of one rule that cover one line, the unused one names the waiver that takes the findings"
   },
   {
@@ -685,7 +677,7 @@
     "file": "src/adapters/readers/extraction.ts",
     "find": "this.declared.push({ path, language, ...known });",
     "replace": "void [path, language, known];",
-    "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary"
+    "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, of whatever size it is, and is passed over when it is binary"
   },
   {
     "id": "readers-resolver-after-unreadable",
