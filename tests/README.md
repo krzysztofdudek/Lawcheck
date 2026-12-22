@@ -18,34 +18,55 @@ Every command below runs inside the dev container, except `node tests/live/run.t
 | `npm run stability` | builds, then asks a real reviewer the same questions ten times and writes `tests/stability/result.json`; needs `LAWCHECK_STABILITY_MODEL` and a reviewer that answers |
 | `node tests/live/run.ts` | the attack files through the real reviewer, `claude-code` on the host; writes `tests/live/result.json` |
 
-On a pull request and on a push to `main`, CI runs the commit set on Linux alone. The required check `commit set` accepts the jobs of Windows and macOS as skipped there. They run before a release, where `release.yml` asks `ci.yml` for all three systems on the commit of the tag, and in a run of CI started by hand, whose input `systems` is `all` (the default), `windows`, `macos` or `linux` ([decision 240](../design/decisions.md#240-windows-and-macos-run-before-a-release-not-before-a-merge)).
+CI runs the commit set on Linux alone. Windows and macOS run it whole in [the release gate](#the-release-gate) ([decision 244](../design/decisions.md#244-one-gate-on-the-exact-commit-before-its-tag)).
 
 CI runs `npm run real` in its job `real` ([decision 58](../design/decisions.md#58-acceptance-tests-that-run-outside-npm-test)). `npm run stability` and `node tests/live/run.ts` run when the prompt, the providers or the plugin changed since their last result ([decision 75](../design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
-Two checks stand around a release ([design/decisions.md](../design/decisions.md), "The release gate moves from the release before, and each publish is followed by an install from npm"). The nightly test `environments/upgrade.nightly.test.ts` installs the release before from npm, lets it work in a repository, and runs the build of the checkout on what it left; it needs the network. After a publish, the release workflow installs the new version from npm on Linux, macOS and Windows and runs `node tests/environments/published.ts <version>`, the first steps of the quick start with the `lawcheck` on `PATH`. For a version already on npm, `gh workflow run published.yml -f version=<version>` runs the same.
+Two checks meet the releases on npm ([design/decisions.md](../design/decisions.md), "The release gate moves from the release before, and each publish is followed by an install from npm"). The test `environments/upgrade.nightly.test.ts` installs the release before from npm, lets it work in a repository, and runs the build of the checkout on what it left; it needs the network. After a publish, the release workflow installs the new version from npm on Linux, macOS and Windows and runs `node tests/environments/published.ts <version>`, the first steps of the quick start with the `lawcheck` on `PATH`. For a version already on npm, `gh workflow run published.yml -f version=<version>` runs the same.
 
 The Weekly workflow installs two plugins in the newest Claude Code, Codex CLI and Copilot CLI with `harness/agent-install.ts`: the one of `main`, from a marketplace that the program makes, and with `--released` the one of the last release, from the marketplace on GitHub. It compares what each agent holds with `main` and with the tag of that release. It needs the network, those programs on `PATH`, and no sign-in ([design/decisions.md](../design/decisions.md), "The weekly run installs the plugin in the newest agents").
 
-## The Nightly by hand
+## The release gate
 
-The Nightly starts only by hand. With no inputs it runs every job whole, the commit set once on each system:
+`.github/workflows/release-gate.yml` starts only by hand, on the commit that goes out ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)). It builds the package once, gives it to every part, and ends with the job `release gate`, whose table names each part, its result and its time. `release/parts.ts` lists the parts, one machine each:
 
-    gh workflow run nightly.yml --ref <branch>
+| Job | Its parts | What they run |
+|---|---|---|
+| `papers` | 1 | the version in every manifest, the section of the CHANGELOG, and the results of the four points that `release/results.json` holds |
+| `commit` | 5 on Windows, 4 on macOS | the whole commit set, in the shards of `harness/shards.json` |
+| `beside` | 3 | [the released version beside a candidate](#the-released-version-beside-a-candidate), one part each |
+| `seeds` | 2 | the properties, each for 2 minutes with a new seed |
+| `sabotage` | 1 | the sabotage list |
+| `environments` | 4 | one git each, and beside them the package managers, the recipes of `docs/ci.md`, another owner of the files, and the upgrade from the last release |
+| `limits` | 3 | the large limits, in containers of 1 GB and 2 GB |
+| `deadlines` | 3 | the shipped deadlines, on each system |
+| `install` | 3 | the first steps of the quick start with the package, alone and over the last release, on each system |
+| `plugin` | 3 | the plugin in the newest Claude Code, Codex CLI and Copilot CLI |
+
+Linux is not run again. The job `release gate` reads the newest run of CI on the same commit that a push or a person started, and is red when that run is red or missing. A run of a pull request does not count, because it has one Node and runs some tests inside their own process.
+
+The gate is green only when every part is. A part that is red, cancelled, skipped or missing turns it red. Only the last attempt of a run counts, so a part that this attempt never made is missing, whatever an earlier one said. A part longer than 12 minutes is a note in the table: it is due to be split.
+
+A red part of `seeds` shows its seed in its command. Run that command again on your machine to meet the same cases.
 
 To prove one fix, choose what runs:
 
-    gh workflow run nightly.yml --ref <branch> -f jobs=limits -f tests="test 251"
-    gh workflow run nightly.yml --ref <branch> -f jobs=commit -f os=windows-latest
+    gh workflow run release-gate.yml --ref <branch> -f jobs=limits -f tests="test 251"
+    gh workflow run release-gate.yml --ref <branch> -f jobs=commit -f os=windows-latest
 
 | Input | What it chooses |
 |---|---|
-| `jobs` | the jobs to run, comma separated with no spaces: `commit` (the commit set), `shuffle`, `properties`, `limits`, `environments`, `deadlines`, `sabotage`; empty runs every job |
+| `jobs` | the jobs to run, comma separated with no spaces; empty runs every job |
 | `tests` | test ids, comma separated, such as `test 251` or `R-73`; each chosen job then runs only these, and `jobs` must name the jobs that hold them |
-| `os` | the one system of `commit` and `deadlines`: `ubuntu-latest`, `windows-latest` or `macos-latest`; `all` runs each of their systems |
+| `os` | the one system to run: `ubuntu-latest`, `windows-latest` or `macos-latest`; `all` runs each |
 
-The job `nightly chosen inputs` turns the run red for a job or a test that does not exist, for a chosen job that holds none of the tests, and for a test that no chosen job holds. The tests reach `tests/run.ts` in `LAWCHECK_ONLY`, which narrows a step to those of them it runs, so you can set it on your machine too. A step that runs none of them says so and runs nothing. A step in which one of its chosen tests does not run is red and names that test.
+The first job turns the run red for a job or a test that does not exist, for a chosen job that holds none of the tests, and for a test that no chosen job holds. The tests reach `tests/run.ts` in `LAWCHECK_ONLY`, which narrows a step to those of them it runs, so you can set it on your machine too. A step that runs none of them says so and runs nothing. A step in which one of its chosen tests does not run is red and names that test.
 
-A run with any of these inputs is named `Nightly of chosen parts`, and a run with none `Nightly, whole`. Only the second counts for a release: before a tag, one whole run on the tagged commit must be green, and today a person checks that it is ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)).
+A run with any input is named `Chosen parts of the release gate`, its last job is named `chosen parts`, and it counts for no release.
+
+After a green gate on `main`, the artifact `profiles` holds what each test file took on Windows and macOS. `node tests/harness/shards.ts plan --measured win32=<file>=<run>` spreads the shards by it, and `darwin` takes the same option.
+
+A new part enters when all of this holds: it names a risk for the user that the daily Linux run cannot show; someone saw it red on a real or a planted fault; it takes at most 12 minutes; it asks no model; and it is clear what to do when it is red.
 
 ## The layers
 
@@ -60,7 +81,7 @@ A run with any of these inputs is named `Nightly of chosen parts`, and a run wit
 | `security/` | the security promises: output, keys, the runner, git programs, the reviewer's frame |
 | `limits/` | every limit, at its edge and past it |
 | `environments/` | Node and git versions, package managers, repository shapes, CI shapes, operating systems |
-| `deadlines/` | the shipped deadlines of rules and of the hook, run nightly at their real length |
+| `deadlines/` | the shipped deadlines of rules and of the hook, run at their real length in the release gate |
 | `docs/` | one file per page of `docs/`, named as the page, and `README.ts` for `README.md`: each fenced block of the page claimed by the file's scenario or by an existing test that checks it; `contract/docs-examples.test.ts` runs them and fails on a block no one claims |
 | `sabotage/` | breaks the code on purpose, one entry of `sabotage/list.json` at a time, and expects the test the entry names to fail |
 | `coverage/` | the code of the coverage list; it holds no tests, and `contract/coverage-list.test.ts` tests it |
@@ -76,7 +97,7 @@ Every run of the tool in a test passes the checks of `harness/invariants.ts`: `h
 
 A test asks for a run of the tool with `lawcheck()` of `acceptance/helpers.ts`. In the files that `INSIDE_FILES` of `harness/inside.ts` lists, that run stays in the process of the test: it calls `run()` of `src/app/run.ts` and hands it the real disk, git, readers and providers. In every other file it starts the built program. The two ways take the same tests and the same checks of `harness/invariants.ts`.
 
-With `--started` every run is the built program again. CI gives `--started` to each run but that of a pull request: a push to `main`, a release, a run started by hand and the Nightly. The weekly coverage list, which judges nothing, follows the list of files, as `npm test` on a computer does.
+With `--started` every run is the built program again. CI gives `--started` to each run but that of a pull request, and every part of the release gate has it. The weekly coverage list, which judges nothing, follows the list of files, as `npm test` on a computer does.
 
 - A call that gives Node arguments, another copy of the tool, limits of its own, standard input or a variable of Node's own starts the program in a listed file too.
 - Runs inside take turns, because the process has one temporary folder. A test that holds one run open while it waits for another needs the program.

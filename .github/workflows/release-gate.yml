@@ -1,0 +1,174 @@
+name: Release gate
+
+# release.yml takes only a run of this title, so every run that a dispatch narrowed must take another one.
+run-name: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all')) && format('Chosen parts of the release gate (jobs={0} tests={1} os={2})', inputs.jobs || 'all', inputs.tests || 'all', inputs.os || 'all') || 'Release gate' }}
+
+# Everything a release passes on the exact commit that goes out, before its tag: gh workflow run release-gate.yml --ref <branch>. On a commit whose version npm holds already, the same run is a rehearsal.
+# The parts, their machines and their commands are in tests/release/parts.ts.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: 'Jobs to run, comma separated with no spaces: papers, limits, commit, beside, seeds, sabotage, environments, deadlines, install, plugin. Empty runs every job.'
+        type: string
+        default: ''
+      tests:
+        description: 'Test ids to run, comma separated, such as test 251. Name the jobs that hold them too. Empty runs every test of the jobs.'
+        type: string
+        default: ''
+      os:
+        description: 'The system of the parts to run.'
+        type: choice
+        options: [all, ubuntu-latest, windows-latest, macos-latest]
+        default: all
+
+permissions:
+  contents: read
+
+# The inputs reach the steps only through the environment, never as text of a script.
+env:
+  LAWCHECK_JOBS: ${{ inputs.jobs }}
+  LAWCHECK_ONLY: ${{ inputs.tests }}
+  LAWCHECK_OS: ${{ inputs.os }}
+  # The same as --started of tests/run.ts: every test runs the built program.
+  LAWCHECK_TOOL_STARTED: '1'
+
+jobs:
+  # The one package: every part tests it or the build in it, and release.yml publishes this file.
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: The parts of this run
+        id: parts
+        run: node tests/release/parts.ts | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+      - run: npm ci
+      # prepack fetches the grammars, checks each against its pinned sha256 and builds dist/.
+      - name: Pack
+        id: pack
+        run: |
+          mkdir package
+          npm pack --pack-destination package
+          sha256sum package/*.tgz
+          echo "sha256=$(sha256sum package/*.tgz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: package
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  part:
+    name: ${{ matrix.name }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.package.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: package
+      - name: The part
+        if: ${{ !matrix.offline }}
+        env:
+          LAWCHECK_RECORD: ${{ matrix.shard && format('{0}/shard/{1}/attempt-{2}', runner.temp, matrix.system, github.run_attempt) || '' }}
+        run: ${{ matrix.run }}
+      # In a network namespace that holds only a loopback device, as the runner's user with no supplementary group, so not the docker group, whose socket reaches the network.
+      - name: The part, with the network closed
+        if: ${{ matrix.offline }}
+        env:
+          RUN: ${{ matrix.run }}
+        run: |
+          sudo unshare --net -- sh -c 'ip link set lo up && u=$1 g=$2 && shift 2 && exec setpriv --reuid="$u" --regid="$g" --clear-groups env -i "$@"' \
+            sh "$(id -u)" "$(id -g)" PATH="$PATH" HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" LAWCHECK_ONLY="$LAWCHECK_ONLY" LAWCHECK_TOOL_STARTED="$LAWCHECK_TOOL_STARTED" bash -ec "$RUN"
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && matrix.shard }}
+        with:
+          name: shard-${{ matrix.system }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/shard
+          if-no-files-found: error
+          retention-days: 3
+
+  # The one word at the commit. It asks GitHub how each part of tests/release/parts.ts ended, so a part that was skipped, cancelled or never made is red, and reads the run of CI on the commit for Linux.
+  judge:
+    name: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all')) && 'chosen parts' || 'release gate' }}
+    needs: [package, part]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: shard-*
+          path: shards
+          merge-multiple: true
+      - name: Every part green
+        id: judge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAWCHECK_SHA256: ${{ needs.package.outputs.sha256 }}
+        run: node tests/release/gate.ts
+      # Left only by a run that counts for a release: release.yml asks for it.
+      - uses: actions/upload-artifact@v7
+        if: ${{ steps.judge.outputs.counts == 'true' }}
+        with:
+          name: release-gate
+          path: release-gate
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      # What each test file took on Windows and macOS, for the plan of the shards (node tests/harness/shards.ts plan --measured).
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profiles
+          path: profiles
+          if-no-files-found: ignore
+          retention-days: 30
+          overwrite: true

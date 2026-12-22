@@ -19,6 +19,6 @@ const NIGHTLY = 'tests/limits/large.nightly.test.ts > ';
 
 export const claims: Claims = {
   ...Object.fromEntries(Object.entries(BY).flatMap(([name, codes]) => codes.map((code) => [`block 1 under "${code}"`, CODES + name]))),
-  'block 1 under "rules-too-slow"': `${NIGHTLY}test 251: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds`,
+  'block 1 under "rules-too-slow"': `${NIGHTLY}test 1640: S2-5, rules that take 29 seconds a file are stopped when the script rules of the run pass 600 seconds`,
   'block 1 under "step-too-slow"': `${NIGHTLY}test 255: S1-1, a step that never ends, typing against a content pattern that backtracks, ends as step-too-slow after 30 seconds`,
 };

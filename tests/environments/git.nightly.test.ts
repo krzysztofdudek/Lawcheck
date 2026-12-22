@@ -13,7 +13,11 @@ test('test 207: the check slice acceptance tests and the security tests pass on 
     const problems: string[] = [];
     const times: string[] = [];
     const begun = Date.now();
-    for (const image of GIT_IMAGES) {
+    // Each git takes about 4 minutes, so the release gate gives each a machine of its own (tests/release/parts.ts); a run that names none tries all four.
+    const named = process.env.LAWCHECK_GIT_IMAGE;
+    const images = named === undefined ? GIT_IMAGES : GIT_IMAGES.filter((image) => image === named);
+    assert.ok(images.length > 0, `LAWCHECK_GIT_IMAGE names ${named}, which is none of ${GIT_IMAGES.join(', ')}`);
+    for (const image of images) {
       const from = Date.now();
       const run = docker(dir, image, 'git-cell.sh', files);
       times.push(`${image}: ${Math.round((Date.now() - from) / 1000)} s in all, ${run.lines.filter((line) => line.startsWith('git ') || line.startsWith('tests took ')).join(', ')}`);

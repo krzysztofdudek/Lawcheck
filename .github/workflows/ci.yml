@@ -1,61 +1,43 @@
 name: CI
 
 on:
+  # A version commit stands on a branch release/** until it is out, and the release gate reads the run of its push.
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
-  # A pull request and a push to main run Linux alone, as they give no systems. A release asks for all of them.
-  workflow_call:
-    inputs:
-      systems:
-        description: 'all, windows, macos or linux. Linux runs whatever is asked for.'
-        type: string
-        default: all
   workflow_dispatch:
-    inputs:
-      systems:
-        description: 'The systems to run. Linux runs with each choice.'
-        type: choice
-        options: [all, windows, macos, linux]
-        default: all
 
 permissions:
   contents: read
 
-# A push to a pull request cancels the older run of that pull request. Every other run is a group of its own, so nothing cancels or holds back a run on main or a release's verify.
+# A push to a pull request cancels the older run of that pull request. Every other run is a group of its own, so nothing cancels or holds back a run on main or on a release's commit.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # dist/ is built once, on Linux, and handed to the other jobs; the build copies the grammars from the installed Runes package, which checks each against its pinned sha256. dist/ built here is what the release packs, also on Linux.
+  # dist/ is built once, on Linux, and handed to the other jobs; the build copies the grammars from the installed Runes package, which checks each against its pinned sha256.
   build:
     name: build
     runs-on: ubuntu-latest
     outputs:
       shards_linux: ${{ steps.matrix.outputs.shards_linux }}
-      shards_win32: ${{ steps.matrix.outputs.shards_win32 }}
-      shards_darwin: ${{ steps.matrix.outputs.shards_darwin }}
       runs_linux: ${{ steps.matrix.outputs.runs_linux }}
-      runs_win32: ${{ steps.matrix.outputs.runs_win32 }}
-      runs_darwin: ${{ steps.matrix.outputs.runs_darwin }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      # The runs of each system; tests/harness/shards.json gives each its shards, so a new plan changes no line here. A run with "pull_request": false is left out of a pull request's run and is in every other: a push to main, a release's verify (the event there is the push of the tag) and a run started by hand.
-      - name: The shards of each system
+      # The runs of Linux; tests/harness/shards.json gives each its shards, so a new plan changes no line here. A run with "pull_request": false is left out of a pull request's run and is in every other. Windows and macOS run in release-gate.yml.
+      - name: The shards of each run
         id: matrix
         env:
           EVENT: ${{ github.event_name }}
           RUNS: >-
             [{"os": "ubuntu-latest", "node": "24", "system": "linux", "offline": true},
             {"os": "ubuntu-latest", "node": "24.0.0", "system": "linux", "pull_request": false},
-            {"os": "ubuntu-latest", "node": "newest", "system": "linux", "pull_request": false},
-            {"os": "windows-latest", "node": "24", "system": "win32"},
-            {"os": "macos-latest", "node": "24", "system": "darwin"}]
+            {"os": "ubuntu-latest", "node": "newest", "system": "linux", "pull_request": false}]
         run: |
           set -o pipefail
           node tests/harness/shards.ts matrix "$RUNS" --event "$EVENT" | tee -a "$GITHUB_OUTPUT"
@@ -68,7 +50,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The per-push commit set of each system, in the shards of tests/harness/shards.json, one job per system so that each system's merge waits for its own shards only. Each shard records its events.
+  # The commit set on Linux, in the shards of tests/harness/shards.json. Each shard records its events.
   shard-linux:
     name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: build
@@ -124,98 +106,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  shard-win32:
-    name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
-    needs: build
-    if: inputs.systems == 'all' || inputs.systems == 'windows'
-    runs-on: ${{ matrix.os }}
-    # Three times the slowest green run of this job in the last 20 green CI runs, rounded up to 5 minutes.
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.build.outputs.shards_win32) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node == 'newest' && '*' || matrix.node }}
-          check-latest: ${{ matrix.node != '24.0.0' }}
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
-      - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
-        env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
-      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
-      - name: This attempt of the shard
-        if: always()
-        shell: bash
-        env:
-          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
-        run: |
-          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/shard
-          if-no-files-found: error
-          retention-days: 3
-
-  shard-darwin:
-    name: commit shard ${{ matrix.shard }}/${{ matrix.of }} (${{ matrix.os }}, Node ${{ matrix.node }})
-    needs: build
-    if: inputs.systems == 'all' || inputs.systems == 'macos'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.build.outputs.shards_darwin) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node == 'newest' && '*' || matrix.node }}
-          check-latest: ${{ matrix.node != '24.0.0' }}
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: dist
-      - name: Shard ${{ matrix.shard }} of ${{ matrix.of }}
-        env:
-          LAWCHECK_RECORD: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
-        run: npm run test:shard -- ${{ matrix.shard }}/${{ matrix.of }}${{ github.event_name != 'pull_request' && ' --started' || '' }}
-      # A shard run again keeps the artifact of its earlier attempt, and a download takes one artifact of each name, so each attempt names its own. The file left here tells the merge the shard was tried, even when it recorded nothing.
-      - name: This attempt of the shard
-        if: always()
-        shell: bash
-        env:
-          ATTEMPT: ${{ runner.temp }}/shard/attempt-${{ github.run_attempt }}
-        run: |
-          mkdir -p "$ATTEMPT" && : > "$ATTEMPT/tried-${{ matrix.shard }}"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shard-${{ matrix.os }}-${{ matrix.node }}-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/shard
-          if-no-files-found: error
-          retention-days: 3
-
-  # One system's shards judged as one run: every shard reported, the files they ran are the per-push set of the system each once, and the reporter judges the merged events as it judges a whole run. The merge reads only the recordings, so it runs on Linux for every system, without npm ci.
-  # !cancelled(), not always(): a failed shard still gets its merge, but under always() a run that a newer push cancels still starts its three merges, and the newer run waits until they end.
+  # One system's shards judged as one run: every shard reported, the files they ran are the per-push set of the system each once, and the reporter judges the merged events as it judges a whole run. The merge reads only the recordings, so it runs without npm ci.
+  # !cancelled(), not always(): a failed shard still gets its merge, but under always() a run that a newer push cancels still starts its merge, and the newer run waits until it ends.
   merge-linux:
     name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
     needs: [build, shard-linux]
@@ -259,90 +151,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-  merge-win32:
-    name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
-    needs: [build, shard-win32]
-    if: ${{ !cancelled() && (inputs.systems == 'all' || inputs.systems == 'windows') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.build.outputs.runs_win32) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: shard-${{ matrix.os }}-${{ matrix.node }}-*
-          path: shards
-          merge-multiple: true
-      # The merge reports the time from the start of the run to its verdict, which no job's own clock knows, so the start comes from the run.
-      - name: The start of the run
-        id: started
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at) || started=
-          echo "at=$started" >> "$GITHUB_OUTPUT"
-      - name: The shards as one run
-        run: node tests/harness/merge.ts shards --system ${{ matrix.system }} --run-started "${{ steps.started.outputs.at }}" --profile "${{ runner.temp }}/profile.json" --summary "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: profile-${{ matrix.os }}-${{ matrix.node }}
-          path: ${{ runner.temp }}/profile.json
-          if-no-files-found: warn
-          retention-days: 30
-
-  merge-darwin:
-    name: commit ${{ matrix.system }} (${{ matrix.os }}, Node ${{ matrix.node }})
-    needs: [build, shard-darwin]
-    if: ${{ !cancelled() && (inputs.systems == 'all' || inputs.systems == 'macos') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.build.outputs.runs_darwin) }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: shard-${{ matrix.os }}-${{ matrix.node }}-*
-          path: shards
-          merge-multiple: true
-      # The merge reports the time from the start of the run to its verdict, which no job's own clock knows, so the start comes from the run.
-      - name: The start of the run
-        id: started
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at) || started=
-          echo "at=$started" >> "$GITHUB_OUTPUT"
-      - name: The shards as one run
-        run: node tests/harness/merge.ts shards --system ${{ matrix.system }} --run-started "${{ steps.started.outputs.at }}" --profile "${{ runner.temp }}/profile.json" --summary "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: profile-${{ matrix.os }}-${{ matrix.node }}
-          path: ${{ runner.temp }}/profile.json
-          if-no-files-found: warn
-          retention-days: 30
-
   # Lawcheck on two public repositories pinned at full commits (tests/real), held to the committed expected results. Each repository is fetched by its commit alone.
   real:
     name: real repositories
@@ -371,8 +179,9 @@ jobs:
         run: npm install --global @anthropic-ai/claude-code@2.1.322
       - name: Marketplace manifest
         run: claude plugin validate .
-      # claude plugin validate accepts a tag that does not exist, and while main names one, no agent can install the plugin. So a version commit stays red here until its tag is on GitHub, and merges after it.
+      # claude plugin validate accepts a tag that does not exist, and while main names one, no agent can install the plugin. So the pull request of a version commit stays red here until its tag is on GitHub, and merges after it. The push of its branch does not ask, because the release gate needs that run green before the tag.
       - name: The release that the marketplace names has its tag
+        if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
         run: |
           REF=$(jq -r '.plugins[] | select(.name == "lawcheck").source | .ref? // "no tag"' .claude-plugin/marketplace.json)
           if ! git ls-remote --exit-code origin "refs/tags/${REF}"; then
@@ -437,31 +246,21 @@ jobs:
       - name: The head, the 404 page and the files beside them
         run: node site/landing/check.mjs site/landing/.vitepress/dist package.json
 
-  # The one required check: green only when every job above is green; a cancelled, skipped or missing job is red. The one exception is the jobs of a system the run did not ask for.
+  # The one required check: green only when every job above is green; a cancelled, skipped or missing job is red.
   # It keeps always() in a cancelled run too: GitHub counts a skipped required check as passed.
   commit-set:
     name: commit set
-    needs: [build, shard-linux, shard-win32, shard-darwin, merge-linux, merge-win32, merge-darwin, real, plugin, workflows, docs-site, landing]
+    needs: [build, shard-linux, merge-linux, real, plugin, workflows, docs-site, landing]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Every job green
         env:
           NEEDS: ${{ toJSON(needs) }}
-          SYSTEMS: ${{ inputs.systems || 'linux' }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          case "$SYSTEMS" in
-            linux) skipped='["merge-darwin", "merge-win32", "shard-darwin", "shard-win32"]' ;;
-            windows) skipped='["merge-darwin", "shard-darwin"]' ;;
-            macos) skipped='["merge-win32", "shard-win32"]' ;;
-            *) skipped='[]' ;;
-          esac
-          if [ "$skipped" != '[]' ]; then
-            echo "commit set: this run is for $SYSTEMS and does not judge the other systems; Windows and macOS run before a release"
-          fi
-          if echo "$NEEDS" | jq -e --argjson skipped "$skipped" 'to_entries | all(.value.result == "success" or (.value.result == "skipped" and (.key | IN($skipped[]))))' > /dev/null; then
-            echo "commit set: PASS  every job this run asked for is green"
+          if echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null; then
+            echo "commit set: PASS  every job is green"
           else
             echo "commit set: FAIL  a job is not green: $(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success") | "\(.key) \(.value.result)"] | join(", ")')"
             exit 1

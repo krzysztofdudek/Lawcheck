@@ -7,7 +7,7 @@ import { blocksOf } from '../contract/docs-blocks.ts';
 // The first steps of a new user with the lawcheck that npm installed globally: the version, the page of the quick start, and its five steps in a new repository. The page is the one inside the installed package, so the outputs it shows are those of the version that runs.
 const [version] = process.argv.slice(2);
 if (version === undefined) {
-  console.error('usage: node tests/environments/published.ts <the version npm install --global lawcheck@<version> installed>');
+  console.error('usage: node tests/environments/published.ts <the version that npm install --global installed>');
   process.exit(2);
 }
 
@@ -71,7 +71,7 @@ try {
 }
 
 if (problems.length > 0) {
-  console.error(`\nlawcheck ${version} from npm fails the first steps: ${problems.join('; ')}`);
+  console.error(`\nthe installed lawcheck ${version} fails the first steps: ${problems.join('; ')}`);
   process.exit(1);
 }
-console.log(`\nlawcheck ${version} from npm passes the first steps`);
+console.log(`\nthe installed lawcheck ${version} passes the first steps`);

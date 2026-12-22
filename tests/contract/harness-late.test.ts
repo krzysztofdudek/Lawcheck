@@ -42,7 +42,7 @@ function round(dir: string, files: string[]): { red: boolean; out: string; event
   const harness = pathToFileURL(join(ROOT, 'tests', 'harness', 'tool.ts')).href;
   const reporter = pathToFileURL(join(ROOT, 'tests', 'harness', 'reporter.ts')).href;
   const recorder = pathToFileURL(join(ROOT, 'tests', 'harness', 'record.ts')).href;
-  const env: NodeJS.ProcessEnv = { ...process.env, [LOWER_BUDGET_VARIABLE]: String(BUDGET), LAWCHECK_TIE: '', LAWCHECK_TARGET_MS: '', LAWCHECK_STARTED: '', LAWCHECK_SHUFFLE: '' };
+  const env: NodeJS.ProcessEnv = { ...process.env, [LOWER_BUDGET_VARIABLE]: String(BUDGET), LAWCHECK_TIE: '', LAWCHECK_TARGET_MS: '', LAWCHECK_STARTED: '' };
   delete env.NODE_TEST_CONTEXT;
   const events = join(dir, 'events.jsonl');
   rmSync(events, { force: true });
