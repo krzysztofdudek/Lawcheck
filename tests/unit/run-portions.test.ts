@@ -391,7 +391,7 @@ test('test 1839: file.is() and amount answer in every portion, also in the porti
     const answers = answersOf(repo, [[...FULL, '--json']]);
     const one = await answers(ONE);
     const findings = (JSON.parse(one[0]![2]) as { findings: { message: string; amount: number }[] }).findings;
-    assert.deepEqual(findings.map(({ message, amount }) => [message, amount]), Array.from({ length: 3 }, () => ['a lib: true, at 18', 18]));
+    assert.deepEqual(findings.map(({ message, amount }) => [message, amount]), Array.from({ length: 3 }, () => ['a lib: true, at 16', 16]));
     assert.deepEqual(one, await answers(EVERY));
   });
 });

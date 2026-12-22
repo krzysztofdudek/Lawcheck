@@ -42,7 +42,8 @@ async function reviewedCount(tools: RunningTools, opened: Opened, id: string, ty
   const reviewers = new Map([[id, present(opened.kinds.reviewers.get(id))]]);
   const files = typed.filter((file) => file.rules.includes(id));
   let count = 0;
-  await eachReviewed(tools, { view: ruleView(tools.readers, { ...opened, cacheWrites: false }, typed), reviewers, files }, (portion, companions) => {
+  const view = ruleView(tools.readers, { ...opened, cacheWrites: false }, typed);
+  await eachReviewed(tools, { view, reviewers, files }, (portion, companions) => {
     const run = { ...opened, reviewers, companions };
     count += portion.filter((file) => {
       const { path, text } = file;
