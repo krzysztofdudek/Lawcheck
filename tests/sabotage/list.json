@@ -368,12 +368,12 @@
     "killedBy": "S1-9: S5-8, a type that reaches into a submodule is named in a note, and explain and try give the true reason"
   },
   {
-    "id": "prime-may-use-ignored",
-    "promise": "R-150",
+    "id": "prime-cut-60",
+    "promise": "commands-slice §4",
     "file": "src/output/prime.ts",
-    "find": "mayUse || folders ?",
-    "replace": "folders ?",
-    "killedBy": "R-150: a law with may_use leaves adding a pattern to ignored to the user, as a law with required or ignored does, since a pattern of ignored takes a file out of the may_use list in force"
+    "find": "...(mayUse ? ['- widening may_use'] : []),",
+    "replace": "...(mayUse ? [] : []),",
+    "killedBy": "commands-slice §4: a line that depends on the law stands only with its cause"
   },
   {
     "id": "key-shortest",

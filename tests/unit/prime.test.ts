@@ -26,7 +26,7 @@ function kinds(scripts: string[]) {
   return { errors: [], unreadable: [], scripts: new Set(scripts), reviewers: new Map() };
 }
 
-test('test 1749: each line that depends on the law stands only with its cause', () => {
+test('commands-slice §4: a line that depends on the law stands only with its cause', () => {
   const lines = (text: string) => new Set(text.split('\n'));
   const added = (text: string) => [...lines(text)].filter((line) => !lines(said(false, false)).has(line));
   assert.deepEqual(added(said(true, false)), [
