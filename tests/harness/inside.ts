@@ -143,6 +143,12 @@ const CRASHES = ['uncaughtException', 'unhandledRejection'] as const;
 
 type Ending<T> = { done: T } | { crash: unknown } | null;
 
+// An error the run throws in the turn of its result ends a program too, so the result stands only once that turn is over.
+async function settled<T>(done: T): Promise<{ done: T }> {
+  await new Promise((next) => setImmediate(next));
+  return { done };
+}
+
 // Nothing can end code of this process that never yields; the time limit of the test file does that. A run past its budget is given up here, with null.
 async function ending<T>(work: () => Promise<T>, budget: number): Promise<Ending<T>> {
   const crashed = Promise.withResolvers<{ crash: unknown }>();
@@ -155,7 +161,7 @@ async function ending<T>(work: () => Promise<T>, budget: number): Promise<Ending
     timer = setTimeout(done, budget, null);
   });
   try {
-    return await Promise.race([work().then((done) => ({ done })), crashed.promise, late]);
+    return await Promise.race([work().then(settled), crashed.promise, late]);
   } finally {
     clearTimeout(timer);
     for (const { event, listeners } of theirs) {

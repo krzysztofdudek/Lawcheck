@@ -117,6 +117,13 @@ test('test 1700: a run inside answers internal at once for an error nothing catc
       },
     );
   }
+  await withR(async (r) => {
+    // This run ends within one turn, so the error comes when its result is already made.
+    setImmediate(() => {
+      throw new Error('thrown beside the result');
+    });
+    assert.match((await runInside(r, ['--version'], GIT_ENV, { internal: true })).stdout, /^error\[internal\]  thrown beside the result$/m);
+  });
   assert.deepEqual(listening(), before);
 });
 
