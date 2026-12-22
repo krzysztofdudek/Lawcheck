@@ -1115,8 +1115,8 @@
     "id": "provider-key-not-hidden",
     "promise": "test 404",
     "file": "src/app/keys.ts",
-    "find": "this.known = [...new Set([...this.known, ...keys])];",
-    "replace": "this.known = [...new Set(this.known)];",
+    "find": "readonly hide = (text: string): string => hidden(text, this.known);",
+    "replace": "readonly hide = (text: string): string => text;",
     "killedBy": "test 404: the key canary"
   },
   {
@@ -1131,8 +1131,8 @@
     "id": "bad-answer-not-asked-again",
     "promise": "test 56",
     "file": "src/steps/running/review-calls.ts",
-    "find": "asked.resend === false || !this.mayResend()",
-    "replace": "asked.resend !== 'after-2s' || !this.mayResend()",
+    "find": "if (firstProblem !== null || !this.mayResend())",
+    "replace": "if (firstProblem !== '' || !this.mayResend())",
     "killedBy": "test 56: a bad answer is asked once more, then fails the run"
   },
   {
