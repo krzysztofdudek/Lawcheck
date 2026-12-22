@@ -20,6 +20,11 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The text of `lawcheck prime`, which the plugin gives the agent when a session starts, no longer lists your types and rules. It holds how to work with Lawcheck, which steps are yours, and how many types and rules the law has. The agent asks `lawcheck explain <path>` what holds for a file.
 - The same text now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
 - A brace in a pattern of the law, or in a pattern you give `check` or `try`, can now hold a `/`, such as `{apps/web,packages}/**`. One pattern stands for at most 256 patterns this way.
+- When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise the reviewer `timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand.
+- For `too-large-to-review`, the `next:` line says to split the file or to raise `reviewer.max_chars`, and gives the number of characters it takes.
+- For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
+- When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.
+- The `config-invalid` messages about a key in the config, about `provider` and about `temperature` name the setting and say what to do with it.
 
 ### Removed
 
@@ -31,6 +36,9 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent. When you move a type, the note now also names each rule the type gets or loses from its new and old parents.
 - On Windows, a hook of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hook now ends a run by its id only while it is still running.
 - On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
+- On Linux and macOS, the agent plugins said that Lawcheck was not installed when the environment held a variable named `path` before `PATH`.
+- When `.lawcheck/law.yaml` was a folder, the agent plugins said that the repository had no law, while `lawcheck check` stopped on it. The plugins now hand the agent the error.
+- A `too-many-reviews` error could be answered only by a higher limit: `docs codes` told you to name fewer paths to `check`, which `--review` refuses. It now says to review the change in parts.
 
 ## [0.1.0] - 2026-11-27
 

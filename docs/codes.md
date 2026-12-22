@@ -847,7 +847,7 @@ A reader is the part of Lawcheck that parses one language and reports the uses o
 
 **Fix**
 
-For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file's language.
+For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file. Until it is fixed, the user can leave the file out of the types whose `may_use` is in force.
 
 **Example**
 
@@ -903,7 +903,7 @@ Each of these steps clears the error:
 
 - give `reviewer.max_calls` a higher value in `.lawcheck/config.yaml`;
 - pass `--max-calls` with a number at least as high as the calls the run needs;
-- name fewer paths to `check`.
+- review the change in parts: run `lawcheck check --review --base <a commit inside the change>` first, then the same command with your usual base, which asks only the rest.
 
 A run with a higher limit can send more calls, so the first two steps are the user's decision, as the `next:` line says.
 
@@ -1066,7 +1066,7 @@ A pattern backtracks when matching it on a line takes a number of tries that gro
 
 **Fix**
 
-For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For git, the error names the git command that hung. Run that command by hand to see what it waits for.
+For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For git, the error names the git command that hung. Run that command by hand to see what it waits for. For any other step, run the command again with fewer programs beside it, and report the error if it stays.
 
 **Example**
 
@@ -1077,7 +1077,7 @@ lawcheck: ERROR  1 error
 error[step-too-slow]  one step of the run took more than 30 seconds without an end: typing slow/a.ts
   why:  a step that never ends gives no answer, so one step of a run has a limit of time
 
-next: make the step named faster, such as a type's content pattern that backtracks, then run lawcheck check again
+next: simplify the content pattern that backtracks on slow/a.ts, then run lawcheck check again
 ```
 
 ## stopped
@@ -1197,7 +1197,7 @@ note: this change adds 1 waiver: clear-errors at src/core/refund.ts:3
 src/core/refund.ts  error[too-large-to-review]  the prompt for clear-errors holds 2127 characters; reviewer.max_chars is 2126
   why:  the reviewer is never sent more than reviewer.max_chars characters
 
-next: fix src/core/refund.ts
+next: split src/core/refund.ts, or ask the user to raise reviewer.max_chars in .lawcheck/config.yaml to 2127 or more
 ```
 
 ## forbidden-use

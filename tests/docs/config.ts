@@ -26,7 +26,7 @@ export const claims: Claims = {
 const REFUSED: [string, string, RegExp][] = [
   ['block 1 under "Keys and values Lawcheck refuses"', 'keys', /in the environment$/],
   ['block 2 under "Keys and values Lawcheck refuses"', 'endpoint', /LAWCHECK_REVIEWER_ENDPOINT$/],
-  ['block 3 under "Keys and values Lawcheck refuses"', 'temperature', /takes no temperature/],
+  ['block 3 under "Keys and values Lawcheck refuses"', 'temperature', /does not go with the provider/],
 ];
 
 export async function scenario(page: Page): Promise<void> {

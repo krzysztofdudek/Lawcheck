@@ -35,9 +35,9 @@ function configTooLarge({ file, bytes }: ConfigTooLarge): ErrorItem {
   return errorItem('file-too-large', message, { file, next: thenCheck(`ask the user to make ${file} smaller than ${mib(CONFIG_BYTES)}`) });
 }
 
-function problemError({ file, line, message }: SettingProblem, committed?: Committed): ErrorItem {
+function problemError({ file, line, message, next: own }: SettingProblem, committed?: Committed): ErrorItem {
   const said = file === CONFIG && committed !== undefined ? committed.said : '';
-  const next = file === LOCAL_CONFIG ? `ask the user to fix ${LOCAL_CONFIG}` : file === null ? 'ask the user to set the variable as the message says or to unset it' : null;
+  const next = own !== undefined ? own : file === LOCAL_CONFIG ? `ask the user to fix ${LOCAL_CONFIG}` : file === null ? 'ask the user to set the variable as the message says or to unset it' : null;
   return errorItem('config-invalid', `${message}${said}`, { file, line, next: next === null ? null : thenCheck(next) });
 }
 

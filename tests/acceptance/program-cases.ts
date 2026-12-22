@@ -56,7 +56,7 @@ export function pastTimeout({ program }: Bench): Promise<void> {
     await running.output(/error\[reviewer-unreachable\]/, 'stdout');
     const shown = Date.now();
     const result = await running.ended;
-    const next = `check that ${program.name} answers when started by hand, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml, ${AGAIN}`;
+    const next = `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${pastSeconds}) in .lawcheck/config.yaml, ${AGAIN}`;
     assert.equal(result.stdout, after(stopped(UNREACHABLE(`${program.name} gave no answer within ${pastSeconds} seconds`), 'reviewer-unreachable', next), 1));
     assert.equal(result.code, 2);
     const seen = record(dir);
@@ -262,7 +262,7 @@ function sharedTimeoutCase({ program, upper }: Bench): Promise<void> {
   return withR(async (r, dir) => {
     write(r, F_PATH, F);
     const result = await run(r, null, ['--review', '--base', 'main'], { env: fakeEnv(program, dir, 'late', { [`FAKE_${upper}_LIST_DELAY`]: String(LIST_DELAY_MS), [`FAKE_${upper}_DELAY`]: String(LATE_ANSWER_MS) }) });
-    const next = `check that ${program.name} answers when started by hand, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml, ${AGAIN}`;
+    const next = `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${SHARED_TIMEOUT_S}) in .lawcheck/config.yaml, ${AGAIN}`;
     assert.equal(result.stdout, after(stopped(UNREACHABLE(`${program.name} gave no answer within ${SHARED_TIMEOUT_S} seconds`), 'reviewer-unreachable', next), 1));
     assert.equal(result.code, 2);
   }, configOf(program.provider, `  timeout: ${SHARED_TIMEOUT_S}\n`));
@@ -288,7 +288,7 @@ export function casesOf(b: Bench): Case[] {
     ['an answer over 4 MiB', () => hugeCase(b)],
     simple(b, 'error', 'Not logged in', told),
     ...[...program.exits, 3].map((code) => simple(b, `exit-${code}`, `ended with ${code}`, told)),
-    simple(b, 'silent-exit', `${program.name} exited with 1`, told),
+    simple(b, 'silent-exit', `${program.name} exited with 1`, `ask the user to start ${program.name} by hand, since it ended with 1 and said nothing`),
     // The fake prints the first 10 characters of its answer and then kills itself.
     simple(b, 'killed', '{"verdict"', told),
     ['an exit before it reads its input, with a large prompt', () => expiredCase(b)],

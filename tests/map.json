@@ -1979,6 +1979,7 @@
     "tests/unit/run-reads.test.ts"
   ],
   "src/core/report/codes.ts": [
+    "tests/unit/codes.test.ts",
     "tests/contract/codes.test.ts",
     "tests/contract/docs-inventory.test.ts",
     "tests/environments/refusal.test.ts",
@@ -2992,6 +2993,7 @@
     "tests/unit/run.test.ts"
   ],
   "src/watches.ts": [
+    "tests/unit/codes.test.ts",
     "tests/limits/memory.test.ts",
     "tests/limits/signals.test.ts"
   ],

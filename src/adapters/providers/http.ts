@@ -1,6 +1,7 @@
 import type { Hide } from '../../core/review/masking.js';
 import type { Resend } from '../../core/review/provider.js';
 import { keyFix } from './env.js';
+import { timeoutFix } from './program-answer.js';
 
 export type Posted = { body: unknown } | { failure: string; resend: Resend; fix: string };
 
@@ -8,6 +9,8 @@ export const MAX_REPLY_BYTES = 4 * 1024 * 1024;
 
 interface Where {
   base: string;
+  // Whether LAWCHECK_REVIEWER_ENDPOINT gave the address, and not the provider itself.
+  fromVariable: boolean;
   keyName: string | null;
   // The time this call may take, which after an earlier call is less than the limit a failure names.
   seconds: number;
@@ -73,11 +76,21 @@ function statusFix(status: number, where: Where): string {
   if (status === 401 || status === 403) {
     return where.keyName === null ? `the server at ${where.base} wants a key, which this provider never sends; ask the user to set reviewer.provider in .lawcheck/config.yaml to openai-compatible and LAWCHECK_REVIEWER_KEY to the key` : `check the key in ${where.keyName}`;
   }
-  if (status === 404) return `check that ${where.base} is the right address, or ask the user to check reviewer.model in .lawcheck/config.yaml`;
+  if (status === 404) {
+    const model = 'ask the user to check reviewer.model in .lawcheck/config.yaml';
+    return where.fromVariable ? `check LAWCHECK_REVIEWER_ENDPOINT, ${where.base}; when the address is right, ${model}` : model;
+  }
   if (status === 429) return "wait until the provider's rate limit allows another call";
   if (status >= 300 && status < 400) return 'set LAWCHECK_REVIEWER_ENDPOINT to the address that answers without a redirect';
   if (status >= 500) return `wait until the reviewer at ${where.base} works again`;
-  return `fix what the reviewer at ${where.base} says`;
+  return "the reply above is the provider's own; when it does not say what to change, ask the user";
+}
+
+function noConnectionFix({ base, fromVariable, keyName }: Where): string {
+  if (fromVariable) return `start the server at ${base}, or correct LAWCHECK_REVIEWER_ENDPOINT`;
+  // Ollama alone sends no key, and its own address is a server of this machine, which the network has no part in.
+  if (keyName === null) return `start the Ollama server at ${base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs`;
+  return `check the network of this machine: ${base} cannot be reached`;
 }
 
 async function readCapped(response: Response): Promise<string | null> {
@@ -102,7 +115,7 @@ async function readCapped(response: Response): Promise<string | null> {
 type Sent = { response: Response; text: string } | { failure: string; resend: Resend; fix: string };
 
 async function exchange(url: string, init: RequestInit, where: Where): Promise<Sent> {
-  if (hasCredentials(url)) return { failure: 'the address of the reviewer holds a user or a password, so no request is sent', resend: false, fix: 'take the user and the password out of the address' };
+  if (hasCredentials(url)) return { failure: 'the address of the reviewer holds a user or a password, so no request is sent', resend: false, fix: 'take the user and the password out of LAWCHECK_REVIEWER_ENDPOINT, and set LAWCHECK_REVIEWER_KEY to the key' };
   const signal = AbortSignal.timeout(Math.max(1, Math.round(where.seconds * 1000)));
   try {
     const response = await fetch(url, { ...init, redirect: 'manual', signal });
@@ -117,21 +130,21 @@ async function exchange(url: string, init: RequestInit, where: Where): Promise<S
       return {
         failure: `the reviewer gave no answer within ${where.timeoutSeconds} seconds`,
         resend: false,
-        fix: `check that the reviewer at ${where.base} works, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml`,
+        fix: timeoutFix(where.timeoutSeconds),
       };
     }
-    return { failure: noAnswer(cause(error), where.base), resend: 'at-once', fix: `start the reviewer at ${where.base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs` };
+    return { failure: noAnswer(cause(error), where.base), resend: 'at-once', fix: noConnectionFix(where) };
   }
 }
 
-function whereOf(url: string, { base = url, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds }: Call): Where {
-  return { base, keyName, timeoutSeconds, seconds: Math.min(timeoutSeconds, seconds) };
+function whereOf(url: string, { base = url, fromVariable = false, keyName = 'LAWCHECK_REVIEWER_KEY', timeoutSeconds, seconds = timeoutSeconds }: Call): Where {
+  return { base, fromVariable, keyName, timeoutSeconds, seconds: Math.min(timeoutSeconds, seconds) };
 }
 
 export async function post({ url, headers, body }: Request, call: Call): Promise<Posted> {
   const where = whereOf(url, call);
   if (Object.values(headers).some((value) => /[^ -~]/.test(value))) {
-    return { failure: 'a header of the request holds a character a header cannot carry, so no request is sent', resend: false, fix: keyFixFor(where.keyName) };
+    return { failure: 'a header of the request holds a character a header cannot carry, so no request is sent', resend: false, fix: keyFix(where.keyName ?? 'LAWCHECK_REVIEWER_KEY') };
   }
   const init = { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
   const sent = await exchange(url, init, where);
@@ -157,11 +170,7 @@ export async function post({ url, headers, body }: Request, call: Call): Promise
 type Got = { failure: string; fix: string } | { status: number };
 
 export async function get(url: string, timeoutSeconds: number, base: string): Promise<Got> {
-  const sent = await exchange(url, { method: 'GET' }, { base, keyName: null, seconds: timeoutSeconds, timeoutSeconds });
+  const sent = await exchange(url, { method: 'GET' }, { base, fromVariable: false, keyName: null, seconds: timeoutSeconds, timeoutSeconds });
   if ('failure' in sent) return { failure: sent.failure, fix: `start the server at ${base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs` };
   return { status: sent.response.status };
-}
-
-function keyFixFor(name: string | null): string {
-  return name === null ? 'take the character out of the header' : keyFix(name);
 }

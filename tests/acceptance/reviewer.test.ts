@@ -379,3 +379,20 @@ test('test 779: --strict names a missing review of old code, and the command of 
     }, { onMain: (r) => write(r, 'src/core/price.ts', 'export function price(net: number): number {\n  return net * 1.23;\n}\n') });
   });
 });
+
+test('test 1769: a change reviewed from a commit inside it, and then whole, asks each file once', async () => {
+  await withFake(async (fake) => {
+    await withR(async (r) => {
+      write(r, F_PATH, F);
+      git(r, 'add', '-A');
+      git(r, 'commit', '-q', '-m', 'one');
+      write(r, 'src/core/price.ts', 'export function price(net: number): number {\n  return net * 1.23;\n}\n');
+      const part = await run(r, fake, ['--review', '--base', 'HEAD']);
+      assert.doesNotMatch(part.stdout, /not-reviewed/);
+      assert.equal(fake.requests.length, 1);
+      const whole = await run(r, fake, ['--review', '--base', 'main']);
+      assert.doesNotMatch(whole.stdout, /not-reviewed/);
+      assert.deepEqual(fake.requests.map((request) => request.prompt.match(/\n<file path="([^"]+)">/)![1]), ['src/core/price.ts', F_PATH]);
+    });
+  });
+});
