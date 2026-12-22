@@ -74,7 +74,7 @@ For a law with `may_use`, the part also holds widening a `may_use` list. For a l
 
 When git ignores `.lawcheck/law.yaml`, no commit carries the law. The primer then says so under its first paragraph, and asks the agent to tell you once.
 
-The first paragraph ends with the number of types and rules of the law. Apart from those numbers, the text is as long for a large law as for a small one. `lawcheck explain <path>` tells the agent what holds for one file.
+The first paragraph ends with the number of types and rules of the law. Those numbers are all that differs between the text for a large law and for a small one. `lawcheck explain <path>` tells the agent what holds for one file.
 
 Without a law, `lawcheck prime` prints two lines and exits 0. The first line says that the folder has no law. The second says that the agent starts a law only when you ask, by the steps of [Let a coding agent write the first law](agent-setup.md).
 

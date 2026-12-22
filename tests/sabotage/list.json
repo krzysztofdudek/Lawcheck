@@ -827,8 +827,8 @@
     "id": "prime-no-law-exit",
     "promise": "test 102",
     "file": "src/commands/prime/prime.ts",
-    "find": "  if (root === null) return answer(NO_LAW, null);",
-    "replace": "  if (root === null) return { ...answer(NO_LAW, null), code: 2 };",
+    "find": "  if (root === null) return answer(NO_LAW);",
+    "replace": "  if (root === null) return { ...answer(NO_LAW), code: 2 };",
     "killedBy": "test 102: prime without a law"
   },
   {
