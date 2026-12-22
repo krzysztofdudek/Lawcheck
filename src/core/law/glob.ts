@@ -2,6 +2,8 @@ import { count } from '../text/numbers.js';
 import { present } from '../text/present.js';
 
 const MOST_WRITTEN_OUT = 256;
+// Past this the count is said as a bound, since the product of many braces has more digits than anybody reads.
+const MOST_COUNTED = 1_000_000;
 const BRACE = /(\{[^{}]*\})/;
 
 export function patternProblem(pattern: string): string | null {
@@ -48,7 +50,8 @@ function writtenOut(body: string): string[] {
 
 function writtenProblem(body: string): string | null {
   const total = (crossingParts(body) ?? []).reduce((product, alternatives) => product * alternatives.length, 1);
-  if (total > MOST_WRITTEN_OUT) return `writes out ${count(total)} patterns, more than the ${MOST_WRITTEN_OUT} one pattern may`;
+  const said = total > MOST_COUNTED ? `more than ${count(MOST_COUNTED)}` : count(total);
+  if (total > MOST_WRITTEN_OUT) return `writes out ${said} patterns, more than the ${MOST_WRITTEN_OUT} one pattern may`;
   for (const written of writtenOut(body)) {
     const problem = segmentProblem(written);
     if (problem !== null) return problem;

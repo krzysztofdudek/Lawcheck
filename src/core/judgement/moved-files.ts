@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { comparePaths } from '../text/order.js';
 import { present } from '../text/present.js';
 import { splitLines } from '../text/lines.js';
@@ -74,8 +73,8 @@ function headerLength(lines: string[]): number {
   return at;
 }
 
-// 53 bits, the most a number holds exactly. Two lines that met on one number would count as one shared line, which among millions of lines is not expected once.
-function hashOfLine(text: string): number {
+// 53 bits, the most a number holds exactly. Two lines that met on one number would count as one shared line, which among millions of lines is not expected once, so a hash of node:crypto, which this layer may not import, would add nothing.
+function hashOf(text: string): number {
   let high = 0xdeadbeef;
   let low = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) {
@@ -96,15 +95,17 @@ function tokensOf(lines: string[]): Float64Array {
     if (!SAYS_SOMETHING.test(said)) continue;
     const nth = (seen.get(said) ?? 0) + 1;
     seen.set(said, nth);
-    tokens.push(hashOfLine(`${nth}\n${said}`));
+    tokens.push(hashOf(`${nth}\n${said}`));
   }
   return Float64Array.from(new Set(tokens)).sort();
 }
 
+const wholeOf = (text: string): string => `${text.length} ${hashOf(text)}`;
+
 export function linesOf({ path, text }: FileText): FileLines {
   const lines = splitLines(text);
   const parts = path.split('/');
-  const whole = text.trim() === '' ? null : createHash('sha256').update(lines.join('\n'), 'utf8').digest('base64');
+  const whole = text.trim() === '' ? null : wholeOf(lines.join('\n'));
   return { path, name: parts.slice(-1).join('/'), tail: parts.slice(-2).join('/'), whole, tokens: tokensOf(lines) };
 }
 
@@ -128,26 +129,31 @@ const SAME_IN_TURN: readonly ((file: FileLines) => string | null)[] = [
   (file) => (file.tokens.length >= MIN_SHARED ? 'enough' : null),
 ];
 
+interface Copies {
+  files: FileLines[];
+  sources: FileLines[];
+}
+
+// Pairs the copies that have the same in common, and gives back those left.
+function pairCopies({ files, sources }: Copies, alike: (file: FileLines) => string | null, moves: Move[]): Copies {
+  const waiting = groupedBy(sources, alike);
+  const rest: FileLines[] = [];
+  for (const file of files) {
+    const same = alike(file);
+    const source = same === null ? undefined : waiting.get(same)?.shift();
+    if (source === undefined) rest.push(file);
+    else moves.push({ from: source.path, to: file.path });
+  }
+  return { files: rest, sources: [...waiting.values()].flat().sort(inPathOrder) };
+}
+
 // A copy that keeps every line moved, when it keeps its name too or holds enough to be no chance.
 function exactMoves(added: FileLines[], deleted: FileLines[]): Move[] {
   const copies = groupedBy(deleted.filter((file) => file.whole !== null), (file) => file.whole);
   const moves: Move[] = [];
-  for (const [whole, group] of groupedBy(added, (file) => file.whole)) {
-    let files = group;
-    let sources = copies.get(whole) ?? [];
-    for (const alike of SAME_IN_TURN) {
-      if (sources.length === 0) break;
-      const waiting = groupedBy(sources, alike);
-      const rest: FileLines[] = [];
-      for (const file of files) {
-        const same = alike(file);
-        const source = same === null ? undefined : waiting.get(same)?.shift();
-        if (source === undefined) rest.push(file);
-        else moves.push({ from: source.path, to: file.path });
-      }
-      files = rest;
-      sources = [...waiting.values()].flat().sort(inPathOrder);
-    }
+  for (const [whole, files] of groupedBy(added, (file) => file.whole)) {
+    let left: Copies = { files, sources: copies.get(whole) ?? [] };
+    for (const alike of SAME_IN_TURN) if (left.sources.length > 0) left = pairCopies(left, alike, moves);
   }
   return moves;
 }

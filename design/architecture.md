@@ -100,6 +100,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/review/masking.ts` | a text with each given key written as `[key]` |
 | `src/core/judgement/judge.ts` | the report, made from what a run judged and what it found |
 | `src/core/judgement/next.ts` | the findings that block, and the next step of the report |
+| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved; no run uses them yet ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
 
 `src/core/doors/` declares each door to the outside that a thread hands to the steps: what it offers, the shapes that pass through it, and the errors it throws. It does nothing itself:
 
@@ -240,7 +241,6 @@ Version 0.2.0 still brings the modules below. Each has its folder and its type a
 
 | File | What it will hold (not built yet) | Decision |
 |---|---|---|
-| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved | [246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block) |
 | `src/steps/running/project-rules.ts` | the one run of each rule about the whole project | [247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law) |
 | `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
 | `src/commands/try/rule-file.ts` | the rule that `--rule-file` names, as one more rule of the law that judges | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |

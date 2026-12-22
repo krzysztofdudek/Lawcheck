@@ -169,6 +169,7 @@ test('test 1742: one pattern writes out at most 256 patterns, and braces with no
   assert.equal(patternProblem(two(8)), null);
   assert.equal(patternProblem(two(10)), 'writes out 1,024 patterns, more than the 256 one pattern may');
   assert.equal(patternProblem(two(9)), 'writes out 512 patterns, more than the 256 one pattern may');
+  assert.equal(patternProblem(two(2000)), 'writes out more than 1,000,000 patterns, more than the 256 one pattern may');
   assert.equal(patternProblem('{a,b}'.repeat(40)), null);
   assert.ok(matches(two(8), `b${'a'.repeat(7)}`));
 });

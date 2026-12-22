@@ -21,7 +21,7 @@ Run `lawcheck --version` and `lawcheck prime`. When the shell finds no `lawcheck
 
 Once the user says it is installed, go on with what the user asked for. Never ask the user to send the request again.
 
-When `prime` prints a law, a law already governs this folder: do not start a second one. Tell the user that the law stands and that `lawcheck prime` says how to change it, and stop.
+When `prime` prints how to work here, a law already governs this folder: do not start a second one. Tell the user that the law stands and that `lawcheck prime` says how to change it, and stop.
 
 Change no file outside `.lawcheck/`, except for [a CI job the user asks for](#a-ci-job-the-user-asks-for). Commit nothing unless the user asks.
 

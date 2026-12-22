@@ -46,7 +46,7 @@ These were not checked:
 
 ## If it goes wrong
 
-- The agent gets no law at the start of a session. Check that `claude plugin list` names `lawcheck@lawcheck-marketplace`, that the setting of [Add the plugin](#_2-add-the-plugin) is on, and that `enabledPlugins` holds `true` for the plugin where [Add the plugin](#_2-add-the-plugin) says.
+- The agent gets no text of Lawcheck at the start of a session. Check that `claude plugin list` names `lawcheck@lawcheck-marketplace`, that the setting of [Add the plugin](#_2-add-the-plugin) is on, and that `enabledPlugins` holds `true` for the plugin where [Add the plugin](#_2-add-the-plugin) says.
 - The agent said it was done, and the code breaks the law. The plugin checks no file. Set up the gate of [CI and git hooks](ci.md).
 
 Next: [Other coding agents](other-agents.md)
