@@ -1,8 +1,6 @@
 import { createHook } from 'node:async_hooks';
 import { syncBuiltinESMExports } from 'node:module';
 
-type Anything = (...args: unknown[]) => unknown;
-
 function replace(owner: object, name: string, value: unknown): void {
   Object.defineProperty(owner, name, { value, writable: true, configurable: true });
 }
@@ -11,11 +9,11 @@ function referenced(options: unknown): unknown {
   return typeof options === 'object' && options !== null ? { ...options, ref: true } : options;
 }
 
-function keepReferenced(owner: Record<string, Anything>, name: string, optionsAt: number): void {
-  const original = owner[name]!;
+function keepReferenced(owner: object, name: string, optionsAt: number): void {
+  const original = Reflect.get(owner, name);
   replace(owner, name, function (this: unknown, ...args: unknown[]) {
     if (args.length > optionsAt) args[optionsAt] = referenced(args[optionsAt]);
-    return original.apply(this, args);
+    return Reflect.apply(original, this, args);
   });
 }
 
@@ -26,7 +24,7 @@ export function keepTimersReferenced(): void {
   for (const made of [timeout, immediate]) replace(Object.getPrototypeOf(made), 'unref', function unref(this: unknown) { return this; });
   clearTimeout(timeout);
   clearImmediate(immediate);
-  const promises = process.getBuiltinModule('node:timers/promises') as unknown as Record<string, Anything> & { scheduler: Record<string, Anything> };
+  const promises = process.getBuiltinModule('node:timers/promises');
   keepReferenced(promises, 'setTimeout', 2);
   keepReferenced(promises, 'setImmediate', 1);
   keepReferenced(promises, 'setInterval', 2);

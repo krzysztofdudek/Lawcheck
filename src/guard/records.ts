@@ -14,8 +14,9 @@ export class Records {
 
   takeRunner({ adding, pid }: GuardLine & { about: 'runner' }): void {
     const { runners } = this;
-    if (adding) runners.set(pid, (runners.get(pid) ?? 0) + 1);
-    else if ((runners.get(pid) ?? 0) > 1) runners.set(pid, runners.get(pid)! - 1);
+    const held = runners.get(pid) ?? 0;
+    if (adding) runners.set(pid, held + 1);
+    else if (held > 1) runners.set(pid, held - 1);
     else runners.delete(pid);
   }
 

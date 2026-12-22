@@ -6,7 +6,7 @@ const NODE_INTS = 8;
 export interface FlatTree {
   types: string[];
   fields: string[];
-  nodes: Int32Array;
+  nodes: Int32Array<ArrayBuffer>;
 }
 
 export type TreeAnswer = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };
@@ -55,7 +55,7 @@ export class FlatTreeWriter {
   }
 }
 
-export function readNodes<Node>({ types, fields, nodes }: FlatTree, make: (node: FlatNode, made: Node[]) => Node): Node[] {
+export function readNodes<Node>({ types, fields, nodes }: FlatTree, make: (node: FlatNode, over: Node | null) => Node): Node[] {
   const made: Node[] = [];
   for (let at = 0; at < nodes.length; at += NODE_INTS) {
     const parent = nodes[at]!;
@@ -70,7 +70,7 @@ export function readNodes<Node>({ types, fields, nodes }: FlatTree, make: (node:
       column: nodes[at + 7]!,
       parent: parent < 0 ? null : parent,
     };
-    made.push(make(node, made));
+    made.push(make(node, parent < 0 ? null : made[parent]!));
   }
   return made;
 }

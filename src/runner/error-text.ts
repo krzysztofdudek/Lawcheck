@@ -21,7 +21,9 @@ function forbidden(permission: unknown, path: string | null): string {
 
 // Node's refusal names a flag of the runner's own command line, which the user cannot pass; the permission and the path it carries say what the rule did.
 function refused(error: unknown): string | null {
-  const { code, permission, resource, message } = (error ?? {}) as Record<string, unknown>;
+  const thrown: unknown = Object(error ?? {});
+  const read = (name: string): unknown => (typeof thrown === 'object' && thrown !== null ? Reflect.get(thrown, name) : undefined);
+  const [code, permission, resource, message] = [read('code'), read('permission'), read('resource'), read('message')];
   if (code === 'ERR_UNKNOWN_BUILTIN_MODULE' && typeof message === 'string' && message.endsWith(' node:sqlite')) return 'imports node:sqlite, and a rule may not';
   if (code !== 'ERR_ACCESS_DENIED') return null;
   return forbidden(permission, typeof resource === 'string' && resource !== '' ? resource : null);
@@ -45,7 +47,7 @@ function leadingLine(message: string): string {
 function messageOf(error: unknown): string {
   if (error instanceof Error) return String(error.message);
   if (typeof error === 'object' && error !== null) {
-    const message = (error as { message?: unknown }).message;
+    const message: unknown = Reflect.get(error, 'message');
     if (typeof message === 'string' && message !== '') return message;
   }
   return String(error);
@@ -68,7 +70,7 @@ function cut(line: string): string {
   const length = codePoints(line);
   if (length <= SHOWN_CHARS) return line;
   let end = 0;
-  for (let taken = 0; taken < SHOWN_CHARS; taken++) end += line.codePointAt(end)! > 0xffff ? 2 : 1;
+  for (let taken = 0; taken < SHOWN_CHARS; taken++) end += (line.codePointAt(end) ?? 0) > 0xffff ? 2 : 1;
   return `${line.slice(0, end)}… (cut: ${(length - SHOWN_CHARS).toLocaleString('en-US')} more characters)`;
 }
 

@@ -7,8 +7,9 @@ type Oversized = { kind: 'too-long'; count: number } | { kind: 'too-many'; count
 export function oversized(value: unknown, limits: AnswerLimits): Oversized | null {
   if (!Array.isArray(value)) return null;
   let chars = 0;
-  for (const item of value as unknown[]) {
-    const message = typeof item === 'object' && item !== null ? (item as { message?: unknown }).message : undefined;
+  const items: unknown[] = value;
+  for (const item of items) {
+    const message: unknown = typeof item === 'object' && item !== null ? Reflect.get(item, 'message') : undefined;
     if (typeof message !== 'string') continue;
     const length = codePoints(message);
     if (length > limits.messageChars) return { kind: 'too-long', count: length };
@@ -22,7 +23,7 @@ export function withoutExtras(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
   return value.map((item: unknown) => {
     if (typeof item !== 'object' || item === null || Array.isArray(item)) return item;
-    const { message, file, line } = item as { message?: unknown; file?: unknown; line?: unknown };
+    const { message, file, line }: { message?: unknown; file?: unknown; line?: unknown } = item;
     return { message, file, line };
   });
 }

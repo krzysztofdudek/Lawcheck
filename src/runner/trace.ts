@@ -16,12 +16,14 @@ function props(target: object): Map<string | symbol, unknown[]> {
 }
 
 function shapeOf(root: object, below: boolean): Shape {
-  const shape: Shape = new Map([[root, props(root)]]);
+  const own = props(root);
+  const shape: Shape = new Map([[root, own]]);
   if (!below) return shape;
-  for (const [value] of shape.get(root)!.values()) {
+  for (const [value] of own.values()) {
     if ((typeof value !== 'object' && typeof value !== 'function') || value === null || shape.has(value)) continue;
     // Below the root only functions and plain objects are read: an instance of a class, such as the runner's channel or a stream, changes as the runner itself works.
-    if (typeof value === 'object' && ![Object.prototype, null].includes(Reflect.getPrototypeOf(value) as never)) continue;
+    const inheritsFrom = typeof value === 'object' ? Reflect.getPrototypeOf(value) : null;
+    if (inheritsFrom !== null && inheritsFrom !== Object.prototype) continue;
     shape.set(value, props(value));
     let prototype: unknown;
     try {
@@ -52,7 +54,8 @@ const TAG = /[?&]rule=[^&#]*$/;
 // The ending goes after a query the import already has and before its fragment, so an import such as ./helper.mjs?v=2 has a copy for each rule too. An ending the import already carries gives way to the importer's, so a rule that imports another rule's module by that rule's ending gets a copy of its own and not the other rule's live module.
 export function tagged(url: string, parent: string | undefined): string {
   if (!url.startsWith('file:') || parent === undefined) return url;
-  const tag = TAG.exec(parent.split('#')[0]!);
+  const [address0 = ''] = parent.split('#');
+  const tag = TAG.exec(address0);
   if (tag === null) return url;
   const hash = url.indexOf('#');
   const [address, fragment] = hash < 0 ? [url, ''] : [url.slice(0, hash), url.slice(hash)];
@@ -72,7 +75,7 @@ export function reach(id: string): void {
   const name = id.startsWith('node:') ? id : `node:${id}`;
   if (reached.has(name)) return;
   const module = builtin(name);
-  if (module !== undefined) reached.set(name, shapeOf(module as object, true));
+  if (module !== undefined) reached.set(name, shapeOf(module, true));
 }
 
 // Installed once the runner has closed the network and patched its timers, so the shapes it records are of the modules as every rule finds them.
@@ -92,14 +95,14 @@ export function watchBuiltins(): void {
 // A hook for the loading of modules changes what every later import of the runner gets, and Node keeps no list of the hooks to compare, so the runner counts the calls that add one.
 let hooks = 0;
 function countHooks(): void {
-  const module = builtin('node:module') as unknown as Record<string, unknown>;
+  const module = builtin('node:module');
   for (const name of ['register', 'registerHooks']) {
-    const original = module[name];
+    const original: unknown = Reflect.get(module, name);
     if (typeof original !== 'function') continue;
     Object.defineProperty(module, name, {
       value: function (this: unknown, ...args: unknown[]) {
         hooks++;
-        return (original as (...given: unknown[]) => unknown).apply(this, args);
+        return Reflect.apply(original, this, args);
       },
       writable: true,
       configurable: true,
@@ -111,14 +114,17 @@ function countHooks(): void {
 
 // Whether a stack names the lines of a source map is the process's, whichever of the two calls of Node turned it on.
 function sourceMaps(): string {
-  const support = (builtin('node:module') as unknown as { getSourceMapsSupport?: () => unknown }).getSourceMapsSupport?.();
+  const owner = builtin('node:module');
+  const read = Reflect.get(owner, 'getSourceMapsSupport');
+  const support: unknown = read === undefined ? undefined : Reflect.apply(read, owner, []);
   return `${JSON.stringify(support ?? null)} ${String(process.sourceMapsEnabled)}`;
 }
 
 // A runner is used again for the next rule, and a rule's code may change anything of the process it runs in, so whatever one rule leaves here would reach the next; a line it printed without its end would join the next rule's.
 interface Trace {
   shapes: Shape[];
-  streams: Map<string | symbol, unknown>[];
+  out: Map<string | symbol, unknown>;
+  err: Map<string | symbol, unknown>;
   cwd: string;
   env: number;
   listeners: string;
@@ -155,7 +161,7 @@ function listeners(): string {
 }
 
 function modules(): number {
-  return Object.keys((builtin('node:module') as unknown as { _cache: object })._cache).length;
+  return Object.keys(Reflect.get(builtin('node:module'), '_cache')).length;
 }
 
 function printed(): number {
@@ -178,7 +184,8 @@ function trace(): Trace {
     shapes: [
       shapeOf(globalThis, true),
       shapeOf(Buffer, true), shapeOf(process, true), shapeOf(console, false), inherited(process.stdout), inherited(process.stderr)],
-    streams: [methodsOf(process.stdout), methodsOf(process.stderr)],
+    out: methodsOf(process.stdout),
+    err: methodsOf(process.stderr),
     cwd: process.cwd(),
     env: Object.keys(process.env).length,
     listeners: listeners(),
@@ -195,10 +202,7 @@ export function clean(): boolean {
     if (listeners() !== before.listeners || modules() !== before.modules || printed() !== before.printed) return false;
     if (process.hasUncaughtExceptionCaptureCallback() || hooks !== before.hooks || sourceMaps() !== before.maps) return false;
     for (const shape of [...before.shapes, ...reached.values()]) if (!sameShape(shape)) return false;
-    for (const [at, stream] of [process.stdout, process.stderr].entries()) {
-      if (!sameMethods(before.streams[at]!, methodsOf(stream))) return false;
-    }
-    return true;
+    return sameMethods(before.out, methodsOf(process.stdout)) && sameMethods(before.err, methodsOf(process.stderr));
   } catch {
     // A state that cannot be read counts as changed, so the next rule gets a fresh runner.
     return false;

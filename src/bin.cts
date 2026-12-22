@@ -4,7 +4,8 @@ const COMMANDS = ['init', 'prime', 'check', 'explain', 'try', 'docs', 'doctor'];
 
 function refuse(): void {
   const args = process.argv.slice(2);
-  const command = COMMANDS.includes(args[0] ?? '') ? args[0]! : 'check';
+  const [first] = args;
+  const command = first !== undefined && COMMANDS.includes(first) ? first : 'check';
   const message = "Node runs with --permission, set in NODE_OPTIONS, and under it Lawcheck cannot read its own files";
   const why = 'Lawcheck answers only where its rules and readers are known to run';
   const next = `start Lawcheck with NODE_OPTIONS free of --permission, then run lawcheck ${command === 'check' ? 'check' : `${command} again`}`;
@@ -15,5 +16,5 @@ function refuse(): void {
   process.stdout.write(text, () => process.exit(2));
 }
 
-if ((process as { permission?: unknown }).permission !== undefined) refuse();
+if (Reflect.get(process, 'permission') !== undefined) refuse();
 else void import('./cli.js').then((cli) => cli.start());
