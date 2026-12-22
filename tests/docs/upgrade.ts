@@ -54,8 +54,8 @@ export async function scenario(page: Page): Promise<void> {
     assert.equal(run.stdout, `${version}\n`);
   });
 
-  const marketplace = JSON.parse(read('.claude-plugin/marketplace.json')) as { name: string; plugins: { name: string; source: string }[] };
-  const plugin = marketplace.plugins.find((entry) => entry.source === './plugin');
+  const marketplace = JSON.parse(read('.claude-plugin/marketplace.json')) as { name: string; plugins: { name: string; source: { path: string } }[] };
+  const plugin = marketplace.plugins.find((entry) => entry.source.path === 'plugin');
   assert.ok(plugin, 'the marketplace lists the plugin of plugin/');
   assert.equal(page.text(`block 1 under "${PLUGIN}"`), [`claude plugin marketplace update ${marketplace.name}`, `claude plugin update ${plugin.name}@${marketplace.name}`].join('\n'));
 

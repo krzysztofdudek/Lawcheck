@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # An agent adds the marketplace from main on GitHub, so what it installs is compared with a checkout of main, also in a run dispatched on another branch.
+  # Each agent installs two plugins: the one of main, from a marketplace the check makes, and the one people get, from the marketplace on GitHub, which names the last release. Both are read from a checkout of main, also in a run dispatched on another branch.
   plugin-install:
     name: weekly plugin install (${{ matrix.agent }})
     runs-on: ubuntu-latest
@@ -38,8 +38,11 @@ jobs:
           node-version: 24
       - name: The newest ${{ matrix.agent }}
         run: npm install --global ${{ matrix.package }}@latest
-      - name: The plugin from the marketplace, with no token and no model
+      - name: The plugin of main, with no token and no model
         run: node tests/harness/agent-install.ts ${{ matrix.agent }} main
+      - name: The plugin of the last release, from the marketplace on GitHub
+        if: ${{ !cancelled() }}
+        run: node tests/harness/agent-install.ts ${{ matrix.agent }} main --released
 
   # The lines of src/ that the commit set reached in no process: a list to read on the run's page and in its artifact, with no threshold, so a red test does not fail the job (tests/coverage/run.ts).
   coverage:

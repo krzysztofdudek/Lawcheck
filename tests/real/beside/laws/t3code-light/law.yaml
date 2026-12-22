@@ -1,0 +1,176 @@
+# An artificial law of an ordinary size: 36 types and 6 rules, three that read only the text, two that read the tree and one that reads the uses. It is as large as leaves Lawcheck 0.1.0 clear of its limit of 1,536 MiB: 0.1.0 holds about 1,260 MB under it, so a run ends the same way each time.
+# The types are folders of t3code at the pinned commit. A may_use list names the types that the files of a type use three times or more, so the rarer uses are the findings of forbidden-use.
+lawcheck: 0.1.0
+
+ignored: [".repos/**"]
+
+rules:
+  todo-names-an-issue:
+    why: A TODO without an issue is never done.
+  no-lint-silencing:
+    why: A silenced warning is a fault nobody looks at again.
+  no-direct-environment:
+    why: One place reads the environment, so one place says what is set.
+  no-console-call:
+    why: The logger keeps the thread a line belongs to, and the console does not.
+  no-empty-catch:
+    why: A dropped error hides the next fault.
+  product-never-uses-tests:
+    why: Test code does not ship.
+
+types:
+  server:
+    about: The server.
+    paths: ["apps/server/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue, no-direct-environment, product-never-uses-tests]
+    may_use: [contracts, other-packages, provider-core, provider-cursor, provider-opencode, scripts, server, server-cli, server-cloud, server-device, server-mcp, server-orchestration-v2, server-persistence, server-project, server-provider, shared]
+    types:
+      server-orchestration-v2:
+        about: The server, folder orchestration-v2.
+        paths: ["apps/server/src/orchestration-v2/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, other-packages, provider-core, provider-cursor, provider-opencode, server, server-mcp, server-orchestration-v2, server-persistence, server-project, server-provider, shared]
+      server-persistence:
+        about: The server, folder persistence.
+        paths: ["apps/server/src/persistence/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, server, server-orchestration-v2, server-persistence, shared]
+      server-provider:
+        about: The server, folder provider.
+        paths: ["apps/server/src/provider/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, other-packages, provider-core, provider-cursor, provider-opencode, server, server-mcp, server-orchestration-v2, server-persistence, server-project, server-provider, shared]
+      server-mcp:
+        about: The server, folder mcp.
+        paths: ["apps/server/src/mcp/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, other-packages, provider-core, server, server-device, server-mcp, server-orchestration-v2, server-persistence, server-project, server-provider, shared]
+      server-cli:
+        about: The server, folder cli.
+        paths: ["apps/server/src/cli/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, server, server-cli, server-cloud, server-mcp, server-orchestration-v2, server-persistence, server-project, shared]
+      server-cloud:
+        about: The server, folder cloud.
+        paths: ["apps/server/src/cloud/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, server, server-cloud, server-persistence, shared]
+      server-device:
+        about: The server, folder device.
+        paths: ["apps/server/src/device/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, other-packages, server, server-device, shared]
+      server-project:
+        about: The server, folder project.
+        paths: ["apps/server/src/project/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, other-packages, provider-core, server, server-orchestration-v2, server-persistence, server-project, server-provider, shared]
+  web:
+    about: The web app.
+    paths: ["apps/web/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue, no-lint-silencing]
+    may_use: [client-runtime, contracts, scripts, shared, web, web-browser, web-components, web-hooks, web-lib, web-routes, web-state]
+    types:
+      web-components:
+        about: The web app, folder components.
+        paths: ["apps/web/src/components/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, provider-core, shared, web, web-browser, web-components, web-hooks, web-lib, web-state]
+      web-lib:
+        about: The web app, folder lib.
+        paths: ["apps/web/src/lib/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, shared, web, web-browser, web-components, web-hooks, web-lib, web-state]
+      web-hooks:
+        about: The web app, folder hooks.
+        paths: ["apps/web/src/hooks/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, shared, web, web-components, web-hooks, web-lib, web-state]
+      web-state:
+        about: The web app, folder state.
+        paths: ["apps/web/src/state/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, shared, web, web-components, web-hooks, web-lib, web-state]
+      web-browser:
+        about: The web app, folder browser.
+        paths: ["apps/web/src/browser/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, shared, web, web-browser, web-components, web-hooks, web-lib, web-state]
+      web-routes:
+        about: The web app, folder routes.
+        paths: ["apps/web/src/routes/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, shared, web, web-components, web-hooks, web-lib, web-routes, web-state]
+  mobile:
+    about: The mobile app.
+    paths: ["apps/mobile/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue, no-lint-silencing]
+    may_use: [client-runtime, contracts, mobile, mobile-components, mobile-features, mobile-lib, mobile-native, mobile-state, scripts, shared]
+    types:
+      mobile-features:
+        about: The mobile app, folder features.
+        paths: ["apps/mobile/src/features/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, mobile, mobile-components, mobile-features, mobile-lib, mobile-native, mobile-state, shared]
+      mobile-lib:
+        about: The mobile app, folder lib.
+        paths: ["apps/mobile/src/lib/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, mobile, mobile-components, mobile-features, mobile-lib, mobile-native, mobile-state, shared]
+      mobile-components:
+        about: The mobile app, folder components.
+        paths: ["apps/mobile/src/components/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, mobile, mobile-components, mobile-features, mobile-lib, mobile-native, mobile-state, shared]
+      mobile-state:
+        about: The mobile app, folder state.
+        paths: ["apps/mobile/src/state/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, mobile, mobile-components, mobile-features, mobile-lib, mobile-native, mobile-state, shared]
+      mobile-native:
+        about: The mobile app, folder native.
+        paths: ["apps/mobile/src/native/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, mobile, mobile-components, mobile-features, mobile-lib, mobile-native, mobile-state, shared]
+  desktop:
+    about: The desktop app.
+    paths: ["apps/desktop/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue, no-direct-environment, no-console-call]
+    may_use: [client-runtime, contracts, desktop, desktop-app, desktop-preview, desktop-snap-shot, other-packages, scripts, shared]
+    types:
+      desktop-preview:
+        about: The desktop app, folder preview.
+        paths: ["apps/desktop/src/preview/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, desktop, desktop-app, desktop-preview, shared]
+      desktop-app:
+        about: The desktop app, folder app.
+        paths: ["apps/desktop/src/app/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [client-runtime, contracts, desktop, desktop-app, desktop-preview, shared]
+      desktop-snap-shot:
+        about: The desktop app, folder snapShot.
+        paths: ["apps/desktop/src/snapShot/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+        may_use: [contracts, desktop, desktop-app, desktop-snap-shot, shared]
+  client-runtime:
+    about: The package client-runtime.
+    paths: ["packages/client-runtime/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue]
+    may_use: [client-runtime, contracts, other-packages, shared]
+  shared:
+    about: The package shared.
+    paths: ["packages/shared/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue, no-empty-catch]
+    may_use: [contracts, shared]
+  contracts:
+    about: The package contracts.
+    paths: ["packages/contracts/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    rules: [todo-names-an-issue, no-console-call]
+    may_use: [contracts]
+  provider-core:
+    about: The package provider-core.
+    paths: ["packages/provider-core/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    may_use: [contracts, provider-core, shared]
+  source-control-github:
+    about: The package source-control-github.
+    paths: ["packages/source-control-github/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    may_use: [contracts, other-packages, shared, source-control-github]
+  provider-cursor:
+    about: The package provider-cursor.
+    paths: ["packages/provider-cursor/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    may_use: [contracts, other-packages, provider-core, provider-cursor, shared]
+  provider-opencode:
+    about: The package provider-opencode.
+    paths: ["packages/provider-opencode/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    may_use: [contracts, other-packages, provider-core, provider-opencode, shared]
+  other-packages:
+    about: Every other package.
+    paths: ["packages/*/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}", "!packages/client-runtime/**", "!packages/shared/**", "!packages/contracts/**", "!packages/provider-core/**", "!packages/source-control-github/**", "!packages/provider-cursor/**", "!packages/provider-opencode/**"]
+    may_use: [contracts, other-packages, provider-core, shared]
+  infra:
+    about: The relay and the task cache.
+    paths: ["infra/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    may_use: [contracts, infra, shared]
+  scripts:
+    about: The scripts of the repository.
+    paths: ["scripts/**/*.{ts,tsx,mts,cts,js,mjs,cjs,kt,kts,swift}"]
+    may_use: [contracts, scripts, shared]

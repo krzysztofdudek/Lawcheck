@@ -372,3 +372,29 @@ test('test 1502: test 1430 passes in the process of a whole run, where the runne
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /^# pass 1$/m);
 });
+
+type Script = { name?: string; run?: string };
+const stepOf = (file: string, job: string, name: string): string => ((read(file).jobs[job]?.steps ?? []) as Script[]).find((step) => step.name === name)?.run ?? '';
+
+// The marketplace names the plugin by the tag of a release, and claude plugin validate accepts a tag that does not exist.
+function pinProblems(release: string, ci: string): string[] {
+  const problems: string[] = [];
+  const pin = `$(jq -r '.plugins[] | select(.name == "lawcheck").source | .ref? // "no tag"' .claude-plugin/marketplace.json)`;
+  const refused = (script: string, start: string[]): boolean => script.includes(start.join('\n')) && /^\n *echo "::error::[^\n]*"\n *exit 1\n *fi\n/.test(script.split(start.join('\n'))[1]!);
+  if (!refused(release, [`PIN=${pin}`, 'if [ "${PIN}" != "${TAG}" ]; then'])) problems.push('release.yml: pack does not refuse a marketplace that names another tag');
+  if (!refused(ci, [`REF=${pin}`, 'if ! git ls-remote --exit-code origin "refs/tags/${REF}"; then'])) problems.push('ci.yml: plugin does not refuse a marketplace whose tag is not on GitHub');
+  return problems;
+}
+
+test('test 1591: a release refuses a marketplace that names another tag than its own, and CI refuses one whose tag is not on GitHub', () => {
+  const release = stepOf('release.yml', 'pack', 'Version and tag agree');
+  const ci = stepOf('ci.yml', 'plugin', 'The release that the marketplace names has its tag');
+  const noRelease = 'release.yml: pack does not refuse a marketplace that names another tag';
+  const noTag = 'ci.yml: plugin does not refuse a marketplace whose tag is not on GitHub';
+  assert.deepEqual(pinProblems(release, ci), []);
+  assert.deepEqual(pinProblems('', ''), [noRelease, noTag]);
+  assert.deepEqual(pinProblems(release.replace('"${PIN}" != "${TAG}"', '"${PIN}" = ""'), ci), [noRelease]);
+  assert.deepEqual(pinProblems(release.replaceAll('exit 1', 'true'), ci), [noRelease]);
+  assert.deepEqual(pinProblems(release, ci.replace('refs/tags/', 'refs/heads/')), [noTag]);
+  assert.deepEqual(pinProblems(release, ci.replace('exit 1', 'true')), [noTag]);
+});

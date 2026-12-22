@@ -764,6 +764,32 @@ Why: this is the owner's decision, 2026-12-22. Ordinary runs are on Linux.
 
 What it gives up: a fault that only Windows or macOS shows is found before the release and no longer before the merge, so it can stand on `main` for days.
 
+## 241. A pull request runs the listed tests inside their own process, and every other run on the built program
+
+The test files that `INSIDE_FILES` of `tests/harness/inside.ts` lists run the tool in the process of the test: `lawcheck()` calls `run()` of `src/app/run.ts` with real doors in place of starting `dist/cli.js`. A pull request runs them so. A push to `main`, a release, a run of CI started by hand and the Nightly run them on the built program, on every version of Node and every system they have. The weekly coverage list, which judges nothing, follows the list of files. The switch is `--started` of `tests/run.ts`, or `LAWCHECK_TOOL_STARTED=1`. The list starts with the tests of `explain`, `init` and `prime`, and it may only grow. The tests of start, stop, limits, output and installation are not on it.
+
+Why: starting the tool costs most of the processor time of these tests, and they ask what Lawcheck decides and prints. The same test files run both ways, so nothing is written twice. The owner agreed on 2026-12-22.
+
+What it gives up: a fault that only the built program shows, and that no test off the list catches, turns up on `main` and not on the pull request.
+
+## 242. The marketplace names the plugin of the last release by its tag
+
+`.claude-plugin/marketplace.json` names the plugin as the folder `plugin` of this repository at the tag of the last release, a source of the kind `git-subdir` with a `ref`. Before, it named the path `./plugin`, and Claude Code, Codex and GitHub Copilot CLI took the plugin from `main`, while the program came from npm at its release.
+
+Three checks hold the tag. Test 152 is red when the `ref` is not `v` and the version of `package.json`, so a version commit cannot leave it out. The job `pack` of `release.yml` publishes nothing when the `ref` is not the tag of the release. The job `plugin` of `ci.yml` is red when GitHub has no tag of that name.
+
+The version commit is tagged on its branch and merged after its release ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)). While `main` names a tag that is not there, a new install fails in all three agents, and an update fails and leaves the installed plugin as it was. Codex 0.179.0 also remembers the commit of `main` it tried, so it takes the new release only after `main` moves again. `claude plugin validate` accepts a tag that does not exist, so it does not see this.
+
+The three agents were tried on 2026-12-22 against a copy of the repository: Claude Code 2.1.355, Codex CLI 0.179.0 and Copilot CLI 1.0.129. Each installs the plugin of the tag from this one entry. So do Claude Code 2.1.290, Codex CLI 0.171.0 and Copilot CLI 1.0.105. The documentation of Claude Code and of Codex describes `git-subdir`. The one of Copilot CLI describes only `github` and `url`, each with a `path`, and Copilot CLI takes `git-subdir` as well. Codex does not find a plugin with a `github` source, and Claude Code ignores the `path` of a `github` or `url` source and installs the whole repository as the plugin.
+
+Who has the plugin from the path keeps it and installs nothing again. At the next update, Codex and Copilot CLI replace its files with those of the tag. Claude Code compares versions, so it keeps the files it has until the next version.
+
+The job `weekly plugin install` installs both plugins: the one of `main`, from a marketplace whose entry names the folder of the checkout, and the one of the release, from GitHub. Copilot CLI loads a local marketplace in place, so there the first shows that it takes the plugin and the second that it copies its files. This replaces what decision 219 says of the marketplace and of the comparison with `main`. The agent trial also makes its marketplace from the checkout.
+
+Why: a change of the plugin that needs the next version of the program reached people before that program did.
+
+Not taken: a branch `release` that the release workflow moves after the publish. The entry would then never change, and Codex reads the plugin again only when `main` moves, so an update right after a release would keep the old plugin. The workflow would also need the right to write to the repository's branches.
+
 ## 243. A run judges its files in portions
 
 A run is to take the files it judges in path order and cut them into portions of 8 MiB of their size on disk. A file larger than that is a portion of its own. For each portion the run reads the texts, runs the script rules and the companions, judges the uses, reads the waivers and takes the state of each review. Then it lets the texts, the trees, the uses and the companion files go. For the whole run it keeps the paths with their types, the names that Java, Kotlin, C#, Ruby and Rust files declare, and the findings. The 8 MiB are a constant and no setting.

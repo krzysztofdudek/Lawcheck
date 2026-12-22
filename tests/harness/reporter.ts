@@ -11,6 +11,8 @@ import { COMMIT_GROUPS, NIGHTLY_GROUPS, setFiles } from './sets.ts';
 import { applies, HARNESS, PLATFORM_SKIPS } from './skips.ts';
 import { ALONE, aloneLine, lateMessage, messageOf, readMark } from './alone.ts';
 import type { Alone, Late } from './alone.ts';
+import { addPrograms, none, programsLine } from './programs.ts';
+import type { Programs } from './programs.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CLOSING = 'if the promise changed, the change says so in tests/weakenings.md, and the suite guard checks the row (tests/README.md)';
@@ -115,6 +117,24 @@ export interface Verdict {
   late: Late[];
 }
 
+// The failed tests under each file's describes and tests that have not ended yet: node reports a test before whatever holds it.
+export type Held = Map<string, (Failed & { level: number })[]>;
+
+// The failures that become final with this event. A test inside a describe is one of its own, named by its describe when it carries no id; a test inside a test fails that test, which stands for it. A describe is a failure of its own when it fails for more than its tests, or when none of them is known here, as node gives a test the file that declares it.
+export function failuresOf(held: Held, type: string, data: any): Failed[] {
+  const level: number = data.nesting ?? 0;
+  const waiting = held.get(data.file) ?? [];
+  const inside = waiting.filter((one) => one.level > level);
+  const { type: kind, error } = data.details ?? {};
+  const mine: Failed[] = [];
+  if (type === 'test:fail' && kind === 'suite') mine.push(...inside.filter((one) => one.error?.failureType !== 'cancelledByParent').map((one) => ({ ...one, name: testIds(one.name).length > 0 ? one.name : `${data.name} > ${one.name}` })));
+  const told = kind === 'suite' && error?.failureType === 'subtestsFailed' && mine.length > 0;
+  if (type === 'test:fail' && data.skip === undefined && data.todo === undefined && !told) mine.push({ name: data.name, file: data.file, error });
+  const rest = waiting.filter((one) => one.level <= level);
+  held.set(data.file, level === 0 ? rest : [...rest, ...mine.map((one) => ({ ...one, level }))]);
+  return level === 0 ? mine : [];
+}
+
 type Here = (platform: Parameters<typeof applies>[0]) => boolean;
 
 // What a run's events add up to, read one event at a time.
@@ -131,6 +151,8 @@ interface Tally {
   alone: Map<string, Alone>;
   marks: Map<string, { name: string; took: number; budget: number }>;
   tops: Set<string>;
+  held: Held;
+  programs: Programs | null;
 }
 
 function tallyOf(chosen: string[]): Tally {
@@ -147,6 +169,8 @@ function tallyOf(chosen: string[]): Tally {
     alone: new Map(),
     marks: new Map(),
     tops: new Set(),
+    held: new Map(),
+    programs: null,
   };
 }
 
@@ -167,22 +191,18 @@ function takeTop(tally: Tally, type: string, data: any): void {
   else if (type === 'test:pass') {
     counts.passed++;
     if (data.file) tally.tops.add(`${data.file}\0${data.name}`);
-  } else {
-    counts.failed++;
-    tally.failed.push({ name: data.name, file: data.file, error: data.details?.error });
   }
   tally.times.push({ ms: data.details?.duration_ms ?? 0, name: data.name, file: data.file });
 }
 
 function takeResult(tally: Tally, type: string, data: any, here: Here): void {
   if (data.todo === undefined) for (const one of tally.unseen) if (one.name.test(String(data.name))) tally.unseen.delete(one);
-  if (data.details?.type === 'suite') {
-    if (type === 'test:fail' && data.details?.error?.failureType !== 'subtestsFailed') {
-      tally.failed.push({ name: data.name, file: data.file, error: data.details.error });
-      tally.counts.failed++;
-    }
-    return;
+  for (const failure of failuresOf(tally.held, type, data)) {
+    if (failure.file) tally.files.add(failure.file);
+    tally.failed.push(failure);
+    tally.counts.failed++;
   }
+  if (data.details?.type === 'suite') return;
   if (type === 'test:pass' && data.skip === undefined && data.todo === undefined && data.file) tally.passed.push({ file: where(data.file), name: data.name });
   if (unlistedSkip(data, here)) tally.unlistedSkips.push(`${where(data.file)} > ${data.name}`);
   if (data.nesting === 0) takeTop(tally, type, data);
@@ -195,8 +215,14 @@ function unlistedSkip(data: any, here: Here): boolean {
 
 function take(tally: Tally, event: { type: string; data: any }, here: Here): void {
   const data = event.data ?? {};
-  if (event.type === ALONE) tally.alone.set(`${data.file}\0${data.name}`, data as Alone);
+  // With --repeat every round records its own second run: a red one stays, whatever a later round says.
+  if (event.type === ALONE) {
+    const key = `${data.file}\0${data.name}`;
+    if (tally.alone.get(key)?.passed !== false) tally.alone.set(key, data as Alone);
+  }
   else if (event.type === 'test:diagnostic') {
+    const programs = tally.programs ?? none();
+    if (addPrograms(programs, data.message)) tally.programs = programs;
     const mark = data.file ? readMark(data.message) : null;
     if (mark !== null) tally.marks.set(`${data.file}\0${mark.name}`, mark);
   } else if (event.type === 'test:stdout' || event.type === 'test:stderr') takeOutput(tally, data);
@@ -241,6 +267,7 @@ function headLines(tally: Tally, options: RunOptions): string[] {
   lines.push(`ran ${tally.files.size} test files, ${total} tests: ${parts.join(', ')}${took === null ? '' : `, in ${(took / 1000).toFixed(1)} s`}`);
   const target = options.target;
   if (took !== null && target > 0 && took > target) lines.push(`past the target of ${target / 1000} s for this speed (tests/numbers.ts)`);
+  if (tally.programs !== null) lines.push(programsLine(tally.programs));
   for (const [file, seed] of tally.seeds) lines.push(`seed ${seed}  ${where(file)}`);
   for (const skip of tally.skips) lines.push(`skipped ${skip}`);
   return lines;
