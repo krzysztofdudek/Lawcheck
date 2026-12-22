@@ -27,7 +27,7 @@ test('release-readiness §Package: package: the tarball holds the licence, the r
   assert.equal(paths.filter((path) => /^docs\/[a-z-]+\.md$/.test(path)).length, readdirSync(`${ROOT}docs`).filter((name) => /^[a-z-]+\.md$/.test(name)).length);
   assert.ok(paths.includes('docs/topics.json'), 'docs/topics.json is missing from the tarball');
   assert.equal(paths.filter((path) => /^dist\/grammars\/tree-sitter-.*\.wasm$/.test(path)).length, 13);
-  const stray = paths.filter((path) => !/^(LICENSE|README\.md|package\.json|docs\/[a-z-]+\.md|docs\/topics\.json|dist\/[a-z-]+\.js|dist\/bin\.cjs|dist\/(app|output|protocol|runner|guard|parser|core\/(text|report|law|settings|uses|waivers|rule-answers|review|judgement|doors)|adapters(\/(own-files|machine|disk|processes|git|rule-host|readers|verdicts|providers))?|steps\/(opening|running)|commands\/[a-z]+)\/[a-z-]+\.js|dist\/grammars\/(LICENSES\.txt|tree-sitter-[a-z_]+\.wasm))$/.test(path));
+  const stray = paths.filter((path) => !/^(LICENSE|README\.md|package\.json|docs\/[a-z-]+\.md|docs\/topics\.json|dist\/[a-z-]+\.js|dist\/bin\.cjs|dist\/(app|output|protocol|runner|guard|parser|core\/(text|report|law|settings|uses|waivers|rule-answers|review|judgement|doors)|adapters(\/(own-files|machine|disk|processes|git|rule-host|readers|verdicts|providers))?|steps\/(opening|running(\/portion)?)|commands\/[a-z]+)\/[a-z-]+\.js|dist\/grammars\/(LICENSES\.txt|tree-sitter-[a-z_]+\.wasm))$/.test(path));
   assert.deepEqual(stray, []);
 });
 
@@ -44,7 +44,7 @@ function pluginFiles(dir = join(ROOT, 'plugin')): string[] {
 
 test('release-readiness §Package: package: nothing the tarball or the plugin ships holds a test entry, names one or its variable, or changes the shipped limits and deadlines', () => {
   const shipped = [...packed(), ...pluginFiles()];
-  assert.ok(shipped.includes('dist/steps/running/script-rules.js') && shipped.includes('plugin/hooks/lib/programs.mjs'), shipped.join(', '));
+  assert.ok(shipped.includes('dist/steps/running/portion/script-rules.js') && shipped.includes('plugin/hooks/lib/programs.mjs'), shipped.join(', '));
   const names = [basename(HOOK_WITH_DEADLINES), basename(TOOL_WITH_LIMITS), DEADLINES_VARIABLE, LIMITS_VARIABLE];
   const writes = /\b(LIMITS|DEADLINES)\s*(\.\s*[\w$]+|\[[^\]]*\])\s*([-+*/]?=(?!=)|\+\+|--)|Object\.(assign|defineProperty|defineProperties|setPrototypeOf)\(\s*(LIMITS|DEADLINES)\b/;
   const found: string[] = [];
