@@ -115,11 +115,29 @@ function linearMatch(speed: Speed) {
   );
 }
 
+const crossing = fc.array(fc.array(fc.constantFrom('a', 'b', '*', 'ab'), { minLength: 1, maxLength: 3 }).map((s) => s.join('/')), { minLength: 1, maxLength: 3 });
+
+function slashBracesLikeWrittenOut(speed: Speed) {
+  const braced = fc.array(fc.oneof(crossing, segment.map((s) => [s])), { minLength: 1, maxLength: 3 });
+  pure(
+    speed,
+    fc.tuple(braced, name),
+    { classes: { 'a slash in a brace': ([parts]) => parts.some((alternatives) => alternatives.length > 1 && alternatives.some((a) => a.includes('/'))) } },
+    ([parts, n]) => {
+      const text = parts.map((alternatives) => (alternatives.length === 1 && !alternatives[0]!.includes('/') ? alternatives[0]! : `{${alternatives.join(',')}}`)).join('/');
+      if (patternProblem(text) !== null) return;
+      const written = parts.reduce<string[]>((starts, alternatives) => starts.flatMap((start) => alternatives.map((a) => (start === '' ? a : `${start}/${a}`))), ['']);
+      assert.equal(compilePattern(text).test(n), written.some((p) => reference(p).test(n)), `${text} against ${n}`);
+    },
+  );
+}
+
 // Each property by its name, for tests/properties/glob.test.ts and glob.nightly.test.ts to register with its name written out.
 export function globProperties(speed: Speed): Record<string, () => unknown> {
   return {
     'I-glob-1: S1-1, a pattern matches as the reference matcher does, on small input': () => globLikeReference(speed),
     'I-glob-1: S1-1, a list with exclusions matches as the reference does': () => exclusionsLikeReference(speed),
+    'I-glob-1: test 1743, a slash inside a brace matches as the patterns written out do': () => slashBracesLikeWrittenOut(speed),
     'I-glob-1: S1-1, any text is a pattern that compiles or one with a named problem': () => anyPattern(speed),
     'I-glob-1: S1-1, a match costs time linear in the name, for any pattern and a name of up to 4,096 bytes': () => linearMatch(speed),
   };

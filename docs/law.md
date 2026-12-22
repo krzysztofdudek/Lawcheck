@@ -183,7 +183,8 @@ A pattern matches the whole path from the root. A segment is the part of a path 
 
 - `*` matches any run of characters without `/`, the empty run included. `?` matches one such character. A leading dot in a name is a character like any other: `*` matches `.env`.
 - `**` is a whole segment. Before the last segment, it matches any number of directories, none included. As the last segment, it matches every file below its directory at any depth. It does not match the path of the directory itself.
-- `{a,b}` matches one of its alternatives. An alternative is not empty. It holds no `/`, `{`, `}` or `,`, and it may hold `*` and `?`.
+- `{a,b}` matches one of its alternatives. An alternative is not empty. It holds no `{`, `}` or `,`, and it may hold `*`, `?` and `/`.
+- A pattern with a `/` or a `**` inside a brace means the patterns it writes out: `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. Each written pattern keeps the rules of this list. One pattern writes out at most 256.
 - Every other character matches itself. A pattern has no escape character.
 - A leading `!` makes the pattern an exclusion. A file matches a list when it matches one plain pattern and no exclusion. The order of the list does not matter.
 
@@ -193,7 +194,8 @@ Lawcheck refuses these patterns with `law-invalid`:
 - a segment `.` or `..`;
 - `**` beside other characters in one segment;
 - `!` alone;
-- a brace that is nested, unclosed or unopened, or that holds a `/` or an empty alternative.
+- a brace that is nested, unclosed or unopened, or that holds an empty alternative;
+- a pattern that writes out more than 256 patterns.
 
 ## The type of a file
 
