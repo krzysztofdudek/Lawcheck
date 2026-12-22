@@ -200,7 +200,7 @@ types:
     about: The plugin's code. It starts Lawcheck as a program and shares no code with it.
     paths: ["plugin/**/*.{mjs,js,cjs,ts}"]
     may_use: []
-    rules: [layer-imports, modules-only-declare, no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why, next-keeps-the-users-word, errors-name-the-fix]
+    rules: [layer-imports, modules-only-declare, no-import-cycles, functions-stay-small, files-stay-small, lines-stay-readable, names-have-one-home, comments-say-why, next-keeps-the-users-word, errors-name-the-fix, catches-say-why]
     types:
       plugin-program:
         about: The hook as a program. The agent's host starts it once for each session start.

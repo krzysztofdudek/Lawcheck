@@ -27,7 +27,7 @@ For another coding agent, write one line in its instructions file. The agent the
 
 The hook runs `node` on the plugin's `hooks/lawcheck-hook.mjs` when a session starts, resumes, is cleared or compacted. It starts `lawcheck prime` with the command of the `runner` setting. The agent gets what `prime` prints.
 
-The hook looks for `.lawcheck/law.yaml` in the folder where the session runs, then in each folder above it. The first folder that holds the file is the root of the law.
+The hook looks for `.lawcheck/law.yaml` in the folder where the session runs, then in each folder above it. The first folder that holds the file is the root of the law. A `law.yaml` that is a folder counts too, and the hook then hands the agent the error that `lawcheck prime` prints.
 
 A law can have a [reviewer rule](concepts.md#reviewer-rule) while `.lawcheck/config.yaml` sets no reviewer. In that case `prime` tells the agent so. The hook also sends you a message when the session starts, and not again when the session resumes or is compacted:
 

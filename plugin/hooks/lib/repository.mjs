@@ -16,8 +16,12 @@ export function findRoot(start) {
   let dir = resolve(start);
   for (;;) {
     try {
-      if (statSync(join(dir, '.lawcheck', 'law.yaml')).isFile()) return realpathSync(dir);
-    } catch {}
+      // A law.yaml that is a folder counts too, so that lawcheck prime can say what is wrong with it.
+      statSync(join(dir, '.lawcheck', 'law.yaml'));
+      return realpathSync(dir);
+    } catch {
+      // No law.yaml to be seen in this folder, so the search goes on in the folder above.
+    }
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;
@@ -41,6 +45,7 @@ function configuredRunner(root) {
     const stat = statSync(path);
     return stat.isFile() && stat.size <= CONFIG_BYTES ? runnerValue(readFileSync(path, 'utf8')) : 'global';
   } catch {
+    // A config.yaml that is missing or cannot be read names no runner; lawcheck check says what is wrong with it.
     return 'global';
   }
 }
