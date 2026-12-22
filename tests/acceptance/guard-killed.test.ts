@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 import { alive, withCopy } from './helpers.ts';
 import { GUARD_ENDS_MS, HOLDER, LEAVE, killGroup, startScript, waitFor } from './reviewer-bench.ts';
+import { ownProcesses } from './own-processes.ts';
 
 test('test 1008: on Windows the guard of a killed tool ends what a root left, and leaves alive a process that holds a root\'s id and the child of an older process whose parent id is a root\'s, whether its list of processes comes in time or not', async (t) => {
   const skip = platformSkip('the whole test');
@@ -19,32 +20,26 @@ test('test 1008: on Windows the guard of a killed tool ends what a root left, an
       const sound = readFileSync(listsFile, 'utf8');
       assert.ok(waited.test(sound), 'the guard has no listSince(learned, …) for this test to cut short');
       if (late) writeFileSync(listsFile, sound.replace(waited, 'listSince(learned, 0)'));
-      const left: number[] = [];
+      const own = ownProcesses();
       try {
         // Both made before the guard, so neither is the tool's: Windows gave the id of a root that has ended to stranger, and older's child kept the id of a parent that ended before a root took it.
         const stranger = await startScript(copy.dir, 'holder.mjs', HOLDER, false);
-        left.push(stranger.pid, stranger.child);
+        own.own(stranger.pid, stranger.child);
         const older = await startScript(copy.dir, 'older.mjs', LEAVE, true);
-        left.push(older.child);
+        own.own(older.child);
         const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
         let exited = false;
         guard.on('exit', () => (exited = true));
         const root = await startScript(copy.dir, 'root.mjs', LEAVE, true);
-        left.push(root.child);
+        own.own(root.child);
         guard.stdin!.end(`+g${stranger.pid}\n+g${older.pid}\n+g${root.pid}\n`);
         assert.ok(await waitFor(() => exited, GUARD_ENDS_MS), `late ${late}: the guard is still running`);
-        assert.ok(await waitFor(() => !alive(root.child), LEFTOVER_GRACE_MS), `late ${late}: the child the root left is alive`);
-        assert.ok(alive(stranger.pid), `late ${late}: the process that holds a root's id was ended`);
-        assert.ok(alive(stranger.child), `late ${late}: the child of the process that holds a root's id was ended`);
-        assert.ok(alive(older.child), `late ${late}: the child of an older process whose parent id is a root's was ended`);
+        assert.ok(await waitFor(() => own.gone(root.child), LEFTOVER_GRACE_MS), `late ${late}: the child the root left is alive`);
+        assert.ok(!own.gone(stranger.pid), `late ${late}: the process that holds a root's id was ended`);
+        assert.ok(!own.gone(stranger.child), `late ${late}: the child of the process that holds a root's id was ended`);
+        assert.ok(!own.gone(older.child), `late ${late}: the child of an older process whose parent id is a root's was ended`);
       } finally {
-        for (const pid of left) {
-          try {
-            process.kill(pid, 'SIGKILL');
-          } catch {
-            // Already ended.
-          }
-        }
+        own.end();
       }
     });
   }
@@ -91,24 +86,20 @@ test('test 1011: on Windows the guard of a killed tool leaves alive a process th
   if (skip !== null) return t.skip(skip);
   await withCopy(async (copy) => {
     const guardFile = join(copy.dir, 'dist', 'guard', 'guard.js');
+    const own = ownProcesses();
     // The runner ended with the tool, and a process that started before the guard's list holds its id now.
     const stranger = await startScript(copy.dir, 'holder.mjs', HOLDER, false);
+    own.own(stranger.pid, stranger.child);
     try {
       const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
       let exited = false;
       guard.on('exit', () => (exited = true));
       guard.stdin!.end(`+${stranger.pid}\n`);
       assert.ok(await waitFor(() => exited, GUARD_ENDS_MS), 'the guard is still running');
-      assert.ok(alive(stranger.pid), 'the process that holds the runner\'s id was ended');
-      assert.ok(alive(stranger.child), 'the child of the process that holds the runner\'s id was ended');
+      assert.ok(!own.gone(stranger.pid), 'the process that holds the runner\'s id was ended');
+      assert.ok(!own.gone(stranger.child), 'the child of the process that holds the runner\'s id was ended');
     } finally {
-      for (const pid of [stranger.pid, stranger.child]) {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch {
-          // Already ended.
-        }
-      }
+      own.end();
     }
   });
 });

@@ -7,6 +7,7 @@ import { alive, F, F_PATH, lawcheck, PROMPT_F, run, SECOND, startLawcheck, withR
 import { platformSkip, waitUntil } from '../harness/tool.ts';
 import { HELD_OUTPUT_RUN_MS, LATE_ANSWER_MS, LIST_DELAY_MS, PROGRAM_TIMEOUT_RUN_MS, SHARED_TIMEOUT_S } from '../numbers.ts';
 import { AGAIN, after, binaryOf, configOf, fakeEnv, PASSED, POLICY, record, SIGN_IN_KEYS, stopped, UNREACHABLE, type Program } from './program-bench.ts';
+import { ownProcesses } from './own-processes.ts';
 
 export interface Bench {
   program: Program;
@@ -71,13 +72,15 @@ export function heldOutput({ program }: Bench): Promise<void> {
     write(r, F_PATH, F);
     const result = await run(r, null, ['--review', '--base', 'main'], { env: fakeEnv(program, dir, 'setsid') });
     const seen = record(dir);
+    const own = ownProcesses();
+    own.own(seen.child!);
     try {
       assert.equal(result.stdout, SECOND);
       assert.equal(result.code, 1);
       assert.ok(result.ms < HELD_OUTPUT_RUN_MS, `${result.ms} ms`);
-      assert.ok(await waitUntil(() => !alive(seen.child!), 'LEFTOVER_GRACE_MS'), 'the child is alive');
+      assert.ok(await waitUntil(() => own.gone(seen.child!), 'LEFTOVER_GRACE_MS'), 'the child is alive');
     } finally {
-      if (alive(seen.child!)) process.kill(seen.child!, 'SIGKILL');
+      own.end();
     }
   }, configOf(program.provider));
 }
@@ -169,12 +172,14 @@ function escapeCase({ program }: Bench): Promise<void> {
     write(r, F_PATH, F);
     const result = await run(r, null, ['--review', '--base', 'main'], { env: fakeEnv(program, dir, 'escape') });
     const seen = record(dir);
+    const own = ownProcesses();
+    own.own(seen.child!);
     try {
       assert.equal(result.stdout, SECOND);
       assert.equal(result.code, 1);
-      assert.ok(!alive(seen.child!), 'the child is alive');
+      assert.ok(own.gone(seen.child!), 'the child is alive');
     } finally {
-      if (alive(seen.child!)) process.kill(seen.child!, 'SIGKILL');
+      own.end();
     }
   }, configOf(program.provider));
 }

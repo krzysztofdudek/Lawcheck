@@ -191,6 +191,7 @@
     "tests/environments/hook-shapes.test.ts"
   ],
   "plugin/hooks/lib/call.mjs": [
+    "tests/acceptance/plugin-program-ids.test.ts",
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
     "tests/acceptance/plugin-turns.test.ts",

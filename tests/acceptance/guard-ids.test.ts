@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { alive, F, F_PATH, lawcheckAt, SECOND, withCopy, withR, write } from './helpers.ts';
 import type { Copy } from './helpers.ts';
 import { CLAUDE_CONFIG, GUARD_ENDS_MS, HOLDER, LEAVE, claudeEnv, config, killGroup, startScript, waitFor } from './reviewer-bench.ts';
+import { ownProcesses } from './own-processes.ts';
 
 // The tool's side of a program call, without the call: it starts the guard and its list as before a call, then tells the guard of each program it is given, with the time that program was started.
 const TOOL = "import { lifetime } from './dist/thread.js';\nlifetime.startListing();\nprocess.stdout.write('ready\\n');\nlet pending = '';\nprocess.stdin.setEncoding('utf8').on('data', (chunk) => {\n  pending += chunk;\n  for (let end = pending.indexOf('\\n'); end >= 0; end = pending.indexOf('\\n')) {\n    const [pid, started] = pending.slice(0, end).split(' ').map(Number);\n    pending = pending.slice(end + 1);\n    lifetime.watchGroup(pid, started);\n    process.stdout.write('told\\n');\n  }\n});\n";
@@ -24,7 +25,7 @@ test('test 1045: on Windows the guard of a tool killed before its first list of 
     // The tool is killed before the guard's first list, so the guard has no earlier list.
     writeFileSync(guardFile, sound.replace(earlier, "const before = '';"));
     writeFileSync(join(copy.dir, 'tool.mjs'), TOOL);
-    const left: number[] = [];
+    const own = ownProcesses();
     const tool = spawn(process.execPath, [join(copy.dir, 'tool.mjs')], { cwd: copy.dir, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     try {
       const said: string[] = [];
@@ -32,24 +33,18 @@ test('test 1045: on Windows the guard of a tool killed before its first list of 
       assert.ok(await waitFor(() => said.includes('ready'), GUARD_ENDS_MS), 'the tool did not start its guard');
       // older held an id after the guard started, left a child below it and ended; the program the tool started next took that id.
       const older = await startScript(copy.dir, 'older.mjs', LEAVE, true);
-      left.push(older.child);
+      own.own(older.child);
       const started = Date.now();
       const program = await startScript(copy.dir, 'program.mjs', LEAVE, true);
-      left.push(program.child);
+      own.own(program.child);
       tool.stdin!.write(`${older.pid} ${started}\n${program.pid} ${started}\n`);
       assert.ok(await waitFor(() => said.filter((line) => line === 'told').length === 2, GUARD_ENDS_MS), 'the tool did not tell its guard');
       tool.kill('SIGKILL');
-      assert.ok(await waitFor(() => !alive(program.child), GUARD_ENDS_MS), 'the child the program left is alive');
-      assert.ok(!(await waitFor(() => !alive(older.child), LEFTOVER_GRACE_MS)), 'the child an older holder of the program\'s id made after the guard started was ended');
+      assert.ok(await waitFor(() => own.gone(program.child), GUARD_ENDS_MS), 'the child the program left is alive');
+      assert.ok(!(await waitFor(() => own.gone(older.child), LEFTOVER_GRACE_MS)), 'the child an older holder of the program\'s id made after the guard started was ended');
     } finally {
       tool.kill('SIGKILL');
-      for (const pid of left) {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch {
-          // Already ended.
-        }
-      }
+      own.end();
     }
   });
 });
@@ -60,7 +55,9 @@ test('test 1046: on Windows a program call that ends normally ends nothing by th
   await withCopy(async (copy) => {
     await withR(async (r, dir) => {
       write(r, F_PATH, F);
+      const own = ownProcesses();
       const stranger = await startScript(copy.dir, 'holder.mjs', HOLDER, false);
+      own.own(stranger.pid, stranger.child);
       try {
         const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'end-program.js');
         const tree = 'export function killTree(env, pid, signal, orphans = false) {';
@@ -71,16 +68,10 @@ test('test 1046: on Windows a program call that ends normally ends nothing by th
         const result = await lawcheckAt(copy.cli, r, ['check', '--review', '--base', 'main'], { env: claudeEnv(dir, 'answer') });
         assert.equal(result.stdout, SECOND);
         assert.equal(result.code, 1);
-        assert.ok(alive(stranger.pid), 'the process given the program\'s id was ended');
-        assert.ok(alive(stranger.child), 'the child of the process given the program\'s id was ended');
+        assert.ok(!own.gone(stranger.pid), 'the process given the program\'s id was ended');
+        assert.ok(!own.gone(stranger.child), 'the child of the process given the program\'s id was ended');
       } finally {
-        for (const pid of [stranger.pid, stranger.child]) {
-          try {
-            process.kill(pid, 'SIGKILL');
-          } catch {
-            // Already ended.
-          }
-        }
+        own.end();
       }
     }, config(CLAUDE_CONFIG));
   });
@@ -108,7 +99,7 @@ test('test 1048: on Windows the guard of a killed tool ends what a program left,
       const planted = join(copy.dir, 'planted.txt');
       writeFileSync(programsFile, programs.replace(table, () => `export const PROCESS_TABLE = ${JSON.stringify(plantedTable(planted))};\n`));
       if (late) writeFileSync(listsFile, sound.replace(waited, 'listSince(learned, 0)'));
-      const left: number[] = [];
+      const own = ownProcesses();
       const guard = spawn(process.execPath, [guardFile], { cwd: dirname(guardFile), stdio: ['pipe', 'ignore', 'ignore'], detached: true });
       let exited = false;
       guard.on('exit', () => (exited = true));
@@ -117,27 +108,21 @@ test('test 1048: on Windows the guard of a killed tool ends what a program left,
         guard.stdin!.write('+w\n');
         // older held an id after the guard started, made a child and ended; the program the tool started next took that id, and ended with the tool, leaving its own child.
         const older = await startScript(copy.dir, 'older.mjs', LEAVE, true);
-        left.push(older.child);
+        own.own(older.child);
         const started = Date.now();
         const program = await startScript(copy.dir, 'program.mjs', LEAVE, true);
-        left.push(program.child);
+        own.own(program.child);
         writeFileSync(planted, `${older.child} ${program.pid}\n`);
         guard.stdin!.end(`+g${program.pid} ${started}\n`);
         assert.ok(await waitFor(() => exited, GUARD_ENDS_MS), `late ${late}: the guard is still running`);
-        assert.ok(await waitFor(() => !alive(program.child), LEFTOVER_GRACE_MS), `late ${late}: the child the program left is alive`);
-        assert.ok(alive(older.child), `late ${late}: the child an earlier holder of the program's id made before the program was ended`);
+        assert.ok(await waitFor(() => own.gone(program.child), LEFTOVER_GRACE_MS), `late ${late}: the child the program left is alive`);
+        assert.ok(!own.gone(older.child), `late ${late}: the child an earlier holder of the program's id made before the program was ended`);
       } finally {
         if (!exited) {
           killGroup(guard.pid!, 'SIGKILL');
           await waitFor(() => exited, LEFTOVER_GRACE_MS);
         }
-        for (const pid of left) {
-          try {
-            process.kill(pid, 'SIGKILL');
-          } catch {
-            // Already ended.
-          }
-        }
+        own.end();
       }
     });
   }
@@ -156,30 +141,27 @@ test('test 1120: on Windows the guard that finds the tool gone before it reads t
     const hold = `\nif (!globalThis.lookedOnce) { globalThis.lookedOnce = true; markLooking(${JSON.stringify(looking)}, String(process.pid)); const until = Date.now() + ${GUARD_ENDS_MS}; while (Date.now() < until) { try { process.kill(tool, 0); } catch { break; } } }`;
     writeFileSync(guardFile, `import { writeFileSync as markLooking } from 'node:fs';\n${sound.replace(poll, `${poll}${hold}`)}`);
     writeFileSync(join(copy.dir, 'tool.mjs'), TOOL);
-    const left: number[] = [];
+    const own = ownProcesses();
     const tool = spawn(process.execPath, [join(copy.dir, 'tool.mjs')], { cwd: copy.dir, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     try {
       const said: string[] = [];
       tool.stdout!.setEncoding('utf8').on('data', (chunk: string) => said.push(...chunk.split('\n').filter(Boolean)));
       assert.ok(await waitFor(() => said.includes('ready'), GUARD_ENDS_MS), 'the tool did not start its guard');
       assert.ok(await waitFor(() => existsSync(looking) && readFileSync(looking, 'utf8') !== '', GUARD_ENDS_MS), 'the guard did not look at the tool');
-      left.push(Number(readFileSync(looking, 'utf8')));
+      const guard = Number(readFileSync(looking, 'utf8'));
+      own.own(guard);
       const started = Date.now();
       const program = await startScript(copy.dir, 'program.mjs', LEAVE, true);
-      left.push(program.child);
+      own.own(program.child);
       tool.stdin!.write(`${program.pid} ${started}\n`);
       assert.ok(await waitFor(() => said.includes('told'), GUARD_ENDS_MS), 'the tool did not tell its guard');
       tool.kill('SIGKILL');
-      assert.ok(await waitFor(() => !alive(program.child), GUARD_ENDS_MS), 'the child the program left is alive');
+      assert.ok(await waitFor(() => own.gone(program.child), GUARD_ENDS_MS), 'the child the program left is alive');
+      // The guard ends by itself now, and its id is seen dead here, so the cleanup leaves that id alone.
+      await waitFor(() => own.gone(guard), GUARD_ENDS_MS);
     } finally {
       tool.kill('SIGKILL');
-      for (const pid of left) {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch {
-          // Already ended.
-        }
-      }
+      own.end();
     }
   });
 });
@@ -216,7 +198,7 @@ function heldGuard(copy: Copy): { planted: string; lists: string; ran: string; g
 
 async function waitedRead(copy: Copy, again: boolean): Promise<void> {
   const { planted, lists, ran, gone, go } = heldGuard(copy);
-  const left: number[] = [];
+  const own = ownProcesses();
   let guard = 0;
   const tool = spawn(process.execPath, [join(copy.dir, 'tool.mjs')], { cwd: copy.dir, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
   try {
@@ -227,7 +209,7 @@ async function waitedRead(copy: Copy, again: boolean): Promise<void> {
     guard = Number(readFileSync(ran, 'utf8'));
     const started = Date.now();
     const program = await startScript(copy.dir, 'program.mjs', LEAVE, true);
-    left.push(program.child);
+    own.own(program.child);
     tool.stdin!.write(`${program.pid} ${started}\n`);
     assert.ok(await waitFor(() => said.includes('told'), GUARD_ENDS_MS), `again ${again}: the tool did not tell its guard`);
     tool.kill('SIGKILL');
@@ -235,26 +217,20 @@ async function waitedRead(copy: Copy, again: boolean): Promise<void> {
     // Windows gave the program's id to stranger after the guard found the tool gone, and stranger made a child. With again, stranger then ended and Windows gave the id once more, to a process made after that child.
     const stranger = await startScript(copy.dir, 'stranger.mjs', again ? LEAVE : HOLDER, again);
     const holder = again ? await startScript(copy.dir, 'again.mjs', HOLDER, false) : stranger;
-    left.push(stranger.child, holder.pid, holder.child);
+    own.own(stranger.child, holder.pid, holder.child);
     writeFileSync(`${planted}.part`, `${holder.pid} ${program.pid} ${process.pid}\n${stranger.child} ${stranger.child} ${program.pid}\n`);
     renameSync(`${planted}.part`, planted);
     // A second list that shows stranger begins after the first one was printed, so the guard has read a list that shows it.
     const showing = () => readdirSync(lists).filter((name) => name.startsWith('2 ')).length;
     assert.ok(await waitFor(() => showing() >= 2, GUARD_ENDS_MS), `again ${again}: ${readdirSync(lists).length === 0 ? 'the guard took no list of processes' : 'no list of the guard showed the stranger'}`);
     writeFileSync(go, '');
-    assert.ok(await waitFor(() => !alive(guard), GUARD_ENDS_MS), `again ${again}: the guard is still running`);
-    assert.ok(!(await waitFor(() => !alive(stranger.child), LEFTOVER_GRACE_MS)), `again ${again}: the child of the process that took the program's id after the guard found the tool gone was ended`);
-    assert.ok(await waitFor(() => !alive(program.child), LEFTOVER_GRACE_MS), `again ${again}: the child the program left is alive`);
+    assert.ok(await waitFor(() => own.gone(guard), GUARD_ENDS_MS), `again ${again}: the guard is still running`);
+    assert.ok(!(await waitFor(() => own.gone(stranger.child), LEFTOVER_GRACE_MS)), `again ${again}: the child of the process that took the program's id after the guard found the tool gone was ended`);
+    assert.ok(await waitFor(() => own.gone(program.child), LEFTOVER_GRACE_MS), `again ${again}: the child the program left is alive`);
   } finally {
     tool.kill('SIGKILL');
-    if (guard !== 0 && alive(guard)) killGroup(guard, 'SIGKILL');
-    for (const pid of left) {
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch {
-        // Already ended.
-      }
-    }
+    if (guard !== 0 && !own.gone(guard)) killGroup(guard, 'SIGKILL');
+    own.end();
   }
 }
 
@@ -280,7 +256,9 @@ test('test 1049: a program call that ends normally ends its process group no lat
   await withCopy(async (copy) => {
     await withR(async (r, dir) => {
       write(r, F_PATH, F);
+      const own = ownProcesses();
       const stranger = await startGroup(copy.dir, 'holder.mjs', HOLDER);
+      own.own(stranger.pid, stranger.child);
       try {
         const rules = join(copy.dir, 'dist', 'adapters', 'processes', 'end-program.js');
         const group = /\n\s*try \{\n\s*process\.kill\(-pid, signal\);/;
@@ -291,16 +269,10 @@ test('test 1049: a program call that ends normally ends its process group no lat
         const result = await lawcheckAt(copy.cli, r, ['check', '--review', '--base', 'main'], { env: claudeEnv(dir, 'answer') });
         assert.equal(result.stdout, SECOND);
         assert.equal(result.code, 1);
-        assert.ok(alive(stranger.pid), 'the group given the program\'s number was ended');
-        assert.ok(alive(stranger.child), 'the child in the group given the program\'s number was ended');
+        assert.ok(!own.gone(stranger.pid), 'the group given the program\'s number was ended');
+        assert.ok(!own.gone(stranger.child), 'the child in the group given the program\'s number was ended');
       } finally {
-        for (const pid of [stranger.pid, stranger.child]) {
-          try {
-            process.kill(pid, 'SIGKILL');
-          } catch {
-            // Already ended.
-          }
-        }
+        own.end();
       }
     }, config(CLAUDE_CONFIG));
   });
@@ -325,7 +297,7 @@ test('test 1050: two program calls that get the same id each keep their own entr
     mkdirSync(lists);
     writeFileSync(programsFile, programs.replace(table, () => `export const PROCESS_TABLE = ${JSON.stringify(markedTable(watched, lists))};\n`));
     writeFileSync(join(copy.dir, 'tool.mjs'), TWICE);
-    const left: number[] = [];
+    const own = ownProcesses();
     const tool = spawn(process.execPath, [join(copy.dir, 'tool.mjs')], { cwd: copy.dir, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     try {
       const said: string[] = [];
@@ -333,28 +305,22 @@ test('test 1050: two program calls that get the same id each keep their own entr
       assert.ok(await waitFor(() => said.includes('ready'), GUARD_ENDS_MS), 'the tool did not start its guard');
       const started = Date.now();
       const program = await startGroup(copy.dir, 'program.mjs', HOLDER);
-      left.push(program.pid, program.child);
+      own.own(program.pid, program.child);
       writeFileSync(`${watched}.part`, String(program.pid));
       renameSync(`${watched}.part`, watched);
       tool.stdin!.write(`${program.pid} ${started}\n`);
       assert.ok(await waitFor(() => said.includes('told'), GUARD_ENDS_MS), 'the tool did not tell its guard');
-      assert.ok(!(await waitFor(() => !alive(program.pid) || !alive(program.child), LEFTOVER_GRACE_MS)), 'the release of the earlier call ended the later call\'s program');
+      assert.ok(!(await waitFor(() => own.gone(program.pid) || own.gone(program.child), LEFTOVER_GRACE_MS)), 'the release of the earlier call ended the later call\'s program');
       // On Windows the guard ends a root that outlives the tool only when a list it read before it learned of the kill shows the root (decision 205), and its first list can come seconds after it starts. A second list that shows the program begins after the first one was printed, so the guard has read a list that shows it.
       const shown = () => readdirSync(lists).sort();
       const seen = () => (shown().length === 0 ? 'no list of the guard showed it' : `the guard's list showed it as ${readFileSync(join(lists, shown()[0]!), 'utf8').trim()} (id, parent, made in ticks), and the tool gave ${ticksAt(started)}`);
       if (process.platform === 'win32') assert.ok(await waitFor(() => shown().length >= 2, GUARD_ENDS_MS), `the guard read no list that shows the later call's program before the kill: ${seen()}`);
       tool.kill('SIGKILL');
-      assert.ok(await waitFor(() => !alive(program.pid), GUARD_ENDS_MS), `the guard of the killed tool left the later call's program alive${process.platform === 'win32' ? `: ${seen()}` : ''}`);
-      assert.ok(await waitFor(() => !alive(program.child), GUARD_ENDS_MS), 'the guard of the killed tool left the later call\'s child alive');
+      assert.ok(await waitFor(() => own.gone(program.pid), GUARD_ENDS_MS), `the guard of the killed tool left the later call's program alive${process.platform === 'win32' ? `: ${seen()}` : ''}`);
+      assert.ok(await waitFor(() => own.gone(program.child), GUARD_ENDS_MS), 'the guard of the killed tool left the later call\'s child alive');
     } finally {
       tool.kill('SIGKILL');
-      for (const pid of left) {
-        try {
-          process.kill(pid, 'SIGKILL');
-        } catch {
-          // Already ended.
-        }
-      }
+      own.end();
     }
   });
 });
