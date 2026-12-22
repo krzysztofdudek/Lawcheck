@@ -17,7 +17,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 - The agent plugins now come from the last release of Lawcheck. Until now, Claude Code, Codex and GitHub Copilot CLI took the plugin from the newest code on GitHub, so your plugin could be newer than your `lawcheck`. You do not have to install the plugin again.
 - `lawcheck check` of a change needs less memory, because it no longer keeps the text of the files that did not change. For one changed file in a large TypeScript repository, 0.1.0 took 430 MB and this version takes 225 MB.
-- `lawcheck check --full` needs less memory in a large repository, because it reads and judges the files in portions of 8 MiB and lets each portion go before the next. With a law of 18 rules in a large TypeScript repository, 0.1.0 stopped with `memory-too-large`, and this version finishes with 1,065 MB at most. For every file of a large Java repository, 0.1.0 took 1,392 MB and 26 seconds, and this version takes 1,038 MB and 29 seconds.
+- `lawcheck check --full` needs less memory in a large repository, because it reads and judges the files in portions of 8 MiB and lets each portion go before the next. With a law of 18 rules in a large TypeScript repository, 0.1.0 stopped with `memory-too-large`, and this version finishes with about 1,100 MB. For every file of a large Java repository, 0.1.0 took about 1,400 MB and 26 seconds, and this version takes about 1,070 MB and 29 seconds.
 - The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
 
 ### Removed
