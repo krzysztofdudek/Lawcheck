@@ -1,0 +1,233 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, lstatSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { check, findingLines, git, inTemp, lawcheck, NO_CONSOLE, startLawcheck, withSample, write } from './helpers.ts';
+import { withFake } from './fake-reviewer.ts';
+
+const NOTE = 'note: the law in drafts/law judged this run, not .lawcheck/law.yaml, and nothing was recorded';
+
+// Every file and folder of .lawcheck/ with its bytes, the reader cache included.
+function held(s: string): Record<string, string> {
+  const top = join(s, '.lawcheck');
+  if (!existsSync(top)) return {};
+  const out: Record<string, string> = {};
+  for (const entry of readdirSync(top, { recursive: true, withFileTypes: true })) {
+    const full = join(entry.parentPath, entry.name);
+    out[relative(top, full).split(sep).join('/')] = entry.isFile() ? readFileSync(full, 'base64') : lstatSync(full).isSymbolicLink() ? 'link' : 'folder';
+  }
+  return out;
+}
+
+function lawText({ rules = '  no-console:\n    why: Only the command layer writes to the terminal.\n', mayUse = '' } = {}): string {
+  return `lawcheck: 0.1.0\n${rules === '' ? '' : `rules:\n${rules}`}types:\n  library:\n    about: Code the commands call.\n    paths: ["src/core/**"]\n${rules === '' ? '' : '    rules: [no-console]\n'}${mayUse}  command:\n    about: The command layer.\n    paths: ["src/cli/**"]\n`;
+}
+
+function draft(s: string, folder: string, law = lawText(), rule: string | null = NO_CONSOLE): void {
+  write(s, `${folder}/law.yaml`, law);
+  if (rule !== null) write(s, `${folder}/rules/no-console.mjs`, rule);
+}
+
+const BREAK = 'export const total = 1;\nconsole.log(total);\n';
+
+test('test 1950: check --law judges the change and the debt by the law of a folder, names that law, and its missing uses are warnings in debt', async () => {
+  await inTemp(async (s) => {
+    git(s, 'init', '-q', '-b', 'main');
+    write(s, 'src/api/orders.ts', 'export const orders = 1;\n');
+    write(s, 'src/api/users.ts', 'export const users = 1;\n');
+    write(s, 'src/core/one.ts', 'export const one = 1;\n');
+    write(s, '.gitignore', 'drafts/\n');
+    write(s, 'src/db/pool.ts', "import { one } from '../core/one.js';\n\nimport { orders } from '../api/orders.js';\nimport { users } from '../api/users.js';\nexport const pool = [one, orders, users];\n");
+    git(s, 'add', '-A');
+    git(s, 'commit', '-q', '-m', 'code');
+    write(s, 'src/api/orders.ts', 'export const orders = 2;\n');
+    write(s, 'src/core/one.ts', 'export const one = 2;\n');
+    write(s, 'drafts/law/law.yaml', 'lawcheck: 0.1.0\ntypes:\n  api:\n    paths: ["src/api/**"]\n    may_use: [api, core]\n  core:\n    paths: ["src/core/**"]\n  db:\n    paths: ["src/db/**"]\n    may_use: [db, core]\n');
+    const run = await check(s, '--law', 'drafts/law', '--full', '--base', 'main');
+    assert.deepEqual(run.stdout.split('\n'), [
+      'lawcheck: PASS  2 changed files (against main)',
+      NOTE,
+      '',
+      'debt (outside this change): 2 findings in 1 file',
+      'src/db/pool.ts:3  warning[forbidden-use]  db may not use api (src/api/orders.ts); its may_use is [db, core]',
+      "  why:  a type's may_use names every type its files may use",
+      'src/db/pool.ts:4  warning[forbidden-use]  db may not use api (src/api/users.ts); its may_use is [db, core]',
+      '',
+    ]);
+    assert.equal(run.code, 0);
+  });
+});
+
+test('test 1951: T7, after check and try under --law .lawcheck/ holds the same files with the same bytes, a missing review is a warning, and no pass is recorded', async () => {
+  await withSample(
+    async (s) => {
+      draft(s, 'drafts/law', `${lawText({ mayUse: '    may_use: [library]\n' })}`.replace('rules:\n', 'rules:\n  clear:\n    why: Messages say what to do.\n').replace('rules: [no-console]', 'rules: [no-console, clear]'));
+      write(s, 'drafts/law/rules/clear.md', 'Every message says what to do.\n');
+      write(s, 'src/core/total.ts', BREAK);
+      const before = held(s);
+      const run = await check(s, '--law', 'drafts/law', '--base', 'main');
+      assert.ok(findingLines(run.stdout).includes('src/core/total.ts  warning[not-reviewed]  clear has no verdict for this content'), run.stdout);
+      assert.deepEqual(held(s), before);
+      const json = JSON.parse((await check(s, '--law', 'drafts/law', '--base', 'main', '--json')).stdout);
+      assert.equal(json.scope.law, 'drafts/law');
+      assert.equal(json.reviews.passes_recorded, 0);
+      const tried = await lawcheck(s, ['try', 'no-console', '--law', 'drafts/law', '--json']);
+      assert.deepEqual([tried.code, JSON.parse(tried.stdout).law], [1, 'drafts/law']);
+      await withFake(async (fake) => {
+        const env = { LAWCHECK_REVIEWER_PROVIDER: 'openai', LAWCHECK_REVIEWER_MODEL: 'm', LAWCHECK_REVIEWER_ENDPOINT: fake.url, LAWCHECK_REVIEWER_KEY: 'k' };
+        const asked = await lawcheck(s, ['try', 'clear', 'src/core/total.ts', '--law', 'drafts/law'], env);
+        assert.match(asked.stdout, /^lawcheck: try clear \(reviewer rule, enforced\)/, asked.stdout);
+      });
+      assert.deepEqual(held(s), before);
+    },
+    { onMain: (s) => write(s, 'src/cli/use.ts', "import '../core/total.js';\n") },
+  );
+});
+
+test('test 1952: T7, a run under --law that is killed while its rule runs leaves .lawcheck/ with the same files and bytes', async () => {
+  await withSample(async (s) => {
+    draft(s, 'drafts/law', lawText(), 'export function check() {\n  for (;;) {}\n}\n');
+    const local = join(s, '.lawcheck/.local');
+    const copies = () => (existsSync(local) ? readdirSync(local).filter((name) => name.startsWith('law-from-')) : []);
+    const files = () => Object.fromEntries(Object.entries(held(s)).filter(([, bytes]) => bytes !== 'folder'));
+    const before = files();
+    // A killed run may leave the folder that held its copy, empty.
+    const running = startLawcheck(s, ['check', '--law', 'drafts/law', '--full'], { writes: ['.lawcheck/.local/'] });
+    const deadline = Date.now() + 60_000;
+    while (copies().length === 0 && Date.now() < deadline) await new Promise((done) => setTimeout(done, 20));
+    assert.equal(copies().length, 1, 'the run made its copy');
+    running.kill('SIGKILL');
+    assert.equal((await running.ended).signal, 'SIGKILL');
+    while (copies().length > 0 && Date.now() < deadline) await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual(copies(), []);
+    assert.deepEqual(files(), before);
+  });
+});
+
+test('test 1953: runs at once with other folders, in a repository with no law, each judge by their own folder and leave no .lawcheck behind', async () => {
+  await inTemp(async (s) => {
+    git(s, 'init', '-q', '-b', 'main');
+    write(s, 'src/core/total.ts', BREAK);
+    const names = ['one', 'two', 'three', 'four'];
+    for (const name of names) {
+      draft(s, `drafts/${name}`, lawText(), `export const check = ({ files }) => files.map((file) => ({ file: file.path, message: '${name}' }));\n`);
+    }
+    const runs = await Promise.all(names.map((name) => lawcheck(s, ['check', '--law', `drafts/${name}`, '--full'], {}, { expect: { writes: ['.lawcheck/', '.lawcheck/.local/'] } })));
+    for (const [at, run] of runs.entries()) {
+      assert.deepEqual(findingLines(run.stdout), [`src/core/total.ts  error[no-console]  ${names[at]}`], run.stdout);
+    }
+    assert.ok(!existsSync(join(s, '.lawcheck')));
+  });
+});
+
+test('test 1954: --law takes a folder outside the repository and .lawcheck itself, and changes neither', async () => {
+  await withSample(async (s, dir) => {
+    write(s, 'src/core/total.ts', BREAK);
+    draft(dir, 'outside');
+    const before = held(s);
+    for (const folder of ['../outside', '.lawcheck']) {
+      const run = await check(s, '--law', folder, '--base', 'main');
+      assert.ok(findingLines(run.stdout).includes('src/core/total.ts:2  error[no-console]  writes to the terminal with console.log'), `${folder}: ${run.stdout}`);
+    }
+    assert.deepEqual(held(s), before);
+  });
+});
+
+test('test 1961: --law takes a folder inside .lawcheck/, named from the root of the file system, and changes nothing there', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/core/total.ts', BREAK);
+    draft(s, '.lawcheck/draft');
+    const before = held(s);
+    const run = await check(s, '--law', join(s, '.lawcheck/draft'), '--base', 'main');
+    assert.ok(findingLines(run.stdout).includes('src/core/total.ts:2  error[no-console]  writes to the terminal with console.log'), run.stdout);
+    assert.deepEqual(held(s), before);
+  });
+});
+
+test('test 1955: under --law a rule file that is a symbolic link is not read, and a law.yaml that is one shows none of its text', { skip: process.platform === 'win32' }, async () => {
+  await withSample(async (s, dir) => {
+    draft(s, 'drafts/law', lawText(), null);
+    write(dir, 'secret.mjs', "export const check = () => [];\n");
+    write(s, 'drafts/law/rules/lib/keep.mjs', '');
+    symlinkSync(join(dir, 'secret.mjs'), join(s, 'drafts/law/rules/no-console.mjs'));
+    const run = await check(s, '--law', 'drafts/law', '--full');
+    assert.equal(run.code, 2);
+    assert.match(run.stdout, /^drafts\/law\/law\.yaml:3 {2}error\[rule-missing-file\] .*drafts\/law\/rules\/no-console\.mjs is a symbolic link/m, run.stdout);
+    write(dir, 'linked.yaml', 'hidden: words\n');
+    write(s, 'drafts/two/rules/lib/keep.mjs', '');
+    symlinkSync(join(dir, 'linked.yaml'), join(s, 'drafts/two/law.yaml'));
+    const linked = await check(s, '--law', 'drafts/two', '--full');
+    assert.equal(linked.code, 2);
+    assert.match(linked.stdout, /drafts\/two\/law\.yaml is read through a symbolic link/);
+    assert.ok(!linked.stdout.includes('hidden'), linked.stdout);
+  });
+});
+
+test('test 1956: what does not go with --law, or with named files, is refused with its own words', async () => {
+  await withSample(async (s) => {
+    draft(s, 'drafts/law');
+    const refusals: [string[], string][] = [
+      [['--law', 'drafts/law', '--law-from', 'main'], '--law and --law-from each name the law that judges; give one'],
+      [['--law', 'drafts/law', '--review'], '--review does not go with --law, since a pass is recorded for the law in force; lawcheck try <rule> <file> --law <folder> asks the reviewer and records nothing'],
+      [['src/core', '--full'], 'a check of named files takes --law and --json alone'],
+      [['--law', 'drafts/none'], '--law names drafts/none, which holds no law.yaml; give a folder shaped as .lawcheck is'],
+    ];
+    for (const [args, message] of refusals) {
+      const run = await check(s, ...args);
+      assert.equal(run.stdout.split('\n')[2], `error[usage]  ${message}`, args.join(' '));
+      assert.equal(run.code, 2);
+    }
+    const named = await check(s, 'src/core/price.ts', '--law', 'drafts/law');
+    assert.match(named.stdout, /^lawcheck: FAIL {2}1 error in 1 named file$/m, named.stdout);
+  });
+});
+
+test('test 1957: a candidate law and the same law in force give the same findings', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/core/total.ts', BREAK);
+    write(s, 'drafts/law/law.yaml', readFileSync(join(s, '.lawcheck/law.yaml'), 'utf8'));
+    write(s, 'drafts/law/rules/no-console.mjs', NO_CONSOLE);
+    write(s, 'drafts/law/rules/no-todo.mjs', readFileSync(join(s, '.lawcheck/rules/no-todo.mjs'), 'utf8'));
+    const of = async (...args: string[]) => JSON.parse((await check(s, '--full', '--json', ...args)).stdout).findings;
+    assert.deepEqual(await of('--law', 'drafts/law'), await of());
+  });
+});
+
+test('test 1958: every error of a run under --law names the file of the folder, and its next step runs the same command', async () => {
+  await withSample(async (s) => {
+    const cases: [string, string | null, RegExp, string][] = [
+      [`${lawText()}oops: 1\n`, NO_CONSOLE, /^drafts\/law\/law\.yaml:\d+ {2}error\[law-invalid\] /m, 'next: fix drafts/law/law.yaml, then run lawcheck check --law drafts/law'],
+      [lawText(), "throw new Error('boom');\n", /^drafts\/law\/rules\/no-console\.mjs {2}error\[rule-crashed\] {2}fails to load: boom$/m, 'next: fix drafts/law/rules/no-console.mjs, then run lawcheck check --law drafts/law'],
+      [lawText(), "import '../../package.json';\nexport const check = () => [];\n", /^drafts\/law\/rules\/no-console\.mjs {2}error\[rule-crashed\] /m, 'then run lawcheck check --law drafts/law'],
+      [lawText(), null, /^drafts\/law\/law\.yaml:3 {2}error\[rule-missing-file\] .*drafts\/law\/rules\/no-console\.mjs/m, 'then run lawcheck check --law drafts/law'],
+    ];
+    for (const [law, rule, message, next] of cases) {
+      git(s, 'clean', '-qfdx', 'drafts');
+      draft(s, 'drafts/law', law, rule);
+      const run = await check(s, 'src/core/price.ts', '--law', 'drafts/law');
+      assert.match(run.stdout, message);
+      assert.ok(run.stdout.trimEnd().endsWith(next), run.stdout);
+      assert.equal(run.code, 2);
+    }
+  });
+});
+
+test('test 1959: I-runner-1: a rule of a folder reads no file outside the repository, as a rule in force reads none', async () => {
+  await withSample(async (s, dir) => {
+    write(dir, 'secret.txt', 'kept');
+    const reads = `import { readFileSync } from 'node:fs';\nexport const check = () => { readFileSync(${JSON.stringify(join(dir, 'secret.txt'))}); return []; };\n`;
+    draft(dir, 'outside', lawText(), reads);
+    const run = await check(s, 'src/core/price.ts', '--law', '../outside');
+    assert.equal(run.code, 2, run.stdout);
+    assert.match(run.stdout, /error\[rule-crashed\] .*secret\.txt outside the root and Lawcheck's folder/);
+    assert.ok(!run.stdout.includes('kept'), run.stdout);
+  });
+});
+
+test('test 1960: the JSON of a check names the ref of --law-from in scope.law, and null without either flag', async () => {
+  await withSample(async (s) => {
+    const scope = async (...args: string[]) => JSON.parse((await check(s, '--base', 'main', '--json', ...args)).stdout).scope.law;
+    assert.equal(await scope(), null);
+    assert.equal(await scope('--law-from', 'main'), 'main');
+  });
+});
