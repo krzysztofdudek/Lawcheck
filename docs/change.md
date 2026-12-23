@@ -82,7 +82,7 @@ The law of today judges both texts. A rule that comes with the change can theref
 - A moved file keeps its old findings. Lawcheck takes a new file and a deleted one for the same file when at least half of the lines of the longer one are in both. Lines without a letter or a digit and the comment at the top of the file do not count. Lawcheck compares the texts itself, so its answer is the same before and after `git add`.
 - Lawcheck judges the old text of a moved file at its old place, with the type it had there. A rule that did not bind the file there finds everything new.
 - When the change moves the `paths` of a type together with its files, no type takes the old place any more. Lawcheck then judges the old text as the type of the new place, if the law of the base gave the old place a type.
-- An `untyped-file` is new when the law of the base gave the file a type, at its old place for a moved file. A change that takes a file out of the reach of the law and edits it therefore fails. Under `--law` and `--law-from`, the law they name says whether the file had a type before. An edit that the change makes to a file which had no type before stays debt.
+- An `untyped-file` is new when the law of the base gave the file a type, at its old place for a moved file. A change that takes a file out of the reach of the law and edits it therefore fails. Under `--law` and `--law-from`, the law they name says whether the file had a type before. A file that had no type before stays debt when the change edits it.
 - A script rule that writes the path of a moved file into its message gives another message for the new path, so that finding is new. A `forbidden-use` that names a moved file stays old.
 
 ### When the old text cannot be compared
