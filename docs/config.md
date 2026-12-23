@@ -12,6 +12,7 @@ reviewer:
 |---|---|---|
 | `reviewer` | a mapping of the keys below | none: no reviewer |
 | `runner` | `global`, `npx`, `pnpm`, `yarn` or `bun` | `global` |
+| `memory` | a whole number of MiB, at least 512: the memory a run may hold | 1536 |
 
 An empty file, or a file that holds only comments, sets nothing.
 
@@ -50,6 +51,25 @@ reviewer:
   model: your-model-id
   timeout: 600
 ```
+
+## memory
+
+A run that needs more memory than it may hold stops with [`memory-too-large`](codes.md#memory-too-large) and exit 2. Raise the limit when a file needs more, such as 24 MB of generated code:
+
+```yaml
+memory: 3072
+```
+
+One file serves machines of different size, so a machine with less memory takes what it has. A run never holds more than 85 percent of the machine's memory. With less than 1,792 MiB in the machine, it holds at most all but 256 MiB, and with less than 512 MiB at most half. In a container, the container's limit counts as the machine's memory. The `config` line of `lawcheck doctor` prints the limit in force and what sets it:
+
+| The line ends with | What sets the limit |
+|---|---|
+| `memory 1536 MiB (the default)` | nothing |
+| `memory 3072 MiB (.lawcheck/config.yaml)` | the setting |
+| `memory 13926 MiB (.lawcheck/config.yaml asks for 16384, and this machine has 16384 MiB)` | the setting, cut to what the machine allows |
+| `memory 768 MiB (this machine has 1024 MiB)` | the machine, with no setting |
+
+The limit counts Lawcheck's own process. It does not cover the programs that run your script rules. Lawcheck does not read `memory` from `config.local.yaml`, and no variable sets it.
 
 ## Keys and values Lawcheck refuses
 
@@ -159,7 +179,7 @@ An API key goes in neither file. It stays in an environment variable ([Variables
 `lawcheck doctor` names the reviewer in force in its `config` line. When a variable or `.lawcheck/config.local.yaml` sets a value, the line gives the place of the provider, of the model and of each other value set there:
 
 ```text
-ok  config  reviewer copilot-cli (.lawcheck/config.local.yaml), model env-model (LAWCHECK_REVIEWER_MODEL), timeout 90 (LAWCHECK_REVIEWER_TIMEOUT), max_calls 7 (.lawcheck/config.local.yaml)
+ok  config  reviewer copilot-cli (.lawcheck/config.local.yaml), model env-model (LAWCHECK_REVIEWER_MODEL), timeout 90 (LAWCHECK_REVIEWER_TIMEOUT), max_calls 7 (.lawcheck/config.local.yaml); memory 1536 MiB (the default)
 ```
 
 `lawcheck explain --rule <id>` prints the same text in the line `judged by:` of a reviewer rule.
@@ -210,7 +230,7 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 | A script rule's load, and each call | 30 seconds | `rule-crashed` |
 | All script rules of a run | 600 seconds | `rules-too-slow` |
 | One step of a run, such as reading one file | 30 seconds | `step-too-slow` |
-| The memory of a run | 1,536 MiB; with less than 1,792 MiB in the machine, its memory less 256 MiB, and at least half of it | `memory-too-large` |
+| The memory of a run | `memory`, or 1,536 MiB; less on a small machine ([memory](#memory)) | `memory-too-large` |
 | The memory the system has left | 128 MiB | `memory-too-large` |
 | A reviewer prompt | `reviewer.max_chars` | `too-large-to-review` |
 | The reviewer requests of one run | `reviewer.max_calls`, or `--max-calls <n>` for one run | `too-many-reviews` |

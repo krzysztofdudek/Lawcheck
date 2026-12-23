@@ -63,10 +63,11 @@ A finding of a rule of the law carries the rule's id as its code. Lawcheck refus
 
 Each Example below is the standard output of a test of Lawcheck's own suite. The test runs in a sample repository that the suite builds. This page leaves out standard error, where Lawcheck prints lines such as the count of reviewer calls.
 
-Two paths of the examples differ from machine to machine. The page writes each in a fixed form:
+Three parts of the examples differ from machine to machine. The page writes each in a fixed form:
 
 - `/home/you/projects` for the temporary folder of the test;
-- `/usr/local/bin/node` for the node that runs the test.
+- `/usr/local/bin/node` for the node that runs the test;
+- `13926 MiB` for the memory the machine allows a run.
 
 ## usage
 
@@ -995,8 +996,8 @@ The run went over the memory it may hold. Lawcheck ended the run before the syst
 The cause is one of these:
 
 - one file takes more memory than the run has, such as a file of code of 24 MB, or a small one the parser cannot make sense of;
-- the run holds more than 1,536 MiB;
-- the run holds more than the machine's memory less 256 MiB, on a machine with less than 1,792 MiB, or more than half of the memory of a machine with less than 512 MiB;
+- the run holds more than the setting `memory` allows, or more than 1,536 MiB without the setting ([Settings](config.md#memory));
+- the run holds more than a small machine allows;
 - the list of a file's lines would not fit, such as 100 MB of line ends;
 - the JavaScript of Lawcheck needs more memory than Node gives it, which `NODE_OPTIONS=--max-old-space-size` sets;
 - the system has less than 128 MiB of memory left.
@@ -1010,7 +1011,7 @@ The `next:` line names the step for the case. A type with a `may_use` list on it
 - For one file that Lawcheck reads for its uses, leave the file out of every such type with a `!` pattern.
 - For one file that a rule judges, leave the file out of the types that list the rule.
 - For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
-- For a whole run over its memory, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where this one has less than 1,792 MiB.
+- For a file that has to be judged, and for a whole run over its memory, raise `memory` in `.lawcheck/config.yaml`. The settings are the user's, so an agent asks for it. The `next:` line says how much the machine allows. When the run already holds that much, the line names a machine with more memory instead.
 - For a system short of memory, free memory on the machine, or leave out the file that the error names.
 
 Lawcheck also reads a file for its uses when a script rule calls `uses()` on that file ([The uses](script-rules.md#the-uses)). The companion of a reviewer rule can call `uses()` too. The error then names that rule. Its `next:` line names the types whose files the rule judges, or says to keep the rule from calling `uses()` on the file. A rule that calls `tree()` makes Lawcheck read the [syntax tree](script-rules.md#the-syntax-tree) of the file. The error then names the rule and `tree()`. A law with no `may_use` list can end with this error too.
@@ -1026,7 +1027,7 @@ lawcheck: ERROR  1 error
 cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares
   why:  a run past its memory would be ended by the system
 
-next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again
+next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, or ask the user to raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB), then run lawcheck check again
 ```
 
 ## step-too-slow

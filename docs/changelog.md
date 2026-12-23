@@ -25,6 +25,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - `lawcheck check` of many files gives its answer sooner, because it reads files on several threads and parses each one once for its syntax tree and its uses. On a computer with 4 processors, a check of every file of a large TypeScript repository took 54 seconds with 0.1.0 and takes 23 seconds now. In a large Java repository it took 26 seconds and takes 14.
 - A file can now be of any size up to 536,870,888 bytes, while the check stays within its memory and time. The limits of 16 MiB and 1,048,576 lines for a file, 128 MiB for all files of a run, and 384 MiB of memory for reading one file are gone.
 - In a container with less than 1,792 MiB of memory a check may hold less than before: 768 MiB in a container of 1 GiB, where 0.1.0 allowed 870 MiB. The rest is room to stop with `memory-too-large` before the system kills the check without a message. If a check stops there now, give the container more memory.
+- `memory` in `.lawcheck/config.yaml` sets how much memory a check may hold, in MiB, such as `memory: 3072`. Without it the limit stays at 1,536 MiB. Raise it when a file you want checked is too large for that. A computer with less memory takes what it has, and `lawcheck doctor` prints the limit in force and what sets it.
+- `memory-too-large` now says that the limit can be raised, and to how much on this computer. It no longer asks you to narrow the types when no single file is to blame, because that does not help any more.
 - The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
 
 ### Removed
