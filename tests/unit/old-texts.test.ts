@@ -46,6 +46,27 @@ test('test 2069: a change in which no rule finds anything asks git for no old te
   });
 });
 
+test('test 2102: a reader that fails on the old text alone ends no run, and a note says why the use counts as new', async () => {
+  const law = 'lawcheck: 0.1.0\ntypes:\n  api:\n    paths: ["src/api/**"]\n    may_use: [api]\n  db:\n    paths: ["src/db/**"]\n';
+  await onBranch({ '.lawcheck/law.yaml': law, 'src/api/a.ts': "import '../db/b.js';\n", 'src/db/b.ts': 'x\n' }, async (repo) => {
+    write(repo, 'src/api/a.ts', "import '../db/b.js';\nend();\n");
+    let opened = 0;
+    const run = await inside(repo, CHECK, GIT_ENV, ({ readers }) => ({
+      readers: {
+        ...readers,
+        open: (files) => {
+          const reader = readers.open(files);
+          const error = { code: 'reader-failed', message: 'the reader failed', why: 'w' } as const;
+          return ++opened === 1 ? reader : { ...reader, uses: async () => ({ error }) };
+        },
+      },
+    }));
+    assert.match(run.stdout, /^src\/api\/a\.ts:1 {2}error\[forbidden-use\]/m);
+    assert.match(run.stdout, /^note: the reader for forbidden-use could not read the old text of src\/api\/a\.ts, so its findings there count as new$/m);
+    assert.equal(run.code, 1);
+  });
+});
+
 test('test 2071: the answer does not depend on how the old texts are cut into portions', async () => {
   const names = ['a', 'b', 'c', 'd', 'e'];
   await onBranch({ ...FOO, ...Object.fromEntries(names.map((name) => [`src/${name}.ts`, `foo ${name}\n`])) }, async (repo) => {

@@ -139,6 +139,16 @@ test('test 2066: a finding that the old text gave only because it did not parse 
   });
 });
 
+test('test 2100: a finding from the uses of an old text that did not parse is not taken for the base\'s either', async () => {
+  const rule = "export async function check({ files: [file] }) {\n  if (!file.path.endsWith('a.ts')) return [];\n  const { uses } = await file.uses();\n  return uses.length > 0 ? [] : [{ message: 'uses nothing' }];\n}\n";
+  await onBranch({ ...FOO, [RULE]: rule, 'src/a.ts': "const x = {{{ ;\nimport './b.js';\n", 'src/b.ts': 'x\n' }, async (repo) => {
+    write(repo, 'src/a.ts', 'const x = 1;\n');
+    const run = await check(repo);
+    assert.deepEqual(errorsOf(run), ['src/a.ts  error[no-foo]  uses nothing'], run.stdout);
+    assert.deepEqual(notesOf(run), ['note: no-foo read the old text of src/a.ts, which does not parse where the new text does, so its findings there count as new']);
+  });
+});
+
 const uses = (...mayUse: string[]) => lawOf({ 'no-foo': '' }, `${typeOf('api', 'src/api/**', ['no-foo'], `    may_use: [${['api', ...mayUse].join(', ')}]\n`)}${typeOf('db', 'src/db/**', [])}${typeOf('web', 'src/web/**', [])}`);
 
 test('test 2049: under a may_use list that the change narrows, an old use is debt and a new one blocks', async () => {

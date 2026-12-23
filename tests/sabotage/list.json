@@ -1163,8 +1163,8 @@
     "id": "old-link",
     "promise": "test 2063",
     "file": "src/steps/running/portion/old-texts.ts",
-    "find": "regularFiles(this.entries).sort(comparePaths)",
-    "replace": "[...this.entries.keys()].sort(comparePaths)",
+    "find": "regularFiles(this.entries)",
+    "replace": "[...this.entries.keys()]",
     "killedBy": "test 2063: a link and a submodule at the base have no old text, so what stands in the file that took their place is new"
   },
   {
@@ -1182,5 +1182,45 @@
     "find": "{ amount: writtenAmount(amount) }",
     "replace": "{ amount }",
     "killedBy": "test 2070: two amounts that print alike are one amount, so no error says that 80 lines were 80 before"
+  },
+  {
+    "id": "old-sparse",
+    "promise": "test 2090",
+    "file": "src/steps/running/portion/old-texts.ts",
+    "find": "here.has(path) || !marked.has(path)",
+    "replace": "here.has(path) || marked.size >= 0",
+    "killedBy": "test 2090: a copy of a file that a sparse checkout leaves out is a new file and no move, and filesOf() on the old text names no file left out"
+  },
+  {
+    "id": "old-looks",
+    "promise": "test 2091",
+    "file": "src/runner/reads.ts",
+    "find": "countGetter(loader, name);",
+    "replace": "void countGetter;",
+    "killedBy": "test 2091: a rule that asks Node's loader whether a file is there is not compared, so what the change of that file brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-pointer",
+    "promise": "test 2092",
+    "file": "src/adapters/git/converted.ts",
+    "find": "value === 'lfs' || ",
+    "replace": "value === '' || ",
+    "killedBy": "test 2092: a pointer of Git LFS at the base is not taken for the old text in a clone without Git LFS"
+  },
+  {
+    "id": "old-broken-uses",
+    "promise": "test 2100",
+    "file": "src/steps/running/portion/old-rules.ts",
+    "find": "what === 'uses' && answer.absent === null",
+    "replace": "what === 'uses' && answer.absent === 'too-large'",
+    "killedBy": "test 2100: a finding from the uses of an old text that did not parse is not taken for the base's either"
+  },
+  {
+    "id": "old-unused-waiver",
+    "promise": "test 2101",
+    "file": "src/core/judgement/settle.ts",
+    "find": "return known(waived.get(`${line} ${file}`));",
+    "replace": "return null;",
+    "killedBy": "test 2101: a waiver that dropped a finding at the base and drops none today is new"
   }
 ]

@@ -162,6 +162,15 @@ test('test 2058: a broken or unused waiver that the base held is debt, and the s
   });
 });
 
+test('test 2101: a waiver that dropped a finding at the base and drops none today is new', async () => {
+  const waiver = '// lawcheck-waive plain -- kept\n';
+  const law = { '.lawcheck/law.yaml': lawOf({ plain: '' }, typeOf('code', 'src/**', ['plain'])), [rulePath('plain')]: word('foo') };
+  await onBranch({ ...law, 'src/a.ts': `foo ${waiver}` }, async (repo) => {
+    write(repo, 'src/a.ts', `bar ${waiver}`);
+    assert.equal(headOf(await check(repo)), 'lawcheck: PASS  1 warning in 1 changed file (against main), 1 waiver');
+  });
+});
+
 test('test 2059: --strict makes an error of the old finding of a changed file, and a check of named files counts every finding', async () => {
   await onBranch({ ...FOO, 'src/a.ts': 'foo\n' }, async (repo) => {
     write(repo, 'src/a.ts', 'foo\nend\n');
