@@ -134,6 +134,25 @@ test('test 1355: a run that memory-too-large ends while its caller has not taken
   );
 });
 
+test('test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either', async () => {
+  const floodThenTree = "export async function check({ files: [file] }) { const line = 'noise '.repeat(100); for (let i = 0; i < 20000; i++) console.log(line); await file.tree(); return []; }\n";
+  await withSample(
+    async (s, dir) => {
+      write(s, 'src/core/big.ts', 'a<a,'.repeat(2048));
+      // The parser may take 40 MiB here, so it is full long before the run reaches its own memory. On a computer that gives memory fast, it is full first with its 2048 MiB too.
+      const hook = join(dir, 'small-parser.mjs');
+      writeFileSync(hook, 'const { Memory } = WebAssembly;\nWebAssembly.Memory = class extends Memory { constructor(given) { super({ ...given, maximum: 640 }); } };\n');
+      const env = { ...GIT_ENV, NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` };
+      const result = await startProgram([LATE_READER, CLI, 'exit', 'check', '--base', 'main', '--json'], s, env, { stderr: /^noise / }).ended;
+      const errors = JSON.parse(result.stdout).errors as { code: string; message: string }[];
+      assert.deepEqual(errors.map(({ code }) => code), ['memory-too-large']);
+      assert.match(errors[0]!.message, /^the parser reached /);
+      assert.equal(result.code, 2);
+    },
+    { onMain: (s) => setRule(s, 'no-console', floodThenTree) },
+  );
+});
+
 // The hook brings the main thread, at the exit of the process, into the state a large result can leave it in: V8 compiles its functions on a background thread, and that thread needs memory while the bytes of the result have put the heap far past its limit and a collection has begun. How many calls V8 wants before it compiles a function differs between versions of Node, so each function is called one time more than the one before it. In that state process.exit hangs in some runs and not in others, so the hook also writes how the run left: a call of process.exit is red on every try.
 const COMPILES_AT_EXIT = [
   "import { isMainThread, MessageChannel, receiveMessageOnPort } from 'node:worker_threads';",
@@ -335,7 +354,7 @@ test('test 2442: a run whose thread has nothing left to wait for, as when the ev
     writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) WebAssembly.instantiate = () => new Promise(() => undefined);\n");
     writeFileSync(join(s, '.lawcheck/law.yaml'), `${LAW}  cs:\n    paths: ["cs/**"]\n    may_use: [cs]\n`);
     write(s, 'cs/App.cs', 'class App { }\n');
-    const result = await run(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href], internal: true, stderr: /unsettled top-level await/ });
+    const result = await run(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href], internal: true });
     assert.equal(result.code, 2);
     assert.match(result.stdout, /^error\[internal\] {2}the command ended without a result while reading the uses of cs\/App\.cs$/m);
   });

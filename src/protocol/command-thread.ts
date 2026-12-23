@@ -11,7 +11,7 @@ export interface CommandStart<Port> {
 export type FromCommand =
   | { kind: 'warn'; line: string }
   | { kind: 'stderr'; text: string }
-  | { kind: 'done'; code: number; stdout: Uint8Array };
+  | { kind: 'done'; code: number; stdout: Uint8Array; limit: boolean };
 
 export function readCommandStart<Port>(data: unknown): CommandStart<Port> {
   return data as CommandStart<Port>;

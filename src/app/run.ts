@@ -46,14 +46,18 @@ export async function run(argv: string[], given: Given, checking: Command = chec
   const answer = await answerTo(argv, given, { ...COMMANDS, check: checking });
   const command = commandNamed(argv);
   const tap = !json && command === 'check' && argv.includes('--tap');
-  const { code, stdout } = 'errors' in answer ? ofErrors(answer, { json, hide, command, tap }) : answer;
-  return { code, stdout: json ? safeJson(hiddenJson(stdout)) : safeText(stdout) };
+  const result = 'errors' in answer ? ofErrors(answer, { json, hide, command, tap }) : answer;
+  return { ...result, stdout: json ? safeJson(hiddenJson(result.stdout)) : safeText(result.stdout) };
 }
 
 type ErrorsPrinting = Parameters<typeof renderErrors>[1] & { tap: boolean };
 
+// The errors that the watches of a run end it with, which the command can meet first.
+const LIMITS = ['memory-too-large', 'step-too-slow'];
+
 function ofErrors({ errors, calls = 0 }: Exclude<Answer, Result>, { tap, ...printing }: ErrorsPrinting): Result {
-  return { code: 2, stdout: tap ? renderBailOut(errors, printing.hide) : renderErrors(errors, { ...printing, calls }) };
+  const stdout = tap ? renderBailOut(errors, printing.hide) : renderErrors(errors, { ...printing, calls });
+  return errors.some((error) => LIMITS.includes(error.code)) ? { code: 2, stdout, limit: true } : { code: 2, stdout };
 }
 
 function printedAtOnce(argv: string[], version: () => string): string | null {

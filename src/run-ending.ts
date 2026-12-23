@@ -70,7 +70,13 @@ export class RunEnding {
     });
   }
 
-  writeOut(bytes: Uint8Array | string, code: number): void {
+  // A limit that the command met first, such as a parser whose own memory is full, ends the run as the watches would, and waits for no reader of standard error.
+  finish({ stdout, code, limit }: { stdout: Uint8Array; code: number; limit: boolean }): void {
+    if (limit) this.stopped = true;
+    this.writeOut(stdout, code);
+  }
+
+  private writeOut(bytes: Uint8Array | string, code: number): void {
     this.isWriting = true;
     process.stdout.on('error', () => undefined);
     process.stdout.write(bytes, (error) => {
