@@ -17,6 +17,8 @@ export interface Expect {
   outside?: (string | RegExp)[];
   repo?: string;
   budget?: string;
+  // The folder with the schemas of another release, for a run of that release; without it a document is held to those of this checkout.
+  schemas?: string;
 }
 
 // A program is a test program of this repository (the stability measurement, the agent trial, the real repositories): it reports on standard error in its own words, and invariants 2 to 5 are promises of Lawcheck's own output.

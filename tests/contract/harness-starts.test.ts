@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import * as childProcess from 'node:child_process';
 import { CLI, CouldNotRun, expectBroken, HOOK, ROOT, startProgram, startShell, startTool, unpackTarball } from '../harness/tool.ts';
 import type { Shell } from '../harness/tool.ts';
+import { jsonProblem } from '../harness/invariants.ts';
 import { ENV, WINDOWS, fake, inTemp, repository } from './harness-bench.ts';
 
 test('question 95: harness: two runs at once in one repository are checked together when the last ends', async () => {
@@ -103,5 +104,19 @@ test('question 95: harness: a start through a shell checks its run as every star
     shim("process.exit(3);");
     await expectBroken('harness-1', () => startShell({ shell, line: 'lawcheck check' }, dir, ENV, { env }).ended);
     assert.throws(() => startShell({ shell, line: 'echo lawcheck' }, dir, ENV, { env }), /a shell line starts lawcheck by its name/);
+  });
+});
+
+test('test 2262: a document is held to the schemas of the folder it is given, so a release keeps its own promise, and to those of this checkout without one (control)', async () => {
+  const document = { schema: 'lawcheck-docs/0', topics: [{ id: 'law', title: 'The law file', section: 'Reference' }] };
+  const printed = (value: object): string => `${JSON.stringify(value, null, 2)}\n`;
+  const older = { type: 'object', required: ['schema', 'pages'], additionalProperties: false, properties: { schema: { const: 'lawcheck-docs/0' }, pages: { type: 'number' } } };
+  await inTemp(async (dir) => {
+    writeFileSync(join(dir, 'lawcheck-docs-0.json'), JSON.stringify(older));
+    assert.equal(jsonProblem(printed(document), 0).problem, null);
+    assert.match(jsonProblem(printed(document), 0, dir).problem!, /^the document breaks lawcheck-docs\/0: /);
+    assert.equal(jsonProblem(printed({ schema: 'lawcheck-docs/0', pages: 12 }), 0, dir).problem, null);
+    assert.match(jsonProblem(printed({ schema: 'lawcheck-docs/0', pages: 12 }), 0).problem!, /^the document breaks lawcheck-docs\/0: /);
+    assert.match(jsonProblem(printed({ schema: 'lawcheck-init/0' }), 0, dir).problem!, /^no schema file for lawcheck-init\/0 in /);
   });
 });
