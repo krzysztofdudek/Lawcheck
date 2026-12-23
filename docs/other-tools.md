@@ -50,7 +50,7 @@ Lawcheck reads no uses in any other language, such as Swift. When a type has a `
 
 - A reader is the part of Lawcheck that reads the uses of one language. Lawcheck counts a use that its readers cannot resolve to one file. Such a use is a finding only when it could name several files and `may_use` forbids every one of them ([Languages and uses](languages.md)).
 - The same law holds reviewer rules, for a requirement a person would judge by reading.
-- A [plain check](concepts.md#plain-check) judges the [change](concepts.md#change). With `--full`, `lawcheck check` lists the findings outside the change as [debt](concepts.md#debt). Debt changes the exit code only with `--strict`, so you can start a law in a repository that already breaks it.
+- A [plain check](concepts.md#plain-check) judges the [change](concepts.md#change). It fails on what the change brings, and older findings are [debt](concepts.md#debt), which `lawcheck check --full` lists. Debt changes the exit code only with `--strict`, so you can start a law in a repository that already breaks it.
 
 Lawcheck reads the forms of use that [Languages and uses](languages.md#the-languages-whose-uses-are-read) lists for each language. It does not read an `import()` of a variable, `importlib.import_module`, or a class that the code finds by its name at run time. It misses other forms too, such as a Java call written by its full name with no import, and it neither judges nor counts a use that it does not read ([Forms the readers miss](languages.md#forms-the-readers-miss)). In Java, Kotlin, C#, Ruby and Rust, a check of one file reads the names, such as class names, that every file of its language declares in the repository. Such a run reads more files than the check names.
 
@@ -63,7 +63,7 @@ Lawcheck runs on Node 24 or later. A Java or Python build needs Node in its CI i
 | A cycle rule, a naming rule or another rule the tool checks in its language, in a repository that Lawcheck checks | both: the tool keeps that rule, and the law keeps `may_use` and the rules of the other languages |
 | Your code is in a language Lawcheck does not read, such as Swift | a tool of that language, such as Harmonize for Swift, or Semgrep and `ast-grep` for patterns of syntax |
 | Each rule is about the text of one file, such as no `console.log` in one layer | your linter |
-| Many findings already in the old code | either: Lawcheck judges the change and lists the rest as debt, and ArchUnit and `packwerk` keep a file of the older findings |
+| Many findings already in the old code | either: Lawcheck compares the change with the base in git and counts the older findings as debt, and ArchUnit and `packwerk` keep a file of them |
 
 ## A review bot at the pull request
 

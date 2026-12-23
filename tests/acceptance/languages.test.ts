@@ -47,13 +47,14 @@ test('test 88: one use from domain to app in each language', async () => {
     append(l, 'cs/domain/Order.cs', '// end\n');
     append(l, 'ruby/domain/order.rb', '# end\n');
     const changed = await check(l);
-    assert.equal(changed.stdout.split('\n')[0], 'lawcheck: FAIL  4 errors in 3 changed files (against main), 1 unresolved use');
+    assert.equal(changed.stdout, 'lawcheck: PASS  3 changed files (against main), 4 findings in debt, 1 unresolved use\n');
+    const listed = JSON.parse((await check(l, '--base', 'main', '--json')).stdout).findings;
     assert.deepEqual(
-      findingLines(changed.stdout),
+      listed.map((f: any) => `${place(f)}  error[${f.code}]  ${f.message}`),
       FINDINGS.filter((line) => /^(cs\/domain\/Order\.cs:5|kotlin\/src\/main\/kotlin\/com\/acme\/k\/domain\/Order\.kt:3|ruby\/domain\/order\.rb:[16])  /.test(line)),
     );
-    assert.equal(findingLines(changed.stdout).length, 4);
-    assert.equal(changed.code, 1);
+    assert.deepEqual(listed.map((f: any) => [f.severity, f.debt]), Array(4).fill(['warning', true]));
+    assert.equal(changed.code, 0);
   });
 });
 
@@ -167,7 +168,7 @@ test('test 88: debt, every finding and unresolved use of L outside the change', 
     const run = await check(l, '--full', '--base', 'main');
     const lines = run.stdout.split('\n');
     assert.equal(lines[0], 'lawcheck: PASS  nothing changed against main');
-    assert.ok(lines.includes('debt (outside this change): 16 findings in 15 files, 7 unresolved uses'), run.stdout);
+    assert.ok(lines.includes('debt (not from this change): 16 findings in 15 files, 7 unresolved uses'), run.stdout);
     assert.deepEqual(findingLines(run.stdout), FINDINGS.map((line) => line.replace('  error[', '  warning[')));
     assert.equal(run.code, 0);
     const json = await check(l, '--full', '--base', 'main', '--json');

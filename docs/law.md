@@ -89,7 +89,7 @@ With `required: ["src/**"]`, a file that an agent adds in a new folder `src/gen/
 
 Take `required: ["src/**"]` and a type whose `paths` take only `src/**/*.ts`. A stylesheet in `src/` is then `untyped-file`, and so is an empty placeholder file there. A `!` pattern leaves those files out of `required`, as in `required: ["src/**", "!src/**/*.css"]`.
 
-`untyped-file` is an error in the [change](concepts.md#change), like `forbidden-use`. In [debt](concepts.md#debt), it is a warning. A binary file, a symbolic link and a file under `ignored` are never `untyped-file`. Without `required`, a file that no type takes is no finding.
+`untyped-file` is an error in the [change](concepts.md#change), like `forbidden-use`. In [debt](concepts.md#debt), it is a warning. A file that loses its type in the change is no debt once the change edits or moves it ([Files that moved or are new](change.md#files-that-moved-or-are-new)). A binary file, a symbolic link and a file under `ignored` are never `untyped-file`. Without `required`, a file that no type takes is no finding.
 
 A non-empty `required` needs at least one pattern without `!`. A pattern that breaks the syntax of the section "Patterns" is `law-invalid`.
 

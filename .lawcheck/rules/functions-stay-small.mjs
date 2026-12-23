@@ -14,7 +14,8 @@ export async function check({ files: [file] }) {
   return functionsOf(root, file.text).flatMap((measured) =>
     LIMITS.filter(({ key, most }) => measured[key] > most).map(({ key, most, says, fix }) => ({
       line: measured.line,
-      message: `${measured.name} has ${measured[key]} ${says}, and the most is ${most}; ${fix}`,
+      amount: measured[key],
+      message: `${measured.name} has {amount} ${says}, and the most is ${most}; ${fix}`,
     })),
   );
 }

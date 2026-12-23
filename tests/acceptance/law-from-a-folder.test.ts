@@ -26,7 +26,7 @@ test('test 1950: check --law judges the change and the debt by the law of a fold
       'lawcheck: PASS  2 changed files (against main)',
       NOTE,
       '',
-      'debt (outside this change): 2 findings in 1 file',
+      'debt (not from this change): 2 findings in 1 file',
       'src/db/pool.ts:3  warning[forbidden-use]  db may not use api (src/api/orders.ts); its may_use is [db, core]',
       "  why:  a type's may_use names every type its files may use",
       'src/db/pool.ts:4  warning[forbidden-use]  db may not use api (src/api/users.ts); its may_use is [db, core]',

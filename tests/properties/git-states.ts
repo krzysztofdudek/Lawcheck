@@ -170,8 +170,8 @@ export function gitStatesProperties(speed: Speed): Record<string, () => unknown>
           if (change.code !== 2 && full.code !== 2) {
             const a = JSON.parse(change.stdout);
             const b = JSON.parse(full.stdout);
-            assert.deepEqual(a.findings, b.findings.filter((f: { debt: boolean }) => !f.debt), `the change: ${String(cmds)}`);
             const truth = truthChanged(repo);
+            assert.deepEqual(a.findings, b.findings.filter((f: { debt: boolean; file: string }) => !f.debt || truth.has(f.file)), `the change: ${String(cmds)}`);
             const ofTruth = b.findings.filter((f: { file: string; code: string }) => truth.has(f.file) && f.code !== 'uses-not-read').map(key).sort();
             assert.deepEqual(a.findings.filter((f: { code: string }) => f.code !== 'uses-not-read').map(key).sort(), ofTruth, `the files that changed on disk: ${[...truth].join(', ')}; ${String(cmds)}`);
           }

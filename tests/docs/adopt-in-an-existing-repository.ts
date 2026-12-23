@@ -68,7 +68,9 @@ export async function scenario(page: Page): Promise<void> {
     const repo = newRepository(dir, { ...MAIN, '.lawcheck/law.yaml': enforced, '.lawcheck/rules/no-console.mjs': rule });
     git(repo, 'checkout', '-q', '-b', 'unit');
     write(repo, 'src/core/report.ts', page.text('block 1 under "7. Change an old file"') + '\n');
-    const run = await lawcheck(repo, ['check', '--base', 'main']);
+    const old = await lawcheck(repo, ['check', '--base', 'main']);
+    assert.deepEqual([old.code, old.stdout], [0, page.text('block 3 under "7. Change an old file"') + '\n'], 'step 7 says the same of an enforced rule');
+    const run = await lawcheck(repo, ['check', 'src/core/report.ts']);
     assert.deepEqual([run.code, run.stdout], [1, page.text('block 1 under "If it goes wrong"') + '\n']);
   });
 }

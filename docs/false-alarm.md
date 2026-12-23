@@ -164,7 +164,7 @@ lawcheck: PASS  2 changed files (against main), 1 waiver
 note: this change edits the law that judges it: changes .lawcheck/rules/no-console.mjs
 note: this change adds 1 waiver: no-console at src/core/format.ts:6
 
-debt (outside this change): 1 finding in 1 file, 1 waiver
+debt (not from this change): 1 finding in 1 file, 1 waiver
 src/core/round.ts:2  warning[waiver-unused]  the waiver of 'no-console' drops no finding
   why:  a waiver that drops nothing would hide the next finding on its line
 ```
@@ -195,7 +195,7 @@ lawcheck: PASS  3 changed files (against main), 1 waiver
 note: this change edits the law that judges it: changes .lawcheck/rules/no-console.mjs
 note: this change adds 1 waiver: no-console at src/core/format.ts:6
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 ## If it goes wrong

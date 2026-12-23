@@ -108,7 +108,7 @@ $ lawcheck check --full
 lawcheck: PASS  5 files (no base: every file counts as changed)
 note: the paths of a type reach into src/vendor (a repository of its own); Lawcheck does not look into another repository, so no file there is judged
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 To judge the files of `src/vendor`, start a law in that repository.
