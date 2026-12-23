@@ -14,13 +14,14 @@ import { lateBy } from '../harness/time.ts';
 function hangingLawcheck(bench: Bench, pids: string, trap: boolean): void {
   // A shell wherever one can stand in: the process ids must be written before the hook's deadline, and a new node on a loaded macOS runner took longer than 5 seconds to write them.
   if (!WINDOWS) {
-    bench.shell('lawcheck', [...(trap ? ["trap '' TERM"] : []), '/bin/sleep 300 </dev/null >/dev/null 2>&1 &', `echo "$$ $!" > '${pids}'`, 'wait']);
+    bench.shell('lawcheck', [...(trap ? ["trap '' TERM"] : []), '/bin/sleep 300 </dev/null >/dev/null 2>&1 &', `echo "$$ $!" > '${pids}.part'`, `/bin/mv '${pids}.part' '${pids}'`, 'wait']);
     return;
   }
   const ignore = trap ? "process.on('SIGTERM', () => {}); " : '';
   bench.script('lawcheck', [
     `const c = spawn(process.execPath, ['-e', ${JSON.stringify(`${ignore}setTimeout(() => {}, 300000)`)}], { stdio: 'ignore' });`,
-    `writeFileSync(${JSON.stringify(pids)}, process.pid + ' ' + c.pid);`,
+    `writeFileSync(${JSON.stringify(`${pids}.part`)}, process.pid + ' ' + c.pid);`,
+    `renameSync(${JSON.stringify(`${pids}.part`)}, ${JSON.stringify(pids)});`,
     `${ignore}setTimeout(() => {}, 300000);`,
   ]);
 }
@@ -32,7 +33,7 @@ function within(run: HookRun, seconds: number): void {
 
 function hangBench(dir: string) {
   const pids = join(dir, 'pids');
-  fakeWrites(dir, ['pids']);
+  fakeWrites(dir, ['pids', 'pids.part']);
   const gone = async () => {
     assert.ok(existsSync(pids), 'the stand-in lawcheck did not start before the deadline');
     const [a, b] = readFileSync(pids, 'utf8').trim().split(' ').map(Number);

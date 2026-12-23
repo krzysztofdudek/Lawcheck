@@ -43,7 +43,7 @@ export class Bench {
 
   script(name: string, body: string[]): void {
     const path = join(this.bin, name);
-    writeFileSync(path, [`#!${process.execPath}`, "import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';", "import { spawn, spawnSync } from 'node:child_process';", ...body, ''].join('\n'));
+    writeFileSync(path, [`#!${process.execPath}`, "import { appendFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs';", "import { spawn, spawnSync } from 'node:child_process';", ...body, ''].join('\n'));
     chmodSync(path, 0o755);
     // A package manager installs a program on Windows as a .cmd file of this shape.
     if (WINDOWS) writeFileSync(`${path}.cmd`, `@"${process.execPath}" "${path}" %*\r\n`);
