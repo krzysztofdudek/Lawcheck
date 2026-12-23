@@ -228,6 +228,7 @@ async function crossing(dir: string, plugin: Release, program: Release): Promise
   // An agent gives a plugin a folder of its own, and an older plugin keeps the state of a session there.
   const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}`, CLAUDE_PLUGIN_DATA: join(dir, 'plugin-data') };
   const primed = (await runOf(program, repo, ['prime'])).stdout.trim();
+  assert.notEqual(primed, '', `prime of ${program.version} prints the law`);
   for (const agent of AGENTS) {
     const told = await startSession(plugin.plugin!, agent, repo, env);
     assert.ok(told.includes(primed), `the plugin of ${plugin.version} in ${agent.agent} with the program of ${program.version} told the agent:\n${told}`);
