@@ -90,6 +90,24 @@ export interface MemoryRoom {
   allowed: number;
 }
 
+// The settings are the user's, so an agent asks for the number and never writes it.
+export function moreMemory({ bound, allowed }: MemoryRoom): string {
+  if (bound >= allowed) return 'run Lawcheck on a machine with more memory';
+  return `ask the user to raise memory in ${CONFIG} (this machine allows ${mib(allowed)})`;
+}
+
+// The ways out of a limit: what the reader may do, then what only the user decides. Another way may be of either kind, and the reader asks the user once for all of it.
+function waysOut(own: string | null, otherWay: string | null, asked: string | null): string {
+  if (otherWay === null || !otherWay.startsWith(ASK)) return oneOf([own, otherWay, asked]);
+  return oneOf([own, asked === null ? otherWay : `${asked}, or to ${otherWay.slice(ASK.length)}`]);
+}
+
+// The next step where no one file is too much for the step, and all of them are. A run lets each portion go, so narrower types would not help it. Only a rule about the whole project chooses what it reads.
+export function lessOfAll(what: string, otherWay: string): string {
+  const asker = askerOf(what);
+  return waysOut(asker?.types === null ? `keep ${asker.code} from reading so much` : null, otherWay, null);
+}
+
 // The next step where one file is too much for the step that reads it. The name of the step says which rule asked, and so whose code could do without the file.
 export function withoutFile(file: string, what: string, otherWay: string | null = null): string {
   if (what.startsWith('reading what')) {
