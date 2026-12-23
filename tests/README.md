@@ -64,7 +64,7 @@ The first job turns the run red for a job or a test that does not exist, for a c
 
 A run with any input is named `Chosen parts of the release gate`, its last job is named `chosen parts`, and it counts for no release.
 
-After a green gate on `main`, the artifact `profiles` holds what each test file took on Windows and macOS. `node tests/harness/shards.ts plan --measured win32=<file>=<run>` spreads the shards by it, and `darwin` takes the same option.
+After a green gate on `main`, the artifact `profiles` holds what each test file took on Windows and macOS. `node tests/harness/shards.ts plan --measured win32=<file>=<run>` spreads the shards by it, and `darwin` takes the same option. The lead plans both systems after each gate. Between gates nothing on a branch can measure them, so `test 1710` holds the share of files with no measured time for Linux alone.
 
 A new part enters when all of this holds: it names a risk for the user that the daily Linux run cannot show; someone saw it red on a real or a planted fault; it takes at most 12 minutes; it asks no model; and it is clear what to do when it is red.
 
