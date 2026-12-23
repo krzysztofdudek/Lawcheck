@@ -9,15 +9,18 @@ import { assertSameText, errorLines, MiB, run } from './support.ts';
 
 const GiB = 1024 * MiB;
 
-test('test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup\'s page cache and reclaimable slab as left', () => {
+test('test 276: R-83, the memory guard ends a run past its bound, with the file that took more than a quarter of it, and one the system has no room left for, counting a cgroup\'s page cache and reclaimable slab as left', () => {
   const quiet = { rss: 200 * MiB, stepGrowth: 10 * MiB, available: 4 * GiB, total: 16 * GiB };
   assert.equal(memoryCase(quiet), null);
-  assert.equal(memoryCase({ ...quiet, stepGrowth: 384 * MiB + 1 }), 'file');
+  assert.equal(memoryCase({ ...quiet, stepGrowth: 1300 * MiB, rss: 1536 * MiB }), null);
+  assert.equal(memoryCase({ ...quiet, stepGrowth: 384 * MiB + 1, rss: 1536 * MiB + 1 }), 'file');
+  assert.equal(memoryCase({ ...quiet, stepGrowth: 384 * MiB, rss: 1536 * MiB + 1 }), 'run');
   assert.equal(memoryCase({ ...quiet, stepGrowth: null, rss: 1536 * MiB + 1 }), 'run');
   assert.equal(memoryCase({ ...quiet, rss: 1536 * MiB }), null);
-  assert.equal(runBound(GiB), 870 * MiB);
-  assert.equal(memoryCase({ ...quiet, total: GiB, rss: 871 * MiB }), 'run');
+  assert.equal(runBound(GiB), 768 * MiB);
+  assert.equal(memoryCase({ ...quiet, total: GiB, rss: 768 * MiB + 1 }), 'run');
   assert.equal(memoryCase({ ...quiet, available: 128 * MiB - 1 }), 'system');
+  assert.equal(memoryCase({ ...quiet, available: 128 * MiB - 1, stepGrowth: 384 * MiB + 1 }), 'system-file');
   assert.equal(memoryCase({ ...quiet, available: 128 * MiB }), null);
   assert.equal(memoryCase({ ...quiet, available: null }), null);
   const stat = ['anon 10485760', 'file 1021313024', 'shmem 0', 'file_dirty 574619648', 'inactive_file 1021313024', 'active_file 0', 'slab_reclaimable 0', ''].join('\n');
@@ -62,10 +65,10 @@ test('test 277: a file read only for what it declares that takes too much memory
         [
           'lawcheck: ERROR  1 error',
           '',
-          'cs/gen/Big.cs  error[memory-too-large]  the run grew by more than the 384 MiB of memory one file may add while reading what cs/gen/Big.cs declares',
+          'cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares',
           '  why:  a run past its memory would be ended by the system',
           '',
-          'next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again',
+          'next: ask the user to keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again',
           '',
         ].join('\n'),
       );

@@ -1,9 +1,13 @@
-import { MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
+import { Stop, tooManyLines, tooManyNodes } from '../../core/report/errors.js';
+import { HEAVY_BYTES, LINE_BYTES, MEMORY_RESERVE_BYTES, MESSAGE_CHARS, NODE_BYTES, runBound, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
 import { pathsIn, validate, validateProject } from '../../core/rule-answers/validate.js';
+import { countLineEnds } from '../../core/text/lines.js';
 import { count } from '../../core/text/numbers.js';
+import { nodesOf } from '../../protocol/flat-tree.js';
+import { availableToSize, memoryTotal } from '../machine/capacity.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
 import type { AskedOfProject, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -12,7 +16,7 @@ import type { RunnerProcess } from '../processes/runner-program.js';
 import { CallClock } from './clock.js';
 import type { ReadClock } from './clock.js';
 import type { Runners } from './runners.js';
-import type { ProjectAnswer, RuleRun } from '../../core/doors/rules.js';
+import type { ProjectAnswer, RuleRun, Sized } from '../../core/doors/rules.js';
 
 // docs/script-rules.md: 30 seconds for the load and for each call, and 120 for the one call about the whole project. Only a test changes it, from an entry of its own that sets it before it starts the tool; no option, variable or file a user controls reaches it, and a rule runs in a process of its own, which cannot.
 export const LIMITS = { ruleMs: 30_000, projectMs: 120_000 };
@@ -37,6 +41,10 @@ interface Call {
   asked: Set<AskedOfProject>;
 }
 
+const NO_ONE_FILE: Sized = { path: '', chars: 0 };
+
+const sized = ({ path, text }: RuleFile): Sized => ({ path, chars: text.length });
+
 function closeHandle(handle: unknown): void {
   if (handle === undefined || handle === null) return;
   const held = handle as { destroy?(): void; close?(): void };
@@ -60,6 +68,7 @@ export class RuleInRunner {
   private current: Call | null = null;
   private stage = 'in its load';
   private leftover = false;
+  private isFull = false;
   private limitMs: number;
 
   constructor(
@@ -126,6 +135,8 @@ export class RuleInRunner {
 
   private readonly onMessage = (data: unknown, handle: unknown): void => {
     closeHandle(handle);
+    // What was on its way when the rule ended is for nobody. A runner told to end while it starts still says that it is ready, and a rule loaded then would start a clock that nothing stops.
+    if (this.settled) return;
     const message = readFromRunner(data);
     if (message?.kind === 'ready' && !this.started) {
       this.started = true;
@@ -169,7 +180,7 @@ export class RuleInRunner {
   }
 
   private mayBeKept(): boolean {
-    return this.run.shared === true && this.clean && !this.shared.runners.hasClosed(this.child) && this.child.connected;
+    return this.run.shared === true && this.clean && !this.isFull && !this.shared.runners.hasClosed(this.child) && this.child.connected;
   }
 
   private letGo(): void {
@@ -212,15 +223,42 @@ export class RuleInRunner {
     });
   }
 
-  private judging(): void {
+  // One runner at a time judges a file this long, so only then what the run and the system lose of their memory is that file's.
+  private judging({ path, chars }: Sized): void {
+    this.shared.record.step(this.step(), chars > HEAVY_BYTES ? path : '');
+  }
+
+  private step(): string {
+    return `judging the ${this.run.project === undefined ? 'files' : 'whole project'} for ${this.asker()}`;
+  }
+
+  private asker(): string {
     const { project, entry, rule } = this.run;
-    if (project !== undefined) return this.shared.record.step(`judging the whole project for the project-wide rule ${rule}`);
-    this.shared.record.step(`judging the files for the ${entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${rule}`);
+    if (project !== undefined) return `the project-wide rule ${rule}`;
+    return `the ${entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${rule}`;
+  }
+
+  private linesPastMemory(path: string, text: string): Stop | null {
+    if (text.length <= HEAVY_BYTES) return null;
+    const bound = runBound(memoryTotal());
+    const lines = countLineEnds(text);
+    return lines * LINE_BYTES > bound ? new Stop([tooManyLines(this.step(), path, { lines, bound })]) : null;
+  }
+
+  // A runner keeps the room its largest tree took, so where that is much of what the system had left, the next rule gets a runner of its own.
+  private treePastMemory(path: string, value: ProjectAnswer): Stop | null {
+    if (!('tree' in value) || value.tree === null) return null;
+    const nodes = nodesOf(value.tree);
+    const needs = nodes * NODE_BYTES;
+    const left = needs < MEMORY_RESERVE_BYTES ? null : availableToSize();
+    if (left === null) return null;
+    this.isFull ||= needs > left / 2;
+    return needs > left ? new Stop([tooManyNodes(`reading the tree of ${path} for ${this.asker()}`, path, nodes)]) : null;
   }
 
   private callProject(): void {
     this.stage = 'on the whole project';
-    this.judging();
+    this.judging(NO_ONE_FILE);
     this.current = { file: null, serving: 0, asked: new Set() };
     this.ask({ kind: 'project' }, (answer) => {
       const crash = this.take(null, answer);
@@ -233,7 +271,9 @@ export class RuleInRunner {
     const file = this.run.files[index];
     if (file === undefined) return this.finish();
     this.stage = `on ${file.path}`;
-    this.judging();
+    this.judging(sized(file));
+    const past = this.linesPastMemory(file.path, file.text);
+    if (past !== null) return this.end(past);
     this.current = { file, serving: 0, asked: new Set() };
     const payload = { path: file.path, type: file.type?.id ?? null, text: file.text, lines: file.lines };
     this.ask({ kind: 'call', file: payload }, (answer) => {
@@ -300,7 +340,9 @@ export class RuleInRunner {
     this.shared.reads.during(() => serve(what, file)).then(
       (value) => {
         if (this.settled || this.current !== call) return;
-        this.judging();
+        const past = this.treePastMemory(file.path, value);
+        if (past !== null) return this.end(past);
+        this.judging(sized(file));
         this.post({ kind: 'answer', id, value });
         if (--call.serving === 0) this.clock.goOn();
       },
@@ -314,15 +356,18 @@ export class RuleInRunner {
     if (project === undefined || at === undefined || at >= project.list.paths.length) return this.endedByRule();
     if (call.serving++ === 0) this.clock.pause();
     const isOver = () => this.settled || this.current !== call;
-    const deliver = async (value: ProjectAnswer): Promise<void> => {
+    const deliver = async (value: ProjectAnswer, of: Sized): Promise<void> => {
       if (isOver()) return;
-      this.judging();
+      const past = 'text' in value ? this.linesPastMemory(of.path, value.text ?? '') : this.treePastMemory(of.path, value);
+      if (past !== null) return this.end(past);
+      this.isFull ||= of.chars > HEAVY_BYTES;
+      this.judging(of);
       this.clock.goOn();
       await Promise.race([this.sent({ kind: 'answer', id, value }), this.ended.promise]);
       if (--call.serving > 0 && !isOver()) this.clock.pause();
     };
-    const reading = (read: () => Promise<ProjectAnswer>) => this.shared.reads.during(read);
-    project.serve(what, at, { reading, deliver }).catch(this.failed);
+    const reading = <T>(read: () => Promise<T>) => this.shared.reads.during(read);
+    project.serve(what, at, { reading, alone: this.run.alone ?? (async () => undefined), isOver, deliver }).catch(this.failed);
   }
 
   private sent(message: ToRunner): Promise<void> {

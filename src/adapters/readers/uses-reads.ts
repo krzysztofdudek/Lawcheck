@@ -1,6 +1,6 @@
 import { Stop } from '../../core/report/errors.js';
 import type { Use } from '../../core/uses/use.js';
-import { groupOf, isTooLarge, readerOf } from './choose-reader.js';
+import { groupOf, readerOf } from './choose-reader.js';
 import type { ScriptView, ReadOutcome, RuleFileText, RuleUse, RuleUses } from '../../core/doors/readers.js';
 import type { UsesOfRun } from './read-uses.js';
 import type { Reading } from './rule-asks.js';
@@ -36,7 +36,6 @@ export class UsesReads {
     return async (file) => {
       const reader = readerOf(file.path, file.text, this.reading.siblings, this.reading.runes);
       if (!reader.reader) return { uses: null, absent: 'no-reader' };
-      if (reader.view !== null && isTooLarge(reader.view)) return { uses: null, absent: 'too-large' };
       if (!asked) {
         asked = true;
         this.readBound(bound, asker);
@@ -60,8 +59,7 @@ export class UsesReads {
 
   private judgedOf({ path, text }: RuleFileText): Judged[] {
     const reader = readerOf(path, text, this.reading.siblings, this.reading.runes);
-    if (!reader.reader || (reader.view !== null && isTooLarge(reader.view))) return [];
-    return [{ path, view: reader.view }];
+    return reader.reader ? [{ path, view: reader.view }] : [];
   }
 
   // Reading each file alone after a failure would parse a whole name-binding group once per file, so a failure on a judged file takes that file out of the batch, and any other failure splits the batch by language or group and fails the part that shares it.

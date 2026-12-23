@@ -64,24 +64,24 @@ test('test 248: 150,000 files: every one is typed and judged, and the one that b
   });
 });
 
-test('test 249: 4 GiB of text across files stops at the file that passes 128 MiB, as text-too-large', async () => {
+test('test 249: 1 GiB of text across files is judged within the memory of a run', async () => {
   await inTemp(async (dir) => {
     const repo = join(dir, 'r');
     write(repo, '.lawcheck/law.yaml', 'lawcheck: 0.1.0\ntypes:\n  big:\n    paths: ["big/**"]\n');
     git(repo, 'init', '-q', '-b', 'main');
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'law');
-    for (let i = 1; i <= 256; i++) realText(repo, `big/t${String(i).padStart(3, '0')}.ts`, 16 * MiB);
+    for (let i = 1; i <= 64; i++) realText(repo, `big/t${String(i).padStart(3, '0')}.ts`, 16 * MiB);
     const result = await run(repo, ['check', '--base', 'main'], { budget: 'LIMITS_LARGE_RUN_MS' });
-    assert.deepEqual(errorLines(result.stdout), ['big/t009.ts  error[text-too-large]  the text of the files read in this run reaches 150,994,944 bytes with this file, more than the 128 MiB one run may read']);
-    assert.equal(result.code, 2);
+    assert.equal(result.stdout, 'lawcheck: PASS  64 changed files (against main)\n');
+    assert.equal(result.code, 0);
   });
 });
 
 test('test 250: S1-4, S5-2, a text file of 600 MB written whole is file-too-large in check, doctor, explain and try', async () => {
   await withSample(async (s) => {
     realText(s, 'src/core/huge.ts', 600_000_000);
-    const line = 'src/core/huge.ts  error[file-too-large]  the file holds 600,000,000 bytes, more than the 16 MiB a file read as text may hold';
+    const line = 'src/core/huge.ts  error[file-too-large]  the file holds 600,000,000 bytes, more than the 536,870,888 a file read as text may hold';
     for (const args of [['check', '--base', 'main', '--full'], ['explain', 'src/core/huge.ts'], ['try', 'no-todo', 'src/core/tax.ts']]) {
       const result = await run(s, args, { budget: 'LIMITS_RUN_MS' });
       assert.deepEqual(errorLines(result.stdout), [line], args.join(' '));
@@ -308,7 +308,7 @@ test('test 274: in 1 GB, 64 KiB of `a<a,` under may_use ends as memory-too-large
     async (s) => {
       write(s, 'src/core/big.ts', 'a<a,'.repeat(16 * 1024));
       const result = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
-      assert.deepEqual(errorLines(result.stdout), ['src/core/big.ts  error[memory-too-large]  the run grew by more than the 384 MiB of memory one file may add while reading the uses of src/core/big.ts']);
+      assert.deepEqual(errorLines(result.stdout), ['src/core/big.ts  error[memory-too-large]  the run passed the 768 MiB of memory it may hold while reading the uses of src/core/big.ts']);
       assert.equal(result.signal, null);
       assert.equal(result.code, 2);
     },
@@ -325,7 +325,7 @@ test('test 278: in 1 GB with 450 MB held by another process, 64 KiB of `a<a,` en
       async (s) => {
         write(s, 'src/core/big.ts', 'a<a,'.repeat(16 * 1024));
         const result = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
-        assert.deepEqual(errorLines(result.stdout), ['error[memory-too-large]  the system had less than 128 MiB of memory left while reading the uses of src/core/big.ts']);
+        assert.deepEqual(errorLines(result.stdout), ['src/core/big.ts  error[memory-too-large]  the system had less than 128 MiB of memory left while reading the uses of src/core/big.ts']);
         assert.equal(result.signal, null);
         assert.equal(result.code, 2);
       },

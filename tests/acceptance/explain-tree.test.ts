@@ -57,7 +57,6 @@ test('test 952: explain --tree of a file with no tree prints why, as tree() give
       '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n',
       'src/run.ts': RUN_TS,
       'src/notes.md': '# Notes\n',
-      'src/big.ts': `// ${'x'.repeat(512 * 1024)}\n`,
     });
     write(repo, 'src/logo.ts', new Uint8Array([0, 1, 2, 3]));
     symlinkSync('run.ts', join(repo, 'src', 'link.ts'));
@@ -69,7 +68,6 @@ test('test 952: explain --tree of a file with no tree prints why, as tree() give
       assert.deepEqual([json.code, JSON.parse(json.stdout)], [0, { schema: 'lawcheck-explain/0', subject: 'tree', path, language, absent: reason, nodes: null }], path);
     };
     await absent(null, 'src/notes.md', { line: 'src/notes.md  no tree: no-reader, no reader reads the language of this file, or a Vue or Svelte file has no script block', language: null, reason: 'no-reader' });
-    await absent(null, 'src/big.ts', { line: 'src/big.ts  typescript  no tree: too-large, the parsed text holds more than 512 KiB', language: 'typescript', reason: 'too-large' });
     await withCopy(async (copy) => {
       writeFileSync(join(copy.dir, 'dist', 'grammars', 'tree-sitter-typescript.wasm'), 'x');
       await absent(copy.cli, 'src/run.ts', { line: 'src/run.ts  typescript  no tree: reader-failed, Lawcheck could not load the grammar of typescript, or the parser failed on the file', language: 'typescript', reason: 'reader-failed' });

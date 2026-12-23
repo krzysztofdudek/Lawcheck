@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { filesOfTypes, typeFiles as typeFilesFrom } from '../../dist/core/law/typing.js';
 import type { Law } from '../../dist/core/law/law.js';
-import { TextTooLarge } from '../../dist/core/report/errors.js';
 import { decode, isBinary, splitLines } from '../../dist/core/text/lines.js';
 
 const typeFiles = (_root: string, paths: string[], law: Law, { read, binaryAt = () => false }: { read: (path: string) => Uint8Array; binaryAt?: (path: string) => boolean }) => typeFilesFrom(paths, law, { read: Object.assign((path: string) => read(path), { startsBinary: (path: string) => isBinary(read(path)) }), binaryAt, step: () => {} });
@@ -124,7 +123,7 @@ test('R-44: a file that matches two types of one level is an overlap, named with
   assert.deepEqual(deep.overlaps.map((o) => [o.file, o.message]), [['src/x.ts', "the file matches the types 'one' and 'two' of one level"], ['src/y.ts', "the file matches the types 'one' and 'two' of one level"]]);
 });
 
-test('R-44: files that cannot be read are listed in the order given, and a run past its text limit stops there', () => {
+test('R-44: files that cannot be read are listed in the order given', () => {
   const law = lawOf('types:\n  all:\n    paths: ["src/**"]\n');
   const denied = (code: string) => Object.assign(new Error(code), { code });
   const read: string[] = [];
@@ -135,15 +134,6 @@ test('R-44: files that cannot be read are listed in the order given, and a run p
   } });
   assert.deepEqual(result.unreadable.map((e) => [e.code, e.file, e.message]), [['file-unreadable', 'src/a.ts', 'the file cannot be read (EACCES)'], ['file-unreadable', 'src/b.ts', 'the file cannot be read (EISDIR)']]);
   assert.deepEqual(result.typed.map((f) => f.path), ['src/c.ts']);
-  const stopped: string[] = [];
-  const full = typeFiles('/nowhere', ['src/a.ts', 'src/b.ts', 'src/c.ts'], law, { read: (path) => {
-    stopped.push(path);
-    if (path === 'src/b.ts') throw new TextTooLarge(path, 123456789);
-    return bytes('x\n');
-  } });
-  assert.deepEqual(stopped, ['src/a.ts', 'src/b.ts']);
-  assert.deepEqual(full.typed.map((f) => f.path), ['src/a.ts']);
-  assert.deepEqual(full.unreadable.map((e) => [e.code, e.file]), [['text-too-large', 'src/b.ts']]);
 });
 
 test('R-44: a file keeps each rule of its types once, in the order they come down the chain', () => {

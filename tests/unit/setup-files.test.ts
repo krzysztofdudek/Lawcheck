@@ -7,7 +7,7 @@ import { loadRuleFiles as loadRuleFilesWith, ruleFileErrors as ruleFileErrorsWit
 import { lawErrors as lawErrorsWith, loadLaw as loadLawWith } from '../../dist/steps/opening/work-law.js';
 import { isReadThroughLink as linked } from '../../dist/adapters/disk/places.js';
 import { onceReader } from '../../dist/adapters/disk/once-reader.js';
-import { Stop, TextTooLarge } from '../../dist/core/report/errors.js';
+import { Stop } from '../../dist/core/report/errors.js';
 import { isBinary } from '../../dist/core/text/lines.js';
 import { hide, useKeys } from '../../dist/keys.js';
 import { tools } from '../../dist/thread.js';
@@ -29,34 +29,24 @@ const ruleFileErrors = (root: string, law: Law) => ruleFileErrorsWith(tools, roo
 
 const loadRuleFiles = (root: string, law: Law, withContext?: boolean) => loadRuleFilesWith(tools, root, law, withContext);
 
-test('R-43: a file read twice is counted once, a binary one stays binary, a failure stays the same failure, and a run reads at most 128 MiB', async () => {
+test('R-43: a file read twice gives the same bytes, a binary one stays binary, and a failure stays the same failure', async () => {
   await inTemp(async (dir) => {
-    const MiB = 1024 * 1024;
-    const line = `${'x'.repeat(99)}\n`;
-    const full = Buffer.concat([Buffer.from(line.repeat(Math.floor((16 * MiB) / 100))), Buffer.alloc((16 * MiB) % 100, 0x79)]);
-    assert.equal(full.length, 16 * MiB);
-    for (let i = 0; i < 8; i++) write(dir, `f${i}.txt`, full);
     write(dir, 'one.txt', 'x\n');
     write(dir, 'bin.dat', Buffer.from([1, 0, 2]));
     const read = onceReader(dir);
-    assert.equal(read('f0.txt').length, 16 * MiB);
-    assert.equal(read('f0.txt').length, 16 * MiB);
+    assert.deepEqual([...read('one.txt')], [...Buffer.from('x\n')]);
+    assert.deepEqual([...read('one.txt')], [...Buffer.from('x\n')]);
     assert.equal(isBinary(read('bin.dat')), true);
     assert.equal(isBinary(read('bin.dat')), true);
-    for (let i = 1; i < 8; i++) assert.equal(read(`f${i}.txt`).length, 16 * MiB);
-    assert.equal(read('f7.txt').length, 16 * MiB);
     let failure: unknown;
     try {
-      read('one.txt');
+      read('missing.txt');
     } catch (error) {
       failure = error;
     }
-    assert.ok(failure instanceof TextTooLarge);
-    assert.equal(failure.path, 'one.txt');
-    assert.equal(failure.bytes, 128 * MiB + 2);
-    assert.throws(() => read('one.txt'), (error: unknown) => error === failure);
-    assert.throws(() => read('missing.txt'), (error: unknown) => (error as { code?: string }).code === 'ENOENT');
-    assert.equal(read('f3.txt').length, 16 * MiB);
+    assert.equal((failure as { code?: string }).code, 'ENOENT');
+    write(dir, 'missing.txt', 'here now\n');
+    assert.throws(() => read('missing.txt'), (error: unknown) => error === failure);
   });
 });
 

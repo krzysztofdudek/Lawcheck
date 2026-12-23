@@ -73,7 +73,7 @@ const ABSENT_RULE = `export async function check({ files: [file] }) {
 }
 `;
 
-test('test 775: a file over the size limit, a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run', async () => {
+test('test 775: a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run, and a large file has its tree', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, {
       '.lawcheck/law.yaml': ABSENT_LAW,
@@ -91,7 +91,7 @@ test('test 775: a file over the size limit, a language with no reader and a read
     assert.deepEqual(said(await lawcheck(repo, ['check', '--json'])), [
       'src/a.ts  tree program, uses 1',
       'src/b.ts  tree program, uses 0',
-      'src/big.ts  tree too-large, uses too-large',
+      'src/big.ts  tree program, uses 0',
       'src/notes.md  tree no-reader, uses no-reader',
     ]);
     await withCopy(async (copy) => {
@@ -99,7 +99,7 @@ test('test 775: a file over the size limit, a language with no reader and a read
       assert.deepEqual(said(await lawcheckAt(copy.cli, repo, ['check', '--json'])), [
         'src/a.ts  tree reader-failed, uses reader-failed',
         'src/b.ts  tree reader-failed, uses reader-failed',
-        'src/big.ts  tree too-large, uses too-large',
+        'src/big.ts  tree reader-failed, uses reader-failed',
         'src/notes.md  tree no-reader, uses no-reader',
       ]);
       const tried = await lawcheckAt(copy.cli, repo, ['try', 'absent', 'src/a.ts']);

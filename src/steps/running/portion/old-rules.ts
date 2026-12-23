@@ -46,8 +46,8 @@ function treeState(answer: Answered): string {
 
 async function stateNow({ root, readers, today }: OldRules, { now }: OldFile): Promise<string> {
   const file = { path: now.path, text: now.text() };
-  const { absent, nodes } = await readers.wholeTree({ root, ...today, typed: [], cacheWrites: false }, file);
-  return absent ?? (nodes?.some(({ type }) => type === 'ERROR') === true ? 'broken' : 'whole');
+  const serve = readers.open({ root, ...today, typed: [], cacheWrites: false, threads: 1 }).serve([file]);
+  return treeState(await serve('tree', file));
 }
 
 // What a rule finds in a text that did not parse, or that no reader could read, may come from that alone. It is compared only when the text of today is in the same state.

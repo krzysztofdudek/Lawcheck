@@ -2,11 +2,11 @@ import type { StepRecordDoor } from '../../../core/doors/machine.js';
 import type { TypeDef } from '../../../core/law/law.js';
 import type { Read } from '../../../core/law/typing.js';
 import { decode, splitLines } from '../../../core/text/lines.js';
-import { MiB } from '../../../core/text/numbers.js';
+import { PORTION_BYTES } from '../../../core/report/limits.js';
 import { bytesOf } from '../../opening/work-files.js';
 
-// How much code a run judges at a time, as decision 245 measured it. Only a test changes it: no option, variable or file a user controls reaches it.
-export const PORTION = { bytes: 8 * MiB };
+// Only a test changes it: no option, variable or file a user controls reaches it.
+export const PORTION = { bytes: PORTION_BYTES };
 
 // A file to judge. Its type is null only where a rule is tried on a file no type takes.
 export interface Judged<Type extends TypeDef | null = TypeDef> {
@@ -63,15 +63,22 @@ export async function inPortions<Type extends TypeDef | null>(
   } while (at < files.length);
 }
 
-// The file that no longer fits is read again with its own portion, so no portion holds a text that is not its own.
+function isPast(bytes: number): boolean {
+  return bytes > PORTION.bytes;
+}
+
+// The cut goes by the size a source knows before it reads the file, so a very large file is not held beside the portion before it. Where a source knows none, the file that no longer fits is read again with its own portion.
 function nextPortion<Type extends TypeDef | null>({ record, source }: Tools, files: Judged<Type>[], from: number) {
   const portion: PortionFile<Type>[] = [];
   let bytes = 0;
   for (const [index, { path, type, rules }] of files.slice(from).entries()) {
-    record.step(`reading ${path}`);
+    record.step(`reading ${path}`, path);
+    const next = from + index;
+    const { sizeOf } = source.read;
+    if (portion.length > 0 && sizeOf !== undefined && isPast(bytes + bytesOf(sizeOf, path))) return { portion, next };
     const read = bytesOf(source.read, path);
     bytes += read.length;
-    if (portion.length > 0 && bytes > PORTION.bytes) return { portion, next: from + index };
+    if (portion.length > 0 && isPast(bytes)) return { portion, next };
     portion.push(new LinedFile(path, type, rules, decode(read)));
   }
   return { portion, next: files.length };

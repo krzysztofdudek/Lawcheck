@@ -32,7 +32,7 @@ export function check({ files }) {
 
 To ask what kind a file is, call `file.is('library')`. A comparison such as `type === 'library'` is false for a file of a subtype of `library`, so a rule written that way stops finding what it looks for once someone adds a subtype.
 
-Lawcheck reads the tree and the uses only when the rule calls `tree()` or `uses()`. For a rule that calls neither, Lawcheck parses nothing. Lawcheck parses a file once for its trees, and every rule that calls `tree()` on it gets that tree. It keeps the trees of one [portion](#calls) at a time, while they stay within their bound: a third of the memory a run may hold, and at most a quarter of what the system can give as the run starts. Once the kept trees reach that bound, or the memory guard asks for their memory, Lawcheck parses the file again for each rule that asks. On a check of many files it parses several files at once, on up to four threads and never more than the machine has processors. It starts no thread on one processor, or when the system can give less than 1 GiB as the run starts. Within one call of `check`, a second call of `tree()` or `uses()` returns the promise of the first. A rule may keep a file from an earlier call of `check`. On that file, `tree()` rejects with `tree() was called after its call of check ended`. `uses()` rejects with the same message, with `uses()` in place of `tree()`. In a [companion](reviewer-rules.md#files-for-each-judged-file) the message names `companion` in place of `check`.
+Lawcheck reads the tree and the uses only when the rule calls `tree()` or `uses()`. For a rule that calls neither, Lawcheck parses nothing. Lawcheck parses a file once in its portion, and every rule that calls `tree()` on it gets that tree. When the type of the file has a `may_use` list in force, the same parse gives its uses. It keeps the trees of one [portion](#calls) at a time, while they stay within their bound: a third of the memory a run may hold, and at most a quarter of what the system can give as the run starts. Once the kept trees reach that bound, or the memory guard asks for their memory, Lawcheck parses the file again for each rule that asks. On a check of many files it reads several files at once, on up to four threads and never more than the machine has processors. It starts no thread on one processor, or when the system can give less than 1 GiB as the run starts. Within one call of `check`, a second call of `tree()` or `uses()` returns the promise of the first. A rule may keep a file from an earlier call of `check`. On that file, `tree()` rejects with `tree() was called after its call of check ended`. `uses()` rejects with the same message, with `uses()` in place of `tree()`. In a [companion](reviewer-rules.md#files-for-each-judged-file) the message names `companion` in place of `check`.
 
 In `path`, Lawcheck writes a backslash, a line feed, a carriage return and a byte that is not UTF-8 as `\\`, `\n`, `\r` and `\xHH`. A `path` written that way no longer names the file on disk, so read the file's text from `text`.
 
@@ -117,12 +117,11 @@ A Vue or Svelte file gets the tree of its script blocks. Lawcheck parses that fi
 
 The tree of a file depends on its path and its text. The tree of a C or C++ header also depends on the other files of its folder: they decide whether Lawcheck reads it as C or as C++ ([Languages and uses](languages.md)). A [plain check](concepts.md#plain-check) and `--full` give a rule the same tree for the same file.
 
-The tree is absent in three cases:
+The tree is absent in two cases:
 
 | `absent` | When |
 |---|---|
 | `no-reader` | no reader reads the file's language ([Languages and uses](languages.md)), or a Vue or Svelte file has no script block |
-| `too-large` | the parsed text holds more than 512 KiB; Lawcheck reads the uses of no file larger than that either |
 | `reader-failed` | Lawcheck cannot load the grammar of the language, or the parser fails on the file |
 
 An absent tree stops nothing. The rule decides what to report for that file.
@@ -155,7 +154,7 @@ Lawcheck sets the keys of the object that `tree()` gives and the keys of each no
 | Key | Value |
 |---|---|
 | `uses` | the uses the reader found, in the order of the file, or null when they are absent |
-| `absent` | null, or why the uses are absent: `no-reader`, `too-large` or `reader-failed`, as for the tree |
+| `absent` | null, or why the uses are absent: `no-reader` or `reader-failed`, as for the tree |
 
 A Vue or Svelte file with no script block gets an empty list of uses. Its tree is absent with `no-reader`.
 

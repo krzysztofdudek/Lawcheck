@@ -171,9 +171,9 @@
     "id": "types-text-limit-stops",
     "promise": "R-44",
     "file": "src/core/law/typing.ts",
-    "find": "if (error instanceof TextTooLarge) break;",
-    "replace": "if (error instanceof TextTooLarge) continue;",
-    "killedBy": "R-44: files that cannot be read are listed in the order given, and a run past its text limit stops there"
+    "find": "unreadable.push(readError(path, error));",
+    "replace": "unreadable.unshift(readError(path, error));",
+    "killedBy": "R-44: files that cannot be read are listed in the order given"
   },
   {
     "id": "providers-fragment-alone",
@@ -195,9 +195,9 @@
     "id": "setup-run-text-limit",
     "promise": "R-43",
     "file": "src/adapters/disk/once-reader.ts",
-    "find": "if (total > RUN_TEXT_BYTES) throw new TextTooLarge(path, total);",
-    "replace": "if (total > RUN_TEXT_BYTES * 2) throw new TextTooLarge(path, total);",
-    "killedBy": "R-43: a file read twice is counted once, a binary one stays binary, a failure stays the same failure, and a run reads at most 128 MiB"
+    "find": "looks.set(path, error as Error);",
+    "replace": "void path;",
+    "killedBy": "R-43: a file read twice gives the same bytes, a binary one stays binary, and a failure stays the same failure"
   },
   {
     "id": "setup-ci-services",
@@ -307,17 +307,17 @@
     "id": "limit-step-memory",
     "promise": "test 276",
     "file": "src/core/report/limits.ts",
-    "find": "export const STEP_MEMORY_BYTES = 384 * MiB;",
-    "replace": "export const STEP_MEMORY_BYTES = 385 * MiB;",
-    "killedBy": "test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
+    "find": "const FILE_SHARE = 1 / 4;",
+    "replace": "const FILE_SHARE = 1 / 3;",
+    "killedBy": "test 276: R-83, the memory guard ends a run past its bound, with the file that took more than a quarter of it, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
   },
   {
     "id": "limit-memory-reserve",
     "promise": "test 276",
     "file": "src/core/report/limits.ts",
-    "find": "read.available < MEMORY_RESERVE_BYTES) return 'system';",
-    "replace": "read.available <= MEMORY_RESERVE_BYTES) return 'system';",
-    "killedBy": "test 276: R-83, the memory guard ends a run whose file grows by 384 MiB, a run past its bound, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
+    "find": "read.available < MEMORY_RESERVE_BYTES",
+    "replace": "read.available <= MEMORY_RESERVE_BYTES",
+    "killedBy": "test 276: R-83, the memory guard ends a run past its bound, with the file that took more than a quarter of it, and one the system has no room left for, counting a cgroup's page cache and reclaimable slab as left"
   },
   {
     "id": "limit-cgroup-slab",
@@ -328,20 +328,28 @@
     "killedBy": "R-79: the readings of a cgroup that charges slab, as the CI runner gives them, leave 450 MiB where only its page cache counted 127, and a kernel that charges no slab gives what the page cache alone gave"
   },
   {
-    "id": "limit-file-bytes",
-    "promise": "test 232",
-    "file": "src/adapters/disk/read-file.ts",
-    "find": "if (size > limit) throw new FileTooLarge(path, size);",
-    "replace": "if (size >= limit) throw new FileTooLarge(path, size);",
-    "killedBy": "test 232: a text file of exactly 16 MiB is judged, and one byte more is file-too-large"
+    "id": "large-file-counts-on",
+    "promise": "test 2169",
+    "file": "src/watches.ts",
+    "find": "this.fileRss = rss - Math.max(0, back?.grown ?? 0);",
+    "replace": "this.fileRss = rss;",
+    "killedBy": "test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took"
   },
   {
-    "id": "limit-file-lines",
-    "promise": "test 262",
+    "id": "large-file-gives-back",
+    "promise": "test 2169",
+    "file": "src/watches.ts",
+    "find": "largest.grown -= Math.max(0, lastRss - rss);",
+    "replace": "largest.grown -= 0;",
+    "killedBy": "test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took"
+  },
+  {
+    "id": "limit-file-bytes",
+    "promise": "test 1911",
     "file": "src/adapters/disk/read-file.ts",
-    "find": "if (lines > FILE_LINES) throw new FileTooLarge(path, got, lines);",
-    "replace": "if (lines >= FILE_LINES) throw new FileTooLarge(path, got, lines);",
-    "killedBy": "test 262: a text file may hold 1,048,576 lines, and one more line is file-too-large"
+    "find": "if (size > limit) throw new FileTooLarge(path, size, limit);",
+    "replace": "if (size >= limit) throw new FileTooLarge(path, size, limit);",
+    "killedBy": "test 1911: a file may hold as many bytes as the longest text, and one byte more is file-too-large"
   },
   {
     "id": "check-max-chars",
@@ -355,8 +363,8 @@
     "id": "check-waiver-taken",
     "promise": "S1-15",
     "file": "src/core/judgement/judge.ts",
-    "find": "other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0",
-    "replace": "other !== waiver && other.rule === waiver.rule && other.covers !== waiver.covers && other.waived > 0",
+    "find": "const taken = used.get(coverOf(waiver));",
+    "replace": "const taken = used.get(waiver.rule);",
     "killedBy": "S1-15: of two waivers of one rule that cover one line, the unused one names the waiver that takes the findings"
   },
   {
@@ -579,8 +587,8 @@
     "id": "rules-again-alone",
     "promise": "test 1398",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "!fresh && tried.timed !== true",
-    "replace": "!fresh && tried.timed === true",
+    "find": "in first.outcome && first.timed !== true",
+    "replace": "in first.outcome && first.timed === true",
     "killedBy": "test 1398: the findings of a rule count toward the run once, whether it ran in a shared runner or again alone"
   },
   {
@@ -619,8 +627,8 @@
     "id": "rules-fresh-once",
     "promise": "test 1403",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "'crash' in tried.outcome && !fresh && tried.timed",
-    "replace": "'crash' in tried.outcome && tried.timed",
+    "find": "held !== null && 'crash' in first.outcome",
+    "replace": "'crash' in first.outcome",
     "killedBy": "test 1403: a rule that crashes as the first rule of a fresh runner runs once, and a rule that crashes after another rule of its runner runs again alone"
   },
   {
@@ -685,7 +693,7 @@
     "file": "src/adapters/readers/extraction.ts",
     "find": "this.declared.push({ path, language, ...known });",
     "replace": "void [path, language, known];",
-    "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary"
+    "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, of whatever size it is, and is passed over when it is binary"
   },
   {
     "id": "readers-resolver-after-unreadable",
@@ -987,9 +995,9 @@
     "id": "too-large-said-no-reader",
     "promise": "test 775",
     "file": "src/adapters/readers/uses-reads.ts",
-    "find": "absent: 'too-large' }",
-    "replace": "absent: 'no-reader' }",
-    "killedBy": "test 775: a file over the size limit, a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run"
+    "find": "return { uses: null, absent: 'no-reader' };",
+    "replace": "return { uses: null, absent: 'reader-failed' };",
+    "killedBy": "test 775: a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run, and a large file has its tree"
   },
   {
     "id": "law-from-rules-of-the-change",
@@ -1212,7 +1220,7 @@
     "promise": "test 2100",
     "file": "src/steps/running/portion/old-rules.ts",
     "find": "what === 'uses' && answer.absent === null",
-    "replace": "what === 'uses' && answer.absent === 'too-large'",
+    "replace": "what === 'uses' && answer.absent === 'no-reader'",
     "killedBy": "test 2100: a finding from the uses of an old text that did not parse is not taken for the base's either"
   },
   {
@@ -1451,8 +1459,8 @@
     "id": "project-hang",
     "promise": "test 2212",
     "file": "src/adapters/rule-host/rule-run.ts",
-    "find": "      this.judging();\n      this.clock.goOn();\n",
-    "replace": "      this.judging();\n",
+    "find": "      this.judging(of);\n      this.clock.goOn();\n",
+    "replace": "      this.judging(of);\n",
     "killedBy": "test 2212: such a rule that asks for every text at once and hangs on the first is stopped at its limit and named alone"
   },
   {
@@ -1512,14 +1520,6 @@
     "killedBy": "test 2221: a file too large that such a rule reads, or names a line of, is one for the rule to leave alone, since no type may take it"
   },
   {
-    "id": "project-text-too-large",
-    "promise": "test 2223",
-    "file": "src/steps/running/project-rules.ts",
-    "find": "if (code === 'text-too-large') return",
-    "replace": "if (code === 'usage') return",
-    "killedBy": "test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of"
-  },
-  {
     "id": "project-scope-json",
     "promise": "test 2170",
     "file": "src/output/check.ts",
@@ -1550,5 +1550,61 @@
     "find": "if (wait > 0) await machine.sleep(wait);",
     "replace": "if (wait < 0) await machine.sleep(wait);",
     "killedBy": "test 403: what openai answers"
+  },
+  {
+    "id": "project-alone",
+    "promise": "test 2160",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (of.chars > HEAVY_BYTES) await alone();",
+    "replace": "if (of.chars < 0) await alone();",
+    "killedBy": "test 2160: a long file such a rule asks for comes once the rules beside it have ended, and they run again after it"
+  },
+  {
+    "id": "project-again-gives-way",
+    "promise": "test 2280",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const second = await drive({ quiet: true }, null);",
+    "replace": "const second = await drive({ quiet: true, giveUp: new AbortController().signal }, null);",
+    "killedBy": "test 2280: such a rule that crashes in a runner another rule used, and runs again when a third one asks for a long file, gives way to it and is named"
+  },
+  {
+    "id": "project-ended-while-waiting",
+    "promise": "test 2166",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "  if (isOver()) return;\n  const answer",
+    "replace": "  const answer",
+    "killedBy": "test 2166: a rule that ends while its ask for a long file waits for the others has that file parsed for nobody"
+  },
+  {
+    "id": "ended-rule-hears-nothing",
+    "promise": "test 2167",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "    if (this.settled) return;\n    const message",
+    "replace": "    const message",
+    "killedBy": "test 2167: a rule that gives way while its runner starts sends it nothing when the runner is ready after all"
+  },
+  {
+    "id": "project-long-named",
+    "promise": "test 2161",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "      this.isFull ||= of.chars > HEAVY_BYTES;\n      this.judging(of);",
+    "replace": "      this.isFull ||= of.chars > HEAVY_BYTES;\n      this.judging(NO_ONE_FILE);",
+    "killedBy": "test 2161: while such a rule holds a long file it asked for, the step has the name of that file, and of none after a short one"
+  },
+  {
+    "id": "project-past-memory",
+    "promise": "test 2162",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "      if (past !== null) return this.end(past);\n      this.isFull",
+    "replace": "      if (past === undefined) return this.end(past);\n      this.isFull",
+    "killedBy": "test 2162: a text or a tree too large for the memory there is does not reach such a rule, and ends the run with the name of its file and the rule"
+  },
+  {
+    "id": "own-file-limit-named",
+    "promise": "test 2165",
+    "file": "src/core/report/errors.ts",
+    "find": "const own = most < FILE_TEXT_BYTES ?",
+    "replace": "const own = most < 0 ?",
+    "killedBy": "test 2165: the step for a file too large names the limit that file has, which is lower for a file of Lawcheck itself"
   }
 ]

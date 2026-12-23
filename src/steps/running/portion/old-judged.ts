@@ -1,4 +1,4 @@
-import type { Reads } from '../../../core/rule-answers/shapes.js';
+import type { RawFinding, Reads } from '../../../core/rule-answers/shapes.js';
 import type { RulesDoor, RulesTime } from '../../../core/doors/rules.js';
 import { judge } from '../../../core/judgement/judge.js';
 import type { FoundInRun } from '../../../core/judgement/judge.js';
@@ -82,7 +82,6 @@ async function orUncompared<T>(work: () => Promise<T>, failed: (why: Why) => voi
 
 interface Judging {
   run: OldRun;
-  state: OldState;
   rules: OldRules;
   uses: UsesOfRun;
   budget: FindingBudget;
@@ -98,8 +97,28 @@ function takeNewLines({ waiversOf, newLines }: Collected, files: OldFile[], foun
   }
 }
 
+// A text too large for a rule or a reader ends the judgement of all the texts beside it, so each of them is then judged by itself, and only one that fails again stays uncompared.
+async function judgeByRules({ run, rules, collected }: Judging, files: OldFile[]): Promise<RawFinding[]> {
+  const judged = (some: OldFile[], failed: (why: Why) => void) => {
+    return orUncompared(() => run.time.during(() => runOnOldTexts(rules, some)), failed);
+  };
+  const together = files.length > 1 ? await judged(files, () => undefined) : null;
+  const answers = together === null ? [] : [together];
+  for (const file of together === null ? files : []) {
+    const alone = await judged([file], (why) => collected.uncompared.push({ rule: null, file: file.now.path, why }));
+    if (alone !== null) answers.push(alone);
+  }
+  for (const { uncompared, reading } of answers) {
+    collected.uncompared.push(...uncompared);
+    for (const [rule, reads] of reading) collected.reading.set(rule, reads);
+  }
+  const raw = answers.flatMap((answer) => answer.raw);
+  for (const finding of raw) collected.raw.push(finding);
+  return raw;
+}
+
 async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: Map<string, string>): Promise<void> {
-  const { run, state, rules, uses, budget, collected } = judging;
+  const { run, uses, budget, collected } = judging;
   const files: OldFile[] = portion.map(({ path, type, rules: bound, text, lines }) => {
     const now = present(nowOf.get(path));
     return { path, type, rules: bound, text, lines, now: { path: now, text: () => decode(bytesOf(run.read, now)) } };
@@ -107,18 +126,15 @@ async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: 
   const failed = (rule: string | null) => (why: Why) => {
     for (const { now } of files) collected.uncompared.push({ rule, file: now.path, why });
   };
-  const answers = await orUncompared(() => run.time.during(() => runOnOldTexts(rules, files)), failed(null));
-  for (const finding of answers?.raw ?? []) collected.raw.push(finding);
-  for (const one of answers?.uncompared ?? []) collected.uncompared.push(one);
-  for (const [rule, reads] of answers?.reading ?? []) collected.reading.set(rule, reads);
   const using = portion.filter(({ path }) => run.wanted.get(present(nowOf.get(path)))?.has(FORBIDDEN) === true);
+  uses.expect(using);
+  const raw = await judgeByRules(judging, files);
   const used = using.length === 0 ? null : await orUncompared(() => uses.judge(using), failed(FORBIDDEN));
   for (const one of used?.forbidden ?? []) collected.forbidden.push(structuredClone(one));
   const waivers = await orUncompared(async () => readWaivers(run.law, portion, budget), failed(null));
   // A file whose waivers were not read is not compared, and the judgement still asks for its waivers.
   for (const { path } of files) collected.waiversOf.set(path, structuredClone(waivers?.get(path) ?? { waivers: [], problems: [] }));
-  takeNewLines(collected, files, new Set([...(answers?.raw ?? []), ...(used?.forbidden ?? [])].map(({ file }) => file)));
-  state.view.letGo();
+  takeNewLines(collected, files, new Set([...raw, ...(used?.forbidden ?? [])].map(({ file }) => file)));
 }
 
 // Judges the texts of the base by the rules that found something in the texts of today. It starts when every portion of the run is judged, so what fails here takes nothing from the run, and the answer does not depend on which other files the run had.
@@ -138,7 +154,7 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
   const uses = new UsesOfRun(tools.readers, { ...state.viewOfUses, run: tasks, changed: new Set() });
   try {
     await inPortions({ record: tools.record, source: state.view }, tasks, (portion) => {
-      return judgeOldPortion({ run, state, rules, uses, budget, collected }, portion, nowOf);
+      return judgeOldPortion({ run, rules, uses, budget, collected }, portion, nowOf);
     });
   } finally {
     await runners.close();
@@ -160,7 +176,7 @@ function foundIn(state: OldState, run: OldRun, tasks: OldTask[], collected: Coll
   const changed = new Set([...tasks.map(({ path }) => path), ...untyped.map(({ file }) => file)]);
   const { findings } = judge(
     { law: run.law, files: tasks, reviewers: run.reviewers, changed, base: null, mode: 'change', strict: false },
-    { raw, builtIn: [], uses: { forbidden, notRead: [], unresolved: [], tooLarge: [] }, untyped, waiversOf, added: null },
+    { raw, builtIn: [], uses: { forbidden, notRead: [], unresolved: [] }, untyped, waiversOf, added: null },
   );
   const nowOf = new Map([...run.wanted.keys()].map((now) => [state.pathOf(now), now]));
   return { findings: findings.map((found) => ({ ...found, file: nowOf.get(found.file) ?? found.file })), newLines, uncompared };

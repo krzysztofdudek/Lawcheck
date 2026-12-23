@@ -342,7 +342,7 @@ On Linux and macOS, each name in the path may hold at most 255 bytes. The whole 
 
 Each line below the first is a named node, indented under its parent, with its field, its type and its line. A node with no named node below it also shows its text. The output stops at 12 levels, and a line there says how many named nodes lie below. It also stops at 200 nodes, and its last line says how many follow. With `--json`, the document holds every node.
 
-The tree depends on the file's path and text, so `--tree` also prints the tree of a file that git does not track and of a file with no type. It reads no law. A file with no tree gets one line with the reason, `no-reader`, `too-large` or `reader-failed`, and exit 0. A folder, a file that does not exist, a symbolic link and a binary file end the command with `usage`.
+The tree depends on the file's path and text, so `--tree` also prints the tree of a file that git does not track and of a file with no type. It reads no law. A file with no tree gets one line with the reason, `no-reader` or `reader-failed`, and exit 0. A folder, a file that does not exist, a symbolic link and a binary file end the command with `usage`.
 
 ### --type `<id>`
 

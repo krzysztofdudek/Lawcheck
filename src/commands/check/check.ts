@@ -150,7 +150,7 @@ interface Found extends ReviewStates {
 }
 
 function nothingFound({ base }: Change): Found {
-  const uses = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
+  const uses = { forbidden: [], notRead: [], unresolved: [] };
   const project = { raw: [], waiversOf: new Map(), typeOf: new Map() };
   return { raw: [], builtIn: [], asks: [], project, uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
@@ -207,6 +207,7 @@ interface Judging extends Omit<ToJudge, 'run'> {
 async function judgePortion({ law, read, kinds }: Front, judging: Judging, portion: PortionFile[]): Promise<void> {
   const { options, change: { changed }, reviews, budget, found, faults, rules, ofRules, time, untyped, atFork } = judging;
   const { total, chars } = ofRules;
+  judging.uses.expect(portion);
   const raw = await faults.at(STEP.rules, () => time.during(() => runScripts(rules, boundTo(kinds.scripts, portion), ofRules)));
   budget.addAt(ofRules.total - total, ofRules.chars - chars);
   const paired = pairedWith(kinds.reviewers, portion);
@@ -244,7 +245,6 @@ function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Omit
   append(found.uses.forbidden, own.forbidden);
   append(found.uses.unresolved, own.unresolved);
   append(found.uses.notRead, uses.notRead);
-  append(found.uses.tooLarge, uses.tooLarge);
 }
 
 // A list of findings can be longer than the arguments a call may have.

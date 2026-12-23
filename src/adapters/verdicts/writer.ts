@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FILE_TEXT_BYTES } from '../../core/report/limits.js';
+import { OWN_FILE_BYTES } from '../../core/report/limits.js';
 import { ATTRIBUTES, LOCAL, VERDICTS } from '../../core/report/paths.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
 import type { Hide } from '../../core/review/masking.js';
@@ -60,12 +60,12 @@ export class VerdictWriter {
   ) {}
 
   // Every place a review writes is tried before the first call, so a run that cannot record an answer pays for none.
-  // A verdicts file past the limit of a text file could be written but never read again, so the passes this run may add are counted before its first call.
+  // A verdicts file past its limit could be written but never read again, so the passes this run may add are counted before its first call.
   ready(rules: string[] = []): void {
     const signature = this.signer === null ? 0 : 1 + this.signer.name.length + 1 + SIGNATURE_CHARS;
     let size = sizeOrZero(join(this.root, VERDICTS));
     for (const rule of rules) size += 32 + 1 + rule.length + signature + 1;
-    if (size > FILE_TEXT_BYTES) throw new VerdictsFull();
+    if (size > OWN_FILE_BYTES) throw new VerdictsFull();
     const local = ensureLocal(this.root);
     removeLeftovers(local);
     const probe = ownName(local, 'probe');
@@ -108,7 +108,7 @@ export class VerdictWriter {
     if (!lines.has(line)) this.added++;
     lines.add(line);
     const text = [...lines].sort().map((entry) => entry + '\n').join('');
-    if (Buffer.byteLength(text) > FILE_TEXT_BYTES) throw new VerdictsFull();
+    if (Buffer.byteLength(text) > OWN_FILE_BYTES) throw new VerdictsFull();
     const temporary = ownName(local, 'verdicts');
     writing(LOCAL, () => writeFileSync(temporary, text));
     writing(VERDICTS, () => renameSync(temporary, path));

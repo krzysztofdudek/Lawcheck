@@ -4,7 +4,7 @@ import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeF
 import { delimiter, join } from 'node:path';
 import { openai } from '../acceptance/fake-reviewer.ts';
 import { D, D_PATH, E, E_PATH, F, F_PATH, git, LAW, makeCopy, makeR, makeSample, makeU, newRepository, REVIEWER_CONFIG, setRule, U_LAW, write } from '../acceptance/helpers.ts';
-import { MiB, sparse, textHead } from '../limits/support.ts';
+import { sparse, textHead } from '../limits/support.ts';
 import { CALL, CHECK, CLEANUP, CS, type Case, HELD, MANY, REVIEW, alone, bigDeclarations, inS, repair, reviewer, waiver } from './codes-kit.ts';
 import { FRONT_CASES } from './codes-front-cases.ts';
 
@@ -216,10 +216,7 @@ export const CASES: Case[] = [...FRONT_CASES, ...REVIEW_CASES];
 
 // Each reaches its limit as its numbered test in tests/limits does, at the limit the tool ships.
 export const LIMIT_CASES: Case[] = [
-  inS('file-too-large, a text file past 16 MiB', 'file-too-large', CHECK, (s) => sparse(s, 'src/core/edge.ts', textHead('export const a = 1;\n'), 16 * MiB + 1)),
-  inS('text-too-large, the files of a run past 128 MiB of text', 'text-too-large', CHECK, (s) => {
-    for (let i = 1; i <= 9; i++) sparse(s, `src/core/big/t${i}.ts`, textHead(''), 15 * MiB);
-  }),
+  inS('file-too-large, a text file past the longest text', 'file-too-large', CHECK, (s) => sparse(s, 'src/core/edge.ts', textHead('export const a = 1;\n'), 600_000_000)),
   inS('too-many-findings, a rule that returns 200,001', 'too-many-findings', CHECK, (s) => {
     setRule(s, 'no-console', MANY);
     write(s, 'src/core/many.ts', 'export const m = 1;\n');

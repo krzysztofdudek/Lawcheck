@@ -1,30 +1,30 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import os from 'node:os';
 import { join } from 'node:path';
 import type { Doors } from '../../dist/app/run.js';
 import type { ProjectAnswer, ProjectRun, RuleOutcome } from '../../dist/core/doors/rules.js';
-import { TextTooLarge } from '../../dist/core/report/errors.js';
+import { Stop } from '../../dist/core/report/errors.js';
 import { PORTION } from '../../dist/steps/running/portion/texts.js';
-import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
+import { GIT_ENV } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
-import type { Files } from '../acceptance/old-findings-shared.ts';
 import { jsonProblem } from '../harness/invariants.ts';
 import { lateBy } from '../harness/time.ts';
 import { TEST_RULE_MS } from '../numbers.ts';
+import { CHECK, FILES, law, onRepository, PROJECT, rule } from './project-bench.ts';
 import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
 
-const CHECK = ['check', '--base', 'main'];
-const PROJECT = '    scope: project\n';
-const law = (more = '') => lawOf({ whole: PROJECT }, `${typeOf('code', 'src/**', [])}${more}`);
+const MiB = 1024 * 1024;
 
 const PATHS = ['a.ts', 'b.ts', 'c.md'];
 const LIST = { paths: PATHS, ids: ['source'], typeAt: Int32Array.from([0, 0, -1]) };
 
 type Served = (what: string, path: string) => ProjectAnswer | Promise<ProjectAnswer>;
 
-const servedAtOnce = (served: Served): ProjectRun['serve'] => async (what, at, { reading, deliver }) => deliver(await reading(async () => served(what, PATHS[at]!)));
+const servedAtOnce = (served: Served): ProjectRun['serve'] => async (what, at, { reading, deliver }) => deliver(await reading(async () => served(what, PATHS[at]!)), { path: PATHS[at]!, chars: 0 });
 
 function project(source: string, served: Served, timeoutMs?: number, serve = servedAtOnce(served)): Promise<RuleOutcome> {
   let outcome: Promise<RuleOutcome> | undefined;
@@ -37,7 +37,6 @@ function project(source: string, served: Served, timeoutMs?: number, serve = ser
 
 const text = (of: string): ProjectAnswer => ({ text: of, absent: null });
 const says = (outcome: RuleOutcome) => ('findings' in outcome ? outcome.findings.map(({ message }) => message) : outcome);
-const rule = (body: string) => `export async function check({ files, repo }) {\n${body}\n}\n`;
 
 test('test 2176: such a rule gets every file with its type or null, and takes read, is, tree and uses out of a file as it likes', async () => {
   const source = rule(`
@@ -66,7 +65,7 @@ test('test 2181: the one call has a limit of its own, and the time its reads tak
 test('test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself', async () => {
   const waits: ProjectRun['serve'] = async (_what, _at, { reading, deliver }) => {
     await lateBy(TEST_RULE_MS + 500);
-    await deliver(await reading(async () => text('x')));
+    await deliver(await reading(async () => text('x')), { path: 'a.ts', chars: 1 });
   };
   const asks = rule("  await files[0].read();\n  return [{ message: 'read' }];");
   assert.deepEqual(says(await project(asks, () => text('x'), TEST_RULE_MS, waits)), ['read']);
@@ -99,16 +98,6 @@ function counting(reads: string[]): (doors: Doors) => Partial<Doors> {
     },
   });
 }
-
-async function onRepository(files: Files, body: (repo: string) => Promise<void>): Promise<void> {
-  await inTemp(async (dir) => {
-    const repo = newRepository(dir, files);
-    git(repo, 'checkout', '-q', '-b', 'work');
-    await body(repo);
-  });
-}
-
-const FILES: Files = { [`.lawcheck/law.yaml`]: law(), 'src/a.ts': "import './b.js';\n", 'src/b.ts': 'b\n', 'other/c.ts': "import '../src/a.js';\n", 'pic.png': 'P\0\n' };
 
 test('test 2178: a rule that asks for no text makes the run read none, and one that asks for one makes it read that one', async () => {
   for (const [body, expected] of [['  return files.length > 5 ? [] : [{ message: String(files.length) }];', []], ["  await files.find(({ path }) => path === 'other/c.ts').read();\n  return [];", ['other/c.ts']]] as const) {
@@ -158,9 +147,9 @@ test('test 2187: rules about the whole project ask at once and are answered one 
             ...project,
             serve: (what, at, serving) => project.serve(what, at, {
               ...serving,
-              deliver: async (value) => {
+              deliver: async (value, of) => {
                 most = Math.max(most, ++open);
-                await serving.deliver(value);
+                await serving.deliver(value, of);
                 open--;
               },
             }),
@@ -197,27 +186,6 @@ test('test 2216: the time the rules of a run share holds for such a rule too', a
   });
 });
 
-test('test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of', async () => {
-  await onRepository({ ...FILES, [rulePath('whole')]: rule('  for (const file of files) await file.read();\n  return [];') }, async (repo) => {
-    const full = ({ disk }: Doors): Partial<Doors> => ({
-      disk: {
-        ...disk,
-        onceReader: (root) => {
-          const own = disk.onceReader(root);
-          const read = (path: string) => {
-            if (path === 'src/b.ts') throw new TextTooLarge(path, 134_217_729);
-            return own(path);
-          };
-          return Object.assign(read, { startsBinary: (path: string) => own.startsBinary(path) });
-        },
-      },
-    });
-    const run = await inside(repo, CHECK, GIT_ENV, full);
-    assert.ok(run.stdout.includes('src/b.ts  error[text-too-large]'), run.stdout);
-    assert.ok(run.stdout.endsWith('\nnext: make the rule whole read fewer files, since one run may read at most 128 MiB of text, or ask the user to change its scope, then run lawcheck check\n'), run.stdout);
-  });
-});
-
 test('test 2217: harness-3 lets only a rule about the whole project give fewer runs than files', async () => {
   const both = { ...FILES, '.lawcheck/law.yaml': lawOf({ whole: PROJECT, 'no-foo': '' }, typeOf('code', 'src/**', ['no-foo'])), [rulePath('whole')]: rule("  return [{ file: 'src/a.ts', message: 'is odd' }];"), [rulePath('no-foo')]: word('foo'), 'src/c.ts': 'foo\n' };
   await onRepository(both, async (repo) => {
@@ -229,4 +197,40 @@ test('test 2217: harness-3 lets only a rule about the whole project give fewer r
     document.runs.shift();
     assert.match(String(jsonProblem(`${JSON.stringify(document, null, 2)}\n`, 1).problem), /files is 3/);
   });
+});
+
+test('test 2162: a text or a tree too large for the memory there is does not reach such a rule, and ends the run with the name of its file and the rule', async () => {
+  const errorOf = async (what: 'read' | 'tree', value: ProjectAnswer, chars: number) => {
+    mock.method(os, 'totalmem', () => 256 * MiB);
+    mock.method(process, 'availableMemory', () => 100 * MiB);
+    mock.method(os, 'freemem', () => 100 * MiB);
+    syncBuiltinESMExports();
+    try {
+      const serve: ProjectRun['serve'] = async (_what, _at, { deliver }) => deliver(value, { path: 'a.ts', chars });
+      await project(rule(`  await files[0].${what}();\n  return [];`), () => value, undefined, serve);
+      return null;
+    } catch (error) {
+      assert.ok(error instanceof Stop, String(error));
+      return error.errors.map(({ code, file, message, next }) => [code, file, message, next]);
+    } finally {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+    }
+  };
+  const lines = 6_000_000;
+  assert.deepEqual(await errorOf('read', text('\n'.repeat(lines)), lines), [[
+    'memory-too-large',
+    'a.ts',
+    'the list of its 6,000,000 lines would pass the 128 MiB of memory the run may hold while judging the whole project for the project-wide rule r',
+    'keep the rule r from reading a.ts, then run lawcheck check again',
+  ]]);
+  const tree = { types: ['a'], fields: [], nodes: new Int32Array(500_000 * 8) };
+  const refused = [[
+    'memory-too-large',
+    'a.ts',
+    'the 500,000 nodes of its syntax tree would take more memory than the system has left while reading the tree of a.ts for the project-wide rule r',
+    'keep the rule r from calling tree() on a.ts, or free memory on this machine, then run lawcheck check again',
+  ]];
+  // macOS does not say what it has left, so nothing is refused there.
+  assert.deepEqual(await errorOf('tree', { language: 'typescript', tree, absent: null }, 10), process.platform === 'darwin' ? null : refused);
 });

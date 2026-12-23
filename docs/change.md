@@ -98,7 +98,7 @@ note: no-console crashed on the old text of src/a.ts, so its findings there coun
 | The rule can read files itself. It imports `node:fs` or another module of Node that reaches files, or a file outside `.lawcheck/rules/` and `node_modules/`. A helper or a package that does so counts too | the findings of that rule in every changed file. Such a rule sees the files of today beside the old text. The note names the rule, the module or the package that reads, and what it reaches, as in `(the package typescript uses node:fs)`. It comes only when one of these findings fails the run |
 | The rule crashes on the old text, or takes more than 30 seconds for it | the findings of that rule in that file |
 | The rule asks for the tree or the uses, and the old text does not parse where the new text does | the findings of that rule in that file |
-| The old text holds more than 16 MiB | every finding in that file |
+| The old text holds more than 16 MiB, or its read takes more than 30 seconds or more memory than the system has left | every finding in that file |
 | git keeps the old text in another form, by a filter such as Git LFS, by `ident` or by `working-tree-encoding` | every finding in that file |
 | The clone does not hold the old text | every finding in that file |
 | The change edits a file with no type, and the law of the base cannot be read | the `untyped-file` of that file |
@@ -159,7 +159,7 @@ A [plain check](concepts.md#plain-check) calls no reviewer. It judges only the f
 - a file whose new text gives it another type: the judgment of each file that uses it can change;
 - a file that the language readers consult, such as `tsconfig.json`, `package.json`, `go.mod`, `Cargo.toml`, `composer.json` or a C# project file.
 
-Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change, or a rule about the whole project, fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
+Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change, or a rule about the whole project, fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [memory-too-large](codes.md#memory-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
 
 To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds in old code as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
 

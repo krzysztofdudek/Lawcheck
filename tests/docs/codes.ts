@@ -8,7 +8,7 @@ const BY: Record<string, string[]> = {
   'check-slice §6: base-unreachable, rule-crashed, parser-failed, internal, link-outside-root, path-unsupported and runner-failed, in text and in JSON, and the commands their next lines name': ['base-unreachable', 'rule-crashed', 'parser-failed', 'internal', 'link-outside-root', 'path-unsupported', 'runner-failed'],
   'check-slice §6: the reviewer codes, in text and in JSON, and the commands their next lines name': ['reviewer-not-configured', 'too-many-reviews', 'reviewer-unreachable', 'reviewer-bad-answer', 'not-a-signer', 'not-reviewed', 'too-large-to-review'],
   'check-slice §6: the findings, with their exit codes and the exact text the spec fixes, and the notes of doctor': ['forbidden-use', 'uses-not-read', 'untyped-file', 'waiver-unknown-rule', 'waiver-without-reason', 'waiver-unused'],
-  'tests 232, 233, 236, 241 and 277: file-too-large, text-too-large, too-many-findings, file-unwritable and memory-too-large, in text and in JSON, and the commands their next lines name': ['file-too-large', 'text-too-large', 'too-many-findings', 'file-unwritable', 'memory-too-large'],
+  'tests 231, 236, 241 and 277: file-too-large, too-many-findings, file-unwritable and memory-too-large, in text and in JSON, and the commands their next lines name': ['file-too-large', 'too-many-findings', 'file-unwritable', 'memory-too-large'],
   'test 239: stopped, in text and in JSON, and the command its next line names': ['stopped'],
   'check-slice §6: file-unreadable, in text and in JSON, and its next line gets further': ['file-unreadable'],
   'test 1655: file-changed, in text and in JSON, and its next line gets further': ['file-changed'],

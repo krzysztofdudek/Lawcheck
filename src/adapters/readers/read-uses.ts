@@ -8,8 +8,11 @@ import { DeclaredCache } from './declared-cache.js';
 import { Extraction } from './extraction.js';
 import { planOf } from './parse-plan.js';
 import type { Plan } from './parse-plan.js';
+import { usesIn } from './founds.js';
+import type { Founds } from './founds.js';
+import type { ReaderThreads } from './threads.js';
 import { Resolution } from './resolution.js';
-import { RunNames } from './run-names.js';
+import type { RunNames } from './run-names.js';
 import type { Host, Runes } from './runes.js';
 import { readerFailure, ReadStopped, Unreadable } from './unreadable.js';
 import type { Owners, ReadOutcome, Siblings, ToReadForUses, UsesFound } from '../../core/doors/readers.js';
@@ -21,6 +24,9 @@ export interface UsesOfRunInput extends Pick<Owners, 'bytes' | 'ownerOf'> {
   siblings: Siblings;
   grammarDir?: string;
   cacheWrites?: boolean;
+  threads: ReaderThreads | null;
+  names: RunNames;
+  founds: Founds;
 }
 
 export interface HowToRead {
@@ -30,19 +36,19 @@ export interface HowToRead {
   ownFailures?: boolean;
 }
 
-// The reads of uses of one run. The declared names and the resolver are kept from one read to the next, and the files read are not.
+// The reads of uses of one run. The declared names are kept for the run. The uses of a file are resolved once in its portion, for the rules and for may_use alike.
 export class UsesOfRun {
-  private readonly names = new RunNames();
   private readonly resolution: Resolution;
+  private readonly resolved = new Map<string, { content: string; uses: Use[] }>();
   private readonly host: Host;
 
   constructor(
     private readonly input: UsesOfRunInput,
     private readonly runes: Runes,
   ) {
-    const { root, files, bytes, ownerOf } = input;
+    const { root, files, bytes, ownerOf, names } = input;
     this.host = runes.createHost(input.grammarDir ?? GRAMMARS);
-    this.resolution = new Resolution({ root, ownerOf, view: listedFileView(files, (path) => decode(bytes(path))), runes }, this.names);
+    this.resolution = new Resolution({ root, ownerOf, view: listedFileView(files, (path) => decode(bytes(path))), runes }, names);
   }
 
   async read(read: ToReadForUses[], how: HowToRead = {}): Promise<ReadOutcome> {
@@ -56,41 +62,53 @@ export class UsesOfRun {
 
   letGo(): void {
     this.resolution.letGo();
+    this.resolved.clear();
   }
 
   private async readAll(read: ToReadForUses[], { asker, ownFailures = false }: HowToRead): Promise<UsesFound> {
-    const uses = new Map<string, Use[]>(read.map(({ path }) => [path, []]));
-    const { files, bytes, siblings } = this.input;
-    const plan = planOf({ files, bytes, read, siblings, isKnown: (group) => this.names.groups.has(group) });
-    if (plan.parses.size === 0) return { uses, skipped: [], unreadable: [] };
-    const extraction = await this.extracted(plan, asker);
-    const skipped = extraction.skipped.filter((file) => file.uses);
-    for (const group of plan.groups) skipped.push(...(this.names.groups.get(group) ?? []).filter(({ path }) => !uses.has(path)));
-    for (const file of skipped) uses.delete(file.path);
+    const { files, bytes, siblings, names } = this.input;
+    const uses = new Map<string, Use[]>(read.map((file) => [file.path, this.resolvedOf(file) ?? []]));
+    const left = read.filter((file) => file.view !== null && this.resolvedOf(file) === null);
+    if (left.length === 0) return { uses, unreadable: [] };
+    const plan = planOf({ files, bytes, read: left, siblings, isKnown: (group) => names.groups.has(group) });
+    await this.extract(plan, asker);
     const { resolution } = this;
     const from = resolution.unreadable.length;
-    if (extraction.csharp.size > 0) resolution.resolveCsharp(extraction);
-    this.resolveAll(uses, plan, extraction, ownFailures);
-    return { uses, skipped, unreadable: resolution.unreadable.slice(from) };
+    if (left.some(({ view }) => view?.language === 'csharp')) resolution.prepareCsharp();
+    await this.resolveAll(uses, plan, ownFailures);
+    return { uses, unreadable: resolution.unreadable.slice(from) };
   }
 
-  private async extracted({ parses, toLearn }: Plan, asker: string | undefined): Promise<Extraction> {
-    const { host, runes, input: { root, files, record, cacheWrites } } = this;
+  private resolvedOf({ path, view }: ToReadForUses): Use[] | null {
+    const known = this.resolved.get(path);
+    return known !== undefined && known.content === view?.content ? known.uses : null;
+  }
+
+  private async extract({ parses, toLearn }: Plan, asker: string | undefined): Promise<void> {
+    const { host, runes, input: { root, files, record, cacheWrites, threads, founds, names } } = this;
     const cache = toLearn.size > 0 ? DeclaredCache.open({ root, files, host, runes, writes: cacheWrites !== false }) : null;
-    const extraction = new Extraction({ runes, host, cache, record, asked: asker === undefined ? '' : ` for ${asker}` });
-    await extraction.read(parses.values());
-    this.names.take(toLearn, extraction);
-    return extraction;
+    const extraction = new Extraction({ runes, host, cache, record, threads, founds, asked: asker === undefined ? '' : ` for ${asker}` });
+    await extraction.read([...parses.values()]);
+    names.take(toLearn, extraction.declared);
   }
 
-  private resolveAll(uses: Map<string, Use[]>, { parses }: Plan, extraction: Extraction, ownFailures: boolean): void {
+  // One file after another, so the many readings a language has for each use are held for one file at a time.
+  private async resolveAll(uses: Map<string, Use[]>, { parses }: Plan, ownFailures: boolean): Promise<void> {
+    const { founds } = this.input;
     for (const path of [...uses.keys()].sort(comparePaths)) {
       const parse = parses.get(path);
       if (parse === undefined) continue;
+      const { content, language } = parse.view;
+      const found = await founds.get(path, content, { uses: true, declarations: false });
+      if (found?.uses === undefined) throw new Error(`nothing was found in ${path}`);
       try {
-        uses.set(path, this.resolution.usesOf(parse, extraction));
+        const own = this.resolution.usesOf(parse, usesIn(found.uses));
+        uses.set(path, own);
+        this.resolved.set(path, { content, uses: own });
+        founds.taken(path);
       } catch (error) {
-        if (!ownFailures || !(error instanceof Unreadable) || error.endsRun) throw readerFailure(parse.view.language, path, error);
+        if (error instanceof ReadStopped) throw error;
+        if (!ownFailures || !(error instanceof Unreadable) || error.endsRun) throw readerFailure(language, path, error);
         uses.delete(path);
         this.resolution.forget();
       }

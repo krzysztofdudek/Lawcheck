@@ -8,7 +8,8 @@ import { progressBuffer } from './adapters/machine/step-record.js';
 import { absolutePath } from './adapters/processes/find-program.js';
 import { serveGuard } from './adapters/processes/guard-process.js';
 import { NO_CURRENT_FOLDER } from './adapters/processes/start-program.js';
-import { internalError } from './core/report/errors.js';
+import { internalError, isHeapFull } from './core/report/errors.js';
+import type { ErrorItem } from './core/report/shapes.js';
 import { safeText } from './core/text/escapes.js';
 import { useKeys } from './keys.js';
 import { readFromCommand } from './protocol/command-thread.js';
@@ -17,7 +18,7 @@ import { RunEnding } from './run-ending.js';
 import { commandNamed } from './steps/opening/args.js';
 import { watchMemory, watchSteps } from './watches.js';
 
-function passOnTo(ending: RunEnding, worker: Worker): void {
+function passOnTo(ending: RunEnding, worker: Worker, heapError: () => ErrorItem): void {
   worker.on('message', (data: unknown) => {
     if (ending.leaving) return;
     const message = readFromCommand(data);
@@ -25,7 +26,7 @@ function passOnTo(ending: RunEnding, worker: Worker): void {
     else if (message.kind === 'stderr') ending.passOn(message.text);
     else ending.writeOut(message.stdout, message.code);
   });
-  worker.on('error', (error) => ending.fail(internalError(error)));
+  worker.on('error', (error) => ending.fail(isHeapFull(error) ? heapError() : internalError(error)));
   worker.on('exit', () => {
     if (!ending.writing) ending.fail(internalError(new Error('the command ended without a result')));
   });
@@ -68,8 +69,7 @@ export function start(): void {
     stderr: false,
   });
   watchSteps(progress, ending);
-  watchMemory(progress, ending, command ?? 'check');
-  passOnTo(ending, worker);
+  passOnTo(ending, worker, watchMemory(progress, ending, command ?? 'check'));
 }
 
 function startedFile(): string | null {

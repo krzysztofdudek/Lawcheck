@@ -44,7 +44,7 @@ A reader reports no dynamic form of a use, such as `import()` of a variable, `im
 
 ## Languages that read other files' declarations
 
-In Java, Kotlin, C#, Ruby and Rust, a reader finds the file that a name points to by reading what other files declare. The readers take these languages in four groups: Java with Kotlin, C#, Ruby, and Rust. When a run reads the uses of one file of a group, it also reads the declarations of every file of that group in the repository. Files with a type and files without one count alike. The first such run parses every file of the group. The runs after a `lawcheck check` that read them take the declarations of an unchanged file from the [reader cache](#the-reader-cache). Lawcheck sets no limit of its own on the time it takes to parse a file with syntax errors under 512 KiB.
+In Java, Kotlin, C#, Ruby and Rust, a reader finds the file that a name points to by reading what other files declare. The readers take these languages in four groups: Java with Kotlin, C#, Ruby, and Rust. When a run reads the uses of one file of a group, it also reads the declarations of every file of that group in the repository. Files with a type and files without one count alike. The first such run parses every file of the group. The runs after a `lawcheck check` that read them take the declarations of an unchanged file from the [reader cache](#the-reader-cache). A file with many syntax errors can take long to parse. When the read of one file takes more than 30 seconds, the run stops with [`step-too-slow`](codes.md#step-too-slow) and names the file.
 
 The readers of the other languages find the file of a use by its path. To do it, they read files such as `tsconfig.json`, `go.mod` and `composer.json`.
 
@@ -165,7 +165,7 @@ Lawcheck has no reader for some text files, such as `.json`. If such a file has 
 
 Lawcheck gives this warning once per type, at the type's line in the law. In the message, it counts the files by extension, such as `1 .json`. The warning never fails a run. A waiver cannot drop it. To clear it, narrow the type's `paths` to files with a reader, or give the other files a type without a list. `lawcheck doctor` counts these files in its `readers` check.
 
-Lawcheck does not read a file over 512 KiB for its uses. In Java, Kotlin, C#, Ruby and Rust, it does not read such a file for what it declares either. Lawcheck reports `uses-not-read` at the file's own path, whether the file has a type or not. That finding is an error in the change. In [debt](concepts.md#debt), it is a warning.
+Lawcheck reads the uses of a file of any size, as long as the run stays within its [memory and time](slow-check.md#the-limits-of-a-run).
 
 ## parser-failed
 

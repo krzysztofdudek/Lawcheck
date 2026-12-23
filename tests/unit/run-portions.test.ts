@@ -60,8 +60,6 @@ const MIXED: Files = {
   ...many(3, (at) => [`lib/Price${at}.java`, `package lib;\npublic class Price${at} {}\n`]),
   ...many(3, (at) => [`app/Order${at}.cs`, `using Lib;\nnamespace App { public class Order${at} { Tax${at} tax; } }\n`]),
   ...many(3, (at) => [`lib/Tax${at}.cs`, `namespace Lib { public class Tax${at} {} }\n`]),
-  'lib/Large.java': `package lib;\npublic class Large {\n  // ${'x'.repeat(530_000)}\n}\n`,
-  'app/Wide.java': `package app;\npublic class Wide {\n  // ${'x'.repeat(530_000)}\n}\n`,
   'app/data.json': '{}\n',
   'app/more.json': '{}\n',
 };
@@ -161,7 +159,7 @@ test('test 1813: rules that crash in different portions are each named, once and
             if (path === 'tsconfig.json') throw Object.assign(new Error('denied'), { code: 'EACCES' });
             return own(path);
           };
-          return Object.assign(read, { startsBinary: own.startsBinary });
+          return Object.assign(read, { startsBinary: own.startsBinary, sizeOf: own.sizeOf });
         },
       },
     });
@@ -355,15 +353,15 @@ test('test 1818: what the files of a language declare is read once for the run, 
         ...disk,
         onceReader: (root) => {
           const own = disk.onceReader(root);
-          return Object.assign((path: string) => (read.push(path), own(path)), { startsBinary: own.startsBinary });
+          return Object.assign((path: string) => (read.push(path), own(path)), { startsBinary: own.startsBinary, sizeOf: own.sizeOf });
         },
       },
     });
     const { stdout } = await inPortionsOf(ONE, () => inside(repo, FULL, GIT_ENV, counting));
     assert.equal(stdout.split('\n').filter((line) => line.includes('warning[forbidden-use]')).length, 6, stdout);
     const times = (path: string) => read.filter((one) => one === path).length;
-    // Once for its names, once at the cut before its portion and once with its portion.
-    for (const path of read.filter((one) => one.endsWith('.java'))) assert.ok(times(path) <= 3, `${path} is read ${times(path)} times`);
+    // Once for its names and once with its portion.
+    for (const path of read.filter((one) => one.endsWith('.java'))) assert.ok(times(path) <= 2, `${path} is read ${times(path)} times`);
   });
 });
 

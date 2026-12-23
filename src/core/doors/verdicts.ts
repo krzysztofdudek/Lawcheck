@@ -1,5 +1,5 @@
 import type { KeyObject } from 'node:crypto';
-import { FILE_TEXT_BYTES } from '../report/limits.js';
+import { OWN_FILE_BYTES } from '../report/limits.js';
 import { VERDICTS } from '../report/paths.js';
 import type { AnswerFinding } from '../review/answer.js';
 import type { Hide } from '../review/masking.js';
@@ -17,7 +17,7 @@ export const FULL_NEXT = `ask the user how to make room in ${VERDICTS}: its pass
 
 export class VerdictsFull extends Unwritable {
   constructor() {
-    super(VERDICTS, `with the passes of this run it would hold more than ${mib(FILE_TEXT_BYTES)}, the most a run reads of it`, FULL_NEXT);
+    super(VERDICTS, `with the passes of this run it would hold more than ${mib(OWN_FILE_BYTES)}, the most a run reads of it`, FULL_NEXT);
   }
 }
 

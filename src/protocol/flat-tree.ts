@@ -1,4 +1,4 @@
-export type Absent = 'too-large' | 'no-reader' | 'reader-failed';
+export type Absent = 'no-reader' | 'reader-failed';
 
 // A tree crosses to the rule runner as numbers, NODE_INTS to a node in preorder (parent, type, field, named, start, end, line, column), so neither side recurses on a deep tree.
 const NODE_INTS = 8;
@@ -7,6 +7,10 @@ export interface FlatTree {
   types: string[];
   fields: string[];
   nodes: Int32Array<ArrayBuffer>;
+}
+
+export function nodesOf({ nodes }: FlatTree): number {
+  return nodes.length / NODE_INTS;
 }
 
 export type TreeAnswer = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };

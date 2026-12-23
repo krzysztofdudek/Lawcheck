@@ -26,7 +26,6 @@ export interface UsesRead {
   forbidden: Forbidden[];
   notRead: NotRead[];
   unresolved: Unresolved[];
-  tooLarge: { file: string; message: string; type: string }[];
 }
 
 export interface JudgedRun {
@@ -147,10 +146,6 @@ function placeUses(places: Places, { mode }: JudgedRun, { uses, untyped, waivers
     if (waive(present(waiversOf.get(file)).waivers, 'forbidden-use', line)) continue;
     places.place({ code: 'forbidden-use', rule: null, file, line, message, stops: true });
   }
-  for (const { file, type, message } of uses.tooLarge) {
-    if (places.isDebt(file) && mode !== 'full') continue;
-    places.place({ code: 'uses-not-read', rule: null, file, type, message, stops: true });
-  }
   for (const { file, message } of untyped) places.place({ code: 'untyped-file', rule: null, file, type: '', message, stops: true });
   for (const { type, debt, message } of uses.notRead) {
     places.place({ code: 'uses-not-read', rule: null, file: LAW, line: type.line, type: type.id, message, debt, stops: false });
@@ -163,8 +158,17 @@ interface WaiversOfFile {
   added: Set<Waiver> | null;
 }
 
-function unusedMessage(waiver: Waiver, valid: Waiver[]): { message: string; said: string } {
-  const taken = valid.find((other) => other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0);
+const coverOf = ({ rule, covers }: Waiver): string => `${rule} ${covers}`;
+
+// The first waiver of each rule and line that dropped a finding.
+function usedWaivers(waivers: Waiver[]): Map<string, Waiver> {
+  const used = new Map<string, Waiver>();
+  for (const waiver of waivers) if (waiver.waived > 0 && !used.has(coverOf(waiver))) used.set(coverOf(waiver), waiver);
+  return used;
+}
+
+function unusedMessage(waiver: Waiver, used: Map<string, Waiver>): { message: string; said: string } {
+  const taken = used.get(coverOf(waiver));
   const because = taken === undefined ? '' : `; the waiver on line ${taken.line} already drops the findings of that line`;
   const said = `the waiver of '${waiver.rule}' drops no finding`;
   return { message: `${said}${because}`, said };
@@ -172,12 +176,13 @@ function unusedMessage(waiver: Waiver, valid: Waiver[]): { message: string; said
 
 function placeWaivers(places: Places, { law, mode, reviewers }: JudgedRun, { file, read, added }: WaiversOfFile): WaiverEntry[] {
   for (const { code, line, message } of read.problems) places.place({ code, rule: null, file, line, message, stops: true });
+  const used = usedWaivers(read.waivers);
   return read.waivers.map((waiver) => {
     const { line, rule, waived, reason } = waiver;
     // A rule about the whole project does not run for named files, so nothing says there what its waiver drops.
     const hasRun = !reviewers.has(rule) && (mode !== 'paths' || law.rules.get(rule)?.scope !== 'project');
     if (waived === 0 && hasRun) {
-      places.place({ code: 'waiver-unused', rule: null, file, line, ...unusedMessage(waiver, read.waivers), stops: false });
+      places.place({ code: 'waiver-unused', rule: null, file, line, ...unusedMessage(waiver, used), stops: false });
     }
     return { file, line, rule, debt: places.isDebt(file), waived, reason, added: added === null ? null : added.has(waiver) };
   });

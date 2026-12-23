@@ -1,6 +1,6 @@
-import { mib } from '../text/numbers.js';
-import { FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
-import { andThen, raiseStep, thenAgain, thenCheck } from './next-steps.js';
+import { count, mib } from '../text/numbers.js';
+import { FILE_TEXT_BYTES } from './limits.js';
+import { andThen, raiseStep, thenAgain, thenCheck, withoutFile } from './next-steps.js';
 import type { SettingPlaces } from './next-steps.js';
 
 // What a next step may name: the place and the message of what was found, and the command that ran, or null when the program was started without one.
@@ -54,10 +54,11 @@ function tooLargeNext({ file, message, from }: Found): string {
   return `split ${file}, or ${askTheUserToRaise}`;
 }
 
-// The message of step-too-slow ends with the step, which src/watches.ts writes after the first colon.
+// The message of step-too-slow ends with the step, which stands after the first colon.
 function slowStepNext(found: Found): string {
   const step = found.message.slice(found.message.indexOf(': ') + 2);
   const command = nameOfCommand(found);
+  if (found.file !== null) return thenAgain(withoutFile(found.file, step), command);
   if (step.startsWith('typing ')) return thenAgain(`simplify the content pattern that backtracks on ${step.slice('typing '.length)}`, command);
   if (step.startsWith('running git ')) return thenAgain(`run ${step.slice('running '.length)} by hand to see what it waits for`, command);
   return `run lawcheck ${command} again with fewer programs beside it, and report it if it stays`;
@@ -103,8 +104,7 @@ const CODE_TABLE = {
   'untyped-file': { kind: 'finding', why: 'a file that no type takes is judged by no rule, so a folder under required may hold none', next: ({ file }) => `give ${file} a type: move it where a type's paths take it, or add a type for it to .lawcheck/law.yaml` },
   'parser-failed': { kind: 'exit 2', why: 'a file whose uses were not read is not taken to use nothing', next: report },
   'already-initialized': { kind: 'exit 2', why: 'a second law would split one repository\'s rules between two files', next: report },
-  'file-too-large': { kind: 'exit 2', why: 'a run holds every file it reads as text in memory, so one file may hold only so much', next: ({ file }) => thenCheck(`make ${file} smaller than ${mib(FILE_TEXT_BYTES)}, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml`) },
-  'text-too-large': { kind: 'exit 2', why: 'a run holds the text it reads in memory, so all of it may hold only so much', next: () => thenCheck(`make the files that the types match smaller, so that together they hold at most ${mib(RUN_TEXT_BYTES)} of text, or ask the user to narrow the paths of the types in .lawcheck/law.yaml`) },
+  'file-too-large': { kind: 'exit 2', why: 'a file is read as one text, and one text may hold only so much', next: ({ file }) => thenCheck(`make ${file} hold at most ${count(FILE_TEXT_BYTES)} bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml`) },
   'too-many-findings': { kind: 'exit 2', why: 'a run holds every finding in memory, so it may hold only so many', next: () => thenCheck(`make the rules return fewer findings, or ask the user to narrow the types that list them`) },
   'rules-too-slow': { kind: 'exit 2', why: 'a run that never ends gives no answer', next: () => thenCheck(`make the slow rules faster, or ask the user to narrow the types that list them`) },
   'file-unwritable': { kind: 'exit 2', why: 'what Lawcheck cannot write is lost, so the run cannot say it is done', next: (at) => thenAgain(`make ${at.file ?? 'the place named'} writable`, nameOfCommand(at)) },

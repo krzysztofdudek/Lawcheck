@@ -2,16 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { LOCAL } from '../../core/report/paths.js';
+import type { Declared, GlobalFacts } from '../../protocol/parse-thread.js';
 import { groupOf } from './choose-reader.js';
 import type { Parse } from './parse-plan.js';
 import type { Host, Runes } from './runes.js';
-
-export type GlobalFacts = { globalPrefixes: string[]; globalAliases: [string, string][]; globalStatics: string[] };
-
-export interface Declared {
-  keys: string[];
-  csharp: GlobalFacts | null;
-}
 
 export interface Entry {
   group: string;

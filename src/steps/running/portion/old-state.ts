@@ -48,7 +48,7 @@ export interface OldState {
 function linesAt(read: Read, path: string, step: (path: string) => void): FileLines | null {
   step(path);
   try {
-    if (read.startsBinary(path)) return null;
+    if (read.startsBinary(path) || (read.sizeOf?.(path) ?? 0) > OLD_TEXT_BYTES) return null;
     const bytes = read(path);
     return bytes.length > OLD_TEXT_BYTES ? null : linesOf({ path, text: decode(bytes) });
   } catch (error) {

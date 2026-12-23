@@ -1,4 +1,3 @@
-import { USES_FILE_BYTES } from '../core/report/limits.js';
 import type { Hide } from '../core/review/masking.js';
 import { plural } from '../core/text/numbers.js';
 import { documentOf, shownWith } from './safe.js';
@@ -11,7 +10,6 @@ const LEAF_CHARS = 40;
 
 const NO_TREE = {
   'no-reader': () => 'no reader reads the language of this file, or a Vue or Svelte file has no script block',
-  'too-large': () => `the parsed text holds more than ${USES_FILE_BYTES / 1024} KiB`,
   'reader-failed': (language: string | null) => `Lawcheck could not load the grammar of ${language}, or the parser failed on the file`,
 };
 
@@ -76,7 +74,8 @@ function measured(nodes: NodeOfTree[]): Shape {
 }
 
 function leafText(text: string, shown: Shown): string {
-  const points = Array.from(text);
+  // A pair of code units makes at most one character, so this start is enough of a leaf as large as its file.
+  const points = Array.from(text.slice(0, 2 * LEAF_CHARS + 2));
   return `"${shown(points.length > LEAF_CHARS ? `${points.slice(0, LEAF_CHARS).join('')}...` : text)}"`;
 }
 

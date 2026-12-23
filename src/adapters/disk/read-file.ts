@@ -1,7 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import type { BigIntStats } from 'node:fs';
 import { codeOf, FileChanged, FileTooLarge, NotRegular } from '../../core/report/errors.js';
-import { FILE_LINES, FILE_TEXT_BYTES } from '../../core/report/limits.js';
+import { FILE_TEXT_BYTES, OWN_FILE_BYTES } from '../../core/report/limits.js';
 import { HEAD_BYTES } from '../../core/text/lines.js';
 
 // What the first look at a file finds. The mark holds its size and the times its content and its entry changed.
@@ -48,15 +48,13 @@ function headOf(fd: number): Buffer {
   return head.subarray(0, got);
 }
 
-function refuseLarge(path: string, size: number): void {
-  const limit = FILE_TEXT_BYTES;
-  if (size > limit) throw new FileTooLarge(path, size);
+function refuseLarge(path: string, size: number, limit: number): void {
+  if (size > limit) throw new FileTooLarge(path, size, limit);
 }
 
 // A file may grow while it is read, so its size only says how much room to start with.
-function wholeOf(fd: number, path: string, size: number): Buffer {
-  const limit = FILE_TEXT_BYTES;
-  refuseLarge(path, size);
+function wholeOf(fd: number, { path, size, limit }: { path: string; size: number; limit: number }): Buffer {
+  refuseLarge(path, size, limit);
   let buffer = Buffer.allocUnsafe(Math.min(Math.max(size, HEAD_BYTES), limit) + 1);
   let got = 0;
   for (;;) {
@@ -68,31 +66,18 @@ function wholeOf(fd: number, path: string, size: number): Buffer {
     const n = readSync(fd, buffer, got, buffer.length - got, got);
     if (n === 0) return buffer.subarray(0, got);
     got += n;
-    if (got > limit) throw new FileTooLarge(path, got);
+    if (got > limit) throw new FileTooLarge(path, got, limit);
   }
 }
 
-function refuseManyLines(bytes: Uint8Array, path: string): void {
-  const got = bytes.length;
-  const lines = lineEnds(bytes);
-  if (lines > FILE_LINES) throw new FileTooLarge(path, got, lines);
-}
-
-function lineEnds(bytes: Uint8Array): number {
-  let lines = 0;
-  for (let at = bytes.indexOf(10); at >= 0; at = bytes.indexOf(10, at + 1)) lines++;
-  return bytes.length > 0 && bytes[bytes.length - 1] !== 10 ? lines + 1 : lines;
-}
-
-// A binary file may hold gigabytes, so nothing past its head is read: git, too, tells a binary file by a NUL in its first 8,000 bytes. A text file is read further only when it is long enough to pass the limit on lines, since each line takes a byte at least.
+// A binary file may hold gigabytes, so nothing past its head is read: git, too, tells a binary file by a NUL in its first 8,000 bytes.
 export function lookAt(full: string | Buffer, path: string): Look {
   return whileOpen(full, (fd) => {
     const stat = statsOf(fd);
     const size = sizeOfFile(stat, path);
     const mark = markOf(stat);
     if (headOf(fd).includes(0)) return { binary: true, size, mark };
-    refuseLarge(path, size);
-    if (size > FILE_LINES) refuseManyLines(wholeOf(fd, path, size), path);
+    refuseLarge(path, size, FILE_TEXT_BYTES);
     return { binary: false, size, mark };
   });
 }
@@ -105,7 +90,7 @@ export function readAsSeen(full: string | Buffer, path: string, { size, mark }: 
   try {
     return whileOpen(full, (fd) => {
       refuseChanged(fd);
-      const bytes = wholeOf(fd, path, size);
+      const bytes = wholeOf(fd, { path, size, limit: FILE_TEXT_BYTES });
       refuseChanged(fd);
       return bytes;
     });
@@ -120,8 +105,9 @@ export function startsBinary(full: string | Buffer): boolean {
   return whileOpen(full, (fd) => headOf(fd).includes(0));
 }
 
+// Reads a file of Lawcheck's own.
 export function readWhole(full: string | Buffer, path: string): Uint8Array {
-  return whileOpen(full, (fd) => wholeOf(fd, path, sizeOfFile(statsOf(fd), path)));
+  return whileOpen(full, (fd) => wholeOf(fd, { path, size: sizeOfFile(statsOf(fd), path), limit: OWN_FILE_BYTES }));
 }
 
 // For a comparison with the same file in a commit, which git gives whole, so no limit of a text file stands here.

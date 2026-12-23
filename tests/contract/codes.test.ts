@@ -70,7 +70,7 @@ test('check-slice §6: the findings, with their exit codes and the exact text th
   assert.deepEqual(await runCases(inGroup('findings'), CASES_AT_ONCE), []);
 });
 
-test('tests 232, 233, 236, 241 and 277: file-too-large, text-too-large, too-many-findings, file-unwritable and memory-too-large, in text and in JSON, and the commands their next lines name', async () => {
+test('tests 231, 236, 241 and 277: file-too-large, too-many-findings, file-unwritable and memory-too-large, in text and in JSON, and the commands their next lines name', async () => {
   assert.deepEqual(await runCases(LIMIT_CASES), []);
 });
 
