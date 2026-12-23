@@ -24,7 +24,7 @@ export const CLAUDE_ARGS = ['--print', '--output-format', 'json', '--model', 'te
 // A folder holding git and nothing else, so that no claude installed beside git is found: a link to git where links work, and git's own folder on Windows, where git needs its folder and claude installs elsewhere.
 export function claudeEnv(dir: string, mode: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const bin = writeFakeClaude(join(dir, 'bin'));
-  fakeWrites(dir, ['record.json']);
+  fakeWrites(dir, ['record.json', 'record.json.part']);
   return { PATH: pathWith(bin), FAKE_CLAUDE_MODE: mode, FAKE_CLAUDE_RECORD: join(dir, 'record.json'), ...extra };
 }
 
