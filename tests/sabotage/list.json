@@ -1539,8 +1539,8 @@
     "id": "crash-text-shows-the-key",
     "promise": "test 2020",
     "file": "src/run-ending.ts",
-    "find": "const text = renderErrors([item], { json, hide, command });",
-    "replace": "const text = renderErrors([item], { json, hide: (shown: string) => shown, command });",
+    "find": ": renderErrors([item], { json, hide, command });",
+    "replace": ": renderErrors([item], { json, hide: (shown: string) => shown, command });",
     "killedBy": "test 2020: a crash whose own text holds the key shows [key], in text and JSON (I-secret-1)"
   },
   {
