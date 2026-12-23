@@ -168,7 +168,7 @@ test('test 273: a file whose uses take more memory than a run may hold ends the 
           'src/core/big.ts  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of src/core/big.ts',
           '  why:  a run past its memory would be ended by the system',
           '',
-          'next: leave src/core/big.ts out of the types whose may_use is in force, then run lawcheck check again',
+          'next: ask the user to leave src/core/big.ts out of the types whose may_use is in force, then run lawcheck check again',
           '',
         ].join('\n'),
       );
@@ -196,7 +196,7 @@ test('R-105: memory-too-large names the whole path of a file whose path is longe
           `${path}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of ${path}`,
           '  why:  a run past its memory would be ended by the system',
           '',
-          `next: leave ${path} out of the types whose may_use is in force, then run lawcheck check again`,
+          `next: ask the user to leave ${path} out of the types whose may_use is in force, then run lawcheck check again`,
           '',
         ].join('\n'),
       );
@@ -221,7 +221,7 @@ test('test 904: R-121, a file whose uses a script rule reads through uses() and 
           'src/core/big.ts  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of src/core/big.ts for the script rule no-console',
           '  why:  a run past its memory would be ended by the system',
           '',
-          'next: leave src/core/big.ts out of the types whose files the script rule no-console judges, or keep the rule from calling uses() on it, then run lawcheck check again',
+          'next: keep the rule no-console from calling uses() on src/core/big.ts, or ask the user to leave src/core/big.ts out of the types that list the rule no-console, then run lawcheck check again',
           '',
         ].join('\n'),
       );

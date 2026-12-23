@@ -63,7 +63,7 @@ test('test 1925: a file of 100 MB of line ends ends the run with its name and th
         `${A}  error[memory-too-large]  the list of its 100,000,000 lines would pass the 1536 MiB of memory the run may hold while judging the files for the script rule no-console`,
         '  why:  a run past its memory would be ended by the system',
         '',
-        `next: leave ${A} out of the types whose files the script rule no-console judges, then run lawcheck check again`,
+        `next: ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again`,
         '',
       ].join('\n'),
     );
@@ -86,7 +86,7 @@ test('test 1926: 10 MB of open brackets end the run with the name of the file an
     large(s, A, ['('.repeat(10e6)]);
     const open = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
     assert.deepEqual([open.code, errorLines(open.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
-    assert.ok(open.stdout.endsWith(`\nnext: leave ${A} out of the types whose files the script rule no-console judges, or keep the rule from calling tree() on it, then run lawcheck check again\n`), open.stdout);
+    assert.ok(open.stdout.endsWith(`\nnext: keep the rule no-console from calling tree() on ${A}, or ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again\n`), open.stdout);
   });
 });
 

@@ -12,13 +12,13 @@ export function memoryError(found: Exclude<MemoryCase, null>, what: string, file
   };
   if (found === 'system' || found === 'system-file') {
     const full = `the system had less than ${mib(MEMORY_RESERVE_BYTES)} of memory left`;
-    if (found === 'system-file' && file !== null) return error(file, full, `${withoutFile(file, what)}, or free memory on this machine`);
+    if (found === 'system-file' && file !== null) return error(file, full, withoutFile(file, what, 'free memory on this machine'));
     return error(null, full, 'free memory on this machine, or run Lawcheck where it has more');
   }
   const bound = runBound(memoryTotal());
   const passed = `the run passed the ${mib(bound)} of memory it may hold`;
   if (found === 'file' && file !== null) return error(file, passed, withoutFile(file, what));
   // Past this cap a machine with more memory gives a run no more of it.
-  const elsewhere = bound < MEMORY_BYTES ? ', or run Lawcheck where it may hold more memory' : '';
-  return error(null, passed, `${lessOfAll(what)}${elsewhere}`);
+  const elsewhere = bound < MEMORY_BYTES ? 'run Lawcheck where it may hold more memory' : null;
+  return error(null, passed, lessOfAll(what, elsewhere));
 }

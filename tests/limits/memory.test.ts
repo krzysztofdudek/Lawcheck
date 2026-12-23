@@ -68,7 +68,7 @@ test('test 277: a file read only for what it declares that takes too much memory
           'cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares',
           '  why:  a run past its memory would be ended by the system',
           '',
-          'next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again',
+          'next: ask the user to keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again',
           '',
         ].join('\n'),
       );

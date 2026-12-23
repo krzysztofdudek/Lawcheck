@@ -92,7 +92,7 @@ test('test 1935: a large file whose thread runs out of memory ends the run with 
   assert.deepEqual(uses, [heapFull(`reading the uses of ${SRC}`, SRC)]);
   const { code, file, message, next } = heapFull(`reading the uses of ${SRC}`, SRC);
   assert.deepEqual([code, file, message], ['memory-too-large', SRC, `the run passed the memory Node gives its JavaScript while reading the uses of ${SRC}`]);
-  assert.equal(next, `leave ${SRC} out of the types whose may_use is in force, or give Node more memory (NODE_OPTIONS=--max-old-space-size), then run lawcheck check again`);
+  assert.equal(next, `give Node more memory (NODE_OPTIONS=--max-old-space-size), or ask the user to leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
 });
 
 test('test 2282: the thread of a large file has at most 24 MiB for young objects, since one collection that moves more than the 16 MiB Node adds at the end of its heap ends the whole run by a signal', async () => {
@@ -235,7 +235,7 @@ test('test 2147: a tree whose nodes would take more memory than the system has l
   assert.deepEqual(refused, { errors: [tooManyNodes(what, 'a.ts', 500_000)] });
   const { code, message, next } = tooManyNodes(what, 'a.ts', 500_000);
   assert.deepEqual([code, message], ['memory-too-large', `the 500,000 nodes of its syntax tree would take more memory than the system has left while ${what}`]);
-  assert.equal(next, 'leave a.ts out of the types whose files the script rule one judges, or keep the rule from calling tree() on it, or free memory on this machine, then run lawcheck check again');
+  assert.equal(next, 'keep the rule one from calling tree() on a.ts, free memory on this machine, or ask the user to leave a.ts out of the types that list the rule one, then run lawcheck check again');
   assert.ok('pids' in (await judgedWith(400_000, 100 * MiB)), 'a tree smaller than the reserve of the memory guard is left to the guard');
 });
 
