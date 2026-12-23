@@ -47,10 +47,12 @@ function longestOf(parses: Parse[]): string {
   let longest = '';
   let chars = HEAVY_BYTES;
   // The view of a file read only for its names reads the disk, so it is not looked at.
-  for (const { path, uses, view } of parses) {
-    if (!uses || view.content.length <= chars) continue;
-    longest = path;
-    chars = view.content.length;
+  for (const parse of parses) {
+    if (!parse.uses) continue;
+    const { length } = parse.view.content;
+    if (length <= chars) continue;
+    longest = parse.path;
+    chars = length;
   }
   return longest;
 }
