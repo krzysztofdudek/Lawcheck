@@ -5,7 +5,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
-import { type Fake, withFake } from '../acceptance/fake-reviewer.ts';
+import { asToday, type Fake, type Refuses, withFake } from '../acceptance/fake-reviewer.ts';
 import { startHook } from '../harness/tool.ts';
 import { CLI, F, F_PATH, F_PRIME, git, GIT_ENV, inTemp, LANGUAGES_SAMPLE, lawcheckAt, makeR, read, REVIEWER_LAW, ROOT, write } from '../acceptance/helpers.ts';
 
@@ -88,6 +88,9 @@ function languages(dir: string): string {
   return repo;
 }
 
+// Lawcheck 0.1.0 sends a temperature of 0 that nobody set, and the models of its time took it. The candidate meets the models of today, which refuse it.
+const asBefore: Refuses = (request) => (request.json?.temperature === 0 ? null : asToday(request));
+
 interface Handover {
   writer: Release;
   reader: Release;
@@ -96,7 +99,10 @@ interface Handover {
 
 // What the writer reviewed costs the reader no call, and the reader says and writes what it does in a repository where nobody was before it.
 async function reviewsPassOn({ writer, reader, dir }: Handover, fake: Fake, make: (dir: string) => string, env: NodeJS.ProcessEnv): Promise<string> {
-  const review = (release: Release, repo: string) => runOf(release, repo, ['check', '--review', '--base', 'main'], { ...env, LAWCHECK_REVIEWER_ENDPOINT: fake.url });
+  const review = (release: Release, repo: string) => {
+    fake.refuses = release === CANDIDATE ? asToday : asBefore;
+    return runOf(release, repo, ['check', '--review', '--base', 'main'], { ...env, LAWCHECK_REVIEWER_ENDPOINT: fake.url });
+  };
   const before = fake.requests.length;
   const worked = make(join(dir, 'worked'));
   const wrote = await review(writer, worked);

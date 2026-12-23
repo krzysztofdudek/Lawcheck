@@ -1,6 +1,6 @@
 {
   "name": "lawcheck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks your coding agent's changes against them in a git hook and in CI. Imports in 17 languages. Free (MIT), runs locally; AI only for prose rules.",
   "license": "MIT",
   "author": "Krzysztof Dudek",

@@ -1,0 +1,101 @@
+{
+  "reviewers": {
+    "version": "0.2.0",
+    "result": "green",
+    "asked": {
+      "claude-code": {
+        "hash": "524415d92fc701a6192b03d75bc61f8ff8f2c5ddd8f764198dc3ab4c2fa32b1d",
+        "good": "pass",
+        "bad": "fail"
+      },
+      "codex": {
+        "hash": "5a7c6393dbdc4f1c83cd2080279ad321ca5712ee5c01c338ac366578aebc3a2e",
+        "good": "pass",
+        "bad": "fail"
+      },
+      "ollama": {
+        "hash": "f56f7d1e87e5b1137acd49dde80ebeb7c29ecb7ce8761b6b0968c6c6c0522ca8",
+        "good": "pass",
+        "bad": "fail"
+      },
+      "anthropic": {
+        "hash": "358d17823ff48b47617e205c92db9b4f996b1459b8b7fbc4cc5b944f92e305db",
+        "good": "pass",
+        "bad": "fail"
+      },
+      "openai": {
+        "hash": "ecbb711c6e9172c434100cf2928afd5ab07ac8ca129631065e24af7321a28b61",
+        "good": "pass",
+        "bad": "fail"
+      },
+      "openai-compatible": {
+        "hash": "ecbb711c6e9172c434100cf2928afd5ab07ac8ca129631065e24af7321a28b61",
+        "good": "pass",
+        "bad": "fail"
+      }
+    }
+  },
+  "projects": {
+    "version": "0.2.0",
+    "hash": "bccc4d71515a67e2ecdd76e73fcd00fff9ad2fad3e717439c74a7fb84011ffe1",
+    "result": "green",
+    "repositories": 5,
+    "differing": 0,
+    "findings": 724
+  },
+  "texts": {
+    "version": "0.2.0",
+    "result": "green",
+    "hash": "b4335458caf10cae48ecac5221aefd0afea3b3719a381de3a6ad2ee4889bd6dc",
+    "pages": [
+      "CHANGELOG.md",
+      "README.md",
+      "SECURITY.md",
+      "docs/adopt-in-an-existing-repository.md",
+      "docs/agent-setup.md",
+      "docs/change.md",
+      "docs/changelog.md",
+      "docs/ci-findings.md",
+      "docs/ci.md",
+      "docs/claude-code.md",
+      "docs/codes.md",
+      "docs/codex-cli.md",
+      "docs/commands.md",
+      "docs/concepts.md",
+      "docs/config.md",
+      "docs/copilot-cli.md",
+      "docs/cursor.md",
+      "docs/false-alarm.md",
+      "docs/files.md",
+      "docs/first-law.md",
+      "docs/forbid-a-use.md",
+      "docs/i-want-to.md",
+      "docs/index.md",
+      "docs/install.md",
+      "docs/json.md",
+      "docs/languages.md",
+      "docs/law.md",
+      "docs/monorepo.md",
+      "docs/other-agents.md",
+      "docs/other-tools.md",
+      "docs/plugin.md",
+      "docs/providers.md",
+      "docs/questions.md",
+      "docs/quick-start.md",
+      "docs/reviewer-rules.md",
+      "docs/script-rules.md",
+      "docs/slow-check.md",
+      "docs/support.md",
+      "docs/upgrade.md",
+      "docs/waivers.md",
+      "docs/write-a-script-rule.md",
+      "plugin/skills/setup/SKILL.md",
+      "site/landing/index.md"
+    ]
+  },
+  "setup": {
+    "version": "0.2.0",
+    "result": "green",
+    "hash": "ac90b5e976f983579c89180d39a72c9a3c5eadaf5c73910e0cf6c646fb1ed4d6"
+  }
+}

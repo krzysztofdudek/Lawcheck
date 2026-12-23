@@ -2,7 +2,7 @@
 title: "Lawcheck: architecture and rule checks for coding agents"
 summary: "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks them in a git hook and in CI."
 skip: Skip to content
-heroNote: "The animation shows real output of Lawcheck 0.1.0 on a sample repository. The agent's code in it is an example."
+heroNote: "The animation shows real output of Lawcheck 0.2.0 on a sample repository. The agent's code in it is an example."
 facts:
   - { label: When it checks, text: "In a git hook, in CI, and when you or your agent run `lawcheck check`." }
   - { label: Where, text: "One law reads imports and other uses in seventeen languages, from TypeScript and Python to Go and Java. Limits names the forms it misses." }
