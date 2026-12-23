@@ -48,8 +48,6 @@ const EXPECTED = { good: 'pass', bad: 'fail' } as const;
 const DROPPED = /^(LAWCHECK_|ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL)$|OPENAI_(API_KEY|BASE_URL)$|CODEX_API_KEY$)/;
 const kept = (env: Env): Env => Object.fromEntries(Object.entries(env).filter(([name]) => !DROPPED.test(name)));
 
-const GIT = { GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
-
 export interface Answered {
   good: string;
   bad: string;
@@ -66,22 +64,20 @@ interface Question {
   start: StartTool;
 }
 
-async function committed(dir: string, config: string, env: Env): Promise<void> {
+async function written(dir: string, config: string, env: Env): Promise<void> {
   for (const [path, text] of Object.entries({ ...FILES, '.lawcheck/config.yaml': config })) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  for (const args of [['init', '-q', '-b', 'main'], ['add', '-A'], ['commit', '-q', '-m', 'questions']]) {
-    const done = await started({ program: 'git', args: ['-c', 'core.hooksPath=/dev/null', ...args], cwd: dir, env: { ...env, ...GIT } });
-    if (done.code !== 0) throw new Error(`git ${args.join(' ')} failed: ${done.stderr}`);
-  }
+  const done = await started({ program: 'git', args: ['init', '-q'], cwd: dir, env });
+  if (done.code !== 0) throw new Error(`git init failed: ${done.stderr}`);
 }
 
 // The two questions to one reviewer, through the build of the checkout, as a person asks them with lawcheck try.
 async function ask({ root, reviewer, model, env, start }: Question): Promise<{ answered: Answered; said: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'lawcheck-question-'));
   try {
-    await committed(dir, `reviewer:\n  provider: ${reviewer}\n${model === undefined ? '' : `  model: ${JSON.stringify(model)}\n`}`, env);
+    await written(dir, `reviewer:\n  provider: ${reviewer}\n${model === undefined ? '' : `  model: ${JSON.stringify(model)}\n`}`, env);
     const args = ['try', 'clear-errors', GOOD, BAD, '--max-calls', '4', '--json'];
     const done = await start(join(root, 'dist', 'bin.cjs'), { args, cwd: dir, env });
     const document = JSON.parse(done.stdout) as { runs?: { file: string; verdict: string | null }[]; errors?: { code: string; message: string }[] };
@@ -113,7 +109,7 @@ export function askReal({ root, reviewer, env, start }: Omit<Question, 'model'>)
   const endpoint = env[variableOf(reviewer, 'ENDPOINT')];
   const key = env[variableOf(reviewer, 'KEY')];
   const way = REVIEWERS[reviewer].program === null ? { LAWCHECK_REVIEWER_ENDPOINT: endpoint, LAWCHECK_REVIEWER_KEY: key } : {};
-  return ask({ root, reviewer, start, model: env[variableOf(reviewer, 'MODEL')] || undefined, env: { ...kept(env), ...way } });
+  return ask({ root, reviewer, start, model: REVIEWERS[reviewer].program === null ? env[variableOf(reviewer, 'MODEL')] : undefined, env: { ...kept(env), ...way } });
 }
 
 const PASS = '{"verdict":"pass","findings":[]}';
@@ -128,6 +124,9 @@ function standInProgram(folder: string, name: string, log: string): void {
   if (process.platform === 'win32') writeFileSync(join(folder, `${name}.cmd`), `@"${process.execPath}" "${script}" %*\r\n`);
 }
 
+// The headers Lawcheck sets itself. The others are of Node and differ between its versions.
+const OWN_HEADERS = ['content-type', 'authorization', 'x-api-key', 'anthropic-version'];
+
 // A service that writes down each request and answers pass in every form at once.
 async function standInService(seen: string[]): Promise<{ url: string; close: () => void }> {
   const server = createServer((request, response) => {
@@ -135,7 +134,7 @@ async function standInService(seen: string[]): Promise<{ url: string; close: () 
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
       const body = Buffer.concat(chunks).toString('utf8');
-      seen.push(JSON.stringify({ path: request.url, version: request.headers['anthropic-version'], body }));
+      seen.push(JSON.stringify({ path: request.url, headers: OWN_HEADERS.map((name) => request.headers[name] ?? null), body }));
       response.setHeader('content-type', 'application/json');
       response.end(JSON.stringify({ content: [{ type: 'text', text: PASS }], choices: [{ message: { content: PASS } }], message: { content: PASS } }));
     });

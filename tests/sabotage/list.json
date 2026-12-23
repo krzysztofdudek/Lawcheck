@@ -1797,15 +1797,15 @@
     "file": "tests/release/reviewers.ts",
     "find": "update(sent.sort().join('\\n'))",
     "replace": "update(reviewer)",
-    "killedBy": "test 2397: a changed word of the question or a changed argument of the program makes the entry of that reviewer stale"
+    "killedBy": "test 2397: a changed word of the question, argument of the program or header of the request makes the entry of that reviewer stale"
   },
   {
     "id": "release-again-ignored",
     "promise": "test 2398",
     "file": "tests/release/points.ts",
-    "find": "if (!again && before !== undefined",
-    "replace": "if (before !== undefined",
-    "killedBy": "test 2398: --again asks a reviewer whose question did not change"
+    "find": "if (holds && (!again || lacking !== null))",
+    "replace": "if (holds)",
+    "killedBy": "test 2398: --again asks a reviewer whose question did not change, and keeps the answer of one that cannot be asked now"
   },
   {
     "id": "release-projects-differ-unseen",

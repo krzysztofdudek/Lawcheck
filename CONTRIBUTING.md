@@ -68,7 +68,7 @@ Until step 5, `main` names the release before, so a red at any earlier step chan
 
 Four points need a person or a model, so they are no part of the gate. The gate reads their results from `tests/release/results.json`, where each has the version it was run for, the word `green` and a hash of what was checked. A release without them is red: `projects` (projects that already have a law get the same result from both versions), `reviewers` (each real reviewer rejects a bad file and passes a good one), `setup` (the setup skill writes laws that work) and `texts` (the README, the site, the plugin and the changed pages of `docs/` are true for this version).
 
-The job `papers` counts each hash again, so a result whose subject changed since is red, and only that point has to be repeated ([decision 257](design/decisions.md#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked)). One command writes the file, after `npm run build`:
+The job `papers` counts each hash again, so a result whose subject changed since is red, and only that point has to be repeated ([decision 257](design/decisions.md#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked)). One command writes the file. I run it in a clean checkout after `npm ci`, `npm run grammars` and `npm run build`, since a file an older build left in `dist/` counts too:
 
     node tests/release/points.ts
     node tests/release/points.ts run --repo <path> --repo <path>

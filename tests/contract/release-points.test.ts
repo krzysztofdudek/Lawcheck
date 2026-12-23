@@ -116,7 +116,7 @@ test('test 2390: a changed word of the question makes the entry of the reviewers
   }
 });
 
-test('test 2397: a changed word of the question or a changed argument of the program makes the entry of that reviewer stale', async () => {
+test('test 2397: a changed word of the question, argument of the program or header of the request makes the entry of that reviewer stale', async () => {
   const folder = ownFolder();
   try {
     const root = checkout(join(folder.dir, 'root'));
@@ -128,6 +128,8 @@ test('test 2397: a changed word of the question or a changed argument of the pro
     edit(root, 'dist/adapters/providers/claude-code.js', "'--disable-slash-commands',", "'--disable-slash-commands', '--quiet',");
     assert.notEqual(await hashOf(root, 'claude-code'), before[0]);
     assert.equal(await hashOf(root, 'openai'), before[1]);
+    edit(root, 'dist/adapters/providers/openai-compatible.js', '`Bearer ${key}`', '`Token ${key}`');
+    assert.notEqual(await hashOf(root, 'openai'), before[1]);
   } finally {
     folder.remove();
   }
@@ -203,7 +205,7 @@ test('test 2392: run asks each reviewer that is set up two questions, keeps no a
   }
 });
 
-test('test 2398: --again asks a reviewer whose question did not change', async () => {
+test('test 2398: --again asks a reviewer whose question did not change, and keeps the answer of one that cannot be asked now', async () => {
   const folder = ownFolder();
   try {
     const { given, asked } = scene(folder.dir);
@@ -212,6 +214,10 @@ test('test 2398: --again asks a reviewer whose question did not change', async (
     assert.equal(asked().length, 4);
     await main(['run', '--again'], given);
     assert.equal(asked().length, 8);
+    const before = readResults(given.root).reviewers!.asked;
+    await main(['run', '--again'], { ...given, env: { ...given.env, PATH: '' } });
+    assert.equal(asked().length, 8);
+    assert.deepEqual(readResults(given.root).reviewers!.asked, before);
   } finally {
     folder.remove();
   }

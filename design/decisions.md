@@ -999,7 +999,7 @@ Each entry holds a hash of what it checked:
 | Point | What the hash covers |
 |---|---|
 | `projects` | every file of `dist/` |
-| `reviewers` | for each reviewer, the finished text of both questions, and the arguments of its program or the request of its service |
+| `reviewers` | for each reviewer, the finished text of both questions, and the arguments of its program, or the address, the headers and the body of the request to its service |
 | `setup` | the folder of the setup skill, and `docs/agent-setup.md` |
 | `texts` | the pages that were read |
 
@@ -1009,4 +1009,4 @@ The job `papers` of the gate counts the hashes again. An entry whose hash differ
 - **The question is taken from the build, not from its files.** The build asks a stand-in of each reviewer, and what reaches the stand-in is hashed. So a change of one word of the question makes the entry stale, and a move of the code does not.
 - **Nothing private is kept.** The file holds counts, hashes and verdicts. The repositories and their findings are printed and never written. The repository is public, so the file takes no free text, and a page is named only when git holds it.
 
-What it gives up: the hash of `projects` covers `dist/` and not the packages Lawcheck depends on, so a new version of one of them leaves the entry fresh.
+What it gives up: the hash of `projects` covers `dist/` and not the packages Lawcheck depends on, so a new version of one of them leaves the entry fresh. The hash of `reviewers` covers what is sent and not how the answer is read. The hash of `texts` covers the pages that were named, so a page nobody named is not missed.

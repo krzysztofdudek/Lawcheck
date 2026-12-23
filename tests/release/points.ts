@@ -18,7 +18,7 @@ export const USAGE = `usage: node tests/release/points.ts
        node tests/release/points.ts texts green|red --page <path>...
          writes down what a person or an agent found, and for the texts each page that was read
 Reviewers: claude-code and codex are programs on PATH, signed in. For ollama, anthropic, openai and openai-compatible set
-LAWCHECK_RELEASE_<NAME>_ENDPOINT, _MODEL and, but for ollama, _KEY. LAWCHECK_RELEASE_CLAUDE_CODE_MODEL and _CODEX_MODEL are optional.`;
+LAWCHECK_RELEASE_<NAME>_ENDPOINT, _MODEL and, but for ollama, _KEY.`;
 
 const POINTS: Point[] = ['projects', 'reviewers', 'setup', 'texts'];
 const HOW: Record<Point, string> = {
@@ -73,7 +73,8 @@ async function askReviewers({ root, env, say, start = startTool }: Given, held: 
       continue;
     }
     const hash = await questionOf(root, name, start);
-    if (!again && before !== undefined && before.hash === hash && correct(before)) {
+    const holds = before !== undefined && before.hash === hash && correct(before);
+    if (holds && (!again || lacking !== null)) {
       asked[name] = before;
       say(`${name}: asked already, and nothing it was asked changed`);
       continue;
