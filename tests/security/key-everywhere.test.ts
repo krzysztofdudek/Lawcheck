@@ -182,7 +182,7 @@ test('test 2020: a crash whose own text holds the key shows [key], in text and J
     writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) setImmediate(() => { throw new Error(`broke with ${process.env.LAWCHECK_REVIEWER_KEY}`); });\n");
     const key = 'sk-test-2020-crash';
     for (const format of [[], ['--json']]) {
-      const run = await lawcheck(s, ['check', '--base', 'main', ...format], { LAWCHECK_REVIEWER_KEY: key }, { nodeArgs: ['--import', pathToFileURL(hook).href] });
+      const run = await lawcheck(s, ['check', '--base', 'main', ...format], { LAWCHECK_REVIEWER_KEY: key }, { nodeArgs: ['--import', pathToFileURL(hook).href], expect: { internal: true } });
       assert.equal(run.code, 2, run.stdout);
       assert.match(run.stdout, /broke with \[key\]/);
       assert.ok(!run.stdout.includes(key) && !run.stderr.includes(key), run.stdout + run.stderr);
