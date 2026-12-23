@@ -37,6 +37,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [handle a file in a language Lawcheck does not read](forbid-a-use.md#_10-check-the-whole-folder)
 - [keep code away from a folder, such as copies of other repositories](law.md#a-use-of-an-ignored-file)
 - [let code import stylesheets and other files that are not code](law.md#a-use-of-an-ignored-file)
+- [guard the layers inside one application](law.md#layers-inside-one-application)
 - [guard the layers of a project in several languages](languages.md#the-languages-whose-uses-are-read)
 
 ## Script rules

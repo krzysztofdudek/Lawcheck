@@ -239,6 +239,59 @@ The target of a use is the file it points to. A list in force works this way:
 
 Lawcheck does not judge a use of a binary file. It does not judge a file's use of itself either. Lawcheck reports each use that the list in force does not allow as the finding `forbidden-use`. `lawcheck docs languages` lists, for each language, the forms of a use that Lawcheck reads.
 
+### Layers inside one application
+
+A list that names a type allows its subtypes too. So a layer whose list names its own application may use every layer of it.
+
+Take a shop in `apps/shop/`. Its settings, `shop.config.ts`, and its `schema/` lie outside `src/`. The database code needs both, and it may not use the services. With `may_use: [shop-db, shop]` it could use the services as well. Give the files outside `src/` a subtype of their own, here `shop-base`, and name that one:
+
+```yaml
+lawcheck: 0.1.0
+
+types:
+  shop:
+    about: The shop, one application.
+    paths: ["apps/shop/**"]
+    types:
+      shop-base:
+        about: The settings and the schema, which lie outside src.
+        paths: ["apps/shop/*", "apps/shop/schema/**"]
+        may_use: [shop-base]
+      shop-db:
+        about: The database access.
+        paths: ["apps/shop/src/db/**"]
+        may_use: [shop-db, shop-base]
+      shop-services:
+        about: The business logic.
+        paths: ["apps/shop/src/services/**"]
+        may_use: [shop-services, shop-db, shop-base]
+```
+
+`apps/shop/src/db/orders.ts` imports the settings, the schema and a service:
+
+```ts
+import { url } from '../../shop.config';
+import { orders } from '../../schema/orders';
+import { total } from '../services/total';
+
+export const find = [url, orders, total];
+```
+
+```text
+$ lawcheck check apps/shop
+```
+
+```output
+lawcheck: FAIL  1 error in 5 named files
+
+apps/shop/src/db/orders.ts:3  error[forbidden-use]  shop-db may not use shop-services (apps/shop/src/services/total.ts); its may_use is [shop-db, shop-base]
+  why:  a type's may_use names every type its files may use
+
+next: fix apps/shop/src/db/orders.ts:3
+```
+
+`apps/shop/src/main.ts`, which starts the shop, matches no subtype, so its type is `shop`. `shop` has no list, and `main.ts` may use every layer. No layer names `shop`, so none may use `main.ts`.
+
 ### types
 
 `types` holds the subtypes of the type, with the same keys (section "The type of a file" below).
