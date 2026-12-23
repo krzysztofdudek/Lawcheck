@@ -230,7 +230,7 @@ Any other package that a rule imports by name comes from the work tree's `node_m
 
 The files it judges are those of the work tree. The settings and the recorded passes are the repository's. The rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than a rule in force may. Runs with different folders do not disturb one another. In a repository with no law, the current folder is the root.
 
-The run records nothing and leaves `.lawcheck/` as it found it. A run that is killed may leave the folder `.lawcheck/.local/` behind, empty. A file with no verdict is a `not-reviewed` warning. A note names the folder, and the JSON holds it in `scope.law`. Every error names the file of the folder, and its `next:` line runs the check with `--law` again.
+The run records nothing and leaves `.lawcheck/` as it found it. A run that is killed leaves the folder `.lawcheck/.local/` behind, empty, when that run made it. A file with no verdict is a `not-reviewed` warning. A note names the folder, and the JSON holds it in `scope.law`. Every error names the file of the folder, and its `next:` line runs the check with `--law` again.
 
 `--law` does not go with `--law-from` or with `--review`. To ask the reviewer about a file under the folder's law, run `lawcheck try <rule> <file> --law <folder>`. A folder with no `law.yaml` ends the run with `usage`.
 

@@ -46,8 +46,7 @@ The plugin holds one skill, `lawcheck:setup`. A skill is a set of instructions t
 - It has no switch for the setup skill, and no settings.
 - It is not in Codex's own directory of plugins. It comes from the marketplace of the Lawcheck repository.
 - `codex exec` runs Codex with no interactive window. It does not print the plugin's message for you. The agent still gets every text.
-
-On 2026-11-23 an earlier version of the plugin, which also checked files, ran in real sessions of Codex CLI 0.171.0 on Linux. The law reached the agent in 10 of the 10 sessions that ran the whole plugin. No session ran on macOS or Windows.
+- No session of Codex has run the plugin on macOS or Windows, so this page does not say whether the hook runs there.
 
 ## If it goes wrong
 
