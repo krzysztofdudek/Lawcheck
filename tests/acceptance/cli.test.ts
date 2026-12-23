@@ -103,7 +103,7 @@ const DEBT = [
   ['src/core/tax.ts', 1, 'library', 'no-todo', 'TODO without an issue number', 'A TODO without an issue number gets forgotten.'],
   ['tools/release.mjs', 2, 'script', 'no-todo', 'TODO without an issue number', 'A TODO without an issue number gets forgotten.'],
 ].map(([file, line, type, rule, message, why]) => ({
-  code: rule, rule, severity: 'warning', blocking: false, debt: true, file, line, type, message, amount: null, why,
+  code: rule, rule, severity: 'warning', blocking: false, debt: true, file, line, type, message, amount: null, before: null, why,
 }));
 
 test('test 41: JSON', async () => {
@@ -121,6 +121,7 @@ test('test 41: JSON', async () => {
           file: 'src/core/discount.ts', line: 2, type: 'library',
           message: 'writes to the terminal with console.log',
           amount: null,
+          before: null,
           why: 'Only the command layer writes to the terminal.',
         },
         {
@@ -128,6 +129,7 @@ test('test 41: JSON', async () => {
           file: 'src/core/discount.ts', line: 3, type: 'library',
           message: 'TODO without an issue number',
           amount: null,
+          before: null,
           why: 'A TODO without an issue number gets forgotten.',
         },
         ...DEBT,
@@ -237,7 +239,7 @@ test('test 45: at most 50 finding lines', async () => {
     assert.equal(findingLines(full.stdout).length, 50);
     const fiftieth = fullLines.indexOf(findingLines(full.stdout)[49]!);
     assert.equal(fullLines[fiftieth + 1], '... 13 more findings (--json lists all)');
-    const heading = fullLines.indexOf('debt (outside this change): 3 findings in 3 files');
+    const heading = fullLines.indexOf('debt (not from this change): 3 findings in 3 files');
     assert.ok(heading > fiftieth, full.stdout);
     assert.ok(!/^\S+  (error|warning)\[/.test(fullLines[heading + 1] ?? ''), full.stdout);
   });
@@ -248,7 +250,7 @@ test('test 45: at most 50 finding lines', async () => {
     const found = findingLines(run.stdout);
     assert.equal(found.length, 50);
     assert.ok(found.slice(0, 49).every((line) => line.startsWith('src/core/many.ts:')));
-    const heading = out.indexOf('debt (outside this change): 3 findings in 3 files');
+    const heading = out.indexOf('debt (not from this change): 3 findings in 3 files');
     assert.ok(heading > out.indexOf(found[48]!));
     assert.equal(out[heading + 1], 'src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log');
     assert.equal(out[heading + 2], '... 2 more findings (--json lists all)');
@@ -263,7 +265,7 @@ test('test 777: --strict fails on the debt that --full lists, as an error where 
     const strict = await check(s, '--strict', '--base', 'main');
     assert.equal(strict.code, 1);
     assert.equal(strict.stdout.split('\n')[0], 'lawcheck: FAIL  nothing changed against main, 1 error in debt');
-    assert.match(strict.stdout, /^debt \(outside this change\): 3 findings in 3 files$/m);
+    assert.match(strict.stdout, /^debt \(not from this change\): 3 findings in 3 files$/m);
     assert.match(strict.stdout, /^src\/core\/price\.ts:2  error\[no-console\]  writes to the terminal with console\.log$/m);
     assert.match(strict.stdout, /^src\/core\/tax\.ts:1  warning\[no-todo\]/m, 'an advisory rule stays a warning');
     assert.match(strict.stdout, /^next: fix src\/core\/price\.ts:2$/m);
@@ -278,7 +280,7 @@ test('test 777: --strict fails on the debt that --full lists, as an error where 
     async (s) => {
       const strict = await check(s, '--strict', '--base', 'main');
       assert.equal(strict.code, 0);
-      assert.match(strict.stdout, /^debt \(outside this change\): 2 findings in 2 files$/m, 'advisory debt is listed and does not fail');
+      assert.match(strict.stdout, /^debt \(not from this change\): 2 findings in 2 files$/m, 'advisory debt is listed and does not fail');
       assert.equal(strict.stdout.split('\n')[0], 'lawcheck: PASS  nothing changed against main');
     },
     { onMain: (s) => write(s, 'src/core/price.ts', 'export function price(net: number): number {\n  return net * 1.23;\n}\n') },

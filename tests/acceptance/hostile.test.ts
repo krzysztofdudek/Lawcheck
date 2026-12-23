@@ -184,7 +184,7 @@ test('S1-14: an edit of a file marked assume-unchanged or skip-worktree is in th
       append(s, 'src/core/tax.ts', BREACH);
       const run = await check(s);
       assert.equal(run.code, 1, flag);
-      assert.deepEqual(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error, 1 warning in 1 changed file (against main)', flag);
+      assert.deepEqual(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against main), 1 finding in debt', flag);
       assert.ok(run.stdout.includes(finding('src/core/tax.ts:3')), flag);
       assert.equal(git(s, 'ls-files', '-v', 'src/core/tax.ts')[0], flag === '--assume-unchanged' ? 'h' : 'S');
     });
@@ -281,7 +281,7 @@ for (const under of ['', 'pkg']) {
       append(s, 'src/core/tax.ts', BREACH);
       const edited = await check(s);
       assert.equal(edited.code, 1, edited.stdout);
-      assert.equal(edited.stdout.split('\n')[0], 'lawcheck: FAIL  1 error, 1 warning in 1 changed file (against main)');
+      assert.equal(edited.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against main), 1 finding in debt');
     }, { under: under === '' ? undefined : under });
   });
 }

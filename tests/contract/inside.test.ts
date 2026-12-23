@@ -55,7 +55,7 @@ test('test 1609: tests/run.ts runs a listed file with no program of the tool, an
 test('test 1610: a run inside keeps the checks of a run: standard error, the repository, the temporary folder and the budget', async () => {
   await withSample(async (s) => {
     setRule(s, 'no-console', NO_CONSOLE.replace('export function check(', "console.log('from the rule');\nexport function check("));
-    append(s, 'src/core/price.ts', 'export const more = 1;\n');
+    append(s, 'src/core/price.ts', 'console.log(1);\n');
     const broken = await expectBroken('harness-4', () => runInside(s, ['check', '--base', 'main'], GIT_ENV));
     assert.match(broken.message, /from the rule/);
     assert.equal((await runInside(s, ['check', '--base', 'main'], GIT_ENV, { stderr: /^from the rule\n/ })).code, 1);

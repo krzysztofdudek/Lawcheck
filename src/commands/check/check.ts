@@ -8,7 +8,7 @@ import type { Report } from '../../core/report/shapes.js';
 import { cleanMessage } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
-import type { RawFinding } from '../../core/rule-answers/shapes.js';
+import type { RawFinding, Reads } from '../../core/rule-answers/shapes.js';
 import { comparePaths } from '../../core/text/order.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
 import { textFlag } from '../../steps/opening/args.js';
@@ -46,6 +46,7 @@ import { printedReport } from './answer.js';
 import { loadsRules, openFront, underTheGivenLaw } from './front.js';
 import type { Front } from './front.js';
 import { addNotes } from './notes.js';
+import { settleOldFindings } from './old.js';
 import { againCommand, checkOptions, reviewCommand } from './options.js';
 import type { CheckOptions } from './options.js';
 import { present } from '../../core/text/present.js';
@@ -73,7 +74,7 @@ async function reportOf(options: CheckOptions, context: CommandContext): Promise
 }
 
 function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { root, files, chosen, baseSetting }: Front): Change {
-  if (chosen !== null) return { base: null, from: null, changed: new Set(chosen) };
+  if (chosen !== null) return { base: null, from: null, fork: null, changed: new Set(chosen) };
   return theChange(git, { root, files, option: base, env, setting: baseSetting, full });
 }
 
@@ -91,7 +92,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const reviews: ReviewRun = { root, law, config, reviewers };
   const roomOf = () => verdictRoom(tools, { ...front, reviews });
   const passes = once(() => passesWith(tools, reviews, roomOf));
-  const found = await judgeFiles(tools, front, { options, change, run, untyped, reviews, passes, budget });
+  const { found, time, reading } = await judgeFiles(tools, front, { options, change, run, untyped, reviews, passes, budget });
   const reviewed = await review(options, context, { reviews, found, passes, roomOf, budget });
 
   tools.record.step('judging the findings');
@@ -101,12 +102,23 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
     { law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null },
     { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
   );
+  const settling = { front, change, strict: options.strict, time, reading };
+  const settled = await counting(reviewed.sent, () => settleOldFindings(tools, report, settling));
   const missing = [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length;
   report.reviews = { missing, calls_made: reviewed.sent, passes_recorded: reviewed.passesRecorded };
   const { hide } = tools;
   report.next = nextOf(report, { config, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
-  addNotes(tools, report, { options, front, change });
+  addNotes(tools, report, { options, front, change, settled });
   return report;
+}
+
+// An error after the calls of the reviewer says how many were made.
+async function counting<T>(calls: number, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    throw error instanceof Stop ? new Stop(error.errors, calls) : error;
+  }
 }
 
 function once<T>(make: () => T): () => T {
@@ -135,8 +147,15 @@ function nothingFound({ base }: Change): Found {
   return { raw: [], builtIn: [], asks: [], uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
 
+interface FilesJudged {
+  found: Found;
+  time: RulesTime;
+  // The script rules that can read files of their own, whatever they judge.
+  reading: Map<string, Reads>;
+}
+
 // Judges the files one portion after another and keeps what was found.
-async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): Promise<Found> {
+async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): Promise<FilesJudged> {
   const { root, kinds: { scripts, reviewers }, typed, modules, copy } = front;
   const { change: { base, changed }, run } = judging;
   if (boundTo(scripts, run).length > 0 || pairedWith(reviewers, run).length > 0) guardRunner(tools, root);
@@ -144,17 +163,19 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
   const faults = new Faults();
   const ofRules = new FindingBudget();
   const found = nothingFound(judging.change);
-  await withRunners(tools.rules, ({ runners, time }) => {
-    const rules = { view, reviewers, modules, copy, runners, signal: time.signal, faults };
+  const reading = new Map<string, Reads>();
+  const clock = await withRunners(tools.rules, async ({ runners, time }) => {
+    const rules = { view, reviewers, modules, copy, runners, signal: time.signal, faults, reading };
     const uses = new UsesOfRun(tools.readers, { view, typed, run, changed });
     const atFork = once(() => (base === null ? null : atBase(tools.git, root, base)));
     const kept = { found, faults, rules, ofRules, time, uses, atFork, untyped: [...judging.untyped] };
-    return inPortions({ record: tools.record, source: view }, run, (portion, isLast) => {
+    await inPortions({ record: tools.record, source: view }, run, (portion, isLast) => {
       return judgePortion(front, { ...judging, ...kept, isLast }, portion);
     });
+    return time;
   });
   faults.end(ofRules);
-  return found;
+  return { found, time: clock, reading };
 }
 
 interface Judging extends Omit<ToJudge, 'run'> {

@@ -65,7 +65,7 @@ A waiver at the end of the last line, after `} from '../cli/main.js';` or after 
 | `waiver-without-reason` | the rule is known, and no `--` follows it, or nothing but whitespace and invisible format characters follows the `--` | error |
 | `waiver-unused` | a counted waiver dropped no finding | warning |
 
-A waiver with either of the first two codes waives nothing. Lawcheck reports all three codes at the waiver's line, where no waiver can drop them. Outside the [change](concepts.md#change), Lawcheck reports these findings as warnings, because they are [debt](concepts.md#debt).
+A waiver with either of the first two codes waives nothing. Lawcheck reports all three codes at the waiver's line, where no waiver can drop them. Those that the [change](concepts.md#change) did not bring are warnings, because they are [debt](concepts.md#debt).
 
 Lawcheck has no waiver for a range of lines or for a whole file. Lawcheck reports `lawcheck-waive-file`, like any word joined to the marker, as `waiver-unknown-rule`.
 

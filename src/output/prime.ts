@@ -41,8 +41,8 @@ function howToWork({ reviewers, noReviewer = false }: PrimerCase): string[] {
     '- Never report work as done while lawcheck check exits 1.',
     "- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.",
     ...(reviewers ? [noReviewer ? NO_REVIEWER : `- not-reviewed: ${thenRun('fix every other finding first', 'lawcheck check --review')}`] : []),
-    '- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.',
-    '- Findings outside your change are debt. Leave them unless the user asks.',
+    '- A check blocks on what your change brings. Older findings are debt, also in a file you changed. Leave debt unless the user asks.',
+    '- After you change the law or a rule file, run lawcheck check --full and tell the user how many findings of debt it lists.',
     '',
   ];
 }

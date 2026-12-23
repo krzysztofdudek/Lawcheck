@@ -1,6 +1,7 @@
 // The record of what a rule of a runner leaves for the next rule of that runner, and the ending of module URLs that gives each rule its own copies of its modules. The runner imports nothing of Lawcheck beyond src/runner/ and src/protocol/.
 
 import { syncBuiltinESMExports } from 'node:module';
+import { sawBuiltin, sawRead } from './reads.js';
 
 // A rule can replace a property's value or only its getter or setter, and a later rule of the runner meets either, so a shape keeps all three.
 type Shape = Map<object, Map<string | symbol, unknown[]>>;
@@ -83,7 +84,10 @@ export function watchBuiltins(): void {
   countHooks();
   Object.defineProperty(process, 'getBuiltinModule', {
     value: function getBuiltinModule(id: string) {
-      if (typeof id === 'string') reach(id);
+      if (typeof id === 'string') {
+        reach(id);
+        sawBuiltin(id);
+      }
       return builtin(id);
     },
     writable: true,
@@ -102,6 +106,8 @@ function countHooks(): void {
     Object.defineProperty(module, name, {
       value: function (this: unknown, ...args: unknown[]) {
         hooks++;
+        // A hook of the rule comes before the runner's, which then sees no import that it answers.
+        sawRead(`module.${name}`);
         return Reflect.apply(original, this, args);
       },
       writable: true,

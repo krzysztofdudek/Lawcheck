@@ -209,6 +209,7 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 |---|---|---|
 | The text of one file | 16 MiB and 1,048,576 lines | `file-too-large` |
 | The text of one run | 128 MiB | `text-too-large` |
+| The text a changed file had at the base | 16 MiB | none; [its findings count as new](change.md#when-the-old-text-cannot-be-compared) |
 | The law | 1 MiB, 10,000 rules and 1,000 types | `file-too-large` |
 | The settings | 1 MiB | `file-too-large` |
 | A file read for its uses | 512 KiB | `uses-not-read` |

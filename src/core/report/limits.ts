@@ -4,6 +4,8 @@ import { MiB } from '../text/numbers.js';
 export const FILE_TEXT_BYTES = 16 * MiB;
 export const FILE_LINES = 1_048_576;
 export const RUN_TEXT_BYTES = 128 * MiB;
+// The text of the base is read beside a run that has its answer already, so a larger one is left out and never ends the run.
+export const OLD_TEXT_BYTES = 16 * MiB;
 export const RUN_FINDINGS = 200_000;
 export const RUN_MESSAGE_CHARS = 16 * MiB;
 export const MESSAGE_CHARS = 4096;

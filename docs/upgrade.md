@@ -56,7 +56,7 @@ From alpha.1, alpha.2 changed these results, and alpha.3 to 0.1.0 keep them:
 | a C or C++ system header, a Ruby constant the repository does not declare, a Java or Kotlin member type inherited from a library | outside the repository, where alpha.1 counted an unresolved use |
 | an alias the readers cannot follow | an unresolved use, where alpha.1 dropped it |
 
-Lawcheck judges those uses against the `may_use` list of the file's type. So a branch that passed on alpha.1 can fail on 0.1.0 too, as in [A law that passed now fails](#a-law-that-passed-now-fails).
+Lawcheck judges those uses against the `may_use` list of the file's type. So 0.1.0 can report debt where alpha.1 reported none, as in [A file that passed now holds debt](#a-file-that-passed-now-holds-debt).
 
 The release notes in the [Changelog](changelog.md) list every change in prose. alpha.3 judges the code as alpha.2 does. alpha.4 judges it as alpha.3 does, with one exception. A script rule that uses the network gets an error from the call ([Before you upgrade](#before-you-upgrade)).
 
@@ -82,7 +82,7 @@ From alpha.6, nothing in this list applies. Each item below names the version it
 - From alpha.5, a script that finds a wider `may_use` list in `scope.law_changes` of `lawcheck check --json` by the words `changes may_use` also looks for `widens may_use`.
 - From alpha.5, a script that finds a type whose waivers count again by the words `changes the waivers` also looks for `reads waivers`.
 - From alpha.5, a script rule that compares `import.meta.url` with a fixed text, or cuts a path out of it by hand, no longer finds what it looks for. Use `fileURLToPath(import.meta.url)`, `import.meta.dirname`, `import.meta.filename` or `new URL('./x', import.meta.url)`, which give the same paths as in alpha.5 ([The runner](script-rules.md#the-runner)).
-- From alpha.4, a file that alpha.4 passed can hold a use that alpha.5 to 0.1.0 forbid. A plain check fails on that file the first time a change touches it. Step 4, [List what the new version finds](#_4-list-what-the-new-version-finds), lists those files before a change touches them.
+- From alpha.4, a file that alpha.4 passed can hold a use that later versions forbid. A use that the file already held at the base is debt, and a new one fails the change that adds it. Step 4, [List what the new version finds](#_4-list-what-the-new-version-finds), lists the old ones.
 - From alpha.4, a rule whose id is `law-from-unreachable`, `law-from-packages` or `not-a-signer` stops the new version with `law-invalid`, and the run exits with code 2. Give such a rule another id, and its file the same name, before you upgrade.
 - From alpha.4, install the new version on every machine, CI job and git hook that checks the repository before you add `required`, `ignored`, `signers` or a rule's `companion` to the law. alpha.4 stops with `law-invalid` on a law that uses one of them.
 - From alpha.4, a script that reads `lawcheck check --json` no longer finds the waivers a change adds in `scope.law_changes`. It reads the items of `waivers` whose `added` is true ([JSON documents](json.md)).
@@ -165,12 +165,12 @@ $ lawcheck check --full --base main
 ```output
 lawcheck: PASS  nothing changed against main
 
-debt (outside this change): 1 finding in 1 file
+debt (not from this change): 1 finding in 1 file
 src/core/price.test.ts:4  warning[forbidden-use]  core may not use cli (src/cli/print.ts); its may_use is [core]
   why:  a type's may_use names every type its files may use
 ```
 
-alpha.1 prints `debt (outside this change): none` for the same repository. Without `--strict`, debt does not change the exit code. The run exits 0.
+alpha.1 prints `debt (not from this change): none` for the same repository. Without `--strict`, debt does not change the exit code. The run exits 0.
 
 ## 5. Give the tests a type of their own
 
@@ -212,29 +212,24 @@ $ lawcheck check --full --base main
 lawcheck: PASS  1 changed file (against main)
 note: this change edits the law that judges it: adds the type core-test
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 The note names the change of the law. The person who reviews the pull request sees it in the output of the check.
 
-## A law that passed now fails
+## A file that passed now holds debt
 
-A plain `lawcheck check` judges the files that differ from the [base](concepts.md#base). An error anywhere in a changed file fails the run ([What a check judges](change.md#the-change)). A branch with the upgrade alone passes. The check fails on the first change that touches a file with a new finding. Take the law without the test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own). On a branch that adds a test to `src/core/price.test.ts`, `check` prints this:
+A plain `lawcheck check` judges the files that differ from the [base](concepts.md#base). It fails on the findings that the change brings ([Old findings and new ones](change.md#old-findings-and-new-ones)). The new version judges the text of the base too, so what it newly finds in an old line is debt. Take the law without the test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own). On a branch that adds a test to `src/core/price.test.ts`, `check` prints this:
 
 ```text
 $ lawcheck check --base main
 ```
 
 ```output
-lawcheck: FAIL  1 error in 1 changed file (against main)
-
-src/core/price.test.ts:4  error[forbidden-use]  core may not use cli (src/cli/print.ts); its may_use is [core]
-  why:  a type's may_use names every type its files may use
-
-next: fix src/core/price.test.ts:4
+lawcheck: PASS  1 changed file (against main), 1 finding in debt
 ```
 
-The branch did not touch line 4. That line holds the `vi.mock` call. alpha.1 passes the same branch, because alpha.1 does not read `vi.mock`. The test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own) clears the finding.
+The finding is the `vi.mock` call on line 4, which the branch did not touch. alpha.1 does not read `vi.mock` and counts nothing there. A second `vi.mock` of the same file on this branch would fail the check. The test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own) clears the finding.
 
 ## If it goes wrong
 

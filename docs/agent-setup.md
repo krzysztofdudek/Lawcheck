@@ -218,7 +218,7 @@ Check that all four hold:
 End with one final message that stands on its own. Start it with the label **The law**, with no sentence before it. It has the parts below, under these labels, every time. Write each part out again, even when an earlier message said it. Never point back to an earlier message.
 
 1. **The law**: open with "The law is the file `.lawcheck/law.yaml`. It says which folders of the code may use which." Then the count of types and rules, each type with what its files do and their count, who may use whom in sentences, such as "the database code may use the core and nothing else", and each rule with its reason and the file and line it comes from.
-2. **Debt**: open with "Debt is old code that breaks the law. It fails a check only when a change edits its file." Then copy the counts of the line `debt (outside this change):` that the last `lawcheck check --full --base HEAD` printed. That line counts every finding of the law, never those of one boundary.
+2. **Debt**: open with "Debt is old code that breaks the law. It fails no check. A new breach does, also in the same file." Then copy the counts of the line `debt (not from this change):` that the last `lawcheck check --full --base HEAD` printed. That line counts every finding of the law, never those of one boundary.
 3. **You decided**: each answer of the user, or "nothing".
 4. **I decided**: each choice you took alone, such as the root, generated code or a type with no list.
 5. **Not checked**: the unresolved uses per language, the languages with no reader, the files with no type, the types with no list, and the types that no test file proved.
@@ -237,7 +237,7 @@ Each message is read alone. When a message uses one of these words, explain it i
 - the law: the file `.lawcheck/law.yaml`, which says which folders of the code may use which;
 - a type: a group of files of the law, most often one folder;
 - a use: an import, or another reference from one file to another;
-- debt: old code that breaks the law, which fails a check only when a change edits its file;
+- debt: old code that breaks the law, which fails no check, while a new breach does;
 - a script rule: a small program in `.lawcheck/rules/` that checks each file for one thing.
 
 Never write "probe", "candidate" or `lawcheck doctor` to the user, and write "CI" only when the user asked for a CI job. Write "a test file that breaks the rule" and "a draft of the law". Each sentence holds one idea and names one concrete thing: a number, a file, a command or a type. Never join two facts in one sentence, as "It passes the check, and there is one question." does. Write no sentence that only acknowledges, only says what comes next, or only reassures, such as a lone "ok" or "you can commit it yourself".
@@ -296,10 +296,10 @@ Lines that start with an error code mean the candidate is no valid law. Fix the 
 
 ## A boundary the code already breaks
 
-A `may_use` list has no advisory status. A use that a list forbids is an error in every change that edits its file, on a line the author of that change may not have touched. So for each use the user may want to forbid, give three ways, and let the user choose:
+A `may_use` list has no advisory status. A new use that a list forbids is an error in the change that brings it. The uses the code already makes are debt, and they fail no check. So for each use the user may want to forbid, give three ways, and let the user choose:
 
 - **Keep it allowed.** The list keeps the type it uses, as the code does today. Nothing fails. Nothing stops a new use of the same kind, either.
-- **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them, and each one fails the first change that edits it until someone removes the use. Give the count of those files.
+- **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them. The old uses stay until someone removes them, also when a change edits those files. Each new use fails the change that adds it. Give the count of those files.
 - **Make the exception visible.** Give the files that break the boundary a subtype of their own, with their paths written out. The subtype's `may_use` list still allows the use. Its `about` says that files leave this type and none join it. The rest of the type gets the boundary right away. `lawcheck explain --type <id>` shows how many files are still in the exception.
 
 ## Prove each restriction bites

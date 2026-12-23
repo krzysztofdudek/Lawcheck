@@ -4,6 +4,15 @@ export type Entry = 'check' | 'companion';
 
 export type Asked = 'tree' | 'uses';
 
+// The first way a rule had to read files of its own.
+export interface Reads {
+  // Once it was loaded, whatever it judges, or only from a call on.
+  when: 'load' | 'call';
+  // What the rule reached, such as node:fs, and the module of the rule that reached it, where the runner could tell.
+  what: string;
+  by: string | null;
+}
+
 export interface CallFile {
   path: string;
   type: string | null;
@@ -41,7 +50,7 @@ export type FromRunner =
   | { kind: 'too-many'; count: number; chars: number; left: boolean }
   | { kind: 'result'; value: unknown; left: boolean }
   | { kind: 'ask'; id: number; what: Asked }
-  | { kind: 'finished'; clean: boolean };
+  | { kind: 'finished'; clean: boolean; reads: Reads | null };
 
 const TO_RUNNER: string[] = ['types', 'load', 'call', 'answer', 'finish'] satisfies ToRunner['kind'][];
 
@@ -88,9 +97,17 @@ export function readFromRunner(message: unknown): FromRunner | null {
   const read = message as FromRunner;
   if (!isWhole(read)) return null;
   if (read.kind === 'too-many') return { ...read, chars: read.chars ?? 0 };
+  if (read.kind === 'finished') return { ...read, reads: readsIn(read.reads) };
   if (read.kind !== 'load-failed') return read;
   const missing = missingImport(read.missing);
   return { kind: read.kind, message: read.message, ...(missing === undefined ? {} : { missing }) };
+}
+
+// An answer that does not say it did not read counts as one that did.
+function readsIn(value: unknown): Reads | null {
+  if (value === null) return null;
+  const { when, what, by } = (value ?? {}) as Record<string, unknown>;
+  return { when: when === 'load' ? 'load' : 'call', what: typeof what === 'string' ? what : 'a file', by: typeof by === 'string' ? by : null };
 }
 
 function missingImport(value: unknown): MissingImport | undefined {
