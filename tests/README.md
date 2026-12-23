@@ -36,7 +36,7 @@ The Weekly workflow installs two plugins in the newest Claude Code, Codex CLI an
 | `commit` | 5 on Windows, 4 on macOS | the whole commit set, in the shards of `harness/shards.json` |
 | `beside` | 3 | [the released version beside a candidate](#the-released-version-beside-a-candidate), one part each |
 | `seeds` | 2 | the properties, each for 2 minutes with a new seed |
-| `sabotage` | 6 | the sabotage list, each entry on one of them, the parts even by the measured times of their tests |
+| `sabotage` | 7 | the sabotage list, each entry on one of them, the parts even by the measured times of their tests |
 | `environments` | 4 | one git each, and beside them the package managers, the recipes of `docs/ci.md`, another owner of the files, and the upgrade from the last release |
 | `limits` | 3 | the large limits, in containers of 1 GB and 2 GB |
 | `deadlines` | 3 | the shipped deadlines, on each system |

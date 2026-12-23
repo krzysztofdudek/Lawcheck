@@ -76,7 +76,7 @@ function commitSet(os: Os, system: 'win32' | 'darwin', tests: string): Part[] {
 }
 
 // The machines that share the planted faults, so that the longest takes a few minutes. The account runs a limited number of jobs at once.
-export const FAULT_MACHINES = 6;
+export const FAULT_MACHINES = 7;
 const faultIds = (faults: string): string[] => faults.split(/[ ,]+/).filter(Boolean);
 
 // What tests/run.ts gives the tests of a nightly run. A machine that starts the runner of the faults itself gives the same, so each fault meets its test as in a run of the whole list.

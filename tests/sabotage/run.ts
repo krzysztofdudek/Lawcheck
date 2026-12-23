@@ -67,6 +67,30 @@ export function count(text: string, find: string): number {
 
 // What the build of a broken copy costs beside the two runs of its test.
 const BUILD_MS = 3_000;
+// Entries measured on GitHub's machines at 10 s and more, on 2026-12-23. The time of a test on unbroken code says little of them: a broken copy often waits for a limit.
+const SLOW_MS: Record<string, number> = {
+  'project-one-at-a-time': 123_500,
+  'gen-name-on-disk': 75_800,
+  'gen-assume-unchanged-unseen': 57_100,
+  'guard-group-calls': 36_000,
+  'gen-waivers-off-still-read': 34_800,
+  'ended-rule-hears-nothing': 32_000,
+  'guard-runner-count': 31_500,
+  'gen-answer-that-is-no-list': 31_500,
+  'usage-why-reworded': 28_100,
+  'project-limit': 25_600,
+  'project-hang': 25_300,
+  'project-place': 14_300,
+  'explain-tree-arguments': 13_400,
+  'rate-limit-not-asked-again': 13_200,
+  'ci-off-with-a-service': 13_000,
+  'idle-thread-holds': 11_800,
+  'check-strict-arguments': 11_800,
+  'gen-tree-without-a-path': 11_200,
+  'prime-no-reviewer': 10_700,
+  'request-goes-out-again-without-the-wait': 10_400,
+  'project-turn': 10_100,
+};
 
 // The entries of one of the machines that share the list. Each entry is on one of them, whatever the measured times are: they only even the machines out.
 export function partOf(entries: Entry[], part: number, of: number): Entry[] {
@@ -74,7 +98,8 @@ export function partOf(entries: Entry[], part: number, of: number): Entry[] {
   const ms: Record<string, number> = {};
   for (const { id, killedBy } of entries) {
     const times = measured.filter(([key]) => `${key.slice(key.indexOf(' > ') + 3)}:`.startsWith(`${killedBy.split(':')[0]!}:`)).map(([, time]) => time);
-    if (times.length > 0) ms[id] = BUILD_MS + 2 * Math.max(...times);
+    const known = SLOW_MS[id] ?? (times.length > 0 ? BUILD_MS + 2 * Math.max(...times) : undefined);
+    if (known !== undefined) ms[id] = known;
   }
   const mine = new Set(balance(entries.map((entry) => entry.id), ms, of)[part - 1]);
   return entries.filter((entry) => mine.has(entry.id));

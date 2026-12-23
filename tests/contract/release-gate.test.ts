@@ -115,7 +115,7 @@ test('test 1642: the parts share the long tests with none left out: each git onc
   for (const run of limits) assert.match(run, /docker run --rm --network none .* -e LAWCHECK_ONLY /);
   for (const job of ['install', 'deadlines']) assert.deepEqual(all.filter((part) => part.job === job).map((part) => part.os).sort(), ['macos-latest', 'ubuntu-latest', 'windows-latest'], job);
   assert.deepEqual(all.filter((part) => part.job === 'beside').map((part) => /--part (\w+)$/.exec(part.run)?.[1]).sort(), ['heavy', 'light', 'pair']);
-  assert.deepEqual(all.filter((part) => part.offline).map((part) => part.job).sort(), [...Array<string>(6).fill('sabotage'), 'seeds', 'seeds']);
+  assert.deepEqual(all.filter((part) => part.offline).map((part) => part.job).sort(), [...Array<string>(7).fill('sabotage'), 'seeds', 'seeds']);
 });
 
 const START = '2026-12-22T10:00:00Z';
