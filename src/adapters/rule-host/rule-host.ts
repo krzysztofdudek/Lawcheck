@@ -126,10 +126,10 @@ class Lanes {
     return this.results;
   }
 
-  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it, because each one keeps a heap of its own for as long as it runs. On a long file every rule gives up and runs again alone, so the step that ends the run names the rule that takes the memory.
+  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it, because each one keeps a heap of its own for as long as it runs. On a long file with several rules at work every one gives up and runs again alone, so the step that ends the run names the rule that takes the memory.
   private async saveMemory(): Promise<void> {
     const { held, isLong } = this.work;
-    const stays = isLong && !held.frugal ? 0 : 1;
+    const stays = isLong && this.working.size > 1 ? 0 : 1;
     held.frugal = true;
     clearTimeout(this.more);
     for (const id of [...this.working.keys()].sort((a, b) => a - b).slice(stays)) this.working.get(id)!.abort();
