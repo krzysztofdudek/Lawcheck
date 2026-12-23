@@ -8,6 +8,9 @@ import type { StepRecord } from '../machine/step-record.js';
 import { PARSE_THREAD } from '../own-files/package.js';
 import { jobOf } from './choose-reader.js';
 
+// Node ends a thread whose heap is full by itself, and gives it 16 MiB more until it has ended. One collection of young objects may move as many as fit in their room into the heap, and past those 16 MiB V8 ends the whole process with SIGABRT. Node's own room is above that.
+const OWN_YOUNG_MB = 24;
+
 export interface AloneRead {
   // The name of the step, and the file it is about.
   what: string;
@@ -27,7 +30,12 @@ export class OwnThread {
     const { grammarDir, record, makeRoom } = this.of;
     if (isLarge(view.content)) await makeRoom();
     record.step(what, file);
-    const worker = new Worker(PARSE_THREAD, { workerData: { grammarDir } satisfies ParseStart, stdout: false, stderr: false });
+    const worker = new Worker(PARSE_THREAD, {
+      workerData: { grammarDir } satisfies ParseStart,
+      resourceLimits: { maxYoungGenerationSizeMb: OWN_YOUNG_MB },
+      stdout: false,
+      stderr: false,
+    });
     // The command waits here and shows that it is alive, so the watch on its steps does not see how long the thread takes.
     const slow = Promise.withResolvers<never>();
     const timer = setTimeout(() => slow.reject(new Stop([stepTooSlow(what, file)])), STEP_MS);
