@@ -111,7 +111,8 @@ const answerLost: Fault = {
   answer: async (request, fake, r) => {
     if (filePath(request.prompt) !== SECOND) return null;
     const kept = join(r, '.lawcheck/.local/failures');
-    await looked(() => fake.requests.length >= 3 && !fake.requests.some((other) => other !== request && other.end === 0) && existsSync(kept) && readdirSync(kept).length > 0, 60_000);
+    const failed = await looked(() => fake.requests.length >= 3 && !fake.requests.some((other) => other !== request && other.end === 0) && existsSync(kept) && readdirSync(kept).length > 0, 15_000);
+    assert.ok(failed, 'the calls before the last one did not all end, or no answer of theirs was kept');
     rmSync(join(r, '.lawcheck/.local'), { recursive: true });
     writeFileSync(join(r, '.lawcheck/.local'), '');
     return openai(defaultAnswer(request.prompt));
