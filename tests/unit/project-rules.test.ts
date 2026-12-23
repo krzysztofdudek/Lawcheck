@@ -13,7 +13,7 @@ import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
 import type { Files } from '../acceptance/old-findings-shared.ts';
 import { jsonProblem } from '../harness/invariants.ts';
-import { lateBy } from '../harness/time.ts';
+import { lateBy, turn } from '../harness/time.ts';
 import { TEST_RULE_MS } from '../numbers.ts';
 import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
@@ -362,4 +362,44 @@ test('test 2162: a text or a tree too large for the memory there is does not rea
   ]];
   // macOS does not say what it has left, so nothing is refused there.
   assert.deepEqual(await errorOf('tree', { language: 'typescript', tree, absent: null }, 10), process.platform === 'darwin' ? null : refused);
+});
+
+test('test 2166: a rule that ends while its ask for a long file waits for the others has that file parsed for nobody', async () => {
+  const both = lawOf({ whole: PROJECT, second: PROJECT }, typeOf('code', 'src/**', []));
+  const asks = (after: string) => rule(`  const at = (path) => files.find((file) => file.path === path);\n  await at('src/b.ts').read();\n  ${after}`);
+  const rules = { [rulePath('whole')]: asks("void at('src/long.ts').tree();\n  throw new Error('mine');"), [rulePath('second')]: asks('return [];') };
+  await onRepository({ ...FILES, 'src/long.ts': LONG, '.lawcheck/law.yaml': both, ...rules }, async (repo) => {
+    const parsed: string[] = [];
+    let waited = 0;
+    const watched = ({ rules: door, readers }: Doors): Partial<Doors> => ({
+      readers: {
+        ...readers,
+        open: (files) => {
+          const reader = readers.open(files);
+          return { ...reader, serve: (given, asker) => (what, file) => (parsed.push(file.path), reader.serve(given, asker)(what, file)) };
+        },
+      },
+      rules: {
+        ...door,
+        open: () => {
+          const runners = door.open(2);
+          const ending = (project: ProjectRun): ProjectRun => ({
+            ...project,
+            serve: (what, at, serving) => project.serve(what, at, {
+              ...serving,
+              alone: async () => {
+                await serving.alone();
+                waited++;
+                while (!serving.isOver()) await turn();
+              },
+            }),
+          });
+          return { ...runners, judge: (tasks) => runners.judge(tasks.map((task) => ({ ...task, run: { ...task.run, project: ending(task.run.project!) } }))) };
+        },
+      },
+    });
+    const { code, stdout } = await inside(repo, CHECK, GIT_ENV, watched);
+    assert.deepEqual([code, waited > 0, parsed], [2, true, []], stdout);
+    assert.ok(stdout.includes('.lawcheck/rules/whole.mjs  error[rule-crashed]  throws on the whole project: mine'), stdout);
+  });
 });
