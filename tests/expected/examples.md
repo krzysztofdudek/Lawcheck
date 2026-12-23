@@ -342,7 +342,7 @@ ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536
 ok  types  4 of 6 code files have a type
 ok  base  main, from --base; the change holds 0 files
 ok  law-change  the change does not touch the law
-ok  readers  no type has may_use, so no use is read; the 13 grammars load
+ok  readers  no type has may_use, so no use is read; the 18 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 

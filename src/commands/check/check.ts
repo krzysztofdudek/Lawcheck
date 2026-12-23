@@ -215,7 +215,7 @@ async function judgePortion({ law, read, kinds }: Front, judging: Judging, porti
   // No rule is left to run, and an idle runner would hold its memory while the uses are read.
   if (judging.isLast) await rules.runners.close();
   const uses = await faults.at(STEP.uses, async () => {
-    const judged = await judging.uses.judge(portion);
+    const judged = await judging.uses.judge(portion, judging.isLast);
     spendByFile(budget, [...usesFindings(judged), ...untyped.splice(0)]);
     return judged;
   });

@@ -1638,5 +1638,109 @@
     "find": "...report.debt, ...(report.notRead?.findings ?? [])]) {",
     "replace": "...report.debt]) {",
     "killedBy": "test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it"
+  },
+  {
+    "id": "swift-names-of-other-files",
+    "promise": "test 2331",
+    "file": "src/adapters/readers/choose-reader.ts",
+    "find": ", swift: 'swift' };",
+    "replace": " };",
+    "killedBy": "test 2331: a Swift type is found in the file that declares it, over several files and through an extension, with the reader cache and without it"
+  },
+  {
+    "id": "new-url-of-a-folder",
+    "promise": "test 2333",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "return namesFolder(classified, candidates) ? [] : [",
+    "replace": "return namesFolder(classified, []) ? [] : [",
+    "killedBy": "test 2333: new URL uses the very file it names, a folder there is no use, a missing file is unresolved, and an import with a scheme lies outside"
+  },
+  {
+    "id": "new-url-of-a-missing-file",
+    "promise": "test 2333",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "classified.kind === 'absent' && classified.reason === undefined && hint",
+    "replace": "classified.kind === 'absent' && hint",
+    "killedBy": "test 2333: new URL uses the very file it names, a folder there is no use, a missing file is unresolved, and an import with a scheme lies outside"
+  },
+  {
+    "id": "swift-project-without-modules",
+    "promise": "test 2338",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": ", ['module-unknown', 'modules']]",
+    "replace": "]",
+    "killedBy": "test 2338: doctor names the Swift project whose modules no Package.swift gives, and the Package.swift that computes a target"
+  },
+  {
+    "id": "fix-of-a-computed-target",
+    "promise": "test 2338",
+    "file": "src/commands/doctor/readers.ts",
+    "find": "file.endsWith('Package.swift')",
+    "replace": "file.endsWith('Package.json')",
+    "killedBy": "test 2338: doctor names the Swift project whose modules no Package.swift gives, and the Package.swift that computes a target"
+  },
+  {
+    "id": "grammars-counted-once",
+    "promise": "R-39",
+    "file": "src/adapters/readers/grammars.ts",
+    "find": "new Set(LANGUAGES.map(grammarFile)).size",
+    "replace": "LANGUAGES.map(grammarFile).length",
+    "killedBy": "R-39: the readers check counts the files it cannot read by extension and the languages it reads, and says nothing of a list that is not there"
+  },
+  {
+    "id": "language-of-a-zsh-script",
+    "promise": "test 2332",
+    "file": "src/core/law/languages.ts",
+    "find": ", 'bash', 'zsh'];",
+    "replace": ", 'bash'];",
+    "killedBy": "test 2332: a script whose name has no ending is read in the shell its type names"
+  },
+  {
+    "id": "swift-folder-without-a-package",
+    "promise": "test 2340",
+    "file": "src/adapters/readers/read-in-part.ts",
+    "find": "if (folder === '.') return true;",
+    "replace": "if (folder === '.') return false;",
+    "killedBy": "test 2340: check warns once for a type whose Swift files no Package.swift places in a module, also where Bazel builds them, and not where one does"
+  },
+  {
+    "id": "swift-file-its-package-places",
+    "promise": "test 2340",
+    "file": "src/adapters/readers/read-in-part.ts",
+    "find": "if (files.exists(posix.join(folder, MANIFEST))) return false;",
+    "replace": "if (files.exists(posix.join(folder, MANIFEST))) return true;",
+    "killedBy": "test 2340: check warns once for a type whose Swift files no Package.swift places in a module, also where Bazel builds them, and not where one does"
+  },
+  {
+    "id": "page-code-unsaid",
+    "promise": "test 2341",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "return pageCodeNamesFiles(view.content) ? 'page-code' : null;",
+    "replace": "return null;",
+    "killedBy": "test 2341: check warns of a page whose scripts or styles name files, which it does not read, and of no other page"
+  },
+  {
+    "id": "page-code-on-the-web",
+    "promise": "test 2341",
+    "file": "src/adapters/readers/read-in-part.ts",
+    "find": "(?![a-z][\\w+.-]*:|\\/\\/)",
+    "replace": "(?!mailto:)",
+    "killedBy": "test 2341: check warns of a page whose scripts or styles name files, which it does not read, and of no other page"
+  },
+  {
+    "id": "read-in-part-once-a-portion",
+    "promise": "test 2342",
+    "file": "src/steps/running/portion/uses.ts",
+    "find": "if (isLast) out.notRead",
+    "replace": "if (isLast || portion.length > 0) out.notRead",
+    "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
+  },
+  {
+    "id": "read-in-part-after-a-rule",
+    "promise": "test 2342",
+    "file": "src/adapters/readers/read-uses.ts",
+    "find": "if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };",
+    "replace": "if (left.length === 0) return { uses, inPart: new Map(), unreadable: [] };",
+    "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
   }
 ]

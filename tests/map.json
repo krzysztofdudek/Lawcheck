@@ -845,7 +845,8 @@
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
+    "tests/unit/readers.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/adapters/readers/collect-garbage.ts": [
     "tests/acceptance/languages.test.ts",
@@ -922,7 +923,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/adapters/readers/kept-trees.ts": [
     "tests/acceptance/languages.test.ts",
@@ -1001,6 +1003,9 @@
     "tests/unit/readers-trees.test.ts",
     "tests/unit/run-portions.test.ts"
   ],
+  "src/adapters/readers/read-in-part.ts": [
+    "tests/acceptance/new-languages.test.ts"
+  ],
   "src/adapters/readers/resolution.ts": [
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
@@ -1012,7 +1017,8 @@
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts",
-    "tests/unit/run-portions.test.ts"
+    "tests/unit/run-portions.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/adapters/readers/rule-asks.ts": [
     "tests/acceptance/misleading-errors.test.ts",
@@ -1596,7 +1602,8 @@
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
     "tests/environments/refusal.test.ts",
-    "tests/unit/doctor.test.ts"
+    "tests/unit/doctor.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/commands/doctor/reviewer.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -1853,7 +1860,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/core/doors/rules.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1940,7 +1948,8 @@
     "tests/unit/law.test.ts"
   ],
   "src/core/law/languages.ts": [
-    "tests/acceptance/language-on-type.test.ts"
+    "tests/acceptance/language-on-type.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/core/law/law-nodes.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -3043,7 +3052,8 @@
   ],
   "src/steps/running/readers-tried.ts": [
     "tests/acceptance/doctor.test.ts",
-    "tests/unit/doctor.test.ts"
+    "tests/unit/doctor.test.ts",
+    "tests/acceptance/new-languages.test.ts"
   ],
   "src/steps/running/review-ask.ts": [
     "tests/acceptance/reviewer-law.test.ts",

@@ -93,11 +93,11 @@ export const REVIEW_CASES: Case[] = [
     id: 'uses-not-read, the law on main',
     code: 'uses-not-read',
     setup: (dir) => {
-      const law = U_LAW.replace('"src/**/*.ts", ', '"src/**/*.ts", "src/**/*.swift", ');
+      const law = U_LAW.replace('"src/**/*.ts", ', '"src/**/*.ts", "src/**/*.dart", ');
       const u = makeU(dir, { onMain: (m) => write(m, '.lawcheck/law.yaml', law) });
-      write(u, 'src/core/data.swift', '{}\n');
+      write(u, 'src/core/data.dart', '{}\n');
       const at = law.split('\n').findIndex((line) => line.trim() === 'library:') + 1;
-      return { cwd: u, argv: CHECK, exit: 0, exact: [`.lawcheck/law.yaml:${at}  warning[uses-not-read]  1 file of type library is not read for uses: 1 .swift`] };
+      return { cwd: u, argv: CHECK, exit: 0, exact: [`.lawcheck/law.yaml:${at}  warning[uses-not-read]  1 file of type library is not read for uses: 1 .dart`] };
     },
   },
   {
@@ -105,11 +105,11 @@ export const REVIEW_CASES: Case[] = [
     code: 'uses-not-read',
     setup: (dir) => {
       const u = makeU(dir);
-      const law = U_LAW.replace('"src/**/*.ts", ', '"src/**/*.ts", "src/**/*.swift", ');
+      const law = U_LAW.replace('"src/**/*.ts", ', '"src/**/*.ts", "src/**/*.dart", ');
       write(u, '.lawcheck/law.yaml', law);
-      write(u, 'src/core/data.swift', '{}\n');
+      write(u, 'src/core/data.dart', '{}\n');
       const at = law.split('\n').findIndex((line) => line.trim() === 'library:') + 1;
-      return { cwd: u, argv: CHECK, exit: 0, exact: [`.lawcheck/law.yaml:${at}  warning[uses-not-read]  1 file of type library is not read for uses: 1 .swift`, '  why:  a restriction that cannot be checked is not shown as kept'] };
+      return { cwd: u, argv: CHECK, exit: 0, exact: [`.lawcheck/law.yaml:${at}  warning[uses-not-read]  1 file of type library is not read for uses: 1 .dart`, '  why:  a restriction that cannot be checked is not shown as kept'] };
     },
   },
   alone('waiver-unknown-rule', 'export const s = 1; // lawcheck-waive no-such -- support reads this line', 1),
@@ -196,8 +196,8 @@ export const REVIEW_CASES: Case[] = [
     code: null,
     setup: (dir) => {
       const u = makeU(dir);
-      write(u, '.lawcheck/law.yaml', U_LAW.replace('"src/**/*.ts", ', '"src/**/*.ts", "src/**/*.swift", '));
-      write(u, 'src/core/data.swift', '{}\n');
+      write(u, '.lawcheck/law.yaml', U_LAW.replace('"src/**/*.ts", ', '"src/**/*.ts", "src/**/*.dart", '));
+      write(u, 'src/core/data.dart', '{}\n');
       return { cwd: u, argv: ['doctor', '--base', 'main'], report: 'doctor', leads: 'docs' };
     },
   },

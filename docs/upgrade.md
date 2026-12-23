@@ -1,11 +1,12 @@
 # Upgrade Lawcheck
 
-This page takes a repository from 0.1.0 to 0.2.0. Lawcheck 0.2.0 reads the law, the settings and the recorded passes of 0.1.0 as they are, so the upgrade needs no new review. Two things change without a setting:
+This page takes a repository from 0.1.0 to 0.2.0. Lawcheck 0.2.0 reads the law, the settings and the recorded passes of 0.1.0 as they are, so the upgrade needs no new review. Three things change without a setting:
 
+- Lawcheck reads stylesheets, pages, Swift and shell scripts, so a `may_use` list can now forbid a use in them;
 - the gate gets softer: an old finding in a file you edit no longer fails the check;
 - the plugin of your coding agent, once you update it, checks no file.
 
-The first three steps prepare for both, and for the few rules and scripts that need an edit. Do them before you install. If you run an alpha version, start with [From an alpha version](#from-an-alpha-version).
+The first three steps prepare for the last two, step 6 shows what the first one finds, and for the few rules and scripts that need an edit. Do them before you install. If you run an alpha version, start with [From an alpha version](#from-an-alpha-version).
 
 The outputs below come from a repository whose `main` holds the law and the enforced rule `no-console` of [Bring a law into an existing repository](adopt-in-an-existing-repository.md). On `main`, line 2 of `src/core/report.ts` calls `console.log`, and line 2 of `src/core/tax.ts` calls `console.warn`.
 
@@ -71,6 +72,8 @@ A law of 0.1.0 and its rules seldom need an edit. Look for these:
 | a script rule whose findings have a field `amount` that is no finite number | stops with [`rule-crashed`](codes.md#rule-crashed) | give the field another name, or leave it out |
 | a script rule that collects something over several files | judges more than 8 MiB of code in portions, and what the rule keeps in a variable can be gone in the next portion | see [Calls](script-rules.md#calls) |
 | a code file over 512 KiB, such as generated code | reads its uses and its syntax tree, which 0.1.0 left out. A very large file can stop the run with [`memory-too-large`](codes.md#memory-too-large) or [`step-too-slow`](codes.md#step-too-slow) | leave a file you do not want checked out of the types with a pattern that starts with `!` |
+| a type with a `may_use` list that holds stylesheets, pages, Swift files or shell scripts | judges their uses, which 0.1.0 only warned about with [`uses-not-read`](codes.md#uses-not-read). A use that stood at the base is debt | run step 6, then change the code, or add the type to the list |
+| a `new URL('./worker.js', import.meta.url)` that stands for `worker.ts` | counts the use as unresolved and no longer judges it ([Languages and uses](languages.md#the-languages-whose-uses-are-read)) | name the source file if the use has to stay judged |
 | a script rule that handles `absent: 'too-large'` | never gives that answer | nothing, or delete those lines |
 | a script that looks for the code `text-too-large` | has no such code | look for `memory-too-large` |
 | a container with less than 1,792 MiB of memory | lets a run hold less than 0.1.0 did | give the container more memory if a check stops with `memory-too-large` |

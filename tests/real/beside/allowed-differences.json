@@ -10,5 +10,23 @@
     "change": "new",
     "finding": "^apps/server/src/(orchestration-v2/Adapters/CodexAdapterV2\\.test\\.ts:69|vcs/GitVcsDriverCore\\.test\\.ts:6934)  debt warning\\[forbidden-use\\]",
     "changelog": "- Lawcheck now reads the uses and the syntax tree of files over 512 KiB, which it left out before. A repository with such files can get new findings of `may_use`, and of the script rules that read the tree or the uses. If you do not want a generated file checked, leave it out of the types with a pattern that starts with `!`."
+  },
+  {
+    "repository": "t3code",
+    "change": "gone",
+    "finding": "^\\.lawcheck/law\\.yaml:\\d+  debt warning\\[uses-not-read\\]  mobile  36 files of type mobile are not read for uses: 36 \\.swift$",
+    "changelog": "- `may_use` works for stylesheets (`.css`, `.scss`), pages (`.html`), Swift and shell scripts (`.sh`, `.bash`, `.zsh` and more). Script rules get the syntax tree and the uses of these files. The scripts and styles written inside a page are not read yet. When they name other files, `lawcheck check` says so with `uses-not-read` (`lawcheck docs languages`)."
+  },
+  {
+    "repository": "t3code",
+    "change": "gone",
+    "finding": "^scripts/mobile-native-static-check\\.ts:109  debt warning\\[forbidden-use\\]  scripts  ",
+    "changelog": "- `new URL('./worker.js', import.meta.url)` now names that very file. 0.1.0 also found `worker.ts` through it, so a forbidden use of that kind is no longer found and counts as unresolved. An address of a folder counts as nothing. To keep such a use judged, name the source file."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^\\.lawcheck/law\\.yaml:\\d+  debt warning\\[uses-not-read\\]  mobile  21 files of type mobile name Swift types that are not followed, because no Package\\.swift says which files share a module$",
+    "changelog": "- `lawcheck check` warns with `uses-not-read` when no `Package.swift` says which Swift files share a module, as in a project that Xcode, Tuist or Bazel builds. The uses between such files are not followed, so a list over them can look kept while a file breaks it. `lawcheck doctor` counts the files, and names a project of Xcode, XcodeGen or Tuist (`lawcheck docs languages`)."
   }
 ]

@@ -248,14 +248,14 @@ test('test 2322: a word of up to three letters gets the list and no hint, becaus
 });
 
 test('test 2323: a dot in a folder or at the start of a name is no ending, a name with any other ending is not read, and a name a reader knows keeps its language', async () => {
-  const paths = { read: ['tools.d/deploy', 'tools.d/.deploy', 'tools.d/DEPLOY'], not: ['tools.d/deploy.1', 'tools.d/deploy.command', 'tools.d/deploy.'] };
+  const paths = { read: ['tools.d/deploy', 'tools.d/.deploy', 'tools.d/DEPLOY'], not: ['tools.d/deploy.1', 'tools.d/deploy.service', 'tools.d/deploy.'] };
   const law = lawWith('  tool:\n    paths: ["tools.d/**"]\n    language: python\n    may_use: [tool]\n' + LIB);
   await onBranch({ [LAW_PATH]: law, 'lib/db.py': 'x = 1\n' }, async (repo) => {
     put(repo, Object.fromEntries([...paths.read, ...paths.not, 'tools.d/Rakefile'].map((path) => [path, 'from lib import db\n'])));
     const { findings } = JSON.parse((await check(repo, '--base', 'main', '--json')).stdout);
     const by = (code: string) => findings.filter((f: { code: string }) => f.code === code);
     assert.deepEqual(by('forbidden-use').map((f: { file: string }) => f.file).sort(), [...paths.read].sort());
-    assert.deepEqual(by('uses-not-read').map((f: { message: string }) => f.message), ['3 files of type tool are not read for uses: 1 ., 1 .1, 1 .command']);
+    assert.deepEqual(by('uses-not-read').map((f: { message: string }) => f.message), ['3 files of type tool are not read for uses: 1 ., 1 .1, 1 .service']);
     assert.match((await lawcheck(repo, ['explain', 'tools.d/Rakefile'])).stdout, /^  uses:  read as ruby$/m);
   });
 });
