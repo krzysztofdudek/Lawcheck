@@ -6,8 +6,9 @@ import type { Doors } from '../../dist/app/run.js';
 import type { ProjectAnswer, ProjectRun, RuleOutcome } from '../../dist/core/doors/rules.js';
 import { PORTION } from '../../dist/steps/running/portion/texts.js';
 import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
-import { lawOf, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
+import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
 import type { Files } from '../acceptance/old-findings-shared.ts';
+import { jsonProblem } from '../harness/invariants.ts';
 import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
 
@@ -163,5 +164,26 @@ test('test 2187: rules about the whole project ask at once and are answered one 
     } finally {
       PORTION.bytes = shipped;
     }
+  });
+});
+
+test('test 2216: the time the rules of a run share holds for such a rule too', async () => {
+  await onRepository({ ...FILES, [rulePath('whole')]: rule('  await new Promise((done) => setTimeout(done, 20_000));\n  return [];') }, async (repo) => {
+    const short = ({ rules }: Doors): Partial<Doors> => ({ rules: { ...rules, rulesTime: () => ({ signal: AbortSignal.timeout(500), during: (work) => work() }) } });
+    const run = await inside(repo, CHECK, GIT_ENV, short);
+    assert.ok(run.stdout.includes('error[rules-too-slow]  had not finished on the whole project'), run.stdout);
+  });
+});
+
+test('test 2217: harness-3 lets only a rule about the whole project give fewer runs than files', async () => {
+  const both = { ...FILES, '.lawcheck/law.yaml': lawOf({ whole: PROJECT, 'no-foo': '' }, typeOf('code', 'src/**', ['no-foo'])), [rulePath('whole')]: rule("  return [{ file: 'src/a.ts', message: 'is odd' }];"), [rulePath('no-foo')]: word('foo'), 'src/c.ts': 'foo\n' };
+  await onRepository(both, async (repo) => {
+    const tried = async (id: string) => (await inside(repo, ['try', id, '--json'], GIT_ENV)).stdout;
+    assert.equal(jsonProblem(await tried('whole'), 1).problem, null);
+    const stdout = await tried('no-foo');
+    assert.equal(jsonProblem(stdout, 1).problem, null);
+    const document = JSON.parse(stdout);
+    document.runs.shift();
+    assert.match(String(jsonProblem(`${JSON.stringify(document, null, 2)}\n`, 1).problem), /files is 3/);
   });
 });
