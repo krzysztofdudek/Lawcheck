@@ -6,6 +6,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Before you upgrade
 
+- `lawcheck docs upgrade` leads you from 0.1.0 to this version in seven steps. The first three come before the install.
 - `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`). The second gives only a warning for a missing review, so run it beside the plain check.
 - A plain `lawcheck check` with `--json` or `--sarif` now also lists the old findings of the changed files. In the JSON `findings.debt` is true for them and `findings.blocking` false. A script that counts the items of `findings` counts them too. Read `summary.errors` or `findings.blocking`.
 - `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
