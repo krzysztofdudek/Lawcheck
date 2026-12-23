@@ -298,3 +298,31 @@ test('test 2154: while uses are resolved the step has the name of the longest fi
   assert.deepEqual(await stepsOf({ 'a.ts': comment(MiB), 'b.ts': comment(2 * MiB), 'c.ts': comment(MiB) }), ['resolving the uses|b.ts']);
   assert.deepEqual(await stepsOf({ 'a.ts': comment(10), 'b.ts': comment(1000) }), ['resolving the uses|']);
 });
+
+test('test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took', () => {
+  const quarter = runBound(memoryTotal()) / 4;
+  const start = 100 * MiB;
+  const past = 5 * quarter;
+  // What each step has taken by its end; the last one passes the bound.
+  const namedBy = (...taken: [string, number][]) => {
+    const progress = progressBuffer();
+    const steps = new StepRecord();
+    steps.attach(progress);
+    const reading = { rss: start, available: null };
+    const reads = new MemoryReads(progress, 'check', () => reading);
+    let error = null;
+    for (const [file, rss] of taken) {
+      steps.step(`reading ${file}`, file);
+      reads.next();
+      reading.rss = rss;
+      error = reads.next();
+    }
+    assert.equal(error?.code, 'memory-too-large');
+    return error?.file;
+  };
+  const near = 4 * quarter - 50 * MiB;
+  assert.equal(namedBy([SRC, near], ['src/b.ts', near], [SRC, past - quarter + MiB]), SRC);
+  assert.equal(namedBy([SRC, start + MiB], ['src/b.ts', near], [SRC, past - quarter + MiB]), null, 'another file took it');
+  assert.equal(namedBy([SRC, near], ['src/b.ts', start], ['src/c.ts', near - MiB], [SRC, past - quarter + MiB]), null, 'the file gave its memory back, and another took it');
+  assert.equal(namedBy([SRC, near], ['src/b.ts', start], ['src/c.ts', near], ['src/b.ts', past - quarter + MiB]), null, 'the file that comes last took little');
+});

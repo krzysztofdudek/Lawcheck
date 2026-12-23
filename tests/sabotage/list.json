@@ -328,6 +328,22 @@
     "killedBy": "R-79: the readings of a cgroup that charges slab, as the CI runner gives them, leave 450 MiB where only its page cache counted 127, and a kernel that charges no slab gives what the page cache alone gave"
   },
   {
+    "id": "large-file-counts-on",
+    "promise": "test 2169",
+    "file": "src/watches.ts",
+    "find": "this.fileRss = rss - Math.max(0, back?.grown ?? 0);",
+    "replace": "this.fileRss = rss;",
+    "killedBy": "test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took"
+  },
+  {
+    "id": "large-file-gives-back",
+    "promise": "test 2169",
+    "file": "src/watches.ts",
+    "find": "largest.grown -= Math.max(0, lastRss - rss);",
+    "replace": "largest.grown -= 0;",
+    "killedBy": "test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took"
+  },
+  {
     "id": "limit-file-bytes",
     "promise": "test 1911",
     "file": "src/adapters/disk/read-file.ts",
