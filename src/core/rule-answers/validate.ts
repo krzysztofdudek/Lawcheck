@@ -64,7 +64,6 @@ export function validate(rule: string, value: unknown, file: RuleFile): { findin
   return { findings };
 }
 
-// What the module of a companion returned for one file.
 export function pathsIn(value: unknown): string[] | { problem: string } {
   if (!Array.isArray(value)) return { problem: 'no list of paths' };
   const paths: string[] = [];
