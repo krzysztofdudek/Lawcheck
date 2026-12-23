@@ -212,7 +212,7 @@ async function startSession(plugin: string, { manifest, input }: (typeof AGENTS)
   const [program, ...words] = declared.args === undefined ? declared.command!.split(' ') : [declared.exec ?? declared.command!, ...declared.args];
   assert.equal(program, 'node');
   const [script, event, ...rest] = words.map((word) => word.replace(/"/g, '').replace(/\$\{(CLAUDE_)?PLUGIN_ROOT\}/g, plugin));
-  const done = await startHook(event!, JSON.stringify({ ...input, cwd }), env, { hook: script!, host: rest[1], cwd }).ended;
+  const done = await startHook(event!, JSON.stringify({ ...input, cwd }), env, { hook: script!, host: rest[1], cwd, outside: [/^ran$/, /^plugin-data(\/|$)/] }).ended;
   assert.equal(done.code, 0, done.stderr);
   const output = JSON.parse(done.stdout) as { additionalContext?: string; hookSpecificOutput?: { additionalContext: string } };
   return output.hookSpecificOutput?.additionalContext ?? output.additionalContext ?? '';
@@ -225,7 +225,8 @@ async function crossing(dir: string, plugin: Release, program: Release): Promise
   write(bin, 'lawcheck', `#!/bin/sh\necho "$@" >> '${ran}'\nexec '${process.execPath}' '${program.cli}' "$@"\n`);
   chmodSync(join(bin, 'lawcheck'), 0o755);
   const repo = makeR(dir);
-  const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}` };
+  // An agent gives a plugin a folder of its own, and an older plugin keeps the state of a session there.
+  const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}`, CLAUDE_PLUGIN_DATA: join(dir, 'plugin-data') };
   const primed = (await runOf(program, repo, ['prime'])).stdout.trim();
   for (const agent of AGENTS) {
     const told = await startSession(plugin.plugin!, agent, repo, env);
