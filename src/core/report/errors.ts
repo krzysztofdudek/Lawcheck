@@ -1,8 +1,8 @@
 import { firstLine } from '../text/lines.js';
 import { count, mib } from '../text/numbers.js';
 import type { ErrorCode } from './codes.js';
-import { STEP_MS } from './limits.js';
-import { lessOfAll, thenAgain, withoutFile } from './next-steps.js';
+import { FILE_TEXT_BYTES, STEP_MS } from './limits.js';
+import { lessOfAll, thenAgain, thenCheck, withoutFile } from './next-steps.js';
 import { LAW } from './paths.js';
 import type { ErrorItem } from './shapes.js';
 
@@ -104,7 +104,9 @@ export class FileTooLarge extends Error {
 }
 
 function tooLargeError({ path, bytes, most }: FileTooLarge): ErrorItem {
-  return errorItem('file-too-large', `the file holds ${count(bytes)} bytes, more than the ${count(most)} a file read as text may hold`, { file: path });
+  // A file of Lawcheck's own is in no type, and may hold less than a file of the code.
+  const own = most < FILE_TEXT_BYTES ? { next: thenCheck(`make ${path} hold at most ${count(most)} bytes`) } : {};
+  return errorItem('file-too-large', `the file holds ${count(bytes)} bytes, more than the ${count(most)} a file read as text may hold`, { file: path, ...own });
 }
 
 export class FileChanged extends Error {

@@ -9,7 +9,7 @@ import { lookAt, readWhole } from '../../dist/adapters/disk/read-file.js';
 import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
 import { OwnThread } from '../../dist/adapters/readers/own-thread.js';
 import { openReader } from '../../dist/adapters/readers/rule-reads.js';
-import { errorItem, FileTooLarge, Stop, stepTooSlow } from '../../dist/core/report/errors.js';
+import { readError, errorItem, FileTooLarge, Stop, stepTooSlow } from '../../dist/core/report/errors.js';
 import { entryOf } from '../../dist/core/report/codes.js';
 import { FILE_TEXT_BYTES, PORTION_BYTES } from '../../dist/core/report/limits.js';
 import { withoutFile } from '../../dist/core/report/next-steps.js';
@@ -85,6 +85,15 @@ test('test 1911: a file may hold as many bytes as the longest text, and one byte
     sized(own + 1);
     refused(own, () => readWhole(full, 'a.txt'));
   });
+});
+
+test('test 2165: the step for a file too large names the limit that file has, which is lower for a file of Lawcheck itself', () => {
+  const stepFor = (path: string, most: number) => {
+    const item = readError(path, new FileTooLarge(path, most + 1, most));
+    return item.next ?? entryOf(item.code).next({ ...item, command: 'check' });
+  };
+  assert.equal(stepFor('.lawcheck/rules/own.mjs', 16 * 1024 * 1024), 'make .lawcheck/rules/own.mjs hold at most 16,777,216 bytes, then run lawcheck check');
+  assert.equal(stepFor('a.ts', FILE_TEXT_BYTES), 'make a.ts hold at most 536,870,888 bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml, then run lawcheck check');
 });
 
 // How many runners of script rules live at once while the body runs, how many threads the readers start, and how many of those are left.

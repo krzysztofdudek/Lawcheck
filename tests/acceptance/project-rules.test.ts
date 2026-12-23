@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { check, findingLines, git, lawcheck, read, startLawcheck, write } from './helpers.ts';
+import { sparse, textHead } from '../limits/support.ts';
 import { TEST_RULE_MS } from '../numbers.ts';
 import { errorsOf, headOf, lawOf, lines, notesOf, onBranch, put, rulePath, typeOf, word } from './old-findings-shared.ts';
 import type { Files } from './old-findings-shared.ts';
@@ -187,11 +188,12 @@ test('test 2221: a file too large that such a rule reads, or names a line of, is
   const law = lawOf({ whole: PROJECT }, typeOf('code', 'src/**', [])).replace('types:', 'ignored: ["gen/**"]\ntypes:');
   const reads = "export async function check({ files }) {\n  await files.find(({ path }) => path === 'gen/big.txt').read();\n  return [];\n}\n";
   const names = "export const check = () => [{ file: 'gen/big.txt', line: 1, message: 'x' }];\n";
-  await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: reads, 'src/a.ts': 'a\n', 'gen/big.txt': 'x'.repeat(16 * 1024 * 1024 + 1) }, async (repo) => {
+  await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: reads, 'src/a.ts': 'a\n' }, async (repo) => {
+    sparse(repo, 'gen/big.txt', textHead('x'), 536_870_889);
     for (const rule of [reads, names]) {
       write(repo, rulePath('whole'), rule);
       const run = await check(repo);
-      assert.deepEqual([errorsOf(run).map((line) => line.split('  ').slice(0, 2)), nextOf(run), run.code], [[['gen/big.txt', 'error[file-too-large]']], 'next: make the rule whole leave gen/big.txt alone, or make gen/big.txt smaller than 16 MiB, then run lawcheck check', 2]);
+      assert.deepEqual([errorsOf(run).map((line) => line.split('  ').slice(0, 2)), nextOf(run), run.code], [[['gen/big.txt', 'error[file-too-large]']], 'next: make the rule whole leave gen/big.txt alone, or make gen/big.txt hold at most 536,870,888 bytes, then run lawcheck check', 2]);
     }
     assert.match(nextOf(await lawcheck(repo, ['try', 'whole'])), /^next: make the rule whole leave gen\/big\.txt alone, .*, then run lawcheck try again$/);
   });
