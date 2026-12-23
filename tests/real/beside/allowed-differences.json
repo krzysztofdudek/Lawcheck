@@ -42,6 +42,30 @@
     "changelog": "- `lawcheck check` warns with `uses-not-read` when no `Package.swift` says which Swift files share a module, as in a project that Xcode, Tuist or Bazel builds. The uses between such files are not followed, so a list over them can look kept while a file breaks it. `lawcheck doctor` counts the files, and names a project of Xcode, XcodeGen or Tuist (`lawcheck docs languages`)."
   },
   {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-review-diff/tests/ios/token-decode\\.swift:(60|61|64|65|67|70|71|76|86|88|89|92|93|95|96|158|181|183|186|206|208)  unresolved none unfollowed  (Bool|Data|DispatchQueue|DispatchQueue\\.main|DispatchSemaphore|Int|JSONDecoder|String|Void)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-review-diff/tests/ios/row-decode\\.swift:(48|52|54|56|62|63|64|66|96|104|109|111|130|148|150|153|157|182|184|188|189|195|217|220|223|244|253)  unresolved none unfollowed  (Any|Bool|CGRect|Data|DispatchQueue|DispatchQueue\\.main|DispatchSemaphore|Int|JSONDecoder|Set|String|Void)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-review-diff/tests/ios/anchor\\.swift:(4|10|13|17|20)  unresolved none unfollowed  (CGFloat|CGRect|JSONDecoder|JSONSerialization|JSONSerialization\\.data|String)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-composer-editor/tests/ios/main\\.swift:(12|13|14|15)  unresolved none unfollowed  (Int|NSTextAttachment|String|UITextView)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
     "repository": "guava",
     "change": "debt",
     "finding": "^guava/src/com/google/common/base/Strings\\.java:(23|24|264)  error\\[(forbidden-use|todo-names-an-issue)\\]  inner  ",
