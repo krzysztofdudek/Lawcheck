@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Doors } from '../../dist/app/run.js';
 import type { ProjectAnswer, ProjectRun, RuleOutcome } from '../../dist/core/doors/rules.js';
+import { TextTooLarge } from '../../dist/core/report/errors.js';
 import { PORTION } from '../../dist/steps/running/portion/texts.js';
 import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
@@ -21,8 +22,9 @@ const LIST = { paths: PATHS, ids: ['source'], typeAt: Int32Array.from([0, 0, -1]
 
 type Served = (what: string, path: string) => ProjectAnswer | Promise<ProjectAnswer>;
 
-function project(source: string, served: Served, timeoutMs?: number): Promise<RuleOutcome> {
-  const serve: ProjectRun['serve'] = async (what, at, deliver) => deliver(await served(what, PATHS[at]!));
+const servedAtOnce = (served: Served): ProjectRun['serve'] => async (what, at, { reading, deliver }) => deliver(await reading(async () => served(what, PATHS[at]!)));
+
+function project(source: string, served: Served, timeoutMs?: number, serve = servedAtOnce(served)): Promise<RuleOutcome> {
   let outcome: Promise<RuleOutcome> | undefined;
   return withRule(source, async (root, ruleFile) => {
     const run = { list: LIST, isListed: (path: string) => PATHS.includes(path), serve };
@@ -57,6 +59,17 @@ test('test 2181: the one call has a limit of its own, and the time its reads tak
   const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), 400));
   assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, 1000)), ['read']);
   assert.deepEqual(await project(rule('  while (true) {}'), slow, 1000), { crash: 'passes 1 seconds on the whole project' });
+});
+
+test('test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself', async () => {
+  const waits: ProjectRun['serve'] = async (_what, _at, { reading, deliver }) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await deliver(await reading(async () => text('x')));
+  };
+  const asks = rule("  await files[0].read();\n  return [{ message: 'read' }];");
+  assert.deepEqual(says(await project(asks, () => text('x'), 1000, waits)), ['read']);
+  const forged = rule("  process._send({ kind: 'ask', id: 9, what: 'read', at: files.length }, undefined, {}, () => {});\n  return new Promise(() => {});");
+  assert.deepEqual(await project(forged, () => text('x'), 5000), { crash: "writes to the runner's channel on the whole project" });
 });
 
 test('test 2189: a list of findings past its limit is counted and never crosses whole', async () => {
@@ -141,10 +154,13 @@ test('test 2187: rules about the whole project ask at once and are answered one 
           const runners = rules.open(limit);
           const watch = (project: ProjectRun): ProjectRun => ({
             ...project,
-            serve: (what, at, deliver) => project.serve(what, at, async (value) => {
-              most = Math.max(most, ++open);
-              await deliver(value);
-              open--;
+            serve: (what, at, serving) => project.serve(what, at, {
+              ...serving,
+              deliver: async (value) => {
+                most = Math.max(most, ++open);
+                await serving.deliver(value);
+                open--;
+              },
             }),
           });
           return { ...runners, judge: (tasks) => runners.judge(tasks.map((task) => (task.run.project === undefined ? task : { ...task, run: { ...task.run, project: watch(task.run.project) } }))) };
@@ -168,10 +184,35 @@ test('test 2187: rules about the whole project ask at once and are answered one 
 });
 
 test('test 2216: the time the rules of a run share holds for such a rule too', async () => {
-  await onRepository({ ...FILES, [rulePath('whole')]: rule('  await new Promise((done) => setTimeout(done, 20_000));\n  return [];') }, async (repo) => {
+  const both = { '.lawcheck/law.yaml': lawOf({ whole: PROJECT, each: '' }, typeOf('code', 'src/**', ['each'])), [rulePath('each')]: word('foo') };
+  await onRepository({ ...FILES, ...both, [rulePath('whole')]: rule('  await new Promise((done) => setTimeout(done, 20_000));\n  return [];') }, async (repo) => {
+    writeFileSync(join(repo, 'src/a.ts'), 'changed\n');
     const short = ({ rules }: Doors): Partial<Doors> => ({ rules: { ...rules, rulesTime: () => ({ signal: AbortSignal.timeout(500), during: (work) => work() }) } });
     const run = await inside(repo, CHECK, GIT_ENV, short);
     assert.ok(run.stdout.includes('error[rules-too-slow]  had not finished on the whole project'), run.stdout);
+    assert.ok(run.stdout.includes(`${rulePath('each')}  error[rules-too-slow]  had not started`), run.stdout);
+    assert.ok(run.stdout.endsWith('\nnext: make the rule whole take less time, such as by reading fewer files, or ask the user to change its scope, then run lawcheck check\n'), run.stdout);
+  });
+});
+
+test('test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of', async () => {
+  await onRepository({ ...FILES, [rulePath('whole')]: rule('  for (const file of files) await file.read();\n  return [];') }, async (repo) => {
+    const full = ({ disk }: Doors): Partial<Doors> => ({
+      disk: {
+        ...disk,
+        onceReader: (root) => {
+          const own = disk.onceReader(root);
+          const read = (path: string) => {
+            if (path === 'src/b.ts') throw new TextTooLarge(path, 134_217_729);
+            return own(path);
+          };
+          return Object.assign(read, { startsBinary: (path: string) => own.startsBinary(path) });
+        },
+      },
+    });
+    const run = await inside(repo, CHECK, GIT_ENV, full);
+    assert.ok(run.stdout.includes('src/b.ts  error[text-too-large]'), run.stdout);
+    assert.ok(run.stdout.endsWith('\nnext: make the rule whole read fewer files, since one run may read at most 128 MiB of text, or ask the user to change its scope, then run lawcheck check\n'), run.stdout);
   });
 });
 

@@ -116,7 +116,8 @@
               "required": [
                 "message",
                 "amount",
-                "severity"
+                "severity",
+                "scope"
               ],
               "properties": {
                 "line": {
@@ -133,6 +134,12 @@
                   "enum": [
                     "error",
                     "warning"
+                  ]
+                },
+                "scope": {
+                  "enum": [
+                    "project",
+                    "file"
                   ]
                 }
               }

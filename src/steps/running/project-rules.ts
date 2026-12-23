@@ -4,12 +4,17 @@ import type { ProjectAnswer, ProjectList, ProjectRun, RuleTask, ServeProject } f
 import type { ProjectFound } from '../../core/judgement/judge.js';
 import type { Law, TypeDef } from '../../core/law/law.js';
 import type { TypedFile } from '../../core/law/typing.js';
+import { Stop } from '../../core/report/errors.js';
+import { FILE_TEXT_BYTES, RUN_TEXT_BYTES } from '../../core/report/limits.js';
+import { thenCheck, thriftyRule } from '../../core/report/next-steps.js';
+import type { ErrorItem } from '../../core/report/shapes.js';
 import type { FindingBudget } from '../../core/rule-answers/budget.js';
 import { findingAsGiven, outcomeError, slowMessage } from '../../core/rule-answers/outcome-error.js';
 import { NO_FILE } from '../../core/rule-answers/shapes.js';
-import type { RawFinding } from '../../core/rule-answers/shapes.js';
+import type { RawFinding, RuleFailure } from '../../core/rule-answers/shapes.js';
 import { lineProblem } from '../../core/rule-answers/validate.js';
 import { decode, isBinary, splitLines } from '../../core/text/lines.js';
+import { mib } from '../../core/text/numbers.js';
 import { present } from '../../core/text/present.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
@@ -40,40 +45,58 @@ function listOf({ files }: RuleView, typeOf: Map<string, TypeDef>): ProjectList 
   return { paths: files, ids: [...places.keys()], typeAt };
 }
 
+// A text past a limit is one that a rule asked for, or whose line it named.
+function stepOf({ code, next }: ErrorItem, path: string, rule: string): string | undefined {
+  if (code === 'file-too-large') return thenCheck(`make the rule ${rule} leave ${path} alone, or make ${path} smaller than ${mib(FILE_TEXT_BYTES)}`);
+  if (code === 'text-too-large') return thriftyRule(rule, `read fewer files, since one run may read at most ${mib(RUN_TEXT_BYTES)} of text`);
+  return next;
+}
+
+function bytesFor({ read }: RuleView, path: string, rule: string): Uint8Array {
+  try {
+    return bytesOf(read, path);
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    throw new Stop(error.errors.map((item) => {
+      const next = stepOf(item, path, rule);
+      return next === undefined ? item : { ...item, next };
+    }));
+  }
+}
+
 interface FileAsked {
   path: string;
   what: Parameters<ServeProject>[0];
-  asker: string;
+  rule: string;
 }
 
-async function answerAbout({ read, reader }: RuleView, { path, what, asker }: FileAsked): Promise<ProjectAnswer> {
-  const bytes = bytesOf(read, path);
+const askingRule = (rule: string) => `the project-wide rule ${rule}`;
+
+async function answerAbout(view: RuleView, { path, what, rule }: FileAsked): Promise<ProjectAnswer> {
+  const bytes = bytesFor(view, path, rule);
   const binary = isBinary(bytes);
   if (what === 'read') return binary ? { text: null, absent: 'binary' } : { text: decode(bytes), absent: null };
   if (binary) return what === 'tree' ? { language: null, tree: null, absent: 'no-reader' } : { uses: null, absent: 'no-reader' };
   const file = { path, text: decode(bytes) };
-  return reader.serve([file], asker)(what, file);
+  return view.reader.serve([file], askingRule(rule))(what, file);
 }
 
 // Whatever a rule asks for at once, and however many rules ask, one file is read, answered and let go before the next. So the run holds one text or one tree of the whole project at a time, and what a rule keeps of them is in its own process.
 function serving(view: RuleView, record: StepRecordDoor): (rule: string) => ServeProject {
   let last: Promise<unknown> = Promise.resolve();
-  return (rule) => {
-    const asker = `the script rule ${rule}`;
-    return (what, at, deliver) => {
-      const done = last.then(async () => {
-        const path = present(view.files[at]);
-        record.step(`reading ${path} for ${asker}`, path);
-        try {
-          await deliver(await answerAbout(view, { path, what, asker }));
-        } finally {
-          view.reader.letGo();
-        }
-      });
-      // A failed read fails the rule that asked, through done, and the next turn still runs.
-      last = done.catch(() => undefined);
-      return done;
-    };
+  return (rule) => (what, at, { reading, deliver }) => {
+    const done = last.then(async () => {
+      const path = present(view.files[at]);
+      record.step(`reading ${path} for ${askingRule(rule)}`, path);
+      try {
+        await deliver(await reading(() => answerAbout(view, { path, what, rule })));
+      } finally {
+        view.reader.letGo();
+      }
+    });
+    // A failed read fails the rule that asked, through done, and the next turn still runs.
+    last = done.catch(() => undefined);
+    return done;
   };
 }
 
@@ -85,10 +108,10 @@ interface Lined {
 // The files that findings name, each read once: whether it has the lines, and its waivers, which cover such a finding outside the change too.
 function linesNamed({ run: { view }, law, record }: ProjectAsked, typeOf: Map<string, TypeDef>, raw: RawFinding[]): Map<string, Lined> {
   const known = waivable(law);
-  const named = new Set(raw.filter(({ line }) => line !== undefined).map(({ file }) => file));
-  return new Map([...named].map((path) => {
-    record.step(`reading ${path}`, path);
-    const bytes = bytesOf(view.read, path);
+  const named = new Map(raw.filter(({ line }) => line !== undefined).map(({ file, rule }) => [file, rule]));
+  return new Map([...named].map(([path, rule]) => {
+    record.step(`reading ${path} for ${askingRule(rule)}`, path);
+    const bytes = bytesFor(view, path, rule);
     const lines = isBinary(bytes) ? [] : splitLines(decode(bytes));
     const type = typeOf.get(path);
     const waivers = type === undefined ? [] : waiversIn({ type, lines }, known).waivers;
@@ -105,11 +128,19 @@ function projectTask({ run, budget }: ProjectAsked, rule: string, project: Proje
   };
 }
 
+function projectFailure(rule: string, outcome: RuleFailure, copy: RulesRun['copy']): ErrorItem {
+  const error = outcomeError(ruleFileOf(rule), outcome, copy);
+  // One that had no time left to start is not what used it up.
+  if (!('slow' in outcome) || outcome.slow === slowMessage('not started')) return error;
+  return { ...error, next: thriftyRule(rule, 'take less time, such as by reading fewer files') };
+}
+
 // The one run of each rule about the whole project. It comes before the first portion, since it lets go of what the reader holds after each file.
 export async function runProjectRules(asked: ProjectAsked): Promise<ProjectFound> {
   const { run, record, typed, rules, budget } = asked;
   const { view, faults, copy } = run;
   if (rules.length === 0) return { raw: [], waiversOf: new Map(), typeOf: new Map() };
+  for (const rule of rules) budget.ofProject.add(rule);
   const typeOf = new Map(typed.map(({ path, type }) => [path, type]));
   const list = listOf(view, typeOf);
   const serve = serving(view, record);
@@ -119,9 +150,8 @@ export async function runProjectRules(asked: ProjectAsked): Promise<ProjectFound
   for (const [at, rule] of rules.entries()) {
     const outcome = present(ran[at]);
     if ('findings' in outcome) for (const finding of outcome.findings) raw.push(findingAsGiven(finding, copy));
-    else faults.ofRule(STEP.rules, rule, outcomeError(ruleFileOf(rule), outcome, copy));
+    else faults.ofRule(STEP.rules, rule, projectFailure(rule, outcome, copy));
   }
-  if (budget.passed()) faults.stopAfter(STEP.rules);
   const lined = linesNamed(asked, typeOf, raw);
   for (const { rule, file, line } of raw) {
     const problem = line === undefined ? null : lineProblem(line, present(lined.get(file)).lineCount);

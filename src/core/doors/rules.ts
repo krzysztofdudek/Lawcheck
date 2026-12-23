@@ -7,8 +7,15 @@ import type { Asked, AskedOfProject, Entry, ProjectList, TextAnswer } from '../.
 
 export type Serve = (what: Asked, file: RuleFile) => Promise<TreeAnswer | UsesAnswer<unknown>>;
 
-// Answers one ask about one file of the list. deliver ends once the answer has left the process, so whoever serves holds one answer at a time.
-export type ServeProject = (what: AskedOfProject, at: number, deliver: (value: ProjectAnswer) => Promise<void>) => Promise<void>;
+export interface ServingProject {
+  // Runs the read itself, whose time is no rule's. The wait for the turn is not in it.
+  reading: (read: () => Promise<ProjectAnswer>) => Promise<ProjectAnswer>;
+  // Ends once the answer has left the process, so whoever serves holds one answer at a time.
+  deliver: (value: ProjectAnswer) => Promise<void>;
+}
+
+// Answers one ask about one file of the list.
+export type ServeProject = (what: AskedOfProject, at: number, serving: ServingProject) => Promise<void>;
 
 export type ProjectAnswer = TreeAnswer | UsesAnswer<unknown> | TextAnswer;
 

@@ -1,4 +1,5 @@
 import { blocking, fixNext } from '../core/judgement/next.js';
+import { scopeOf } from '../core/report/shapes.js';
 import type { Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
 import { plain } from '../core/text/escapes.js';
 import { digits, plural } from '../core/text/numbers.js';
@@ -39,6 +40,7 @@ function findingDocument(f: Finding): Record<string, unknown> {
     severity: f.severity,
     blocking: f.severity === 'error',
     debt: f.debt,
+    scope: scopeOf(f),
     file: f.file,
     ...(f.line === undefined ? {} : { line: f.line }),
     type: f.type,

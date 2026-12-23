@@ -31,6 +31,11 @@ export interface Finding {
   why: string;
 }
 
+// What a finding is about, as the documents for programs say it.
+export function scopeOf({ project }: Pick<Finding, 'project'>): 'project' | 'file' {
+  return project === undefined ? 'file' : 'project';
+}
+
 export interface WaiverEntry {
   file: string;
   line: number;

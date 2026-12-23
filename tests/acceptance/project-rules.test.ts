@@ -40,6 +40,8 @@ types:
 };
 
 const OLDER = 'note: key-files judges the whole project, so what breaks it may be older than this change';
+const nextOf = (run: { stdout: string }) => run.stdout.trimEnd().split('\n').at(-1) ?? '';
+const FEWER = 'next: make the rule whole return fewer findings, or ask the user to change its scope, then run lawcheck check';
 const one = (rule: string, more: Files = {}, status = ''): Files => ({ [LAW_PATH]: lawOf({ whole: PROJECT + status }, typeOf('code', 'src/**', [])), [rulePath('whole')]: rule, ...more });
 
 test('test 2170: a rule about the whole project finds a missing file and two lists that disagree, and passes once the project keeps it', async () => {
@@ -49,6 +51,7 @@ test('test 2170: a rule about the whole project finds a missing file and two lis
     const run = await check(repo);
     assert.equal(run.stdout, lines(
       'lawcheck: FAIL  2 changed files (against main), 2 errors about the whole project',
+      OLDER,
       '',
       '.lawcheck/law.yaml:4  error[key-files]  docs/index.md is missing',
       '  why:  The release script reads these files.',
@@ -59,7 +62,7 @@ test('test 2170: a rule about the whole project finds a missing file and two lis
     assert.equal(run.code, 1);
     const document = JSON.parse((await check(repo, '--base', 'main', '--json')).stdout);
     assert.deepEqual(document.summary, { errors: 2, warnings: 0, debt: 0, waivers: 0, unresolved: 0 });
-    assert.deepEqual(document.findings.map((f: { file: string; line?: number; type: string; debt: boolean }) => [f.file, f.line, f.type, f.debt]), [[LAW_PATH, 4, '', false], ['docs/topics.json', undefined, 'docs', false]]);
+    assert.deepEqual(document.findings.map((f: { file: string; line?: number; type: string; debt: boolean; scope: string }) => [f.file, f.line, f.type, f.debt, f.scope]), [[LAW_PATH, 4, '', false, 'project'], ['docs/topics.json', undefined, 'docs', false, 'project']]);
     put(repo, { 'docs/index.md': 'index\n', 'docs/upgrade.md': 'upgrade\n' });
     assert.deepEqual([(await check(repo)).stdout, (await check(repo)).code], ['lawcheck: PASS  3 changed files (against main)\n', 0]);
   });
@@ -77,9 +80,12 @@ test('test 2171: what the base broke blocks a change that is not to blame, and o
       assert.deepEqual([headOf(run), notesOf(run), errorsOf(run), run.code], ['lawcheck: FAIL  1 changed file (against main), 1 error about the whole project', [OLDER], found, 1], args.join(' '));
     }
     assert.ok((await check(repo, '--full', '--base', 'main')).stdout.includes('debt (not from this change): none'));
-    // The change breaks the same rule in a file of its own, so the note would say too much.
-    write(repo, 'docs/topics.json', '["gone"]\n');
-    assert.deepEqual(notesOf(await check(repo)), []);
+  });
+  // The change touches the file that broke the rule before it, and nothing of what broke it.
+  await onBranch({ ...KEY_FILES, 'docs/topics.json': '["gone"]\n' }, async (repo) => {
+    write(repo, 'docs/topics.json', '[\n  "gone"\n]\n');
+    const run = await check(repo);
+    assert.deepEqual([notesOf(run), errorsOf(run)], [[OLDER], ['docs/topics.json  error[key-files]  names gone, and docs/gone.md is not there']]);
   });
 });
 
@@ -159,7 +165,45 @@ test('test 2214: what such a rule finds counts in the number of findings a run m
   await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: "export const check = () => Array.from({ length: 200_000 }, () => ({ message: 'x' }));\n", 'src/a.ts': 'a\n' }, async (repo) => {
     put(repo, { 'loose/b.ts': 'b\n', 'src/a.ts': 'b\n' });
     const run = await check(repo);
-    assert.deepEqual([errorsOf(run).map((line) => line.split('  ').slice(0, 2)), run.code], [[['loose/b.ts', 'error[too-many-findings]']], 2]);
+    assert.deepEqual([errorsOf(run).map((line) => line.split('  ').slice(0, 2)), nextOf(run), run.code], [[['loose/b.ts', 'error[too-many-findings]']], FEWER, 2]);
+  });
+});
+
+const NARROW = 'next: make the rules return fewer findings, or ask the user to narrow the types that list them, then run lawcheck check';
+
+for (const [who, whole, each, next] of [['the rule about the whole project', 150_000, 60_000, FEWER], ['the rule about files', 60_000, 150_000, NARROW]] as const) {
+  test(`test 2220: too many findings, most of them of ${who}, end with the step that lowers them`, async () => {
+    const many = (length: number) => `export const check = () => Array.from({ length: ${length} }, () => ({ message: 'x' }));\n`;
+    const law = lawOf({ whole: PROJECT, each: '' }, typeOf('code', 'src/**', ['each']));
+    await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: many(whole), [rulePath('each')]: many(each), 'src/a.ts': 'a\n' }, async (repo) => {
+      write(repo, 'src/a.ts', 'b\n');
+      const run = await check(repo);
+      assert.deepEqual([errorsOf(run).map((line) => line.split('  ')[0]), nextOf(run)], [[rulePath('each'), rulePath('whole')], next]);
+    });
+  });
+}
+
+test('test 2221: a file too large that such a rule reads, or names a line of, is one for the rule to leave alone, since no type may take it', async () => {
+  const law = lawOf({ whole: PROJECT }, typeOf('code', 'src/**', [])).replace('types:', 'ignored: ["gen/**"]\ntypes:');
+  const reads = "export async function check({ files }) {\n  await files.find(({ path }) => path === 'gen/big.txt').read();\n  return [];\n}\n";
+  const names = "export const check = () => [{ file: 'gen/big.txt', line: 1, message: 'x' }];\n";
+  await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: reads, 'src/a.ts': 'a\n', 'gen/big.txt': 'x'.repeat(16 * 1024 * 1024 + 1) }, async (repo) => {
+    for (const rule of [reads, names]) {
+      write(repo, rulePath('whole'), rule);
+      const run = await check(repo);
+      assert.deepEqual([errorsOf(run).map((line) => line.split('  ').slice(0, 2)), nextOf(run), run.code], [[['gen/big.txt', 'error[file-too-large]']], 'next: make the rule whole leave gen/big.txt alone, or make gen/big.txt smaller than 16 MiB, then run lawcheck check', 2]);
+    }
+    assert.match(nextOf(await lawcheck(repo, ['try', 'whole'])), /^next: make the rule whole leave gen\/big\.txt alone, .*, then run lawcheck try again$/);
+  });
+});
+
+test('test 2222: a finding of such a rule in a file whose old text cannot be compared gets no note about it, since it is never compared', async () => {
+  const law = lawOf({ whole: PROJECT, 'no-foo': '' }, typeOf('code', 'src/**', ['no-foo']));
+  await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: EACH_FOO, [rulePath('no-foo')]: word('bar'), '.gitattributes': 'src/a.ts ident\n', 'src/a.ts': 'foo\n' }, async (repo) => {
+    write(repo, 'src/a.ts', 'foo\nmore\n');
+    assert.deepEqual(notesOf(await check(repo)), [OLDER.replace('key-files', 'whole')]);
+    write(repo, 'src/a.ts', 'foo\nbar\n');
+    assert.equal(notesOf(await check(repo)).length, 2);
   });
 });
 
@@ -183,6 +227,16 @@ for (const [what, value, message] of bad) {
 
 test('test 2211: such a rule that hangs is stopped at the limit of its one call, not at the limit of a call for one file', async () => {
   await onBranch(one('export function check() { while (true) {} }\n', { 'src/a.ts': 'a\n' }), async (repo) => {
+    const run = await startLawcheck(repo, ['check', '--base', 'main'], { limits: { projectMs: TEST_RULE_MS } }).ended;
+    assert.deepEqual([errorsOf(run), run.code], [[`${rulePath('whole')}  error[rule-crashed]  passes ${TEST_RULE_MS / 1000} seconds on the whole project`], 2]);
+  });
+});
+
+test('test 2212: such a rule that asks for every text at once and hangs on the first is stopped at its limit and named alone', async () => {
+  const hangs = 'export async function check({ files }) {\n  await Promise.all(files.map(async (file) => { await file.read(); while (true) {} }));\n}\n';
+  const law = lawOf({ whole: PROJECT, other: PROJECT }, typeOf('code', 'src/**', []));
+  const big = 'some words\n'.repeat(400_000);
+  await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: hangs, [rulePath('other')]: EACH_FOO, 'src/a.ts': 'a\n', 'src/b.ts': big, 'src/c.ts': big }, async (repo) => {
     const run = await startLawcheck(repo, ['check', '--base', 'main'], { limits: { projectMs: TEST_RULE_MS } }).ended;
     assert.deepEqual([errorsOf(run), run.code], [[`${rulePath('whole')}  error[rule-crashed]  passes ${TEST_RULE_MS / 1000} seconds on the whole project`], 2]);
   });
@@ -218,11 +272,11 @@ test('test 2184: the SARIF file holds what such a rule finds, at the rule in the
     const run = await lawcheck(repo, ['check', '--base', 'main', '--sarif', 'out.sarif'], {}, { expect: { writes: ['out.sarif'] } });
     assert.equal(run.code, 1, run.stdout);
     const { results } = JSON.parse(read(repo, 'out.sarif')).runs[0];
-    const placed = results.map((r: { level: string; locations: { physicalLocation: { artifactLocation: { uri: string }; region: { startLine: number } } }[] }) => {
+    const placed = results.map((r: { level: string; properties: { scope: string }; locations: { physicalLocation: { artifactLocation: { uri: string }; region: { startLine: number } } }[] }) => {
       const { artifactLocation, region } = r.locations[0]!.physicalLocation;
-      return [r.level, artifactLocation.uri, region.startLine];
+      return [r.level, r.properties.scope, artifactLocation.uri, region.startLine];
     });
-    assert.deepEqual(placed, [['error', LAW_PATH, 3], ['error', 'src/a.ts', 1]]);
+    assert.deepEqual(placed, [['error', 'project', LAW_PATH, 3], ['error', 'project', 'src/a.ts', 1]]);
   });
 });
 
@@ -261,7 +315,7 @@ test('test 2183: try runs such a rule of the law with no paths, and one from a f
     const draft = await lawcheck(repo, ['try', '--rule-file', 'drafts/other.mjs', '--project']);
     assert.deepEqual([draft.stdout, draft.code], [lines('lawcheck: try other (script rule in drafts/other.mjs, not in the law)  2 findings about the whole project (7 files)', ...finds('other', [])), 1]);
     const { files, summary, runs } = JSON.parse((await lawcheck(repo, ['try', 'key-files', '--json'])).stdout);
-    assert.deepEqual([files, summary, runs.map((r: { file: string | null; findings: unknown[] }) => [r.file, r.findings.length])], [7, { findings: 2, files_with_findings: 1, waived: 0, calls_made: 0 }, [[null, 1], ['docs/topics.json', 1]]]);
+    assert.deepEqual([files, summary, runs.map((r: { file: string | null; findings: { scope: string }[] }) => [r.file, ...r.findings.map((f) => f.scope)])], [7, { findings: 2, files_with_findings: 1, waived: 0, calls_made: 0 }, [[null, 'project'], ['docs/topics.json', 'project']]]);
     put(repo, { LICENSE: 'free\n', 'docs/topics.json': '[]\n' });
     const kept = await lawcheck(repo, ['try', 'key-files']);
     assert.deepEqual([kept.stdout, kept.code], ['lawcheck: try key-files (script rule, enforced)  nothing found in the whole project (8 files)\n', 0]);

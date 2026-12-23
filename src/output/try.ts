@@ -11,6 +11,7 @@ export interface TriedFinding {
   message: string;
   amount: number | null;
   severity: 'error' | 'warning';
+  scope: 'project' | 'file';
 }
 
 // One answer about one file: a script rule gives one, a reviewer rule as many as --times asks for.
