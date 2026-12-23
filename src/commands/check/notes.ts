@@ -31,17 +31,16 @@ function nameTheFolder(report: Report, nameOf: NameOf): void {
   if (report.next) report.next = { ...report.next, text: stepAsNamed(report.next.text, nameOf) };
 }
 
-// A rule whose every blocking finding stands outside the files of the change may have been broken before it.
-function olderThanChange({ findings }: Report, base: string | null, changed: Set<string>): string | null {
+// Said also of a finding in a file of the change, which may have touched another line of it.
+function olderThanChange({ findings }: Report, base: string | null): string | null {
   if (base === null) return null;
   const blocks = findings.filter(({ project, severity }) => project !== undefined && severity === 'error');
-  const inChange = new Set(blocks.filter(({ project, file }) => project === 'file' && changed.has(file)).map(({ code }) => code));
-  return olderLine([...new Set(blocks.map(({ code }) => code))].filter((rule) => !inChange.has(rule)));
+  return olderLine([...new Set(blocks.map(({ code }) => code))]);
 }
 
-function projectLines(report: Report, { chosen, law, kinds }: Front, { base, changed }: Pick<Change, 'base' | 'changed'>): string[] {
+function projectLines(report: Report, { chosen, law, kinds }: Front, base: string | null): string[] {
   const ofProject = rulesOfScope(law, kinds.scripts, 'project');
-  const line = chosen === null ? olderThanChange(report, base, changed) : projectNotRunLine(ofProject.length);
+  const line = chosen === null ? olderThanChange(report, base) : projectNotRunLine(ofProject.length);
   return line === null ? [] : [line];
 }
 
@@ -62,7 +61,7 @@ export function addNotes(tools: RunTools, report: Report, { options, front, chan
   const addedLine = addedWaiversLine(report.waivers, shownWith(tools.hide));
   if (addedLine !== null) notes.push(addedLine);
   notes.push(...settledLines(settled, shownWith(tools.hide)).map((line) => (folder === null ? line : namedAs(line, namesIn(folder)))));
-  notes.push(...projectLines(report, front, { base, changed }));
+  notes.push(...projectLines(report, front, base));
   const unseen = chosen === null ? unseenRepositories(tools.git, root, listed, law) : null;
   if (unseen !== null) notes.push(unseen);
   notes.push(...elsewhere);

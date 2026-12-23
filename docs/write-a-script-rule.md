@@ -284,6 +284,7 @@ $ lawcheck check --base main
 
 ```output
 lawcheck: FAIL  2 changed files (against main), 2 errors about the whole project
+note: key-files judges the whole project, so what breaks it may be older than this change
 
 .lawcheck/law.yaml:4  error[key-files]  docs/index.md is missing
   why:  The release script reads these files.
@@ -296,7 +297,7 @@ A finding with no file stands at the line of the rule in the law. The law is rig
 
 ### What the rule gets and returns
 
-`files` holds every regular file that git lists below the root, binary and ignored files and files with no type too. It holds no text, so a rule that looks at paths alone costs little in a large repository. Each file has these keys:
+`files` holds every regular file on disk that git lists below the root. It also holds binary files, files with no type and files under `ignored` of the law. It leaves out links, the files of a submodule and files that a sparse checkout does not write to disk. There is no text in it, so a rule that looks at paths alone costs little in a large repository. Each file has these keys:
 
 | Key | Value |
 |---|---|
@@ -308,13 +309,13 @@ A finding with no file stands at the line of the rule in the law. The law is rig
 
 `repo.filesOf(typeId)` is there as in every script rule. A finding has a `message`, and may have an `amount`. It may name a `file` of the list, and a `line` of that file. A file that git does not list, or a line the file does not have, is [`rule-crashed`](codes.md#rule-crashed).
 
-Lawcheck reads one file at a time, sends it to the rule and lets it go, also when the rule asks for all of them at once. What the rule keeps of the texts stays in the memory of the rule's own process, so keep only what you compare. A second `read()` of a file reads it again. To read many files, ask for some at once, which is faster than one after another. The one call has 120 seconds, and the time that Lawcheck takes to read does not count.
+Lawcheck reads one file at a time, sends it to the rule and lets it go, also when the rule asks for all of them at once. What the rule keeps of the texts stays in the memory of the rule's own process, so keep only what you compare. A second `read()` of a file reads it again. The [limits](config.md#limits) of a run hold here too: a text over 16 MiB, or over 128 MiB of text in all, ends the check with exit 2, also in files that `ignored` names. So read only the files you need. To read many files, ask for some at once, which is faster than one after another. The one call has 120 seconds, and the time that Lawcheck takes to read does not count. The time that your rule takes to receive a text does.
 
 ### When it blocks
 
-An enforced rule about the whole project blocks every check until the project keeps it, whoever broke it. Its findings are never [debt](concepts.md#debt). When none of them is in a file of the change, a note says that what breaks the rule may be older than the change. Start with `status: advisory` where the project does not keep the rule yet.
+An enforced rule about the whole project blocks every check until the project keeps it, whoever broke it. Its findings are never [debt](concepts.md#debt). A note then says that what breaks the rule may be older than the change, also when the finding is in a file you changed. Start with `status: advisory` where the project does not keep the rule yet.
 
-A check of named files does not run such a rule, and a note says so. A [waiver](waivers.md) covers a finding with a file and a line, also in a file outside the change.
+A check of named files does not run such a rule, and a note says so. A [waiver](waivers.md) covers a finding with a file and a line, also in a file outside the change. The file needs a type: Lawcheck reads no waiver in a file that no type takes.
 
 `lawcheck try key-files` runs the rule alone. Before it is in the law, run `lawcheck try --rule-file drafts/key-files.mjs --project`.
 

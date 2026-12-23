@@ -46,6 +46,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
       "severity": "error",
       "blocking": true,
       "debt": false,
+      "scope": "file",
       "file": "src/core/report.ts",
       "line": 2,
       "type": "library",
@@ -91,6 +92,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `findings.severity` | `error` or `warning` |
 | `findings.blocking` | true for severity error |
 | `findings.debt` | true for a finding that the change did not bring ([Old findings and new ones](change.md#old-findings-and-new-ones)) |
+| `findings.scope` | `project` for a finding of a [rule about the whole project](law.md#scope), which may be older than the change; else `file` |
 | `findings.file` | the path from the root |
 | `findings.line` | the line, from 1; absent for a finding about the whole file |
 | `findings.type` | the id of the file's type, or an empty string for a file with no type, as in `untyped-file` |
@@ -293,6 +295,7 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 | `runs.findings.message` | what is wrong |
 | `runs.findings.amount` | the number the script rule gave with the finding, else null |
 | `runs.findings.severity` | `error` for an enforced rule, `warning` for an advisory one |
+| `runs.findings.scope` | `project` for a rule about the whole project, else `file` |
 | `runs.waived` | the findings that waivers dropped |
 | `runs.answer` | the reviewer's answer as it came, or null for a script rule and in a dry run |
 | `runs.prompt_chars` | the size of the prompt in characters, or null for a script rule |
@@ -355,6 +358,7 @@ The file validates against the SARIF 2.1.0 schema of OASIS. It holds one run. Th
 | `runs.results.ruleIndex` | the place of the code in `rules`, from 0 |
 | `runs.results.level` | `findings.severity`: `error` or `warning` |
 | `runs.results.message.text` | `findings.message` |
+| `runs.results.properties.scope` | `findings.scope`: `project` or `file` |
 | `runs.results.locations.physicalLocation.artifactLocation.uri` | the path of the file from the top of the git work tree, which is where GitHub looks for it; each byte other than a letter, a digit, `-`, `.`, `_`, `~` and `/` is written as `%` and two hexadecimal digits |
 | `runs.results.locations.physicalLocation.artifactLocation.uriBaseId` | `%SRCROOT%` |
 | `runs.results.locations.physicalLocation.region.startLine` | `findings.line`, or 1 for a finding about the whole file |

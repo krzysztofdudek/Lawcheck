@@ -4,10 +4,13 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Doors } from '../../dist/app/run.js';
 import type { ProjectAnswer, ProjectRun, RuleOutcome } from '../../dist/core/doors/rules.js';
+import { TextTooLarge } from '../../dist/core/report/errors.js';
 import { PORTION } from '../../dist/steps/running/portion/texts.js';
 import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
-import { lawOf, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
+import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
 import type { Files } from '../acceptance/old-findings-shared.ts';
+import { jsonProblem } from '../harness/invariants.ts';
+import { TEST_RULE_MS } from '../numbers.ts';
 import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
 
@@ -20,8 +23,9 @@ const LIST = { paths: PATHS, ids: ['source'], typeAt: Int32Array.from([0, 0, -1]
 
 type Served = (what: string, path: string) => ProjectAnswer | Promise<ProjectAnswer>;
 
-function project(source: string, served: Served, timeoutMs?: number): Promise<RuleOutcome> {
-  const serve: ProjectRun['serve'] = async (what, at, deliver) => deliver(await served(what, PATHS[at]!));
+const servedAtOnce = (served: Served): ProjectRun['serve'] => async (what, at, { reading, deliver }) => deliver(await reading(async () => served(what, PATHS[at]!)));
+
+function project(source: string, served: Served, timeoutMs?: number, serve = servedAtOnce(served)): Promise<RuleOutcome> {
   let outcome: Promise<RuleOutcome> | undefined;
   return withRule(source, async (root, ruleFile) => {
     const run = { list: LIST, isListed: (path: string) => PATHS.includes(path), serve };
@@ -53,14 +57,33 @@ test('test 2188: two asks for one text at once share an answer, a later one asks
 });
 
 test('test 2181: the one call has a limit of its own, and the time its reads take does not count', async () => {
-  const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), 400));
-  assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, 1000)), ['read']);
-  assert.deepEqual(await project(rule('  while (true) {}'), slow, 1000), { crash: 'passes 1 seconds on the whole project' });
+  const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), TEST_RULE_MS / 2));
+  assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, TEST_RULE_MS)), ['read']);
+  assert.deepEqual(await project(rule('  while (true) {}'), slow, TEST_RULE_MS), { crash: `passes ${TEST_RULE_MS / 1000} seconds on the whole project` });
+});
+
+test('test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself', async () => {
+  const waits: ProjectRun['serve'] = async (_what, _at, { reading, deliver }) => {
+    await new Promise((resolve) => setTimeout(resolve, TEST_RULE_MS + 500));
+    await deliver(await reading(async () => text('x')));
+  };
+  const asks = rule("  await files[0].read();\n  return [{ message: 'read' }];");
+  assert.deepEqual(says(await project(asks, () => text('x'), TEST_RULE_MS, waits)), ['read']);
+  const forged = rule("  process._send({ kind: 'ask', id: 9, what: 'read', at: files.length }, undefined, {}, () => {});\n  return new Promise(() => {});");
+  assert.deepEqual(await project(forged, () => text('x'), 5000), { crash: "writes to the runner's channel on the whole project" });
 });
 
 test('test 2189: a list of findings past its limit is counted and never crosses whole', async () => {
   const outcome = await project(rule("  return Array.from({ length: 200_001 }, () => ({ message: 'x' }));"), () => text('x'));
   assert.deepEqual(outcome, { findings: [] });
+});
+
+test('test 2210: such a rule cannot replace what the files of a later rule in its runner answer', async () => {
+  const outcome = await project(rule(`
+  const shape = Object.getPrototypeOf(files[0]);
+  const tries = [() => Object.defineProperty(shape, 'read', { value: 1 }), () => Object.defineProperty(shape, 'more', { value: 1 }), () => Object.setPrototypeOf(shape, {}), () => Object.defineProperty(shape.constructor, 'more', { value: 1 })];
+  return tries.map((attempt) => { try { attempt(); return 'done'; } catch (error) { return error.name; } }).map((message) => ({ message }));`), () => text('x'));
+  assert.deepEqual(says(outcome), ['TypeError', 'TypeError', 'TypeError', 'TypeError']);
 });
 
 // The disk of a run, which keeps the path of each whole read.
@@ -132,10 +155,13 @@ test('test 2187: rules about the whole project ask at once and are answered one 
           const runners = rules.open(limit);
           const watch = (project: ProjectRun): ProjectRun => ({
             ...project,
-            serve: (what, at, deliver) => project.serve(what, at, async (value) => {
-              most = Math.max(most, ++open);
-              await deliver(value);
-              open--;
+            serve: (what, at, serving) => project.serve(what, at, {
+              ...serving,
+              deliver: async (value) => {
+                most = Math.max(most, ++open);
+                await serving.deliver(value);
+                open--;
+              },
             }),
           });
           return { ...runners, judge: (tasks) => runners.judge(tasks.map((task) => (task.run.project === undefined ? task : { ...task, run: { ...task.run, project: watch(task.run.project) } }))) };
@@ -155,5 +181,51 @@ test('test 2187: rules about the whole project ask at once and are answered one 
     } finally {
       PORTION.bytes = shipped;
     }
+  });
+});
+
+test('test 2216: the time the rules of a run share holds for such a rule too', async () => {
+  const both = { '.lawcheck/law.yaml': lawOf({ whole: PROJECT, each: '' }, typeOf('code', 'src/**', ['each'])), [rulePath('each')]: word('foo') };
+  await onRepository({ ...FILES, ...both, [rulePath('whole')]: rule('  await new Promise((done) => setTimeout(done, 20_000));\n  return [];') }, async (repo) => {
+    writeFileSync(join(repo, 'src/a.ts'), 'changed\n');
+    const short = ({ rules }: Doors): Partial<Doors> => ({ rules: { ...rules, rulesTime: () => ({ signal: AbortSignal.timeout(500), during: (work) => work() }) } });
+    const run = await inside(repo, CHECK, GIT_ENV, short);
+    assert.ok(run.stdout.includes('error[rules-too-slow]  had not finished on the whole project'), run.stdout);
+    assert.ok(run.stdout.includes(`${rulePath('each')}  error[rules-too-slow]  had not started`), run.stdout);
+    assert.ok(run.stdout.endsWith('\nnext: make the rule whole take less time, such as by reading fewer files, or ask the user to change its scope, then run lawcheck check\n'), run.stdout);
+  });
+});
+
+test('test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of', async () => {
+  await onRepository({ ...FILES, [rulePath('whole')]: rule('  for (const file of files) await file.read();\n  return [];') }, async (repo) => {
+    const full = ({ disk }: Doors): Partial<Doors> => ({
+      disk: {
+        ...disk,
+        onceReader: (root) => {
+          const own = disk.onceReader(root);
+          const read = (path: string) => {
+            if (path === 'src/b.ts') throw new TextTooLarge(path, 134_217_729);
+            return own(path);
+          };
+          return Object.assign(read, { startsBinary: (path: string) => own.startsBinary(path) });
+        },
+      },
+    });
+    const run = await inside(repo, CHECK, GIT_ENV, full);
+    assert.ok(run.stdout.includes('src/b.ts  error[text-too-large]'), run.stdout);
+    assert.ok(run.stdout.endsWith('\nnext: make the rule whole read fewer files, since one run may read at most 128 MiB of text, or ask the user to change its scope, then run lawcheck check\n'), run.stdout);
+  });
+});
+
+test('test 2217: harness-3 lets only a rule about the whole project give fewer runs than files', async () => {
+  const both = { ...FILES, '.lawcheck/law.yaml': lawOf({ whole: PROJECT, 'no-foo': '' }, typeOf('code', 'src/**', ['no-foo'])), [rulePath('whole')]: rule("  return [{ file: 'src/a.ts', message: 'is odd' }];"), [rulePath('no-foo')]: word('foo'), 'src/c.ts': 'foo\n' };
+  await onRepository(both, async (repo) => {
+    const tried = async (id: string) => (await inside(repo, ['try', id, '--json'], GIT_ENV)).stdout;
+    assert.equal(jsonProblem(await tried('whole'), 1).problem, null);
+    const stdout = await tried('no-foo');
+    assert.equal(jsonProblem(stdout, 1).problem, null);
+    const document = JSON.parse(stdout);
+    document.runs.shift();
+    assert.match(String(jsonProblem(`${JSON.stringify(document, null, 2)}\n`, 1).problem), /files is 3/);
   });
 });

@@ -111,6 +111,10 @@ export class RuleInRunner {
     this.end(this.started ? error : { broken: `the runner of script rules did not start: ${error.message}` });
   };
 
+  private readonly failed = (error: unknown): void => {
+    this.end(error instanceof Error ? error : new Error(String(error)));
+  };
+
   private readonly onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
     if (this.settled) return;
     if (this.started) return this.endedEarly();
@@ -209,8 +213,9 @@ export class RuleInRunner {
   }
 
   private judging(): void {
-    const what = this.run.project === undefined ? 'the files' : 'the whole project';
-    this.shared.record.step(`judging ${what} for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`);
+    const { project, entry, rule } = this.run;
+    if (project !== undefined) return this.shared.record.step(`judging the whole project for the project-wide rule ${rule}`);
+    this.shared.record.step(`judging the files for the ${entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${rule}`);
   }
 
   private callProject(): void {
@@ -299,26 +304,25 @@ export class RuleInRunner {
         this.post({ kind: 'answer', id, value });
         if (--call.serving === 0) this.clock.goOn();
       },
-      (error: unknown) => this.end(error instanceof Error ? error : new Error(String(error))),
+      this.failed,
     );
   }
 
-  // A rule about the whole project may ask for a file again, since nothing of it is kept, and for many at once.
+  // A rule about the whole project may ask for a file again, since nothing of it is kept, and for many at once. Its clock stands still while its asks wait for their turn or are read, and goes on while an answer is on its way to it: a rule that computes without end takes no answer.
   private serveProject(call: Call, { id, what, at }: { id: number; what: AskedOfProject; at?: number }): void {
     const { project } = this.run;
     if (project === undefined || at === undefined || at >= project.list.paths.length) return this.endedByRule();
     if (call.serving++ === 0) this.clock.pause();
+    const isOver = () => this.settled || this.current !== call;
     const deliver = async (value: ProjectAnswer): Promise<void> => {
-      if (!this.settled) await Promise.race([this.sent({ kind: 'answer', id, value }), this.ended.promise]);
+      if (isOver()) return;
+      this.judging();
+      this.clock.goOn();
+      await Promise.race([this.sent({ kind: 'answer', id, value }), this.ended.promise]);
+      if (--call.serving > 0 && !isOver()) this.clock.pause();
     };
-    this.shared.reads.during(() => project.serve(what, at, deliver)).then(
-      () => {
-        if (this.settled || this.current !== call) return;
-        this.judging();
-        if (--call.serving === 0) this.clock.goOn();
-      },
-      (error: unknown) => this.end(error instanceof Error ? error : new Error(String(error))),
-    );
+    const reading = (read: () => Promise<ProjectAnswer>) => this.shared.reads.during(read);
+    project.serve(what, at, { reading, deliver }).catch(this.failed);
   }
 
   private sent(message: ToRunner): Promise<void> {

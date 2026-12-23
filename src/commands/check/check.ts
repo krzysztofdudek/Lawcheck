@@ -181,7 +181,7 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
     const kept = { found, faults, rules, ofRules, time, uses, atFork, untyped: [...judging.untyped] };
     const asked = { run: rules, record: tools.record, law: front.law, typed, rules: ofProject, budget: ofRules };
     found.project = await time.during(() => runProjectRules(asked));
-    judging.budget.addAt(ofRules.total, ofRules.chars);
+    judging.budget.addProject(ofRules);
     await inPortions({ record: tools.record, source: view }, run, (portion, isLast) => {
       return judgePortion(front, { ...judging, ...kept, isLast }, portion);
     });

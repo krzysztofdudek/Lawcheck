@@ -11,6 +11,7 @@ export interface TriedFinding {
   message: string;
   amount: number | null;
   severity: 'error' | 'warning';
+  scope: 'project' | 'file';
 }
 
 // One answer about one file: a script rule gives one, a reviewer rule as many as --times asks for.
@@ -92,9 +93,9 @@ function callLine({ file, prompt_chars }: TriedRun, { times, maxChars }: Tried, 
   return `${placeIn(file, shown)}  ${plural(times, 'call')}, a prompt of ${prompt_chars} characters`;
 }
 
-// Past the limit the list ends whole: no finding and no answer follows the first finding left out.
 const placeIn = (file: string | null, shown: Shown): string => (file === null ? 'the whole project' : shown(file));
 
+// Past the limit the list ends whole: no finding and no answer follows the first finding left out.
 function runLines({ runs, rule, why, times }: Tried, shown: Shown): string[] {
   const lines: string[] = [];
   let left = LIMIT;

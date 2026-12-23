@@ -1264,6 +1264,110 @@
     "killedBy": "test 2091: a rule that asks for a file by the name of its own package in a helper is not compared, so what the change of that file brings blocks, and a note names the rule"
   },
   {
+    "id": "try-script-rule-takes-times",
+    "promise": "test 122",
+    "file": "src/commands/try/options.ts",
+    "find": "(times !== null || dryRun",
+    "replace": "(times === 0 || dryRun",
+    "killedBy": "test 122: usage"
+  },
+  {
+    "id": "try-waived-not-counted",
+    "promise": "test 119",
+    "file": "src/commands/try/script.ts",
+    "find": "waived: all.length - left.length",
+    "replace": "waived: 0",
+    "killedBy": "test 119: waivers count, and nothing is written"
+  },
+  {
+    "id": "try-pattern-for-reviewer-taken",
+    "promise": "test 118",
+    "file": "src/commands/try/targets.ts",
+    "find": "if (isPattern(word) && !isListedFile(named, word)) throw",
+    "replace": "if (isPattern(word) && !isListedFile(named, word) && isNamedFolder(named, word)) throw",
+    "killedBy": "test 118: a reviewer rule takes files alone"
+  },
+  {
+    "id": "docs-link-not-a-command",
+    "promise": "test 417",
+    "file": "src/output/docs.ts",
+    "find": "code === undefined && ids.includes(id) ?",
+    "replace": "code === undefined && ids.includes(id) && label === '' ?",
+    "killedBy": "test 417: lawcheck docs prints a link to another page as the command that prints it, and --json gives the page as written"
+  },
+  {
+    "id": "docs-changelog-uncut",
+    "promise": "test 1414",
+    "file": "src/output/docs.ts",
+    "find": "if (starts.length < 2) return text;",
+    "replace": "if (starts.length < 200) return text;",
+    "killedBy": "test 1414: lawcheck docs changelog prints a changelog over 30000 characters as Unreleased whole and the newest releases that fit, ends with the line that names the whole changelog and the Next line of the page, and --json gives the page whole"
+  },
+  {
+    "id": "doctor-checks-miscounted",
+    "promise": "test 131",
+    "file": "src/output/doctor.ts",
+    "find": "plural(checks.length, 'check')",
+    "replace": "plural(checks.length - 1, 'check')",
+    "killedBy": "test 131: doctor in S with a base, and its JSON"
+  },
+  {
+    "id": "doctor-next-of-a-fail-lost",
+    "promise": "test 134",
+    "file": "src/output/doctor.ts",
+    "find": "(check.state === 'note' || check.state === 'fail')",
+    "replace": "check.state === 'note'",
+    "killedBy": "test 134: doctor with a law that cannot be read"
+  },
+  {
+    "id": "usage-why-reworded",
+    "promise": "test 232",
+    "file": "src/core/report/codes.ts",
+    "find": "why: 'the tool does only what its usage line says'",
+    "replace": "why: 'the tool does what its usage line says'",
+    "killedBy": "check-slice §6: usage, not-initialized, already-initialized, no-git and unsupported-environment, in text and in JSON, and the commands their next lines name"
+  },
+  {
+    "id": "doctor-row-of-a-page-reshaped",
+    "promise": "test 432",
+    "file": "src/output/doctor.ts",
+    "find": "lines.push(`${check.state}  ${check.id}",
+    "replace": "lines.push(`${check.state} ${check.id}",
+    "killedBy": "test 432: the scenario of docs/install.md runs the blocks it claims, and each output the page shows is the one the tool prints, byte for byte"
+  },
+  {
+    "id": "provider-key-not-hidden",
+    "promise": "I-secret-1",
+    "file": "src/core/review/masking.ts",
+    "find": "if (list.length === 0) return text;",
+    "replace": "if (list.length < 2) return text;",
+    "killedBy": "S3-2: a rule message that quotes a line holding the key shows [key], in text, JSON and try (I-secret-1)"
+  },
+  {
+    "id": "rate-limit-not-asked-again",
+    "promise": "test 403",
+    "file": "src/adapters/providers/http.ts",
+    "find": "resend: response.status === 429 ? 'after-2s' : false",
+    "replace": "resend: false",
+    "killedBy": "test 403: what openai answers"
+  },
+  {
+    "id": "bad-answer-not-asked-again",
+    "promise": "test 56",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "if (firstProblem !== null || !this.mayResend())",
+    "replace": "if (firstProblem !== '' || !this.mayResend())",
+    "killedBy": "test 56: a bad answer is asked once more, then fails the run"
+  },
+  {
+    "id": "limit-of-a-setting-said-as-the-flag",
+    "promise": "test 1778",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "cap === config.maxCalls ?",
+    "replace": "cap !== config.maxCalls ?",
+    "killedBy": "test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable"
+  },
+  {
     "id": "project-empty-change",
     "promise": "test 2171",
     "file": "src/commands/check/check.ts",
@@ -1291,8 +1395,8 @@
     "id": "project-lets-go",
     "promise": "test 2187",
     "file": "src/steps/running/project-rules.ts",
-    "find": "          view.reader.letGo();\n",
-    "replace": "          view.reader.ownerOf(path);\n",
+    "find": "        view.reader.letGo();\n",
+    "replace": "        view.reader.ownerOf(path);\n",
     "killedBy": "test 2187: rules about the whole project ask at once and are answered one file at a time, and what they let go takes nothing from the portions"
   },
   {
@@ -1334,5 +1438,101 @@
     "find": "f.code !== 'not-reviewed' && f.project === undefined)",
     "replace": "f.code !== 'not-reviewed')",
     "killedBy": "test 2182: a rule about the whole project that crashes and one about files are both named, and the next step of a run names an error of the change before one about the project"
+  },
+  {
+    "id": "project-limit",
+    "promise": "test 2211",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "}, this.run.timeoutMs ?? LIMITS.projectMs);",
+    "replace": "}, this.run.timeoutMs ?? LIMITS.ruleMs);",
+    "killedBy": "test 2211: such a rule that hangs is stopped at the limit of its one call, not at the limit of a call for one file"
+  },
+  {
+    "id": "project-hang",
+    "promise": "test 2212",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "      this.judging();\n      this.clock.goOn();\n",
+    "replace": "      this.judging();\n",
+    "killedBy": "test 2212: such a rule that asks for every text at once and hangs on the first is stopped at its limit and named alone"
+  },
+  {
+    "id": "project-turn",
+    "promise": "test 2218",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "at >= project.list.paths.length) return this.endedByRule();\n    if (call.serving++ === 0) this.clock.pause();",
+    "replace": "at >= project.list.paths.length) return this.endedByRule();\n    call.serving++;",
+    "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
+  },
+  {
+    "id": "project-place",
+    "promise": "test 2218",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": " || at >= project.list.paths.length",
+    "replace": " || at < 0",
+    "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
+  },
+  {
+    "id": "project-older-in-change",
+    "promise": "test 2171",
+    "file": "src/commands/check/notes.ts",
+    "find": "project !== undefined && severity === 'error');",
+    "replace": "project === 'whole' && severity === 'error');",
+    "killedBy": "test 2171: what the base broke blocks a change that is not to blame, and one with no file in it, and a note says that it may be older"
+  },
+  {
+    "id": "project-old-text",
+    "promise": "test 2222",
+    "file": "src/commands/check/old.ts",
+    "find": "new Set(rulesOfScope(law, scripts, 'files'))",
+    "replace": "new Set(scripts)",
+    "killedBy": "test 2222: a finding of such a rule in a file whose old text cannot be compared gets no note about it, since it is never compared"
+  },
+  {
+    "id": "project-most-findings",
+    "promise": "test 2220",
+    "file": "src/core/rule-answers/budget.ts",
+    "find": "size, 0) * 2 <= all) return {};",
+    "replace": "size, 0) * 2 <= 0) return {};",
+    "killedBy": "test 2220: too many findings, most of them of the rule about files, end with the step that lowers them"
+  },
+  {
+    "id": "project-slow-cause",
+    "promise": "test 2216",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "withOneCause(this.errorsAt(STEP.rules))",
+    "replace": "this.errorsAt(STEP.rules)",
+    "killedBy": "test 2216: the time the rules of a run share holds for such a rule too"
+  },
+  {
+    "id": "project-too-large",
+    "promise": "test 2221",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (code === 'file-too-large') return",
+    "replace": "if (code === 'usage') return",
+    "killedBy": "test 2221: a file too large that such a rule reads, or names a line of, is one for the rule to leave alone, since no type may take it"
+  },
+  {
+    "id": "project-text-too-large",
+    "promise": "test 2223",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (code === 'text-too-large') return",
+    "replace": "if (code === 'usage') return",
+    "killedBy": "test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of"
+  },
+  {
+    "id": "project-scope-json",
+    "promise": "test 2170",
+    "file": "src/output/check.ts",
+    "find": "scope: scopeOf(f),",
+    "replace": "scope: 'file',",
+    "killedBy": "test 2170: a rule about the whole project finds a missing file and two lists that disagree, and passes once the project keeps it"
+  },
+  {
+    "id": "project-scope-sarif",
+    "promise": "test 2184",
+    "file": "src/output/sarif.ts",
+    "find": "scope: scopeOf(finding)",
+    "replace": "scope: 'file'",
+    "killedBy": "test 2184: the SARIF file holds what such a rule finds, at the rule in the law or in a file outside the change"
   }
 ]

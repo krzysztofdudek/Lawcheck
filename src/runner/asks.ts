@@ -109,6 +109,12 @@ class ProjectFile {
   readonly #asking: AskingProject;
   readonly #at: number;
 
+  // Every rule of a runner gets files of this one class, so a rule that replaced its read() would answer for the next.
+  static {
+    Object.freeze(this.prototype);
+    Object.freeze(this);
+  }
+
   constructor(asking: AskingProject, at: number) {
     const { paths, ids, typeAt } = asking.list;
     this.#asking = asking;
