@@ -992,7 +992,7 @@ Lawcheck names its own programs by their sources, as `builtFrom(new URL('../../r
 
 ## 257. The four points are written by one command, with a hash of what each checked
 
-`tests/release/points.ts` writes `tests/release/results.json`. `run` does the two points a machine can do: the last release and the build of the checkout on each repository named by path, and two questions, one good file and one bad, to each reviewer that is set up. The two points that a person or an agent does are written down as a short note. Without a word the command says what has to be repeated and why, and asks no model.
+`tests/release/points.ts` writes `tests/release/results.json`. `run` does the two points a machine can do: the last release and the build of the checkout on each repository named by path, and two questions, one good file and one bad, to each reviewer that is set up. The two points that a person or an agent does are written down as a word, green or red. Without a word the command says what has to be repeated and why, and asks no model.
 
 Each entry holds a hash of what it checked:
 
@@ -1007,6 +1007,6 @@ The job `papers` of the gate counts the hashes again. An entry whose hash differ
 
 - **The reviewers that can be asked.** `claude-code` and `codex` through the program on `PATH`, with the owner's sign-in. `ollama`, `anthropic`, `openai` and `openai-compatible` through an address given in a variable; no address, key or model is written into the repository, and the command never calls a provider's own address. For `anthropic` and `openai` this holds how Lawcheck writes the question and reads the answer, and not the provider's own service. `google`, `gemini-cli` and `copilot-cli` cannot be asked, and stand-ins of the daily tests hold them. The entry is green only when all six answered both questions rightly.
 - **The question is taken from the build, not from its files.** The build asks a stand-in of each reviewer, and what reaches the stand-in is hashed. So a change of one word of the question makes the entry stale, and a move of the code does not.
-- **Nothing private is kept.** The file holds counts, hashes and verdicts. The repositories and their findings are printed and never written. A note that holds a slash, an `@` or an address is refused, because the repository is public.
+- **Nothing private is kept.** The file holds counts, hashes and verdicts. The repositories and their findings are printed and never written. The repository is public, so the file takes no free text, and a page is named only when git holds it.
 
 What it gives up: the hash of `projects` covers `dist/` and not the packages Lawcheck depends on, so a new version of one of them leaves the entry fresh.

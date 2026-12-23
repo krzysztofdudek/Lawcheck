@@ -24,17 +24,16 @@ export interface Reviewers extends Result {
   asked: Partial<Record<Reviewer, Asked>>;
 }
 
-export interface Noted extends Result {
+export interface Judged extends Result {
   hash: string;
-  note: string;
   pages?: string[];
 }
 
 export interface Results {
   projects?: Projects;
   reviewers?: Reviewers;
-  setup?: Noted;
-  texts?: Noted;
+  setup?: Judged;
+  texts?: Judged;
 }
 
 export type Point = keyof Results;

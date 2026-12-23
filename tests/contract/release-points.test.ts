@@ -51,6 +51,8 @@ function ownFolder(): { dir: string; remove(): void } {
 
 const GRAMMARS = join(ROOT, 'dist', 'grammars');
 
+const git = (dir: string, ...args: string[]) => assert.equal(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: dir }).status, 0, args.join(' '));
+
 // A checkout of its own that holds the build and what the four points read, so a test can change them.
 function checkout(dir: string): string {
   cpSync(join(ROOT, 'dist'), join(dir, 'dist'), { recursive: true, filter: (path) => path !== GRAMMARS });
@@ -136,8 +138,10 @@ test('test 2391: a changed build makes the projects stale, a changed skill the s
   try {
     const { given } = scene(folder.dir);
     const { root } = given;
-    assert.equal(await main(['setup', 'green', '--note', '8 of 8 conversations'], given), 0);
-    assert.equal(await main(['texts', 'green', '--note', 'every sentence held', '--page', 'README.md'], given), 0);
+    assert.equal(await main(['setup', 'green'], given), 0);
+    git(root, 'init', '-q');
+    git(root, 'add', 'README.md');
+    assert.equal(await main(['texts', 'green', '--page', 'README.md'], given), 0);
     writeResults(root, { ...readResults(root), projects: { version: VERSION, result: 'green', hash: 'old', repositories: 1, differing: 0, findings: 0 } });
     assert.deepEqual(await staleProblems(root, start), ["the owner's projects: dist/ changed since it was checked"]);
     const fresh = readResults(root).projects!;
@@ -230,8 +234,6 @@ test('test 2393: a reviewer that is not set up or answers the bad file with a pa
   }
 });
 
-const git = (dir: string, ...args: string[]) => assert.equal(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { cwd: dir }).status, 0, args.join(' '));
-
 // A repository whose law has one finding, so that a build which words it another way differs.
 function repository(dir: string): string {
   write(dir, '.lawcheck/law.yaml', 'lawcheck: 0.1.0\n\nrules:\n  r:\n    why: w\n\ntypes:\n  source:\n    about: a\n    paths: ["src/**"]\n    rules: [r]\n');
@@ -266,7 +268,7 @@ test('test 2395: without a word the command says what to repeat and why, writes 
     assert.equal(await main([], given), 1);
     assert.deepEqual(said.map((line) => line.split(', because ')[1]), Array(4).fill('it was never written down'));
     assert.deepEqual(readResults(given.root), {});
-    await main(['setup', 'green', '--note', '8 of 8'], given);
+    await main(['setup', 'green'], given);
     edit(given.root, 'package.json', `"version": "${VERSION}"`, '"version": "9.9.9"');
     said.length = 0;
     await main([], given);
@@ -281,14 +283,19 @@ test('test 2395: without a word the command says what to repeat and why, writes 
   }
 });
 
-test('test 2396: a note that could name a path, an address or a person is refused, and so is a page outside the checkout', async () => {
+test('test 2396: a word of a person is refused, and so is a page that git does not hold or that is not named from the root', async () => {
   const folder = ownFolder();
   try {
     const { given } = scene(folder.dir);
-    for (const note of ['/home/someone/repo', 'someone@example.com', 'asked 10.0.0.7', 'x'.repeat(201)]) await assert.rejects(main(['setup', 'green', '--note', note], given), /a note holds at most/);
-    await assert.rejects(main(['texts', 'green', '--note', 'read'], given), /each page that was read/);
-    await assert.rejects(main(['texts', 'green', '--note', 'read', '--page', '../old.cjs'], given), /there is no page/);
-    assert.deepEqual(readResults(given.root), {});
+    const { root } = given;
+    git(root, 'init', '-q');
+    git(root, 'add', 'README.md');
+    write(root, 'private.md', 'Not for the repository.\n');
+    await assert.rejects(main(['setup', 'green', '--note', 'a word'], given), /note/);
+    await assert.rejects(main(['setup', 'fine'], given), /the result is green or red/);
+    await assert.rejects(main(['texts', 'green'], given), /each page that was read/);
+    for (const page of ['private.md', '../old.cjs', join(root, 'README.md'), 'gone.md']) await assert.rejects(main(['texts', 'green', '--page', page], given), /git holds no page/);
+    assert.deepEqual(readResults(root), {});
   } finally {
     folder.remove();
   }

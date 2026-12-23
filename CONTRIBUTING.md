@@ -72,8 +72,8 @@ The job `papers` counts each hash again, so a result whose subject changed since
 
     node tests/release/points.ts
     node tests/release/points.ts run --repo <path> --repo <path>
-    node tests/release/points.ts setup green --note "8 of 8 conversations"
-    node tests/release/points.ts texts green --note "every sentence held" --page README.md --page docs/providers.md
+    node tests/release/points.ts setup green
+    node tests/release/points.ts texts green --page README.md --page docs/providers.md
 
 Without a word it says what to repeat and why. `run` compares the last release with this build on each repository, asks each reviewer that is set up and was not asked since its question changed, and carries a result that still holds to the version of `package.json`, so it is run again after the version commit. A difference in a repository is allowed only when `--allowed <file>` names it, in the form of `tests/real/beside/allowed-differences.json`, with the folder's name as `repository`. `claude` and `codex` are taken from `PATH`. For the four services set `LAWCHECK_RELEASE_<NAME>_ENDPOINT`, `_MODEL` and, but for `ollama`, `_KEY`, where `<NAME>` is `OLLAMA`, `ANTHROPIC`, `OPENAI` or `OPENAI_COMPATIBLE`.
 

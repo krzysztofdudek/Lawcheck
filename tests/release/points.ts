@@ -1,22 +1,22 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ROOT } from '../harness/sets.ts';
 import { installed, type Build } from '../real/beside/builds.ts';
 import { compareProjects } from './projects.ts';
 import { askReal, correct, missing, NAMES } from './reviewers.ts';
-import { startTool, type Env, type StartTool } from './start.ts';
-import { contentHash, distHash, questionOf, readResults, SETUP, stale, writeResults, type Noted, type Point, type Results, type Reviewers } from './results.ts';
+import { started, startTool, type Env, type StartTool } from './start.ts';
+import { contentHash, distHash, questionOf, readResults, SETUP, stale, writeResults, type Judged, type Point, type Results, type Reviewers } from './results.ts';
 
 export const USAGE = `usage: node tests/release/points.ts
          says which of the four points have to be repeated and why, and runs nothing
        node tests/release/points.ts run [--repo <path>]... [--old <version or package file>] [--allowed <file>] [--again]
          compares the last release with the build of this checkout on each repository named, and asks each reviewer
          that is set up, and was not asked since its question changed, two questions; needs npm run build first
-       node tests/release/points.ts setup green|red --note <text>
-       node tests/release/points.ts texts green|red --note <text> --page <path>...
-         writes down what a person or an agent found; a note is public, so it names no path, address or person
+       node tests/release/points.ts setup green|red
+       node tests/release/points.ts texts green|red --page <path>...
+         writes down what a person or an agent found, and for the texts each page that was read
 Reviewers: claude-code and codex are programs on PATH, signed in. For ollama, anthropic, openai and openai-compatible set
 LAWCHECK_RELEASE_<NAME>_ENDPOINT, _MODEL and, but for ollama, _KEY. LAWCHECK_RELEASE_CLAUDE_CODE_MODEL and _CODEX_MODEL are optional.`;
 
@@ -24,11 +24,9 @@ const POINTS: Point[] = ['projects', 'reviewers', 'setup', 'texts'];
 const HOW: Record<Point, string> = {
   projects: 'run --repo <path> for each repository',
   reviewers: 'run',
-  setup: 'run the eight conversations, then setup green|red --note',
-  texts: 'have the pages read, then texts green|red --note --page',
+  setup: 'run the eight conversations, then setup green|red',
+  texts: 'have the pages read, then texts green|red --page',
 };
-const NOTE_MOST = 200;
-const PRIVATE = /[\\/@]|\d+\.\d+\.\d+\.\d+/;
 
 export interface Given {
   root: string;
@@ -124,23 +122,26 @@ export async function runPoints(given: Given, { repositories, old, allowed, agai
   return status(given);
 }
 
-export interface Note {
+export interface Found {
   point: 'setup' | 'texts';
   result: string;
-  note: string | undefined;
   pages: string[];
 }
 
-export function writeNote({ root, say }: Given, { point, result, note, pages }: Note): number {
+// A page is named from the root and held by git: the file is public, and so is every name in it.
+async function isPage(root: string, env: Env, page: string): Promise<boolean> {
+  if (isAbsolute(page) || page.includes('..') || !existsSync(join(root, page))) return false;
+  const held = await started({ program: 'git', args: ['ls-files', '--error-unmatch', '--', page], cwd: root, env });
+  return held.code === 0;
+}
+
+export async function writeFound({ root, env, say }: Given, { point, result, pages }: Found): Promise<number> {
   if (result !== 'green' && result !== 'red') throw new Error('the result is green or red');
-  if (note === undefined || note.trim() === '') throw new Error('it needs a --note');
-  if (note.length > NOTE_MOST || PRIVATE.test(note)) throw new Error(`a note holds at most ${NOTE_MOST} characters and no /, \\, @ or address: the repository is public`);
   if (point === 'texts' && pages.length === 0) throw new Error('texts needs each page that was read, with --page');
   if (point === 'setup' && pages.length > 0) throw new Error('setup takes no --page');
-  const lost = pages.find((page) => page.startsWith('/') || page.includes('..') || !existsSync(join(root, page)));
-  if (lost !== undefined) throw new Error(`there is no page ${lost} in this checkout; name each from its root`);
+  for (const page of pages) if (!(await isPage(root, env, page))) throw new Error(`git holds no page ${page} in this checkout; name each from its root`);
   const hashed = point === 'setup' ? SETUP : pages;
-  const entry: Noted = { version: versionOf(root), result, hash: contentHash(root, hashed), note, ...(point === 'texts' && { pages: [...pages].sort() }) };
+  const entry: Judged = { version: versionOf(root), result, hash: contentHash(root, hashed), ...(point === 'texts' && { pages: [...pages].sort() }) };
   const results = readResults(root);
   results[point] = entry;
   writeResults(root, results);
@@ -149,12 +150,12 @@ export function writeNote({ root, say }: Given, { point, result, note, pages }: 
 }
 
 export async function main(argv: string[], given: Given): Promise<number> {
-  const options = { repo: { type: 'string', multiple: true }, old: { type: 'string' }, allowed: { type: 'string' }, again: { type: 'boolean' }, note: { type: 'string' }, page: { type: 'string', multiple: true } } as const;
+  const options = { repo: { type: 'string', multiple: true }, old: { type: 'string' }, allowed: { type: 'string' }, again: { type: 'boolean' }, page: { type: 'string', multiple: true } } as const;
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true });
   const [command, result, ...more] = positionals;
   if (command === undefined && argv.length === 0) return status(given);
   if (command === 'run' && result === undefined) return runPoints(given, { repositories: values.repo ?? [], old: values.old ?? 'latest', allowed: values.allowed, again: values.again ?? false });
-  if ((command === 'setup' || command === 'texts') && result !== undefined && more.length === 0) return writeNote(given, { point: command, result, note: values.note, pages: values.page ?? [] });
+  if ((command === 'setup' || command === 'texts') && result !== undefined && more.length === 0) return writeFound(given, { point: command, result, pages: values.page ?? [] });
   throw new Error('knows no such words');
 }
 
