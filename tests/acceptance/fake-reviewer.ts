@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileS
 import { join } from 'node:path';
 import { programDir } from './helpers.ts';
 import { lateBy } from '../harness/time.ts';
-import { CODEX_LINES, refusedByService } from '../release/refusals.ts';
+import { CODEX_LINES, refusedByService, type Refusal } from '../release/refusals.ts';
 
 export const FAILED_MESSAGE = 'the message says neither what happened nor what to do next';
 
@@ -30,10 +30,16 @@ export type Reply =
 
 export type Responder = (request: Recorded, fake: Fake) => Reply | Promise<Reply>;
 
+// What the service answers in the place of the model, or null when the model takes the request.
+export type Refuses = (request: Recorded) => Refusal | null;
+
+export const asToday: Refuses = ({ path, body }) => refusedByService(path, body);
+
 export interface Fake {
   base: string;
   url: string;
   requests: Recorded[];
+  refuses: Refuses;
   respond: Responder;
   close(): Promise<void>;
   maxInFlight(): number;
@@ -131,6 +137,7 @@ export async function startFake(respond: Responder = defaultResponder): Promise<
     base: '',
     url: '',
     requests,
+    refuses: asToday,
     respond,
     close: () =>
       new Promise((done) => {
@@ -151,7 +158,7 @@ export async function startFake(respond: Responder = defaultResponder): Promise<
         inFlight--;
         recorded.end = Date.now();
       };
-      await send(refusedByService(recorded.path, recorded.body) ?? (await fake.respond(recorded, fake)), { req, res, recorded, ended });
+      await send(fake.refuses(recorded) ?? (await fake.respond(recorded, fake)), { req, res, recorded, ended });
     });
   });
   server.on('connection', (socket) => {
