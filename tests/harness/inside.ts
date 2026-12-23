@@ -78,11 +78,13 @@ export const REAL_RULES_FILES = [
   'tests/acceptance/hostile.test.ts',
   'tests/acceptance/reviewer-companion.test.ts',
   'tests/contract/codes.test.ts',
+  'tests/environments/shapes.test.ts',
   'tests/properties/rules.test.ts',
 ];
 
 export const simulatesRules = (file: string): boolean => !file.startsWith('tests/security/') && !REAL_RULES_FILES.includes(file);
 
+// The clock of a run inside is held (tests/simulator/machine.ts), so a wait of the tool, such as the one before a request goes out again, takes no time.
 // Set to 1 by --started of tests/run.ts and of tests/sabotage/run.ts: every run of the tool is then the built program again, in each file of the list.
 export const STARTED_VARIABLE = 'LAWCHECK_TOOL_STARTED';
 
@@ -100,7 +102,7 @@ function lifetimeOf(Made: typeof Lifetime): Lifetime {
 
 // Loaded by the first run, so a test file that runs nothing inside does not pay for it, and a missing build fails only the tests that need one.
 async function load() {
-  const { simulatedRules } = await import('../simulator/rules.ts');
+  const [{ simulatedRules }, { heldClock }] = await Promise.all([import('../simulator/rules.ts'), import('../simulator/machine.ts')]);
   const [{ StepRecord }, { openDoors }, { version }, { absolutePath, findProgram }, { Lifetime }, { NO_CURRENT_FOLDER }, { Keys }, { run }, { safeJson, safeText }, { runtimeNow }, { internalError }, { renderErrors }, { commandNamed }] = await Promise.all([
     import('../../dist/adapters/machine/step-record.js'),
     import('../../dist/adapters/open-doors.js'),
@@ -117,7 +119,7 @@ async function load() {
     import('../../dist/steps/opening/args.js'),
   ]);
   fence();
-  return { simulatedRules, StepRecord, openDoors, version, absolutePath, findProgram, Lifetime, lifetime: lifetimeOf(Lifetime), NO_CURRENT_FOLDER, Keys, run, safeJson, safeText, runtimeNow, internalError, renderErrors, commandNamed };
+  return { simulatedRules, heldClock, StepRecord, openDoors, version, absolutePath, findProgram, Lifetime, lifetime: lifetimeOf(Lifetime), NO_CURRENT_FOLDER, Keys, run, safeJson, safeText, runtimeNow, internalError, renderErrors, commandNamed };
 }
 
 // The runs of a test file share one lifetime, and so one guard, until one of them is given up.
@@ -265,11 +267,12 @@ function heldBy(lifetime: Lifetime): string[] {
 
 type Keys = InstanceType<Tool['Keys']>;
 
-function answer(loaded: Tool, { args, cwd }: Start, { env, keys, simulated }: { env: NodeJS.ProcessEnv; keys: Keys; simulated: boolean }, streams: Streams) {
+function answer(loaded: Tool, { args, cwd }: Start, { env, keys, simulated, clock }: { env: NodeJS.ProcessEnv; keys: Keys; simulated: boolean; clock: boolean }, streams: Streams) {
   const { StepRecord, openDoors, lifetime, version, findProgram, run, safeText, runtimeNow } = loaded;
   const toStderr = (text: string) => streams.take('stderr', Buffer.from(`${safeText(text)}\n`));
   const { doors } = openDoors({ env, record: new StepRecord(), lifetime, print: (lines) => toStderr(keys.hide(lines)) });
   if (simulated) doors.rules = loaded.simulatedRules(doors.rules);
+  if (clock) doors.machine = loaded.heldClock(doors.machine);
   return run(args, { cwd: real(cwd), doors, keys, runtime: runtimeNow(), version, programAt: (name) => findProgram(name, env), warn: toStderr });
 }
 
@@ -293,7 +296,10 @@ function withStack(broken: Error, crash: unknown): Error {
   return broken;
 }
 
-async function ranInside(start: Start, expect: Expect, simulated: boolean): Promise<Run> {
+async function ranInside(start: Start, options: InsideOptions): Promise<Run> {
+  const expect: Expect = options;
+  const clock = options.realClock !== true;
+  const simulated = options.simulated === true;
   const loaded = await (tool ??= load());
   const made = prepared(start, expect);
   const env = programEnv(loaded, made.env);
@@ -302,7 +308,7 @@ async function ranInside(start: Start, expect: Expect, simulated: boolean): Prom
   const keys = new loaded.Keys(env);
   const began = Date.now();
   const asked = (outside = new Set());
-  const ended = await withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys, simulated }, streams), made.budget)));
+  const ended = await withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys, simulated, clock }, streams), made.budget)));
   const overran = ended === null || Date.now() - began > made.budget;
   const crash = ended !== null && 'crash' in ended ? ended : null;
   // A program that ends by an error takes its runners with it.
@@ -321,10 +327,13 @@ async function ranInside(start: Start, expect: Expect, simulated: boolean): Prom
 }
 
 // One run of the tool as startTool gives it, with the same checks after it, in the process of the test.
-export function runInside(cwd: string, args: string[], base: NodeJS.ProcessEnv, options: ToolOptions = {}, simulated = false): Promise<Run> {
+// A test that judges the runner of script rules, or that the tool waits, leaves the side or the clock real.
+export type InsideOptions = ToolOptions & { simulated?: boolean };
+
+export function runInside(cwd: string, args: string[], base: NodeJS.ProcessEnv, options: InsideOptions = {}): Promise<Run> {
   if (!existsSync(CLI)) throw new CouldNotRun(`${CLI} is missing; run npm run build`);
   const own = options.env ?? {};
-  const ended = inTurn(() => ranInside({ kind: 'cli', argv: [CLI, ...args], cwd, env: { ...base, ...own }, own, args }, options, simulated));
+  const ended = inTurn(() => ranInside({ kind: 'cli', argv: [CLI, ...args], cwd, env: { ...base, ...own }, own, args }, options));
   underway(ended);
   return ended;
 }

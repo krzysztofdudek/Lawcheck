@@ -168,7 +168,7 @@ export function read(repo: string, path: string): string {
 
 export function lawcheck(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}, { nodeArgs = [], expect = {} }: { nodeArgs?: string[]; expect?: Expect } = {}): Promise<Run> {
   const options = { ...expect, env, node: nodeArgs };
-  return runsInside(currentFile(), options) ? runInside(cwd, args, GIT_ENV, options, simulatesRules(currentFile())) : startTool(cwd, args, GIT_ENV, options).ended;
+  return runsInside(currentFile(), options) ? runInside(cwd, args, GIT_ENV, { ...options, simulated: simulatesRules(currentFile()) }) : startTool(cwd, args, GIT_ENV, options).ended;
 }
 
 export function startLawcheck(cwd: string, args: string[], options: ToolOptions = {}): Running {
