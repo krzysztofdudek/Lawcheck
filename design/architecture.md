@@ -152,7 +152,8 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/disk/settings-files.ts` | reads the files of the settings |
 | `src/adapters/disk/places.ts` | what lies at a path |
 | `src/adapters/disk/new-file.ts` | makes a folder, and writes a file that may or may not be there yet |
-| `src/adapters/disk/rule-copy.ts` | writes the copy of a commit's rules that `--law-from` loads, and removes it |
+| `src/adapters/disk/rule-copy.ts` | writes the copy of the rules that `--law-from`, `--law` and `--rule-file` load, and removes it |
+| `src/adapters/disk/folder-files.ts` | what a folder the user names holds, with nothing read through a symbolic link |
 | `src/adapters/processes/find-program.ts`, `src/adapters/processes/start-program.ts`, `src/adapters/processes/run-program.ts` | finds a program on `PATH`, starts it, and runs a git command to its end |
 | `src/adapters/processes/runner-program.ts`, `src/adapters/processes/guard-process.ts` | starts the runner and the guard |
 | `src/adapters/processes/marked-processes.ts` | finds the processes that inherited the mark of a program call |
@@ -184,7 +185,9 @@ The runner, the guard and the thread that parses are programs of their own, and 
 
 | File | What it holds |
 |---|---|
-| `src/steps/opening/open-law.ts` | the root, the law, the settings and the rule files of a run, from the work tree or from the commit `--law-from` names |
+| `src/steps/opening/open-law.ts` | the root, the law, the settings and the rule files of a run, from the work tree, the commit `--law-from` names, or what `--law` and `--rule-file` name |
+| `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit, and the names its errors have |
+| `src/steps/opening/file-rule.ts` | the rule that `--rule-file` names, beside the `lib/` of the law that judges |
 | `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
 | `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
 | `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
@@ -244,8 +247,6 @@ Version 0.2.0 still brings the modules below. Each has its folder and its type a
 | File | What it will hold (not built yet) | Decision |
 |---|---|---|
 | `src/steps/running/project-rules.ts` | the one run of each rule about the whole project | [247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law) |
-| `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
-| `src/commands/try/rule-file.ts` | the rule that `--rule-file` names, as one more rule of the law that judges | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
 | `src/core/law/languages.ts` | the ids that `language` takes, held equal to those of the readers by a test | [250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it) |
 | `src/output/tap.ts` | the report as TAP | [252](decisions.md#252-check---tap-gives-every-rule-a-result) |
 

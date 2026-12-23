@@ -366,9 +366,9 @@ note: this change edits the law that judges it: edits .lawcheck/law.yaml without
 ```
 usage: lawcheck init [--json]
 usage: lawcheck prime [--json]
-usage: lawcheck check [--full] [--strict] [--base <ref>] [--law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
+usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
 usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
-usage: lawcheck try <rule> [<path or pattern>...] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
 usage: lawcheck docs [<topic>] [--json]
 usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 ```
@@ -393,7 +393,7 @@ Only on the user's word
 
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
 
 More: lawcheck docs
 ```

@@ -34,7 +34,15 @@ export interface FolderCopy {
   release(): void;
 }
 
+// A file of a folder given by the user: bytes are null for a symbolic link, and for a file that error says could not be read.
+export interface FolderFile {
+  path: string;
+  bytes: Buffer | null;
+  error?: unknown;
+}
+
 export interface DiskDoor {
+  folderFiles(folder: string, path: string): FolderFile[];
   realPath(path: string): string;
   mayBeThere(path: string): boolean;
   isThere(path: string): boolean;

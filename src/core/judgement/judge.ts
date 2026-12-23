@@ -36,6 +36,8 @@ export interface JudgedRun {
   base: string | null;
   mode: Report['mode'];
   strict: boolean;
+  // A run by a law that is not in force records nothing, so a missing review is a warning, as for named files.
+  unrecorded?: boolean;
 }
 
 export interface FoundInRun {
@@ -101,14 +103,16 @@ class Places {
   }
 }
 
-function placeRules(places: Places, { law, mode }: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+function placeRules(places: Places, judged: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+  const { law, mode, unrecorded = false } = judged;
   const enforced = (rule: string) => present(law.rules.get(rule)).status === 'enforced';
   for (const { rule, file, line, message: written, amount } of raw) {
     if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
     const message = withAmount(written, amount);
     places.place({ code: rule, rule, file, line, message, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
-  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' });
+  const blocks = mode !== 'paths' && !unrecorded;
+  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: blocks && enforced(rule) });
 }
 
 function placeUses(places: Places, { mode }: JudgedRun, { uses, untyped, waiversOf }: FoundInRun): void {

@@ -127,6 +127,27 @@ note: this change edits its own law, and the law of main judged it: takes the ru
 
 `lawcheck doctor` reports the change of the law in its `law-change` check. No line of `check` or `doctor` reports the other two kinds of change of [The limits of a plain check](#the-limits-of-a-plain-check): a file that gets another type, and a file that the readers consult.
 
+A rule of that commit judges the commit's text of `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/`, and the work tree's text of every other file. Lawcheck loads the script rules from a copy of the commit's `.lawcheck/rules/` in `.lawcheck/.local/`. It removes the copy when the run ends. A rule imports the helpers of that copy by a relative path.
+
+The copy also holds the commit's `package.json` and `.lawcheck/package.json`. The commit therefore decides what a rule gets for two kinds of import:
+
+- an import of the project's own `name`, which the `exports` of those two files resolve;
+- an import of a name that starts with `#`, which their `imports` resolve.
+
+A file that those fields point to outside `.lawcheck/rules/` is not in the copy. An import of such a file stops the rule with `rule-crashed`. The message names the import and the file it leads to.
+
+Any other package that a rule imports by name comes from the work tree's `node_modules`. A file that a rule reads by its path is the work tree's, `.lawcheck/` included. When git lists a file in `.lawcheck/node_modules` or `.lawcheck/.local`, a package that a rule imports could come from the change. The run then stops with `law-from-packages`.
+
+## A law from a folder
+
+`lawcheck check --law <folder>` judges by the law of a folder shaped as `.lawcheck` is: `law.yaml`, and `rules/` with `lib/`. Try a law there before it goes into `.lawcheck/`. The folder lies inside the repository or outside, tracked by git or not. Lawcheck reads nothing else in it, a `config.yaml` neither. Paths in that law are written as they will stand once it is in force, such as `.lawcheck/rules/lib/spec.mjs` for `rules/lib/spec.mjs` of the folder. A symbolic link in the folder is no rule file.
+
+The files it judges are those of the work tree. The settings and the recorded passes are the repository's. The rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than a rule in force may. Runs with different folders do not disturb one another. In a repository with no law, the current folder is the root.
+
+The run records nothing and leaves `.lawcheck/` as it found it. A run that is killed may leave the folder `.lawcheck/.local/` behind, empty. A file with no verdict is a `not-reviewed` warning. A note names the folder, and the JSON holds it in `scope.law`. Every error names the file of the folder, and its `next:` line runs the check with `--law` again.
+
+`--law` does not go with `--law-from` or with `--review`. To ask the reviewer about a file under the folder's law, run `lawcheck try <rule> <file> --law <folder>`. A folder with no `law.yaml` ends the run with `usage`.
+
 ## Waivers a change adds
 
 A change can also pass its own check by adding a [waiver](concepts.md#waiver) on the line it breaks. `check` prints a note about the waivers that the change adds, under the first line:

@@ -33,7 +33,7 @@ test('test 142: one named file, and its JSON', async () => {
     assert.equal(plain.code, 1);
     const json = await lawcheck(s, ['check', 'src/core/price.ts', '--json']);
     const document = JSON.parse(json.stdout);
-    assert.deepEqual(document.scope, { mode: 'paths', base: null, files: 1, law_changed: false });
+    assert.deepEqual(document.scope, { mode: 'paths', base: null, files: 1, law_changed: false, law: null });
     assert.equal(document.findings.length, 1);
     assert.equal(document.findings[0].file, 'src/core/price.ts');
     assert.equal(document.findings[0].line, 2);
@@ -81,7 +81,7 @@ test('test 144: paths with the flags of a change, and a path outside the root', 
     for (const args of [['price.ts', '--full'], ['price.ts', '--base', 'main'], ['price.ts', '--review']]) {
       const result = await lawcheck(core, ['check', ...args]);
       assert.ok(usage(result.stdout), args.join(' '));
-      assert.match(result.stdout, /^error\[usage\] {2}paths go with --json alone$/m, args.join(' '));
+      assert.match(result.stdout, /^error\[usage\] {2}a check of named files takes --law and --json alone$/m, args.join(' '));
       assert.equal(result.code, 2);
     }
     const outside = await lawcheck(core, ['check', '../../../x']);

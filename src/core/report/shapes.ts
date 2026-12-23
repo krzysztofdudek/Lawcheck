@@ -69,4 +69,6 @@ export interface Report {
   lawChanged?: boolean;
   lawChanges?: string[];
   note?: string | null;
+  // The folder of --law or the ref of --law-from, or null.
+  law?: string | null;
 }

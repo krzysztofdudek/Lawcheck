@@ -871,9 +871,7 @@ Why the law and not the rule's file: a reader of the law sees what a rule judges
 
 ## 248. A law from a folder, and a rule from a file
 
-(not built yet)
-
-`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names, on paths, or with `--project`. All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
+`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names or on paths. `--project`, for a rule about the whole project, comes with the piece of decision 247. All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
 
 Why: a candidate law was measured by copying it over `.lawcheck/law.yaml`, and a run stopped half-way left it there. Agents that write rules side by side each needed a clone, because `try` wanted an entry in the one law. A reviewer rule needs its `why` and its context from a law, so it is tried with `--law` and not from a file alone.
 
@@ -907,7 +905,7 @@ Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does 
 
 `lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
 
-Three lines of the text describe what stands today and change with the piece that changes it. The line on writing a rule names `lawcheck try <rule> <files>`; the piece of decision 248 writes `--rule-file` there. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
+Two lines of the text describe what stands today and change with the piece that changes it. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
 
 Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.
 

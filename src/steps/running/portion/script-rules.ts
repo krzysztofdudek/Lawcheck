@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { OpenRunners, RuleTask } from '../../../core/doors/rules.js';
 import { RULES_DIR } from '../../../core/report/paths.js';
 import type { FindingBudget } from '../../../core/rule-answers/budget.js';
-import { outcomeError, slowMessage } from '../../../core/rule-answers/outcome-error.js';
+import { findingAsGiven, outcomeError, slowMessage } from '../../../core/rule-answers/outcome-error.js';
 import type { CopyOfRules } from '../../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile } from '../../../core/rule-answers/shapes.js';
 import { STEP } from './faults.js';
@@ -52,7 +52,7 @@ export async function runScripts(run: RulesRun, bound: BoundRule[], budget: Find
   const raw: RawFinding[] = [];
   for (const [at, { rule }] of left.entries()) {
     const outcome = present(ran[at]);
-    if ('findings' in outcome) for (const finding of outcome.findings) raw.push(finding);
+    if ('findings' in outcome) for (const finding of outcome.findings) raw.push(findingAsGiven(finding, run.copy));
     else faults.ofRule(STEP.rules, rule, outcomeError(ruleFileOf(rule), outcome, run.copy));
   }
   if (budget.passed()) faults.stopAfter(STEP.rules);

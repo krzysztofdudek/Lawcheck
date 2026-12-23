@@ -43,7 +43,7 @@ const finding = (f: { code: string; severity: string; debt: boolean; file: strin
 const TEST41 = {
   schema: 'lawcheck-check/0',
   result: 'fail',
-  scope: { mode: 'full', base: 'main', files: 1, law_changed: false },
+  scope: { mode: 'full', base: 'main', files: 1, law_changed: false, law: null },
   summary: { errors: 1, warnings: 1, debt: 3, waivers: 1, unresolved: 0 },
   findings: [
     finding({ code: 'no-console', severity: 'error', debt: false, file: 'src/core/discount.ts', line: 2, type: 'library', message: 'writes to the terminal with console.log', why: NO_CONSOLE_WHY }),

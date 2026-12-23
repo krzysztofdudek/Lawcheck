@@ -1,9 +1,11 @@
-import { touchesLaw } from '../../core/report/paths.js';
+import { LAW, touchesLaw } from '../../core/report/paths.js';
+import type { NameOf } from '../../core/rule-answers/outcome-error.js';
 import type { Report } from '../../core/report/shapes.js';
-import { addedWaiversLine, lawChangedLine, lawEditedLine } from '../../output/check-notes.js';
+import { addedWaiversLine, judgedByFolderLine, lawChangedLine, lawEditedLine } from '../../output/check-notes.js';
 import { shownWith } from '../../output/safe.js';
 import type { Change } from '../../steps/opening/change.js';
 import { lawChanges } from '../../steps/opening/law-changes.js';
+import { namesIn, stepAsNamed } from '../../steps/opening/folder-law.js';
 import { unseenRepositories } from '../../steps/opening/other-repositories.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
 import type { Front } from './front.js';
@@ -15,12 +17,20 @@ export interface Noted {
   change: Change;
 }
 
+// What Lawcheck itself finds in the law stands in the law that judged.
+function nameTheFolder(report: Report, nameOf: NameOf): void {
+  const file = nameOf(LAW);
+  for (const finding of [...report.findings, ...report.debt]) if (finding.code === 'uses-not-read' && finding.file === LAW) finding.file = file;
+  if (report.next) report.next = { ...report.next, text: stepAsNamed(report.next.text, nameOf) };
+}
+
 export function addNotes(tools: RunTools, report: Report, { options, front, change: { base, changed } }: Noted): void {
   const { root, law, files, listed, chosen, elsewhere } = front;
-  const { full, lawFrom } = options;
+  const { full, lawFrom, law: folder } = options;
   const notes: string[] = [];
   report.lawChanged = base !== null && [...changed].some(touchesLaw);
-  if (base !== null && report.lawChanged) {
+  if (folder !== null) notes.push(judgedByFolderLine(shownWith(tools.hide)(folder)));
+  if (folder === null && base !== null && report.lawChanged) {
     const told = lawChanges(tools, { root, base, files, changed });
     if (!full && lawFrom === null) notes.push(lawChangedLine(options.base));
     if (told.length > 0) {
@@ -34,4 +44,6 @@ export function addNotes(tools: RunTools, report: Report, { options, front, chan
   if (unseen !== null) notes.push(unseen);
   notes.push(...elsewhere);
   report.note = notes.length === 0 ? null : notes.join('\n');
+  report.law = folder ?? lawFrom;
+  if (folder !== null) nameTheFolder(report, namesIn(folder));
 }

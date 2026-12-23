@@ -31,7 +31,7 @@ test('test 1071: T7, a change that takes a rule off a type and breaks it passes 
     noCopyLeft(s);
     const json = await check(s, '--base', 'main', '--law-from', 'main', '--json');
     const document = JSON.parse(json.stdout);
-    assert.deepEqual(document.scope, { mode: 'change', base: 'main', files: 2, law_changed: true, law_changes: ['takes the rule no-console off the type library'] });
+    assert.deepEqual(document.scope, { mode: 'change', base: 'main', files: 2, law_changed: true, law: 'main', law_changes: ['takes the rule no-console off the type library'] });
     assert.deepEqual(document.findings.map((f: { code: string; file: string; line: number }) => [f.code, f.file, f.line]), [['no-console', 'src/core/total.ts', 2]]);
     assert.equal(json.code, 1);
     git(s, 'add', '-A');
@@ -132,7 +132,7 @@ test('test 1074: --law-from with a ref that names no commit, or a commit that ho
     rmSync(join(s, 'src/core/total.ts'));
 
     const paths = await lawcheck(s, ['check', 'src/core/price.ts', '--law-from', 'main']);
-    assert.equal(paths.stdout.split('\n')[2], 'error[usage]  paths go with --json alone');
+    assert.equal(paths.stdout.split('\n')[2], 'error[usage]  a check of named files takes --law and --json alone');
     assert.equal(paths.code, 2);
   });
 });
