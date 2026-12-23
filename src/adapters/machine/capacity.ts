@@ -83,7 +83,7 @@ export function memoryTotal(machine: number = totalmem(), limit: number = proces
   return Math.min(machine, limit > 0 ? limit : Infinity, ...above.map((parent) => parent.limit));
 }
 
-// What a run may hold here when the settings ask for this many bytes.
+// The setting memory, here in bytes, is cut to what the machine allows, so one number serves machines of every size.
 export function memoryRoom(asked: number = MEMORY_BYTES, total: number = memoryTotal()): MemoryRoom {
   return { bound: runBound(total, asked), allowed: machineBound(total) };
 }

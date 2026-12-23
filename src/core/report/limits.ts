@@ -65,7 +65,7 @@ export interface MemoryRead {
   systemLoss?: number | null;
   available: number | null;
   total: number;
-  // What the setting memory asks for, in bytes.
+  // From the setting memory, in bytes, and left out where the default holds.
   asked?: number;
 }
 

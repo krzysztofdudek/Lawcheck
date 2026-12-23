@@ -54,6 +54,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The same text now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI, where the repository has one, judges the code by the same check.
 - A brace in a pattern of the law, or in a pattern you give `check` or `try`, can now hold a `/`, such as `{apps/web,packages}/**`. One pattern stands for at most 256 patterns this way.
 - When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise the reviewer `timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand. A certificate that your machine refuses and a connection that was lost are named as such.
+- When one file takes too much memory or time, the `next:` line of `memory-too-large` and `step-too-slow` tells an agent to ask you before it leaves the file out of the types. When a rule asked for the file, the line first says to keep the rule from asking for it.
 - For `too-large-to-review`, the `next:` line says to split the file or to raise `reviewer.max_chars`, and gives the number of characters it takes.
 - For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
 - When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.
