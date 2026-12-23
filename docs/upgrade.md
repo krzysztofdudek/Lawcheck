@@ -6,7 +6,7 @@ This page takes a repository from 0.1.0 to 0.2.0. Lawcheck 0.2.0 reads the law, 
 - the gate gets softer: an old finding in a file you edit no longer fails the check;
 - the plugin of your coding agent, once you update it, checks no file.
 
-The first three steps prepare for the last two, step 6 shows what the first one finds, and for the few rules and scripts that need an edit. Do them before you install. If you run an alpha version, start with [From an alpha version](#from-an-alpha-version).
+The first three steps prepare for the last two changes, and for the few rules and scripts that need an edit. Do them before you install. Step 6 shows what the first change finds. If you run an alpha version, start with [From an alpha version](#from-an-alpha-version).
 
 The outputs below come from a repository whose `main` holds the law and the enforced rule `no-console` of [Bring a law into an existing repository](adopt-in-an-existing-repository.md). On `main`, line 2 of `src/core/report.ts` calls `console.log`, and line 2 of `src/core/tax.ts` calls `console.warn`.
 

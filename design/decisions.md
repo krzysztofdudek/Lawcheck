@@ -162,7 +162,7 @@ Why: no file system Lawcheck runs on can hold such a path, so it is a mistake in
 
 ## 160. Lawcheck's repository keeps its own law
 
-Lawcheck's own repository runs under Lawcheck, and `npm test` checks it. The law in `.lawcheck/` is the architecture of the code: layers as folders under `src/`, script rules, and reviewer rules answered by `claude-code`, whose passes are committed in `.lawcheck/verdicts`. The law also types the plugin, the sites, the build scripts, its own rules and the tests. Its type `source` takes all of `src/` and leaves no file out. It names each file of the tests that does not keep the rules of its type yet, and that list only shrinks. `tests/acceptance/self-law.test.ts` clones `HEAD`, runs `check --full`, and fails on any finding of an enforced rule or of a built-in code, on a waiver or an unresolved use it does not list, and when the files the law names differ from its own list or are gone. `tests/acceptance/self-law-rules.test.ts` plants a break of each script rule, one past each limit, and fails when `check` passes it.
+Lawcheck's own repository runs under Lawcheck, and `npm test` checks it. The law in `.lawcheck/` is the architecture of the code: layers as folders under `src/`, script rules, and reviewer rules answered by `claude-code`, whose passes are committed in `.lawcheck/verdicts`. The law also types the plugin, the sites, the build scripts, its own rules and the tests. Its type `source` takes all of `src/` and leaves no file out. Every rule is enforced, no type leaves a file out by name, and the manifest is the only file a type lists by name. `tests/acceptance/self-law.test.ts` clones `HEAD`, runs `check --full`, and fails on any finding, a missing review included, on a waiver or an unresolved use it does not list, and when the files the law names differ from its own list or are gone. So a change is red there until its reviews are paid for. Test 2471 runs `check --full --strict` and leaves the missing reviews out, so it says before that whether the rest is clean. `tests/acceptance/self-law-rules.test.ts` plants a break of each script rule, one past each limit, and fails when `check` passes it.
 
 ## 161. A release moves the version its pages show
 
@@ -951,7 +951,15 @@ A run that a signal or a limit ends says so, and then does not wait for the read
 
 What a signal makes the run say, its result as stopped or the line on standard error, waits at most 1 second for a reader. Before, a run whose caller read neither stream waited for one forever, and only SIGKILL ended it. A limit of the run still waits for the reader of standard output, because nobody has asked the run to go and the error says what to do.
 
+The command can meet a limit before the watch of the run does: a parser is full at 2,048 MiB, and on macOS that came first. Such a run ends in the same way, so a caller that reads standard error only after the end does not hold it.
+
+The first ending of a run is its only one. While the error of a limit or a signal waits for its reader, the command goes on, and what comes of it is dropped, a result as well as a crash. Before, a caller of `--json` that read slowly could get two documents, the second one a pass. A signal still ends a run that waits.
+
 One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
+
+A thread inside a call of the system that does not return, such as a read from a network drive that is gone, cannot be ended by Node, and `process.exit` waits for it as well. When the command's worker has not ended after the same second, the run puts a shell in its own place that only exits with the code, as a run that ends for its memory does. The guard then ends the runners and removes the folders. Windows has no such call, so there the run still waits for the thread.
+
+A worker that has nothing left to wait for ends by itself, also when the event it waited for was lost. The run then ends as `internal` and names the last step. The worker starts its command without an `await` at the top of the module, since Node prints a line of the module on standard error for an await that never settles.
 
 The second is not shorter on purpose. A run that nothing holds never reaches it, but on a busy machine the end of a killed git can take more than 100 milliseconds, and the run would then call `process.exit`, which this decision avoids. A module of the user that sends or writes something once the work is done also gets that time.
 

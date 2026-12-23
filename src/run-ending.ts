@@ -61,7 +61,7 @@ export class RunEnding {
     return this.isLeaving;
   }
 
-  // Outside Windows Node writes to a pipe without waiting for its reader, and what that reader has not taken is lost when the process exits. So a run exits only once its standard error has taken every line passed on to it. A run that fail() ends does not wait: its worker still runs, and would write a second result with another code.
+  // Outside Windows Node writes to a pipe without waiting for its reader, and what that reader has not taken is lost when the process exits. So a run exits only once its standard error has taken every line passed on to it. A run that fail() ends does not wait: its worker still runs, and could print without end.
   passOn(text: string): void {
     this.unwritten++;
     process.stderr.write(text, () => {
@@ -70,7 +70,14 @@ export class RunEnding {
     });
   }
 
-  writeOut(bytes: Uint8Array | string, code: number): void {
+  // A limit that the command met first, such as a parser whose own memory is full, ends the run as the watches would, and waits for no reader of standard error.
+  finish({ stdout, code, limit }: { stdout: Uint8Array; code: number; limit: boolean }): void {
+    if (this.stopped) return;
+    if (limit) this.stopped = true;
+    this.writeOut(stdout, code);
+  }
+
+  private writeOut(bytes: Uint8Array | string, code: number): void {
     this.isWriting = true;
     process.stdout.on('error', () => undefined);
     process.stdout.write(bytes, (error) => {
@@ -82,7 +89,13 @@ export class RunEnding {
     });
   }
 
+  // The first ending wins. While its error waits for a slow reader the command goes on, and what comes of it, a result or a crash, would stand beside that error or cut it off.
   fail(item: ErrorItem): void {
+    if (this.stopped) return;
+    this.stopWith(item);
+  }
+
+  private stopWith(item: ErrorItem): void {
     this.stopped = true;
     this.outOfMemory = item.code === 'memory-too-large';
     if (this.isWriting) {
@@ -99,7 +112,7 @@ export class RunEnding {
     if (this.isLeaving) return;
     // The result is written whole, so its code stands; only lines that rules printed are left behind.
     if (this.ended !== null) return this.exit(this.ended);
-    this.fail(stoppedBy(signal));
+    this.stopWith(stoppedBy(signal));
     // A caller that reads neither stream never takes the message, and whoever sent the signal wants the run gone.
     setTimeout(() => this.exit(2), LEAVE_MS).unref();
   }
@@ -115,7 +128,12 @@ export class RunEnding {
     this.isLeaving = true;
     if (this.outOfMemory) leaveAtOnce(code);
     process.exitCode = code;
-    void this.started.endWorker().then(() => this.leave(code));
+    // A thread inside a call of the system that does not return, such as a read from a network drive that is gone, never ends, and process.exit would wait for it too.
+    const stuck = setTimeout(() => leaveAtOnce(code), LEAVE_MS);
+    void this.started.endWorker().then(() => {
+      clearTimeout(stuck);
+      this.leave(code);
+    });
   }
 
   private leave(code: number): void {

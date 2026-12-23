@@ -47,7 +47,7 @@ function tryToTake(local: string): Refusal | null {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'EPERM' && process.platform === 'win32') return isListed(local, NAME) ? 'deleting' : 'denied';
     if (code === 'EEXIST') return 'held';
-    throw new Unwritable(SHOWN, code ?? 'an error');
+    throw new Unwritable(SHOWN, code ?? 'the system gave no error code');
   }
 }
 

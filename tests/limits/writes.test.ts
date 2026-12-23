@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, closeSync, constants, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, pathWith, programDir, setRule, startLawcheck, withSample, write } from '../acceptance/helpers.ts';
+import { append, D, D_PATH, GIT_ENV, inTemp, LAW, newRepository, pathWith, programDir, setRule, startLawcheck, withSample, write } from '../acceptance/helpers.ts';
 import { CLI, platformSkip, startByHand, startProgram, waitUntil } from '../harness/tool.ts';
 import { assertSameText, run } from './support.ts';
 
@@ -133,6 +134,25 @@ test('test 1355: a run that memory-too-large ends while its caller has not taken
   );
 });
 
+test('test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either', async () => {
+  const floodThenTree = "export async function check({ files: [file] }) { const line = 'noise '.repeat(100); for (let i = 0; i < 20000; i++) console.log(line); await file.tree(); return []; }\n";
+  await withSample(
+    async (s, dir) => {
+      write(s, 'src/core/big.ts', 'a<a,'.repeat(2048));
+      // The parser may take 40 MiB here, so it is full long before the run reaches its own memory. On a computer that gives memory fast, it is full first with its 2048 MiB too.
+      const hook = join(dir, 'small-parser.mjs');
+      writeFileSync(hook, 'const { Memory } = WebAssembly;\nWebAssembly.Memory = class extends Memory { constructor(given) { super({ ...given, maximum: 640 }); } };\n');
+      const env = { ...GIT_ENV, NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` };
+      const result = await startProgram([LATE_READER, CLI, 'exit', 'check', '--base', 'main', '--json'], s, env, { stderr: /^noise / }).ended;
+      const errors = JSON.parse(result.stdout).errors as { code: string; message: string }[];
+      assert.deepEqual(errors.map(({ code }) => code), ['memory-too-large']);
+      assert.match(errors[0]!.message, /^the parser reached /);
+      assert.equal(result.code, 2);
+    },
+    { onMain: (s) => setRule(s, 'no-console', floodThenTree) },
+  );
+});
+
 // The hook brings the main thread, at the exit of the process, into the state a large result can leave it in: V8 compiles its functions on a background thread, and that thread needs memory while the bytes of the result have put the heap far past its limit and a collection has begun. How many calls V8 wants before it compiles a function differs between versions of Node, so each function is called one time more than the one before it. In that state process.exit hangs in some runs and not in others, so the hook also writes how the run left: a call of process.exit is red on every try.
 const COMPILES_AT_EXIT = [
   "import { isMainThread, MessageChannel, receiveMessageOnPort } from 'node:worker_threads';",
@@ -203,6 +223,35 @@ function leftBy(dir: string): { env: NodeJS.ProcessEnv; left: () => string } {
   writeFileSync(hook, LEFT_BY);
   return { env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}`, LAWCHECK_TEST_EXIT: seen }, left: () => readFileSync(seen, 'utf8') };
 }
+
+// Brings a run past its memory at once, holds standard output as a slow caller does until the command gives its result, and lets it go then. With `crash` the command breaks at that moment instead.
+const ENDS_TWICE = (how: string) => `import { isMainThread, Worker } from 'node:worker_threads';
+if (isMainThread) {
+  process.memoryUsage.rss = () => 2 ** 40;
+  const held = [];
+  process.stdout.write = (...given) => held.push(given) === 0;
+  const { emit } = Worker.prototype;
+  Worker.prototype.emit = function (name, data) {
+    if (name !== 'message' || data?.kind !== 'done') return emit.call(this, name, data);
+    emit.call(this, ...(${JSON.stringify(how)} === 'crash' ? ['error', new Error('the command broke')] : [name, data]));
+    delete process.stdout.write;
+    for (const given of held) process.stdout.write(...given);
+    return true;
+  };
+}
+`;
+
+test('test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it', async () => {
+  for (const how of ['result', 'crash']) {
+    await withSample(async (s, dir) => {
+      const hook = join(dir, 'ends-twice.mjs');
+      writeFileSync(hook, ENDS_TWICE(how));
+      const { code, stdout, stderr } = await run(s, ['check', '--base', 'main', '--json'], { node: ['--import', pathToFileURL(hook).href] });
+      const errors = JSON.parse(stdout).errors as { code: string }[];
+      assert.deepEqual([how, code, errors.map((error) => error.code), stderr], [how, 2, ['memory-too-large'], '']);
+    });
+  }
+});
 
 test('test 1902: a run that a signal ends while its caller has not taken the result or standard error ends by itself, without process.exit', async (t) => {
   const skipped = platformSkip('the whole test');
@@ -293,5 +342,49 @@ test('test 1904: a signal after the whole result is written leaves the result, i
     assert.equal(result.stdout, 'lawcheck: PASS  nothing changed against main\n');
     assert.equal(result.stderr, '');
     assert.equal(result.code, 0);
+  });
+});
+
+// The read of a pipe that nobody writes stands for any call of the system that does not return, such as one on a network drive that is gone: Node cannot end a thread inside it. A pipe opens for writing without a wait only once its reader is inside the call.
+test('test 2441: a run whose command stands in a call of the system that never returns ends as stopped at a signal', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  await withSample(async (s, dir) => {
+    const pipe = join(dir, 'pipe');
+    const hook = join(dir, 'hook.mjs');
+    execFileSync('mkfifo', [pipe]);
+    writeFileSync(hook, `import { isMainThread } from 'node:worker_threads';\nimport { readFileSync } from 'node:fs';\nif (!isMainThread) readFileSync(${JSON.stringify(pipe)}, 'utf8');\n`);
+    const running = startLawcheck(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href] });
+    let held: number | null = null;
+    const isRead = () => {
+      try {
+        held = openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK);
+        return true;
+      } catch {
+        // ENXIO: the command has not opened the pipe yet.
+        return false;
+      }
+    };
+    try {
+      assert.ok(await waitUntil(isRead, 'RUN_BUDGET_MS'), 'the command did not read the pipe');
+      running.kill('SIGTERM');
+      const result = await running.ended;
+      assert.match(result.stdout, /^error\[stopped\] {2}stopped by SIGTERM$/m);
+      assert.equal(result.code, 2);
+    } finally {
+      if (held !== null) closeSync(held);
+    }
+  });
+});
+
+test('test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'hook.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) WebAssembly.instantiate = () => new Promise(() => undefined);\n");
+    writeFileSync(join(s, '.lawcheck/law.yaml'), `${LAW}  cs:\n    paths: ["cs/**"]\n    may_use: [cs]\n`);
+    write(s, 'cs/App.cs', 'class App { }\n');
+    const result = await run(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href], internal: true });
+    assert.equal(result.code, 2);
+    assert.match(result.stdout, /^error\[internal\] {2}the command ended without a result while reading the uses of cs\/App\.cs$/m);
   });
 });

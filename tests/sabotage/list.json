@@ -1784,6 +1784,30 @@
     "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
   },
   {
+    "id": "git-answer-taken-down",
+    "promise": "test 2440",
+    "file": "src/adapters/git/channel.ts",
+    "find": "while (Atomics.load(flag, 0) === 0) Atomics.wait(flag, 0, 0);",
+    "replace": "while (Atomics.wait(flag, 0, 0) !== 'not-equal' && Atomics.load(flag, 0) === 0) Atomics.store(flag, 0, 0);",
+    "killedBy": "test 2440: a command that is woken before its git has ended still gets the answer, however close to its next look the answer comes"
+  },
+  {
+    "id": "thread-that-never-ends-holds-the-run",
+    "promise": "test 2441",
+    "file": "src/run-ending.ts",
+    "find": "setTimeout(() => leaveAtOnce(code), LEAVE_MS)",
+    "replace": "setTimeout(() => undefined, LEAVE_MS)",
+    "killedBy": "test 2441: a run whose command stands in a call of the system that never returns ends as stopped at a signal"
+  },
+  {
+    "id": "early-end-without-its-step",
+    "promise": "test 2442",
+    "file": "src/cli.ts",
+    "find": "the command ended without a result while ${lastStep(progress).what}",
+    "replace": "the command ended without a result",
+    "killedBy": "test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step"
+  },
+  {
     "id": "parser-prints-its-end",
     "promise": "test 2350",
     "file": "src/parser/tree.ts",
@@ -1862,5 +1886,37 @@
     "find": "if (primed.trim() === '') return",
     "replace": "if (primed === '') return",
     "killedBy": "test 2370: a session is judged by the first request with the prompt, which must hold the text of lawcheck prime"
+  },
+  {
+    "id": "early-end-shows-a-line-of-the-tool",
+    "promise": "test 2442",
+    "file": "src/work.ts",
+    "find": "void runCommand();",
+    "replace": "await runCommand();",
+    "killedBy": "test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step"
+  },
+  {
+    "id": "full-parser-waits-for-a-reader",
+    "promise": "test 2443",
+    "file": "src/run-ending.ts",
+    "find": "if (limit) this.stopped = true;",
+    "replace": "if (limit) this.stopped = false;",
+    "killedBy": "test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either"
+  },
+  {
+    "id": "second-result-after-a-limit",
+    "promise": "test 2444",
+    "file": "src/run-ending.ts",
+    "find": "    if (this.stopped) return;\n    if (limit)",
+    "replace": "    if (limit)",
+    "killedBy": "test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it"
+  },
+  {
+    "id": "crash-cuts-the-error-of-a-limit",
+    "promise": "test 2444",
+    "file": "src/run-ending.ts",
+    "find": "    if (this.stopped) return;\n    this.stopWith(item);",
+    "replace": "    this.stopWith(item);",
+    "killedBy": "test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it"
   }
 ]

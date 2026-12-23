@@ -25,6 +25,6 @@ export function writeOver(path: string, content: string): string | null {
     writeFileSync(path, content);
     return null;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code ?? 'an error';
+    return (error as NodeJS.ErrnoException).code ?? 'the system gave no error code';
   }
 }

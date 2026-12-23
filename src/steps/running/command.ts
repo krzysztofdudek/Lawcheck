@@ -6,6 +6,8 @@ import type { RunningTools } from './running-tools.js';
 export interface Result {
   code: number;
   stdout: string;
+  // Set when the command met a limit of the run, so the run ends as one that the watches end.
+  limit?: true;
 }
 
 // The errors that ended a command are printed by the program, in one way for every command; calls counts the reviewer calls made before them.

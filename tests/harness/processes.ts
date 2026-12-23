@@ -196,13 +196,21 @@ export function killAll(pids: number[]): void {
   }
 }
 
-// What each thread of a process waits for, as Linux tells it; empty on another system, or once the process is gone.
+// What a process waits for, as Linux tells it: its first thread, the programs it started, then its other threads from the newest, since the thread of the command starts after those of V8 and the report cuts a long line. Equal waits are counted. Empty on another system, or once the process is gone.
 export function waitsOf(pid: number): string[] {
   const read = (path: string) => readFileSync(path, 'utf8').trim();
+  const waits = new Map<string, number>();
+  const add = (wait: string) => waits.set(wait, (waits.get(wait) ?? 0) + 1);
+  const addThread = (id: string | undefined) => add(`${read(`/proc/${pid}/task/${id}/comm`)} ${read(`/proc/${pid}/task/${id}/wchan`)}`);
   try {
-    return readdirSync(`/proc/${pid}/task`).map((id) => `${read(`/proc/${pid}/task/${id}/comm`)} ${read(`/proc/${pid}/task/${id}/wchan`)}`);
+    const [first, ...others] = readdirSync(`/proc/${pid}/task`).sort((a, b) => Number(a) - Number(b));
+    addThread(first);
+    for (const { pid: child, ppid } of list(null).values()) {
+      if (ppid === pid) add(`its program ${read(`/proc/${child}/cmdline`).split('\0').filter((word) => !word.startsWith('-')).map((word) => word.split('/').at(-1)).slice(0, 3).join(' ').trim()} ${read(`/proc/${child}/wchan`)}`);
+    }
+    for (const id of others.reverse()) addThread(id);
   } catch {
-    // No /proc on this system, or a thread that ended between the list and the read.
-    return [];
+    // No /proc on this system, or a thread or a program that ended between the list and the read: what was read before it stands.
   }
+  return [...waits].map(([wait, count]) => (count === 1 ? wait : `${count} x ${wait}`));
 }
