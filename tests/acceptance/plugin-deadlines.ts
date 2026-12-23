@@ -8,6 +8,7 @@ import { DEADLINE } from '../../plugin/hooks/lib/deadline.mjs';
 import { ended, json, Session, WINDOWS, withBench } from './plugin-bench.ts';
 import type { Bench, HookRun } from './plugin-bench.ts';
 import { started } from './plugin-shared.ts';
+import { lateBy } from '../harness/time.ts';
 
 // A stand-in lawcheck that starts a child, writes both process ids to a file and never answers; with trap, both stay alive on SIGTERM, so only the SIGKILL 2 seconds later ends them.
 function hangingLawcheck(bench: Bench, pids: string, trap: boolean): void {
@@ -63,7 +64,7 @@ export async function deadlineScenario(deadline: number | null, sigterm: 'starte
         sent = Date.now();
         running.kill('SIGTERM');
       };
-      if (sigterm === 'after 2 seconds') setTimeout(send, HOOK_SIGTERM_AFTER_MS);
+      if (sigterm === 'after 2 seconds') void lateBy(HOOK_SIGTERM_AFTER_MS).then(send);
       else void waitUntil(() => existsSync(pids), 'FAKE_STARTED_MS').then((seen) => (seen ? send() : undefined));
     });
     assert.ok(sent > 0, 'the stand-in lawcheck did not start, so no SIGTERM was sent');

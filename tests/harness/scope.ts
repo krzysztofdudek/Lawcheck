@@ -9,6 +9,8 @@ import type { GitState } from './state.ts';
 export const ROOT_DIR = real(fileURLToPath(new URL('../..', import.meta.url)));
 
 export interface Expect {
+  // Inside, the tool's waits take no time; a test that proves a wait keeps the clock.
+  realClock?: boolean;
   stderr?: string | RegExp;
   internal?: boolean;
   // Paths relative to the top of the work tree.

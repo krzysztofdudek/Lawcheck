@@ -64,7 +64,7 @@ The first job turns the run red for a job or a test that does not exist, for a c
 
 A run with any input is named `Chosen parts of the release gate`, its last job is named `chosen parts`, and it counts for no release.
 
-After a green gate on `main`, the artifact `profiles` holds what each test file took on Windows and macOS. `node tests/harness/shards.ts plan --measured win32=<file>=<run>` spreads the shards by it, and `darwin` takes the same option.
+After a green gate on `main`, the artifact `profiles` holds what each test file took on Windows and macOS. `node tests/harness/shards.ts plan --measured win32=<file>=<run>` spreads the shards by it, and `darwin` takes the same option. The lead plans both systems after each gate. Between gates nothing on a branch can measure them, so `test 1710` holds the share of files with no measured time for Linux alone.
 
 A new part enters when all of this holds: it names a risk for the user that the daily Linux run cannot show; someone saw it red on a real or a planted fault; it takes at most 12 minutes; it asks no model; and it is clear what to do when it is red.
 
@@ -75,6 +75,7 @@ A new part enters when all of this holds: it names a risk for the user that the 
 | `unit/` | one file per source file |
 | `acceptance/` | the tool from the outside: one command in a repository built in a temporary folder, with its exact output |
 | `contract/` | the suite's own rules: every test leads with a source, the docs name only allowed tools, every code has a case, the CI groups match the sets |
+| `doors/` | the contract of a door that has a simulated side in `simulator/`: the same cases on the real side and on the simulated one |
 | `guard/` | the suite guard and its cases in `guard/cases/` |
 | `gate/` | the code of `npm run gate`; its group of the commit set holds no tests yet |
 | `properties/` | generated inputs for the promises of [design/promises.md](../design/promises.md); the nightly files run more of them |
@@ -95,7 +96,7 @@ Every run of the tool in a test passes the checks of `harness/invariants.ts`: `h
 
 ## The tool inside a test
 
-A test asks for a run of the tool with `lawcheck()` of `acceptance/helpers.ts`. In the files that `INSIDE_FILES` of `harness/inside.ts` lists, that run stays in the process of the test: it calls `run()` of `src/app/run.ts` and hands it the real disk, git, readers and providers. In every other file it starts the built program. The two ways take the same tests and the same checks of `harness/invariants.ts`.
+A test asks for a run of the tool with `lawcheck()` of `acceptance/helpers.ts`. In the files that `INSIDE_FILES` of `harness/inside.ts` lists, that run stays in the process of the test: it calls `run()` of `src/app/run.ts` and hands it the real disk, git, readers and providers, and in place of the runner of script rules `simulator/rules.ts`, which loads a rule file in the test's process and reads its answer with the runner's and the tool's own code. That side holds nothing of a rule's isolation, so `doors/rules.test.ts` runs the same cases on it and on the runner, and `REAL_RULES_FILES` of `harness/inside.ts`, with every file of `security/`, keeps the runner. In every other file it starts the built program. The two ways take the same tests and the same checks of `harness/invariants.ts`.
 
 With `--started` every run is the built program again. CI gives `--started` to each run but that of a pull request, and every part of the release gate has it. The weekly coverage list, which judges nothing, follows the list of files, as `npm test` on a computer does.
 
@@ -104,7 +105,9 @@ With `--started` every run is the built program again. CI gives `--started` to e
 - A run inside does not pass the threads and the exit of `src/cli.ts` and `src/work.ts`. The tests of signals, limits, output, installation and the rule runner stay off the list for that reason, and so does `acceptance/cli.test.ts`, where test 1606 compares both ways command by command.
 - An error that nothing catches, thrown in a callback or by a promise nobody waits for, ends a run inside with `internal`, as it ends the program. The test's own does so too, such as one its fake reviewer throws: the failure then shows the stack of the error, which says whose it is.
 - What the code writes to standard error or standard output past the result reaches no check of a run inside. The rule `programs-own-the-process` refuses such a line in `src/`, and `--started` shows it.
-- What a rule prints is masked and escaped by `src/thread.ts`, for which the harness stands in inside. A test of that starts the program with `lawcheckAt(CLI, …)`.
+- What a rule prints is masked and escaped by `src/thread.ts`, for which the harness stands in inside. A test of that starts the program with `lawcheckAt(CLI, …)`. On the simulated side a rule prints to the output of the test file, and the run shows none of it.
+- The simulated side lets a rule do what the runner refuses: read outside the root, write, start a program, use the network, read the variables of the process, pass its time limit. A test whose rule does one of these keeps the runner.
+- On the simulated side a rule starts anew for each portion of a run, where a runner may keep its variables, and what it leaves in a global object or a CommonJS module reaches the rules after it, where a runner is not used again. A rule that fails in the background ends the run inside with `internal`.
 - A request of a run inside reaches a server the test itself runs. A port of the computer that is not one answers as a closed port, and any other address fails the run.
 - A rule that ends its process, or a fault that does, ends the test file with it inside.
 - The list may only grow.
@@ -146,6 +149,7 @@ Two things show a place where a fault would turn no test red, and neither is a t
 
 - The coverage list names the lines of `src/` that ran in no process of the commit set. The Weekly workflow writes it once a week, on the page of its run and as the artifact `coverage-list`. A line on it is either dead or untested, and a person reads it to tell which. A line counts as reached when any part of it ran. The rule runner starts with an empty environment and no right to write, so the list says of each file of `src/runner/` that it is counted only in part. A process that a test kills writes nothing.
 - The sabotage list, `sabotage/list.json`, plants one fault at a time and expects the test its entry names to turn red. A reached line can still be unheld: a test may run it and assert nothing about it. A new entry is shown with `node tests/sabotage/run.ts <entry id>`, and once more with `--started` when its test runs the tool inside. It first runs the test on the unbroken code and takes only a green there.
+- `node tests/sabotage/run.ts --changed <base>` runs only the entries that the change since `<base>` can touch, and says how many it left out. An entry runs when one of these differs from the base: its `file`, the entry itself, the test file that kills it, or a file that test imports from `tests/`. A change of `tests/harness/` (its shard plan apart), of `package-lock.json` or of a `tsconfig` file runs every entry. What the test reaches beyond the entry's `file` does not count: a change of another source can leave a test green with its fault planted, and a data file a test reads by its path, a sample repository among them, is not followed either. The whole list runs once for a batch on `main` and in the gate before a release, so such a fault is found there and not on the branch.
 
 ## The labels in test names
 

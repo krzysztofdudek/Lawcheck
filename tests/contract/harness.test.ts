@@ -12,6 +12,7 @@ import { gitChanges, gitState } from '../harness/state.ts';
 import { GIT_ENV } from '../acceptance/helpers.ts';
 import type { Expect } from '../harness/tool.ts';
 import { ENV, fake, inTemp, repository } from './harness-bench.ts';
+import { looked } from '../harness/time.ts';
 
 function start(dir: string, body: string, args: string[] = ['check'], { expect = {}, cwd = dir }: { expect?: Expect; cwd?: string } = {}) {
   return startTool(cwd, args, ENV, { ...expect, cli: fake(dir, body) });
@@ -326,7 +327,9 @@ test('harness-7: a commit a test makes through GIT_ENV starts no automatic maint
     const started = readFileSync(trace, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { event: string; argv?: string[] });
     const upkeep = started.filter((e) => e.event === 'child_start' && (e.argv ?? []).some((word) => word === 'maintenance' || word === 'gc'));
     assert.deepEqual(upkeep.map((e) => e.argv!.join(' ')), []);
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    // git writes an atexit event for each of its processes into the same trace, also for one it left in the background.
+    const events = (name: string) => readFileSync(trace, 'utf8').split('\n').flatMap((line) => (line.includes(`"event":"${name}"`) && line.endsWith('}') ? [(JSON.parse(line) as { sid: string }).sid] : []));
+    assert.ok(await looked(() => events('atexit').length >= events('start').length, 2_000), 'a process of git is still running');
     assert.deepEqual(gitChanges(before, gitState(repo)).parts, []);
   });
 });

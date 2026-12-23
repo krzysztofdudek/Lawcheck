@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import { platformSkip } from '../harness/tool.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { createSocket } from 'node:dgram';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join, sep } from 'node:path';
 import fc from 'fast-check';
 import { check, findingLines, inTemp, makeSample, setRule } from '../acceptance/helpers.ts';
 import { cases, REACH_SHARE, seed } from '../numbers.ts';
+import { looked } from '../harness/time.ts';
 
 const RUNS = cases('tool');
 
@@ -203,20 +204,35 @@ test('R-98: a rule reads no SQLite database outside the root and writes none thr
 
 const REFUSED_NET = 'uses the network, which is closed to script rules';
 
-// A listener on 127.0.0.1 that counts what reaches it, over TCP and over UDP.
-async function listening(): Promise<{ tcp: number; udp: number; reached(): number; close(): void }> {
-  const counts = { tcp: 0, udp: 0 };
+// Listeners on 127.0.0.1 that count what reaches them, over TCP and over UDP. settle() makes a call of the test's own, which comes after every call a rule made: once it has arrived, so have theirs. reached() leaves it out.
+async function listening(): Promise<{ tcp: number; udp: number; reached(): number; settle(): Promise<void>; close(): void }> {
+  const from = { tcp: [] as number[], udp: [] as number[] };
+  const own = new Set<string>();
   const server = createServer((socket) => {
-    counts.tcp++;
+    from.tcp.push(socket.remotePort!);
     socket.destroy();
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const udp = createSocket('udp4').on('message', () => counts.udp++);
+  const udp = createSocket('udp4').on('message', (_message, sender) => from.udp.push(sender.port));
   await new Promise<void>((done) => udp.bind(0, '127.0.0.1', done));
+  const tcpPort = (server.address() as { port: number }).port;
+  const udpPort = udp.address().port;
+  const settle = async () => {
+    const socket = connect(tcpPort, '127.0.0.1');
+    await new Promise<void>((done) => socket.once('connect', done));
+    const sender = createSocket('udp4');
+    await new Promise<void>((done) => sender.send('x', udpPort, '127.0.0.1', () => done()));
+    const mine = { tcp: socket.localPort!, udp: sender.address().port };
+    own.add(`tcp ${mine.tcp}`).add(`udp ${mine.udp}`);
+    assert.ok(await looked(() => from.tcp.includes(mine.tcp) && from.udp.includes(mine.udp), 5_000), "the test's own call did not arrive");
+    socket.destroy();
+    sender.close();
+  };
   return {
-    tcp: (server.address() as { port: number }).port,
-    udp: udp.address().port,
-    reached: () => counts.tcp + counts.udp,
+    tcp: tcpPort,
+    udp: udpPort,
+    reached: () => (['tcp', 'udp'] as const).flatMap((kind) => from[kind].filter((port) => !own.has(`${kind} ${port}`))).length,
+    settle,
     close: () => {
       server.close();
       udp.close();
@@ -224,7 +240,7 @@ async function listening(): Promise<{ tcp: number; udp: number; reached(): numbe
   };
 }
 
-async function assertNoNetwork(routes: { route: string; rule: string; refused: string }[], reached: () => number): Promise<void> {
+async function assertNoNetwork(routes: { route: string; rule: string; refused: string }[], { reached, settle }: { reached(): number; settle(): Promise<void> }): Promise<void> {
   await inTemp(async (dir) => {
     const s = makeSample(join(dir, 'repo'));
     writeFileSync(join(s, 'src/core/discount.ts'), 'export const d = 1;\n');
@@ -239,7 +255,7 @@ async function assertNoNetwork(routes: { route: string; rule: string; refused: s
       );
     }
   });
-  await new Promise((done) => setTimeout(done, 200));
+  await settle();
   assert.equal(reached(), 0, 'a rule reached the listener');
 }
 
@@ -255,7 +271,7 @@ test('test 770: a rule that connects through net.connect, fetch, dns.lookup, pro
         { route: 'process.getBuiltinModule', rule: `export async function check() { await new Promise((done, fail) => process.getBuiltinModule('node:http').get('http://127.0.0.1:${at.tcp}/', done).on('error', fail)); return [{ message: 'got' }]; }\n`, refused: call },
         { route: 'a dynamic import', rule: `export async function check() { const https = await import('node:https'); await new Promise((done, fail) => https.get('https://127.0.0.1:${at.tcp}/', done).on('error', fail)); return [{ message: 'got' }]; }\n`, refused: call },
       ],
-      at.reached,
+      at,
     );
   } finally {
     at.close();
@@ -273,7 +289,7 @@ test('test 771: a rule that listens on a port, sends over UDP, opens a WebSocket
         { route: 'WebSocket', rule: `export async function check() { const socket = new WebSocket('ws://127.0.0.1:${at.tcp}/'); await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; }); return [{ message: 'opened' }]; }\n`, refused: call },
         { route: 'the class of a pipe', rule: `export function check() { const Pipe = process.stdout._handle.constructor; const pipe = new Pipe(1); return [{ message: 'bound ' + pipe.bind(process.platform === 'win32' ? '\\\\\\\\.\\\\pipe\\\\lawcheck-771' : '\\0lawcheck-771') + ' listened ' + pipe.listen(1) }]; }\n`, refused: call },
       ],
-      at.reached,
+      at,
     );
   } finally {
     at.close();
@@ -293,7 +309,7 @@ test('test 772: a rule that binds, listens or connects through the class of a ra
     if ('BoundSocket' in process.getBuiltinModule('node:net')) {
       routes.push({ route: 'net.BoundSocket', rule: `import { BoundSocket } from 'node:net';\nexport function check() { new BoundSocket({ host: '127.0.0.1', port: 0 }); return [{ message: 'bound' }]; }\n`, refused: call });
     }
-    await assertNoNetwork(routes, at.reached);
+    await assertNoNetwork(routes, at);
   } finally {
     at.close();
   }

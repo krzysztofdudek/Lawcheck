@@ -1,4 +1,4 @@
-import { rmSync, symlinkSync } from 'node:fs';
+import { rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,7 +59,9 @@ test('test 2063: a link and a submodule at the base have no old text, so what st
     git(repo, 'update-index', '--add', '--cacheinfo', `160000,${git(repo, 'rev-parse', 'HEAD').trim()},src/sub.ts`);
     git(repo, 'commit', '-q', '-m', 'link and submodule');
     git(repo, 'checkout', '-q', '-B', 'work');
-    for (const path of ['src/link.ts', 'src/sub.ts']) rmSync(join(repo, path), { recursive: true, force: true });
+    // rmSync of Node 24.0.0 leaves a link whose target is missing, and says nothing.
+    unlinkSync(join(repo, 'src/link.ts'));
+    rmSync(join(repo, 'src/sub.ts'), { recursive: true, force: true });
     put(repo, { 'src/link.ts': 'foo\n', 'src/sub.ts': 'foo\n' });
     git(repo, 'add', '-A');
     assert.deepEqual(errorsOf(await check(repo)), ['src/link.ts:1  error[no-foo]  holds foo', 'src/sub.ts:1  error[no-foo]  holds foo']);
