@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { anthropic, defaultAnswer, google, ollama, openai, withFake } from './fake-reviewer.ts';
 import type { Fake, Recorded, Reply } from './fake-reviewer.ts';
-import { F, F_PATH, PROMPT_F, run, SECOND, withR, write } from './helpers.ts';
+import { F, F_PATH, lawcheck, PROMPT_F, run, SECOND, withR, write } from './helpers.ts';
 import { HTTP, type Http, UNREACHABLE, configOf } from './http-bench.ts';
 
 function errorLine(stdout: string, prefix: string): string | undefined {
@@ -133,22 +133,25 @@ const reached = (service: Service, fake: Fake, extra: NodeJS.ProcessEnv = {}) =>
 const REVIEW = ['--review', '--base', 'main'];
 
 test('test 2480: a request carries a temperature only when one is set, and ollama gets 0 without the setting', async () => {
-  for (const service of Object.keys(SERVICES) as Service[]) {
-    await withFake(async (fake) => {
-      const sent = async (extra: string, env: NodeJS.ProcessEnv = {}) => {
-        await withR(async (r) => {
-          write(r, F_PATH, F);
-          const result = await run(r, fake, REVIEW, reached(service, fake, env));
-          assert.equal(result.stdout, SECOND, service);
-        }, configOf(service, `  max_calls: 9\n${extra}`));
-        const { json, body } = fake.requests.at(-1)!;
-        return { value: SERVICES[service].sent(json), named: body.includes('"temperature"') };
-      };
-      assert.deepEqual(await sent(''), service === 'ollama' ? { value: 0, named: true } : { value: undefined, named: false }, service);
-      assert.deepEqual(await sent('  temperature: 1\n'), { value: 1, named: true }, service);
-      assert.deepEqual(await sent('', { LAWCHECK_REVIEWER_TEMPERATURE: '1' }), { value: 1, named: true }, service);
-    }, answering(service));
-  }
+  // try keeps no answer, so one repository serves every service and every setting.
+  await withR(async (r) => {
+    write(r, F_PATH, F);
+    for (const service of Object.keys(SERVICES) as Service[]) {
+      await withFake(async (fake) => {
+        const sent = async (extra: string, env: NodeJS.ProcessEnv = {}) => {
+          configOf(service, extra).onMain(r);
+          const result = await lawcheck(r, ['try', 'clear-errors', F_PATH, '--json'], reached(service, fake, env).env);
+          assert.equal((JSON.parse(result.stdout) as { runs: { verdict: string }[] }).runs[0]!.verdict, 'fail', `${service}: ${result.stdout}`);
+          const { json, body } = fake.requests.at(-1)!;
+          return { value: SERVICES[service].sent(json), named: body.includes('"temperature"') };
+        };
+        assert.deepEqual(await sent(''), service === 'ollama' ? { value: 0, named: true } : { value: undefined, named: false }, service);
+        assert.deepEqual(await sent('  temperature: 1\n'), { value: 1, named: true }, service);
+        assert.deepEqual(await sent('', { LAWCHECK_REVIEWER_TEMPERATURE: '1' }), { value: 1, named: true }, service);
+        assert.equal(fake.requests.length, 3, service);
+      }, answering(service));
+    }
+  });
 });
 
 test('test 2481: a service that refuses the temperature the user set is answered with the setting to take out, and another refusal is not', async () => {
