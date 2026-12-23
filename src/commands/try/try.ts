@@ -89,7 +89,8 @@ async function byReviewer(context: CommandContext, trying: Trying): Promise<Outc
   if (dryRun) return { runs: dryRuns(prompts, times ?? 1), calls: 0 };
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {
     const message = `the prompt for ${id} holds ${characters} characters; reviewer.max_chars is ${config.maxChars}`;
-    const next = `try ${id} on a smaller file, or ${raiseStep('max_chars', config.from)}`;
+    const askTheUserToRaise = raiseStep('max_chars', config.from);
+    const next = `try ${id} on a smaller file, or ${askTheUserToRaise}`;
     return errorItem('too-large-to-review', message, { file: ask.file, next });
   });
   if (tooLarge.length > 0) throw new Stop(tooLarge);

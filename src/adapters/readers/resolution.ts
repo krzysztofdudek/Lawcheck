@@ -94,7 +94,7 @@ export class Resolution {
       return scopes;
     } catch (error) {
       if (error instanceof Unreadable) throw error;
-      const next = `report it at ${ISSUES}, or ask the user to leave the C# files out of the types whose may_use is in force or whose rules read their uses`;
+      const next = `report it at ${ISSUES}; leaving the C# files out of the types whose may_use is in force or whose rules read their uses is the user's decision`;
       throw new ReadStopped(errorItem('parser-failed', `the C# project reader fails: ${firstLine(error)}`, { next }));
     }
   }
