@@ -1334,5 +1334,13 @@
     "find": "f.code !== 'not-reviewed' && f.project === undefined)",
     "replace": "f.code !== 'not-reviewed')",
     "killedBy": "test 2182: a rule about the whole project that crashes and one about files are both named, and the next step of a run names an error of the change before one about the project"
+  },
+  {
+    "id": "project-limit",
+    "promise": "test 2211",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "}, this.run.timeoutMs ?? LIMITS.projectMs);",
+    "replace": "}, this.run.timeoutMs ?? LIMITS.ruleMs);",
+    "killedBy": "test 2211: such a rule that hangs is stopped at the limit of its one call, not at the limit of a call for one file"
   }
 ]

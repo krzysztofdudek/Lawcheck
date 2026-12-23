@@ -2,7 +2,8 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { check, findingLines, git, lawcheck, read, write } from './helpers.ts';
+import { check, findingLines, git, lawcheck, read, startLawcheck, write } from './helpers.ts';
+import { TEST_RULE_MS } from '../numbers.ts';
 import { errorsOf, headOf, lawOf, lines, notesOf, onBranch, put, rulePath, typeOf, word } from './old-findings-shared.ts';
 import type { Files } from './old-findings-shared.ts';
 
@@ -161,6 +162,13 @@ for (const [what, value, message] of bad) {
     });
   });
 }
+
+test('test 2211: such a rule that hangs is stopped at the limit of its one call, not at the limit of a call for one file', async () => {
+  await onBranch(one('export function check() { while (true) {} }\n', { 'src/a.ts': 'a\n' }), async (repo) => {
+    const run = await startLawcheck(repo, ['check', '--base', 'main'], { limits: { projectMs: TEST_RULE_MS } }).ended;
+    assert.deepEqual([errorsOf(run), run.code], [[`${rulePath('whole')}  error[rule-crashed]  passes ${TEST_RULE_MS / 1000} seconds on the whole project`], 2]);
+  });
+});
 
 test('test 2182: a rule about the whole project that crashes and one about files are both named, and the next step of a run names an error of the change before one about the project', async () => {
   const law = lawOf({ whole: PROJECT, 'no-foo': '' }, typeOf('code', 'src/**', ['no-foo']));
