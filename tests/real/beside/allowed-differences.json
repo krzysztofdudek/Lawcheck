@@ -15,7 +15,7 @@
     "repository": "t3code",
     "change": "gone",
     "finding": "^\\.lawcheck/law\\.yaml:\\d+  debt warning\\[uses-not-read\\]  mobile  36 files of type mobile are not read for uses: 36 \\.swift$",
-    "changelog": "- `may_use` works for stylesheets (`.css`, `.scss`), pages (`.html`), Swift and shell scripts (`.sh`, `.bash`, `.zsh` and more). Script rules get the syntax tree and the uses of these files. The scripts and styles written inside a page are not read yet. When they name other files, `lawcheck check` says so with `uses-not-read` (`lawcheck docs languages`)."
+    "changelog": "- `may_use` works for stylesheets (`.css`, `.scss`), pages (`.html`), Swift and shell scripts (`.sh`, `.bash`, `.zsh` and more). Script rules get the syntax tree and the uses of these files. The scripts and styles written inside a page are not read. When they name other files, `lawcheck check` says so with `uses-not-read` (`lawcheck docs languages`)."
   },
   {
     "repository": "t3code",
