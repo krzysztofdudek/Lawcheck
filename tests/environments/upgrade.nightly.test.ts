@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { type Fake, withFake } from '../acceptance/fake-reviewer.ts';
@@ -20,18 +20,20 @@ interface Release {
   version: string;
   cli: string;
   schemas?: string;
+  // The plugin of the release, which the npm package does not hold either.
+  plugin?: string;
 }
 
-const CANDIDATE: Release = { version: 'the candidate', cli: CLI };
+const CANDIDATE: Release = { version: 'the candidate', cli: CLI, plugin: join(ROOT, 'plugin') };
 
-// A document of a release keeps the promise that release made, and its schemas lie in its tag. The npm package does not hold them.
-function schemasOf(version: string, dir: string): string {
+// A document of a release keeps the promise that release made, and its schemas lie in its tag, beside its plugin.
+function tagOf(version: string, dir: string): string {
   const { repository } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { repository: { url: string } };
   const at = join(dir, 'release');
   git(dir, 'init', '-q', at);
   git(at, 'fetch', '-q', '--depth', '1', repository.url.replace(/^git\+/, ''), `refs/tags/v${version}`);
-  git(at, 'checkout', '-q', 'FETCH_HEAD', '--', 'tests/harness/schemas');
-  return join(at, 'tests/harness/schemas');
+  git(at, 'checkout', '-q', 'FETCH_HEAD', '--', 'tests/harness/schemas', 'plugin');
+  return at;
 }
 
 // The release before the candidate is the version npm calls latest: every alpha and every stable release moves that tag (the job publish of release.yml), and the release gate runs before the candidate is published.
@@ -44,7 +46,8 @@ function installPrevious(t: TestContext, dir: string): Release {
   const home = join(prefix, 'node_modules', 'lawcheck');
   const { version } = JSON.parse(readFileSync(join(home, 'package.json'), 'utf8')) as { version: string };
   t.diagnostic(`the release before the candidate: lawcheck ${version}`);
-  return { version, cli: join(home, 'dist', 'cli.js'), schemas: schemasOf(version, dir) };
+  const tag = tagOf(version, dir);
+  return { version, cli: join(home, 'dist', 'cli.js'), schemas: join(tag, 'tests/harness/schemas'), plugin: join(tag, 'plugin') };
 }
 
 const runOf = ({ cli, schemas }: Release, repo: string, args: string[], env: NodeJS.ProcessEnv = {}) => lawcheckAt(cli, repo, args, { env, expect: { schemas } });
@@ -150,4 +153,89 @@ test('test 1395: the candidate reads what the release before it left in a reposi
 // In a team CI can run an older Lawcheck than a laptop.
 test('test 2261: the release before reads what the candidate left in a repository: its passes, signed ones too, and its kept failure cost no reviewer call, and its reader cache changes no output (network)', async (t) => {
   await inTemp((dir) => passOn({ writer: CANDIDATE, reader: installPrevious(t, dir), dir }));
+});
+
+// A line a script rule finds, the same one under a waiver, and a note an advisory rule finds.
+const NOISY_PATH = 'src/core/noisy.ts';
+const NOISY = 'console.log(1);\n// lawcheck-waive no-console -- the start line\nconsole.log(2);\n// TODO\n';
+
+type Judged = { findings: { code: string; rule: string | null; severity: string; file: string; line?: number }[]; waivers: { file: string; line: number; rule: string; waived: number; reason: string }[] };
+
+// What a release says of the script rules and the waivers of one repository. Its words may change from one release to the next, so they are left out.
+async function judged(release: Release, repo: string) {
+  const run = await runOf(release, repo, ['check', '--base', 'main', '--json']);
+  const { findings, waivers } = JSON.parse(run.stdout) as Judged;
+  return {
+    code: run.code,
+    findings: findings.map((f) => [f.code, f.rule, f.severity, f.file, f.line ?? null]),
+    waivers: waivers.map((w) => [w.file, w.line, w.rule, w.waived, w.reason]),
+  };
+}
+
+async function judgementPassesOn({ writer, reader, dir }: Handover): Promise<void> {
+  const repo = makeR(dir);
+  write(repo, NOISY_PATH, NOISY);
+  const wrote = await judged(writer, repo);
+  assert.deepEqual(wrote.waivers, [[NOISY_PATH, 2, 'no-console', 1, 'the start line']], `${writer.version} counts the waiver`);
+  const rules = wrote.findings.filter(([code]) => code !== 'not-reviewed').map(([code, , , , line]) => [code, line]);
+  assert.deepEqual(rules, [['no-console', 1], ['no-todo', 4]], `${writer.version} runs the script rules`);
+  assert.deepEqual(await judged(reader, repo), wrote, `${reader.version} judges what ${writer.version} judged`);
+}
+
+test('test 2373: the candidate judges a repository the release before worked in as that release did: its script rules and its waivers (network)', async (t) => {
+  await inTemp((dir) => judgementPassesOn({ writer: installPrevious(t, dir), reader: CANDIDATE, dir }));
+});
+
+test('test 2374: the release before judges a repository as the candidate does: its script rules and its waivers (network)', async (t) => {
+  await inTemp((dir) => judgementPassesOn({ writer: CANDIDATE, reader: installPrevious(t, dir), dir }));
+});
+
+// Each agent with the manifest that names its hooks and the input it gave the hook at the start of a session (tests/agent/samples).
+const AGENTS = [
+  { agent: 'Claude Code', manifest: '.claude-plugin/plugin.json', input: { hook_event_name: 'SessionStart', source: 'startup' } },
+  { agent: 'Codex', manifest: '.codex-plugin/plugin.json', input: { hook_event_name: 'SessionStart', source: 'startup' } },
+  { agent: 'Copilot CLI', manifest: '.plugin/plugin.json', input: { source: 'new' } },
+];
+
+interface Hook {
+  command?: string;
+  exec?: string;
+  args?: string[];
+}
+
+// The session start of the plugin as the agent starts it: a command and its arguments, or one line for a shell, with the plugin's folder put where the agent puts it.
+function startSession(plugin: string, { manifest, input }: (typeof AGENTS)[number], cwd: string, env: NodeJS.ProcessEnv): string {
+  const json = (path: string) => JSON.parse(readFileSync(join(plugin, path), 'utf8')) as Record<string, any>;
+  const hooks = json(json(manifest).hooks ?? 'hooks/hooks.json').hooks;
+  const hook = (hooks.sessionStart?.[0] ?? hooks.SessionStart[0].hooks[0]) as Hook;
+  const filled = (text: string) => text.replace(/\$\{(CLAUDE_)?PLUGIN_ROOT\}/g, plugin);
+  const program = hook.exec ?? hook.command!;
+  const done = spawnSync(filled(program), (hook.args ?? []).map(filled), { cwd, env, shell: hook.args === undefined, input: JSON.stringify({ ...input, cwd }), encoding: 'utf8' });
+  assert.equal(done.status, 0, done.stderr);
+  const output = JSON.parse(done.stdout) as { additionalContext?: string; hookSpecificOutput?: { additionalContext: string } };
+  return output.hookSpecificOutput?.additionalContext ?? output.additionalContext ?? '';
+}
+
+// A user updates the plugin and the program apart, so each plugin meets the other program. The `lawcheck` on PATH notes that it ran.
+async function crossing(dir: string, plugin: Release, program: Release): Promise<void> {
+  const bin = join(dir, 'bin');
+  const ran = join(dir, 'ran');
+  write(bin, 'lawcheck', `#!/bin/sh\necho "$@" >> '${ran}'\nexec '${process.execPath}' '${program.cli}' "$@"\n`);
+  chmodSync(join(bin, 'lawcheck'), 0o755);
+  const repo = makeR(dir);
+  const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}` };
+  const primed = (await runOf(program, repo, ['prime'])).stdout.trim();
+  for (const agent of AGENTS) {
+    const told = startSession(plugin.plugin!, agent, repo, env);
+    assert.ok(told.includes(primed), `the plugin of ${plugin.version} in ${agent.agent} with the program of ${program.version} told the agent:\n${told}`);
+  }
+  assert.equal(read(dir, 'ran'), 'prime\n'.repeat(AGENTS.length), `the hook ran the program of ${program.version}`);
+}
+
+test('test 2375: the plugin of the release before, with the program of the candidate, gives each agent the law at the start of a session (network)', async (t) => {
+  await inTemp((dir) => crossing(dir, installPrevious(t, dir), CANDIDATE));
+});
+
+test('test 2376: the plugin of the candidate, with the program of the release before, gives each agent the law at the start of a session (network)', async (t) => {
+  await inTemp((dir) => crossing(dir, CANDIDATE, installPrevious(t, dir)));
 });

@@ -1782,5 +1782,21 @@
     "find": "if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };",
     "replace": "if (left.length === 0) return { uses, inPart: new Map(), unreadable: [] };",
     "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
+  },
+  {
+    "id": "session-passes-without-prime",
+    "promise": "test 2370",
+    "file": "tests/harness/agent-session.ts",
+    "find": "return request.includes(primed.trim()) ? null :",
+    "replace": "return request.includes('') ? null :",
+    "killedBy": "test 2370: a session is judged by the first request with the prompt"
+  },
+  {
+    "id": "gate-session-takes-latest",
+    "promise": "test 2372",
+    "file": "tests/release/parts.ts",
+    "find": " . --program ./package/lawcheck-${version()}.tgz",
+    "replace": " .",
+    "killedBy": "test 2372: each plugin part of the release gate"
   }
 ]

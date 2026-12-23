@@ -100,7 +100,7 @@ export function parts(seed = '0', tests = ''): Part[] {
     ...everywhere.map((os): Part => ({ job: 'deadlines', name: `shipped deadlines on ${SYSTEMS[os]}`, os, run: runner('deadlines'), files: group('deadlines') })),
     limits('all the others', '1g', "--skip 'test 248' --skip 'test 251' --skip 'test 1640'"),
     ...everywhere.map(install),
-    ...Object.entries(AGENTS).map(([agent, program]): Part => ({ job: 'plugin', name: `the plugin in ${agent}`, os: 'ubuntu-latest', run: `npm install --global ${program}@latest && node tests/harness/agent-install.ts ${agent} .` })),
+    ...Object.entries(AGENTS).map(([agent, program]): Part => ({ job: 'plugin', name: `the plugin in ${agent}`, os: 'ubuntu-latest', run: `npm install --global ${program}@latest && node tests/harness/agent-install.ts ${agent} . --program ./package/lawcheck-${version()}.tgz` })),
   ];
 }
 

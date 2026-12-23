@@ -1,7 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { PROMPT, session, sessionProblem, SESSIONS } from './agent-session.ts';
 import { marketOf } from './checkout-market.ts';
 
 const MARKETPLACE = 'krzysztofdudek/Lawcheck';
@@ -13,9 +14,11 @@ const MANIFESTS = { claude: '.claude-plugin/plugin.json', codex: '.codex-plugin/
 type Agent = keyof typeof MANIFESTS;
 type Listed = { version?: string; enabled?: boolean; errors?: unknown[] };
 
-const [name, checkout, flag] = process.argv.slice(2);
-if (name === undefined || !Object.hasOwn(MANIFESTS, name) || checkout === undefined || (flag !== undefined && flag !== '--released')) {
-  console.error('usage: node tests/harness/agent-install.ts <claude|codex|copilot> <checkout> [--released]\nThe agent must install the plugin of the checkout, and with --released the one of the release that the marketplace of the checkout names, from GitHub.');
+const [name, checkout, ...flags] = process.argv.slice(2);
+const flag = flags[0] === '--released' ? flags.shift() : undefined;
+const spec = flags[0] === '--program' && flags.length === 2 ? flags[1] : undefined;
+if (name === undefined || !Object.hasOwn(MANIFESTS, name) || checkout === undefined || (spec === undefined && flags.length > 0)) {
+  console.error('usage: node tests/harness/agent-install.ts <claude|codex|copilot> <checkout> [--released] [--program <what npm installs>]\nThe agent must install the plugin of the checkout, and with --released the one of the release that the marketplace of the checkout names, from GitHub. It then starts one session against a stand-in model, with the lawcheck of --program on PATH (lawcheck@latest without it), and the first request must hold the text of lawcheck prime.');
   process.exit(2);
 }
 const agent = name as Agent;
@@ -39,7 +42,7 @@ const expectedPlugin = flag === undefined ? resolve(checkout, 'plugin') : releas
 const manifest = json(join(expectedPlugin, MANIFESTS[agent])) as { version: string; hooks?: string };
 const handlers = json(join(expectedPlugin, manifest.hooks ?? 'hooks/hooks.json')).hooks as Record<string, unknown[]>;
 const skills = readdirSync(join(expectedPlugin, 'skills')).filter((dir) => existsSync(join(expectedPlugin, 'skills', dir, 'SKILL.md'))).sort();
-if (Object.keys(handlers).length === 0 || skills.length === 0) throw new Error(`${expectedPlugin} holds no hook or no skill for ${agent}, so there is nothing to check`);
+if (skills.length === 0) throw new Error(`${expectedPlugin} holds no skill for ${agent}, so there is nothing to check`);
 
 const problems: string[] = [];
 function same(what: string, found: unknown, expected: unknown): void {
@@ -155,9 +158,33 @@ function copilot(): void {
   if (found[0] !== undefined) installed(dirname(dirname(found[0].path)));
 }
 
+// The program the hook of the plugin starts, installed as a user installs it, and a repository with a law for it to speak of.
+function withProgram(): NodeJS.ProcessEnv {
+  const prefix = join(home, 'program');
+  const what = spec !== undefined && existsSync(spec) ? resolve(spec) : (spec ?? 'lawcheck@latest');
+  const done = spawnSync('npm', ['install', '--global', '--prefix', prefix, '--no-audit', '--no-fund', what], { env, stdio: 'inherit', timeout: COMMAND_MS });
+  if (done.status !== 0) throw new Error(`npm did not install ${what}`);
+  return { ...env, PATH: `${join(prefix, 'bin')}:${env.PATH}` };
+}
+
+async function started(): Promise<void> {
+  const withLawcheck = withProgram();
+  mkdirSync(join(project, '.lawcheck'));
+  writeFileSync(join(project, '.lawcheck', 'law.yaml'), 'types:\n  source:\n    about: The code of the session check.\n    paths: ["src/**"]\n');
+  if (spawnSync('git', ['init', '--quiet'], { cwd: project, env, stdio: 'inherit' }).status !== 0) throw new Error('git init failed');
+  const primed = spawnSync('lawcheck', ['prime'], { cwd: project, env: withLawcheck, encoding: 'utf8', timeout: COMMAND_MS });
+  if (primed.status !== 0) throw new Error(`lawcheck prime ended with exit ${primed.status}: ${primed.stdout}${primed.stderr}`);
+  console.log(`\n$ ${agent} with a stand-in model: ${PROMPT}`);
+  const ran = await session(SESSIONS[agent], project, withLawcheck);
+  const problem = sessionProblem(ran, primed.stdout);
+  if (problem !== null) process.stdout.write(ran.output);
+  same('what is wrong with the start of a session', problem, null);
+}
+
 mkdirSync(project);
 run(['--version']);
 await { claude, codex, copilot }[agent]();
+await started();
 if (problems.length > 0) {
   console.error(`\n${agent}: RED, ${problems.length} check(s) failed: ${problems.join('; ')}`);
   process.exitCode = 1;
