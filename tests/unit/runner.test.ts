@@ -6,6 +6,7 @@ import { fork } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { RUNNER } from '../../dist/adapters/own-files/package.js';
 import { file, filesOf, runRule, serving, withRule } from './runner-bench.ts';
+import { block, turn } from '../harness/time.ts';
 
 test('check-slice §3: the runner makes one call per file, in order, and passes repo.filesOf', async () => {
   await withRule(
@@ -114,10 +115,9 @@ test("R-123: a call of one rule does not pass its time limit while the tool, bus
     let answered = false;
     const uses = { uses: [], absent: null } as never;
     const blocking = async () => {
-      const turn = () => new Promise((done) => setImmediate(done));
       while (!answered) await turn();
       for (const until = Date.now() + 50; Date.now() < until; ) await turn();
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+      block(1500);
       return uses;
     };
     const other = async (what: 'tree' | 'uses') => {

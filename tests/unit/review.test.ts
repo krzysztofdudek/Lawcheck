@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { callAll, preflight as preflightOf, remaining } from '../../dist/steps/running/review-calls.js';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { tools } from '../../dist/thread.js';
+import { heldClock } from '../simulator/machine.ts';
+import { lateBy } from '../harness/time.ts';
 
 type Job = Parameters<typeof callAll>[1];
 
@@ -98,12 +100,14 @@ test('test 403: resends: after 2 seconds for a 429, at once for no answer, never
 
 test('test 411: a resend fits in the timeout of the first request, and gets only the time left', async () => {
   const seen: (number | undefined)[] = [];
+  const machine = heldClock(tools.machine);
+  const call = (asked: Job['asks'], provider: Job['provider'], writer: Job['writer'], options: Job['options']) => callAll({ ...tools, machine }, { asks: asked, provider, writer, options });
   const slow = (resend: 'after-2s' | 'at-once', ms: number) => ({
     ready: () => null,
     fix: () => '',
     ask: async (_prompt: string, seconds?: number) => {
       seen.push(seconds);
-      await new Promise((done) => setTimeout(done, ms));
+      await machine.sleep(ms);
       return { failure: 'no', resend, fix: 'f' };
     },
   });
@@ -139,7 +143,7 @@ test('reviewer-slice §8: the first error starts no new review; one in flight fi
   const w = writer();
   const p = provider(async (prompt) => {
     if (prompt === 'p0') return { failure: 'down', resend: false };
-    await new Promise((done) => setTimeout(done, 30));
+    await lateBy(30);
     return { answer: PASS };
   });
   const result = await call(asks(5), p, w as never, { cap: 10, parallel: 2 });
@@ -154,7 +158,7 @@ test('reviewer-slice §8: reviews start in order, at most parallel at a time', a
   const p = provider(async () => {
     inFlight++;
     most = Math.max(most, inFlight);
-    await new Promise((done) => setTimeout(done, 20));
+    await lateBy(20);
     inFlight--;
     return { answer: PASS };
   });

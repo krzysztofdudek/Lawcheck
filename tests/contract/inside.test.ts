@@ -12,6 +12,7 @@ import { INSIDE_FILES, runInside, runsInside, STARTED_VARIABLE } from '../harnes
 import { expectBroken, platformSkip, ROOT, testFolder } from '../harness/tool.ts';
 import type { ToolOptions } from '../harness/tool.ts';
 import { Streams } from '../harness/streams.ts';
+import { later } from '../harness/time.ts';
 
 const [LISTED] = INSIDE_FILES;
 
@@ -94,7 +95,7 @@ test('test 1700: a run inside answers internal at once for an error nothing catc
   const listening = () => [process.rawListeners('uncaughtException'), process.rawListeners('unhandledRejection')];
   const before = listening();
   const crashes = {
-    'thrown in a callback': () => void setImmediate(() => {
+    'thrown in a callback': () => void later(() => {
       throw new Error('thrown in a callback');
     }),
     'nobody waits for it': () => void Promise.reject(new Error('nobody waits for it')),
@@ -120,7 +121,7 @@ test('test 1700: a run inside answers internal at once for an error nothing catc
   }
   await withR(async (r) => {
     // This run ends within one turn, so the error comes when its result is already made.
-    setImmediate(() => {
+    later(() => {
       throw new Error('thrown beside the result');
     });
     assert.match((await runInside(r, ['--version'], GIT_ENV, { internal: true })).stdout, /^error\[internal\]  thrown beside the result$/m);
@@ -139,7 +140,7 @@ test('test 1702: a run inside that crashes while a rule works ends its runner, t
       const write = Streams.prototype.take;
       Streams.prototype.take = function take(name, chunk) {
         write.call(this, name, chunk);
-        if (String(chunk).includes('working')) setImmediate(() => {
+        if (String(chunk).includes('working')) later(() => {
           throw new Error('while a rule works');
         });
       };

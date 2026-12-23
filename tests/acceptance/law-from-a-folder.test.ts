@@ -5,6 +5,7 @@ import { join, relative } from 'node:path';
 import { check, findingLines, git, inTemp, lawcheck, NO_CONSOLE, startLawcheck, withSample, write } from './helpers.ts';
 import { withFake } from './fake-reviewer.ts';
 import { BREAK, draft, held, lawText } from './law-folders.ts';
+import { looked } from '../harness/time.ts';
 
 const NOTE = 'note: the law in drafts/law judged this run, not .lawcheck/law.yaml, and nothing was recorded';
 
@@ -71,12 +72,11 @@ test('test 1952: T7, a run under --law that is killed while its rule runs leaves
     const before = files();
     // A killed run may leave the folder that held its copy, empty.
     const running = startLawcheck(s, ['check', '--law', 'drafts/law', '--full'], { writes: ['.lawcheck/.local/'] });
-    const deadline = Date.now() + 60_000;
-    while (copies().length === 0 && Date.now() < deadline) await new Promise((done) => setTimeout(done, 20));
+    await looked(() => copies().length > 0, 60_000);
     assert.equal(copies().length, 1, 'the run made its copy');
     running.kill('SIGKILL');
     assert.equal((await running.ended).signal, 'SIGKILL');
-    while (copies().length > 0 && Date.now() < deadline) await new Promise((done) => setTimeout(done, 20));
+    await looked(() => copies().length === 0, 60_000);
     assert.deepEqual(copies(), []);
     assert.deepEqual(files(), before);
   });

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { programDir } from './helpers.ts';
+import { lateBy } from '../harness/time.ts';
 
 export const FAILED_MESSAGE = 'the message says neither what happened nor what to do next';
 
@@ -115,7 +116,7 @@ async function send(reply: Reply, { req, res, recorded, ended }: { req: Incoming
     });
     return;
   }
-  if (reply.delayMs) await new Promise((done) => setTimeout(done, reply.delayMs));
+  if (reply.delayMs) await lateBy(reply.delayMs);
   res.writeHead(reply.status ?? 200, { 'content-type': 'application/json', ...reply.headers });
   res.end(reply.body, ended);
 }
