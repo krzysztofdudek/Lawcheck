@@ -183,7 +183,7 @@ function shell(dir: string, repo: string, keep: string, line: string): { code: n
 
 const SETUP_LAW = 'lawcheck: 0.1.0\n\nrequired: ["src/**"]\n\ntypes:\n  api:\n    about: The HTTP handlers.\n    paths: ["src/api/**"]\n    may_use: [api, core, db]\n  core:\n    about: Prices and reports, with no input or output.\n    paths: ["src/core/**"]\n    may_use: [core, api]\n  db:\n    about: The database access.\n    paths: ["src/db/**"]\n    may_use: [db, core]\n';
 
-test('test 908: the measurement of a proposal prints the table and the total of the candidate, says when the candidate does not fit prime, counts a rule that is not law, and leaves the law and the rule files as they were', async () => {
+test('test 908: the measurement of a proposal prints the table and the total of the candidate, counts a rule that is not law, and leaves the law and the rule files as they were', async () => {
   const { js, lines } = skillBlocks();
   await inTemp(async (dir) => {
     const repo = newRepository(dir, SETUP_FILES);
@@ -207,12 +207,6 @@ test('test 908: the measurement of a proposal prints the table and the total of 
 
     write(keep, 'candidate.yaml', SETUP_LAW.replace('may_use: [core, api]', 'may_use: [core]'));
     assert.equal(shell(dir, repo, keep, lines[0]!).stdout, 'core -> api  1 file  1 use\n  src/core/report.ts:1\nunresolved uses: none\ntotal: 1 use in 1 file\ndebt (outside this change): 1 finding in 1 file\n');
-
-    write(keep, 'candidate.yaml', SETUP_LAW.replace('about: The database access.', `about: ${'The database access. '.repeat(500).trim()}`));
-    const long = shell(dir, repo, keep, lines[0]!);
-    assert.match(long.stdout, /\nprime: shortened\n$/);
-    assert.equal(long.code, 0, 'a measurement that went well exits 0, whether or not the candidate fits prime');
-    assert.equal(read(repo, '.lawcheck/law.yaml'), SETUP_LAW);
 
     write(keep, 'candidate.yaml', 'lawcheck: 0.1.0\n\ntypes:\n  api:\n    paths: ["src/api/**"]\n    may_use: [nothing]\n');
     const broken = shell(dir, repo, keep, lines[0]!);

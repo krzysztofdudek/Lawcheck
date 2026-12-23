@@ -7,7 +7,7 @@ const SEPARATOR = WINDOWS ? ';' : ':';
 const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
 
 export function variableOf(env, name) {
-  const key = Object.keys(env).find((k) => k.toUpperCase() === name);
+  const key = WINDOWS ? Object.keys(env).find((k) => k.toUpperCase() === name) : name;
   return key === undefined ? undefined : env[key];
 }
 
@@ -38,6 +38,7 @@ function isProgram(path) {
     accessSync(path, constants.X_OK);
     return true;
   } catch {
+    // A file that cannot be examined or run is no program to start, so the search goes on along PATH.
     return false;
   }
 }
@@ -117,5 +118,7 @@ export function killGroup(pid, signal) {
   }
   try {
     process.kill(-pid, signal);
-  } catch {}
+  } catch {
+    // The group has already ended, so there is nothing left to stop.
+  }
 }

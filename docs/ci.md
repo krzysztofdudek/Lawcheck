@@ -116,7 +116,12 @@ echo node_modules/ >> .gitignore
 
 ### 5. Give the base on another CI service
 
-`--base` chooses which files are the change, and `--law-from` [which law judges them](#the-law-that-judges-a-change). `--law-from` has no default: without it, the law in the checkout judges. `--base` has one: without the flag, a [check of the change](concepts.md#check-of-the-change) takes its base from `LAWCHECK_BASE`, then from the variables of the CI service below, then from `origin/HEAD`. Lawcheck reads those variables only when the service's own variable, such as `GITHUB_ACTIONS`, is set. With `CI` set to `false`, `no`, `0`, `off` or an empty value, it reads none. The base is `origin/` and the branch name. For Azure Pipelines, Lawcheck first removes the prefix `refs/heads/`.
+`--base` chooses which files are the change, and `--law-from` [which law judges them](#the-law-that-judges-a-change). `--law-from` has no default: without it, the law in the checkout judges. `--base` has one: without the flag, a [check of the change](concepts.md#check-of-the-change) takes its base from `LAWCHECK_BASE`, then from the variables of the CI service below, then from `base` in `.lawcheck/config.yaml`, then from `origin/HEAD`. Lawcheck reads those variables only when the service's own variable, such as `GITHUB_ACTIONS`, is set. With `CI` set to `false`, `no`, `0`, `off` or an empty value, it reads none. The base is `origin/` and the branch name. For Azure Pipelines, Lawcheck first removes the prefix `refs/heads/`.
+
+In CI, do not rely on `base` in `.lawcheck/config.yaml`. Pass `--base`, or set `LAWCHECK_BASE`, on each service and event below that sets no variable, for two reasons:
+
+- A pull request can edit the setting. With `base: HEAD` in the pull request, the check finds nothing changed and passes, whatever the code holds.
+- After a push to the branch that the setting names, that branch is the base of itself. The check finds nothing changed and passes.
 
 | CI service | Variable | What it holds |
 |---|---|---|
@@ -125,7 +130,7 @@ echo node_modules/ >> .gitignore
 | GitLab CI | `CI_COMMIT_BEFORE_SHA` | the commit before a push to a branch; Lawcheck skips the value of all zeros that GitLab sets for a new branch and in a merge request pipeline |
 | Azure Pipelines | `SYSTEM_PULLREQUEST_TARGETBRANCH` | the branch that a pull request goes into |
 
-GitHub Actions and Azure Pipelines set no variable for the commit before a push. On another service, or on a push in those two, no variable gives the base. Without `--base`, `LAWCHECK_BASE` or `origin/HEAD` either, Lawcheck stops before it judges a file:
+GitHub Actions and Azure Pipelines set no variable for the commit before a push. On another service, or on a push in those two, no variable gives the base. Without `--base`, `LAWCHECK_BASE`, `base` in the settings or `origin/HEAD` either, Lawcheck stops before it judges a file:
 
 ```text
 $ lawcheck check
@@ -134,10 +139,10 @@ $ lawcheck check
 ```output
 lawcheck: ERROR  1 error
 
-error[base-unreachable]  no base in this CI job: no --base, no LAWCHECK_BASE, no variable of the CI service for a pull request or push, and no origin/HEAD, and a check of the change without one would count every file as changed
+error[base-unreachable]  no base in this CI job: no --base, no LAWCHECK_BASE, no variable of the CI service for a pull request or push, no base in .lawcheck/config.yaml, and no origin/HEAD, and a check of the change without one would count every file as changed
   why:  without its base a change cannot be told from debt
 
-next: pass --base origin/<the branch the change goes into> or set LAWCHECK_BASE, with the history fetched (fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI, fetchDepth: 0 in Azure Pipelines); or judge every file with lawcheck check --full
+next: pass --base origin/<the branch the change goes into>, with the history fetched (fetch-depth: 0 in actions/checkout, GIT_DEPTH: 0 in GitLab CI, fetchDepth: 0 in Azure Pipelines); only a job that is to judge the whole code runs lawcheck check --full
 ```
 
 Fetch the history with the setting that the `next:` line names for your CI service. Then pass the branch that the change goes into:

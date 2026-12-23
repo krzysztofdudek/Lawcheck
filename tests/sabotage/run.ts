@@ -38,8 +38,10 @@ function testsIn(text: string): ReturnType<typeof readSource>['tests'] {
   return known;
 }
 
+// A nightly file is taken only for a test no other file holds: the fault has to turn red what runs on every push.
 export function findTest(dir: string, id: string): string | null {
-  for (const file of globSync('tests/**/*.test.ts', { cwd: dir }).sort()) {
+  const files = globSync('tests/**/*.test.ts', { cwd: dir }).sort();
+  for (const file of files.sort((a, b) => Number(a.endsWith('.nightly.test.ts')) - Number(b.endsWith('.nightly.test.ts')))) {
     const path = file.replace(/\\/g, '/');
     if (testsIn(readFileSync(join(dir, path), 'utf8')).some((t) => t.id === id || (t.dynamic && namePattern(t.id, true).test(id)))) return path;
   }

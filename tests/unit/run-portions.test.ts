@@ -235,7 +235,7 @@ test('test 1816: what a run keeps of a portion holds no text, so its memory does
   });
 });
 
-test('test 1890: the names a run keeps of C# files, and what it keeps to find their uses, hold no text of the files it has judged', async () => {
+test('test 1836: the names a run keeps of C# files, and what it keeps to find their uses, hold no text of the files it has judged', async () => {
   await inTemp(async (dir) => {
     const count = 6;
     const size = 300_000;
@@ -265,7 +265,7 @@ test('test 1890: the names a run keeps of C# files, and what it keeps to find th
   });
 });
 
-test('test 1891: a read of TypeScript before the first C# file of the same portion leaves the uses of C# as they are without it', async () => {
+test('test 1837: a read of TypeScript before the first C# file of the same portion leaves the uses of C# as they are without it', async () => {
   await inTemp(async (dir) => {
     const project = '<Project Sdk="Microsoft.NET.Sdk"></Project>\n';
     // The project of the order has no reference to the one that declares the tax, so its use means a type from outside.
@@ -313,7 +313,7 @@ test('test 1817: the runners stay from one portion to the next, so a check in te
   });
 });
 
-test('test 1892: the runners end before the last portion reads its uses, so no idle runner holds its memory beside the reader', async () => {
+test('test 1838: the runners end before the last portion reads its uses, so no idle runner holds its memory beside the reader', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, { '.lawcheck/law.yaml': law(oneType('fine'), why('fine')), '.lawcheck/rules/fine.mjs': crashOn(), ...plain(3) });
     const told: string[] = [];
@@ -375,4 +375,21 @@ test('test 1819: the 600 seconds of the script rules count while rules run and s
   assert.equal(time.signal.aborted, false);
   await rules(1);
   assert.equal(time.signal.aborted, true);
+});
+
+const KIND = "export function check({ files: [file] }) {\n  return [{ message: `a lib: ${file.is('lib')}, at {amount}`, amount: file.path.length }];\n}\n";
+
+test('test 1839: file.is() and amount answer in every portion, also in the portions after the first', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, {
+      '.lawcheck/law.yaml': law('  lib:\n    paths: ["lib/**"]\n    types:\n      money:\n        paths: ["lib/money/**"]\n        rules: [kind]\n', why('kind')),
+      '.lawcheck/rules/kind.mjs': KIND,
+      ...many(3, (at) => [`lib/money/m${pad(at)}.ts`, `export const m = ${at};\n`]),
+    });
+    const answers = answersOf(repo, [[...FULL, '--json']]);
+    const one = await answers(ONE);
+    const findings = (JSON.parse(one[0]![2]) as { findings: { message: string; amount: number }[] }).findings;
+    assert.deepEqual(findings.map(({ message, amount }) => [message, amount]), Array.from({ length: 3 }, () => ['a lib: true, at 16', 16]));
+    assert.deepEqual(one, await answers(EVERY));
+  });
 });

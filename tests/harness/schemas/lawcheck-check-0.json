@@ -37,7 +37,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "rule", "severity", "blocking", "debt", "file", "type", "message", "why"],
+        "required": ["code", "rule", "severity", "blocking", "debt", "file", "type", "message", "amount", "why"],
         "properties": {
           "code": { "$ref": "#/definitions/id" },
           "rule": { "anyOf": [{ "$ref": "#/definitions/id" }, { "type": "null" }] },
@@ -48,6 +48,7 @@
           "line": { "$ref": "#/definitions/line" },
           "type": { "type": "string" },
           "message": { "type": "string" },
+          "amount": { "type": ["number", "null"] },
           "why": { "type": "string" }
         }
       }

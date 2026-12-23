@@ -54,7 +54,14 @@ export class MemoryReads {
   ) {}
 
   next(): ErrorItem | null {
-    const { rss, available } = this.read();
+    let reading: Reading;
+    try {
+      reading = this.read();
+    } catch {
+      // Linux reads it from a file, which cannot be opened with no handle left; the step that needs one fails and names that.
+      return null;
+    }
+    const { rss, available } = reading;
     const last = lastStep(this.progress);
     // Several steps in a row about one file count as one, since each adds to what the file takes.
     if (last.file === null || last.file !== this.file) {

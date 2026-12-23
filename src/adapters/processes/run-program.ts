@@ -14,6 +14,10 @@ function failureOf(error: Error): { code: string | null; message: string } {
   return { code: (error as NodeJS.ErrnoException).code ?? null, message: error.message };
 }
 
+function replyOfRefusal(error: Error): GitReply {
+  return { error: failureOf(error), status: null, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() };
+}
+
 export function runAndWait(request: GitRequest): GitReply {
   const { program, args, root, env, input } = request;
   const result = spawnSync(program, args, { cwd: root, env, input, maxBuffer: OUTPUT_BYTES, stdio: streamsOf(request) });
@@ -27,7 +31,19 @@ export class Runs {
   private readonly running = new Set<ChildProcess>();
 
   start(request: GitRequest, done: (reply: GitReply) => void): void {
-    const child = spawn(request.program, request.args, { cwd: request.root, env: request.env, stdio: streamsOf(request) });
+    let child: ChildProcess;
+    try {
+      child = spawn(request.program, request.args, { cwd: request.root, env: request.env, stdio: streamsOf(request) });
+    } catch (error) {
+      // spawn throws some refusals of the system, E2BIG among them, where spawnSync returns them.
+      done(replyOfRefusal(error as Error));
+      return;
+    }
+    // With no file handle left, spawn gives a child with no streams, and that child never closes.
+    if (!child.stdout || !child.stderr) {
+      child.once('error', (error) => done(replyOfRefusal(error)));
+      return;
+    }
     this.running.add(child);
     if (request.input !== undefined) {
       // A program that ends before it reads all its input closes the pipe; its status says why.
@@ -46,8 +62,8 @@ export class Runs {
       }
       if (failed === null) into.push(chunk);
     };
-    child.stdout!.on('data', collect(out));
-    child.stderr!.on('data', collect(err));
+    child.stdout.on('data', collect(out));
+    child.stderr.on('data', collect(err));
     child.on('error', (error) => {
       failed ??= failureOf(error);
     });
@@ -57,7 +73,11 @@ export class Runs {
     });
   }
 
+  // A program that git started, such as a filter, lives on when git is killed, and its hold on git's pipes would hold this process too.
   end(): void {
-    for (const child of this.running) child.kill('SIGKILL');
+    for (const child of this.running) {
+      child.kill('SIGKILL');
+      for (const pipe of child.stdio) pipe?.destroy();
+    }
   }
 }

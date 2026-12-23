@@ -47,7 +47,7 @@ class ReviewerSettings {
     const entry = this.seen.get('provider');
     if (entry === undefined) return null;
     const name = stringOf(entry.value);
-    if (name === null) this.problem(entry, `${entry.name} takes a string, not ${describe(entry.value)}`);
+    if (name === null) this.problem(entry, `${entry.name} takes one of ${PROVIDERS.join(', ')}, not ${describe(entry.value)}`);
     else if ((PROVIDERS as readonly string[]).includes(name)) return name as ProviderName;
     else this.problem(entry, `the provider '${name}' is unknown${nearPart(name, [...PROVIDERS])}; this version has ${PROVIDERS.join(', ')}`);
     return null;
@@ -87,7 +87,7 @@ class ReviewerSettings {
     const entry = this.seen.get('temperature');
     if (entry === undefined) return null;
     const value = numberOf(entry.value);
-    if (program !== undefined) this.problem(entry, `the provider ${this.config.provider} takes no temperature: the ${program} program runs at its own`);
+    if (program !== undefined) this.problem(entry, `${entry.name} does not go with the provider ${this.config.provider}, which runs at its own; take it out`);
     else if (value === null || value < 0) this.problem(entry, `${entry.name} takes a number of at least 0, not ${describe(entry.value)}`);
     else return value;
     return null;

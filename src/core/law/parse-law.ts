@@ -23,7 +23,8 @@ export function parseLaw(text: string): ParsedLaw {
   const counter = new LineCounter();
   const { doc, errors } = parseUnique(text, counter);
   if (errors.length === 0) return new LawReader(new LawNodes(new YamlNodes(doc, counter))).read();
-  const problems = errors.map((error) => ({ line: counter.linePos(error.pos).line, message: `the law does not parse: ${error.message.split('\n')[0]}` }));
+  const said = ({ message, whole }: (typeof errors)[number]) => (whole === true ? message : `the law does not parse: ${message.split('\n')[0]}`);
+  const problems = errors.map((error) => ({ line: counter.linePos(error.pos).line, message: said(error) }));
   return { law: null, problems };
 }
 

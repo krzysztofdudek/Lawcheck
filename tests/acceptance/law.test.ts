@@ -198,7 +198,7 @@ test('test 830: a file an agent adds under required that no type takes fails che
       const json = await check(s, '--base', 'main', '--json');
       const document = JSON.parse(json.stdout);
       assert.deepEqual(document.findings, [
-        { code: 'untyped-file', rule: null, severity: 'error', blocking: true, debt: false, file: 'src/gen/helpers.js', type: '', message: 'the file lies under required (src/**) and no type of the law takes it', why: UNTYPED_WHY.slice('  why:  '.length) },
+        { code: 'untyped-file', rule: null, severity: 'error', blocking: true, debt: false, file: 'src/gen/helpers.js', type: '', message: 'the file lies under required (src/**) and no type of the law takes it', why: UNTYPED_WHY.slice('  why:  '.length), amount: null },
       ]);
       assert.equal(json.code, 1);
       const named = await lawcheck(s, ['check', 'src/gen/helpers.js']);
@@ -247,7 +247,8 @@ test('test 831: untyped-file in debt, a binary file, a file a type takes by path
       const absent = await lawcheck(s, ['explain', 'src/gen/next.js']);
       assert.equal(absent.stdout, "src/gen/next.js  (does not exist yet)\n  type:  none: no type's paths match it, so no rule judges it; it lies under required (src/**), so check reports it as untyped-file\n");
       const prime = await lawcheck(s, ['prime']);
-      assert.ok(prime.stdout.includes('\nThe law here: 4 types, 2 rules\nEvery file under src/**, tools/** needs a type; a file with none is untyped-file\nLeft out of the law: src/core/price.ts\n'), prime.stdout);
+      assert.ok(prime.stdout.split('\n')[0]!.endsWith(' The law here: 4 types, 2 rules.'), prime.stdout);
+      assert.doesNotMatch(prime.stdout, /price\.ts|tools\/\*\*/, 'prime names no list of the law');
       assert.ok(prime.stdout.includes('\n- adding a pattern to ignored, or taking one from required\n'), prime.stdout);
     },
     {

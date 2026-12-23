@@ -320,7 +320,7 @@ test('S3-9: a run that ends with exit 2 after reviewer calls says how many it ma
           const document = JSON.parse(json.stdout);
           assert.equal(document.schema, 'lawcheck-error/1', what);
           assert.equal(document.calls_made, fake.requests.length - before, what);
-          assert.deepEqual(Object.keys(document), ['schema', 'errors', 'calls_made', 'next'], what);
+          assert.deepEqual(Object.keys(document), ['schema', 'result', 'errors', 'findings', 'calls_made', 'next'], what);
         });
       },
       reply(),
@@ -350,7 +350,7 @@ test('S3-9: an error that comes before any reviewer call says nothing of calls',
       const result = await run(r, fake, ['--review', '--base', 'main', '--json'], { env: { LAWCHECK_REVIEWER_ENDPOINT: undefined } });
       assert.equal(result.code, 2, result.stdout);
       assert.equal(fake.requests.length, 0);
-      assert.deepEqual(Object.keys(JSON.parse(result.stdout)), ['schema', 'errors', 'next']);
+      assert.deepEqual(Object.keys(JSON.parse(result.stdout)), ['schema', 'result', 'errors', 'findings', 'next']);
       const text = await run(r, fake, ['--review', '--base', 'main'], { env: { LAWCHECK_REVIEWER_ENDPOINT: undefined } });
       assert.equal(text.stdout.split('\n')[0], 'lawcheck: ERROR  1 error');
     });
@@ -377,5 +377,22 @@ test('test 779: --strict names a missing review of old code, and the command of 
       assert.equal(again.code, 0, again.stdout);
       assert.equal(fake.requests.length, 2, 'the second strict run asks nothing');
     }, { onMain: (r) => write(r, 'src/core/price.ts', 'export function price(net: number): number {\n  return net * 1.23;\n}\n') });
+  });
+});
+
+test('test 1769: a change reviewed from a commit inside it, and then whole, asks each file once', async () => {
+  await withFake(async (fake) => {
+    await withR(async (r) => {
+      write(r, F_PATH, F);
+      git(r, 'add', '-A');
+      git(r, 'commit', '-q', '-m', 'one');
+      write(r, 'src/core/price.ts', 'export function price(net: number): number {\n  return net * 1.23;\n}\n');
+      const part = await run(r, fake, ['--review', '--base', 'HEAD']);
+      assert.doesNotMatch(part.stdout, /not-reviewed/);
+      assert.equal(fake.requests.length, 1);
+      const whole = await run(r, fake, ['--review', '--base', 'main']);
+      assert.doesNotMatch(whole.stdout, /not-reviewed/);
+      assert.deepEqual(fake.requests.map((request) => request.prompt.match(/\n<file path="([^"]+)">/)![1]), ['src/core/price.ts', F_PATH]);
+    });
   });
 });

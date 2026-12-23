@@ -158,7 +158,7 @@ function endScene() {
     <div class="end">
       <div class="what" style="font-size:clamp(24px,2.9vw,42px);font-weight:800;max-width:1000px;line-height:1.2" ${show(t, 0)}>Write a rule once. Stop having to remember it.</div>
       <div class="lbl" style="font-size:clamp(16px,1.5vw,22px);color:var(--lc-brand);font-weight:700" ${show(t, 0.2)}>One law. 12 languages. In a git hook and in CI.</div>
-      <div class="enforce" ${show(t, 0.3)}><span><b>Session start</b> the agent gets the law</span><span><b>Commit</b> stopped by a git hook</span><span><b>Pull request</b> fails in CI</span></div>
+      <div class="enforce" ${show(t, 0.3)}><span><b>Session start</b> the agent learns to ask the law</span><span><b>Commit</b> stopped by a git hook</span><span><b>Pull request</b> fails in CI</span></div>
       <ol class="steps3">
         <li ${show(t, 0.5)}><span class="n">1</span><span>Install the tool</span><code>${INSTALL}</code></li>
         <li ${show(t, 0.9)}><span class="n">2</span><span>Add the plugin to your agent, then start a new session</span><code>claude plugin marketplace add krzysztofdudek/Lawcheck</code><code>claude plugin install lawcheck@lawcheck-marketplace</code></li>

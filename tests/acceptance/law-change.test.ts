@@ -205,7 +205,7 @@ test('test 1372: S7-3, a may_use or waivers change that lets a type use or waive
       async (s) => {
         write(s, '.lawcheck/law.yaml', listed(list, true));
         const json = await check(s, '--base', 'main', '--json');
-        assert.deepEqual(JSON.parse(json.stdout).scope.law_changes, ['moves the type command from source to the top of types', 'changes may_use of the type library', 'changes the paths of the type source'], name);
+        assert.deepEqual(JSON.parse(json.stdout).scope.law_changes, ['moves the type command from source to the top of types', 'takes the rule no-todo off the type command', 'changes may_use of the type library', 'changes the paths of the type source'], name);
       },
       { onMain: (s) => write(s, '.lawcheck/law.yaml', listed('[source]', false)) },
     );

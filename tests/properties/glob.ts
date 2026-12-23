@@ -6,7 +6,20 @@ import { pure, within } from './support.ts';
 import type { Speed } from './support.ts';
 
 // The pattern matcher of docs/law.md, written as the backtracking regular expression it reads as; right on small input, slow on adversarial input.
+function eachWritten(pattern: string): string[] {
+  const brace = /\{([^{}]*)\}/.exec(pattern);
+  if (brace === null) return [pattern];
+  const [before, after] = [pattern.slice(0, brace.index), pattern.slice(brace.index + brace[0].length)];
+  return brace[1]!.split(',').flatMap((alternative) => eachWritten(before + alternative + after));
+}
+
+// A brace that holds a '/' or a '**' makes the pattern mean each pattern it writes out; any other stays inside its segment.
 function reference(pattern: string): RegExp {
+  const crosses = (pattern.match(/\{[^{}]*\}/g) ?? []).some((brace) => brace.includes('/') || brace.includes('**'));
+  return new RegExp((crosses ? eachWritten(pattern) : [pattern]).map(referenceSource).join('|'), 'u');
+}
+
+function referenceSource(pattern: string): string {
   const special = new Set(['^', '$', '\\', '.', '*', '+', '?', '(', ')', '[', ']', '{', '}', '|', '/']);
   const segment = (text: string) => {
     let out = '';
@@ -32,7 +45,7 @@ function reference(pattern: string): RegExp {
     if (part === '**') source += last ? '[\\s\\S]+' : '(?:[^/]+/)*';
     else source += segment(part) + (last ? '' : '/');
   });
-  return new RegExp(source + '$', 'u');
+  return source + '$';
 }
 
 const letter = fc.constantFrom('a', 'b', '.', 'ż');
@@ -115,11 +128,29 @@ function linearMatch(speed: Speed) {
   );
 }
 
+const crossing = fc.array(fc.array(fc.constantFrom('a', 'b', '*', 'ab'), { minLength: 1, maxLength: 3 }).map((s) => s.join('/')), { minLength: 1, maxLength: 3 });
+
+function slashBracesLikeWrittenOut(speed: Speed) {
+  const braced = fc.array(fc.oneof(crossing, segment.filter((s) => !s.includes('{')).map((s) => [s])), { minLength: 1, maxLength: 3 });
+  pure(
+    speed,
+    fc.tuple(braced, name),
+    { classes: { 'a slash in a brace': ([parts]) => parts.some((alternatives) => alternatives.length > 1 && alternatives.some((a) => a.includes('/'))) } },
+    ([parts, n]) => {
+      const text = parts.map((alternatives) => (alternatives.length === 1 && !alternatives[0]!.includes('/') ? alternatives[0]! : `{${alternatives.join(',')}}`)).join('/');
+      if (patternProblem(text) !== null) return;
+      const written = parts.reduce<string[]>((starts, alternatives) => starts.flatMap((start) => alternatives.map((a) => (start === '' ? a : `${start}/${a}`))), ['']);
+      assert.equal(compilePattern(text).test(n), written.some((p) => reference(p).test(n)), `${text} against ${n}`);
+    },
+  );
+}
+
 // Each property by its name, for tests/properties/glob.test.ts and glob.nightly.test.ts to register with its name written out.
 export function globProperties(speed: Speed): Record<string, () => unknown> {
   return {
     'I-glob-1: S1-1, a pattern matches as the reference matcher does, on small input': () => globLikeReference(speed),
     'I-glob-1: S1-1, a list with exclusions matches as the reference does': () => exclusionsLikeReference(speed),
+    'I-glob-1: test 1743, a slash inside a brace matches as the patterns written out do': () => slashBracesLikeWrittenOut(speed),
     'I-glob-1: S1-1, any text is a pattern that compiles or one with a named problem': () => anyPattern(speed),
     'I-glob-1: S1-1, a match costs time linear in the name, for any pattern and a name of up to 4,096 bytes': () => linearMatch(speed),
   };

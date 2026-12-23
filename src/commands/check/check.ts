@@ -70,9 +70,9 @@ async function reportOf(options: CheckOptions, context: CommandContext): Promise
   }
 }
 
-function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { root, files, chosen }: Front): Change {
+function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { root, files, chosen, baseSetting }: Front): Change {
   if (chosen !== null) return { base: null, from: null, changed: new Set(chosen) };
-  return theChange(git, { root, files, option: base, env, full });
+  return theChange(git, { root, files, option: base, env, setting: baseSetting, full });
 }
 
 // Every step ends the run by throwing Stop, so the first fault met is the one the run reports. The steps also spend one budget of findings, so their order decides which file an error about it names.

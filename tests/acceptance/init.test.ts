@@ -133,7 +133,7 @@ test('S5-7: init where .gitignore names .lawcheck says that git ignores the law,
     const repo = newRepository(dir, { '.gitignore': '.lawcheck/\n' });
     const run = await lawcheck(repo, ['init', '--json']);
     const document = JSON.parse(run.stdout);
-    assert.equal(document.next.text, 'git ignores .lawcheck/law.yaml, so remove the line that ignores it, then describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)');
+    assert.equal(document.next.text, 'git ignores .lawcheck/law.yaml, so remove the line that ignores it, which git check-ignore -v .lawcheck/law.yaml shows, then describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)');
     assert.deepEqual(document.created, ['.lawcheck/law.yaml', '.lawcheck/.gitignore']);
     assert.equal(run.code, 0);
   });

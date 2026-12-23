@@ -62,12 +62,13 @@ export interface FilesRead {
   files: string[];
   read: Read;
   typed: TypedFile[];
+  // False for a command that writes nothing in the repository.
+  cacheWrites?: boolean;
 }
 
 // The files are one state of the repository, such as the work tree, and read gives their texts in that state.
 export interface ToOpen extends FilesRead {
   grammarDir?: string;
-  cacheWrites?: boolean;
 }
 
 // The reader of one state of the repository, opened once for a run. It keeps the names the files declare, and what it read of the settings the uses go through.

@@ -176,7 +176,7 @@ test('test 61: the cap on calls', async () => {
         const document = JSON.parse(plain.stdout);
         assert.deepEqual(document.next, {
           command: null,
-          text: "3 reviewer calls are needed and reviewer.max_calls is 2; raising the limit is the user's decision",
+          text: "3 reviewer calls are needed and reviewer.max_calls is 2; ask the user to raise reviewer.max_calls in .lawcheck/config.yaml",
         });
         const raised = await run(r, fake, ['--review', '--max-calls', '3', '--base', 'main']);
         assert.equal(raised.code, 1, raised.stdout);

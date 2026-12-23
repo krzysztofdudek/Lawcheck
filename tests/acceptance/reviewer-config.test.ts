@@ -3,8 +3,8 @@ import { fakeWrites } from '../harness/tool.ts';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { withFake, writeFakeProgram } from './fake-reviewer.ts';
-import { append, F, F_PATH, git, lawcheck, pathWith, run, SECOND, withR, write } from './helpers.ts';
+import { withFake, writeFakeProgram, type Responder } from './fake-reviewer.ts';
+import { append, F, F_PATH, git, lawcheck, pathWith, REVIEWER_CONFIG, run, SECOND, withR, write } from './helpers.ts';
 import { CLAUDE_ARGS, CLAUDE_CONFIG } from './reviewer-bench.ts';
 
 const LOCAL = '.lawcheck/config.local.yaml';
@@ -120,9 +120,9 @@ test('test 1392: a wrong value of config.local.yaml or of a variable is config-i
 
     for (const [text, message] of [
       ['runner: pnpm\n', `runner is not read from ${LOCAL}: the plugin takes it from .lawcheck/config.yaml alone`],
-      ['reviewer:\n  keys: x\n', /^a key never goes into \.lawcheck\/config\.local\.yaml; set LAWCHECK_REVIEWER_KEY/],
+      ['reviewer:\n  keys: x\n', /^reviewer\.keys holds a key, and a key never goes into \.lawcheck\/config\.local\.yaml; set LAWCHECK_REVIEWER_KEY/],
       ['reviewer:\n  provider: openai\n', "the provider 'openai' needs reviewer.model"],
-      ['reviewer:\n  temperature: 0.5\n', 'the provider claude-code takes no temperature: the claude program runs at its own'],
+      ['reviewer:\n  temperature: 0.5\n', 'reviewer.temperature does not go with the provider claude-code, which runs at its own; take it out'],
     ] as [string, string | RegExp][]) {
       write(r, LOCAL, text);
       [error] = await errors(r, twoPrograms(dir));
@@ -247,4 +247,96 @@ test('test 64: the endpoint and the key come from the environment', async () => 
       assert.ok(!all.includes('k2') && !all.includes('k3'), all);
     });
   });
+});
+
+test('test 1766: a key, a provider that is no string and a temperature for a program are each named by their setting, with the step for each', async () => {
+  const fixed = 'ask the user to fix .lawcheck/config.yaml, then run lawcheck check';
+  const cases = [
+    ['reviewer:\n  keys: sk-secret\n', "reviewer.keys holds a key, and a key never goes into a committed file; set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment", 'ask the user to take reviewer.keys out of .lawcheck/config.yaml, then run lawcheck check'],
+    ['reviewer:\n  provider: 5\n', 'reviewer.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, not 5', fixed],
+    ['reviewer:\n  provider: codex\n  temperature: 0\n', 'reviewer.temperature does not go with the provider codex, which runs at its own; take it out', fixed],
+  ];
+  await withR(async (r) => {
+    for (const [text, message, next] of cases) {
+      write(r, '.lawcheck/config.yaml', text!);
+      const result = await run(r, null, ['--base', 'main', '--json']);
+      const document = JSON.parse(result.stdout) as { errors: { message: string }[]; next: { text: string } };
+      assert.deepEqual([result.code, document.errors[0]!.message, document.next.text], [2, message, next], text);
+      assert.doesNotMatch(result.stdout, /sk-secret/);
+    }
+  });
+});
+
+interface Placed {
+  config?: string;
+  local?: string;
+  env?: NodeJS.ProcessEnv;
+  file?: string;
+  respond?: Responder;
+  called?: boolean;
+}
+
+// The next line of one review of F by the fake server, with the reviewer settings in the places the test names.
+async function nextOfReview({ config = REVIEWER_CONFIG, local, env, file = F, respond, called = false }: Placed): Promise<string> {
+  let next = '';
+  await withFake(async (fake) => {
+    if (respond !== undefined) fake.respond = respond;
+    await withR(async (r) => {
+      write(r, F_PATH, file);
+      if (local !== undefined) write(r, LOCAL, local);
+      const expect = called ? { stderr: 'lawcheck: 1 reviewer call to openai-compatible\n' } : {};
+      const result = await run(r, fake, ['--review', '--base', 'main'], { env, expect });
+      next = (result.stdout.split('\n').find((line) => line.startsWith('next: ')) ?? result.stdout).split(fake.url).join('<server>');
+    }, committed(config));
+  });
+  return next;
+}
+
+const hangs: Responder = () => ({ hang: true });
+const missing: Responder = () => ({ status: 404, body: '' });
+const LONG = `${F}// ${'x'.repeat(50_000)}\n`;
+const AGAIN = 'then run the same command again; what was answered is kept, so it asks only the rest';
+
+test('test 1772: after a timeout that LAWCHECK_REVIEWER_TIMEOUT set, the step raises the variable and asks nobody', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_TIMEOUT: '1' }, respond: hangs, called: true });
+  assert.equal(next, `next: run it once more; when it runs out of time again, raise LAWCHECK_REVIEWER_TIMEOUT (now 1), ${AGAIN}`);
+});
+
+test('test 1773: after a timeout that config.local.yaml set, the step asks the user to raise it in that file', async () => {
+  const next = await nextOfReview({ local: 'reviewer:\n  timeout: 1\n', respond: hangs, called: true });
+  assert.equal(next, `next: run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now 1) in ${LOCAL}, ${AGAIN}`);
+});
+
+test('test 1774: a prompt over a max_chars that LAWCHECK_REVIEWER_MAX_CHARS set asks the user for a higher value of the variable', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MAX_CHARS: '10' } });
+  assert.match(next, /^next: split src\/core\/refund\.ts, or ask the user to raise LAWCHECK_REVIEWER_MAX_CHARS to \d+ or more$/);
+});
+
+test('test 1775: a prompt over a max_chars that config.local.yaml set names that file, and over the default it asks the user to set one in config.yaml', async () => {
+  const local = await nextOfReview({ local: 'reviewer:\n  max_chars: 10\n' });
+  assert.match(local, /^next: split src\/core\/refund\.ts, or ask the user to raise reviewer\.max_chars in \.lawcheck\/config\.local\.yaml to \d+ or more$/);
+  const unset = await nextOfReview({ file: LONG });
+  assert.match(unset, /^next: split src\/core\/refund\.ts, or ask the user to raise reviewer\.max_chars in \.lawcheck\/config\.yaml to \d+ or more$/);
+});
+
+test('test 1776: after a 404, a model that LAWCHECK_REVIEWER_MODEL set is checked at the variable', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MODEL: 'env-model' }, respond: missing, called: true });
+  assert.equal(next, `next: check LAWCHECK_REVIEWER_ENDPOINT, <server>; when the address is right, check LAWCHECK_REVIEWER_MODEL, ${AGAIN}`);
+});
+
+test('test 1777: after a 404, a model that config.local.yaml set is checked in that file', async () => {
+  const next = await nextOfReview({ local: 'reviewer:\n  model: local-model\n', respond: missing, called: true });
+  assert.equal(next, `next: check LAWCHECK_REVIEWER_ENDPOINT, <server>; when the address is right, ask the user to check reviewer.model in ${LOCAL}, ${AGAIN}`);
+});
+
+test('test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable', async () => {
+  const next = await nextOfReview({ env: { LAWCHECK_REVIEWER_MAX_CALLS: '0' } });
+  assert.equal(next, 'next: 1 reviewer calls are needed and the limit is 0; ask the user to raise LAWCHECK_REVIEWER_MAX_CALLS');
+});
+
+test('test 1779: calls over a limit that config.local.yaml set ask the user to raise it in the file that set it', async () => {
+  const local = await nextOfReview({ local: 'reviewer:\n  max_calls: 0\n' });
+  assert.equal(local, `next: 1 reviewer calls are needed and the limit is 0; ask the user to raise reviewer.max_calls in ${LOCAL}`);
+  const committedLimit = await nextOfReview({ config: REVIEWER_CONFIG + '  max_calls: 0\n' });
+  assert.equal(committedLimit, 'next: 1 reviewer calls are needed and the limit is 0; ask the user to raise reviewer.max_calls in .lawcheck/config.yaml');
 });

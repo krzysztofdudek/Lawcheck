@@ -2,6 +2,8 @@ import { errorItem, fileUnreadable, parserFull, Stop } from '../../core/report/e
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { firstLine } from '../../core/text/lines.js';
 
+export const ISSUES = 'https://github.com/krzysztofdudek/Lawcheck/issues';
+
 // A file the disk does not give, thrown through Runes, which asks for the bytes of files on its own.
 export class Unreadable extends Error {
   readonly item: ErrorItem;
@@ -29,7 +31,7 @@ export class ReadStopped extends Error {
 
 export function readerFailure(language: string, path: string, error: unknown): ReadStopped {
   if (error instanceof Unreadable) return new ReadStopped(error.item);
-  const next = `report the failure of the ${language} reader on ${path}; until it is fixed, no ${language} use can be judged`;
+  const next = `report it at ${ISSUES} with the file, or ask the user to leave ${path} out of the types whose may_use is in force or whose rules read its tree or uses`;
   return new ReadStopped(errorItem('parser-failed', `the ${language} reader fails on this file: ${firstLine(error)}`, { file: path, next }));
 }
 

@@ -45,6 +45,7 @@ function findingDocument(f: Finding): Record<string, unknown> {
     ...(f.line === undefined ? {} : { line: f.line }),
     type: f.type,
     message: f.message,
+    amount: f.amount ?? null,
     why: f.why,
   };
 }

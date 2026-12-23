@@ -14,7 +14,7 @@ export async function companionsFor(tools: RunningTools, opened: Opened, rules: 
   const paired = rules.filter((rule) => reviewers.get(rule)?.companion != null);
   if (paired.length === 0) return new Map();
   guardRunner(tools, root);
-  const view = ruleView(tools.readers, opened, typeAll(tools, opened).typed);
+  const view = ruleView(tools.readers, { ...opened, cacheWrites: false }, typeAll(tools, opened).typed);
   const bound = paired.map((rule) => ({ rule, files }));
   const faults = new Faults();
   const companions = await withRunners(tools.rules, ({ runners, time }) => {

@@ -1,49 +1,77 @@
 import { walk } from '../core/law/law.js';
-import type { Law, TypeDef } from '../core/law/law.js';
-import { mayUsePart } from '../core/law/may-use.js';
+import type { Law } from '../core/law/law.js';
 import { ruleKind } from '../core/law/rule-files.js';
 import type { Kinds } from '../core/law/rule-files.js';
 import { thenRun } from '../core/report/next-steps.js';
-import type { Hide } from '../core/review/masking.js';
 import { isRunner, RUNNER_COMMANDS } from '../core/settings/runners.js';
 import { plural, points } from '../core/text/numbers.js';
 import { MARKER } from '../core/waivers/waivers.js';
-import { documentOf, shownWith } from './safe.js';
-import type { Shown } from './safe.js';
-import { present } from '../core/text/present.js';
-
-const PLAIN_PLAN = 'the file types and the rules each type keeps';
-const PLAN_WITH_USES = 'the file types, the rules each type keeps, and which types may use which';
+import { documentOf } from './safe.js';
 
 export const NO_REVIEWER = '- not-reviewed: no reviewer is set in .lawcheck/config.yaml, so a plain lawcheck check and CI fail on every file a reviewer rule judges; tell the user once, since setting a reviewer is the user\'s decision.';
 
-export function firstPart(reviewers: boolean, mayUse: boolean, folders = false, noReviewer = false): string {
+const GIT_IGNORES_LAW = 'Git ignores .lawcheck/law.yaml, so no commit carries the law and no other checkout has it; tell the user once, and git check-ignore -v .lawcheck/law.yaml shows the line that ignores it';
+
+export interface PrimerCase {
+  reviewers: boolean;
+  mayUse: boolean;
+  folders?: boolean;
+  noReviewer?: boolean;
+  // Absent when the law cannot be read, so there is nothing to count.
+  counts?: { types: number; rules: number };
+  ignoredByGit?: boolean;
+  start?: string;
+}
+
+function opening({ counts, start = '', ignoredByGit = false }: PrimerCase): string[] {
+  const here = counts === undefined ? '' : ` The law here: ${plural(counts.types, 'type')}, ${plural(counts.rules, 'rule')}.`;
   return [
-    `Lawcheck checks this repository's code against its law: ${mayUse ? PLAN_WITH_USES : PLAIN_PLAN}. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/.`,
+    `Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/.${here}${start}`,
+    ...(ignoredByGit ? [GIT_IGNORES_LAW] : []),
     '',
+  ];
+}
+
+function howToWork({ reviewers, noReviewer = false }: PrimerCase): string[] {
+  return [
     'How to work here',
-    '- Before you create a file, or first edit a file of a type new to you: lawcheck explain <path>',
-    '- After you change code, run lawcheck check yourself: no plugin of Lawcheck runs it for you, and the gate of the repository, a git hook or CI, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.',
-    '- Exit 0: nothing blocks; warnings are advisory. Exit 1: the code breaks the law; fix the code. Exit 2: Lawcheck or the law is broken; fix what the error names, not the code.',
+    '- Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.',
+    '- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI, where the repository has one, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.',
+    '- Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.',
     '- Never report work as done while lawcheck check exits 1.',
-    "- A failing run ends with a next line; do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.",
+    "- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.",
     ...(reviewers ? [noReviewer ? NO_REVIEWER : `- not-reviewed: ${thenRun('fix every other finding first', 'lawcheck check --review')}`] : []),
     '- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.',
     '- Findings outside your change are debt. Leave them unless the user asks.',
     '',
+  ];
+}
+
+function theUsers({ reviewers, mayUse, folders = false }: PrimerCase): string[] {
+  return [
     "Only on the user's word",
     `- a waiver comment: ${MARKER} <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type`,
     '- deleting a rule, or changing its status or its why',
     ...(mayUse ? ['- widening may_use'] : []),
-    ...(folders ? ['- adding a pattern to ignored, or taking one from required'] : mayUse ? ['- adding a pattern to ignored'] : []),
+    ...(mayUse || folders ? ['- adding a pattern to ignored, or taking one from required'] : []),
     ...(reviewers ? ['- lawcheck check --review --again, or --max-calls above reviewer.max_calls'] : []),
     '- any edit of .lawcheck/verdicts or of .lawcheck/config.yaml',
     '',
-    'You may, unasked',
+  ];
+}
+
+function unasked({ reviewers }: PrimerCase): string[] {
+  return [
+    "You may, unasked, unless this project's instructions keep the law from you",
     '- add a type for a new kind of file, or make a type finer',
-    `- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language${reviewers ? '; a reviewer rule pays one call per file, so add --dry-run first' : ''}`,
+    '- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language',
+    ...(reviewers ? ['- try a reviewer rule on one file: lawcheck try <rule> <file>, with --dry-run first, since each file pays one call'] : []),
     '',
-  ].join('\n');
+  ];
+}
+
+export function primer(said: PrimerCase): string {
+  return [...opening(said), ...howToWork(said), ...theUsers(said), ...unasked(said), 'More: lawcheck docs', ''].join('\n');
 }
 
 export const NO_LAW = [
@@ -52,153 +80,35 @@ export const NO_LAW = [
   '',
 ].join('\n');
 
-const GIT_IGNORES_LAW = 'Git ignores .lawcheck/law.yaml, so no commit carries the law and no other checkout has it; tell the user once, and git check-ignore -v .lawcheck/law.yaml shows the line that ignores it';
-
-const BUDGET = 8000;
-const MORE = 'More: lawcheck docs';
-const SHORTENED = 'shortened to fit; lawcheck explain --type <id> shows a type in full, lawcheck explain --rule <id> a rule';
-
-export function cutTo60(text: string): string {
-  const points = [...text];
-  return points.length > 60 ? points.slice(0, 59).join('') + '…' : text;
-}
-
-function typeLine(type: TypeDef, depth: number, step: number, shown: Shown): string {
-  const short = step >= 3 && depth > 0;
-  const parts = [type.id];
-  if (!short) {
-    parts.push(shown(type.paths.join(', ')));
-    if (type.expression !== null) parts.push(`content: ${shown(type.expression)}`);
-  }
-  if (type.about !== null) parts.push(shown(step >= 2 ? cutTo60(type.about) : type.about));
-  if (type.rules.length > 0) parts.push(`rules: ${type.rules.join(', ')}`);
-  const mayUse = mayUsePart(type);
-  if (mayUse !== null) parts.push(`may use: ${mayUse}`);
-  return '  '.repeat(depth) + parts.join('  ');
-}
-
-function listed(law: Law): Set<string> {
-  const out = new Set<string>();
-  walk(law.types, (type) => type.rules.forEach((rule) => out.add(rule)));
-  return out;
-}
-
-function ruleLine({ law, kinds }: Primed, id: string, onTypes: Set<string>, step: number): string {
-  const rule = present(law.rules.get(id));
-  const parts = [id, ruleKind(kinds, id)];
-  if (rule.status === 'advisory') parts.push('advisory');
-  if (!onTypes.has(id)) parts.push('on no type');
-  if (step < 3) parts.push(step >= 2 ? cutTo60(rule.why) : rule.why);
-  return parts.join('  ');
-}
-
-function rootLine(type: TypeDef, shown: Shown): string {
-  const parts = [type.id, type.paths.join(', ')];
-  if (type.expression !== null) parts.push(`content: ${type.expression}`);
-  if (type.about !== null) parts.push(shown(cutTo60(type.about)));
-  let subtypes = 0;
-  const rules = new Set(type.rules);
-  walk(type.types, (sub) => {
-    subtypes++;
-    sub.rules.forEach((rule) => rules.add(rule));
-  });
-  if (subtypes > 0) parts.push(`subtypes: ${subtypes}`);
-  if (rules.size > 0) parts.push(`rules: ${rules.size}`);
-  return parts.join('  ');
-}
-
-function header({ law, ignoredByGit = false }: Primed, shown: Shown): string {
-  let count = 0;
-  walk(law.types, () => count++);
-  const lines = [`The law here: ${plural(count, 'type')}, ${plural(law.rules.size, 'rule')}`];
-  if (ignoredByGit) lines.push(GIT_IGNORES_LAW);
-  if (law.required.patterns.length > 0) lines.push(`Every file under ${shown(law.required.patterns.join(', '))} needs a type; a file with none is untyped-file`);
-  if (law.ignored.patterns.length > 0) lines.push(`Left out of the law: ${shown(law.ignored.patterns.join(', '))}`);
-  return lines.join('\n');
-}
-
-interface Parts {
-  top: string;
-  types: string[];
-  rules: string[];
-  last: string;
-}
-
-function assemble({ top, types, rules, last }: Parts): string {
-  return [top, ...types, '', 'Rules', ...rules, '', last, ''].join('\n');
-}
-
 export function startLine(runner: string): string {
   if (runner === 'global' || !isRunner(runner)) return '';
   return ` Start it here as: ${RUNNER_COMMANDS[runner].words.join(' ')}`;
 }
 
-function withStart(first: string, start: string): string {
-  const end = first.indexOf('\n');
-  return first.slice(0, end) + start + first.slice(end);
-}
-
 export interface Primed {
   law: Law;
   kinds: Kinds;
-  hide: Hide;
-  budget?: number;
   start?: string;
   noReviewer?: boolean;
   ignoredByGit?: boolean;
 }
 
-function topOf(primed: Primed, shown: Shown): string {
-  const { law, kinds, start = '', noReviewer = false } = primed;
+export function primeText({ law, kinds, ...said }: Primed): string {
+  let types = 0;
   let mayUse = false;
   walk(law.types, (type) => {
+    types++;
     if (type.mayUse !== null) mayUse = true;
   });
   const folders = law.required.patterns.length > 0 || law.ignored.patterns.length > 0;
   const reviewers = [...law.rules.keys()].some((id) => ruleKind(kinds, id) === 'reviewer');
-  return `${withStart(firstPart(reviewers, mayUse, folders, noReviewer), start)}\n${header(primed, shown)}`;
+  return primer({ ...said, reviewers, mayUse, folders, counts: { types, rules: law.rules.size } });
 }
 
-function rootsThatFit(top: string, roots: string[], ids: string[], fits: (text: string) => boolean): string {
-  const render = (count: number, idsLine: string) => {
-    const types = roots.slice(0, count);
-    if (count < roots.length) types.push(`... and ${plural(roots.length - count, 'more root type')}`);
-    return assemble({ top, types, rules: idsLine === '' ? [] : [idsLine], last: SHORTENED });
-  };
-  let idsLine = ids.join(', ');
-  if (!fits(render(0, idsLine))) {
-    let kept = ids.length - 1;
-    const shortened = (k: number) => `${ids.slice(0, k).join(', ')}, and ${ids.length - k} more`;
-    while (kept > 0 && !fits(render(0, shortened(kept)))) kept--;
-    idsLine = kept === 0 ? '' : shortened(kept);
-  }
-  let count = 0;
-  while (count < roots.length && fits(render(count + 1, idsLine))) count++;
-  return render(count, idsLine);
-}
-
-export function primeText(primed: Primed): { text: string; step: number } {
-  const { law, hide, budget = BUDGET } = primed;
-  const shown = shownWith(hide);
-  const top = topOf(primed, shown);
-  const onTypes = listed(law);
-  const ids = [...law.rules.keys()];
-  const fits = (text: string) => points(text) <= budget;
-  for (const step of [1, 2, 3]) {
-    const types: string[] = [];
-    walk(law.types, (type, depth) => types.push(typeLine(type, depth, step, shown)));
-    const rules = ids.map((id) => ruleLine(primed, id, onTypes, step));
-    const text = assemble({ top, types, rules, last: step === 1 ? MORE : SHORTENED });
-    if (fits(text)) return { text, step };
-  }
-  const roots = law.types.map((type) => rootLine(type, shown));
-  return { text: rootsThatFit(top, roots, ids, fits), step: 4 };
-}
-
-export function primeJson(text: string, step: number | null): string {
-  return documentOf({ schema: 'lawcheck-prime/0', text, step, characters: points(text) });
+export function primeJson(text: string): string {
+  return documentOf({ schema: 'lawcheck-prime/0', text, characters: points(text) });
 }
 
 export function unreadLawText(start: string, errors: string): string {
-  return `${withStart(firstPart(true, true), start)}\n${errors}`;
+  return `${primer({ reviewers: true, mayUse: true, start })}\n${errors}`;
 }

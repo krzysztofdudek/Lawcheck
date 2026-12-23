@@ -133,7 +133,7 @@ test('dependency-slice §3.3: a reader that fails on a file stops the run at tha
     assert.equal(outcome.error.code, 'parser-failed');
     assert.equal(outcome.error.file, failed);
     assert.match(outcome.error.message, new RegExp(`^the ${language} reader fails on this file: (uses|declarations) broke$`));
-    assert.equal(outcome.error.next, `report the failure of the ${language} reader on ${failed}; until it is fixed, no ${language} use can be judged`);
+    assert.equal(outcome.error.next, `report it at https://github.com/krzysztofdudek/Lawcheck/issues with the file, or ask the user to leave ${failed} out of the types whose may_use is in force or whose rules read its tree or uses`);
     assert.equal(record.parsed[record.parsed.length - 1], failed);
     assert.deepEqual(record.classified, []);
   }
@@ -159,7 +159,7 @@ test('dependency-slice §3.3: the C# project reader fails without a place; assem
       file: null,
       line: null,
       message: 'the C# project reader fails: scopes broke',
-      next: 'report the failure of the C# project reader; until it is fixed, no C# use can be judged',
+      next: 'report it at https://github.com/krzysztofdudek/Lawcheck/issues, or ask the user to leave the C# files out of the types whose may_use is in force or whose rules read their uses',
     },
   });
   assert.deepEqual(project.record.classified, []);

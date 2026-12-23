@@ -37,7 +37,7 @@ const contextUnread: Fault = {
 const tooLarge: Fault = {
   name: 'a prompt past its limit',
   plant: (r) => write(r, '.lawcheck/config.yaml', `${REVIEWER_CONFIG}  max_chars: 100\n`),
-  says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file; raising reviewer.max_chars is the user's decision"],
+  says: ['lawcheck: ERROR  1 error', `${F_PATH}  error[too-large-to-review]  the prompt for clear-errors holds 2046 characters; reviewer.max_chars is 100`, "next: try clear-errors on a smaller file, or ask the user to raise reviewer.max_chars in .lawcheck/config.yaml"],
 };
 
 const tooMany: Fault = {
@@ -50,7 +50,7 @@ const tooMany: Fault = {
   ],
 };
 
-const MOVE = 'next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again';
+const MOVE = 'next: move the repository, or Lawcheck itself, to a path with no * or backslash, then run lawcheck try again; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root';
 
 const noTimes = usage('--times 0', ['--times', '0'], 'the flag --times takes a number of at least 1');
 
@@ -95,7 +95,7 @@ test('test 1518: of two faults of neighbouring steps try of a reviewer rule repo
     says: [
       'lawcheck: ERROR  1 error, 1 reviewer call',
       `${F_PATH}  error[reviewer-unreachable]  clear-errors: HTTP 400 Bad Request`,
-      'next: fix what the reviewer at <fake> says, then run the same command again; try keeps no answer, so it makes every call again',
+      'next: the reply above is the provider\'s own; when it does not say what to change, ask the user, then run the same command again; try keeps no answer, so it makes every call again',
     ],
     calls: 1,
   };

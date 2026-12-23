@@ -1,6 +1,7 @@
 import type { TypeDef } from '../../core/law/law.js';
 import { ruleKind } from '../../core/law/rule-files.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
+import { raiseStep } from '../../core/report/next-steps.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { comparePaths } from '../../core/text/order.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
@@ -61,7 +62,7 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
   const { status, why } = present(law.rules.get(id));
   const ruleIds = waivable(law);
   const waiversOf = (file: PortionFile<TypeDef | null>) => waiversIn(file, ruleIds).waivers;
-  const view = ruleView(tools.readers, opened, targets.typed);
+  const view = ruleView(tools.readers, { ...opened, cacheWrites: false }, targets.typed);
   const trying: Trying = { options, opened, targets, view, waiversOf, severity: status === 'enforced' ? 'error' : 'warning' };
   const { runs, calls } = kind === 'script' ? await byScript(tools, trying) : await byReviewer(context, trying);
   runs.sort((a, b) => comparePaths(a.file, b.file) || a.attempt - b.attempt);
@@ -105,7 +106,7 @@ async function byReviewer(context: CommandContext, trying: Trying): Promise<Outc
   if (dryRun) return { runs: dryRuns(prompts, times ?? 1), calls: 0 };
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {
     const message = `the prompt for ${id} holds ${characters} characters; reviewer.max_chars is ${config.maxChars}`;
-    const next = `try ${id} on a smaller file; raising reviewer.max_chars is the user's decision`;
+    const next = `try ${id} on a smaller file, or ${raiseStep('max_chars', config.from)}`;
     return errorItem('too-large-to-review', message, { file: ask.file, next });
   });
   if (tooLarge.length > 0) throw new Stop(tooLarge);

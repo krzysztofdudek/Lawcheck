@@ -189,7 +189,7 @@ test('test 411: the timeout bounds a request and its resend', async () => {
             assert.equal(result.stdout, after(failedWith('HTTP 429 Too Many Requests', "wait until the provider's rate limit allows another call"), fake.requests.length));
             assert.equal(fake.requests.length, 1);
           } else {
-            assert.equal(result.stdout, after(failedWith('the reviewer gave no answer within 3 seconds', `check that the reviewer at ${fake.url} works, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml`), fake.requests.length));
+            assert.equal(result.stdout, after(failedWith('the reviewer gave no answer within 3 seconds', `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now 3) in .lawcheck/config.yaml`), fake.requests.length));
             assert.equal(fake.requests.length, 2);
             const resend = fake.requests[1]!;
             assert.ok(resend.end - resend.start < RESEND_LEFT_BOUND_MS, `the resend lasted ${resend.end - resend.start} ms with 0.5 seconds left`);

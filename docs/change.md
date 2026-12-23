@@ -4,12 +4,13 @@
 
 ## The base
 
-Lawcheck compares the change with a [base](concepts.md#base). A ref is a name that git resolves to a commit, such as a branch, a tag or a commit hash. Lawcheck takes the base from the first of these four that you give:
+Lawcheck compares the change with a [base](concepts.md#base). A ref is a name that git resolves to a commit, such as a branch, a tag or a commit hash. Lawcheck takes the base from the first of these five that you give:
 
 1. `--base <ref>` on the command line;
 2. the variable `LAWCHECK_BASE`, when it is not empty;
 3. in a CI job, the variable that the service sets for the target branch of a pull request, or for the commit before a push: `GITHUB_BASE_REF` in GitHub Actions, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` and `CI_COMMIT_BEFORE_SHA` in GitLab CI, `SYSTEM_PULLREQUEST_TARGETBRANCH` in Azure Pipelines ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service));
-4. `origin/HEAD`, where the clone has it.
+4. `base` in `.lawcheck/config.yaml` ([Settings](config.md#base));
+5. `origin/HEAD`, where the clone has it.
 
 ```text
 $ lawcheck check --base main
@@ -24,7 +25,7 @@ Lawcheck stops with `base-unreachable` and exit 2 in four cases:
 
 A shallow clone holds part of the history. In a shallow clone, or in a clone that did not fetch the base's branch, the message names the `git fetch` command that fetches the base.
 
-With no base, a check on a machine counts every file as changed. The first line of its output says so. In a CI job, a [check of the change](concepts.md#check-of-the-change) with no base stops with `base-unreachable`, with `--review` too. Without a base, the check cannot tell the change from [debt](concepts.md#debt). The `next:` line of that error names `--base`, `LAWCHECK_BASE` and `--full` (`lawcheck docs ci`).
+With no base, a check on a machine counts every file as changed. The first line of its output says so. In a CI job, a [check of the change](concepts.md#check-of-the-change) with no base stops with `base-unreachable`, with `--review` too. Without a base, the check cannot tell the change from [debt](concepts.md#debt). The `next:` line of that error names `--base` and `--full` (`lawcheck docs ci`).
 
 The history of the base has to be in the clone as well. A check in a shallow clone ends as `base-unreachable`. Its `next:` line names the `git fetch` that fixes it.
 
@@ -88,7 +89,7 @@ note: this change edits the law that judges it: takes the rule no-console off th
 The second note says what the change does to the law that judges it. A pull request can change that law. It can take a rule off a type, or make a script rule return nothing. Such a pull request then passes its own check. The note names each change that Lawcheck finds when it compares the law with the base:
 
 - a type or a rule added or removed;
-- a rule made advisory or enforced, taken off a type or put on one;
+- a rule made advisory or enforced, taken off a type or put on one. A type keeps the rules of the types above it, so the note names the highest type that gains or loses a rule. A rule moved from a type to its parent reads only as put on the parent. A moved type gets and loses the rules of its new and old parents, and the note names them;
 - a changed `why`, `context`, `about`, `paths`, `content`, `may_use` or `waivers`;
 - a `may_use` list that lets a type use more, such as `widens may_use of the type library by command`, or `widens may_use of the type library to any file` when no list is left in force;
 - a type whose waivers Lawcheck reads again, such as `reads waivers in the type library`;

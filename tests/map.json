@@ -224,16 +224,6 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/arguments.test.ts"
   ],
-  "plugin/hooks/lib/session-start.mjs": [
-    "tests/acceptance/plugin.test.ts",
-    "tests/acceptance/plugin-session.test.ts",
-    "tests/acceptance/plugin-notices.test.ts",
-    "tests/acceptance/plugin-setup.test.ts",
-    "tests/acceptance/plugin-codex.test.ts",
-    "tests/acceptance/plugin-copilot.test.ts",
-    "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts"
-  ],
   "plugin/hooks/lib/text.mjs": [
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
@@ -313,8 +303,8 @@
     "tests/limits/findings.test.ts",
     "tests/limits/internals.test.ts",
     "tests/limits/memory.test.ts",
-    "tests/limits/reviews-locks.test.ts",
     "tests/limits/reviews.test.ts",
+    "tests/limits/reviews-locks.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
@@ -394,6 +384,7 @@
     "tests/unit/runner.test.ts"
   ],
   "src/adapters/git/git.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/paths.test.ts",
@@ -637,6 +628,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/adapters/processes/run-program.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/paths.test.ts",
@@ -644,6 +636,7 @@
     "tests/environments/git-faults.test.ts",
     "tests/limits/internals.test.ts",
     "tests/limits/signals.test.ts",
+    "tests/limits/writes.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
@@ -876,6 +869,7 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/door.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/providers.test.ts",
@@ -900,35 +894,20 @@
     "tests/unit/runner.test.ts"
   ],
   "src/adapters/readers/extraction.ts": [
-    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
     "tests/unit/one-parse.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
-  ],
-  "src/adapters/readers/founds.ts": [
-    "tests/acceptance/languages-rules.test.ts",
-    "tests/acceptance/languages.test.ts",
-    "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
-    "tests/acceptance/uses.test.ts",
-    "tests/limits/any-size.test.ts",
-    "tests/limits/sizes.test.ts",
-    "tests/unit/any-size.test.ts",
-    "tests/unit/one-parse.test.ts",
-    "tests/unit/readers-cache.test.ts",
-    "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
+    "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/grammars.ts": [
     "tests/acceptance/languages.test.ts",
@@ -966,12 +945,6 @@
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts"
   ],
-  "src/adapters/readers/own-thread.ts": [
-    "tests/limits/any-size.test.ts",
-    "tests/unit/any-size.test.ts",
-    "tests/unit/file-memory.test.ts",
-    "tests/unit/one-parse.test.ts"
-  ],
   "src/adapters/readers/owners.ts": [
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
@@ -998,30 +971,30 @@
     "tests/unit/run-reads.test.ts"
   ],
   "src/adapters/readers/parse-pool.ts": [
-    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/one-parse.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
+    "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/read-uses.ts": [
-    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/one-parse.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts",
     "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/resolution.ts": [
@@ -1038,6 +1011,7 @@
     "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/rule-asks.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
@@ -1050,17 +1024,17 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/rule-reads.ts": [
-    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/one-parse.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts",
     "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/run-names.ts": [
@@ -1088,25 +1062,20 @@
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts"
   ],
-  "src/adapters/readers/threads.ts": [
-    "tests/limits/any-size.test.ts",
-    "tests/unit/any-size.test.ts",
-    "tests/unit/one-parse.test.ts"
-  ],
   "src/adapters/readers/tree-reads.ts": [
-    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/one-parse.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
+    "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/turns.ts": [
     "tests/acceptance/languages.test.ts",
@@ -1133,18 +1102,19 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/uses-reads.ts": [
-    "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
+    "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/whole-tree.ts": [
     "tests/acceptance/explain.test.ts",
@@ -1162,10 +1132,10 @@
     "tests/security/links.test.ts",
     "tests/security/runner.test.ts",
     "tests/unit/rules.test.ts",
-    "tests/unit/run-portions.test.ts",
+    "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts",
-    "tests/unit/runner.test.ts"
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/rule-host/copy-of-rules.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1233,10 +1203,10 @@
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
     "tests/unit/rules.test.ts",
-    "tests/unit/run-portions.test.ts",
+    "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts",
-    "tests/unit/runner.test.ts"
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/rule-host/rule-run.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1252,9 +1222,9 @@
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
     "tests/unit/rules.test.ts",
+    "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts",
-    "tests/unit/runner.test.ts"
+    "tests/unit/runner-shared.test.ts"
   ],
   "src/adapters/rule-host/runners.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1412,6 +1382,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/bin.cts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/environments/refusal.test.ts"
   ],
   "src/cli.ts": [
@@ -1451,6 +1422,7 @@
     "tests/unit/check.test.ts"
   ],
   "src/commands/check/check.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -1557,6 +1529,7 @@
     "tests/unit/docs.test.ts"
   ],
   "src/commands/doctor/change.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -1568,6 +1541,7 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/commands/doctor/doctor.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -1590,6 +1564,7 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/commands/doctor/law.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -1648,6 +1623,7 @@
     "tests/unit/explain.test.ts"
   ],
   "src/commands/explain/companions.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -1661,6 +1637,7 @@
     "tests/unit/explain.test.ts"
   ],
   "src/commands/explain/explain.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -1780,6 +1757,7 @@
     "tests/unit/try.test.ts"
   ],
   "src/commands/try/try.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/try.test.ts",
     "tests/acceptance/try-reviewer.test.ts",
@@ -1814,6 +1792,7 @@
     "tests/unit/verdicts.test.ts"
   ],
   "src/core/doors/git.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
     "tests/acceptance/paths.test.ts",
@@ -1846,6 +1825,7 @@
     "tests/unit/providers-index.test.ts"
   ],
   "src/core/doors/readers.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
@@ -1983,6 +1963,7 @@
     "tests/unit/uses.test.ts"
   ],
   "src/core/law/nodes.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
@@ -1999,6 +1980,7 @@
     "tests/unit/law.test.ts"
   ],
   "src/core/law/parse-law.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
@@ -2063,6 +2045,7 @@
     "tests/unit/run-reads.test.ts"
   ],
   "src/core/report/codes.ts": [
+    "tests/unit/codes.test.ts",
     "tests/contract/codes.test.ts",
     "tests/contract/docs-inventory.test.ts",
     "tests/environments/refusal.test.ts",
@@ -2085,16 +2068,19 @@
     "tests/limits/findings.test.ts",
     "tests/limits/internals.test.ts",
     "tests/limits/memory.test.ts",
-    "tests/limits/reviews-locks.test.ts",
     "tests/limits/reviews.test.ts",
+    "tests/limits/reviews-locks.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
     "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/report/next-steps.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-config.test.ts",
     "tests/environments/refusal.test.ts",
     "tests/limits/any-size.test.ts",
     "tests/limits/memory.test.ts",
@@ -2202,6 +2188,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/core/rule-answers/validate.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/rule-results.test.ts",
     "tests/properties/rules.test.ts",
     "tests/unit/rules.test.ts",
@@ -2210,6 +2197,8 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/core/settings/layers.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2225,6 +2214,7 @@
     "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/settings/read-config.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2240,6 +2230,7 @@
     "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/settings/reviewer.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2260,6 +2251,7 @@
     "tests/unit/config.test.ts"
   ],
   "src/core/settings/settings.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2425,9 +2417,9 @@
     "tests/unit/any-size.test.ts",
     "tests/unit/cli.test.ts",
     "tests/unit/limit-and-counts.test.ts",
+    "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts",
-    "tests/unit/runner.test.ts"
+    "tests/unit/runner-shared.test.ts"
   ],
   "src/output/check-notes.ts": [
     "tests/acceptance/law-change.test.ts",
@@ -2459,6 +2451,7 @@
     "tests/unit/doctor.test.ts"
   ],
   "src/output/errors.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/contract/plugin-copies.test.ts",
     "tests/environments/refusal.test.ts",
@@ -2480,13 +2473,14 @@
     "tests/limits/sizes.test.ts"
   ],
   "src/output/explain-tree.ts": [
-    "tests/acceptance/explain-tree.test.ts",
     "tests/acceptance/explain.test.ts",
+    "tests/acceptance/explain-tree.test.ts",
     "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts"
   ],
   "src/output/init.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/first-law-docs.test.ts",
     "tests/acceptance/init.test.ts"
   ],
@@ -2520,38 +2514,25 @@
     "tests/unit/try.test.ts"
   ],
   "src/output/usage.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/docs.test.ts",
     "tests/unit/args.test.ts"
   ],
-  "src/parser/found-in.ts": [
-    "tests/acceptance/languages-rules.test.ts",
-    "tests/acceptance/languages.test.ts",
-    "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
-    "tests/acceptance/uses.test.ts",
-    "tests/limits/sizes.test.ts",
-    "tests/unit/any-size.test.ts",
-    "tests/unit/one-parse.test.ts",
-    "tests/unit/readers-cache.test.ts",
-    "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
-  ],
   "src/parser/parse-thread.ts": [
-    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/one-parse.test.ts",
+    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts",
-    "tests/unit/readers.test.ts"
+    "tests/unit/readers-trees.test.ts"
   ],
   "src/parser/tree.ts": [
     "tests/acceptance/languages.test.ts",
@@ -2775,6 +2756,7 @@
     "tests/unit/args.test.ts"
   ],
   "src/steps/opening/change.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/changes.test.ts",
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
@@ -2793,6 +2775,7 @@
     "tests/unit/setup-targets.test.ts"
   ],
   "src/steps/opening/commit-law.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/law-change.test.ts",
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
@@ -2815,6 +2798,7 @@
     "tests/unit/lawchange.test.ts"
   ],
   "src/steps/opening/configured.ts": [
+    "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2992,6 +2976,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/steps/running/portion/script-view.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",
     "tests/acceptance/rules.test.ts"
@@ -3005,14 +2990,14 @@
     "tests/limits/findings.test.ts"
   ],
   "src/steps/running/portion/texts.ts": [
+    "tests/unit/run-reads.test.ts",
     "tests/acceptance/changes.test.ts",
-    "tests/unit/run-portions.test.ts",
-    "tests/unit/run-reads.test.ts"
+    "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/portion/uses.ts": [
     "tests/acceptance/doctor.test.ts",
-    "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/limit-and-counts.test.ts",
     "tests/unit/run-portions.test.ts"
@@ -3054,13 +3039,13 @@
     "tests/unit/run-reads.test.ts"
   ],
   "src/steps/running/review-passes.ts": [
-    "tests/acceptance/reviewer-companion.test.ts",
     "tests/acceptance/reviewer-law.test.ts",
-    "tests/acceptance/reviewer-order.test.ts",
-    "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-verdicts.test.ts",
-    "tests/limits/reviews-locks.test.ts",
+    "tests/acceptance/reviewer-companion.test.ts",
+    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/reviews.test.ts",
+    "tests/limits/reviews-locks.test.ts",
     "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/review-signer.ts": [
@@ -3097,6 +3082,7 @@
     "tests/unit/runner-shared.test.ts"
   ],
   "src/steps/running/stopped.ts": [
+    "tests/acceptance/misleading-errors.test.ts",
     "tests/environments/git-faults.test.ts",
     "tests/unit/setup.test.ts",
     "tests/unit/setup-files.test.ts",
@@ -3130,13 +3116,70 @@
   ],
   "src/watches.ts": [
     "tests/limits/any-size.test.ts",
+    "tests/unit/any-size.test.ts",
+    "tests/unit/codes.test.ts",
     "tests/limits/memory.test.ts",
     "tests/limits/signals.test.ts",
-    "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
     "tests/unit/limit-and-counts.test.ts"
   ],
   "src/work.ts": [
     "tests/limits/signals.test.ts"
+  ],
+  "plugin/hooks/lib/session-start.mjs": [
+    "tests/acceptance/plugin.test.ts",
+    "tests/acceptance/plugin-session.test.ts",
+    "tests/acceptance/plugin-notices.test.ts",
+    "tests/acceptance/plugin-setup.test.ts",
+    "tests/acceptance/plugin-codex.test.ts",
+    "tests/acceptance/plugin-copilot.test.ts",
+    "tests/acceptance/plugin-cursor.test.ts",
+    "tests/environments/hook-shapes.test.ts"
+  ],
+  "src/core/judgement/moved-files.ts": [
+    "tests/unit/moved-files.test.ts"
+  ],
+  "src/core/judgement/old-findings.ts": [
+    "tests/unit/old-findings.test.ts"
+  ],
+  "src/adapters/readers/founds.ts": [
+    "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/any-size.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/any-size.test.ts",
+    "tests/unit/one-parse.test.ts",
+    "tests/unit/readers-cache.test.ts",
+    "tests/unit/readers-rules.test.ts",
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/readers.test.ts"
+  ],
+  "src/adapters/readers/own-thread.ts": [
+    "tests/limits/any-size.test.ts",
+    "tests/unit/any-size.test.ts",
+    "tests/unit/file-memory.test.ts",
+    "tests/unit/one-parse.test.ts"
+  ],
+  "src/adapters/readers/threads.ts": [
+    "tests/limits/any-size.test.ts",
+    "tests/unit/any-size.test.ts",
+    "tests/unit/one-parse.test.ts"
+  ],
+  "src/parser/found-in.ts": [
+    "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/any-size.test.ts",
+    "tests/unit/one-parse.test.ts",
+    "tests/unit/readers-cache.test.ts",
+    "tests/unit/readers-rules.test.ts",
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/readers.test.ts"
   ]
 }

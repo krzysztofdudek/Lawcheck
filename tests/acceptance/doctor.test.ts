@@ -55,7 +55,7 @@ test('test 132: doctor in S without a base', async () => {
   await withSample(async (s) => {
     const result = await doctor(s);
     assert.equal(result.stdout.split('\n')[0], 'lawcheck: PASS  9 checks, 1 note');
-    assert.equal(line(result.stdout, 'base'), 'note  base  no base: no --base, LAWCHECK_BASE or origin/HEAD, so a plain check counts every file as changed');
+    assert.equal(line(result.stdout, 'base'), 'note  base  no base: no --base, LAWCHECK_BASE, CI variable, base in .lawcheck/config.yaml or origin/HEAD, so a plain check counts every file as changed');
     assert.equal(nextAfter(result.stdout, 'base'), '  next: pass --base <branch>, or set LAWCHECK_BASE');
     assert.equal(line(result.stdout, 'law-change'), 'ok  law-change  no base, so a plain check judges every file');
     assert.equal(result.code, 0);

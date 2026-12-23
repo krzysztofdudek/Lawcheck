@@ -20,6 +20,8 @@ export interface Finding {
   line?: number;
   type: string;
   message: string;
+  // Set on a finding of a script rule that gave one.
+  amount?: number;
   why: string;
 }
 

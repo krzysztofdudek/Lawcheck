@@ -19,7 +19,7 @@ export function anthropic(config: ReviewerConfig, env: Env, hide: Hide): Provide
     ready: () => problem,
     fix: () => owned.fix,
     async ask(prompt, seconds) {
-      if (keyed === null) return { failure: 'anthropic has no valid endpoint and key', resend: false, fix: owned.fix };
+      if (keyed === null) return { failure: String(owned.problem), resend: false, fix: owned.fix };
       const headers = { 'x-api-key': keyed.key, 'anthropic-version': '2023-06-01' };
       const body = {
         model: config.model,
@@ -29,7 +29,11 @@ export function anthropic(config: ReviewerConfig, env: Env, hide: Hide): Provide
       };
       const posted = await post(
         { url: `${keyed.url}/messages`, headers, body },
-        { timeoutSeconds: config.timeout, hide, base: owned.base, keyName: owned.keyName, seconds },
+        {
+          timeoutSeconds: config.timeout,
+          from: config.from,
+          hide, base: owned.base, fromVariable: owned.fromVariable, keyName: owned.keyName, seconds,
+        },
       );
       if ('failure' in posted) return posted;
       const content = (posted.body as { content?: unknown } | null)?.content;

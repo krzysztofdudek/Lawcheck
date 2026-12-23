@@ -1,9 +1,16 @@
+import { count } from '../text/numbers.js';
 import { present } from '../text/present.js';
+
+const MOST_WRITTEN_OUT = 256;
+// Past this the count is said as a bound, since the product of many braces has more digits than anybody reads.
+const MOST_COUNTED = 1_000_000;
+const BRACE = /(\{[^{}]*\})/;
+
 export function patternProblem(pattern: string): string | null {
   if (pattern === '') return 'is empty';
   const body = pattern.startsWith('!') ? pattern.slice(1) : pattern;
   if (body === '') return "is '!' alone";
-  return braceProblem(body) ?? segmentProblem(body);
+  return braceProblem(body) ?? writtenProblem(body);
 }
 
 function braceProblem(body: string): string | null {
@@ -21,13 +28,41 @@ function braceProblem(body: string): string | null {
     } else if (open && ch === ',') {
       if (length === 0) return 'holds an empty alternative';
       length = 0;
-    } else if (open && ch === '/') {
-      return "holds a '/' inside a brace";
     } else if (open) {
       length++;
     }
   }
   return open ? 'leaves a brace unclosed' : null;
+}
+
+// The alternatives of each part of the pattern, or null when no brace holds a '/' or a '**'. The other braces are matched inside their segment, so however many of them there are, nothing is written out.
+function crossingParts(body: string): string[][] | null {
+  const parts = body.split(BRACE);
+  if (!parts.some((part, index) => index % 2 === 1 && (part.includes('/') || part.includes('**')))) return null;
+  return parts.map((part, index) => (index % 2 === 1 ? part.slice(1, -1).split(',') : [part]));
+}
+
+// With a mark at each edge of a brace, a '**' that two '*' make across an edge can be told from one that was written.
+const EDGE = '\0';
+
+function writtenOut(body: string, edge = ''): string[] {
+  const parts = crossingParts(body);
+  if (parts === null) return [body];
+  const joined = (start: string, alternatives: string[]) => alternatives.map((alternative) => start + edge + alternative);
+  return parts.reduce((starts, alternatives) => starts.flatMap((start) => joined(start, alternatives)), ['']);
+}
+
+function writtenProblem(body: string): string | null {
+  const total = (crossingParts(body) ?? []).reduce((product, alternatives) => product * alternatives.length, 1);
+  const said = total > MOST_COUNTED ? `more than ${count(MOST_COUNTED)}` : count(total);
+  if (total > MOST_WRITTEN_OUT) return `writes out ${said} patterns, more than the ${MOST_WRITTEN_OUT} one pattern may`;
+  for (const marked of writtenOut(body, EDGE)) {
+    const problem = segmentProblem(marked.replaceAll(EDGE, ''));
+    if (problem !== null) return problem;
+    const joined = marked.split('/').some((segment) => !segment.includes('**') && segment.replaceAll(EDGE, '') === '**');
+    if (joined) return 'makes a ** of two * that meet at the edge of a brace';
+  }
+  return null;
 }
 
 function segmentProblem(body: string): string | null {
@@ -130,9 +165,8 @@ function anyFolders(nfa: Automaton, tail: number): number {
   return start;
 }
 
-function build(pattern: string): Automaton {
-  const nfa = new Automaton();
-  let tail = nfa.add(EPSILON);
+function addPattern(nfa: Automaton, start: number, pattern: string): void {
+  let tail = start;
   const segments = pattern.split('/');
   segments.forEach((segment, index) => {
     const last = index === segments.length - 1;
@@ -144,6 +178,16 @@ function build(pattern: string): Automaton {
     }
   });
   nfa.link(tail, nfa.add(MATCH));
+}
+
+function build(pattern: string): Automaton {
+  const nfa = new Automaton();
+  const start = nfa.add(EPSILON);
+  for (const written of writtenOut(pattern)) {
+    const branch = nfa.add(EPSILON);
+    nfa.link(start, branch);
+    addPattern(nfa, branch, written);
+  }
   return nfa;
 }
 

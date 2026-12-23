@@ -14,15 +14,24 @@ export interface ConfigText {
   text: string | null;
 }
 
-function entriesOf(file: string, text: string, problems: SettingProblem[]): { entries: Entries; memory: number | null } | null {
+// What one file of settings gives: the entries of its reviewer, and the two settings that stand beside them.
+interface Layer {
+  entries: Entries;
+  base: string | null;
+  memory: number | null;
+}
+
+function entriesOf(file: string, text: string, problems: SettingProblem[]): Layer | null {
   const counter = new LineCounter();
   const { doc, errors } = parseUnique(text, counter);
-  for (const error of errors) problems.push({ file, line: counter.linePos(error.pos).line, message: `the config does not parse: ${error.message.split('\n')[0]}` });
+  for (const { pos, message, whole } of errors) {
+    problems.push({ file, line: counter.linePos(pos).line, message: whole === true ? message : `the config does not parse: ${message.split('\n')[0]}` });
+  }
   if (errors.length > 0) return null;
   const reader = new ConfigReader(new YamlNodes(doc, counter), text, file);
   const entries = reader.read();
   problems.push(...reader.problems);
-  return { entries, memory: reader.memory };
+  return { entries, base: reader.base, memory: reader.memory };
 }
 
 function fromVariables(env: Variables): Entries {
@@ -56,7 +65,10 @@ export function settle(texts: ConfigText[], env: Variables): Settings {
   const layers = read.filter((layer) => layer !== null);
   if (layers.length < read.length) return { problems };
   const settled = reviewerSettings(layered([...layers.map((layer) => layer.entries), fromVariables(env)]), problems);
-  return 'problems' in settled ? settled : { ...settled, memory: layers.find((layer) => layer.memory !== null)?.memory ?? null };
+  if ('problems' in settled) return settled;
+  const base = layers.find((layer) => layer.base !== null)?.base ?? null;
+  const memory = layers.find((layer) => layer.memory !== null)?.memory ?? null;
+  return { ...settled, base, memory };
 }
 
 export function inFile(problems: SettingProblem[]): ConfigProblem[] {
