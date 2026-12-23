@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Stop } from '../../dist/core/report/errors.js';
+import { slowMessage } from '../../dist/core/rule-answers/outcome-error.js';
+import { Faults, STEP } from '../../dist/steps/running/portion/faults.js';
 import { LANGUAGES } from '../../dist/core/law/languages.js';
 import { check, findingLines, lawcheck } from './helpers.ts';
 import { lines, onBranch, put, rulePath } from './old-findings-shared.ts';
@@ -207,4 +210,21 @@ test('test 2319: doctor counts such a file among those whose uses are read', asy
     assert.match(run.stdout, /uses are read in 1 file: python 1;/);
     assert.match(run.stdout, /2 of 2 code files have a type/);
   });
+});
+
+const nextsOf = (messages: string[]): (string | undefined)[] => {
+  const faults = new Faults();
+  messages.forEach((message, at) => faults.ofRule(STEP.rules, `rule-${at}`, { code: 'rules-too-slow', message }));
+  try {
+    faults.end();
+  } catch (error) {
+    return (error as Stop).errors.map(({ next }) => next);
+  }
+  return [];
+};
+
+test('test 2320: rules that never started are not called slow, and a run with one stopped on a file keeps the line of its code', () => {
+  const before = 'make the rules that ran before these take less time, or ask the user to narrow the types that list them, then run lawcheck check';
+  assert.deepEqual(nextsOf([slowMessage('not started'), slowMessage('not started')]), [before, before]);
+  assert.deepEqual(nextsOf([slowMessage('not finished on src/a.ts'), slowMessage('not started')]), [undefined, undefined]);
 });

@@ -2966,8 +2966,9 @@
     "tests/acceptance/rule-results.test.ts"
   ],
   "src/steps/running/portion/faults.ts": [
-    "tests/unit/run-portions.test.ts",
-    "tests/acceptance/changes.test.ts"
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/portion/review-state.ts": [
     "tests/acceptance/http-providers.test.ts",
