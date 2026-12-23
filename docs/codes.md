@@ -1229,7 +1229,7 @@ A type's `paths` take files in a language that Lawcheck has no reader for, such 
 
 **Fix**
 
-For files whose name has no ending, such as `tools/deploy`, name their language with [`language`](law.md#language) on the type. Else leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
+For files whose name has no ending, such as `tools/deploy`, name their language with [`language`](law.md#language) on the type. Otherwise leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
 
 **Example**
 
