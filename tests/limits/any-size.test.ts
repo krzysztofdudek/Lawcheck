@@ -154,9 +154,11 @@ test('test 1940: a run that ends for its memory waits for none of its threads, w
     large(s, A, ['a;'.repeat(4.3e6)]);
     const hook = join(dir, 'left.mjs');
     writeFileSync(hook, "import { writeSync } from 'node:fs';\nconst real = process.execve?.bind(process);\nprocess.execve = (...given) => { writeSync(2, 'left\\n'); real(...given); };\n");
-    const result = await run(s, CHECK, { node: [...inContainer(dir), '--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS', stderr: /^left/ });
     // Windows has no call that puts a program in the place of another, so there the run ends as any other.
-    assert.deepEqual([result.code, result.stderr], [2, process.platform === 'win32' ? '' : 'left\n']);
+    const left = process.platform === 'win32' ? '' : 'left\n';
+    const node = [...inContainer(dir), '--import', pathToFileURL(hook).href];
+    const result = await run(s, CHECK, { node, budget: 'LIMITS_RUN_MS', ...(left === '' ? {} : { stderr: /^left/ }) });
+    assert.deepEqual([result.code, result.stderr], [2, left]);
     assert.ok(result.stdout.endsWith(`from calling tree() on ${A}, ${LARGER}, or ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again\n`), result.stdout);
   });
 });
@@ -214,5 +216,17 @@ test('test 2168: what the runtime of the parser prints in a thread does not stan
     writeFileSync(hook, "import { workerData } from 'node:worker_threads';\nif (workerData?.grammarDir !== undefined) process.stderr.write('Aborted()\\n');\n");
     const { code, stderr } = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
     assert.deepEqual([code, stderr], [1, '']);
+  });
+});
+
+test('test 2350: a parser that reaches the end of its memory in the command says so in the result alone, and prints nothing beside it', async () => {
+  await withSample(async (s, dir) => {
+    setRule(s, 'no-console', TREE);
+    write(s, A, 'a<a,'.repeat(2048));
+    // The parser may take 40 MiB here, so a small file reaches the end of its memory at once and long before the run reaches its own.
+    const hook = join(dir, 'small-parser.mjs');
+    writeFileSync(hook, `const { Memory } = WebAssembly;\nWebAssembly.Memory = class extends Memory { constructor(given) { super({ ...given, maximum: ${(40 * MiB) / 65536} }); } };\n`);
+    const { code, stdout, stderr } = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([code, errorLines(stdout), stderr], [2, [`${A}  error[memory-too-large]  the parser reached the 2048 MiB of memory it can use while reading the tree of ${A} for the script rule no-console`], '']);
   });
 });

@@ -1616,6 +1616,14 @@
     "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
   },
   {
+    "id": "parser-prints-its-end",
+    "promise": "test 2350",
+    "file": "src/parser/tree.ts",
+    "find": "return super.init({ printErr: () => undefined });",
+    "replace": "return super.init();",
+    "killedBy": "test 2350: a parser that reaches the end of its memory in the command says so in the result alone, and prints nothing beside it"
+  },
+  {
     "id": "idle-thread-holds",
     "promise": "test 2284",
     "file": "src/adapters/readers/parse-pool.ts",

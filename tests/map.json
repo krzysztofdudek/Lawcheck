@@ -2589,6 +2589,7 @@
     "tests/acceptance/runes-limits.test.ts",
     "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
+    "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",

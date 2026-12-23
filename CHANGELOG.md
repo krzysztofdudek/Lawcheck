@@ -94,6 +94,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When `.lawcheck/law.yaml` was a folder, the agent plugins said that the repository had no law, while `lawcheck check` stopped on it. The plugins now hand the agent the error.
 - A `too-many-reviews` error could be answered only by a higher limit: `docs codes` told you to name fewer paths to `check`, which `--review` refuses. It now says to review the change in parts.
 - `lawcheck doctor --help` did not say that `doctor` takes the base from a CI service.
+- When a file needed more memory than the parser can use, `lawcheck` printed a line `Aborted()` on standard error beside its result. Now it prints the result alone.
 - A git that the system could not start, for example with a `--base` of 131,000 characters, ended the run with a stack trace and exit code 1. It now ends with `no-git` and exit code 2.
 - `lawcheck explain` of a binary file under `required` said that `check` reports it as `untyped-file`. No rule judges a binary file.
 - `lawcheck try` and `lawcheck explain` wrote the reader cache in `.lawcheck/.local/`. They now only read it. In Java, Kotlin, C#, Ruby and Rust, a `try` of a rule that reads uses stays slow until a `lawcheck check` has read the uses of such a file.
