@@ -8,6 +8,7 @@ import { readerOf, siblingsOf } from '../../dist/adapters/readers/choose-reader.
 import { POOL_CHARS, POOL_HEAP_BYTES } from '../../dist/adapters/readers/parse-pool.js';
 import { isBinary } from '../../dist/core/text/lines.js';
 import { record } from '../../dist/thread.js';
+import { later, turn } from '../harness/time.ts';
 import { enc, GROUP_FILES, withRoot } from './readers-shared.ts';
 
 type Files = Record<string, string>;
@@ -146,7 +147,7 @@ test('test 1993: a file that outgrows the heap of a thread is read by a thread o
   Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
     if (isLost || (args[0] as Sent).path !== large) return postMessage.apply(this, args);
     isLost = true;
-    setImmediate(() => this.emit('error', Object.assign(new Error('JS heap out of memory'), { code: 'ERR_WORKER_OUT_OF_MEMORY' })));
+    later(() => this.emit('error', Object.assign(new Error('JS heap out of memory'), { code: 'ERR_WORKER_OUT_OF_MEMORY' })));
   };
   try {
     await withRoot(async (root) => {
@@ -259,7 +260,7 @@ test('test 2120: a thread that ends while it reads the tree of a file takes noth
     // The thread that has the tree of the first file ends, and the uses of the last file come only after that.
     Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
       const [job] = args as [Sent];
-      if (job.path === last && !job.tree) return void ended.promise.then(() => setImmediate(() => postMessage.apply(this, args)));
+      if (job.path === last && !job.tree) return void ended.promise.then(() => later(() => postMessage.apply(this, args)));
       if (isEnding || job.path !== first.path || !job.tree) return postMessage.apply(this, args);
       isEnding = true;
       this.once('exit', () => ended.resolve());
@@ -267,7 +268,7 @@ test('test 2120: a thread that ends while it reads the tree of a file takes noth
     };
     try {
       const uses = reader.serve(judged, 'the script rule uses')('uses', first);
-      await new Promise((done) => setImmediate(done));
+      await turn();
       const tree = reader.serve(judged, 'the script rule trees')('tree', first);
       assert.deepEqual(((await uses) as { uses: { line: number }[] | null }).uses?.map(({ line }) => line), [1]);
       assert.equal(((await tree) as { absent: string | null }).absent, null);
@@ -329,7 +330,10 @@ test('test 2155: a tree that comes after its portion has ended is not kept for t
     const { paths, reader } = opened(root, files, 3);
     const judged = paths.map((path) => ({ path, text: files[path]! }));
     let answered = 0;
-    const onWorker = (worker: Worker) => void worker.on('message', () => answered++);
+    const allAnswered = Promise.withResolvers<void>();
+    const onWorker = (worker: Worker) => void worker.on('message', () => {
+      if (++answered === paths.length) allAnswered.resolve();
+    });
     const held: (() => void)[] = [];
     let isHolding = true;
     const { postMessage } = Worker.prototype;
@@ -344,8 +348,8 @@ test('test 2155: a tree that comes after its portion has ended is not kept for t
       reader.letGo();
       isHolding = false;
       for (const post of held) post();
-      while (answered < paths.length) await new Promise((done) => setTimeout(done, 5));
-      await new Promise((done) => setImmediate(done));
+      await allAnswered.promise;
+      await turn();
       const trees = reader.serve(judged, 'the script rule trees');
       const again = await sent(async () => {
         for (const file of judged) await trees('tree', file);
