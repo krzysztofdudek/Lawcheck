@@ -198,3 +198,38 @@ test('test 2070: two amounts that print alike are one amount, so no error says t
   });
 });
 
+test('test 2095: of a file split in two only one part keeps the old findings, and of two swapped files the one that had none is stopped', async () => {
+  await onBranch({ ...FOO, 'src/a.ts': BODY + BODY, 'src/x.ts': BODY, 'src/y.ts': 'plain\n' }, async (repo) => {
+    rmSync(join(repo, 'src/a.ts'));
+    put(repo, { 'src/b.ts': BODY, 'src/c.ts': BODY, 'src/x.ts': 'plain\n', 'src/y.ts': BODY });
+    const { change } = await bothWays(repo);
+    assert.deepEqual(change.findings.map(({ file, debt }) => [file, debt]), [['src/c.ts', false], ['src/y.ts', false], ['src/b.ts', true]]);
+  });
+});
+
+test('test 2096: a file renamed by the case of a letter keeps its old findings and no new one', async () => {
+  await onBranch({ ...FOO, 'src/a.ts': BODY }, async (repo) => {
+    git(repo, 'mv', 'src/a.ts', 'src/A.ts');
+    assert.equal((await check(repo)).code, 0);
+    write(repo, 'src/A.ts', `${BODY}foo\n`);
+    assert.deepEqual(errorsOf(await check(repo)), ['src/A.ts:7  error[no-foo]  holds foo']);
+  });
+});
+
+test('test 2097: an amount below zero that rose blocks, one that fell passes, and an amount on one side alone is another finding', async () => {
+  const rule = "export function check({ files: [file] }) {\n  const n = Number(file.lines[0]);\n  return [{ ...(n > 10 ? {} : { amount: n }), message: 'too much' }];\n}\n";
+  await onBranch({ ...FOO, [rulePath('no-foo')]: rule, 'src/a.ts': '-5\n' }, async (repo) => {
+    for (const [now, errors] of [['-8', []], ['-3', ['src/a.ts  error[no-foo]  too much; -5 before this change']], ['11', ['src/a.ts  error[no-foo]  too much']]] as const) {
+      write(repo, 'src/a.ts', `${now}\n`);
+      assert.deepEqual(errorsOf(await check(repo)), errors, now);
+    }
+  });
+});
+
+test('test 2098: one more finding among a thousand equal ones blocks', async () => {
+  await onBranch({ ...FOO, 'src/a.ts': 'foo\n'.repeat(1000) }, async (repo) => {
+    write(repo, 'src/a.ts', 'foo\n'.repeat(1001));
+    const run = await check(repo);
+    assert.deepEqual([errorsOf(run), headOf(run)], [['src/a.ts:1001  error[no-foo]  holds foo'], 'lawcheck: FAIL  1 error in 1 changed file (against main), 1000 findings in debt']);
+  });
+});

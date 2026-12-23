@@ -205,6 +205,8 @@ Lawcheck compares the numbers as it prints them. A rule that puts the number int
 
 Keep the number of a line out of the message. A message that names line 12 changes when a line above it is added, and the old finding then counts as new.
 
+Give one finding for each breach. A rule that gives one finding for the whole file says the same of one breach and of ten, so a file that had one may gain more and pass. When the rule can give only one, give the count of the breaches as `amount`.
+
 ## Calls
 
 Lawcheck calls `check` once for each file of the run whose type, or a type above it, lists the rule. It makes the calls in path order, one call at a time. A [plain `lawcheck check`](concepts.md#plain-check) passes the rule the files of the [change](concepts.md#change). With `--full`, Lawcheck passes it every file that the rule binds, changed or not. Keep no state in a rule from one call to the next. For example, a rule that counts the files it has seen reaches one count in a plain check and another with `--full`. Its findings then differ between the two.
