@@ -1,4 +1,4 @@
-const PRELOAD = new URL('./spawn-refused.mjs', import.meta.url).href;
+const PRELOAD = new URL('../harness/spawn-refused.mjs', import.meta.url).href;
 
 // git fails to start with this code, every time or the given number of times.
 export function refusedStarts(code: string, times?: number): NodeJS.ProcessEnv {

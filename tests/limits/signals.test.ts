@@ -348,7 +348,7 @@ test('R-158: a run killed with SIGKILL right after the folder of a reviewer prog
   );
 });
 
-const LATE_READER = fileURLToPath(new URL('./late-reader.mjs', import.meta.url));
+const LATE_READER = fileURLToPath(new URL('../harness/late-reader.mjs', import.meta.url));
 const NOISE_LINE = `${'noise '.repeat(100)}\n`;
 
 test('test 1354: a signal while a rule spins, after it printed megabytes its caller has not taken, ends the run as stopped without waiting for them', async (t) => {

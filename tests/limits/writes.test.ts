@@ -101,7 +101,7 @@ test('test 240: S8-8, a reader that stops early ends the run with its own code a
   );
 });
 
-const LATE_READER = fileURLToPath(new URL('./late-reader.mjs', import.meta.url));
+const LATE_READER = fileURLToPath(new URL('../harness/late-reader.mjs', import.meta.url));
 
 test('test 1353: a caller that takes standard error only after the result is written gets every line a rule printed, and the code of the result', async () => {
   const line = `${'noise '.repeat(100)}\n`;

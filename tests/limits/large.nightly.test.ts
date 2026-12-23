@@ -318,7 +318,7 @@ test('test 274: in 1 GB, 64 KiB of `a<a,` under may_use ends as memory-too-large
 
 // A process beside the run holds 450 MB of the container's 1 GB, with the test runner's own memory,, so the run reaches the end of the system's memory before its own bounds.
 test('test 278: in 1 GB with 450 MB held by another process, 64 KiB of `a<a,` ends as memory-too-large, not killed', async () => {
-  const holder = fork(join(ROOT, 'tests', 'limits', 'hold-memory.mjs'), ['450'], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  const holder = fork(join(ROOT, 'tests', 'harness', 'hold-memory.mjs'), ['450'], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
   try {
     await new Promise<void>((done) => holder.once('message', () => done()));
     await withSample(

@@ -1,6 +1,8 @@
 lawcheck: 0.1.0
 
 rules:
+  tests-wait-for-events:
+    why: A test that waits for what it asks for passes on a slow computer as on a fast one, and takes no longer than the work.
   layer-imports:
     why: Each layer reaches the outside through the modules its row names, so disk, git, processes, threads and the network each have one door.
   pure-layers:
@@ -262,7 +264,7 @@ types:
   test-code:
     about: The test suite. It reaches the tool through its build and shares no code with it.
     paths: ["tests/**/*.{ts,mjs}"]
-    rules: [functions-stay-small, files-stay-small]
+    rules: [functions-stay-small, files-stay-small, tests-wait-for-events]
     waivers: false
     types:
       test-harness:
