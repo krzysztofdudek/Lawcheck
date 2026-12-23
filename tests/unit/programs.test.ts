@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import * as ends from '../../dist/adapters/processes/end-program.js';
 import { findProgram } from '../../dist/adapters/processes/find-program.js';
 import * as tables from '../../dist/adapters/processes/process-table.js';
+import { Runs, runAndWait } from '../../dist/adapters/processes/run-program.js';
 import { startProgram } from '../../dist/adapters/processes/start-program.js';
 import { withScene } from './guard-scene.ts';
 import { looked } from '../harness/time.ts';
@@ -347,4 +348,28 @@ test('test 1571: on Windows the guard that did not look at the tool from a progr
     await scene.lists([child]);
     assert.deepEqual(await scene.ended(), [CHILD]);
   });
+});
+
+// A program that ends without reading, and more input than any pipe holds, so writing it fails on every run.
+function endsUnread(status: number) {
+  return { program: process.execPath, root: process.cwd(), args: ['-e', `process.exit(${status})`], env: process.env, input: Buffer.alloc(8 * 1024 * 1024) };
+}
+
+type Reply = ReturnType<typeof runAndWait>;
+
+function runBeside(request: ReturnType<typeof endsUnread>): Promise<Reply> {
+  return new Promise((done) => new Runs().start(request, done));
+}
+
+test('test 2290: git that ends with a status of its own before it has read its input answers with that status, not with the failed write', async () => {
+  for (const reply of [runAndWait(endsUnread(128)), await runBeside(endsUnread(128))]) {
+    assert.deepEqual([reply.error, reply.status], [null, 128]);
+  }
+});
+
+test('test 2291: git that ends with status 0 before it has read its input is an error, so no cut answer passes for a whole one', async () => {
+  for (const reply of [runAndWait(endsUnread(0)), await runBeside(endsUnread(0))]) {
+    assert.match(reply.error?.code ?? 'none', /^(EPIPE|EOF)$/);
+    assert.equal(reply.status, 0);
+  }
 });

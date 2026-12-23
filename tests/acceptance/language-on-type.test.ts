@@ -248,7 +248,8 @@ test('test 2322: a word of up to three letters gets the list and no hint, becaus
 });
 
 test('test 2323: a dot in a folder or at the start of a name is no ending, a name with any other ending is not read, and a name a reader knows keeps its language', async () => {
-  const paths = { read: ['tools.d/deploy', 'tools.d/.deploy', 'tools.d/DEPLOY'], not: ['tools.d/deploy.1', 'tools.d/deploy.service', 'tools.d/deploy.'] };
+  // In a folder of its own, since deploy and DEPLOY are one file where the file system tells no case apart.
+  const paths = { read: ['tools.d/deploy', 'tools.d/.deploy', 'tools.d/capitals/DEPLOY'], not: ['tools.d/deploy.1', 'tools.d/deploy.service', 'tools.d/deploy.'] };
   const law = lawWith('  tool:\n    paths: ["tools.d/**"]\n    language: python\n    may_use: [tool]\n' + LIB);
   await onBranch({ [LAW_PATH]: law, 'lib/db.py': 'x = 1\n' }, async (repo) => {
     put(repo, Object.fromEntries([...paths.read, ...paths.not, 'tools.d/Rakefile'].map((path) => [path, 'from lib import db\n'])));

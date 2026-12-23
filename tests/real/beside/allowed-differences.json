@@ -28,5 +28,53 @@
     "change": "new",
     "finding": "^\\.lawcheck/law\\.yaml:\\d+  debt warning\\[uses-not-read\\]  mobile  21 files of type mobile name Swift types that are not followed, because no Package\\.swift says which files share a module$",
     "changelog": "- `lawcheck check` warns with `uses-not-read` when no `Package.swift` says which Swift files share a module, as in a project that Xcode, Tuist or Bazel builds. The uses between such files are not followed, so a list over them can look kept while a file breaks it. `lawcheck doctor` counts the files, and names a project of Xcode, XcodeGen or Tuist (`lawcheck docs languages`)."
+  },
+  {
+    "repository": "t3code",
+    "change": "gone",
+    "finding": "^\\S+\\.(ts|mjs):\\d+  unresolved none unfollowed  (\\.|\\.\\.|\\.\\./|\\.\\./\\.\\./\\.\\.|\\.\\./\\.\\./\\.\\./|\\./src|\\.\\./public|\\.\\./migrations/savings|\\.\\./vendor/vite-plus-remote-cache-cloudflare/|\\.\\./\\.\\./migrations/postgres/|\\.\\./\\.\\./\\.\\./native/apple-speech/|\\.\\./\\.\\./\\.\\./native/browser-secret/|\\.\\./apps/server/src/persistence/Migrations/|\\./npm-launcher/)  \\[\\]$",
+    "changelog": "- `new URL('./worker.js', import.meta.url)` now names that very file. 0.1.0 also found `worker.ts` through it, so a forbidden use of that kind is no longer found and counts as unresolved. An address of a folder counts as nothing. To keep such a use judged, name the source file."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/\\S+\\.swift:\\d+  unresolved none unfollowed  ((T3|ReviewDiff|Terminal|AppleSpeechEngine)\\w*(\\.\\w+)*|Self\\.afterRowPipeline)  \\[\\]$",
+    "changelog": "- `lawcheck check` warns with `uses-not-read` when no `Package.swift` says which Swift files share a module, as in a project that Xcode, Tuist or Bazel builds. The uses between such files are not followed, so a list over them can look kept while a file breaks it. `lawcheck doctor` counts the files, and names a project of Xcode, XcodeGen or Tuist (`lawcheck docs languages`)."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-review-diff/tests/ios/token-decode\\.swift:(60|61|64|65|67|70|71|76|86|88|89|92|93|95|96|158|181|183|186|206|208)  unresolved none unfollowed  (Bool|Data|DispatchQueue|DispatchQueue\\.main|DispatchSemaphore|Int|JSONDecoder|String|Void)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-review-diff/tests/ios/row-decode\\.swift:(48|52|54|56|62|63|64|66|96|104|109|111|130|148|150|153|157|182|184|188|189|195|217|220|223|244|253)  unresolved none unfollowed  (Any|Bool|CGRect|Data|DispatchQueue|DispatchQueue\\.main|DispatchSemaphore|Int|JSONDecoder|Set|String|Void)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-review-diff/tests/ios/anchor\\.swift:(4|10|13|17|20)  unresolved none unfollowed  (CGFloat|CGRect|JSONDecoder|JSONSerialization|JSONSerialization\\.data|String)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "t3code",
+    "change": "new",
+    "finding": "^apps/mobile/modules/t3-composer-editor/tests/ios/main\\.swift:(12|13|14|15)  unresolved none unfollowed  (Int|NSTextAttachment|String|UITextView)  \\[\\]$",
+    "changelog": "- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number."
+  },
+  {
+    "repository": "guava",
+    "change": "debt",
+    "finding": "^guava/src/com/google/common/base/Strings\\.java:(23|24|264)  error\\[(forbidden-use|todo-names-an-issue)\\]  inner  ",
+    "changelog": "- `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`). The second gives only a warning for a missing review, so run it beside the plain check."
+  },
+  {
+    "repository": "Newtonsoft.Json",
+    "change": "debt",
+    "finding": "^Src/Newtonsoft\\.Json/JsonConvert\\.cs:\\d+  error\\[forbidden-use\\]  inner  inner may not use code \\(Src/Newtonsoft\\.Json/\\S+\\.cs\\); its may_use is \\[inner\\]$",
+    "changelog": "- `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`). The second gives only a warning for a missing review, so run it beside the plain check."
   }
 ]

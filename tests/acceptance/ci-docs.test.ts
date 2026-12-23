@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { example } from '../harness/examples.ts';
 import { openai, withFake } from './fake-reviewer.ts';
-import { atOnce, git, GIT_ENV, inTemp, lawcheck, newRepository, NO_CONSOLE, NO_TODO, write } from './helpers.ts';
-import { ANNOTATED_LAW, OPENAI_CONFIG, REVIEWED_LAW, REVIEWER_RULE, clone, page, runs, sections, standIn, steps, workflow } from './ci-docs-bench.ts';
+import { atOnce, git, GIT_ENV, inTemp, lawcheck, newRepository, NO_CONSOLE, NO_TODO, pathWith, write } from './helpers.ts';
+import { ANNOTATED_LAW, OPENAI_CONFIG, REVIEWED_LAW, REVIEWER_RULE, clone, page, quickNpx, runs, sections, standIn, steps, workflow } from './ci-docs-bench.ts';
 
 const starts = runs.flatMap((run) => run.split('\n').filter((line) => /\blawcheck check\b/.test(line)));
 
@@ -89,8 +89,10 @@ test('test 1410: the three choices of docs/ci.md for the law that judges a chang
     if (lawOfBase === null) for (const [path, text] of Object.entries(rules)) write(work, path, text);
     for (const [path, text] of Object.entries(change)) write(work, path, text);
     for (const [name, lines] of Object.entries(choices)) write(dir, `${name}.sh`, `${lines.join('\n')}\n`);
+    // The jobs of the first case start Lawcheck through the real npx. Loading npm in each of the others would take a third of the time of the test and show nothing more.
+    const PATH = what === cases[0]![0] ? pathWith() : pathWith(quickNpx(dir));
     const job = (choice: Choice, env: NodeJS.ProcessEnv): Promise<{ status: number | string | null; stdout: string; stderr: string }> =>
-      new Promise((done) => execFile('sh', ['-e', join(dir, `${choice}.sh`)], { cwd: work, env: { ...GIT_ENV, npm_config_update_notifier: 'false', CI: 'true', ...env }, encoding: 'utf8' }, (error, stdout, stderr) => done({ status: error === null ? 0 : (error.code ?? null), stdout, stderr })));
+      new Promise((done) => execFile('sh', ['-e', join(dir, `${choice}.sh`)], { cwd: work, env: { ...GIT_ENV, PATH, npm_config_update_notifier: 'false', CI: 'true', ...env }, encoding: 'utf8' }, (error, stdout, stderr) => done({ status: error === null ? 0 : (error.code ?? null), stdout, stderr })));
     for (const choice of Object.keys(choices) as Choice[]) {
       const run = await job(choice, { EVENT: 'pull_request', BASE_REF: 'main' });
       assert.equal(run.status, expected[choice], `${what}, ${choice}\n${run.stdout}${run.stderr}`);

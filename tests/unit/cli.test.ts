@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { parseArguments } from '../../dist/commands/check/options.js';
 import { main } from '../../dist/main.js';
 import { MEMORY_BYTES } from '../../dist/core/report/limits.js';
@@ -10,6 +9,7 @@ import { readerGone } from '../../dist/run-ending.js';
 import { progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { lastStep } from '../../dist/protocol/progress-layout.js';
 import { record } from '../../dist/thread.js';
+import { platformSkip } from '../harness/tool.ts';
 
 const context = { cwd: '/', env: {} };
 
@@ -110,11 +110,13 @@ test('test 2123: a run that passed its memory ends with exit 2 and its whole err
   assert.match(stdout, /error\[memory-too-large\] {2}too much\n[^]*next: less\n$/);
 });
 
-test('test 2124: a run that passed its memory leaves a pipe it shares with later programs as it found it', () => {
-  // Only Linux shows the flags of an open file; 0o4000 is the one that makes a write fail while the pipe is full.
-  if (!existsSync('/proc/self/fdinfo/1')) return;
-  const script = '("$0" --input-type=module -e "$1"; echo "exit $?" >&2; grep flags /proc/self/fdinfo/3 3>&1 >&2) | cat';
+test('test 2124: a run that passed its memory leaves a pipe it shares with later programs as it found it', (t) => {
+  const skip = platformSkip('the whole test');
+  if (skip !== null) return t.skip(skip);
+  // The flag that makes a write fail while the pipe is full. Linux shows the flags of an open file in octal; macOS shows them nowhere, and there the perl of the system asks for them.
+  const [flag, shown] = process.platform === 'linux' ? [0o4000, 'grep flags /proc/self/fdinfo/3'] : [0x4, "/usr/bin/perl -MFcntl -e 'open(my $f, q(>&=3)) or die; printf qq(flags: %o\\n), fcntl($f, F_GETFL, 0)'"];
+  const script = `("$0" --input-type=module -e "$1"; echo "exit $?" >&2; ${shown} 3>&1 >&2) | cat`;
   const { stderr } = spawnSync('/bin/sh', ['-c', script, process.execPath, endsForMemory('')], { encoding: 'utf8' });
   const [, code, flags] = /^exit (\d+)\nflags:\s+(\d+)\n$/.exec(stderr) ?? [];
-  assert.deepEqual([code, Number.parseInt(flags ?? '', 8) & 0o4000], ['2', 0], stderr);
+  assert.deepEqual([code, Number.parseInt(flags ?? '', 8) & flag], ['2', 0], stderr);
 });

@@ -10,7 +10,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - An Angular or Stencil component now uses its template and its stylesheets, so a list over components can forbid them. If your stylesheets have a type of their own, name it in the list of the components.
 - `new URL('./worker.js', import.meta.url)` now names that very file. 0.1.0 also found `worker.ts` through it, so a forbidden use of that kind is no longer found and counts as unresolved. An address of a folder counts as nothing. To keep such a use judged, name the source file.
 - Some imports of TypeScript, JavaScript, Python and Rust lead to another file or to none. In TypeScript this happens with `moduleSuffixes`, `rootDirs`, `null` or `"extends": "../"` in a tsconfig. TypeScript itself refuses the last one, so write `"extends": "../tsconfig.json"`. In Python it happens where the project says in its settings where its code lies.
-- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. No exit code changes by it. A script that compares the count needs a new number.
+- The count of unresolved uses grows, mostly by programs that a shell script runs, such as `./configure`, and by addresses that a template fills in. When no `Package.swift` says which Swift files share a module, each use of a type from another file of the project counts. A system type such as `String` then counts too, but only inside an extension of a type from another file, or inside a type whose superclass or protocol comes from another file (`lawcheck docs languages`). Only the count grows, and no check fails for it. A script that compares the count needs a new number.
 - `lawcheck docs upgrade` leads you from 0.1.0 to this version in seven steps. The first three come before the install.
 - `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`). The second gives only a warning for a missing review, so run it beside the plain check.
 - A plain `lawcheck check` with `--json` or `--sarif` now also lists the old findings of the changed files. In the JSON `findings.debt` is true for them and `findings.blocking` false. A script that counts the items of `findings` counts them too. Read `summary.errors` or `findings.blocking`.
@@ -74,6 +74,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - A finding whose `file` is not a path now says what it is, such as an object.
 - The setup skill counts what a draft of the law finds from a folder outside your repository. It no longer puts the draft in the place of `.lawcheck/law.yaml` for the time of a check, so a setup you interrupt leaves your law as it was.
 - The setup skill gives the rule files of the law a type at once. Before it writes a script rule, it looks whether a `may_use` list already holds what your project wrote down. A written rule such as "this file must exist" becomes a rule about the whole project.
+- The setup skill reads the settings of your linters and formatters for the rules your project wrote down. When a linter stops a breach of a rule with an error in your project's own checks, the skill writes no script for it. Its last message names each such rule and the file that enforces it. Say so there if you want the rule in Lawcheck too.
+- The setup skill names each code file without a type in the output it works from, and its last message tells you which they are. Past 40 of them it gives a count for each folder.
+- The setup skill splits a package by its subfolders where a written rule names them, such as "pricing never uses screens". A `may_use` list can then hold that rule.
+- The setup skill asks where to put the law only when package manifests lie in more than one folder. In 0.1.0 it also asked when all the code sat below one folder, such as `src/`.
 
 ### Removed
 
@@ -94,11 +98,13 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When `.lawcheck/law.yaml` was a folder, the agent plugins said that the repository had no law, while `lawcheck check` stopped on it. The plugins now hand the agent the error.
 - A `too-many-reviews` error could be answered only by a higher limit: `docs codes` told you to name fewer paths to `check`, which `--review` refuses. It now says to review the change in parts.
 - `lawcheck doctor --help` did not say that `doctor` takes the base from a CI service.
+- When a file needed more memory than the parser can use, `lawcheck` printed a line `Aborted()` on standard error beside its result. Now it prints the result alone.
 - A git that the system could not start, for example with a `--base` of 131,000 characters, ended the run with a stack trace and exit code 1. It now ends with `no-git` and exit code 2.
 - `lawcheck explain` of a binary file under `required` said that `check` reports it as `untyped-file`. No rule judges a binary file.
 - `lawcheck try` and `lawcheck explain` wrote the reader cache in `.lawcheck/.local/`. They now only read it. In Java, Kotlin, C#, Ruby and Rust, a `try` of a rule that reads uses stays slow until a `lawcheck check` has read the uses of such a file.
 - On a path with `*` or `\`, `lawcheck try` and `lawcheck explain` cut off the end of the `next:` line.
 - `lawcheck init --json` did not name the command that shows which line makes git ignore the law.
+- A Kotlin file that ends in an annotation, below a property or a class with no body, stopped `lawcheck check` with `memory-too-large` when the run read the file for its uses, as under a `may_use` list. The check now reads the file and judges its uses.
 
 ## [0.1.0] - 2026-11-27
 

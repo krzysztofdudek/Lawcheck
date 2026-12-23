@@ -18,11 +18,17 @@ function replyOfRefusal(error: Error): GitReply {
   return { error: failureOf(error), status: null, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() };
 }
 
+// git before 2.40 ends at an option it does not know before it has read its input, and the failed write must not hide its status. Windows calls that write EOF. A status of 0 keeps the failure: that answer covers only a part of what was asked.
+function hidesStatus(code: string | null, status: number | null): boolean {
+  return (code === 'EPIPE' || code === 'EOF') && status !== null && status !== 0;
+}
+
 export function runAndWait(request: GitRequest): GitReply {
   const { program, args, root, env, input } = request;
   const result = spawnSync(program, args, { cwd: root, env, input, maxBuffer: OUTPUT_BYTES, stdio: streamsOf(request) });
   const { status, signal, stdout, stderr } = result;
-  const error = result.error ? failureOf(result.error) : null;
+  const failed = result.error ? failureOf(result.error) : null;
+  const error = failed && hidesStatus(failed.code, status) ? null : failed;
   return { error, status, signal, stdout: stdout ?? new Uint8Array(), stderr: stderr ?? new Uint8Array() };
 }
 
@@ -45,9 +51,12 @@ export class Runs {
       return;
     }
     this.running.add(child);
+    let unread: GitReply['error'] = null;
     if (request.input !== undefined) {
-      // A program that ends before it reads all its input closes the pipe; its status says why.
-      child.stdin!.on('error', () => {});
+      // A program that ends before it reads all its input closes the pipe; a status other than 0 says why.
+      child.stdin!.on('error', (error) => {
+        unread = failureOf(error);
+      });
       child.stdin!.end(request.input);
     }
     const out: Buffer[] = [];
@@ -69,6 +78,7 @@ export class Runs {
     });
     child.on('close', (status, signal) => {
       this.running.delete(child);
+      if (status === 0) failed ??= unread;
       done({ error: failed, status, signal, stdout: new Uint8Array(Buffer.concat(out)), stderr: new Uint8Array(Buffer.concat(err)) });
     });
   }

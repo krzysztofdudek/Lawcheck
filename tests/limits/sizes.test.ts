@@ -154,24 +154,21 @@ test('test 263: a config may hold 1 MiB', async () => {
 
 const MAY_USE = (s: string) => writeFileSync(join(s, '.lawcheck/law.yaml'), readFileSync(join(s, '.lawcheck/law.yaml'), 'utf8').replace('        rules: [no-console]', '        rules: [no-console]\n        may_use: [library]'));
 
+// The end of a run at a file whose uses take more than a run may hold. On macOS the parser has reached its own 2 GiB, which no setting raises, before the run was seen to pass 1,536 MiB. Either end names the file.
+function endsAt(stdout: string, path: string, what: string, leave: string): void {
+  const told = (message: string, more: string) => ['lawcheck: ERROR  1 error', '', `${path}  error[memory-too-large]  ${message} while ${what}`, '  why:  a run past its memory would be ended by the system', '', `next: ${leave}${more}, then run lawcheck check again`, ''].join('\n');
+  const parserFull = told('the parser reached the 2048 MiB of memory it can use', '');
+  const runFull = told('the run passed the 1536 MiB of memory it may hold', `, or to ${RAISED}`);
+  assert.equal(onAnyMachine(stdout), process.platform === 'darwin' && stdout === parserFull ? parserFull : runFull);
+}
+
 // 64 KiB of `a<a,`: the syntax tree of TypeScript grows by the square of such a file, past a gigabyte, inside Runes, where nothing can stop it.
 test('test 273: a file whose uses take more memory than a run may hold ends the run as memory-too-large at that file', async () => {
   await withSample(
     async (s) => {
       write(s, 'src/core/big.ts', 'a<a,'.repeat(16 * 1024));
       const result = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
-      assert.equal(
-        onAnyMachine(result.stdout),
-        [
-          'lawcheck: ERROR  1 error',
-          '',
-          'src/core/big.ts  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of src/core/big.ts',
-          '  why:  a run past its memory would be ended by the system',
-          '',
-          `next: ask the user to leave src/core/big.ts out of the types whose may_use is in force, or to ${RAISED}, then run lawcheck check again`,
-          '',
-        ].join('\n'),
-      );
+      endsAt(result.stdout, 'src/core/big.ts', 'reading the uses of src/core/big.ts', 'ask the user to leave src/core/big.ts out of the types whose may_use is in force');
       assert.equal(result.code, 2);
     },
     { onMain: MAY_USE },
@@ -188,18 +185,7 @@ test('R-105: memory-too-large names the whole path of a file whose path is longe
       git(s, 'config', 'core.longpaths', 'true');
       write(s, path, 'a<a,'.repeat(16 * 1024));
       const result = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
-      assert.equal(
-        onAnyMachine(result.stdout),
-        [
-          'lawcheck: ERROR  1 error',
-          '',
-          `${path}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of ${path}`,
-          '  why:  a run past its memory would be ended by the system',
-          '',
-          `next: ask the user to leave ${path} out of the types whose may_use is in force, or to ${RAISED}, then run lawcheck check again`,
-          '',
-        ].join('\n'),
-      );
+      endsAt(result.stdout, path, `reading the uses of ${path}`, `ask the user to leave ${path} out of the types whose may_use is in force`);
       assert.equal(result.code, 2);
     },
     { onMain: MAY_USE },
@@ -213,18 +199,7 @@ test('test 904: R-121, a file whose uses a script rule reads through uses() and 
     async (s) => {
       write(s, 'src/core/big.ts', 'a<a,'.repeat(16 * 1024));
       const result = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
-      assert.equal(
-        onAnyMachine(result.stdout),
-        [
-          'lawcheck: ERROR  1 error',
-          '',
-          'src/core/big.ts  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of src/core/big.ts for the script rule no-console',
-          '  why:  a run past its memory would be ended by the system',
-          '',
-          `next: keep the rule no-console from calling uses() on src/core/big.ts, or ask the user to leave src/core/big.ts out of the types that list the rule no-console, or to ${RAISED}, then run lawcheck check again`,
-          '',
-        ].join('\n'),
-      );
+      endsAt(result.stdout, 'src/core/big.ts', 'reading the uses of src/core/big.ts for the script rule no-console', 'keep the rule no-console from calling uses() on src/core/big.ts, or ask the user to leave src/core/big.ts out of the types that list the rule no-console');
       assert.equal(result.code, 2);
     },
     { onMain: READS_USES },

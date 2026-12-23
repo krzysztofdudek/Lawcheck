@@ -18,10 +18,11 @@ function sets(repo: string, base: string): void {
   git(repo, 'commit', '-q', '-m', 'config');
 }
 
+// No branch is named head: where the file system tells no case apart, git would keep origin/head and origin/HEAD in one file.
 function places(s: string): void {
   sets(s, 'kept');
-  for (const branch of ['given', 'named', 'kept', 'origin/ci', 'origin/head']) git(s, 'update-ref', branch.startsWith('origin/') ? `refs/remotes/${branch}` : `refs/heads/${branch}`, 'HEAD');
-  git(s, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/head');
+  for (const branch of ['given', 'named', 'kept', 'origin/ci', 'origin/trunk']) git(s, 'update-ref', branch.startsWith('origin/') ? `refs/remotes/${branch}` : `refs/heads/${branch}`, 'HEAD');
+  git(s, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
 }
 
 const SERVICE = { GITLAB_CI: 'true', CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'ci' };
@@ -41,7 +42,7 @@ test('test 1878: the variable of the CI service stands before base in the config
     assert.equal(await baseLine(s, [], SERVICE), 'ok  base  origin/ci, from CI_MERGE_REQUEST_TARGET_BRANCH_NAME; the change holds 0 files');
     assert.equal(await baseLine(s), 'ok  base  kept, from base in .lawcheck/config.yaml; the change holds 0 files');
     write(s, CONFIG, '');
-    assert.equal(await baseLine(s), 'ok  base  origin/head, from origin/HEAD; the change holds 1 file');
+    assert.equal(await baseLine(s), 'ok  base  origin/trunk, from origin/HEAD; the change holds 1 file');
   });
 });
 

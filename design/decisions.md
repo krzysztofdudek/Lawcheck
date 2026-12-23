@@ -538,7 +538,7 @@ Why: every push ran 28 jobs, 9 of them the Linux shards on three Node versions, 
 
 The job `weekly plugin install` of `.github/workflows/weekly.yml` runs three times, with the newest Claude Code, Codex CLI and GitHub Copilot CLI from npm. Each agent adds the marketplace `krzysztofdudek/Lawcheck` and installs `lawcheck@lawcheck-marketplace` from it. `tests/harness/agent-install.ts` compares what the agent then holds with a checkout of `main`: the version and the skill it lists, and every file of `plugin/` in the folder it installed. The hooks are compared by the agent's own list where it has one: `claude plugin details` in Claude Code and `hooks/list` of `codex app-server` in Codex. Copilot CLI has no command that lists hooks outside a session, so there the installed hook files are what is compared. Claude Code also runs `claude plugin validate` on `.` and on `./plugin`. Each agent starts with an empty home and with `PATH` and `HOME` as its only variables, so the run uses no token and calls no model. A red run means that the newest agent no longer takes the plugin, or that it changed how it lists it. It is the one job of `weekly.yml`: the file, gone with the `mutants` job under the decision "A pull request runs Node 24 alone, and a group with no test has no job", comes back for it, and the `mutants` job stays out.
 
-What this does not show: that an agent calls a hook in a session. That needs a model.
+After the install the program starts one session of the agent against a stand-in model, a server on the same machine that keeps the request and refuses it (`tests/harness/agent-session.ts`). The first request that carries the prompt must hold the text of `lawcheck prime`, so a plugin without its start hook, or a newest agent that no longer hands the hook's text to its model, is red. Each agent gets the address and the word `stand-in` for a key, so there is still no sign-in, no account and no real model. Codex asks a user to trust a plugin's hook before it runs it, and the session passes `--dangerously-bypass-hook-trust`, so this does not show that step. The release gate runs the same command with the package of its run.
 
 Why: this is the owner's decision (ruling wtyczka-w-nowych-agentach). The agents release on their own days, so one of them can stop taking the plugin with no commit here. An exit code is not enough to see it: Claude Code 2.1.332 installs a plugin whose hooks file names an event it does not know, exits 0 and drops that hook.
 
@@ -583,6 +583,7 @@ The list reads the build, since the tests run `dist/`. It makes the same build o
 Two checks stand around a release. Before the tag, the nightly test `tests/environments/upgrade.nightly.test.ts` installs the release before the candidate from npm, lets it work in two repositories, and then runs the candidate there. The candidate must ask the reviewer nothing for the passes and the kept failure it finds, leave `.lawcheck/verdicts` as it was, and print what it prints in the same repository without those files; the reader cache of the older release must change no output. After the publish, the job `published` of `release.yml` calls `published.yml`, which installs the new version from the registry on Linux, macOS and Windows and runs `tests/environments/published.ts`: the version, the page of the quick start, and its five steps with the outputs the page shows.
 
 - The release before is the version npm calls `latest`. Every alpha and every stable release moves that tag, and the gate runs before the candidate is published, so no file of the repository has to name a version. A prerelease that is not an alpha, such as a beta, is published under a tag of its own and leaves `latest` where it was, so the release after it is compared with the last alpha or stable release. On a run after the publish, `latest` is the candidate, and the test then compares it with itself.
+- The same file holds that both versions report the same findings of script rules and the same waivers for one repository, and it runs the session start of each version's plugin, for each of the three agents, with the other version's program on `PATH`. The plugin and the program are updated apart.
 - The script reads the quick start inside the installed package, not the one of the checkout. The outputs it expects are then those of the version that runs, and the same script checks any version on npm when `published.yml` is started by hand.
 - A red `published` stops nothing, since `npm publish` cannot be taken back. It makes the release run red, and the fix is a new version.
 
@@ -802,7 +803,7 @@ What it gives up: a repository with the plugin and no gate is checked only when 
 
 Why: this is the owner's decision, 2026-12-22. The commit set ran again after the tag of every release and stopped none, for 7 to 11 minutes each. Of the 61 red jobs in 62 whole Nightlies of November, two showed a fault of the product.
 
-What it does not check yet: whether the code changed after one of the four points in `tests/release/results.json` was run. The gate compares the version of each result and nothing else, so a result written before a fix passes after it.
+Whether the code changed after one of the four points was run is told by [decision 257](#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked).
 
 What it gives up:
 
@@ -980,7 +981,7 @@ What it gives up: nobody proposes a boundary that no file of the repository asks
 
 ## 256. Stylesheets, pages, Swift and shell scripts are read, and data is not
 
-Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the readers of Runes 1.3.0. Swift joins the languages whose files are read for their names first ([decision 165](#165-the-reader-cache)). `language` on a type takes the ids of Runes, `bash` and `zsh` among them, and no short name such as `sh`: one spelling keeps two laws comparable.
+Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the readers of Runes 1.3.1. Swift joins the languages whose files are read for their names first ([decision 165](#165-the-reader-cache)). `language` on a type takes the ids of Runes, `bash` and `zsh` among them, and no short name such as `sh`: one spelling keeps two laws comparable.
 
 - A page gives what its elements load. The scripts and styles written in it are not read, because a file has one view and one language today. When they name other files, `check` warns with `uses-not-read`.
 - JSON, YAML and TOML get no tree and no uses, though Runes can parse them.
@@ -989,3 +990,35 @@ Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the rea
 - `doctor` counts grammars and not languages, since `zsh` is read with the grammar of `bash`.
 
 Lawcheck names its own programs by their sources, as `builtFrom(new URL('../../runner/runner.ts', import.meta.url))`. The address of the built `runner.js` names no file of the repository, so the law of this repository would no longer judge that use.
+
+## 257. The four points are written by one command, with a hash of what each checked
+
+`tests/release/points.ts` writes `tests/release/results.json`. `run` does the two points a machine can do: the last release and the build of the checkout on each repository named by path, and two questions, one good file and one bad, to each reviewer that is set up. The two points that a person or an agent does are written down as a word, green or red. Without a word the command says what has to be repeated and why, and asks no model.
+
+Each entry holds a hash of what it checked:
+
+| Point | What the hash covers |
+|---|---|
+| `projects` | every file of `dist/` |
+| `reviewers` | for each reviewer, the finished text of both questions, and the arguments of its program, or the address, the headers and the body of the request to its service |
+| `setup` | the folder of the setup skill, and `docs/agent-setup.md` |
+| `texts` | the pages that were read |
+
+The job `papers` of the gate counts the hashes again. An entry whose hash differs, and an entry that is missing, is red for a version that npm does not have, and a note in a rehearsal. A result of an earlier version whose hash still holds is carried to the new version by `run`, which asks nothing again for it.
+
+- **The reviewers that can be asked.** `claude-code` and `codex` through the program on `PATH`, with the owner's sign-in. `ollama`, `anthropic`, `openai` and `openai-compatible` through an address given in a variable; no address, key or model is written into the repository, and the command never calls a provider's own address. For `anthropic` and `openai` this holds how Lawcheck writes the question and reads the answer, and not the provider's own service. `google`, `gemini-cli` and `copilot-cli` cannot be asked, and stand-ins of the daily tests hold them. The entry is green only when all six answered both questions rightly.
+- **The question is taken from the build, not from its files.** The build asks a stand-in of each reviewer, and what reaches the stand-in is hashed. So a change of one word of the question makes the entry stale, and a move of the code does not.
+- **Nothing private is kept.** The file holds counts, hashes and verdicts. The repositories and their findings are printed and never written. The repository is public, so the file takes no free text, and a page is named only when git holds it.
+
+What it gives up: the hash of `projects` covers `dist/` and not the packages Lawcheck depends on, so a new version of one of them leaves the entry fresh. The hash of `reviewers` covers what is sent and not how the answer is read. The hash of `texts` covers the pages that were named, so a page nobody named is not missed.
+
+## 258. The setup skill leaves to a linter what the linter stops
+
+Every rule has one guard. The setup skill writes no script for a written rule that a linter of the repository already stops. Two conditions hold:
+
+- The linter really stops a breach. Its rule is switched on, it gives an error and no warning, and the linter runs in the project's own checks: CI, a git hook, or the script the project names for its checks. A mention in a settings file is not enough. A rule that misses one of these is treated like any other written rule.
+- The user knows it and can choose otherwise. The final message names each such rule under **Not checked**, with the file that enforces it, and says that Lawcheck can hold it too. When the user asks for that, the skill writes the rule as it writes any other.
+
+Why: a second guard of the same rule finds nothing new. Each breach shows twice, and a change of the rule has to be made in two places.
+
+What it gives up: `lawcheck check` alone does not show a breach of such a rule. When the project later switches the linter's rule off, or takes the linter out of its checks, nothing stops the breach, and Lawcheck does not say so.

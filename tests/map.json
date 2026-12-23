@@ -398,6 +398,18 @@
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
   ],
+  "src/adapters/git/index-copy.ts": [
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/hostile.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/environments/ci-shapes.test.ts",
+    "tests/environments/git-faults.test.ts",
+    "tests/limits/internals.test.ts",
+    "tests/limits/signals.test.ts",
+    "tests/properties/git-states.test.ts",
+    "tests/properties/names.test.ts",
+    "tests/unit/files.test.ts"
+  ],
   "src/adapters/git/links.ts": [
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/hostile.test.ts",
@@ -641,7 +653,8 @@
     "tests/limits/writes.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/properties/names.test.ts",
-    "tests/unit/files.test.ts"
+    "tests/unit/files.test.ts",
+    "tests/unit/programs.test.ts"
   ],
   "src/adapters/processes/runner-program.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -2576,6 +2589,7 @@
     "tests/acceptance/runes-limits.test.ts",
     "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
+    "tests/limits/any-size.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",

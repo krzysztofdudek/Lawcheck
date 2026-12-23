@@ -270,6 +270,7 @@ const GRAMMAR_ROWS: Record<string, string> = {
   'master after 0.24.2 (unreleased)': 'a commit after 0.24.2, not released',
   'master after 0.23.1 (unreleased)': 'a commit after 0.23.1, not released',
   '1.1.0 + the CSS entry, regenerated': '1.1.0',
+  '1.1.0 + the end of a file after an annotation': '1.1.0, with one fix',
   'master at 825bd9b + standard runtime + comments as the HTML Standard ends them, regenerated': 'a commit, not released',
   'master at 70ca9d3 + six forms, 1e-6 in a head, #if swift() and compiler() as other conditions, regenerated with a sparse table': 'a commit, not released',
 };

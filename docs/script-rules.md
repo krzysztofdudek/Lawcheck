@@ -128,7 +128,7 @@ An absent tree stops nothing. The rule decides what to report for that file.
 
 ### The grammars
 
-The node types and fields come from the grammar of each language. Lawcheck ships the grammars of Runes 1.3.0:
+The node types and fields come from the language's grammar. Lawcheck ships the grammars of Runes 1.3.1:
 
 | `language` | Version of the grammar |
 |---|---|
@@ -138,7 +138,7 @@ The node types and fields come from the grammar of each language. Lawcheck ships
 | `go` | 0.25.0 |
 | `rust` | 0.24.2 |
 | `java` | 0.23.5 |
-| `kotlin` | 1.1.0 |
+| `kotlin` | 1.1.0, with one fix |
 | `csharp` | a commit after 0.23.5, not released, that reads C# 14 |
 | `c` | 0.24.2 |
 | `cpp` | a commit after 0.23.4, not released |
@@ -148,7 +148,7 @@ The node types and fields come from the grammar of each language. Lawcheck ships
 | `html`, `swift` | a commit, not released |
 | `bash`, `zsh` | 2.1.9 |
 
-Lawcheck sets the keys of the object that `tree()` gives and the keys of each node. A version of Lawcheck that changes them says so in the changelog, under "Before you upgrade". The grammar sets the node types, the fields and the nesting. A new version of Lawcheck can bring new grammars. Your rule can then see other node types, other fields or other nesting for the same code. The changelog names each version of Lawcheck that changes a grammar.
+Lawcheck sets the keys of the object that `tree()` gives and the keys of each node. A version of Lawcheck that changes them says so in the changelog, under "Before you upgrade". The grammar sets the node types, the fields and the nesting. A new version of Lawcheck can bring new grammars, and your rule can then see others for the same code. The changelog names each version of Lawcheck that changes a grammar.
 
 ## The uses
 

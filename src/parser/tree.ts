@@ -8,8 +8,17 @@ type Tree = ParsedFile['tree'];
 
 type Cursor = ReturnType<Tree['walk']>;
 
+// The runtime prints `Aborted()` on standard error when it reaches the end of its memory, in the thread of the command too, and the error it throws says it already.
+class QuietParser extends TreeSitter.Parser {
+  static override init(): Promise<void> {
+    return super.init({ printErr: () => undefined });
+  }
+}
+
+const runtime = { ...TreeSitter, Parser: QuietParser };
+
 export function parserHost(grammarDir: string, runtimeIdentity: () => string) {
-  return createParserHost({ runtime: TreeSitter, runtimeIdentity, grammarDirs: [grammarDir] });
+  return createParserHost({ runtime, runtimeIdentity, grammarDirs: [grammarDir] });
 }
 
 function goToNext(cursor: Cursor, parents: number[]): boolean {

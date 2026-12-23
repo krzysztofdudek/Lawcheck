@@ -1,6 +1,7 @@
 import { bytesOfName } from '../../core/text/names.js';
 import { outputText, splitZ } from './git.js';
 import type { Git } from './git.js';
+import { onIndexCopy } from './index-copy.js';
 
 const ASKED = ['filter', 'ident', 'working-tree-encoding'];
 const NOT_GIVEN = new Set(['unspecified', 'unset', '']);
@@ -39,6 +40,6 @@ export function convertedPaths(git: Git, root: string, commit: string, paths: st
 
 function changesAttributes(git: Git, root: string, commit: string): boolean {
   const args = ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '-z', '--name-only', '--no-renames', commit, '--'];
-  const changed = git.run(root, args);
+  const changed = onIndexCopy(git, root, true, (env) => git.run(root, args, env));
   return changed.status !== 0 || splitZ(changed.stdout).some((path) => path.split('/').at(-1) === '.gitattributes');
 }

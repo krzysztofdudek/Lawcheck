@@ -7,6 +7,7 @@ import { build, copyWorkingTree, linkShared, runTests, tempDir } from '../gate/c
 import { readTap, verdictOf, type Verdict } from '../gate/tap.ts';
 import { namePattern, readSource } from '../guard/source.ts';
 import { STARTED_VARIABLE } from '../harness/inside.ts';
+import { balance, readPlan } from '../harness/shards.ts';
 
 export type Entry = { id: string; promise: string; file: string; find: string; replace: string; killedBy: string };
 export type Outcome = { entry: Entry; result: 'killed' | 'SURVIVED' | 'error'; detail: string };
@@ -62,6 +63,46 @@ function said(verdict: Verdict): string {
 
 export function count(text: string, find: string): number {
   return text.split(find).length - 1;
+}
+
+// What the build of a broken copy costs beside the two runs of its test.
+const BUILD_MS = 3_000;
+// Entries measured on GitHub's machines at 10 s and more, on 2026-12-23. The time of a test on unbroken code says little of them: a broken copy often waits for a limit.
+const SLOW_MS: Record<string, number> = {
+  'project-one-at-a-time': 123_500,
+  'gen-name-on-disk': 75_800,
+  'gen-assume-unchanged-unseen': 57_100,
+  'guard-group-calls': 36_000,
+  'gen-waivers-off-still-read': 34_800,
+  'ended-rule-hears-nothing': 32_000,
+  'guard-runner-count': 31_500,
+  'gen-answer-that-is-no-list': 31_500,
+  'usage-why-reworded': 28_100,
+  'project-limit': 25_600,
+  'project-hang': 25_300,
+  'project-place': 14_300,
+  'explain-tree-arguments': 13_400,
+  'rate-limit-not-asked-again': 13_200,
+  'ci-off-with-a-service': 13_000,
+  'idle-thread-holds': 11_800,
+  'check-strict-arguments': 11_800,
+  'gen-tree-without-a-path': 11_200,
+  'prime-no-reviewer': 10_700,
+  'request-goes-out-again-without-the-wait': 10_400,
+  'project-turn': 10_100,
+};
+
+// The entries of one of the machines that share the list. Each entry is on one of them, whatever the measured times are: they only even the machines out.
+export function partOf(entries: Entry[], part: number, of: number): Entry[] {
+  const measured = Object.entries(readPlan().measured.linux?.tests ?? {});
+  const ms: Record<string, number> = {};
+  for (const { id, killedBy } of entries) {
+    const times = measured.filter(([key]) => `${key.slice(key.indexOf(' > ') + 3)}:`.startsWith(`${killedBy.split(':')[0]!}:`)).map(([, time]) => time);
+    const known = SLOW_MS[id] ?? (times.length > 0 ? BUILD_MS + 2 * Math.max(...times) : undefined);
+    if (known !== undefined) ms[id] = known;
+  }
+  const mine = new Set(balance(entries.map((entry) => entry.id), ms, of)[part - 1]);
+  return entries.filter((entry) => mine.has(entry.id));
 }
 
 export interface Tools {
@@ -177,6 +218,8 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
   let root = ROOT;
   const only: string[] = [];
   let base: string | null = null;
+  let part: [number, number] | null = null;
+  const usage = 'usage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [--changed <base>] [--part <n>/<of>] [<entry id>...]';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if ((arg === '--list' || arg === '--root') && argv[i + 1]) {
@@ -188,12 +231,18 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
       base = argv[++i]!;
       continue;
     }
+    const split = arg === '--part' ? /^([1-9]\d*)\/([1-9]\d*)$/.exec(argv[i + 1] ?? '') : null;
+    if (split && Number(split[1]) <= Number(split[2])) {
+      part = [Number(split[1]), Number(split[2])];
+      i++;
+      continue;
+    }
     if (arg === '--started') {
       process.env[STARTED_VARIABLE] = '1';
       continue;
     }
     if (arg.startsWith('--')) {
-      process.stderr.write(`sabotage: unknown argument '${arg}'\nusage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [--changed <base>] [<entry id>...]\n`);
+      process.stderr.write(`sabotage: unknown argument '${arg}'\n${usage}\n`);
       process.exit(2);
     }
     only.push(arg);
@@ -207,10 +256,14 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
       const chosen = changedSince({ root, base, list: relative(root, list).replace(/\\/g, '/'), findTest }, entries);
       process.stdout.write(`${saidChosen(chosen, base)}\n`);
       entries = chosen.run;
-      if (entries.length === 0) {
-        process.stdout.write('sabotage: PASS  nothing to run\n');
-        process.exit(0);
-      }
+    }
+    if (part !== null) {
+      entries = partOf(entries, ...part);
+      process.stdout.write(`sabotage: part ${part.join('/')}: ${entries.map((e) => e.id).join(' ') || 'no entry'}\n`);
+    }
+    if (entries.length === 0 && (base !== null || part !== null)) {
+      process.stdout.write('sabotage: PASS  nothing to run\n');
+      process.exit(0);
     }
     const outcomes = sabotage(root, entries, (line) => process.stderr.write(`${line}\n`));
     const text = renderSabotage(outcomes);

@@ -11,7 +11,7 @@ export function allowedFrom(list: string, changelog: string, old: string): Allow
   const entries = JSON.parse(list) as Allowed[];
   const lines = new Set(linesAfter(old, changelog));
   for (const { repository, change, finding, changelog: line } of entries) {
-    if (![repository, finding, line].every((value) => typeof value === 'string' && value !== '') || !['new', 'gone'].includes(change)) throw new Error('allowed-differences.json: an entry names repository, change (new or gone), finding and changelog');
+    if (![repository, finding, line].every((value) => typeof value === 'string' && value !== '') || !['new', 'gone', 'debt'].includes(change)) throw new Error('allowed-differences.json: an entry names repository, change (new, gone or debt), finding and changelog');
     if (!lines.has(line)) throw new Error(`allowed-differences.json: CHANGELOG.md holds no line ${JSON.stringify(line)} above the heading of ${old}`);
   }
   return entries;

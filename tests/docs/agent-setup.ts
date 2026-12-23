@@ -9,7 +9,6 @@ import type { Claims, Page } from '../contract/docs-blocks.ts';
 export const claims: Claims = {
   'block 1 under "5. Measure the uses between types"': SCENARIO,
   'block 2 under "5. Measure the uses between types"': SCENARIO,
-  'block 1 under "6. Write the lists that hold today"': SCENARIO,
   'block 1 under "8. Write the rules"': SCENARIO,
   'block 2 under "8. Write the rules"': SCENARIO,
   'block 3 under "8. Write the rules"': SCENARIO,
@@ -48,7 +47,8 @@ const without = (law: string, type: string): string => law.replace(new RegExp(`\
 async function measured(page: Page, dir: string, repo: string, keep: string): Promise<void> {
   const candidate = page.text('block 1 under "5. Measure the uses between types"') + '\n';
   const line = page.text('block 2 under "Measure a law that is not in force"');
-  const inForce = withoutLists(candidate);
+  const inForce = withoutLists(candidate).replace('\nrequired: ["**", "!.lawcheck/**"]\n', '\nrequired: ["src/**"]\n');
+  assert.notEqual(inForce, withoutLists(candidate), 'the candidate asks a type for every file');
   write(repo, '.lawcheck/law.yaml', inForce);
   write(keep, 'uses.mjs', page.text('block 1 under "Measure a law that is not in force"') + '\n');
   write(keep, 'candidate/law.yaml', candidate);
@@ -112,14 +112,27 @@ async function wholeProject(repo: string, keep: string): Promise<void> {
   assert.match(broken.stdout, /error\[key-files\]  README\.md is missing/);
 }
 
+// Step 6 gives the lists of the example in one sentence, in the order of the types.
+function lawOfStep6(markdown: string, candidate: string): string {
+  const said = /In the example repository, `required` is `(\[[^`]*\])`, and the lists are ([^\n]*)\./.exec(markdown);
+  assert.ok(said, 'step 6 gives the required and the lists of the example');
+  const lists = [...said[2]!.matchAll(/`\[([^`]*)\]`/g)].map((match) => match[1]!);
+  const law = candidate.replace(/^required: .*$/m, `required: ${said[1]}`).replace(/may_use: \[([^\]]*)\]/g, (_, id: string) => {
+    const list = lists.shift();
+    assert.equal(list?.split(', ')[0], id, `the list of ${id} names the type itself first`);
+    return `may_use: [${list}]`;
+  });
+  assert.deepEqual(lists, [], 'each list of step 6 belongs to a type of the candidate');
+  return law;
+}
+
 export async function scenario(page: Page): Promise<void> {
-  const intro = readFileSync(new URL('../../docs/agent-setup.md', import.meta.url), 'utf8').split('\n## ')[0]!;
+  const markdown = readFileSync(new URL('../../docs/agent-setup.md', import.meta.url), 'utf8');
+  const intro = markdown.split('\n## ')[0]!;
   assert.ok(intro.includes('To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard)'), 'the page sends a redesign to the skill that does it');
   const candidate = page.text('block 1 under "5. Measure the uses between types"') + '\n';
-  const law = page.text('block 1 under "6. Write the lists that hold today"') + '\n';
-  assert.equal(withoutLists(candidate), withoutLists(law), 'step 6 changes only the may_use lists of the candidate');
+  const law = lawOfStep6(markdown, candidate);
   assert.notEqual(without(law, 'law-code'), law, 'the law of the example has the type of its own rules');
-  for (const [, id, list] of law.matchAll(/\n  ([a-z-]+):\n(?:    .*\n)*?    may_use: \[([^\]]*)\]/g)) assert.equal(list!.split(', ')[0], id, `the list of ${id} names the type itself first`);
   await inTemp(async (dir) => {
     const repo = newRepository(dir, FILES);
     const keep = join(dir, 'keep');

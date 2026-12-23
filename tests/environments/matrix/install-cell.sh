@@ -80,7 +80,7 @@ check=$($json check --base main 2> /dev/null); check_code=$?
 try=$($json try no-console src/core/one.ts 2> /dev/null); try_code=$?
 $cmd check --base main > /dev/null 2>&1; plain_code=$?
 document=$($json check --base main --json 2> /dev/null)
-read_json='let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log(d.schema+" "+(d.result??"")+" "+(d.findings??d.errors).map(f=>f.code).join(","))})'
+read_json='let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s);console.log(d.schema+" "+d.result+" "+d.findings.length+" "+(d.errors??d.findings).map(f=>f.code).join(","))})'
 parsed=$(printf '%s' "$document" | parse "$read_json" 2>&1); parsed_code=$?
 
 if [ "$EXPECT" = pass ]; then
@@ -89,7 +89,7 @@ if [ "$EXPECT" = pass ]; then
   if [ $check_code -eq 1 ] && [ "$found" = "src/core/one.ts:1  error[no-console]  writes to the terminal with console.log" ]; then ok "check finds one thing"; else bad "check exit $check_code: $check"; fi
   if [ $plain_code -eq 1 ]; then ok "$cmd check exits 1"; else bad "$cmd check exit $plain_code"; fi
   if [ $try_code -eq 1 ] && printf '%s\n' "$try" | grep -q '^src/core/one.ts:1  error\[no-console\]  writes to the terminal with console.log$'; then ok "try finds it"; else bad "try exit $try_code: $try"; fi
-  if [ $parsed_code -eq 0 ] && [ "$parsed" = "lawcheck-check/0 fail no-console" ]; then ok "check --json through $json parses"; else bad "check --json through $json: $parsed; the output was: $document"; fi
+  if [ $parsed_code -eq 0 ] && [ "$parsed" = "lawcheck-check/0 fail 1 no-console" ]; then ok "check --json through $json parses"; else bad "check --json through $json: $parsed; the output was: $document"; fi
   if [ "$CELL" = npm ]; then
     # A limit docs/support.md states: Node with --permission dies resolving the link a package manager installs, before Lawcheck's entry runs.
     quiet npm install --global --no-audit --no-fund /cell/lawcheck.tgz || couldnot "npm install --global"
@@ -109,7 +109,7 @@ else
   done
   if [ "$(first "$doctor")" = "$(first "$check")" ] && [ "$(first "$try")" = "$(first "$check")" ]; then ok "doctor, check and try refuse alike: $(first "$check")"; else bad "doctor, check and try differ"; fi
   if [ $doctor_code -eq 2 ] && [ $check_code -eq 2 ] && [ $try_code -eq 2 ] && [ $plain_code -eq 2 ]; then ok "exit 2 each"; else bad "exits $doctor_code $check_code $try_code $plain_code"; fi
-  if [ $parsed_code -eq 0 ] && [ "$parsed" = "lawcheck-error/1  unsupported-environment" ]; then ok "check --json through $json parses as the refusal"; else bad "check --json through $json: $parsed; the output was: $document"; fi
+  if [ $parsed_code -eq 0 ] && [ "$parsed" = "lawcheck-error/1 error 0 unsupported-environment" ]; then ok "check --json through $json parses as the refusal"; else bad "check --json through $json: $parsed; the output was: $document"; fi
 fi
 say done
 exit $failed

@@ -20,6 +20,8 @@ export const TEST_BUDGET_MS = 20_000;
 // On Windows a test with no entry has 90 s: a fresh runner can stall for up to a minute in the first minutes of a job, and every test running then takes that minute longer (R-115, ruling windows-limit-90s of the loop).
 export const WINDOWS_TEST_BUDGET_MS = 90_000;
 export const RUN_BUDGET_MS = 20_000;
+// How long the process of a test file may stay after its last test. It covers the file's own hooks after the tests and the ending of what they close, on a loaded computer too: six times the budget of a test, and twice the minute a fresh Windows runner can stall.
+export const FILE_STAYS_MS = 120_000;
 export const LOOP_TARGET_MS = 30_000;
 export const COMMIT_TARGET_MS = 600_000;
 export const LEFTOVER_GRACE_MS = 2_000;
@@ -144,7 +146,7 @@ export const ANSWER_ROUNDS = 12;
 export const LAW_PARSE_BUDGET_MS = 1_500;
 // What a rule that leaves an interval running may add to a run of 200 files: the one wait of 2 seconds after its last call (docs/script-rules.md), and 2 seconds for the noise of two runs.
 export const LEFT_RUNNING_EXTRA_MS = 4_000;
-// What starting the runners of a rule that leaves nothing adds to a run of one file: measured at 16 ms in the dev container; a runner that waited its full 2 seconds after the last call would pass it.
+// The most a run of one file takes from the call of a rule that leaves nothing to its exit; a tool or a runner that waited 2 seconds after the last call would pass it.
 export const NOTHING_LEFT_EXTRA_MS = 1_000;
 // One pure call on generated input, for the base oracle of no run over its budget; the slowest measured, glob on a name of 4,096 characters, takes under 14 ms.
 export const PURE_CALL_BUDGET_MS = 1_000;
@@ -174,6 +176,7 @@ export const stronger: Record<string, 'higher' | 'lower' | 'fixed'> = {
   TEST_BUDGET_MS: 'lower',
   WINDOWS_TEST_BUDGET_MS: 'lower',
   RUN_BUDGET_MS: 'lower',
+  FILE_STAYS_MS: 'lower',
   LOOP_TARGET_MS: 'lower',
   COMMIT_TARGET_MS: 'lower',
   LEFTOVER_GRACE_MS: 'lower',
