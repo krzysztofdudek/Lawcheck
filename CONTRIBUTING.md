@@ -66,11 +66,16 @@ Until step 5, `main` names the release before, so a red at any earlier step chan
 - **The release workflow refuses the tag.** Nothing is published. The newest whole gate on the commit decides, so a red, cancelled or unfinished one is refused although an older one is green, and the message names it. When only the gate was missing, I start it and run the release workflow again. When the commit has to change, I delete the tag and push it again on the new commit, after its own green gate.
 - **The publish fails.** I run the job `publish` again. The gate still stands, and its package is kept for 30 days.
 
-Four points need a person or a model, so they are no part of the gate. The gate reads their results from `tests/release/results.json`, where each has the version it was run for and the word `green`. A release without them is red: `projects` (projects that already have a law get the same result from both versions), `reviewers` (each real reviewer rejects a bad file and passes a good one), `setup` (the setup skill writes laws that work) and `texts` (the README, the site, the plugin and the changed pages of `docs/` are true for this version).
+Four points need a person or a model, so they are no part of the gate. The gate reads their results from `tests/release/results.json`, where each has the version it was run for, the word `green` and a hash of what was checked. A release without them is red: `projects` (projects that already have a law get the same result from both versions), `reviewers` (each real reviewer rejects a bad file and passes a good one), `setup` (the setup skill writes laws that work) and `texts` (the README, the site, the plugin and the changed pages of `docs/` are true for this version).
 
-The gate compares only the version of a result. When the commit changes after a point was run, its result stays green, so I run the point again when the change touches what it checks.
+The job `papers` counts each hash again, so a result whose subject changed since is red, and only that point has to be repeated ([decision 257](design/decisions.md#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked)). One command writes the file, after `npm run build`:
 
-    { "projects": { "version": "X.Y.Z", "result": "green" }, "reviewers": …, "setup": …, "texts": … }
+    node tests/release/points.ts
+    node tests/release/points.ts run --repo <path> --repo <path>
+    node tests/release/points.ts setup green --note "8 of 8 conversations"
+    node tests/release/points.ts texts green --note "every sentence held" --page README.md --page docs/providers.md
+
+Without a word it says what to repeat and why. `run` compares the last release with this build on each repository, asks each reviewer that is set up and was not asked since its question changed, and carries a result that still holds to the version of `package.json`, so it is run again after the version commit. A difference in a repository is allowed only when `--allowed <file>` names it, in the form of `tests/real/beside/allowed-differences.json`, with the folder's name as `repository`. `claude` and `codex` are taken from `PATH`. For the four services set `LAWCHECK_RELEASE_<NAME>_ENDPOINT`, `_MODEL` and, but for `ollama`, `_KEY`, where `<NAME>` is `OLLAMA`, `ANTHROPIC`, `OPENAI` or `OPENAI_COMPATIBLE`.
 
 GitHub sometimes has no Mac for a run. Then I cancel the run once its other parts have ended, and run every macOS part on my own Mac, in a clean checkout of the same commit after `npm ci`:
 

@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from '../harness/sets.ts';
 import { version } from './parts.ts';
+import { stale } from './results.ts';
+import type { StartTool } from './start.ts';
 
 const MANIFESTS = ['package-lock.json', 'plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json'];
 
@@ -43,6 +45,11 @@ export function paperProblems(root: string, wanted: string): string[] {
   return [...problems, ...pointProblems(root, wanted)];
 }
 
+// What each point checked and no longer holds. Only the part papers asks: it has the build, and the last job of the gate has none.
+export async function staleProblems(root: string, start?: StartTool): Promise<string[]> {
+  return Object.entries(await stale(root, start)).flatMap(([point, found]) => found.map((why) => `${POINTS[point as keyof typeof POINTS]}: ${why}`));
+}
+
 export async function onNpm(wanted: string): Promise<boolean> {
   const answer = await fetch(`https://registry.npmjs.org/lawcheck/${wanted}`);
   if (answer.status !== 200 && answer.status !== 404) throw new Error(`npm answered ${answer.status} when asked for lawcheck ${wanted}`);
@@ -52,7 +59,7 @@ export async function onNpm(wanted: string): Promise<boolean> {
 if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const wanted = version();
   const rehearsal = await onNpm(wanted);
-  const problems = paperProblems(ROOT, wanted);
+  const problems = [...paperProblems(ROOT, wanted), ...(await staleProblems(ROOT))];
   for (const problem of problems) process.stdout.write(`::${rehearsal ? 'notice' : 'error'}::${problem}\n`);
   process.stdout.write(rehearsal ? `${wanted} is on npm, so this run is a rehearsal and counts for no release\n` : `${wanted} is not on npm, so this run is for its release\n`);
   if (problems.length > 0 && !rehearsal) process.exit(1);

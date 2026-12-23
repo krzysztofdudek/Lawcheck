@@ -802,7 +802,7 @@ What it gives up: a repository with the plugin and no gate is checked only when 
 
 Why: this is the owner's decision, 2026-12-22. The commit set ran again after the tag of every release and stopped none, for 7 to 11 minutes each. Of the 61 red jobs in 62 whole Nightlies of November, two showed a fault of the product.
 
-What it does not check yet: whether the code changed after one of the four points in `tests/release/results.json` was run. The gate compares the version of each result and nothing else, so a result written before a fix passes after it.
+Whether the code changed after one of the four points was run is told by [decision 257](#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked).
 
 What it gives up:
 
@@ -989,3 +989,24 @@ Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the rea
 - `doctor` counts grammars and not languages, since `zsh` is read with the grammar of `bash`.
 
 Lawcheck names its own programs by their sources, as `builtFrom(new URL('../../runner/runner.ts', import.meta.url))`. The address of the built `runner.js` names no file of the repository, so the law of this repository would no longer judge that use.
+
+## 257. The four points are written by one command, with a hash of what each checked
+
+`tests/release/points.ts` writes `tests/release/results.json`. `run` does the two points a machine can do: the last release and the build of the checkout on each repository named by path, and two questions, one good file and one bad, to each reviewer that is set up. The two points that a person or an agent does are written down as a short note. Without a word the command says what has to be repeated and why, and asks no model.
+
+Each entry holds a hash of what it checked:
+
+| Point | What the hash covers |
+|---|---|
+| `projects` | every file of `dist/` |
+| `reviewers` | for each reviewer, the finished text of both questions, and the arguments of its program or the request of its service |
+| `setup` | the folder of the setup skill, and `docs/agent-setup.md` |
+| `texts` | the pages that were read |
+
+The job `papers` of the gate counts the hashes again. An entry whose hash differs, and an entry that is missing, is red for a version that npm does not have, and a note in a rehearsal. A result of an earlier version whose hash still holds is carried to the new version by `run`, which asks nothing again for it.
+
+- **The reviewers that can be asked.** `claude-code` and `codex` through the program on `PATH`, with the owner's sign-in. `ollama`, `anthropic`, `openai` and `openai-compatible` through an address given in a variable; no address, key or model is written into the repository, and the command never calls a provider's own address. For `anthropic` and `openai` this holds how Lawcheck writes the question and reads the answer, and not the provider's own service. `google`, `gemini-cli` and `copilot-cli` cannot be asked, and stand-ins of the daily tests hold them. The entry is green only when all six answered both questions rightly.
+- **The question is taken from the build, not from its files.** The build asks a stand-in of each reviewer, and what reaches the stand-in is hashed. So a change of one word of the question makes the entry stale, and a move of the code does not.
+- **Nothing private is kept.** The file holds counts, hashes and verdicts. The repositories and their findings are printed and never written. A note that holds a slash, an `@` or an address is refused, because the repository is public.
+
+What it gives up: the hash of `projects` covers `dist/` and not the packages Lawcheck depends on, so a new version of one of them leaves the entry fresh.

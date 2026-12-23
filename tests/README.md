@@ -15,6 +15,7 @@ Every command below runs inside the dev container, except `node tests/live/run.t
 | `npm run real` | builds, then checks two real repositories, hono and gson, against their expected results; needs the network |
 | `npm run build && node tests/real/speed.ts` | builds, then checks one changed file in guava and in Newtonsoft.Json with the reader cache and without it: the outputs must be the same, and the median of five checks with the cache must stay under `ONE_FILE_CHECK_MS`; needs the network |
 | `node tests/real/beside/run.ts --candidate <package file>` | installs the released version and a candidate, runs both in turn on t3code, guava and Newtonsoft.Json, and prints one table that ends with PASS or FAIL ([The released version beside a candidate](#the-released-version-beside-a-candidate)); needs Linux and the network |
+| `node tests/release/points.ts` | says which of the four points before a release have to be repeated; `run` does the two that a machine does ([CONTRIBUTING.md](../CONTRIBUTING.md#before-a-release)) |
 | `npm run stability` | builds, then asks a real reviewer the same questions ten times and writes `tests/stability/result.json`; needs `LAWCHECK_STABILITY_MODEL` and a reviewer that answers |
 | `node tests/live/run.ts` | the attack files through the real reviewer, `claude-code` on the host; writes `tests/live/result.json` |
 
@@ -32,7 +33,7 @@ The Weekly workflow installs two plugins in the newest Claude Code, Codex CLI an
 
 | Job | Its parts | What they run |
 |---|---|---|
-| `papers` | 1 | the version in every manifest, the section of the CHANGELOG, and the results of the four points that `release/results.json` holds |
+| `papers` | 1 | the version in every manifest, the section of the CHANGELOG, and the results of the four points that `release/results.json` holds, each with a hash of what it checked ([decision 257](../design/decisions.md#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked)) |
 | `commit` | 5 on Windows, 4 on macOS | the whole commit set, in the shards of `harness/shards.json` |
 | `beside` | 3 | [the released version beside a candidate](#the-released-version-beside-a-candidate), one part each |
 | `seeds` | 2 | the properties, each for 2 minutes with a new seed |
