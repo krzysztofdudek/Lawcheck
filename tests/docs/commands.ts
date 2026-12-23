@@ -13,6 +13,7 @@ const RUNS: [heading: string, at: number, code: number][] = [
   ['init', 2, 0],
   ['prime', 2, 0],
   ['check', 2, 1],
+  ['--tap', 1, 1],
   ['explain', 2, 0],
   ['try', 2, 1],
   ['`<topic>`', 1, 2],

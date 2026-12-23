@@ -10,4 +10,5 @@ export const claims: Claims = {
   'example code-quality-script': ANNOTATE,
   'example gitlab-code-quality-job': ANNOTATE,
   'example sarif-upload': SARIF,
+  'example tap-steps': 'tests/acceptance/ci-findings.test.ts > test 2238: the step of docs/ci-findings.md prints one result for each rule, keeps it in a file and keeps the exit code of the check',
 };
