@@ -1638,5 +1638,21 @@
     "find": "...report.debt, ...(report.notRead?.findings ?? [])]) {",
     "replace": "...report.debt]) {",
     "killedBy": "test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it"
+  },
+  {
+    "id": "a-file-that-stays-passes",
+    "promise": "test 2292",
+    "file": "tests/harness/stays.ts",
+    "find": "process.exit(1);",
+    "replace": "process.exit(0);",
+    "killedBy": "test 2292: a test file whose process stays after its last test is red, with its name and what holds it"
+  },
+  {
+    "id": "a-file-that-ends-is-cut",
+    "promise": "test 2293",
+    "file": "tests/harness/stays.ts",
+    "find": "}, wait).unref();",
+    "replace": "}, 0).unref();",
+    "killedBy": "test 2293: a test file that ends in time is untouched, also when something holds its process for a while after its last test"
   }
 ]

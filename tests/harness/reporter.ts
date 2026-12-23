@@ -67,7 +67,7 @@ function clip(text: string, lines: number): string[] {
 const quote = (s: string) => JSON.stringify(s);
 const shell = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 
-function block(failed: Failed, seeds: Map<string, string>, oomKills: number | null): string[] {
+function block(failed: Failed, { seeds, stays }: Tally, oomKills: number | null): string[] {
   const ids = testIds(failed.name);
   const file = where(failed.file);
   const message = messageOf(failed.error) + processEnd(failed.error, oomKills);
@@ -89,6 +89,8 @@ function block(failed: Failed, seeds: Map<string, string>, oomKills: number | nu
   if (broke !== null && INVARIANTS[broke[1]!]) out.push(`broke    ${broke[1]}: ${INVARIANTS[broke[1]!]}`);
   const got = clip(message, 14);
   out.push(`got      ${got[0]}`, ...got.slice(1).map((line) => `         ${line}`));
+  const stayed = where(failed.name) === file ? stays.get(failed.file) : undefined;
+  if (stayed !== undefined) out.push(`stays    ${stayed}`);
   if (failed.second !== undefined) out.push(`alone    ${failed.second}`);
   const counter = /Counterexample: (.*)/.exec(message);
   const seed = /seed: (-?\d+)/.exec(message)?.[1] ?? seeds.get(failed.file);
@@ -149,6 +151,7 @@ interface Tally {
   times: { ms: number; name: string; file: string }[];
   files: Set<string>;
   seeds: Map<string, string>;
+  stays: Map<string, string>;
   skips: string[];
   unlistedSkips: string[];
   passed: { file: string; name: string }[];
@@ -167,6 +170,7 @@ function tallyOf(chosen: string[]): Tally {
     times: [],
     files: new Set(),
     seeds: new Map(),
+    stays: new Map(),
     skips: [],
     unlistedSkips: [],
     passed: [],
@@ -184,6 +188,8 @@ function takeOutput(tally: Tally, data: any): void {
   const message = String(data.message ?? '');
   const seen = /^seed (-?\d+)$/m.exec(message);
   if (seen !== null && data.file) tally.seeds.set(data.file, seen[1]!);
+  const stayed = /^stays [^:]+: (.*)$/m.exec(message);
+  if (stayed !== null && data.file) tally.stays.set(data.file, stayed[1]!);
   for (const m of message.matchAll(/^skip (.*)$/gm)) tally.skips.push(`${m[1]}  ${where(data.file)}`);
 }
 
@@ -327,7 +333,7 @@ export async function judgeRun(source: AsyncIterable<{ type: string; data: any }
   if (slow.length > 0) lines.push('', 'slow under load: past the budget in the run, green once more alone', ...slow);
   for (const one of late) lines.push('', `LATE     ${testIds(one.name).join(', ') || one.name.slice(0, 80)}  ${where(one.file)}`, `got      ${lateMessage(one)}`, '         it failed nothing else, so it runs once more alone after this run if the run is otherwise green, and that run decides');
   const kills = tally.failed.length > 0 ? (options.oomKills?.() ?? null) : null;
-  for (const f of tally.failed) lines.push('', ...block(f, tally.seeds, kills));
+  for (const f of tally.failed) lines.push('', ...block(f, tally, kills));
   const red = redLines(tally, here);
   lines.push(...red);
   return { text: lines.join('\n') + '\n', red: tally.counts.failed > 0 || red.length > 0, late };
