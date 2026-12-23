@@ -64,7 +64,7 @@ function unasked({ reviewers }: PrimerCase): string[] {
   return [
     "You may, unasked, unless this project's instructions keep the law from you",
     '- add a type for a new kind of file, or make a type finer',
-    '- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language',
+    '- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.',
     ...(reviewers ? ['- try a reviewer rule on one file: lawcheck try <rule> <file>, with --dry-run first, since each file pays one call'] : []),
     '',
   ];

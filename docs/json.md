@@ -29,7 +29,8 @@ This page names a field of a list's items by its path. `findings.code` is the `c
     "mode": "change",
     "base": "main",
     "files": 1,
-    "law_changed": false
+    "law_changed": false,
+    "law": null
   },
   "summary": {
     "errors": 1,
@@ -75,6 +76,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `scope.base` | the base as given, or null without one |
 | `scope.files` | the count of changed files, or under `paths` of the named files |
 | `scope.law_changed` | true when the change touches `.lawcheck/law.yaml`, `.lawcheck/config.yaml` or a rule file |
+| `scope.law` | the folder of `--law` or the ref of `--law-from` as given, else null |
 | `scope.law_changes` | present only when a base was compared and the law differs: a list of what the change does to the law, in words ([What a check judges](change.md)) |
 | `summary` | counts over the change |
 | `summary.errors` | findings of the change with severity error; under `--strict`, an error of the debt counts in `summary.debt` and in `findings.blocking` alone |
@@ -268,6 +270,9 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 | Field | Value |
 |---|---|
 | `rule` | the rule's id |
+| `law` | the folder of `--law` as given, else null |
+| `rule_file` | the file of `--rule-file` as given, else null |
+| `types` | the ids of `--types`, else null |
 | `files` | the count of chosen files |
 | `summary` | counts over every answer |
 | `summary.findings` | the findings left after waivers |

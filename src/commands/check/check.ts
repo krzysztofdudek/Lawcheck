@@ -43,7 +43,7 @@ import { usesFindings, UsesOfRun } from '../../steps/running/portion/uses.js';
 import { readWaivers, waiversOfChange } from '../../steps/running/portion/waivers-read.js';
 import type { WaiversOf } from '../../steps/running/portion/waivers-read.js';
 import { printedReport } from './answer.js';
-import { loadsRules, openFront } from './front.js';
+import { loadsRules, openFront, underTheGivenLaw } from './front.js';
 import type { Front } from './front.js';
 import { addNotes } from './notes.js';
 import { againCommand, checkOptions, reviewCommand } from './options.js';
@@ -54,7 +54,9 @@ export async function check(args: Arguments, context: CommandContext): Promise<A
   return stopped(async () => {
     const read = checkOptions(args);
     if ('problem' in read) throw usage(read.problem);
-    return printedReport(await reportOf(read.options, context), textFlag(args, '--sarif'), context);
+    const { options } = read;
+    const report = await underTheGivenLaw(options, context.tools.hide, () => reportOf(options, context));
+    return printedReport(report, textFlag(args, '--sarif'), context);
   });
 }
 
@@ -96,7 +98,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
   const { uses, waiversOf, added } = found;
   const report = judge(
-    { law, files: run, reviewers, changed, base, mode, strict: options.strict },
+    { law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null },
     { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
   );
   const missing = [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length;

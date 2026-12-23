@@ -6,7 +6,7 @@ import { REPORT_LINE, TEST81, WHY } from './uses-bench.ts';
 const TEST82 = {
   schema: 'lawcheck-check/0',
   result: 'fail',
-  scope: { mode: 'change', base: 'main', files: 1, law_changed: false },
+  scope: { mode: 'change', base: 'main', files: 1, law_changed: false, law: null },
   summary: { errors: 1, warnings: 0, debt: 0, waivers: 0, unresolved: 0 },
   findings: [
     {

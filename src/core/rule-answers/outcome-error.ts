@@ -4,7 +4,7 @@ import { RULES_RUN_MS } from '../report/limits.js';
 import { thenRun } from '../report/next-steps.js';
 import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
-import type { Crash, RuleFailure } from './shapes.js';
+import type { Crash, RawFinding, RuleFailure } from './shapes.js';
 import { present } from '../text/present.js';
 
 export function slowMessage(where: string): string {
@@ -25,6 +25,42 @@ export interface CopyOfRules {
   fileAt(url: string): string | null;
   // The text with each path of the copy as the commit has it.
   asInCommit(text: string): string;
+  // Set when the rules come from a folder or a file the user gave, whose names stand in place of the paths in .lawcheck/.
+  nameOf?: NameOf;
+}
+
+export type NameOf = (path: string) => string;
+
+const RULE_PATH = /\.lawcheck\/(?:rules\/[^'"\s:]*[^'"\s:.,]|law\.yaml)/g;
+
+export function namedAs(text: string, nameOf: NameOf): string {
+  return text.replace(RULE_PATH, (path) => nameOf(path));
+}
+
+// A rule may put its own path into a message, and that path is one of the copy.
+export function findingAsGiven(finding: RawFinding, copy?: CopyOfRules): RawFinding {
+  if (copy === undefined) return finding;
+  const message = copy.asInCommit(finding.message);
+  return { ...finding, message: copy.nameOf === undefined ? message : namedAs(message, copy.nameOf) };
+}
+
+function outsideGiven(file: string, { again, fileAt, nameOf }: CopyOfRules & { nameOf: NameOf }, missing: MissingImport): ErrorItem | null {
+  const target = missing.url === null ? null : fileAt(missing.url);
+  const module = missing.parent === null ? null : fileAt(missing.parent);
+  // A relative import that leaves the copy leads to a place that the folder the user gave does not have.
+  const leaves = target === null ? missing.url !== null && missing.specifier.startsWith('.') : !target.startsWith(RULES_DIR);
+  if (module === null || !leaves) return null;
+  const from = nameOf(module);
+  const message = `fails to load: ${from} imports '${missing.specifier}', which leads outside the rules, and such a rule loads only the files of its rules`;
+  return errorItem('rule-crashed', message, { file: nameOf(file), next: thenRun(`import what ${from} needs from a file of lib/ beside it`, again) });
+}
+
+function givenCrash(file: string, { crash, missing }: Crash, copy: CopyOfRules & { nameOf: NameOf }): ErrorItem {
+  const outside = missing === undefined ? null : outsideGiven(file, copy, missing);
+  if (outside !== null) return outside;
+  const message = namedAs(copy.asInCommit(crash), copy.nameOf);
+  const named = copy.nameOf(file);
+  return errorItem('rule-crashed', message, { file: named, next: crashNext(message, copy.again) ?? thenRun(`fix ${named}`, copy.again) });
 }
 
 function outsideRules(file: string, { ref, again, fileAt }: CopyOfRules, missing: MissingImport): ErrorItem | null {
@@ -42,6 +78,7 @@ function crashError(file: string, { crash, missing }: Crash, copy?: CopyOfRules)
   if (copy === undefined) {
     return errorItem('rule-crashed', crash, { file, next: crashNext(crash) });
   }
+  if (copy.nameOf !== undefined) return givenCrash(file, { crash, missing }, { ...copy, nameOf: copy.nameOf });
   const outside = missing === undefined ? null : outsideRules(file, copy, missing);
   if (outside !== null) return outside;
   const message = copy.asInCommit(crash);
@@ -51,6 +88,6 @@ function crashError(file: string, { crash, missing }: Crash, copy?: CopyOfRules)
 // A runner that did not start says nothing about the rule it was to run, so it ends the run as its only error.
 export function outcomeError(file: string, outcome: RuleFailure, copy?: CopyOfRules): ErrorItem {
   if ('broken' in outcome) throw new Stop([errorItem('runner-failed', outcome.broken)]);
-  if ('slow' in outcome) return errorItem('rules-too-slow', outcome.slow, { file });
+  if ('slow' in outcome) return errorItem('rules-too-slow', outcome.slow, { file: copy?.nameOf?.(file) ?? file });
   return crashError(file, outcome, copy);
 }
