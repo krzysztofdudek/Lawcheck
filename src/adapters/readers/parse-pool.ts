@@ -18,7 +18,7 @@ const MOST_LOST = 8;
 const YOUNG_MB = 64;
 
 // The longest file a thread of the pool takes. V8 does not always end the thread alone when its objects outgrow its heap: 5 MiB of C# ended the whole process. So the heap leaves a wide margin over what the densest text of this length was found to need, and a longer file is parsed by the command or by a thread of its own.
-export const POOL_CHARS = 256 * 1024;
+export const POOL_CHARS = 192 * 1024;
 export const POOL_HEAP_BYTES = 192 * MiB;
 
 type Parsed = ParseAnswer | typeof ALONE;
