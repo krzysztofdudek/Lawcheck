@@ -1,5 +1,7 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { ChildProcess } from 'node:child_process';
+import { channel } from 'node:diagnostics_channel';
 import type { Doors } from '../../dist/app/run.js';
 import type { ProjectRun, RuleTask, ServingProject } from '../../dist/core/doors/rules.js';
 import { HEAVY_BYTES } from '../../dist/core/report/limits.js';
@@ -7,6 +9,7 @@ import { GIT_ENV } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
 import { turn } from '../harness/time.ts';
 import { CHECK, FILES, onRepository, PROJECT, rule } from './project-bench.ts';
+import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
 
 const LONG = `// ${'x'.repeat(HEAVY_BYTES)}\n`;
@@ -162,5 +165,25 @@ test('test 2166: a rule that ends while its ask for a long file waits for the ot
     const { code, stdout } = await inside(repo, CHECK, GIT_ENV, watched);
     assert.deepEqual([code, waited > 0, parsed], [2, true, []], stdout);
     assert.ok(stdout.includes('.lawcheck/rules/whole.mjs  error[rule-crashed]  throws on the whole project: mine'), stdout);
+  });
+});
+
+test('test 2167: a rule that gives way while its runner starts sends it nothing when the runner is ready after all', async () => {
+  await withRule('export const check = () => [];\n', async (root, ruleFile) => {
+    const giveUp = new AbortController();
+    const sent: unknown[] = [];
+    let child: ChildProcess | null = null;
+    const onStart = (message: unknown) => void ({ process: child } = message as { process: ChildProcess });
+    channel('child_process').subscribe(onStart);
+    try {
+      const ended = runRule({ root, rule: 'r', ruleFile, files: [], filesOf, giveUp: giveUp.signal });
+      child!.send = (told: unknown) => (sent.push(told), true);
+      giveUp.abort();
+      child!.emit('message', { kind: 'ready' });
+      assert.ok('slow' in (await ended));
+      assert.deepEqual(sent, []);
+    } finally {
+      channel('child_process').unsubscribe(onStart);
+    }
   });
 });

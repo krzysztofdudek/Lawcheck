@@ -1560,6 +1560,14 @@
     "killedBy": "test 2166: a rule that ends while its ask for a long file waits for the others has that file parsed for nobody"
   },
   {
+    "id": "ended-rule-hears-nothing",
+    "promise": "test 2167",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "    if (this.settled) return;\n    const message",
+    "replace": "    const message",
+    "killedBy": "test 2167: a rule that gives way while its runner starts sends it nothing when the runner is ready after all"
+  },
+  {
     "id": "project-long-named",
     "promise": "test 2161",
     "file": "src/adapters/rule-host/rule-run.ts",
