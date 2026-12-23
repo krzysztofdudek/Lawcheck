@@ -2311,7 +2311,8 @@
         "tests/unit/rules.test.ts",
         "tests/contract/topics.test.ts",
         "tests/unit/args.test.ts",
-        "tests/environments/age-gate.test.ts"
+        "tests/environments/age-gate.test.ts",
+        "tests/acceptance/tap.test.ts"
       ],
       [
         "tests/environments/shapes.test.ts",
@@ -2454,7 +2455,8 @@
         "tests/contract/skips.test.ts",
         "tests/unit/providers-ollama.test.ts",
         "tests/unit/providers-codex.test.ts",
-        "tests/security/path-entries.test.ts"
+        "tests/security/path-entries.test.ts",
+        "tests/unit/tap.test.ts"
       ]
     ],
     "win32": [
@@ -2632,7 +2634,9 @@
         "tests/unit/args.test.ts",
         "tests/contract/docs-vercel.test.ts",
         "tests/unit/providers-google.test.ts",
-        "tests/security/old-git.test.ts"
+        "tests/security/old-git.test.ts",
+        "tests/acceptance/tap.test.ts",
+        "tests/unit/tap.test.ts"
       ],
       [
         "tests/properties/git-states.test.ts",
@@ -2787,7 +2791,8 @@
         "tests/limits/hook-fit.test.ts",
         "tests/unit/providers-google.test.ts",
         "tests/contract/docs-vercel.test.ts",
-        "tests/contract/skips.test.ts"
+        "tests/contract/skips.test.ts",
+        "tests/unit/tap.test.ts"
       ],
       [
         "tests/contract/codes.test.ts",
@@ -2839,7 +2844,8 @@
         "tests/unit/providers-openai-compatible.test.ts",
         "tests/unit/args.test.ts",
         "tests/acceptance/stability-result.test.ts",
-        "tests/unit/providers-gemini-cli.test.ts"
+        "tests/unit/providers-gemini-cli.test.ts",
+        "tests/acceptance/tap.test.ts"
       ],
       [
         "tests/properties/git-states.test.ts",

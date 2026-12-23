@@ -105,4 +105,24 @@ In [the workflow](ci.md#_2-add-the-workflow), add `security-events: write` to `p
 
 The upload step runs after exit 1 too. After exit 2, Lawcheck writes no file and the step fails. A private repository needs GitHub Code Security and `actions: read`.
 
+## 4. Keep a result for each rule
+
+`lawcheck check --tap` prints [TAP 14](commands.md#tap) with one line for each rule, so the log of the job shows which rules hold. It judges every file, and debt does not fail it. Add this step to [the workflow](ci.md#_2-add-the-workflow) after the check. It runs after a failed check too, and keeps the output as an artifact:
+
+<!-- example: tap-steps -->
+```yaml
+- name: One result for each rule
+  if: ${{ !cancelled() }}
+  shell: bash
+  run: npx --no-install lawcheck check --tap | tee "$RUNNER_TEMP/lawcheck.tap"
+- name: Keep the results
+  if: ${{ !cancelled() }}
+  uses: actions/upload-artifact@v4
+  with:
+    name: lawcheck-tap
+    path: ${{ runner.temp }}/lawcheck.tap
+```
+
+`shell: bash` keeps the exit code of the check behind the pipe. GitHub sets the base of a pull request itself; on a push, pass `--base "$BEFORE"` as the check step does.
+
 Next: [A law shared by a team](team.md)

@@ -916,9 +916,7 @@ A pattern with a slash inside a brace means the patterns it writes out, so `{app
 
 ## 252. `check --tap` gives every rule a result
 
-(not built yet)
-
-`check --tap` judges every file and prints TAP 14: one line for each rule of the law, then one for each code Lawcheck reports itself, always the same ones. A plain `not ok` is exactly what makes the run exit 1. A rule that has only debt, or is advisory, is `not ok` with `# TODO` and the reason; a rule that judged no file is `# SKIP`. With exit 2 there is a `Bail out!` and no line for any rule.
+`check --tap` judges every file and prints TAP 14: one line for each rule of the law, then one for each code Lawcheck reports itself, always the same ones. A plain `not ok` is exactly what makes the run exit 1. A rule that has only debt, or is advisory, is `not ok` with `# TODO` and the reason; a rule that judged no file is `# SKIP`. With exit 2 there is a `Bail out!` and no line for any rule. A missing review counts for its rule and fails its line exactly where `check --full` fails on it.
 
 Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does not fail the run, and none for a run with no result.
 

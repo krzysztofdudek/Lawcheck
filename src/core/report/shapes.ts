@@ -62,6 +62,14 @@ export interface Next {
   text: string;
 }
 
+// One result line of check --tap: a rule of the law, or a code Lawcheck reports itself.
+export interface ResultLine {
+  name: string;
+  advisory: boolean;
+  // Why it judged no file, or null when it did.
+  skip: string | null;
+}
+
 export interface Report {
   mode: 'change' | 'full' | 'paths';
   base: string | null;
@@ -77,4 +85,6 @@ export interface Report {
   note?: string | null;
   // The folder of --law or the ref of --law-from, or null.
   law?: string | null;
+  // Set for check --tap alone, in the order of its lines.
+  results?: ResultLine[];
 }

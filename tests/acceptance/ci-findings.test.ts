@@ -226,3 +226,23 @@ test('S7-14: the CI page says a missing review fails only a changed file, and a 
     assert.ok(!bound.stdout.includes('src/core/price.ts  error[not-reviewed]'), bound.stdout);
   });
 });
+
+test('test 2238: the step of docs/ci-findings.md prints one result for each rule, keeps it in a file and keeps the exit code of the check', async () => {
+  assert.ok(sections(findings).includes('## 4. Keep a result for each rule'));
+  const [step, keep] = parse(example('tap-steps')) as (Step & { if?: string; shell?: string })[];
+  assert.deepEqual([step!.if, step!.shell, keep!.if], ['${{ !cancelled() }}', 'bash', '${{ !cancelled() }}']);
+  assert.equal(keep!.uses, 'actions/upload-artifact@v4');
+  assert.deepEqual(keep!.with, { name: 'lawcheck-tap', path: '${{ runner.temp }}/lawcheck.tap' });
+  await inTemp(async (dir) => {
+    const work = clone(dir, { '.gitignore': 'node_modules/\n', '.lawcheck/law.yaml': ANNOTATED_LAW, '.lawcheck/rules/no-console.mjs': NO_CONSOLE, '.lawcheck/rules/no-todo.mjs': NO_TODO });
+    standIn(work);
+    write(work, 'src/core/total.ts', 'console.log(1);\n');
+    write(dir, 'runner-temp/.keep', '');
+    write(dir, 'step.sh', `${step!.run}\n`);
+    // GitHub runs a step of shell: bash so.
+    const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', join(dir, 'step.sh')], { cwd: work, env: { ...GIT_ENV, npm_config_update_notifier: 'false', RUNNER_TEMP: join(dir, 'runner-temp'), GITHUB_BASE_REF: 'main', GITHUB_ACTIONS: 'true' }, encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /^TAP version 14\n1\.\.8\nnot ok 1 - no-console\n/);
+    assert.equal(readFileSync(join(dir, 'runner-temp', 'lawcheck.tap'), 'utf8'), run.stdout);
+  });
+});

@@ -169,7 +169,7 @@ More: lawcheck docs
 ## check
 
 ```text
-usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
+usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json | --tap]
        lawcheck check <path or pattern>... [--law <folder>] [--json]
 ```
 
@@ -219,6 +219,44 @@ With `--strict`, `check` judges every file as `--full` does. It holds the debt t
 The run exits 1 on an error in debt. The first line counts those errors apart, as `2 errors in debt`. A run with no such debt passes. `--strict` includes `--full`, so giving both is the same as giving `--strict`. `--strict` takes the other flags of `check`, and no paths.
 
 `--strict` needs a verdict for every file that an `enforced` [reviewer rule](concepts.md#reviewer-rule) binds, old files included. A file with no verdict is a `not-reviewed` error. The `next:` line then names `lawcheck check --strict --review`, which asks the reviewer about the old files too. Its first run can ask about every file of the repository. A check with `--review` and without `--strict` leaves the old files out.
+
+### --tap
+
+`--tap` judges every file as `--full` does and prints TAP 14, the Test Anything Protocol, with one result for each rule. A tool that reads test results then shows which rules hold.
+
+```text
+$ lawcheck check --tap --base main
+```
+
+```output
+TAP version 14
+1..7
+not ok 1 - no-console
+  ---
+  message: 1 error in 1 file
+  findings:
+    - "src/core/report.ts:2  writes to the terminal with console.log"
+  ...
+ok 2 - forbidden-use # SKIP no type has may_use
+ok 3 - untyped-file # SKIP the law has no required
+ok 4 - uses-not-read # SKIP no type has may_use
+ok 5 - waiver-unknown-rule
+ok 6 - waiver-without-reason
+ok 7 - waiver-unused
+```
+
+Each rule of the law has one line, in the order of the law. After them stand six [codes](codes.md) of Lawcheck, always the same: `forbidden-use`, `untyped-file`, `uses-not-read` and the three codes of [waivers](waivers.md). A `not-reviewed` or a `too-large-to-review` stands on the line of its reviewer rule.
+
+| Line | What it says |
+|---|---|
+| `ok` | no finding |
+| `not ok` | a finding that makes the run exit 1. The block under it lists up to 50 such findings, and `more:` counts the rest |
+| `not ok` with `# TODO` | findings that do not fail the run: an `advisory` rule, debt, or other warnings. The reason counts them |
+| `ok` with `# SKIP` | the line judged no file: no type lists the rule, no file has such a type, or the law has no `may_use` or `required` |
+
+A line is a `not ok` with no `# TODO` exactly when it makes the run exit 1, and the exit code is that of `check --full` with the same flags. A missing review is such a finding when `check --full` fails on it: in a changed file, under an `enforced` rule. In a file outside the change it is debt, and its line has `# TODO`. With `--strict` debt is an error, so its line is a plain `not ok`. A reader that counts `# TODO` as skipped shows a rule with debt as skipped.
+
+A run that ends with exit 2 prints no result for any rule. It prints `Bail out!` with the first error, such as `Bail out! .lawcheck/law.yaml:3 law-invalid: unknown key 'rulez' at the top of the law`. TAP prints no note and no `next:` line. `--tap` does not go with `--json` or with paths.
 
 ### --base `<ref>`
 

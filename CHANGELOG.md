@@ -29,6 +29,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - `lawcheck check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck`, so you can try a law without copying it over the one in force. The run records nothing. The JSON of `check` holds the folder, or the ref of `--law-from`, in `scope.law`, and the JSON of `try` holds the folder in `law` (`lawcheck docs commands`).
 - `lawcheck try --rule-file <file>` runs a script rule from a file that the law does not hold yet, and `--types <ids>` runs a script rule on the files of those types. The JSON of `try` holds them in `rule_file` and `types`.
 - `lawcheck prime` now tells the agent to try a new script rule with `try --rule-file` before it goes into the law.
+- `lawcheck check --tap` judges every file and prints TAP 14 with one result for each rule of the law and for six codes of Lawcheck, so a tool that reads test results can show which rules hold. A line is a plain `not ok` only when it makes the run exit 1; debt and advisory findings are `# TODO`, and a run with exit 2 prints `Bail out!` (`lawcheck docs commands`).
 
 ### Changed
 
@@ -56,6 +57,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The `next:` line that names `lawcheck check --review` counted only the reviews that block, so the run it named could need more reviewer calls than it said, and stop at `reviewer.max_calls`. It now counts every call, those of advisory rules included.
 - The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent. When you move a type, the note now also names each rule the type gets or loses from its new and old parents.
 - After a companion returned, `tree()` or `uses()` on a file it had kept said that its call of `check` had ended. It now names `companion`.
 - A script rule that wrote a message with a missing part to the channel of its process could end the run with `internal`. It now stops with `rule-crashed`.

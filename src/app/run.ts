@@ -8,6 +8,7 @@ import { tryRule } from '../commands/try/try.js';
 import { internalError, usage } from '../core/report/errors.js';
 import { safeJson, safeText } from '../core/text/escapes.js';
 import { renderErrors } from '../output/errors.js';
+import { renderBailOut } from '../output/tap.js';
 import { PROGRAM_USAGE, USAGE } from '../output/usage.js';
 import { commandNamed, readArguments } from '../steps/opening/args.js';
 import type { CommandName } from '../steps/opening/args.js';
@@ -44,12 +45,16 @@ export async function run(argv: string[], given: Given, checking: Command = chec
   const { hide, hiddenJson } = given.keys;
   const json = argv.includes('--json');
   const answer = await answerTo(argv, given, { ...COMMANDS, check: checking });
-  const { code, stdout } = 'errors' in answer ? ofErrors(answer, { json, hide, command: commandNamed(argv) }) : answer;
+  const command = commandNamed(argv);
+  const tap = !json && command === 'check' && argv.includes('--tap');
+  const { code, stdout } = 'errors' in answer ? ofErrors(answer, { json, hide, command, tap }) : answer;
   return { code, stdout: json ? safeJson(hiddenJson(stdout)) : safeText(stdout) };
 }
 
-function ofErrors({ errors, calls = 0 }: Exclude<Answer, Result>, printing: Parameters<typeof renderErrors>[1]): Result {
-  return { code: 2, stdout: renderErrors(errors, { ...printing, calls }) };
+type ErrorsPrinting = Parameters<typeof renderErrors>[1] & { tap: boolean };
+
+function ofErrors({ errors, calls = 0 }: Exclude<Answer, Result>, { tap, ...printing }: ErrorsPrinting): Result {
+  return { code: 2, stdout: tap ? renderBailOut(errors, printing.hide) : renderErrors(errors, { ...printing, calls }) };
 }
 
 function printedAtOnce(argv: string[], version: () => string): string | null {

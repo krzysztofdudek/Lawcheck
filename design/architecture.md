@@ -52,6 +52,7 @@ Two runs in one process share nothing when each has its own `Keys` and its own c
 | `src/commands/check/check.ts` | the command `check`: the order of its steps, and the findings each of them gives |
 | `src/commands/check/options.ts`, `src/commands/check/front.ts` | its options with the commands its next steps name, and the law and the files it opens |
 | `src/commands/check/old.ts` | the old findings of the changed files, moved to the debt |
+| `src/commands/check/results.ts` | the lines of `--tap`: each rule and code, and why one judged no file |
 | `src/commands/check/notes.ts`, `src/commands/check/answer.ts` | the notes of the report, and the report as text, as JSON and as the SARIF file |
 | `src/commands/explain/explain.ts` | the command `explain`, and its answer for a file that is there |
 | `src/commands/explain/typed.ts`, `src/commands/explain/untyped.ts`, `src/commands/explain/absent.ts` | what it says of the type of a file, of a file with no type, and of a path with no file |
@@ -120,6 +121,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/output/safe.ts` | a text with its keys masked and its characters escaped, and the JSON document of a command |
 | `src/output/check.ts`, `src/output/check-notes.ts` | the report of `check`, and its lines on a changed law and on added waivers |
 | `src/output/sarif.ts` | the report as a SARIF log |
+| `src/output/tap.ts` | the report as TAP, one result for each rule, and the bail out of a run with none |
 | `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, and their next step for the command that ran |
 | `src/output/explain-file.ts`, `src/output/explain-law.ts`, `src/output/explain-tree.ts` | what `explain` says of a file, of a folder, a type or a rule, and of a syntax tree |
 | `src/output/try.ts`, `src/output/doctor.ts`, `src/output/init.ts`, `src/output/docs.ts` | what each of these commands prints |
@@ -254,7 +256,6 @@ Version 0.2.0 still brings the modules below. Each has its folder and its type a
 | File | What it will hold (not built yet) | Decision |
 |---|---|---|
 | `src/core/law/languages.ts` | the ids that `language` takes, held equal to those of the readers by a test | [250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it) |
-| `src/output/tap.ts` | the report as TAP | [252](decisions.md#252-check---tap-gives-every-rule-a-result) |
 
 ## The plugin
 
