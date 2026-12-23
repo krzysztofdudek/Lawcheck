@@ -27,6 +27,6 @@
     "repository": "t3code",
     "change": "new",
     "finding": "^\\.lawcheck/law\\.yaml:\\d+  debt warning\\[uses-not-read\\]  mobile  21 files of type mobile name Swift types that are not followed, because no Package\\.swift says which files share a module$",
-    "changelog": "- `lawcheck check` warns with `uses-not-read` when no `Package.swift` says which Swift files share a module, as in a project that Xcode, Tuist or Bazel builds. The uses between such files are not followed, so a list over them can look kept while a file breaks it. `lawcheck doctor` names the project (`lawcheck docs languages`)."
+    "changelog": "- `lawcheck check` warns with `uses-not-read` when no `Package.swift` says which Swift files share a module, as in a project that Xcode, Tuist or Bazel builds. The uses between such files are not followed, so a list over them can look kept while a file breaks it. `lawcheck doctor` counts the files, and names a project of Xcode, XcodeGen or Tuist (`lawcheck docs languages`)."
   }
 ]
