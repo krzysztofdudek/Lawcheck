@@ -9,8 +9,6 @@ export const SLOW_TESTS: Record<string, Slow> = {
   "tests/properties/contents.test.ts > I-lines-1: for any text of a judged file, every finding lies inside it, and the text and JSON forms agree": { fixed: 0, measured: { darwin: 24_953, linux: 12_949, win32: 66_110 } },
   // Measured on CI runs 43762617467 and 43764121085: 25 sequences of git commands, each followed by seven runs of the tool.
   "tests/properties/git-states.test.ts > I-git-3: in any state a sequence of git commands leaves, a check changes nothing in git, its change gives what --full gives for those files, and it prints the same from below the root and twice": { fixed: 0, measured: { darwin: 82_146, linux: 56_267, win32: 231_038 } },
-  // Measured in one run on a rented Linux machine: 25 repositories with a change of three files, each checked in the change and with --full.
-  "tests/properties/old-findings.test.ts > test 2072: for any two texts of three files, moved or not, exactly the findings the change brings block, in the change and with --full, whether it is staged, committed or neither": { fixed: 0, measured: { linux: 24_087 } },
   // Measured on CI runs 43762617467 and 43764121085: 25 laws, each printed back type by type and rule by rule.
   "tests/properties/law.test.ts > I-law-1: an accepted law is printed back by explain, every type and every rule whole": { fixed: 0, measured: { darwin: 19_307, linux: 20_115, win32: 69_905 } },
   // Measured on CI runs 43762617467 and 43764121085: 25 sample repositories with generated names, three runs of the tool each.

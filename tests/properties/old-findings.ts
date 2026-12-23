@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
-import { git } from '../acceptance/helpers.ts';
-import { bothWays, lawOf, onBranch, put, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
+import { check, git } from '../acceptance/helpers.ts';
+import { lawOf, onBranch, put, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
 import { tool } from './support.ts';
 import type { Speed } from './support.ts';
 
@@ -26,6 +26,12 @@ interface Case {
   state: 0 | 1 | 2;
 }
 
+interface Found {
+  file: string;
+  message: string;
+  debt: boolean;
+}
+
 const text = fc.array(fc.constantFrom('foo', 'bar', 'x'), { maxLength: 5 });
 const each = <T>(of: fc.Arbitrary<T>) => fc.array(of, { minLength: NAMES.length, maxLength: NAMES.length });
 const cases: fc.Arbitrary<Case> = fc.record({ before: each(text), now: each(text), moves: each(fc.boolean()), state: fc.constantFrom(0, 1, 2) });
@@ -42,7 +48,7 @@ function expected({ before, now }: Case): string[] {
   });
 }
 
-async function holds(one: Case): Promise<void> {
+async function holds(one: Case, args: string[]): Promise<void> {
   const before = Object.fromEntries(NAMES.map((name, i) => [pathOf(name, false), textOf(name, one.before[i]!)]));
   await onBranch({ ...FILES, ...before }, async (repo) => {
     for (const path of Object.keys(before)) rmSync(join(repo, path));
@@ -50,13 +56,14 @@ async function holds(one: Case): Promise<void> {
     put(repo, Object.fromEntries(NAMES.map((name, i) => [paths[i]!, textOf(name, one.now[i]!)])));
     if (one.state > 0) git(repo, 'add', '-A');
     if (one.state > 1) git(repo, 'commit', '-q', '--allow-empty', '-m', 'change');
-    const { change } = await bothWays(repo);
-    const blocking = change.findings.filter(({ debt }) => !debt);
+    const { findings }: { findings: Found[] } = JSON.parse((await check(repo, ...args, '--base', 'main', '--json')).stdout);
+    const blocking = findings.filter(({ debt }) => !debt);
     assert.deepEqual(blocking.map(({ file, message }) => `${paths.indexOf(file)} ${message.replace(/\d+ /, '')}`).sort(), expected(one).sort());
   });
 }
 
-export function onlyNewFindingsBlock(speed: Speed): Promise<void> {
+// The change and --full are held to the same truth, each in a test of its own.
+export function onlyNewFindingsBlock(speed: Speed, ...args: string[]): Promise<void> {
   const classes = {
     'a finding that is new': (one: Case) => expected(one).length > 0,
     'old findings alone': (one: Case) => expected(one).length === 0 && one.now.some((words) => count(words, 'foo') > 0),
@@ -64,5 +71,5 @@ export function onlyNewFindingsBlock(speed: Speed): Promise<void> {
     staged: (one: Case) => one.state === 1,
     committed: (one: Case) => one.state === 2,
   };
-  return tool(speed, cases, { classes }, holds);
+  return tool(speed, cases, { classes }, (one) => holds(one, args));
 }
