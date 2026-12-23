@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MessageChannel } from 'node:worker_threads';
+import { askMainThread } from '../../dist/adapters/git/channel.js';
 import * as ends from '../../dist/adapters/processes/end-program.js';
 import { findProgram } from '../../dist/adapters/processes/find-program.js';
 import * as tables from '../../dist/adapters/processes/process-table.js';
@@ -11,6 +13,7 @@ import { Runs, runAndWait } from '../../dist/adapters/processes/run-program.js';
 import { startProgram } from '../../dist/adapters/processes/start-program.js';
 import { withScene } from './guard-scene.ts';
 import { looked } from '../harness/time.ts';
+import { wokenEarly } from '../harness/wakes.ts';
 
 const { createdIn, descendantsIn, ticksAt } = tables;
 type Listed = { pids: number[]; floor?: string; since?: Map<number, string>; gone?: string; ended?: Map<number, string> };
@@ -372,4 +375,13 @@ test('test 2291: git that ends with status 0 before it has read its input is an 
     assert.match(reply.error?.code ?? 'none', /^(EPIPE|EOF)$/);
     assert.equal(reply.status, 0);
   }
+});
+
+test('test 2440: a command that is woken before its git has ended still gets the answer, however close to its next look the answer comes', () => {
+  const { port1: main, port2: command } = new MessageChannel();
+  const flag = new Int32Array(new SharedArrayBuffer(4));
+  const answer = () => main.postMessage({ error: null, status: 7, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() });
+  const reply = wokenEarly(flag, answer, () => askMainThread(command, flag, { program: 'git', args: [], root: '/', env: {} }));
+  main.close();
+  assert.equal(reply.status, 7);
 });

@@ -15,11 +15,17 @@ import { safeText } from './core/text/escapes.js';
 import { useKeys } from './keys.js';
 import { readFromCommand } from './protocol/command-thread.js';
 import type { CommandStart } from './protocol/command-thread.js';
+import { lastStep } from './protocol/progress-layout.js';
 import { RunEnding } from './run-ending.js';
 import { commandNamed } from './steps/opening/args.js';
 import { watchMemory, watchSteps } from './watches.js';
 
-function passOnTo(ending: RunEnding, worker: Worker, heapError: () => ErrorItem): void {
+interface Watched {
+  progress: SharedArrayBuffer;
+  heapError: () => ErrorItem;
+}
+
+function passOnTo(ending: RunEnding, worker: Worker, { progress, heapError }: Watched): void {
   worker.on('message', (data: unknown) => {
     if (ending.leaving) return;
     const message = readFromCommand(data);
@@ -28,8 +34,9 @@ function passOnTo(ending: RunEnding, worker: Worker, heapError: () => ErrorItem)
     else ending.writeOut(message.stdout, message.code);
   });
   worker.on('error', (error) => ending.fail(isHeapFull(error) ? heapError() : internalError(error)));
+  // Node ends the thread by itself once it has nothing left to wait for, also when the event it waited for was lost.
   worker.on('exit', () => {
-    if (!ending.writing) ending.fail(internalError(new Error('the command ended without a result')));
+    if (!ending.writing) ending.fail(internalError(new Error(`the command ended without a result while ${lastStep(progress).what}`)));
   });
 }
 
@@ -70,7 +77,7 @@ export function start(): void {
     stderr: false,
   });
   watchSteps(progress, ending);
-  passOnTo(ending, worker, watchMemory(progress, ending, command ?? 'check'));
+  passOnTo(ending, worker, { progress, heapError: watchMemory(progress, ending, command ?? 'check') });
 }
 
 function startedFile(): string | null {

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, closeSync, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, closeSync, constants, existsSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { append, D, D_PATH, GIT_ENV, inTemp, newRepository, pathWith, programDir, setRule, startLawcheck, withSample, write } from '../acceptance/helpers.ts';
+import { append, D, D_PATH, GIT_ENV, inTemp, LAW, newRepository, pathWith, programDir, setRule, startLawcheck, withSample, write } from '../acceptance/helpers.ts';
 import { CLI, platformSkip, startByHand, startProgram, waitUntil } from '../harness/tool.ts';
 import { assertSameText, run } from './support.ts';
 
@@ -293,5 +294,49 @@ test('test 1904: a signal after the whole result is written leaves the result, i
     assert.equal(result.stdout, 'lawcheck: PASS  nothing changed against main\n');
     assert.equal(result.stderr, '');
     assert.equal(result.code, 0);
+  });
+});
+
+// The read of a pipe that nobody writes stands for any call of the system that does not return, such as one on a network drive that is gone: Node cannot end a thread inside it. A pipe opens for writing without a wait only once its reader is inside the call.
+test('test 2441: a run whose command stands in a call of the system that never returns ends as stopped at a signal', async (t) => {
+  const skipped = platformSkip('the whole test');
+  if (skipped !== null) return t.skip(skipped);
+  await withSample(async (s, dir) => {
+    const pipe = join(dir, 'pipe');
+    const hook = join(dir, 'hook.mjs');
+    execFileSync('mkfifo', [pipe]);
+    writeFileSync(hook, `import { isMainThread } from 'node:worker_threads';\nimport { readFileSync } from 'node:fs';\nif (!isMainThread) readFileSync(${JSON.stringify(pipe)}, 'utf8');\n`);
+    const running = startLawcheck(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href] });
+    let held: number | null = null;
+    const isRead = () => {
+      try {
+        held = openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK);
+        return true;
+      } catch {
+        // ENXIO: the command has not opened the pipe yet.
+        return false;
+      }
+    };
+    try {
+      assert.ok(await waitUntil(isRead, 'RUN_BUDGET_MS'), 'the command did not read the pipe');
+      running.kill('SIGTERM');
+      const result = await running.ended;
+      assert.match(result.stdout, /^error\[stopped\] {2}stopped by SIGTERM$/m);
+      assert.equal(result.code, 2);
+    } finally {
+      if (held !== null) closeSync(held);
+    }
+  });
+});
+
+test('test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'hook.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) WebAssembly.instantiate = () => new Promise(() => undefined);\n");
+    writeFileSync(join(s, '.lawcheck/law.yaml'), `${LAW}  cs:\n    paths: ["cs/**"]\n    may_use: [cs]\n`);
+    write(s, 'cs/App.cs', 'class App { }\n');
+    const result = await run(s, ['check', '--base', 'main'], { node: ['--import', pathToFileURL(hook).href], internal: true, stderr: /unsettled top-level await/ });
+    assert.equal(result.code, 2);
+    assert.match(result.stdout, /^error\[internal\] {2}the command ended without a result while reading the uses of cs\/App\.cs$/m);
   });
 });

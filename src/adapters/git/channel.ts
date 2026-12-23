@@ -7,12 +7,9 @@ import { Runs } from '../processes/run-program.js';
 export function askMainThread(port: MessagePort, flag: Int32Array, request: GitRequest): GitReply {
   Atomics.store(flag, 0, 0);
   port.postMessage(request);
-  for (;;) {
-    Atomics.wait(flag, 0, 0);
-    const reply = receiveMessageOnPort(port);
-    if (reply !== undefined) return readGitReply(reply.message);
-    Atomics.store(flag, 0, 0);
-  }
+  // The notify of the answer before this one can come only now and wake the thread with nothing to read. So the flag alone says that the answer is there, and nothing but the next request takes it down: taken down after an early wake, it could take the word of this answer with it, and the thread would wait for ever.
+  while (Atomics.load(flag, 0) === 0) Atomics.wait(flag, 0, 0);
+  return readGitReply(receiveMessageOnPort(port)!.message);
 }
 
 export function serveGit(port: MessagePort, flag: SharedArrayBuffer): Runs {

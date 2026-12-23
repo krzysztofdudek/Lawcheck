@@ -953,6 +953,10 @@ What a signal makes the run say, its result as stopped or the line on standard e
 
 One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
 
+A thread inside a call of the system that does not return, such as a read from a network drive that is gone, cannot be ended by Node, and `process.exit` waits for it as well. When the command's worker has not ended after the same second, the run puts a shell in its own place that only exits with the code, as a run that ends for its memory does. The guard then ends the runners and removes the folders. Windows has no such call, so there the run still waits for the thread.
+
+A worker that has nothing left to wait for ends by itself, also when the event it waited for was lost. The run then ends as `internal` and names the last step.
+
 The second is not shorter on purpose. A run that nothing holds never reaches it, but on a busy machine the end of a killed git can take more than 100 milliseconds, and the run would then call `process.exit`, which this decision avoids. A module of the user that sends or writes something once the work is done also gets that time.
 
 Why: decision [232](#232-a-run-ends-the-commands-worker-before-it-exits) ended the worker first, and runs of 0.1.0 still wrote their whole result and never ended. The thread that waits needs no worker. V8 compiles functions of the main thread on background threads. When such a thread needs memory while a collection runs and the heap is far past its limit, it asks the main thread to collect and waits. `process.exit` ends the background threads before it lets go of the heap, so the main thread waits for the thread that waits for it. A large result makes this likely, because its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, and that frees the thread.
