@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chosenTests, holding, ID } from '../harness/chosen.ts';
+import { SEED } from '../numbers.ts';
 import { groupDirs, ROOT, setFiles } from '../harness/sets.ts';
 import { readPlan } from '../harness/shards.ts';
 
@@ -78,6 +79,9 @@ function commitSet(os: Os, system: 'win32' | 'darwin', tests: string): Part[] {
 export const FAULT_MACHINES = 6;
 const faultIds = (faults: string): string[] => faults.split(/[ ,]+/).filter(Boolean);
 
+// What tests/run.ts gives the tests of a nightly run. A machine that starts the runner of the faults itself gives the same, so each fault meets its test as in a run of the whole list.
+const AS_NIGHTLY = `LAWCHECK_SPEED=nightly LAWCHECK_SEED=${SEED}`;
+
 // The first machine of a whole run starts the faults through their test file, which also holds the tests of the runner itself, so those run once.
 function planted({ tests, changed = '', faults = '' }: Chosen): Part[] {
   const whole: Omit<Part, 'name' | 'run'> = { job: 'sabotage', os: 'ubuntu-latest', offline: true };
@@ -89,7 +93,7 @@ function planted({ tests, changed = '', faults = '' }: Chosen): Part[] {
     const share = `${i + 1}/${count}`;
     const name = `planted faults ${share}`;
     if (narrow.length === 0 && i === 0) return { ...whole, name, run: `LAWCHECK_FAULT_PART=${share} ${runner('sabotage')}`, files };
-    return { ...whole, name, run: ['node tests/sabotage/run.ts --part', share, ...narrow].join(' ') };
+    return { ...whole, name, run: [AS_NIGHTLY, 'node tests/sabotage/run.ts --part', share, ...narrow].join(' ') };
   });
 }
 

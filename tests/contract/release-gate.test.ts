@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import { GIT_IMAGES } from '../environments/matrix.ts';
 import { chosenTests } from '../harness/chosen.ts';
 import { ROOT } from '../harness/sets.ts';
+import { SEED } from '../numbers.ts';
 import { testFolder } from '../harness/tool.ts';
 import { disttag, gateRun, JUDGE, packageProblem, tagProblem, WHOLE } from '../release/allowed.ts';
 import { leave, linuxRun, MARK, marked, rowsOf, verdict, type Found } from '../release/gate.ts';
@@ -360,14 +361,15 @@ test('test 2410: every planted fault, one added to the list too, runs on exactly
   assert.ok(FAULT_MACHINES <= 8);
   assert.deepEqual(shares(faultRuns()), numbered(FAULT_MACHINES));
   assert.ok(faultRuns()[0]!.endsWith('node tests/run.ts nightly --group sabotage'));
-  for (const run of faultRuns().slice(1)) assert.match(run, /^node tests\/sabotage\/run\.ts --part \d+\/\d+$/);
+  for (const run of faultRuns().slice(1)) assert.match(run, /^LAWCHECK_SPEED=nightly LAWCHECK_SEED=\d+ node tests\/sabotage\/run\.ts --part \d+\/\d+$/);
 });
 
 test('test 2411: the release gate runs the faults of a change, or the faults named, on runs of chosen parts alone, and refuses anything else in those inputs', () => {
   const [one, other] = readEntries(readFileSync(join(ROOT, 'tests', 'sabotage', 'list.json'), 'utf8')).map((entry) => entry.id);
   const changed = 'abcdef0123456789abcdef0123456789abcdef01';
-  assert.deepEqual(faultRuns({ changed }), numbered(FAULT_MACHINES).map((share) => `node tests/sabotage/run.ts --part ${share} --changed ${changed}`));
-  assert.deepEqual(faultRuns({ faults: `${one},${other}` }), numbered(2).map((share) => `node tests/sabotage/run.ts --part ${share} ${one} ${other}`));
+  const asNightly = `LAWCHECK_SPEED=nightly LAWCHECK_SEED=${SEED}`;
+  assert.deepEqual(faultRuns({ changed }), numbered(FAULT_MACHINES).map((share) => `${asNightly} node tests/sabotage/run.ts --part ${share} --changed ${changed}`));
+  assert.deepEqual(faultRuns({ faults: `${one},${other}` }), numbered(2).map((share) => `${asNightly} node tests/sabotage/run.ts --part ${share} ${one} ${other}`));
   const problems = (chosen: Partial<Chosen>): string[] => inputProblems({ jobs: 'sabotage', tests: '', os: 'all', ...chosen });
   assert.deepEqual([problems({ changed }), problems({ faults: one! })], [[], []]);
   assert.equal(narrowed({ jobs: '', tests: '', os: 'all', changed }), true);
