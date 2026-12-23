@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { StepRecord } from '../../dist/adapters/machine/step-record.js';
+import { openReader } from '../../dist/adapters/readers/rule-reads.js';
+import { RUNES } from '../../dist/adapters/readers/runes.js';
 import type { Doors } from '../../dist/app/run.js';
 import { heapFull, tooManyLines } from '../../dist/core/report/errors.js';
 import { machineBound, memoryCase, runBound } from '../../dist/core/report/limits.js';
@@ -101,6 +103,24 @@ test('test 2144: a check, one by the law of a commit and explain --tree take the
     write(repo, CONFIG, 'memory: much\n');
     assert.equal(await heldBy('explain', 'app/a.ts', '--tree'), new StepRecord().memory().bound / MiB);
   });
+});
+
+test('test 2283: the trees kept for the rules of a run follow the memory it may hold, so a second rule has a file parsed again where no tree may be kept', async () => {
+  const file = { path: 'app/a.ts', text: 'export const a = 1;\n' };
+  const parsesWith = async (bound: number) => {
+    let parses = 0;
+    const createHost: typeof RUNES.createHost = (...given) => {
+      const host = RUNES.createHost(...given);
+      const parse = host.withParsedFile.bind(host);
+      return Object.assign(host, { withParsedFile: (...asked: Parameters<typeof parse>) => (parses++, parse(...asked)) });
+    };
+    const record = Object.assign(new StepRecord(), { memory: () => ({ bound, allowed: bound }) });
+    const bytes = Object.assign(() => Buffer.from(file.text), { startsBinary: () => false });
+    const reader = openReader({ root: '/nowhere', files: [file.path], bytes, ownerOf: () => 'app', typeOf: () => 'app', record, threads: 1 }, { ...RUNES, createHost });
+    for (const rule of ['one', 'two']) assert.equal((await reader.serve([file], `the script rule ${rule}`)('tree', file)).absent, null);
+    return parses;
+  };
+  assert.deepEqual([await parsesWith(1536 * MiB), await parsesWith(0)], [1, 2]);
 });
 
 const LAW = 'lawcheck: 0.1.0\nignored: ["vendor/**"]\ntypes:\n  app:\n    paths: ["app/**"]\n    may_use: [app]\n';
