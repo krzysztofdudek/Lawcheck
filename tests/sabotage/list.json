@@ -1040,7 +1040,46 @@
     "killedBy": "test 1789: a licence header is no shared text in any form of a comment"
   },
   {
-<<<<<<< HEAD
+    "id": "law-folder-cache",
+    "promise": "T7",
+    "file": "src/steps/opening/open-law.ts",
+    "find": "return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds };",
+    "replace": "return { root, at, law, config, from, baseSetting, cacheWrites: true, ...work, kinds };",
+    "killedBy": "test 1968: T7, a run under --law writes no reader cache for the files it reads, so .lawcheck/ holds what it held"
+  },
+  {
+    "id": "law-folder-link",
+    "promise": "T7",
+    "file": "src/adapters/disk/folder-files.ts",
+    "find": "if (stat.isSymbolicLink()) return [{ path, bytes: null }];",
+    "replace": "if (stat.isSymbolicLink()) return [];",
+    "killedBy": "test 1955: under --law a rule file that is a symbolic link is not read, and a law.yaml that is one shows none of its text"
+  },
+  {
+    "id": "rule-file-link",
+    "promise": "I-runner-1",
+    "file": "src/steps/opening/file-rule.ts",
+    "find": "if (disk.isLink(dirname(full), basename(full))) {",
+    "replace": "if (disk.isLink(dirname(full), '')) {",
+    "killedBy": "test 1967: a rule file that is a symbolic link is not read"
+  },
+  {
+    "id": "law-folder-emptied",
+    "promise": "T7",
+    "file": "src/adapters/disk/rule-copy.ts",
+    "find": "return lstatSync(join(top, 'law.yaml'), { throwIfNoEntry: false }) === undefined ? [local, top] : made;",
+    "replace": "return made;",
+    "killedBy": "test 1953: runs at once with other folders, in a repository with no law, each judge by their own folder and leave no .lawcheck behind"
+  },
+  {
+    "id": "law-folder-rules",
+    "promise": "T7",
+    "file": "src/steps/opening/folder-law.ts",
+    "find": "return path === LAW || path.startsWith(RULES_DIR);",
+    "replace": "return path === LAW;",
+    "killedBy": "test 1951: T7, after check and try under --law .lawcheck/ holds the same files with the same bytes, a missing review is a warning, and no pass is recorded"
+  },
+  {
     "id": "try-script-rule-takes-times",
     "promise": "test 122",
     "file": "src/commands/try/options.ts",
@@ -1143,45 +1182,5 @@
     "find": "cap === config.maxCalls ?",
     "replace": "cap !== config.maxCalls ?",
     "killedBy": "test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable"
-=======
-    "id": "law-folder-cache",
-    "promise": "T7",
-    "file": "src/steps/opening/open-law.ts",
-    "find": "return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds };",
-    "replace": "return { root, at, law, config, from, baseSetting, cacheWrites: true, ...work, kinds };",
-    "killedBy": "test 1968: T7, a run under --law writes no reader cache for the files it reads, so .lawcheck/ holds what it held"
-  },
-  {
-    "id": "law-folder-link",
-    "promise": "T7",
-    "file": "src/adapters/disk/folder-files.ts",
-    "find": "if (stat.isSymbolicLink()) return [{ path, bytes: null }];",
-    "replace": "if (stat.isSymbolicLink()) return [];",
-    "killedBy": "test 1955: under --law a rule file that is a symbolic link is not read, and a law.yaml that is one shows none of its text"
-  },
-  {
-    "id": "rule-file-link",
-    "promise": "I-runner-1",
-    "file": "src/steps/opening/file-rule.ts",
-    "find": "if (disk.isLink(dirname(full), basename(full))) {",
-    "replace": "if (disk.isLink(dirname(full), '')) {",
-    "killedBy": "test 1967: a rule file that is a symbolic link is not read"
-  },
-  {
-    "id": "law-folder-emptied",
-    "promise": "T7",
-    "file": "src/adapters/disk/rule-copy.ts",
-    "find": "return lstatSync(join(top, 'law.yaml'), { throwIfNoEntry: false }) === undefined ? [local, top] : made;",
-    "replace": "return made;",
-    "killedBy": "test 1953: runs at once with other folders, in a repository with no law, each judge by their own folder and leave no .lawcheck behind"
-  },
-  {
-    "id": "law-folder-rules",
-    "promise": "T7",
-    "file": "src/steps/opening/folder-law.ts",
-    "find": "return path === LAW || path.startsWith(RULES_DIR);",
-    "replace": "return path === LAW;",
-    "killedBy": "test 1951: T7, after check and try under --law .lawcheck/ holds the same files with the same bytes, a missing review is a warning, and no pass is recorded"
->>>>>>> part3-landing
   }
 ]
