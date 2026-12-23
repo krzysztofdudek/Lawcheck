@@ -2,7 +2,7 @@ import { Stop } from '../../core/report/errors.js';
 import type { Use } from '../../core/uses/use.js';
 import { groupOf, isTooLarge, readerOf } from './choose-reader.js';
 import type { ScriptView, ReadOutcome, RuleFileText, RuleUse, RuleUses } from '../../core/doors/readers.js';
-import { readUses } from './read-uses.js';
+import type { UsesOfRun } from './read-uses.js';
 import type { Reading } from './rule-asks.js';
 
 interface Judged {
@@ -22,11 +22,14 @@ function partsOf(judged: Judged[]): Judged[][] {
   return [...parts.values()];
 }
 
-// The uses the rules of a run ask for. The first ask of a rule reads the uses of every file it judges in the run that no rule has asked for before, at once, so a name-binding group is parsed once per batch and not once per file. The uses of a file do not depend on the batch that reads them, so every rule of the run takes them from the one read that first reached the file.
+// The uses the rules ask for in one portion. The first ask of a rule reads the uses of every file it judges there that no rule has asked for before, at once. The uses of a file do not depend on the batch that reads them, so every rule takes them from the one read that first reached the file.
 export class UsesReads {
   private readonly answers = new Map<string, Promise<RuleUses>>();
 
-  constructor(private readonly reading: Reading) {}
+  constructor(
+    private readonly reading: Reading,
+    private readonly usesOfRun: UsesOfRun,
+  ) {}
 
   forRule(bound: RuleFileText[], asker: string | undefined): (file: RuleFileText) => Promise<RuleUses> {
     let asked = false;
@@ -88,9 +91,7 @@ export class UsesReads {
   }
 
   private outcomeOf(read: Judged[], asker: string | undefined): Promise<ReadOutcome> {
-    const { root, files, bytes, ownerOf, record, grammarDir, cacheWrites } = this.reading.input;
-    const named = { ...(grammarDir === undefined ? {} : { grammarDir }), ...(asker === undefined ? {} : { asker }) };
-    return readUses({ root, files, bytes, ownerOf, record, read, cacheWrites, ownFailures: true, ...named }, this.reading.runes);
+    return this.usesOfRun.read(read, { ownFailures: true, ...(asker === undefined ? {} : { asker }) });
   }
 
   private forRules({ line, answer }: Use): RuleUse {

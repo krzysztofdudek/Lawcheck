@@ -38,7 +38,7 @@ function makeLocal(root: string, local: string): string[] {
   const top = join(root, '.lawcheck');
   return orCannot(() => {
     const made = madeHere(top) ? [top] : [];
-    if (!lstatSync(top).isDirectory()) throw cannot('.lawcheck is no folder');
+    if (!lstatSync(top).isDirectory()) throw new Unwritable('.lawcheck', 'it is no folder');
     if (madeHere(local)) made.unshift(local);
     if (!lstatSync(local).isDirectory()) throw cannot('it is no folder');
     return lstatSync(join(top, 'law.yaml'), { throwIfNoEntry: false }) === undefined ? [local, top] : made;

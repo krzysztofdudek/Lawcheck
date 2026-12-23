@@ -312,7 +312,8 @@
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
     "tests/environments/shapes.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/adapters/disk/settings-files.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -630,6 +631,7 @@
     "tests/environments/git-faults.test.ts",
     "tests/limits/internals.test.ts",
     "tests/limits/signals.test.ts",
+    "tests/limits/writes.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
@@ -981,7 +983,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/resolution.ts": [
     "tests/acceptance/languages.test.ts",
@@ -993,7 +996,8 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/rule-asks.ts": [
     "tests/acceptance/misleading-errors.test.ts",
@@ -1018,7 +1022,21 @@
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
+  ],
+  "src/adapters/readers/run-names.ts": [
+    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/runes-limits.test.ts",
+    "tests/acceptance/uses.test.ts",
+    "tests/acceptance/uses-grammars.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/unit/readers.test.ts",
+    "tests/unit/readers-cache.test.ts",
+    "tests/unit/readers-rules.test.ts",
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/readers/runes.ts": [
     "tests/acceptance/languages.test.ts",
@@ -1099,7 +1117,8 @@
     "tests/unit/rules.test.ts",
     "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts"
+    "tests/unit/runner-shared.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/rule-host/copy-of-rules.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1166,7 +1185,8 @@
     "tests/unit/rules.test.ts",
     "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts"
+    "tests/unit/runner-shared.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/adapters/rule-host/rule-run.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1425,7 +1445,8 @@
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/unit/check.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/check/notes.ts": [
     "tests/acceptance/changes.test.ts",
@@ -1477,7 +1498,8 @@
     "tests/properties/git-states.test.ts",
     "tests/unit/check.test.ts",
     "tests/unit/cli.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/docs/docs.ts": [
     "tests/acceptance/ci-docs.test.ts",
@@ -1684,7 +1706,8 @@
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/try.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/try/reviewer.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -1712,7 +1735,8 @@
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/try.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/try/try.ts": [
     "tests/acceptance/misleading-errors.test.ts",
@@ -1723,7 +1747,8 @@
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/try.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/core/doors/disk.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -2790,7 +2815,8 @@
     "tests/acceptance/try-reviewer.test.ts",
     "tests/acceptance/try-faults.test.ts",
     "tests/unit/check.test.ts",
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/steps/opening/other-repositories.ts": [
     "tests/acceptance/targets.test.ts",
@@ -2865,6 +2891,10 @@
     "tests/acceptance/reviewer.test.ts",
     "tests/acceptance/rule-results.test.ts"
   ],
+  "src/steps/running/portion/faults.ts": [
+    "tests/unit/run-portions.test.ts",
+    "tests/acceptance/changes.test.ts"
+  ],
   "src/steps/running/portion/review-state.ts": [
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -2914,13 +2944,15 @@
   ],
   "src/steps/running/portion/texts.ts": [
     "tests/unit/run-reads.test.ts",
-    "tests/acceptance/changes.test.ts"
+    "tests/acceptance/changes.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/portion/uses.ts": [
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
-    "tests/limits/sizes.test.ts"
+    "tests/limits/sizes.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/portion/waivers-read.ts": [
     "tests/acceptance/waiver-key.test.ts",
@@ -2965,7 +2997,8 @@
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/reviews.test.ts",
-    "tests/limits/reviews-locks.test.ts"
+    "tests/limits/reviews-locks.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/review-signer.ts": [
     "tests/acceptance/reviewer-law.test.ts",
@@ -3058,12 +3091,15 @@
     "tests/unit/old-findings.test.ts"
   ],
   "src/adapters/disk/folder-files.ts": [
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/steps/opening/folder-law.ts": [
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/steps/opening/file-rule.ts": [
-    "tests/acceptance/law-from-a-folder.test.ts"
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ]
 }

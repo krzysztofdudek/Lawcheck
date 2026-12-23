@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readerOf, siblingsOf } from '../../dist/adapters/readers/choose-reader.js';
-import { readUses as readWith } from '../../dist/adapters/readers/read-uses.js';
-import type { ReadInput } from '../../dist/adapters/readers/read-uses.js';
-import type { RuleReadsInput } from '../../dist/adapters/readers/rule-asks.js';
 import { ruleReads as readsWith } from '../../dist/adapters/readers/rule-reads.js';
+import { UsesOfRun } from '../../dist/adapters/readers/read-uses.js';
+import type { HowToRead, UsesOfRunInput } from '../../dist/adapters/readers/read-uses.js';
+import type { RuleReadsInput } from '../../dist/adapters/readers/rule-asks.js';
 import { RUNES } from '../../dist/adapters/readers/runes.js';
 import type { Runes } from '../../dist/adapters/readers/runes.js';
 import { Unreadable } from '../../dist/adapters/readers/unreadable.js';
@@ -17,7 +17,11 @@ type Plain<Input> = Omit<Input, 'record' | 'bytes'> & { bytes: (path: string) =>
 
 const asRead = (bytes: (path: string) => Uint8Array) => Object.assign((path: string) => bytes(path), { startsBinary: (path: string) => isBinary(bytes(path)) });
 
-export const readUses = (input: Plain<ReadInput>, runes?: Runes) => readWith({ record, ...input, bytes: asRead(input.bytes) }, runes);
+type ReadInput = Omit<UsesOfRunInput, 'siblings'> & HowToRead & { read: Parameters<UsesOfRun['read']>[0] };
+
+export const usesOfRun = (input: Plain<Omit<ReadInput, 'read'>>, runes: Runes = RUNES) => new UsesOfRun({ record, siblings: siblingsOf(input.files), ...input, bytes: asRead(input.bytes) }, runes);
+
+export const readUses = (input: Plain<ReadInput>, runes?: Runes) => usesOfRun(input, runes).read(input.read, input);
 
 export const ruleReads = (input: Plain<RuleReadsInput>, runes?: Runes) => readsWith({ record, ...input, bytes: asRead(input.bytes) }, runes);
 

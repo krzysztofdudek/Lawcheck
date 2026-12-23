@@ -7,7 +7,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 ## One run, from the command line to the result
 
 1. `src/bin.cts` is the installed entry. It looks at Node's permission model before it imports anything of Lawcheck, because under that model every import of the tool's own modules fails. It is CommonJS, since Node 24.2 to 24.6 under the permission model cannot read `package.json`. Then it imports `src/cli.ts`.
-2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things (`src/watches.ts`). A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output and exits with its code (`src/run-ending.ts`).
+2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things (`src/watches.ts`). A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output, ends the worker, and then ends by itself with the result's code, without `process.exit` (`src/run-ending.ts`).
 3. `src/main.ts` runs in the worker. It hands the real doors, the keys, the Node of the run and the version to `src/app/run.ts`, which is the whole run without its process: it returns the exit code and the output, writes neither, and keeps nothing for the next call. It answers `--version` and `--help`, reads the arguments (`src/steps/opening/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/steps/opening/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
 4. `src/commands/check/check.ts` is the command `check`. Its steps:
    - `src/steps/opening/open-law.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
@@ -212,26 +212,28 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/running/review-ask.ts`, `src/steps/running/review-signer.ts`, `src/steps/running/review-calls.ts` | the checks before the first call, the signer of the passes, and the calls |
 | `src/steps/running/provider.ts`, `src/steps/running/running-tools.ts`, `src/steps/running/stopped.ts` | the provider in force, the door to the runners a step takes from its thread, and the errors of a run that a step ended |
 
-`src/steps/running/portion/` holds what a run does with one portion of its files. These steps alone hold the text of a file, and they use no step of the whole run. The command calls them in order (`judgePortion` in `src/commands/check/check.ts`) and gives back no text. The whole run is one portion:
+`src/steps/running/portion/` holds what a run does with one portion of its files. These steps alone hold the text of a file, and they use no step of the whole run. The command calls them in order (`judgePortion` in `src/commands/check/check.ts`) and gives back no text. A run of several portions takes them once for each:
 
 | File | What it holds |
 |---|---|
-| `src/steps/running/portion/texts.ts` | the files of the portion with their texts, read from the disk |
+| `src/steps/running/portion/texts.ts` | the cut into portions: the next files with their texts, as many as fit, read from the source of texts it is handed |
+| `src/steps/running/portion/faults.ts` | the faults of every portion, and which of them the run reports |
 | `src/steps/running/portion/script-rules.ts`, `src/steps/running/portion/script-view.ts` | the script rules, and what each rule sees of the repository |
 | `src/steps/running/portion/companions.ts` | the companion files of each reviewer rule |
 | `src/steps/running/portion/uses.ts`, `src/steps/running/portion/waivers-read.ts` | the uses of the files judged, and the waivers with those the change adds |
 | `src/steps/running/portion/review-state.ts` | the state of each review, and the prompt, which is built when it is sent, from the files read again |
 | `src/steps/running/portion/spending.ts` | the budget of findings that the steps share |
 
-A check is to judge its files in portions of 8 MiB, so its memory does not grow with the repository ([decision 245](decisions.md#245-a-run-judges-its-files-in-portions)). This table says what each module gets on the way there:
+A check judges its files in portions of 8 MiB, so what it holds of their texts, trees and uses does not grow with the repository ([decision 245](decisions.md#245-a-run-judges-its-files-in-portions)). `try`, `explain --rule` and `doctor` go through the same portions. This table says what each module does for it, and what is still to come:
 
 | Module | What it does | What it keeps |
 |---|---|---|
-| `src/steps/running/portion/cut.ts` | cuts a list of typed files by their size, which a typed file then holds (not built yet) | nothing |
-| `src/core/doors/readers.ts` | gives one reader for a run, and from it one for each portion that is let go with it (not built yet) | the declared names and the resolver, for the run |
+| `src/steps/running/portion/texts.ts` | cuts a list of typed files as it reads them | nothing |
+| `src/core/doors/readers.ts` | gives one reader for one state of the repository, which lets go of what it read for a portion | what `run-names.ts` holds |
+| `src/adapters/readers/run-names.ts` | holds the names a language declares, read once, before the first portion that needs them | the declared names and the globals, for the run |
 | `src/adapters/readers/` | one parse gives the tree and the uses, and `kept-trees.ts`, `uses-reads.ts` and the bound of the trees go (not built yet) | the trees and the uses of the portion |
 | `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, the uses, the names (not built yet) | the grammars of the thread |
-| `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another (not built yet) | the runners, for the run |
+| `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another, and its 600 seconds | the runners, for the run |
 | `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches (not built yet) | one number |
 | `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` (not built yet) | nothing |
 | `src/core/uses/not-read.ts` | the endings of documents and data files (not built yet) | nothing |

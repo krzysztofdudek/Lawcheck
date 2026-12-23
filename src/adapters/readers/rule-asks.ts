@@ -7,7 +7,6 @@ export interface RuleReadsInput extends Owners {
   root: string;
   files: string[];
   record: StepRecord;
-  cacheWrites?: boolean;
   grammarDir?: string;
   treeBytes?: number;
   threads?: number;

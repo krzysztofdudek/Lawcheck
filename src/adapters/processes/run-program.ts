@@ -73,7 +73,11 @@ export class Runs {
     });
   }
 
+  // A program that git started, such as a filter, lives on when git is killed, and its hold on git's pipes would hold this process too.
   end(): void {
-    for (const child of this.running) child.kill('SIGKILL');
+    for (const child of this.running) {
+      child.kill('SIGKILL');
+      for (const pipe of child.stdio) pipe?.destroy();
+    }
   }
 }

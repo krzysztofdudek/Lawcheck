@@ -27,15 +27,22 @@ export interface RuleTask {
   notStarted?: () => RuleOutcome | null;
 }
 
-export interface Deadline {
+// The time the script rules of a run share. It counts only while during runs its work.
+export interface RulesTime {
   signal: AbortSignal;
-  clear(): void;
+  during<T>(work: () => Promise<T>): Promise<T>;
+}
+
+// The runners of a run. They stay between two calls of judge, so a rule that judges one portion after another starts no process for each.
+export interface OpenRunners {
+  judge(tasks: RuleTask[]): Promise<RuleOutcome[]>;
+  close(): Promise<void>;
 }
 
 export interface RulesDoor {
   runRule(run: RuleRun): Promise<RuleOutcome>;
-  runRules(tasks: RuleTask[], limit?: number): Promise<RuleOutcome[]>;
-  rulesDeadline(): Deadline;
+  open(limit?: number): OpenRunners;
+  rulesTime(): RulesTime;
   runnerProblem(root: string): string | null;
   linksOut(root: string, top: string, links: { name: string; bytes: Buffer }[]): { path: string; target: string }[];
   copyOfRules(folder: string, ref: string, again: string, nameOf?: NameOf): CopyOfRules;

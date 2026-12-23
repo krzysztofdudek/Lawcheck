@@ -4,7 +4,7 @@ import { RULES_RUN_MS } from '../report/limits.js';
 import { thenRun } from '../report/next-steps.js';
 import { RULES_DIR, RULES_LIB } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
-import type { Crash, RuleFailure } from './shapes.js';
+import type { Crash, RawFinding, RuleFailure } from './shapes.js';
 import { present } from '../text/present.js';
 
 export function slowMessage(where: string): string {
@@ -35,6 +35,13 @@ const RULE_PATH = /\.lawcheck\/(?:rules\/[^'"\s:]*[^'"\s:.,]|law\.yaml)/g;
 
 export function namedAs(text: string, nameOf: NameOf): string {
   return text.replace(RULE_PATH, (path) => nameOf(path));
+}
+
+// A rule may put its own path into a message, and that path is one of the copy.
+export function findingAsGiven(finding: RawFinding, copy?: CopyOfRules): RawFinding {
+  if (copy === undefined) return finding;
+  const message = copy.asInCommit(finding.message);
+  return { ...finding, message: copy.nameOf === undefined ? message : namedAs(message, copy.nameOf) };
 }
 
 function outsideGiven(file: string, { again, fileAt, nameOf }: CopyOfRules & { nameOf: NameOf }, missing: MissingImport): ErrorItem | null {

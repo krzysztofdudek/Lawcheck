@@ -24,7 +24,8 @@ function writtenRules(disk: RunningTools['disk'], { root, at, again }: ToWrite):
     return writeRules(disk, root, at);
   } catch (error) {
     if (at.nameOf === undefined || !(error instanceof Unwritable)) throw error;
-    throw new Unwritable(error.path, error.cause, thenRun(`make ${error.path} writable`, again));
+    const step = error.path === '.lawcheck' ? 'put a folder of this repository in place of .lawcheck' : `make ${error.path} writable`;
+    throw new Unwritable(error.path, error.cause, thenRun(step, again));
   }
 }
 

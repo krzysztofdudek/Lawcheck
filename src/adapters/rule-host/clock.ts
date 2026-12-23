@@ -1,9 +1,23 @@
+import type { RulesTime } from '../../core/doors/rules.js';
 import { RULES_RUN_MS } from '../../core/report/limits.js';
 
-export function rulesDeadline(): { signal: AbortSignal; clear(): void } {
+// One clock for the script rules of a run. It stands still while no rule runs, such as between two portions.
+export function rulesTime(): RulesTime {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), RULES_RUN_MS);
-  return { signal: controller.signal, clear: () => clearTimeout(timer) };
+  let left = RULES_RUN_MS;
+  return {
+    signal: controller.signal,
+    async during(work) {
+      const since = Date.now();
+      const timer = setTimeout(() => controller.abort(), left);
+      try {
+        return await work();
+      } finally {
+        clearTimeout(timer);
+        left = Math.max(left - (Date.now() - since), 0);
+      }
+    },
+  };
 }
 
 // The tool reads what a rule asks for in its own thread, where it cannot take another rule's ask, and so cannot stop that rule's clock, until the read ends; the time any read takes therefore counts toward no call.

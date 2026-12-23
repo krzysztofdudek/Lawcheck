@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import type { FolderFile } from '../../core/doors/disk.js';
 import { readWhole } from './read-file.js';
 
+const UNSEEN = new Set(['.git', '.DS_Store']);
+
 function fileAt(full: string, path: string): FolderFile {
   try {
     return { path, bytes: Buffer.from(readWhole(full, path)) };
@@ -12,7 +14,7 @@ function fileAt(full: string, path: string): FolderFile {
   }
 }
 
-// What a folder holds below a path of its own, as git would list it: no dot file, no special file, and nothing beyond a symbolic link, which is named with no bytes.
+// What a folder holds below a path of its own, as the law in force reads it: no .git, no .DS_Store, no special file, and nothing beyond a symbolic link, which is named with no bytes.
 export function folderFiles(folder: string, path: string): FolderFile[] {
   const full = join(folder, path);
   let stat: Stats | undefined;
@@ -31,5 +33,5 @@ export function folderFiles(folder: string, path: string): FolderFile[] {
   } catch (error) {
     return [{ path, bytes: null, error }];
   }
-  return names.filter((name) => !name.startsWith('.')).sort().flatMap((name) => folderFiles(folder, `${path}/${name}`));
+  return names.filter((name) => !UNSEEN.has(name)).sort().flatMap((name) => folderFiles(folder, `${path}/${name}`));
 }
