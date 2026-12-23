@@ -15,6 +15,7 @@ import type { ParsePool } from './parse-pool.js';
 import type { Reading } from './rule-asks.js';
 import type { Host } from './runes.js';
 import { AHEAD, POOL_FROM } from './threads.js';
+import { requireParser } from './unreadable.js';
 
 interface Here {
   what: string;
@@ -98,11 +99,11 @@ export class TreeReads {
     return flat === null ? { language, tree: null, absent: 'reader-failed' } : kept.keep(file, language, flat);
   }
 
-  private here({ what, file, view, wanted }: Here): Promise<Parts> {
+  private async here({ what, file, view, wanted }: Here): Promise<Parts> {
     const { runes, input } = this.reading;
     this.host ??= runes.createHost(input.grammarDir ?? GRAMMARS);
     input.record.step(what, file.path);
-    return partsIn(this.host, runes, jobOf(view, { tree: true, wanted }));
+    return requireParser(await partsIn(this.host, runes, jobOf(view, { tree: true, wanted })), what, file.path);
   }
 
   // The parse of a file whose uses the run will read gives them too, and they are held for whoever asks for them.

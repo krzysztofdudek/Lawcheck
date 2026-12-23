@@ -72,6 +72,12 @@ export function heapFull(what: string, file: string | null): ErrorItem {
   return errorItem('memory-too-large', `the run passed the memory Node gives its JavaScript while ${what}`, { file, next });
 }
 
+// A parser has a limit of its own, which no setting moves.
+export function parserFull(what: string, file: string): ErrorItem {
+  const message = `the parser reached the 2048 MiB of memory it can use while ${what}`;
+  return errorItem('memory-too-large', message, { file, next: thenAgain(withoutFile(file, what), 'check') });
+}
+
 export function tooManyLines(what: string, file: string, { lines, room }: { lines: number; room: MemoryRoom }): ErrorItem {
   const message = `the list of its ${count(lines)} lines would pass the ${mib(room.bound)} of memory the run may hold while ${what}`;
   return errorItem('memory-too-large', message, { file, next: thenAgain(`${withoutFile(file, what)}, or ${moreMemory(room)}`, 'check') });

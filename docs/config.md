@@ -54,7 +54,7 @@ reviewer:
 
 ## memory
 
-A run that needs more memory than it may hold stops with [`memory-too-large`](codes.md#memory-too-large) and exit 2. Raise the limit when a file needs more, such as 24 MB of generated code:
+A run that needs more memory than it may hold stops with [`memory-too-large`](codes.md#memory-too-large) and exit 2. Raise the limit when a file needs more, such as 12 MB of generated Java:
 
 ```yaml
 memory: 3072
@@ -69,7 +69,7 @@ One file serves machines of different size, so a machine with less memory takes 
 | `memory 13926 MiB (.lawcheck/config.yaml asks for 16384, and this machine has 16384 MiB)` | the setting, cut to what the machine allows |
 | `memory 768 MiB (this machine has 1024 MiB)` | the machine, with no setting |
 
-The limit counts Lawcheck's own process. It does not cover the programs that run your script rules. Lawcheck does not read `memory` from `config.local.yaml`, and no variable sets it.
+The limit counts Lawcheck's own process. It does not cover the programs that run your script rules. The parser has a limit of its own, 2,048 MiB, which no setting moves, so a file such as 24 MB of data written as code fits under no `memory`. Lawcheck does not read `memory` from `config.local.yaml`, and no variable sets it.
 
 ## Keys and values Lawcheck refuses
 

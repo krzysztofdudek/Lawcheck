@@ -15,7 +15,7 @@ import type { ParsePool } from './parse-pool.js';
 import type { Host, Runes } from './runes.js';
 import { AHEAD } from './threads.js';
 import type { ReaderThreads } from './threads.js';
-import { readerFailure, ReadStopped } from './unreadable.js';
+import { readerFailure, ReadStopped, requireParser } from './unreadable.js';
 import type { DeclaredIn } from './run-names.js';
 
 interface With {
@@ -136,7 +136,7 @@ export class Extraction {
     const asked = { tree: false, wanted };
     const parsed = isOwn ? threads.own.read({ what, file: wanted.file, view, ...asked }) : partsIn(host, runes, jobOf(view, asked));
     void this.hold(file, parsed);
-    return foundIn(await parsed);
+    return foundIn(requireParser(await parsed, what, wanted.file));
   }
 
   private async load(language: string): Promise<void> {

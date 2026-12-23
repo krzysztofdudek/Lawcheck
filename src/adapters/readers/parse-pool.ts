@@ -113,6 +113,7 @@ export class ParsePool {
     const answer = readParseAnswer(message);
     const job = this.running.get(worker);
     if (job === undefined || job.id !== answer.id) return;
+    if (answer.parserFull === true) return this.lose(worker);
     clearTimeout(job.timer);
     this.running.delete(worker);
     this.idle.push(worker);
