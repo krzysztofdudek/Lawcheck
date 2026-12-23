@@ -22,6 +22,7 @@ test('test 2370: a session is judged by the first request with the prompt, which
   const lacking = 'the first request does not hold the text of lawcheck prime';
   assert.equal(sessionProblem(await run(ask('no context'), ask(PRIMED)), PRIMED), lacking);
   assert.equal(sessionProblem(await run({ probe: true }), PRIMED), 'the agent sent the stand-in model no request with the prompt');
+  assert.equal(sessionProblem(await run(ask('no context')), '\n'), 'lawcheck prime printed nothing to look for');
 });
 
 test('test 2371: each agent is given the address of the stand-in and no key but its own word', () => {

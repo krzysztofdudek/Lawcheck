@@ -78,6 +78,8 @@ export async function session(command: (url: string) => Command, cwd: string, en
 }
 
 export function sessionProblem({ request }: Session, primed: string): string | null {
+  // Every request holds an empty text.
+  if (primed.trim() === '') return 'lawcheck prime printed nothing to look for';
   if (request === null) return 'the agent sent the stand-in model no request with the prompt';
   return request.includes(primed.trim()) ? null : 'the first request does not hold the text of lawcheck prime';
 }

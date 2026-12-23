@@ -1854,5 +1854,13 @@
     "find": "this.clean = answer.clean === true;",
     "replace": "this.clean = answer.clean === true && Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2_000) !== 'ok';",
     "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
+  },
+  {
+    "id": "session-takes-an-empty-prime",
+    "promise": "test 2370",
+    "file": "tests/harness/agent-session.ts",
+    "find": "if (primed.trim() === '') return",
+    "replace": "if (primed === '') return",
+    "killedBy": "test 2370: a session is judged by the first request with the prompt, which must hold the text of lawcheck prime"
   }
 ]
