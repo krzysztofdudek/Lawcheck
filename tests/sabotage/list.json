@@ -1235,8 +1235,8 @@
     "id": "old-lost-type-unread",
     "promise": "test 2102",
     "file": "src/steps/running/portion/old-judged.ts",
-    "find": "    if (had === false) old.push(path);",
-    "replace": "    if (had !== true) old.push(path);",
+    "find": "    if (had === null) uncompared.push(",
+    "replace": "    if (had === undefined) uncompared.push(",
     "killedBy": "test 2102: where the law of the base cannot be read, an untyped file is not called old, and a note says why"
   },
   {
@@ -1253,7 +1253,7 @@
     "file": "src/runner/reads.ts",
     "find": "    else if (!isImporting) {",
     "replace": "    else if (isImporting) {",
-    "killedBy": "test 2091: a rule that asks whether a file is there by require.resolve in a helper is not compared, so what the change of that file brings blocks, and a note names the rule"
+    "killedBy": "test 2091: a rule that searches for a file with Node's own search is not compared, so what the change of that file brings blocks, and a note names the rule"
   },
   {
     "id": "old-reads-own-name",

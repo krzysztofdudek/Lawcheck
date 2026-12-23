@@ -195,6 +195,7 @@ const there = (name: string): string => `module.exports = () => {\n  try {\n    
 // What the rule does, its text, its other files, and what the change takes away.
 const unseen: [string, string, Files?, string?][] = [
   ["asks Node's loader whether a file is there", ...looks("module.constructor._stat(process.cwd() + '/src/gone/package.json') === 0")],
+  ["searches for a file with Node's own search", ...looks("Boolean(module.constructor._findPath(process.cwd() + '/src/gone/index.mjs', ['']))")],
   ["asks Node's loader for a package.json", ...looks("Boolean(module.constructor._readPackage(process.cwd() + '/src/gone')?.exists)")],
   ['asks whether a file is there by require.resolve in a helper', found('there()', "import there from './lib/there.cjs';\n"), { '.lawcheck/rules/lib/there.cjs': there('../../../src/gone/index.mjs') }],
   ['asks for a file by the name of its own package in a helper', found('there()', "import there from './lib/there.cjs';\n"), { '.lawcheck/rules/lib/there.cjs': there('app/gone') }],
