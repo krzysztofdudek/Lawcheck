@@ -13,7 +13,8 @@ import { disttag, gateRun, JUDGE, packageProblem, tagProblem, WHOLE } from '../r
 import { leave, linuxRun, MARK, marked, rowsOf, verdict, type Found } from '../release/gate.ts';
 import { jobsOf, type Api, type Job, type Run } from '../release/github.ts';
 import { notesOf, paperProblems, POINTS } from '../release/papers.ts';
-import { chosenParts, inputProblems, parts, type Chosen } from '../release/parts.ts';
+import { chosenParts, FAULT_MACHINES, inputProblems, narrowed, parts, type Chosen } from '../release/parts.ts';
+import { partOf, readEntries } from '../sabotage/run.ts';
 
 type Step = { id?: string; name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown> };
 type WorkflowJob = { name?: string; if?: string; needs?: string | string[]; permissions?: Record<string, string>; strategy?: { 'fail-fast'?: boolean; matrix?: { include?: string } }; steps?: Step[]; uses?: string };
@@ -21,7 +22,7 @@ type Workflow = { 'run-name'?: string; on: Record<string, any>; env?: Record<str
 
 const read = (name: string): Workflow => parse(readFileSync(join(ROOT, '.github', 'workflows', name), 'utf8')) as Workflow;
 const all = parts();
-const NARROWED = "inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all')";
+const NARROWED = "inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all') || inputs.changed || inputs.faults";
 
 test('test 1428: the input check refuses a job or a test that would be left out without a red, and takes the inputs that match', () => {
   const chosen = (jobs: string, tests: string, os: string): Chosen => ({ jobs, tests, os });
@@ -56,10 +57,10 @@ test('test 1428: the input check refuses a job or a test that would be left out 
 test('test 1432: only a run with no inputs takes the title and the job name that a release asks for', () => {
   const gate = read('release-gate.yml');
   assert.deepEqual([WHOLE, JUDGE], ['Release gate', 'release gate']);
-  assert.equal(gate['run-name'], `\${{ (${NARROWED}) && format('Chosen parts of the release gate (jobs={0} tests={1} os={2})', inputs.jobs || 'all', inputs.tests || 'all', inputs.os || 'all') || '${WHOLE}' }}`);
+  assert.equal(gate['run-name'], `\${{ (${NARROWED}) && format('Chosen parts of the release gate (jobs={0} tests={1} os={2}{3}{4})', inputs.jobs || 'all', inputs.tests || 'all', inputs.os || 'all', inputs.changed && format(' changed={0}', inputs.changed) || '', inputs.faults && format(' faults={0}', inputs.faults) || '') || '${WHOLE}' }}`);
   assert.equal(gate.jobs.judge!.name, `\${{ (${NARROWED}) && 'chosen parts' || '${JUDGE}' }}`);
   assert.deepEqual(Object.keys(gate.on), ['workflow_dispatch']);
-  assert.deepEqual(Object.keys(gate.on.workflow_dispatch.inputs), ['jobs', 'tests', 'os']);
+  assert.deepEqual(Object.keys(gate.on.workflow_dispatch.inputs), ['jobs', 'tests', 'os', 'changed', 'faults']);
 });
 
 // What would let a red of the gate pass, or a part stay out of it, unseen.
@@ -113,7 +114,7 @@ test('test 1642: the parts share the long tests with none left out: each git onc
   for (const run of limits) assert.match(run, /docker run --rm --network none .* -e LAWCHECK_ONLY /);
   for (const job of ['install', 'deadlines']) assert.deepEqual(all.filter((part) => part.job === job).map((part) => part.os).sort(), ['macos-latest', 'ubuntu-latest', 'windows-latest'], job);
   assert.deepEqual(all.filter((part) => part.job === 'beside').map((part) => /--part (\w+)$/.exec(part.run)?.[1]).sort(), ['heavy', 'light', 'pair']);
-  assert.deepEqual(all.filter((part) => part.offline).map((part) => part.job).sort(), ['sabotage', 'seeds', 'seeds']);
+  assert.deepEqual(all.filter((part) => part.offline).map((part) => part.job).sort(), [...Array<string>(6).fill('sabotage'), 'seeds', 'seeds']);
 });
 
 const START = '2026-12-22T10:00:00Z';
@@ -343,4 +344,40 @@ test('test 1651: release.yml publishes only the package its check passed, builds
     if (name !== 'check') assert.ok([job.needs].flat().includes('check'), `${name} waits for the check`);
     if (job.permissions?.['id-token'] === 'write') assert.ok(!job.steps!.some((step) => step.uses?.startsWith('actions/checkout@')), name);
   }
+});
+
+const faultRuns = (chosen: Partial<Chosen> = {}): string[] => chosenParts({ jobs: 'sabotage', tests: '', os: 'all', ...chosen }).map((part) => part.run);
+const shares = (runs: string[]): string[] => runs.map((run) => /(?:--part |LAWCHECK_FAULT_PART=)(\d+\/\d+)/.exec(run)![1]!);
+const numbered = (count: number): string[] => Array.from({ length: count }, (_, i) => `${i + 1}/${count}`);
+
+test('test 2410: every planted fault, one added to the list too, runs on exactly one of the machines of the release gate, at most 8', () => {
+  const listed = readEntries(readFileSync(join(ROOT, 'tests', 'sabotage', 'list.json'), 'utf8'));
+  const added = { ...listed[0]!, id: 'added-tomorrow', killedBy: 'test 999999: no time of it is measured' };
+  for (const list of [listed, [...listed, added], listed.slice(0, 2)]) {
+    const taken = shares(faultRuns()).flatMap((share) => partOf(list, ...(share.split('/').map(Number) as [number, number])));
+    assert.deepEqual(taken.map((entry) => entry.id).sort(), list.map((entry) => entry.id).sort());
+  }
+  assert.ok(FAULT_MACHINES <= 8);
+  assert.deepEqual(shares(faultRuns()), numbered(FAULT_MACHINES));
+  assert.ok(faultRuns()[0]!.endsWith('node tests/run.ts nightly --group sabotage'));
+  for (const run of faultRuns().slice(1)) assert.match(run, /^node tests\/sabotage\/run\.ts --part \d+\/\d+$/);
+});
+
+test('test 2411: the release gate runs the faults of a change, or the faults named, on runs of chosen parts alone, and refuses anything else in those inputs', () => {
+  const [one, other] = readEntries(readFileSync(join(ROOT, 'tests', 'sabotage', 'list.json'), 'utf8')).map((entry) => entry.id);
+  const changed = 'abcdef0123456789abcdef0123456789abcdef01';
+  assert.deepEqual(faultRuns({ changed }), numbered(FAULT_MACHINES).map((share) => `node tests/sabotage/run.ts --part ${share} --changed ${changed}`));
+  assert.deepEqual(faultRuns({ faults: `${one},${other}` }), numbered(2).map((share) => `node tests/sabotage/run.ts --part ${share} ${one} ${other}`));
+  const problems = (chosen: Partial<Chosen>): string[] => inputProblems({ jobs: 'sabotage', tests: '', os: 'all', ...chosen });
+  assert.deepEqual([problems({ changed }), problems({ faults: one! })], [[], []]);
+  assert.equal(narrowed({ jobs: '', tests: '', os: 'all', changed }), true);
+  assert.deepEqual(problems({ changed: 'main; id' }), ["changed: 'main; id' is not a commit hash"]);
+  assert.deepEqual(problems({ faults: '$(id)' }), ["faults: no entry of tests/sabotage/list.json has the id '$(id)'"]);
+  assert.deepEqual(problems({ jobs: '', changed }), ['changed and faults narrow the planted faults alone: name jobs=sabotage and no tests']);
+});
+
+test('test 2412: a newer run of chosen parts on a branch stops the older one, and a whole run of the release gate is stopped by none', () => {
+  const { concurrency } = read('release-gate.yml') as unknown as { concurrency: { group: string; 'cancel-in-progress': boolean } };
+  assert.equal(concurrency['cancel-in-progress'], true);
+  assert.equal(concurrency.group, `\${{ (${NARROWED}) && format('chosen parts of the release gate on {0}', github.ref) || format('whole release gate {0}', github.run_id) }}`);
 });

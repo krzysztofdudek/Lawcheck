@@ -1,7 +1,7 @@
 name: Release gate
 
 # release.yml takes only a run of this title, so every run that a dispatch narrowed must take another one.
-run-name: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all')) && format('Chosen parts of the release gate (jobs={0} tests={1} os={2})', inputs.jobs || 'all', inputs.tests || 'all', inputs.os || 'all') || 'Release gate' }}
+run-name: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all') || inputs.changed || inputs.faults) && format('Chosen parts of the release gate (jobs={0} tests={1} os={2}{3}{4})', inputs.jobs || 'all', inputs.tests || 'all', inputs.os || 'all', inputs.changed && format(' changed={0}', inputs.changed) || '', inputs.faults && format(' faults={0}', inputs.faults) || '') || 'Release gate' }}
 
 # Everything a release passes on the exact commit that goes out, before its tag: gh workflow run release-gate.yml --ref <branch>. On a commit whose version npm holds already, the same run is a rehearsal.
 # The parts, their machines and their commands are in tests/release/parts.ts.
@@ -21,6 +21,19 @@ on:
         type: choice
         options: [all, ubuntu-latest, windows-latest, macos-latest]
         default: all
+      changed:
+        description: 'With jobs=sabotage, run only the planted faults of a change: the commit hash the change started from.'
+        type: string
+        default: ''
+      faults:
+        description: 'With jobs=sabotage, run only these planted faults: ids of tests/sabotage/list.json, comma separated.'
+        type: string
+        default: ''
+
+# A newer run of chosen parts on a branch stops the older one. A whole run has a group of its own, since a release stands on it.
+concurrency:
+  group: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all') || inputs.changed || inputs.faults) && format('chosen parts of the release gate on {0}', github.ref) || format('whole release gate {0}', github.run_id) }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -30,6 +43,8 @@ env:
   LAWCHECK_JOBS: ${{ inputs.jobs }}
   LAWCHECK_ONLY: ${{ inputs.tests }}
   LAWCHECK_OS: ${{ inputs.os }}
+  LAWCHECK_CHANGED: ${{ inputs.changed }}
+  LAWCHECK_FAULTS: ${{ inputs.faults }}
   # The same as --started of tests/run.ts: every test runs the built program.
   LAWCHECK_TOOL_STARTED: '1'
 
@@ -128,7 +143,7 @@ jobs:
 
   # The one word at the commit. It asks GitHub how each part of tests/release/parts.ts ended, so a part that was skipped, cancelled or never made is red, and reads the run of CI on the commit for Linux.
   judge:
-    name: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all')) && 'chosen parts' || 'release gate' }}
+    name: ${{ (inputs.jobs || inputs.tests || (inputs.os && inputs.os != 'all') || inputs.changed || inputs.faults) && 'chosen parts' || 'release gate' }}
     needs: [package, part]
     if: always()
     runs-on: ubuntu-latest

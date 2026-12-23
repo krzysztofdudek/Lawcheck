@@ -7,6 +7,7 @@ import { build, copyWorkingTree, linkShared, runTests, tempDir } from '../gate/c
 import { readTap, verdictOf, type Verdict } from '../gate/tap.ts';
 import { namePattern, readSource } from '../guard/source.ts';
 import { STARTED_VARIABLE } from '../harness/inside.ts';
+import { balance, readPlan } from '../harness/shards.ts';
 
 export type Entry = { id: string; promise: string; file: string; find: string; replace: string; killedBy: string };
 export type Outcome = { entry: Entry; result: 'killed' | 'SURVIVED' | 'error'; detail: string };
@@ -62,6 +63,21 @@ function said(verdict: Verdict): string {
 
 export function count(text: string, find: string): number {
   return text.split(find).length - 1;
+}
+
+// What the build of a broken copy costs beside the two runs of its test.
+const BUILD_MS = 3_000;
+
+// The entries of one of the machines that share the list. Each entry is on one of them, whatever the measured times are: they only even the machines out.
+export function partOf(entries: Entry[], part: number, of: number): Entry[] {
+  const measured = Object.entries(readPlan().measured.linux?.tests ?? {});
+  const ms: Record<string, number> = {};
+  for (const { id, killedBy } of entries) {
+    const times = measured.filter(([key]) => `${key.slice(key.indexOf(' > ') + 3)}:`.startsWith(`${killedBy.split(':')[0]!}:`)).map(([, time]) => time);
+    if (times.length > 0) ms[id] = BUILD_MS + 2 * Math.max(...times);
+  }
+  const mine = new Set(balance(entries.map((entry) => entry.id), ms, of)[part - 1]);
+  return entries.filter((entry) => mine.has(entry.id));
 }
 
 export interface Tools {
@@ -177,6 +193,8 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
   let root = ROOT;
   const only: string[] = [];
   let base: string | null = null;
+  let part: [number, number] | null = null;
+  const usage = 'usage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [--changed <base>] [--part <n>/<of>] [<entry id>...]';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if ((arg === '--list' || arg === '--root') && argv[i + 1]) {
@@ -188,12 +206,18 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
       base = argv[++i]!;
       continue;
     }
+    const split = arg === '--part' ? /^([1-9]\d*)\/([1-9]\d*)$/.exec(argv[i + 1] ?? '') : null;
+    if (split && Number(split[1]) <= Number(split[2])) {
+      part = [Number(split[1]), Number(split[2])];
+      i++;
+      continue;
+    }
     if (arg === '--started') {
       process.env[STARTED_VARIABLE] = '1';
       continue;
     }
     if (arg.startsWith('--')) {
-      process.stderr.write(`sabotage: unknown argument '${arg}'\nusage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [--changed <base>] [<entry id>...]\n`);
+      process.stderr.write(`sabotage: unknown argument '${arg}'\n${usage}\n`);
       process.exit(2);
     }
     only.push(arg);
@@ -207,10 +231,14 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
       const chosen = changedSince({ root, base, list: relative(root, list).replace(/\\/g, '/'), findTest }, entries);
       process.stdout.write(`${saidChosen(chosen, base)}\n`);
       entries = chosen.run;
-      if (entries.length === 0) {
-        process.stdout.write('sabotage: PASS  nothing to run\n');
-        process.exit(0);
-      }
+    }
+    if (part !== null) {
+      entries = partOf(entries, ...part);
+      process.stdout.write(`sabotage: part ${part.join('/')}: ${entries.map((e) => e.id).join(' ') || 'no entry'}\n`);
+    }
+    if (entries.length === 0 && (base !== null || part !== null)) {
+      process.stdout.write('sabotage: PASS  nothing to run\n');
+      process.exit(0);
     }
     const outcomes = sabotage(root, entries, (line) => process.stderr.write(`${line}\n`));
     const text = renderSabotage(outcomes);

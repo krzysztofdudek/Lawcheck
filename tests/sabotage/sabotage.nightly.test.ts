@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readEntries } from './run.ts';
+import { partOf, readEntries } from './run.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const RUN = join(ROOT, 'tests', 'sabotage', 'run.ts');
@@ -31,9 +31,13 @@ function redFirst(run: { stdout: string; stderr: string }): string {
 const limit = readEntries(readFileSync(LIST, 'utf8')).find((e) => e.id === 'limit-50')!;
 
 test('question 95: the sabotage list, every break of the list turns its test red', () => {
-  const entries = readEntries(readFileSync(LIST, 'utf8'));
-  const run = spawnSync(process.execPath, [RUN], { cwd: ROOT, encoding: 'utf8' });
+  const all = readEntries(readFileSync(LIST, 'utf8'));
+  // The release gate shares the list between machines (tests/release/parts.ts); this file is on one of them.
+  const share = process.env.LAWCHECK_FAULT_PART;
+  const entries = share === undefined ? all : partOf(all, ...(share.split('/').map(Number) as [number, number]));
+  const run = spawnSync(process.execPath, share === undefined ? [RUN] : [RUN, '--part', share], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(run.status, 0, redFirst(run));
+  assert.ok(entries.length > 0);
   const lines = run.stdout.trimEnd().split('\n');
   assert.equal(lines.at(-1), `sabotage: PASS  every one of ${entries.length} breaks turned its test red`);
   for (const e of entries) assert.ok(lines.includes(`| ${e.id} | ${e.promise} | ${e.file} | ${e.killedBy} | killed |`), redFirst(run));

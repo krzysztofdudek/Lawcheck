@@ -36,7 +36,7 @@ The Weekly workflow installs two plugins in the newest Claude Code, Codex CLI an
 | `commit` | 5 on Windows, 4 on macOS | the whole commit set, in the shards of `harness/shards.json` |
 | `beside` | 3 | [the released version beside a candidate](#the-released-version-beside-a-candidate), one part each |
 | `seeds` | 2 | the properties, each for 2 minutes with a new seed |
-| `sabotage` | 1 | the sabotage list |
+| `sabotage` | 6 | the sabotage list, each entry on one of them, the parts even by the measured times of their tests |
 | `environments` | 4 | one git each, and beside them the package managers, the recipes of `docs/ci.md`, another owner of the files, and the upgrade from the last release |
 | `limits` | 3 | the large limits, in containers of 1 GB and 2 GB |
 | `deadlines` | 3 | the shipped deadlines, on each system |
@@ -61,6 +61,16 @@ To prove one fix, choose what runs:
 | `os` | the one system to run: `ubuntu-latest`, `windows-latest` or `macos-latest`; `all` runs each |
 
 The first job turns the run red for a job or a test that does not exist, for a chosen job that holds none of the tests, and for a test that no chosen job holds. The tests reach `tests/run.ts` in `LAWCHECK_ONLY`, which narrows a step to those of them it runs, so you can set it on your machine too. A step that runs none of them says so and runs nothing. A step in which one of its chosen tests does not run is red and names that test.
+
+For a branch in work the planted faults can run by themselves:
+
+    gh workflow run release-gate.yml --ref <branch> -f jobs=sabotage
+    gh workflow run release-gate.yml --ref <branch> -f jobs=sabotage -f changed=<commit>
+    gh workflow run release-gate.yml --ref <branch> -f jobs=sabotage -f faults=<entry id>,<entry id>
+
+`changed` takes the hash of the commit the change started from and runs the entries that `run.ts --changed` chooses; `faults` takes entry ids. Both want `jobs=sabotage` and no `tests`.
+
+A newer run of chosen parts on a branch stops the older one, whatever either chose. A whole run stops no run and is stopped by none.
 
 A run with any input is named `Chosen parts of the release gate`, its last job is named `chosen parts`, and it counts for no release.
 
@@ -151,6 +161,7 @@ Two things show a place where a fault would turn no test red, and neither is a t
 
 - The coverage list names the lines of `src/` that ran in no process of the commit set. The Weekly workflow writes it once a week, on the page of its run and as the artifact `coverage-list`. A line on it is either dead or untested, and a person reads it to tell which. A line counts as reached when any part of it ran. The rule runner starts with an empty environment and no right to write, so the list says of each file of `src/runner/` that it is counted only in part. A process that a test kills writes nothing.
 - The sabotage list, `sabotage/list.json`, plants one fault at a time and expects the test its entry names to turn red. A reached line can still be unheld: a test may run it and assert nothing about it. A new entry is shown with `node tests/sabotage/run.ts <entry id>`, and once more with `--started` when its test runs the tool inside. It first runs the test on the unbroken code and takes only a green there.
+- `node tests/sabotage/run.ts --part <n>/<of>` runs one of `<of>` shares of the entries, after `--changed` or the ids have chosen them. Every entry is in exactly one share. The first machine of a whole run of the release gate takes its share through `sabotage/sabotage.nightly.test.ts`, told by `LAWCHECK_FAULT_PART`, so the tests of the runner in that file run once.
 - `node tests/sabotage/run.ts --changed <base>` runs only the entries that the change since `<base>` can touch, and says how many it left out. An entry runs when one of these differs from the base: its `file`, the entry itself, the test file that kills it, or a file that test imports from `tests/`. A change of `tests/harness/` (its shard plan apart), of `package-lock.json` or of a `tsconfig` file runs every entry. What the test reaches beyond the entry's `file` does not count: a change of another source can leave a test green with its fault planted, and a data file a test reads by its path, a sample repository among them, is not followed either. The whole list runs once for a batch on `main` and in the gate before a release, so such a fault is found there and not on the branch.
 
 ## The labels in test names
