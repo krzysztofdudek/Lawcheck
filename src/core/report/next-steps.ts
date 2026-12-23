@@ -89,7 +89,7 @@ export function lessOfAll(what: string, otherWay: string | null = null): string 
   return oneOf([otherWay, `ask the user to narrow ${asker?.types ?? 'the types whose may_use is in force'} in .lawcheck/law.yaml`]);
 }
 
-// The next step where one file is too much for the step that reads it, with another way as above.
+// The next step where one file is too much for the step that reads it. The name of the step says which rule asked, and so whose code could do without the file.
 export function withoutFile(file: string, what: string, otherWay: string | null = null): string {
   if (what.startsWith('reading what')) {
     return oneOf([otherWay, `ask the user to keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`]);
