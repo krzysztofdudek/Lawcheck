@@ -146,9 +146,11 @@ test('test 2166: a rule that ends while its ask for a long file waits for the ot
             ...project,
             serve: (what, at, serving) => project.serve(what, at, {
               ...serving,
+              // The rule ends at once, and here it is seen to end only while its ask waits.
+              isOver: () => waited > 0 && serving.isOver(),
               alone: async () => {
-                await serving.alone();
                 waited++;
+                await serving.alone();
                 while (!serving.isOver()) await turn();
               },
             }),
