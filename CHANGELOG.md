@@ -50,9 +50,12 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When the same key stands twice in the law or in the config, the message names the key and the line of the first one.
 - For a law over its limits at the commit of `--law-from`, the `next:` line asks for another commit, and no longer for a smaller file.
 - A finding whose `file` is not a path now says what it is, such as an object.
+- The setup skill counts what a draft of the law finds from a folder outside your repository. It no longer puts the draft in the place of `.lawcheck/law.yaml` for the time of a check, so a setup you interrupt leaves your law as it was.
+- The setup skill gives the rule files of the law a type at once. Before it writes a script rule, it looks whether a `may_use` list already holds what your project wrote down.
 
 ### Removed
 
+- The setup skill no longer writes advice on the architecture or a target architecture. The files `.lawcheck/advice.md` and `.lawcheck/target.md` that it wrote stay where they are. To redesign your code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard).
 - The plugin no longer tells you at the end of a turn that the agent added a waiver or changed the law. `lawcheck check` against a base still names both in its notes.
 - The plugin keeps no file for a session. The files of an older plugin stay in its data folder, and nothing reads them, so you can delete them.
 

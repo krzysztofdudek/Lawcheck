@@ -69,6 +69,11 @@ async function rules(page: Page, dir: string, repo: string, keep: string): Promi
   assert.equal(tried.code, 1);
   assert.match(tried.stdout, / {2}1 finding in 1 of 2 files\n/, 'the rule reads the tree: the call is a finding and the comment is not');
   shows(tried.stdout, page.text('block 3 under "8. Write the rules"'));
+  write(keep, 'candidate/law.yaml', read(repo, '.lawcheck/law.yaml'));
+  write(keep, 'candidate/rules/lib/found.mjs', "export const found = [{ message: 'helped' }];\n");
+  write(keep, 'helped.mjs', "import { found } from './lib/found.mjs';\n\nexport const check = () => found;\n");
+  const helped = await lawcheck(repo, ['try', '--rule-file', join(keep, 'helped.mjs'), '--types', 'db', '--law', join(keep, 'candidate')]);
+  assert.match(helped.stdout, /^src\/db\/orders\.ts  error\[helped\]  helped$/m, 'a rule on trial finds its helper in the folder of the candidate');
   assert.ok(!existsSync(join(repo, '.lawcheck/rules')), 'the trial leaves nothing in the repository');
 }
 

@@ -162,7 +162,7 @@ Write a [script rule](script-rules.md) only for a rule of step 2 that a script c
 
 Before that, look whether the law holds the written rule already. A script that repeats a list takes time in each check and finds nothing more. Two kinds need no script:
 
-- "Never import from the copies in `.repos/`": with that folder under `ignored`, each use of it by a type with a list is a `forbidden-use` ([A use of an ignored file](law.md#a-use-of-an-ignored-file)).
+- "Never import from the copies in `.repos/`": while no type takes that folder, each use of it by a type with a list is a `forbidden-use`.
 - "The server never uses the client's code": the lists hold it when the two are types.
 
 To be sure, break the written rule in a probe, as [Prove each restriction bites](#prove-each-restriction-bites) says. When a finding appears, write no script.
@@ -170,6 +170,7 @@ To be sure, break the written rule in a probe, as [Prove each restriction bites]
 Write the rule as `<id>.mjs` in the folder of the measurement, and try it there:
 
 - A rule about code, such as a call, an import or a construct, reads the file's syntax tree with `await file.tree()` ([Script rules](script-rules.md#the-syntax-tree)). In the tree, a call is a node of its own, so the rule reports nothing for the same word in a comment or a string. Before you write a rule that reads the syntax tree, run `lawcheck explain <path> --tree` on a real file of that language, and write the rule from the node types and fields it prints, since they differ between languages.
+- A rule about packages or modules from outside reads the imports ([an example](write-a-script-rule.md#_15-list-the-outside-modules-a-file-may-use)). `may_use` cannot name them.
 - A rule about text, such as a header or a licence line, may read `file.lines`.
 - A file in a language with no reader has no tree, so a rule about code reports nothing there. Say so in the final message.
 
@@ -192,7 +193,7 @@ export async function check({ files: [file] }) {
 }
 ```
 
-Count its findings with `--rule-file`, on every type the written rule names. Nothing in the repository changes. In the example repository, `src/core/price.ts` names `console.log` in a comment, and `src/core/report.ts` calls it on line 4:
+Count its findings with `--rule-file`, on every type the written rule names. Nothing in the repository changes. When the rule imports a helper, put that into `$KEEP/candidate/rules/lib/` and add `--law "$KEEP/candidate"`. In the example repository, `src/core/price.ts` names `console.log` in a comment, and `src/core/report.ts` calls it on line 4:
 
 ```text
 $ lawcheck try --rule-file "$KEEP/no-console.mjs" --types core
@@ -319,7 +320,7 @@ A `may_use` list has no advisory status. A new use that a list forbids is an err
 
 ## Prove each restriction bites
 
-A restriction that never fails proves nothing. Prove each one in a copy of the repository in the folder of the measurement, never in the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. For a root below the top of the repository, work in the same folder of the copy.
+Prove each restriction in a copy of the repository in the folder of the measurement, never in the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. For a root below the top of the repository, work in the same folder of the copy.
 
 For each type with a `may_use` list, write one probe file into the copy, in that type's folder, that uses one type its list does not name. For each rule, write one file there that breaks it. Then check each probe in the copy, by the law of the repository:
 
@@ -334,7 +335,7 @@ src/db/lawcheck-probe.ts:1  error[forbidden-use]  db may not use api (src/api/or
 next: fix src/db/lawcheck-probe.ts:1
 ```
 
-A probe proves its restriction when its finding appears, with the code or the rule you expect. For a list and for an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. A probe with no finding shows a list or a rule that does not hold what you meant. Fix the law, then try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. Never write a probe into the repository, and never edit a file of the repository for one, not even for a moment. Two kinds of type get no probe: a type whose paths take no new file, such as a type of one named file, and a type whose list names every type it could use. The final message names each type with no probe.
+A probe proves its restriction when its finding appears, with the code or the rule you expect. For a list and for an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. A probe with no finding shows a list or a rule that does not hold what you meant. Fix the law, then try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. Never write a probe into the repository, not even for a moment. Two kinds of type get no probe: a type whose paths take no new file, such as a type of one named file, and a type whose list names every type it could use. The final message names each type with no probe.
 
 ## A CI job the user asks for
 
