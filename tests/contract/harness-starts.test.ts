@@ -108,7 +108,7 @@ test('question 95: harness: a start through a shell checks its run as every star
 });
 
 test('test 2262: a document is held to the schemas of the folder it is given, so a release keeps its own promise, and to those of this checkout without one (control)', async () => {
-  const document = { schema: 'lawcheck-docs/0', topics: [{ id: 'law', title: 'The law file', section: 'Reference' }] };
+  const document = { schema: 'lawcheck-docs/0', topics: [{ id: 'law', title: 'The law file' }] };
   const printed = (value: object): string => `${JSON.stringify(value, null, 2)}\n`;
   const older = { type: 'object', required: ['schema', 'pages'], additionalProperties: false, properties: { schema: { const: 'lawcheck-docs/0' }, pages: { type: 'number' } } };
   await inTemp(async (dir) => {
