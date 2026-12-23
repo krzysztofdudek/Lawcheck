@@ -46,7 +46,7 @@ export class UsesReads {
 
   private readerOf({ path, text }: RuleFileText): Reader {
     const { siblings, runes, input } = this.reading;
-    return readerOf(path, text, siblings, { declared: input.languageOf(path), runes });
+    return readerOf(path, text, siblings, { declared: input.languageOf?.(path), runes });
   }
 
   private readBound(bound: RuleFileText[], asker: string | undefined): void {

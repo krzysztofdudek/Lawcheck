@@ -19,7 +19,7 @@ export interface Owners {
   ownerOf: (path: string) => string | undefined;
   typeOf: (path: string) => string | null;
   // The language the type of the file names, for a file whose name shows none.
-  languageOf: (path: string) => string | null;
+  languageOf?: (path: string) => string | null;
 }
 
 export interface ToReadForUses {

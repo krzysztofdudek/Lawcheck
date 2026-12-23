@@ -23,7 +23,7 @@ interface ToRead {
   bytes: Read;
   read: { path: string; view: ScriptView | null }[];
   siblings: Siblings;
-  languageOf: (path: string) => string | null;
+  languageOf?: ((path: string) => string | null) | undefined;
   isKnown: (group: string) => boolean;
 }
 
@@ -38,7 +38,7 @@ export function planOf({ files, bytes, read, siblings, languageOf, isKnown }: To
   if (toLearn.size === 0) return { parses, groups, toLearn };
   for (const path of files) {
     if (isComponent(path)) continue;
-    const language = languageOfPath(path, siblings, languageOf(path));
+    const language = languageOfPath(path, siblings, languageOf?.(path));
     if (language === null || !toLearn.has(groupOf(language) ?? '')) continue;
     const known = parses.get(path);
     if (known !== undefined) {

@@ -796,7 +796,7 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 **Fix**
 
-Edit the rules that had not finished, so each file takes less time. A rule that had not started waited while others used the time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
+Edit the rules that had not finished, so each file takes less time. A rule that had not started waited while others used the time. When every rule the error names had not started, the `next:` line asks for the rules that ran before them to take less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
 
 **Example**
 
@@ -809,7 +809,7 @@ lawcheck: ERROR  3 errors
 .lawcheck/rules/slow-b.mjs  error[rules-too-slow]  had not finished on src/core/f21.ts when the script rules of this run passed the 600 seconds they may take together
 .lawcheck/rules/slow-c.mjs  error[rules-too-slow]  had not finished on src/core/f21.ts when the script rules of this run passed the 600 seconds they may take together
 
-next: make the rules that took the time faster, or ask the user to narrow the types that list them, then run lawcheck check
+next: make the slow rules faster, or ask the user to narrow the types that list them, then run lawcheck check
 ```
 
 ## parser-failed
