@@ -50,8 +50,10 @@ export function sawModule(url: string): void {
   if (!isOfRules(url)) sawRead();
 }
 
-// An import that finds nothing tells the rule that a file is not there.
-export function sawMissing(specifier: string, parent: string | undefined): void {
+// An import that finds nothing tells the rule that a file is not there. A package that names itself reaches the files of the work tree by a bare name, and Node's error then holds the file it looked for.
+export function sawMissing(specifier: string, parent: string | undefined, error: unknown): void {
+  const sought: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'url') : undefined;
+  if (typeof sought === 'string' && !isOfRules(sought)) sawRead();
   if (!/^(?:[./#]|file:)/.test(specifier)) return;
   if (specifier.startsWith('#') || !URL.canParse(specifier, parent) || !isOfRules(new URL(specifier, parent).href)) sawRead();
 }
@@ -70,9 +72,22 @@ function seesPath(path: unknown): void {
   if (typeof path !== 'string' || !isOfRules(pathToFileURL(path).href)) sawRead();
 }
 
+// Node's own loader calls these two by another name, so only a module that asks for one passes the getter.
+function countGetter(owner: object, name: string): void {
+  const found = Reflect.getOwnPropertyDescriptor(owner, name);
+  const get = found?.get;
+  if (get === undefined) return;
+  const read = () => {
+    sawRead();
+    return Reflect.apply(get, owner, []);
+  };
+  Object.defineProperty(owner, name, { ...found, get: read });
+}
+
 // A CommonJS module holds the loaders of Node in module.constructor and in require.extensions, and a loader it calls itself reads a file that passes no hook. Node calls them too, with the files of the rule and its packages.
 export function countReadsOfLoaders(): void {
   const loader = process.getBuiltinModule('node:module');
+  for (const name of ['_stat', '_readPackage']) countGetter(loader, name);
   const extensions: unknown = Reflect.get(loader, '_extensions');
   if (typeof extensions !== 'object' || extensions === null) return;
   for (const ending of Object.keys(extensions)) {

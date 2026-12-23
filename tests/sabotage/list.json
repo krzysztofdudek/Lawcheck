@@ -1131,7 +1131,7 @@
     "id": "old-reads-missing",
     "promise": "test 2055",
     "file": "src/runner/imports.ts",
-    "find": "        sawMissing(specifier, context.parentURL);\n",
+    "find": "        sawMissing(specifier, context.parentURL, error);\n",
     "replace": "        void sawMissing;\n",
     "killedBy": "test 2055: a rule that asks for the file by an import that may fail is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
   },

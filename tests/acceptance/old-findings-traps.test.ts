@@ -161,3 +161,31 @@ test('test 2067: a forbidden use stays old when the file it reaches moved, and s
     assert.deepEqual([change.findings.map(({ file, debt }) => [file, debt]), code], [[['src/api/a.ts', true], ['src/api/sub/b.ts', true]], 0]);
   });
 });
+
+const LOOKS = 'node_modules/looks/';
+const found = (there: string, top = ''): string =>
+  `${top}export async function check({ files: [file] }) {\n  if (!file.path.endsWith('a.ts')) return [];\n  return ${there} ? [] : [{ message: 'uses two' }];\n}\n`;
+const looks = (body: string): [string, Files] => [
+  found('looks()', "import looks from 'looks';\n"),
+  { [`${LOOKS}package.json`]: '{ "name": "looks", "main": "index.js" }\n', [`${LOOKS}index.js`]: `module.exports = () => ${body};\n` },
+];
+
+const unseen: [string, string, Files?][] = [
+  ["asks Node's loader whether a file is there", ...looks("module.constructor._stat(process.cwd() + '/src/gone/package.json') === 0")],
+  ["asks Node's loader for a package.json", ...looks("Boolean(module.constructor._readPackage(process.cwd() + '/src/gone')?.exists)")],
+  ['imports a file by the name of the package it stands in', found("await import('app/gone').then(() => true, () => false)")],
+];
+
+for (const [what, rule, more = {}] of unseen) {
+  test(`test 2091: a rule that ${what} is not compared, so what the change of that file brings blocks, and a note names the rule`, async () => {
+    const files = { 'package.json': '{ "name": "app", "exports": { "./gone": "./src/gone/index.mjs" } }\n', 'src/gone/index.mjs': 'export {};\n', 'src/gone/package.json': '{ "name": "gone" }\n' };
+    await onBranch({ ...FOO, ...files, ...more, [RULE]: rule, 'src/a.ts': 'one\n' }, async (repo) => {
+      write(repo, 'src/a.ts', 'two\n');
+      assert.equal((await check(repo)).stdout, 'lawcheck: PASS  1 changed file (against main)\n');
+      rmSync(join(repo, 'src/gone'), { recursive: true });
+      const run = await check(repo);
+      assert.deepEqual(errorsOf(run), ['src/a.ts  error[no-foo]  uses two'], run.stdout);
+      assert.equal(notesOf(run).length, 1);
+    });
+  });
+}

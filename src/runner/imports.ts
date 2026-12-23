@@ -24,7 +24,7 @@ export function hookImports(): void {
         return url === found.url ? found : { ...found, url };
       } catch (error) {
         keepMissing(error, specifier, context.parentURL);
-        sawMissing(specifier, context.parentURL);
+        sawMissing(specifier, context.parentURL, error);
         throw error;
       }
     },
