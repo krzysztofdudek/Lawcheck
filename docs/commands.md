@@ -87,7 +87,7 @@ next: describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-
 The law that `init` writes holds the version of the format and an example in comments. The example has the rule `no-console` and a type `source` that lists it:
 
 ```yaml
-lawcheck: 0.1.0
+lawcheck: 0.2.0
 
 # The law of this repository: the types of its files, and the rules each type keeps.
 # lawcheck docs first-law shows how to write them. A small example:
@@ -565,7 +565,7 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 `lawcheck --version` prints the version of the installed package and exits 0. It works only when it is the one argument:
 
 ```output
-0.1.0
+0.2.0
 ```
 
 ## --help

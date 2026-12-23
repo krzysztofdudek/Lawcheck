@@ -77,7 +77,7 @@ types:
 
 ## lawcheck
 
-`lawcheck` holds the version of the law's format, such as `0.1.0`. Lawcheck checks only that the value has the form `MAJOR.MINOR.PATCH`. It does not compare the value with its own version. `lawcheck init` writes the format of the Lawcheck that runs it. Every 0.1.0 release, alpha versions included, writes `0.1.0`.
+`lawcheck` holds the version of the law's format, such as `0.1.0`. Lawcheck checks only that the value has the form `MAJOR.MINOR.PATCH`. It does not compare the value with its own version. `lawcheck init` writes the number of the Lawcheck that runs it, without the part after `-` of an alpha version. A law with an older number needs no edit.
 
 ## required
 
