@@ -168,7 +168,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/readers/choose-reader.ts`, `src/adapters/readers/grammars.ts`, `src/adapters/readers/runes.ts` | the reader of a file, the grammars, and what Lawcheck takes from Runes |
 | `src/adapters/readers/read-uses.ts` | the uses of the files a run judges: `parse-plan.ts` says which files are parsed, `extraction.ts` parses them, `resolution.ts` finds the file each use reaches |
 | `src/adapters/readers/declared-cache.ts` | the reader cache |
-| `src/adapters/readers/rule-reads.ts` | the trees and the uses the script rules ask for: `tree-reads.ts` with the kept trees and the threads of `parse-pool.ts`, and `uses-reads.ts` |
+| `src/adapters/readers/rule-reads.ts` | the trees and the uses the script rules ask for: `tree-reads.ts` with the kept trees, `uses-reads.ts`, and `threads.ts` with the threads of `parse-pool.ts` and `own-thread.ts` |
 | `src/adapters/readers/whole-tree.ts` | the whole syntax tree of one file, which `explain --tree` prints |
 | `src/adapters/readers/owners.ts`, `src/adapters/readers/unreadable.ts`, `src/adapters/readers/own-line.ts` | the type of each file a use reaches, the failures of a read, and the lines as Lawcheck counts them |
 | `src/adapters/verdicts/passes.ts`, `src/adapters/verdicts/lines.ts`, `src/adapters/verdicts/signatures.ts` | reads the passes of `.lawcheck/verdicts`, the form of its lines, and their signatures |
@@ -227,9 +227,10 @@ A check judges its files in portions of 8 MiB, so what it holds of their texts, 
 | `src/steps/running/portion/texts.ts` | cuts a list of typed files by the size the first look at each found | nothing |
 | `src/core/doors/readers.ts` | gives one reader for one state of the repository, which lets go of what it read for a portion | what `run-names.ts` holds |
 | `src/adapters/readers/run-names.ts` | holds the names a language declares, read once, before the first portion that needs them | the declared names and the globals, for the run |
-| `src/adapters/readers/own-thread.ts`, `src/parser/found-in.ts` | read a file over 8 MiB in a thread that ends with it: its tree, or its uses and the names it declares. The pool's threads end before it | nothing |
-| `src/adapters/readers/` | one parse gives the tree and the uses, and `kept-trees.ts`, `uses-reads.ts` and the bound of the trees go (not built yet) | the trees and the uses of the portion |
-| `src/parser/`, `src/protocol/parse-thread.ts` | a job says what is wanted: the tree, or the uses and the names. A file up to 8 MiB still asks for the tree alone (the rest is not built yet) | the grammars of the thread |
+| `src/adapters/readers/founds.ts` | holds what the parses of a portion found beside the trees, as bytes, until the uses of each file are resolved | the names and uses of the portion, before they are resolved |
+| `src/adapters/readers/extraction.ts`, `src/adapters/readers/read-uses.ts` | take what was found, or have it read, and resolve the uses file by file, once for the rules and for `may_use` | the resolved uses of the portion |
+| `src/adapters/readers/own-thread.ts` | reads one file in a thread that ends with it: a file over 8 MiB, or one that takes the pool too much time or memory. The pool's threads end before a file over 8 MiB | nothing |
+| `src/parser/`, `src/protocol/parse-thread.ts` | one parse gives what the job asks for: the tree, the uses, the names | the grammars of the thread |
 | `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another, and its 600 seconds | the runners, for the run |
 | `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches (not built yet) | one number |
 | `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` (not built yet) | nothing |

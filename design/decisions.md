@@ -628,7 +628,7 @@ Why: a tree depends on the path and the text of its file and on nothing of the r
 
 Not built: a store of rule results between runs. It is the only speedup looked at that could give a stale result, and the check of a change already takes 0.3 s there.
 
-Decision [245](#245-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
+Decision [245](#245-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion. The bound stays for a portion of very dense code.
 
 ## 230. The script rules of a check go through few runners, one whole rule after another
 
@@ -664,7 +664,7 @@ The kept trees and the threads are sized by the memory the run has: the bound of
 
 Why: after the tree is parsed once, parsing was still most of `check --full`, and all of it ran on one thread. On vscode 1.96.0 with 8 script rules on each file, 3 of which read the tree, `check --full` took 30 s on 4 processors and 33 s on 1 before, and 5.8 s and 17.6 s after. Its processor time on 3 processors fell from 34 s to 20 s. Its peak memory rose from 0.45 GiB to 1.1 GiB, most of it the kept trees.
 
-Decision [245](#245-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion, and the bound of the kept trees goes.
+Decision [245](#245-a-run-judges-its-files-in-portions) keeps a tree for as long as its portion. The bound stays for a portion of very dense code.
 
 ## 232. A run ends the command's worker before it exits
 
@@ -822,7 +822,7 @@ What it changes in earlier decisions:
 - 74: the limits of 512 KiB, 16 MiB, 1,048,576 lines, 128 MiB and 384 MiB go. The memory of the run is the limit, and an error names the file that is too much for it.
 - 162 and 180: one read gives the uses to the rules and to `may_use`, for one portion at a time. The declared names are read once, before the first portion that needs them.
 - 186: a document or a data file, by a list of endings, gives no `uses-not-read`.
-- 229 and 231: a tree lives as long as its portion, so the kept trees need no bound.
+- 229 and 231: a tree lives as long as its portion. The threads of the pool give the uses and the names of a file with its tree, so one parse serves the rules and `may_use`. The pool takes files up to 256 KiB. A thread has a heap of 192 MiB, twice what the densest text of that length needs, because V8 ended the whole process, and not the thread alone, when 5 MiB of C# outgrew a heap of 96 MiB. The command parses a longer file itself. A thread whose parse takes more than 5 seconds ends alone, and its file gets a thread of its own.
 - 230: a rule judges its files of one portion after another, in path order and one at a time. It may get them in more than one runner, and a long file leaves fewer runners at once.
 
 A typed file has no text, so no list of files can hold their texts, and the steps of a portion have a type of their own in the law. The cut goes by the size the first look at each file found, so a file that no longer fits is read only with its own portion. The run reads a file more than once this way: its first bytes for the type, its text in its portion, its names for five languages, its text again for the prompt of a review. So it remembers the size of each file and the times its content and its entry changed. When a later look finds others, or no file, the run ends with `file-changed`. It compares numbers and no hash, because a hash would read every file whole at the start. Before a review is sent, the run also works out the key of its verdict again from the texts just read, and ends when it differs, because a pass outlives the run and a pass for a text the reviewer never saw would hide a breach for good. Anywhere else, a change of the same size within one tick of the file system's clock is not seen: the findings of that one run can then mix two versions, and nothing of them is kept. Not seen either is a file that changes after its portion was judged; the answer is then true of the version that was read.
@@ -834,6 +834,8 @@ The lines of a file still come to the runner with its text at each call. Made in
 A file has no limit of its own but the longest text Node can hold (536,870,888 bytes). Three things bound a hostile one. The memory of the run is read every 5 ms, and the error names the file when that file took more than a quarter of the limit. The read of one file ends after 30 seconds, counted for a file over 8 MiB by the command itself, because a command that waits for a thread looks alive. And the longer a file, the fewer runners judge it at once, since each holds the text and the tree of its own: half of the spare memory is shared out at 160 MiB for a runner and 512 bytes for each character of the longest file of the portion, and past 1 MiB one runner judges at a time and ends with the portion. 512 bytes is what a runner held for a file of statements of two characters whose tree a rule walks, the most nodes a text was found to have.
 
 The limits hold in a small container too. A run may hold 1,536 MiB, or the memory of the machine less 256 MiB where that is less, which leaves room for the first process of Lawcheck and a runner. It was 85 percent, and a run at 1 GiB was then killed before it could say why. The limit of a container, and of a cgroup above the process, counts as the memory of the machine. The guard does not wait for memory the run gives back once the system has less than 64 MiB left. V8 copies the list of a file's lines as it grows, up to a gigabyte in one step that nothing can end, so a file whose list would not fit ends the run before the list is made. A run that ends for its memory waits for none of its threads: it puts a shell that exits with 2 in its own place, because the threads took a hundred megabytes more in the 15 ms after the error was printed, and the system killed the run. And a thread that runs out of the JavaScript heap Node gives it ends the run with `memory-too-large`, because `reader-failed` would let a rule pass the file.
+
+A file is parsed once in its portion. It is parsed once more, for its names alone, when it is Java, Kotlin, C#, Ruby or Rust, no cache holds its names, and a file of an earlier portion needs them. What a parse found is held under the path and the text it read, for one portion, so it never answers for another text, and the grammar and the settings are those of the run. The uses cross from a thread as bytes, because the objects took 505 MB for the 951 files of Newtonsoft.Json, and they are resolved one file after another. Where threads read many files, their answers are taken in the order of the paths, so the first failure is the same each time. The threads that read uses and names start once 1 MiB of code waits for them, because a thread takes about a quarter of a second to start and load its grammar, and a check of fewer files was over sooner without one.
 
 Why not one file at a time: that needs a process for each rule or a fresh load of each rule for each file, and both cost far more than a portion does.
 
