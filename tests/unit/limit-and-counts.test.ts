@@ -74,15 +74,15 @@ test('test 2143: the next line of memory-too-large leaves the setting to the use
   const below = { bound: 1536 * MiB, allowed: 13926 * MiB };
   const full = { bound: 768 * MiB, allowed: 768 * MiB };
   const what = 'judging the files for the script rule no-todo';
-  const raise = 'ask the user to raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB)';
+  const raise = 'raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB)';
   const other = 'run Lawcheck on a machine with more memory';
-  const leave = 'leave a.ts out of the types whose files the script rule no-todo judges';
+  const leave = 'ask the user to leave a.ts out of the types that list the rule no-todo';
   const next = (found: 'file' | 'run', room: typeof below) => memoryError(found, { what, file: 'a.ts', command: 'check', room }).next;
-  assert.equal(next('file', below), `${leave}, or ${raise}, then run lawcheck check again`);
-  assert.equal(next('file', full), `${leave}, or ${other}, then run lawcheck check again`);
-  assert.equal(next('run', below), `${raise}, then run lawcheck check again`);
+  assert.equal(next('file', below), `${leave}, or to ${raise}, then run lawcheck check again`);
+  assert.equal(next('file', full), `${other}, or ${leave}, then run lawcheck check again`);
+  assert.equal(next('run', below), `ask the user to ${raise}, then run lawcheck check again`);
   assert.equal(next('run', full), `${other}, then run lawcheck check again`);
-  assert.equal(tooManyLines(what, 'a.ts', { lines: 9, room: below }).next, `${leave}, or ${raise}, then run lawcheck check again`);
+  assert.equal(tooManyLines(what, 'a.ts', { lines: 9, room: below }).next, `${leave}, or to ${raise}, then run lawcheck check again`);
   assert.equal(heapFull(what, null).next, 'give Node more memory (NODE_OPTIONS=--max-old-space-size), then run lawcheck check again');
 });
 

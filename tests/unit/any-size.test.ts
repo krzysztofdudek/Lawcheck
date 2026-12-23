@@ -203,14 +203,14 @@ test('test 1914: the next line of a step that is too slow or takes too much memo
   const types = 'ask the user to leave a.ts out of the types with a pattern that starts with ! in .lawcheck/law.yaml';
   assert.equal(next('reading a.ts'), types);
   assert.equal(next('typing a.ts'), types);
-  assert.equal(next('judging the files for the script rule no-todo'), 'leave a.ts out of the types whose files the script rule no-todo judges');
-  assert.equal(next('judging the files for the companion of the reviewer rule clear'), 'leave a.ts out of the types whose files the reviewer rule clear judges');
-  assert.equal(next('resolving the uses'), 'leave a.ts out of the types whose may_use is in force');
+  assert.equal(next('judging the files for the script rule no-todo'), 'ask the user to leave a.ts out of the types that list the rule no-todo');
+  assert.equal(next('judging the files for the companion of the reviewer rule clear'), 'ask the user to leave a.ts out of the types that list the rule clear');
+  assert.equal(next('resolving the uses'), 'ask the user to leave a.ts out of the types whose may_use is in force');
   assert.equal(next('printing the tree of a.ts'), 'take a smaller file of the same language');
   assert.equal(next('reading the tree of a.ts'), 'take a smaller file of the same language');
   const slow = (what: string, file: string | null) => entryOf('step-too-slow').next({ ...errorItem('step-too-slow', stepTooSlow(what, file).message), file, command: 'check' });
-  assert.equal(slow('reading the uses of a.ts', 'a.ts'), 'leave a.ts out of the types whose may_use is in force, then run lawcheck check again');
-  assert.equal(slow('reading what A.cs declares', 'A.cs'), 'keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again');
+  assert.equal(slow('reading the uses of a.ts', 'a.ts'), 'ask the user to leave a.ts out of the types whose may_use is in force, then run lawcheck check again');
+  assert.equal(slow('reading what A.cs declares', 'A.cs'), 'ask the user to keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again');
   assert.equal(slow('typing a.ts', null), 'simplify the content pattern that backtracks on a.ts, then run lawcheck check again');
 });
 
@@ -218,7 +218,7 @@ test('test 1917: a run that leaves the system no memory names the file that took
   const what = 'reading the uses of a.ts';
   const at = { what, file: 'a.ts', command: 'check', room: { bound: 1, allowed: 1 } };
   const { file, message, next } = memoryError('system-file', at);
-  assert.deepEqual([file, message, next], ['a.ts', `the system had less than 128 MiB of memory left while ${what}`, 'leave a.ts out of the types whose may_use is in force, or free memory on this machine, then run lawcheck check again']);
+  assert.deepEqual([file, message, next], ['a.ts', `the system had less than 128 MiB of memory left while ${what}`, 'free memory on this machine, or ask the user to leave a.ts out of the types whose may_use is in force, then run lawcheck check again']);
   assert.deepEqual([memoryError('system', at).file, memoryError('system', at).next], [null, 'free memory on this machine, or run Lawcheck where it has more, then run lawcheck check again']);
 });
 

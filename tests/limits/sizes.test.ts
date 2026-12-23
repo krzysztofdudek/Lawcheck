@@ -3,7 +3,7 @@ import { linkSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { atOnce, D, D_PATH, git, inTemp, setRule, TEST4, withSample, write } from '../acceptance/helpers.ts';
-import { errorLines, MiB, onAnyMachine, RAISE, run, sparse, textHead } from './support.ts';
+import { errorLines, MiB, onAnyMachine, RAISED, run, sparse, textHead } from './support.ts';
 
 const HUGE = 'src/core/huge.ts';
 const TOO_LARGE_600 = `${HUGE}  error[file-too-large]  the file holds 600,000,000 bytes, more than the 536,870,888 a file read as text may hold`;
@@ -168,7 +168,7 @@ test('test 273: a file whose uses take more memory than a run may hold ends the 
           'src/core/big.ts  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of src/core/big.ts',
           '  why:  a run past its memory would be ended by the system',
           '',
-          `next: leave src/core/big.ts out of the types whose may_use is in force, or ${RAISE}, then run lawcheck check again`,
+          `next: ask the user to leave src/core/big.ts out of the types whose may_use is in force, or to ${RAISED}, then run lawcheck check again`,
           '',
         ].join('\n'),
       );
@@ -196,7 +196,7 @@ test('R-105: memory-too-large names the whole path of a file whose path is longe
           `${path}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of ${path}`,
           '  why:  a run past its memory would be ended by the system',
           '',
-          `next: leave ${path} out of the types whose may_use is in force, or ${RAISE}, then run lawcheck check again`,
+          `next: ask the user to leave ${path} out of the types whose may_use is in force, or to ${RAISED}, then run lawcheck check again`,
           '',
         ].join('\n'),
       );
@@ -221,7 +221,7 @@ test('test 904: R-121, a file whose uses a script rule reads through uses() and 
           'src/core/big.ts  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the uses of src/core/big.ts for the script rule no-console',
           '  why:  a run past its memory would be ended by the system',
           '',
-          `next: leave src/core/big.ts out of the types whose files the script rule no-console judges, or keep the rule from calling uses() on it, or ${RAISE}, then run lawcheck check again`,
+          `next: keep the rule no-console from calling uses() on src/core/big.ts, or ask the user to leave src/core/big.ts out of the types that list the rule no-console, or to ${RAISED}, then run lawcheck check again`,
           '',
         ].join('\n'),
       );

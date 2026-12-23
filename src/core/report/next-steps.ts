@@ -3,6 +3,7 @@ import { CONFIG, LOCAL_CONFIG } from './paths.js';
 
 // Every next step that ends in another command is written here, so the text an agent acts on has one form.
 const CHECK = 'lawcheck check';
+const ASK = 'ask the user to ';
 
 export function andThen(step: string, after: string): string {
   return `${step}, then ${after}`;
@@ -63,26 +64,24 @@ export function checkStep(key: string, from: SettingPlaces | undefined): string 
 }
 
 interface Asker {
-  // Null for a rule about the whole project, which no type lists.
+  // How the step that asks the user names the types whose files the rule gets, or null for a rule about the whole project, which no type lists.
   types: string | null;
-  keep: string;
+  // The words for the code that asked, which the reader may change so that it does without the file.
+  code: string;
 }
 
 function askerOf(what: string): Asker | null {
   const asker = / for the (script rule|companion of the reviewer rule|project-wide rule) ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(what);
   if (asker === null) return null;
-  if (asker[1] === 'project-wide rule') return { types: null, keep: `keep the rule ${asker[2]}` };
-  const script = asker[1] === 'script rule';
-  return {
-    types: `the types whose files the ${script ? 'script' : 'reviewer'} rule ${asker[2]} judges`,
-    keep: script ? 'keep the rule' : 'keep its companion',
-  };
+  const [, kind, rule] = asker;
+  const types = kind === 'project-wide rule' ? null : `the types that list the rule ${rule}`;
+  return { types, code: `the ${kind === 'companion of the reviewer rule' ? 'companion of the ' : ''}rule ${rule}` };
 }
 
-// What a rule about the whole project can do where no one file is too much: it chooses what it reads, and no other step does.
-export function readingLess(what: string): string | null {
-  const asker = askerOf(what);
-  return asker?.types === null ? `${asker.keep} from reading so much` : null;
+function oneOf(ways: (string | null)[]): string {
+  const given = ways.filter((way) => way !== null);
+  const last = given.pop() ?? '';
+  return given.length === 0 ? last : `${given.join(', ')}, or ${last}`;
 }
 
 // What a run may hold, and the most it could hold on this machine, in bytes.
@@ -97,23 +96,34 @@ export function moreMemory({ bound, allowed }: MemoryRoom): string {
   return `ask the user to raise memory in ${CONFIG} (this machine allows ${mib(allowed)})`;
 }
 
+// The ways out of a limit: what the reader may do, then what only the user decides. Another way may be of either kind, and the reader asks the user once for all of it.
+function waysOut(own: string | null, otherWay: string | null, asked: string | null): string {
+  if (otherWay === null || !otherWay.startsWith(ASK)) return oneOf([own, otherWay, asked]);
+  return oneOf([own, asked === null ? otherWay : `${asked}, or to ${otherWay.slice(ASK.length)}`]);
+}
+
+// The next step where no one file is too much for the step, and all of them are. A run lets each portion go, so narrower types would not help it. Only a rule about the whole project chooses what it reads.
+export function lessOfAll(what: string, otherWay: string): string {
+  const asker = askerOf(what);
+  return waysOut(asker?.types === null ? `keep ${asker.code} from reading so much` : null, otherWay, null);
+}
+
 // The next step where one file is too much for the step that reads it.
-export function withoutFile(file: string, what: string): string {
+export function withoutFile(file: string, what: string, otherWay: string | null = null): string {
   if (what.startsWith('reading what')) {
-    return `keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`;
+    return waysOut(null, otherWay, `ask the user to keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`);
   }
   const asker = askerOf(what);
   const call = /^(?:reading|resolving) the (tree|uses)\b/.exec(what)?.[1];
   if (asker?.types === null) {
     const asked = call ?? (what.startsWith(`reading ${file} `) ? 'read' : null);
-    return `${asker.keep} from ${asked === null ? 'reading' : `calling ${asked}() on`} ${file}`;
+    return waysOut(`keep ${asker.code} from ${asked === null ? 'reading' : `calling ${asked}() on`} ${file}`, otherWay, null);
   }
   // Only explain --tree reads a tree no rule asked for, and it reads any file, whatever its type.
-  if (what.startsWith('printing the tree') || (call === 'tree' && asker === null)) return 'take a smaller file of the same language';
-  if (call === undefined) {
-    if (asker !== null) return `leave ${file} out of ${asker.types}`;
-    return `ask the user to leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml`;
+  if (what.startsWith('printing the tree') || (call === 'tree' && asker === null)) return waysOut('take a smaller file of the same language', otherWay, null);
+  if (call === undefined && asker === null) {
+    return waysOut(null, otherWay, `ask the user to leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml`);
   }
-  if (asker === null) return `leave ${file} out of the types whose may_use is in force`;
-  return `leave ${file} out of ${asker.types}, or ${asker.keep} from calling ${call}() on it`;
+  const ownWay = asker === null || call === undefined ? null : `keep ${asker.code} from calling ${call}() on ${file}`;
+  return waysOut(ownWay, otherWay, `ask the user to leave ${file} out of ${asker?.types ?? 'the types whose may_use is in force'}`);
 }

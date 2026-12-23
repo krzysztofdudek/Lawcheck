@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { availableNow, withCache } from '../../dist/adapters/machine/capacity.js';
 import { memoryCase, runBound } from '../../dist/core/report/limits.js';
 import { setRule, withSample, write } from '../acceptance/helpers.ts';
-import { assertSameText, errorLines, MiB, onAnyMachine, RAISE, run } from './support.ts';
+import { assertSameText, errorLines, MiB, onAnyMachine, RAISED, run } from './support.ts';
 
 const GiB = 1024 * MiB;
 
@@ -68,7 +68,7 @@ test('test 277: a file read only for what it declares that takes too much memory
           'cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares',
           '  why:  a run past its memory would be ended by the system',
           '',
-          'next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, or ' + `${RAISE}, then run lawcheck check again`,
+          `next: ask the user to keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, or to ${RAISED}, then run lawcheck check again`,
           '',
         ].join('\n'),
       );

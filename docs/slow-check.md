@@ -186,11 +186,11 @@ Lawcheck cannot limit the memory a script rule takes by itself: when a rule fill
 ## If it goes wrong
 
 - `step-too-slow` can come while Lawcheck gives a file its [type](concepts.md#type). A `content` expression of the law then takes too long on that file. Take `^(a|a)+$`: each `a` can match either branch. On a line of 80 `a` and a `!`, the expression tries every way to match, and the run goes over the limit. Write `^a+$` instead. It matches the same lines, with one way to match each `a`.
-- `step-too-slow` can also name the read of one file, such as 12 MB of quotes. Leave that file out of the types whose files Lawcheck reads for that step, as the `next:` line says.
+- `step-too-slow` can also name the read of one file, such as 12 MB of quotes. Leave that file out of the types that the `next:` line names. That is the user's decision, so an agent asks for it.
 - The `next:` line of `memory-too-large` names the step that went past the limit. The fix depends on that step:
   - for a file whose uses Lawcheck reads, leave the file out of the types whose `may_use` is in force;
   - for a file that Lawcheck reads only for the names it declares, keep it out of the files git lists: run `git rm --cached` on it, and add a line to `.gitignore`;
-  - for a file that a rule judges, leave the file out of the types that list the rule;
+  - for a file whose tree or uses a rule asks for, change the rule so it does not ask for that file, or leave the file out of the types that list the rule;
   - for a file you want judged all the same, and for a whole run, raise [`memory`](config.md#memory) in `.lawcheck/config.yaml`.
 - A run can hold more than its limit for a moment and still pass. Near the limit it first gives back what it can, and waits up to 3 seconds for that memory to leave the process.
 - [`internal`](codes.md#internal) is a fault of Lawcheck. Run the command again, and report the error if it comes back.

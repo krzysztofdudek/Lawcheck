@@ -1000,14 +1000,6 @@
     "killedBy": "test 775: a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run, and a large file has its tree"
   },
   {
-    "id": "thread-prints-beside",
-    "promise": "test 2168",
-    "file": "src/adapters/readers/own-thread.ts",
-    "find": "      stderr: true,",
-    "replace": "      stderr: false,",
-    "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
-  },
-  {
     "id": "law-from-rules-of-the-change",
     "promise": "T7",
     "file": "src/steps/opening/commit-rules.ts",
@@ -1614,6 +1606,14 @@
     "find": "const own = most < FILE_TEXT_BYTES ?",
     "replace": "const own = most < 0 ?",
     "killedBy": "test 2165: the step for a file too large names the limit that file has, which is lower for a file of Lawcheck itself"
+  },
+  {
+    "id": "thread-prints-beside",
+    "promise": "test 2168",
+    "file": "src/adapters/readers/own-thread.ts",
+    "find": "      stderr: true,",
+    "replace": "      stderr: false,",
+    "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
   },
   {
     "id": "tap-files-not-read",
