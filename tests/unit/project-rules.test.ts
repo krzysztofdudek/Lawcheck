@@ -10,6 +10,7 @@ import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
 import type { Files } from '../acceptance/old-findings-shared.ts';
 import { jsonProblem } from '../harness/invariants.ts';
+import { TEST_RULE_MS } from '../numbers.ts';
 import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
 
@@ -56,18 +57,18 @@ test('test 2188: two asks for one text at once share an answer, a later one asks
 });
 
 test('test 2181: the one call has a limit of its own, and the time its reads take does not count', async () => {
-  const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), 400));
-  assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, 1000)), ['read']);
-  assert.deepEqual(await project(rule('  while (true) {}'), slow, 1000), { crash: 'passes 1 seconds on the whole project' });
+  const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), TEST_RULE_MS / 2));
+  assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, TEST_RULE_MS)), ['read']);
+  assert.deepEqual(await project(rule('  while (true) {}'), slow, TEST_RULE_MS), { crash: `passes ${TEST_RULE_MS / 1000} seconds on the whole project` });
 });
 
 test('test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself', async () => {
   const waits: ProjectRun['serve'] = async (_what, _at, { reading, deliver }) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, TEST_RULE_MS + 500));
     await deliver(await reading(async () => text('x')));
   };
   const asks = rule("  await files[0].read();\n  return [{ message: 'read' }];");
-  assert.deepEqual(says(await project(asks, () => text('x'), 1000, waits)), ['read']);
+  assert.deepEqual(says(await project(asks, () => text('x'), TEST_RULE_MS, waits)), ['read']);
   const forged = rule("  process._send({ kind: 'ask', id: 9, what: 'read', at: files.length }, undefined, {}, () => {});\n  return new Promise(() => {});");
   assert.deepEqual(await project(forged, () => text('x'), 5000), { crash: "writes to the runner's channel on the whole project" });
 });

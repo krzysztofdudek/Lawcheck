@@ -119,7 +119,7 @@ function differ(pairs: [string, number, number][]): string | null {
   return wrong.length === 0 ? null : wrong.join('; ');
 }
 
-// A rule about the whole project gets every file at once, and only those it finds something in have a run. Its findings say so, and one that a waiver dropped leaves a run without them.
+// A rule about the whole project gets every file at once, and only those it finds something in have a run. Its findings say so, and where waivers dropped them all, nothing says it.
 const isOfProject = (d: any): boolean => d.types === null && d.runs.length < d.files && d.runs.every((r: any) => r.verdict === null && r.findings.length + r.waived > 0 && r.findings.every((f: any) => f.scope === 'project'));
 
 // docs/json.md says what each count counts.
