@@ -1342,5 +1342,93 @@
     "find": "}, this.run.timeoutMs ?? LIMITS.projectMs);",
     "replace": "}, this.run.timeoutMs ?? LIMITS.ruleMs);",
     "killedBy": "test 2211: such a rule that hangs is stopped at the limit of its one call, not at the limit of a call for one file"
+  },
+  {
+    "id": "project-hang",
+    "promise": "test 2212",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "      this.judging();\n      this.clock.goOn();\n",
+    "replace": "      this.judging();\n",
+    "killedBy": "test 2212: such a rule that asks for every text at once and hangs on the first is stopped at its limit and named alone"
+  },
+  {
+    "id": "project-turn",
+    "promise": "test 2218",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "at >= project.list.paths.length) return this.endedByRule();\n    if (call.serving++ === 0) this.clock.pause();",
+    "replace": "at >= project.list.paths.length) return this.endedByRule();\n    call.serving++;",
+    "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
+  },
+  {
+    "id": "project-place",
+    "promise": "test 2218",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": " || at >= project.list.paths.length",
+    "replace": "",
+    "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
+  },
+  {
+    "id": "project-older-in-change",
+    "promise": "test 2171",
+    "file": "src/commands/check/notes.ts",
+    "find": "project !== undefined && severity === 'error');",
+    "replace": "project === 'whole' && severity === 'error');",
+    "killedBy": "test 2171: what the base broke blocks a change that is not to blame, and one with no file in it, and a note says that it may be older"
+  },
+  {
+    "id": "project-old-text",
+    "promise": "test 2222",
+    "file": "src/commands/check/old.ts",
+    "find": "new Set(rulesOfScope(law, scripts, 'files'))",
+    "replace": "new Set(scripts)",
+    "killedBy": "test 2222: a finding of such a rule in a file whose old text cannot be compared gets no note about it, since it is never compared"
+  },
+  {
+    "id": "project-most-findings",
+    "promise": "test 2220",
+    "file": "src/core/rule-answers/budget.ts",
+    "find": "size, 0) * 2 <= all) return {};",
+    "replace": "size, 0) * 2 <= 0) return {};",
+    "killedBy": "test 2220: too many findings, most of them of the rule about files, end with the step that lowers them"
+  },
+  {
+    "id": "project-slow-cause",
+    "promise": "test 2216",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "withOneCause(this.errorsAt(STEP.rules))",
+    "replace": "this.errorsAt(STEP.rules)",
+    "killedBy": "test 2216: the time the rules of a run share holds for such a rule too"
+  },
+  {
+    "id": "project-too-large",
+    "promise": "test 2221",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (code === 'file-too-large') return",
+    "replace": "if (code === 'usage') return",
+    "killedBy": "test 2221: a file too large that such a rule reads, or names a line of, is one for the rule to leave alone, since no type may take it"
+  },
+  {
+    "id": "project-text-too-large",
+    "promise": "test 2223",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (code === 'text-too-large') return",
+    "replace": "if (code === 'usage') return",
+    "killedBy": "test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of"
+  },
+  {
+    "id": "project-scope-json",
+    "promise": "test 2170",
+    "file": "src/output/check.ts",
+    "find": "scope: scopeOf(f),",
+    "replace": "scope: 'file',",
+    "killedBy": "test 2170: a rule about the whole project finds a missing file and two lists that disagree, and passes once the project keeps it"
+  },
+  {
+    "id": "project-scope-sarif",
+    "promise": "test 2184",
+    "file": "src/output/sarif.ts",
+    "find": "scope: scopeOf(finding)",
+    "replace": "scope: 'file'",
+    "killedBy": "test 2184: the SARIF file holds what such a rule finds, at the rule in the law or in a file outside the change"
   }
 ]
