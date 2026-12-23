@@ -1782,5 +1782,29 @@
     "find": "if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };",
     "replace": "if (left.length === 0) return { uses, inPart: new Map(), unreadable: [] };",
     "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
+  },
+  {
+    "id": "git-answer-taken-down",
+    "promise": "test 2440",
+    "file": "src/adapters/git/channel.ts",
+    "find": "while (Atomics.load(flag, 0) === 0) Atomics.wait(flag, 0, 0);",
+    "replace": "while (Atomics.wait(flag, 0, 0) !== 'not-equal' && Atomics.load(flag, 0) === 0) Atomics.store(flag, 0, 0);",
+    "killedBy": "test 2440: a command that is woken before its git has ended still gets the answer, however close to its next look the answer comes"
+  },
+  {
+    "id": "thread-that-never-ends-holds-the-run",
+    "promise": "test 2441",
+    "file": "src/run-ending.ts",
+    "find": "setTimeout(() => leaveAtOnce(code), LEAVE_MS)",
+    "replace": "setTimeout(() => undefined, LEAVE_MS)",
+    "killedBy": "test 2441: a run whose command stands in a call of the system that never returns ends as stopped at a signal"
+  },
+  {
+    "id": "early-end-without-its-step",
+    "promise": "test 2442",
+    "file": "src/cli.ts",
+    "find": "the command ended without a result while ${lastStep(progress).what}",
+    "replace": "the command ended without a result",
+    "killedBy": "test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step"
   }
 ]

@@ -115,7 +115,12 @@ export class RunEnding {
     this.isLeaving = true;
     if (this.outOfMemory) leaveAtOnce(code);
     process.exitCode = code;
-    void this.started.endWorker().then(() => this.leave(code));
+    // A thread inside a call of the system that does not return, such as a read from a network drive that is gone, never ends, and process.exit would wait for it too.
+    const stuck = setTimeout(() => leaveAtOnce(code), LEAVE_MS);
+    void this.started.endWorker().then(() => {
+      clearTimeout(stuck);
+      this.leave(code);
+    });
   }
 
   private leave(code: number): void {
