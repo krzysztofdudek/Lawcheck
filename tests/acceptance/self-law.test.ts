@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, rmSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { parse, stringify } from 'yaml';
-import { git, inTemp, lawcheck, read, ROOT, write } from './helpers.ts';
+import { git, inTemp, lawcheck, newRepository, read, ROOT, write } from './helpers.ts';
 import { judge, loadConfig, render } from '../guard/guard.ts';
 import { matchesAny } from '../guard/glob.ts';
-import { cloneOfHead, fullCheck, type Report, seeRepository } from './self-law-bench.ts';
+import { cloneOfHead, fullCheck, lawFiles, type Report, seeRepository } from './self-law-bench.ts';
 
-const ADVISORY = new Set(['errors-name-the-fix', 'docs-state-facts']);
+const ADVISORY = new Set<string>([]);
 // The suite guard reads every test file of both trees with one git process each, which is most of this test's time on a slow runner. The tests are left out before the commits it judges, so no test changes between them and the verdict on the law file depends on none of them; the clone keeps the guard, which judges by the base's own copy, the harness, and the ledgers the guard reads on every run.
 const KEPT_FOR_THE_GUARD = new Set(['guard', 'harness', 'sabotage', 'numbers.ts', 'run.ts', 'weakenings.md']);
 const WAIVERS: { file: string; rule: string; reason: string }[] = [];
@@ -27,20 +27,51 @@ function exempted(lawText: string): string[] {
 
 async function blocking(repo: string): Promise<{ report: Report; found: string[] }> {
   const report = await fullCheck(repo);
-  const found = report.findings
-    .filter((f) => f.rule === null || !ADVISORY.has(f.rule))
-    .map((f) => `${f.file}:${f.line ?? ''} ${f.severity}[${f.code}] ${f.message}`)
-    .sort();
-  return { report, found };
+  return { report, found: placed(report) };
 }
 
+async function strictCheck(repo: string): Promise<Report> {
+  const run = await lawcheck(repo, ['check', '--full', '--strict', '--base', 'HEAD', '--json']);
+  assert.equal(run.stderr, '');
+  const report = JSON.parse(run.stdout) as Report;
+  assert.equal(run.code, report.findings?.some(({ severity }) => severity === 'error') ? 1 : 0, run.stdout);
+  return report;
+}
+
+// The two tests of the committed tree read one check of it, which is most of their time.
+let committed: Promise<Report> | undefined;
+const checkOfHead = (): Promise<Report> => (committed ??= inTemp((dir) => strictCheck(cloneOfHead(dir))));
+
+const placed = ({ findings }: Report): string[] => findings.map((f) => `${f.file}:${f.line ?? ''} ${f.severity}[${f.code}] ${f.message}`).sort();
+const waived = ({ waivers }: Report) => waivers.map(({ file, rule, reason }) => ({ file, rule, reason }));
+const open = ({ unresolved }: Report) => unresolved.map(({ file, what, answer, reason }) => ({ file, what, answer, reason }));
+
 test('question 160: the committed tree has no finding of an enforced rule and none of a built-in code, and only the waivers and the unresolved use listed here', async () => {
+  const { rules } = parse(read(ROOT, '.lawcheck/law.yaml')) as { rules: Record<string, { status?: string }> };
+  assert.deepEqual(Object.keys(rules).filter((id) => rules[id]!.status !== undefined), [...ADVISORY]);
+  const report = await checkOfHead();
+  assert.deepEqual(placed(report), []);
+  assert.deepEqual(waived(report), WAIVERS);
+  assert.deepEqual(open(report), UNRESOLVED);
+});
+
+// A change owes its reviews until it lands, and the test above is red until they are paid for. This one says before that whether anything else is wrong.
+const beside = (report: Report): Report => ({ ...report, findings: report.findings.filter(({ code }) => code !== 'not-reviewed') });
+
+test('test 2471: a full strict check of the committed tree shows no error, no warning, no waiver and no unresolved use beside the reviews that are not paid for; one of each planted is shown', async () => {
+  const report = beside(await checkOfHead());
+  assert.deepEqual([...placed(report), ...waived(report), ...open(report)], []);
   await inTemp(async (dir) => {
-    const repo = cloneOfHead(dir);
-    const { report, found } = await blocking(repo);
-    assert.deepEqual(found, []);
-    assert.deepEqual(report.waivers.map((w) => ({ file: w.file, rule: w.rule, reason: w.reason })), WAIVERS);
-    assert.deepEqual(report.unresolved.map((u) => ({ file: u.file, what: u.what, answer: u.answer, reason: u.reason })), UNRESOLVED);
+    const planted = beside(await strictCheck(newRepository(dir, {
+      ...lawFiles(),
+      'src/core/report/codes.ts': "export const codes = {\n  usage: { kind: 'exit 2' },\n};\n",
+      'src/core/text/waived.ts': `export const now = Date.now(); // ${'lawcheck-waive'} pure-layers -- a probe\n`,
+      'src/core/text/lost.ts': "import { gone } from './gone.js';\nexport const lost = gone;\n",
+      'src/core/text/wide.ts': `export const wide = [${'1, '.repeat(60)}1];\n`,
+    })));
+    assert.deepEqual(planted.findings.map(({ code, file, severity }) => `${severity} ${code} ${file}`), ['error lines-stay-readable src/core/text/wide.ts']);
+    assert.deepEqual(waived(planted), [{ file: 'src/core/text/waived.ts', rule: 'pure-layers', reason: 'a probe' }]);
+    assert.deepEqual(open(planted).map(({ file, what }) => `${file} ${what}`), ['src/core/text/lost.ts ./gone.js']);
   });
 });
 
@@ -147,7 +178,7 @@ test('question 160: a committed break of each script rule and a forbidden use ar
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'break');
     const { found } = await blocking(repo);
-    const unread = (file: string) => ['comments-say-why', 'next-keeps-the-users-word'].map((rule) => `${file}: warning[not-reviewed] ${rule} has no verdict for this content`);
+    const unread = (file: string) => ['comments-say-why', 'next-keeps-the-users-word', 'errors-name-the-fix'].map((rule) => `${file}: warning[not-reviewed] ${rule} has no verdict for this content`);
     const twin = (file: string) => `warning[names-have-one-home] defines the function other, and so does ${file}; keep one and import it, or name what differs`;
     assert.deepEqual(found, [
       ...['src/core/law/break.ts', 'src/steps/opening/break.ts', 'src/steps/opening/cycle.ts', 'src/commands/one/break.ts', 'src/commands/two/break.ts', 'src/steps/running/break.ts', 'src/commands/two/clock.ts'].flatMap(unread),

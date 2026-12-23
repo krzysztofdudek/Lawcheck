@@ -154,3 +154,25 @@ test('test 1653: a step of a portion reaches the steps that open a run and no st
     ],
   });
 });
+
+interface LawType {
+  paths: string[];
+  types?: Record<string, LawType>;
+}
+
+function looseEnds(lawText: string): string[] {
+  const law = parse(lawText) as { rules: Record<string, { status?: string }>; types: Record<string, LawType> };
+  const named = (types: Record<string, LawType>): string[] =>
+    Object.entries(types).flatMap(([id, type]) => [...type.paths.filter((pattern) => !/[*?[{]/.test(pattern)).map((path) => `${id} lists ${path} by name`), ...named(type.types ?? {})]);
+  return [...Object.entries(law.rules).filter(([, { status = 'enforced' }]) => status !== 'enforced').map(([id, { status }]) => `${id} is ${status}`), ...named(law.types)];
+}
+
+test('test 2470: every rule of the law is enforced, and the manifest, which is one file, is the only file a type lists by name', () => {
+  seeRepository();
+  const law = git(ROOT, 'show', 'HEAD:.lawcheck/law.yaml');
+  assert.deepEqual(looseEnds(law), ['manifest lists package.json by name']);
+  const loose = parse(law) as { rules: Record<string, object>; types: Record<string, LawType> };
+  loose.rules['docs-state-facts'] = { ...loose.rules['docs-state-facts'], status: 'advisory' };
+  loose.types.docs!.paths.push('README.md');
+  assert.deepEqual(looseEnds(stringify(loose)), ['docs-state-facts is advisory', 'docs lists README.md by name', 'manifest lists package.json by name']);
+});
