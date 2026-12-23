@@ -308,7 +308,7 @@ A finding with no file stands at the line of the rule in the law. The law is rig
 
 `repo.filesOf(typeId)` is there as in every script rule. A finding has a `message`, and may have an `amount`. It may name a `file` of the list, and a `line` of that file. A file that git does not list, or a line the file does not have, is [`rule-crashed`](codes.md#rule-crashed).
 
-Lawcheck reads one file at a time, sends it to the rule and lets it go, also when the rule asks for all of them at once. What the rule keeps of the texts stays in the memory of the rule's own process, so keep only what you compare. A second `read()` of a file reads it again. The one call has 120 seconds, and the time that Lawcheck takes to read does not count.
+Lawcheck reads one file at a time, sends it to the rule and lets it go, also when the rule asks for all of them at once. What the rule keeps of the texts stays in the memory of the rule's own process, so keep only what you compare. A second `read()` of a file reads it again. To read many files, ask for some at once with `Promise.all`, which is faster than one after another. The one call has 120 seconds, and the time that Lawcheck takes to read does not count.
 
 ### When it blocks
 

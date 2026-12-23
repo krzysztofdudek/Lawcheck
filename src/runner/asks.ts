@@ -67,7 +67,7 @@ function linesIn(text: string): string[] {
   return lines;
 }
 
-function textOf(value: Answered): unknown {
+function readAnswer(value: Answered): unknown {
   if (!('text' in value)) return value;
   const { text, absent } = value;
   return { text, absent, get lines() { return text === null ? null : linesIn(text); } };
@@ -94,7 +94,7 @@ function askProject({ call, send }: AskingProject, what: AskedOfProject, at: num
   const id = asked++;
   const answer = new Promise<Answered>((resolve) => answers.set(id, resolve)).then((value) => {
     call.going.delete(key);
-    if (what === 'read') return textOf(value);
+    if (what === 'read') return readAnswer(value);
     return 'tree' in value ? treeOf(value) : value;
   });
   call.going.set(key, answer);
