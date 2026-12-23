@@ -34,7 +34,7 @@ const TOOLS: Files = {
 
 const FORBIDDEN = 'tools/deploy:2  error[forbidden-use]  tool may not use lib (lib/db.py); its may_use is [tool]';
 
-test('test 2310: a script with no ending in a type that names python gets a forbidden-use, a name that has a language or a text the type does not take stays as it was, and without the key the file is not read', async () => {
+test('test 2328: a script with no ending in a type that names python gets a forbidden-use, a name that has a language or a text the type does not take stays as it was, and without the key the file is not read', async () => {
   await onBranch(TOOLS, async (repo) => {
     put(repo, { 'tools/deploy': `${SHEBANG}from lib import db\n`, 'tools/README.md': `${SHEBANG}from lib import db\n`, 'tools/notes': 'from lib import db\n' });
     const run = await check(repo);
@@ -47,7 +47,7 @@ test('test 2310: a script with no ending in a type that names python gets a forb
   });
 });
 
-test('test 2311: a subtype takes the language of the nearest type above and may name its own', async () => {
+test('test 2329: a subtype takes the language of the nearest type above and may name its own', async () => {
   const below = '    types:\n      plain:\n        paths: ["tools/plain/**"]\n      ruby:\n        paths: ["tools/ruby/**"]\n        language: ruby\n';
   await onBranch({ [LAW_PATH]: lawWith(toolType('python', below).replace(`    content: "^#!.*python"\n`, '') + LIB) }, async (repo) => {
     put(repo, { 'tools/plain/run': 'x = 1\n', 'tools/ruby/run': 'x = 1\n' });
