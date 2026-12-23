@@ -140,7 +140,7 @@ test('test 2146: a parser that ran out of its own memory ends the run with the n
   assert.deepEqual(await errorsOf(reader().serve([small], ASKER)('uses', small)), [parserFull(`reading the uses of ${SRC} for ${ASKER}`, SRC)]);
   const { message, next } = parserFull(`reading the uses of ${SRC}`, SRC);
   assert.equal(message, `the parser reached the 2048 MiB of memory it can use while reading the uses of ${SRC}`);
-  assert.equal(next, `leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
+  assert.equal(next, `ask the user to leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
 });
 
 test('test 1937: the step that resolves the uses of a large file has its name', async () => {
