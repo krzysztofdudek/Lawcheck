@@ -67,6 +67,12 @@ function clip(text: string, lines: number): string[] {
 const quote = (s: string) => JSON.stringify(s);
 const shell = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 
+// Only the failure of the file itself gets the line, not the failures of its tests.
+function staysLine(failed: Failed, stays: Map<string, string>): string[] {
+  const stayed = where(failed.name) === where(failed.file) ? stays.get(failed.file) : undefined;
+  return stayed === undefined ? [] : [`stays    ${stayed}`];
+}
+
 function block(failed: Failed, { seeds, stays }: Tally, oomKills: number | null): string[] {
   const ids = testIds(failed.name);
   const file = where(failed.file);
@@ -89,8 +95,7 @@ function block(failed: Failed, { seeds, stays }: Tally, oomKills: number | null)
   if (broke !== null && INVARIANTS[broke[1]!]) out.push(`broke    ${broke[1]}: ${INVARIANTS[broke[1]!]}`);
   const got = clip(message, 14);
   out.push(`got      ${got[0]}`, ...got.slice(1).map((line) => `         ${line}`));
-  const stayed = where(failed.name) === file ? stays.get(failed.file) : undefined;
-  if (stayed !== undefined) out.push(`stays    ${stayed}`);
+  out.push(...staysLine(failed, stays));
   if (failed.second !== undefined) out.push(`alone    ${failed.second}`);
   const counter = /Counterexample: (.*)/.exec(message);
   const seed = /seed: (-?\d+)/.exec(message)?.[1] ?? seeds.get(failed.file);
