@@ -27,6 +27,24 @@ export function notReadMessage(type: string, paths: string[]): string {
   return `${files} of type ${type} ${paths.length === 1 ? 'is' : 'are'} not read for uses: ${parts.join(', ')}`;
 }
 
+// Why a file whose uses are read may still use a file its may_use forbids: no Package.swift places the Swift file in a module, or the scripts and styles inside a page name other files.
+export type ReadInPart = 'no-module' | 'page-code';
+
+function inPartMessage(type: string, count: number, why: ReadInPart): string {
+  const files = `${plural(count, 'file')} of type ${type}`;
+  const isOne = count === 1;
+  if (why === 'page-code') return `${files} ${isOne ? 'holds' : 'hold'} scripts or styles that name other files and are not read`;
+  return `${files} ${isOne ? 'names' : 'name'} Swift types that are not followed, because no Package.swift says which files share a module`;
+}
+
+export interface Unread {
+  path: string;
+  type: TypeDef;
+  debt: boolean;
+  // Left out for a file no reader takes.
+  why?: ReadInPart;
+}
+
 export interface NotRead {
   type: TypeDef;
   debt: boolean;
@@ -34,15 +52,16 @@ export interface NotRead {
   message: string;
 }
 
-export function notRead(unread: { path: string; type: TypeDef; debt: boolean }[]): NotRead[] {
-  const groups = new Map<string, { type: TypeDef; debt: boolean; paths: string[] }>();
-  for (const { path, type, debt } of unread) {
-    const key = `${debt}\0${type.id}`;
+export function notRead(unread: Unread[]): NotRead[] {
+  const groups = new Map<string, Omit<Unread, 'path'> & { paths: string[] }>();
+  for (const { path, type, debt, why } of unread) {
+    const key = `${debt}\0${type.id}\0${why ?? ''}`;
     let group = groups.get(key);
-    if (group === undefined) groups.set(key, (group = { type, debt, paths: [] }));
+    if (group === undefined) groups.set(key, (group = { type, debt, ...(why === undefined ? {} : { why }), paths: [] }));
     group.paths.push(path);
   }
-  return [...groups.values()].map(({ type, debt, paths }) => {
-    return { type, debt, files: paths.length, message: notReadMessage(type.id, paths) };
+  return [...groups.values()].map(({ type, debt, why, paths }) => {
+    const message = why === undefined ? notReadMessage(type.id, paths) : inPartMessage(type.id, paths.length, why);
+    return { type, debt, files: paths.length, message };
   });
 }

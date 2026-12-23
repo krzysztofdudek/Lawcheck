@@ -1226,15 +1226,19 @@ next: fix src/core/report.ts:2
 
 **Meaning**
 
-A file falls under the `may_use` list of its own type, or of the nearest type above it that has one ([`may_use`](law.md#may-use)). Lawcheck cannot read the uses of some files under such a list. It cannot check the list for those files. It reports them with one warning at the type's line of the law.
+A file falls under the `may_use` list of its own type, or of the nearest type above it that has one ([`may_use`](law.md#may-use)). Lawcheck cannot read the uses of some files under such a list, or can follow only a part of them. It cannot check the list for those files. It reports them with one warning at the type's line of the law.
 
 **Typical cause**
 
 A type's `paths` take files in a language that Lawcheck has no reader for, such as `.dart` files. Lawcheck never gives this warning for documents and data files, such as `.md` and `.json` ([Languages and uses](languages.md#uses-not-read)).
 
+The message says so when Lawcheck reads the files in part. Swift files name types while no `Package.swift` says which files share a module, as in a project that only Xcode builds. A page holds scripts or styles that name other files.
+
 **Fix**
 
 For files whose name has no ending, such as `tools/deploy`, name their language with [`language`](law.md#language) on the type. Otherwise leave the files out of the type with a `!` pattern, such as `"!src/**/*.dart"`. `lawcheck docs languages` lists what Lawcheck reads.
+
+For Swift files, move the code into a package whose `Package.swift` writes the name and the path of each target as plain text. For a page, move the script or the style into a file of its own. Where neither fits, give the files a type without a list, which is the user's decision.
 
 **Example**
 

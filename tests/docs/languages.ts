@@ -5,6 +5,7 @@ import type { Claims, Page } from '../contract/docs-blocks.ts';
 
 export const claims: Claims = {
   'block 1 under "uses-not-read"': SCENARIO,
+  'block 2 under "uses-not-read"': SCENARIO,
 };
 
 export async function scenario(page: Page): Promise<void> {
@@ -18,5 +19,9 @@ export async function scenario(page: Page): Promise<void> {
     const run = await lawcheck(repo, ['check', '--base', 'main']);
     assert.equal(run.code, 0, run.stdout);
     shows(run.stdout, page.text('block 1 under "uses-not-read"'));
+    write(repo, 'domain/Price.swift', 'struct Price {}\n');
+    write(repo, 'domain/Cart.swift', 'struct Cart { let price: Price }\n');
+    write(repo, 'domain/Order.swift', 'struct Order { let price: Price }\n');
+    shows((await lawcheck(repo, ['check', '--base', 'main'])).stdout, page.text('block 2 under "uses-not-read"'));
   });
 }

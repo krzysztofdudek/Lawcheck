@@ -1,5 +1,6 @@
 import type { Read, TypedFile } from '../law/typing.js';
 import type { ErrorItem } from '../report/shapes.js';
+import type { ReadInPart } from '../uses/not-read.js';
 import type { Answer, Use } from '../uses/use.js';
 import type { Absent, FlatNode, TreeAnswer, UsesAnswer } from '../../protocol/flat-tree.js';
 import type { Asked } from '../../protocol/runner-messages.js';
@@ -37,6 +38,8 @@ export interface UnreadableConfig {
 
 export interface UsesFound {
   uses: Map<string, Use[]>;
+  // The files among them whose uses were not all followed, and why.
+  inPart: Map<string, ReadInPart>;
   unreadable: UnreadableConfig[];
 }
 

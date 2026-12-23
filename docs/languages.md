@@ -72,7 +72,7 @@ The C# reader gives a file a use of a type of another project only when the file
 
 A project with no `ProjectReference` to another project does not reach it. A use of a type of the other project is then unresolved, with the reason `unfollowed`. It is no `forbidden-use`, so a [plain check](concepts.md#plain-check) passes. The first line of the check counts the use among the unresolved uses. `--json` lists the use. To see a forbidden use between two C# projects, add the `ProjectReference` first.
 
-The Swift reader learns from `Package.swift` which files make up a module. It reads the file as text and never runs it. A project that only Xcode, XcodeGen or Tuist builds has no such file. The reader then cannot tell which files share a module, so a type of the project's own is `unfollowed`. `lawcheck doctor` names such a project ([What a reader cannot read](#a-configuration-file-a-reader-cannot-read)).
+The Swift reader learns from `Package.swift` which files make up a module. It reads the file as text and never runs it. A project that only Xcode, XcodeGen or Tuist builds has no such file. The reader then cannot tell which files share a module, so a type of the project's own is `unfollowed`. The same holds for Swift files that Bazel builds. `lawcheck check` then warns with [`uses-not-read`](#uses-not-read), and `lawcheck doctor` names a project of Xcode, XcodeGen or Tuist ([What a reader cannot read](#a-configuration-file-a-reader-cannot-read)).
 
 A shell script does not say from which folder a person starts it. The reader looks for the files of the repository that a path can mean. One file is the use. Several files make the use `ambiguous`.
 
@@ -168,7 +168,7 @@ Lawcheck neither judges nor counts a use that a reader misses. It prints nothing
 | PHP | `use function`, `use const`, `require` of a path with no `__DIR__`, `new $var`, `class_alias`, a class name built from strings |
 | Ruby | `const_get`, `autoload` |
 | CSS and SCSS | a name another sheet gives, such as a class, a variable or a mixin; Tailwind's `@source`; `.sass` and `.less` files, which no reader reads |
-| HTML | the scripts and styles written in the page, with their imports; a link to click, such as `<a href>`; `data-src` and the attributes of custom elements |
+| HTML | the scripts and styles written in the page, with their imports ([`uses-not-read`](#uses-not-read)); a style in an attribute; a link to click, such as `<a href>`; `data-src` and the attributes of custom elements |
 | Swift | a function, a variable or a member written with a small letter, `NSClassFromString` |
 | Shell scripts | a command by its name alone, `eval`, `bash -c`, a file that a command only reads or writes, such as `cat x`, and a function another file declares |
 
@@ -180,7 +180,7 @@ The Kotlin reader reads a file with syntax errors in spans. A use after an error
 
 A reader reads some configuration files to find the file that a use names: `tsconfig.json` and `jsconfig.json` for aliases, `package.json` for workspace packages, `composer.json` for the maps of PHP classes, `compile_commands.json` for include folders, `pnpm-workspace.yaml` for packages, and `Package.swift` for the modules of Swift files. When such a file does not parse, or a `Package.swift` computes the name or the path of a target, the reader goes on without it. Every use that goes through the file is then unresolved. A law that forbids such a use then looks kept.
 
-`lawcheck doctor` reads the uses of the files whose `may_use` list is in force. Its `readers` check prints one line for each configuration file that a reader consulted and could not read. The line names the file. When the parser gives them, the line also names the line and the column of the failure. The check then shows `note`. `doctor` still exits 0. The lines are the same with `--base` and without it. `lawcheck check` prints nothing about the file. A file that no use needs gets no line.
+`lawcheck doctor` reads the uses of the files whose `may_use` list is in force. Its `readers` check prints one line for each configuration file that a reader consulted and could not read. The line names the file. When the parser gives them, the line also names the line and the column of the failure. The check then shows `note`. `doctor` still exits 0. The lines are the same with `--base` and without it. `lawcheck check` prints nothing about the file, and warns only of the Swift files that a `Package.swift` leaves without a module ([uses-not-read](#uses-not-read)). A file that no use needs gets no line.
 
 The check also prints a line for each Swift project whose modules no `Package.swift` names. The line names a file of the project, such as `project.yml`. The names its files declare for one another are unresolved.
 
@@ -195,6 +195,15 @@ Lawcheck has no reader for some languages, such as Dart. If a file of such a lan
 ```
 
 Lawcheck gives this warning once per type, at the type's line in the law. In the message, it counts the files by extension, such as `1 .dart`. The warning never fails a run. A waiver cannot drop it. To clear it, narrow the type's `paths` to files with a reader, or give the other files a type without a list. `lawcheck doctor` counts these files in its `readers` check.
+
+Lawcheck reads some files only in part, and gives the same warning for them:
+
+- A Swift file that names a type of the repository, while no `Package.swift` says which files share a module. The list is kept for what Lawcheck can follow, such as an `import` of a module that a `Package.swift` names. To have the rest checked, move the code into a package, and write the name and the path of each target in its `Package.swift` as plain text.
+- A page whose own scripts or styles name other files, with an `import` or a `url()`. To have those uses checked, move the script or the style into a file of its own.
+
+```text
+.lawcheck/law.yaml:4  warning[uses-not-read]  2 files of type domain name Swift types that are not followed, because no Package.swift says which files share a module
+```
 
 Under `--full`, these files are no [debt](concepts.md#debt), because nothing in them breaks the law. The debt line counts them apart, as `debt (not from this change): none, 36 files not read for uses`.
 

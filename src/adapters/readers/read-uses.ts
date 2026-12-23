@@ -1,6 +1,7 @@
 import { listedFileView } from '@chrisdudek/runes/relations';
 import { decode } from '../../core/text/lines.js';
 import { comparePaths } from '../../core/text/order.js';
+import type { ReadInPart } from '../../core/uses/not-read.js';
 import type { Use } from '../../core/uses/use.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { GRAMMARS } from '../own-files/package.js';
@@ -36,10 +37,16 @@ export interface HowToRead {
   ownFailures?: boolean;
 }
 
+interface Resolved {
+  content: string;
+  uses: Use[];
+  inPart: ReadInPart | null;
+}
+
 // The reads of uses of one run. The declared names are kept for the run. The uses of a file are resolved once in its portion, for the rules and for may_use alike.
 export class UsesOfRun {
   private readonly resolution: Resolution;
-  private readonly resolved = new Map<string, { content: string; uses: Use[] }>();
+  private readonly resolved = new Map<string, Resolved>();
   private readonly host: Host;
 
   constructor(
@@ -69,14 +76,23 @@ export class UsesOfRun {
     const { files, bytes, siblings, languageOf, names } = this.input;
     const uses = new Map<string, Use[]>(read.map((file) => [file.path, this.resolvedOf(file) ?? []]));
     const left = read.filter((file) => file.view !== null && this.resolvedOf(file) === null);
-    if (left.length === 0) return { uses, unreadable: [] };
+    if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };
     const plan = planOf({ files, bytes, read: left, siblings, languageOf, isKnown: (group) => names.groups.has(group) });
     await this.extract(plan, asker);
     const { resolution } = this;
     const from = resolution.unreadable.length;
     if (left.some(({ view }) => view?.language === 'csharp')) resolution.prepareCsharp();
     await this.resolveAll(uses, plan, ownFailures);
-    return { uses, unreadable: resolution.unreadable.slice(from) };
+    return { uses, inPart: this.inPartOf(uses.keys()), unreadable: resolution.unreadable.slice(from) };
+  }
+
+  private inPartOf(paths: Iterable<string>): UsesFound['inPart'] {
+    const found: UsesFound['inPart'] = new Map();
+    for (const path of paths) {
+      const why = this.resolved.get(path)?.inPart ?? null;
+      if (why !== null) found.set(path, why);
+    }
+    return found;
   }
 
   private resolvedOf({ path, view }: ToReadForUses): Use[] | null {
@@ -104,7 +120,7 @@ export class UsesOfRun {
       try {
         const own = this.resolution.usesOf(parse, usesIn(found.uses));
         uses.set(path, own);
-        this.resolved.set(path, { content, uses: own });
+        this.resolved.set(path, { content, uses: own, inPart: this.resolution.inPartOf(parse, own) });
         founds.taken(path);
       } catch (error) {
         if (error instanceof ReadStopped) throw error;

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PORTION } from '../../dist/steps/running/portion/texts.js';
 import { check, findingLines, git, lawcheck } from './helpers.ts';
 import { onBranch, put } from './old-findings-shared.ts';
 import type { Files } from './old-findings-shared.ts';
@@ -167,6 +168,9 @@ test('test 2337: 32 KB of open brackets or tags in a stylesheet, a page or a scr
   });
 });
 
+const NO_MODULE = '.lawcheck/law.yaml:3  warning[uses-not-read]  1 file of type ui names Swift types that are not followed, because no Package.swift says which files share a module';
+const WHY = '  why:  a restriction that cannot be checked is not shown as kept';
+
 const readersLine = (stdout: string): string[] => {
   const lines = stdout.split('\n');
   const at = lines.findIndex((line) => /^\w+ {2}readers {2}/.test(line));
@@ -177,10 +181,10 @@ test('test 2338: doctor names the Swift project whose modules no Package.swift g
   const { 'Package.swift': manifest, ...sources } = SWIFT.files;
   await onBranch({ ...BASE, ...sources, 'project.yml': 'name: Shop\n' }, async (repo) => {
     put(repo, { [SWIFT.at]: SWIFT.text });
-    assert.match((await check(repo)).stdout, /^lawcheck: PASS  1 changed file \(against main\), 2 unresolved uses\n/);
+    assert.equal((await check(repo)).stdout, `lawcheck: PASS  1 warning in 1 changed file (against main), 2 unresolved uses\n\n${NO_MODULE}\n${WHY}\n`);
     const run = await lawcheck(repo, ['doctor']);
     const [row, detail, next] = readersLine(run.stdout);
-    assert.equal(row, 'note  readers  uses are read in 1 file: swift 1; the 18 grammars load; the modules of 1 Swift project are not known, so the names that its files declare for one another are not followed');
+    assert.equal(row, 'note  readers  uses are read in 1 file: swift 1; the 18 grammars load; 1 file is read in part, so check warns uses-not-read; the modules of 1 Swift project are not known, so the names that its files declare for one another are not followed');
     assert.match(detail!, /^ {2}project\.yml: /);
     assert.equal(next, '  next: lawcheck docs languages');
     assert.equal(run.code, 0);
@@ -191,5 +195,68 @@ test('test 2338: doctor names the Swift project whose modules no Package.swift g
     assert.match(row!, /; 1 configuration file could not be read, so the uses that go through it are not followed$/);
     assert.match(detail!, /^ {2}Package\.swift/);
     assert.equal(next, '  next: write each name and path in Package.swift as plain text, then run lawcheck doctor again');
+  });
+});
+
+test('test 2340: check warns once for a type whose Swift files no Package.swift places in a module, also where Bazel builds them, and not where one does', async () => {
+  const { 'Package.swift': manifest, ...sources } = SWIFT.files;
+  await onBranch({ ...BASE, ...sources, 'BUILD.bazel': '' }, async (repo) => {
+    put(repo, { [SWIFT.at]: SWIFT.text, 'ui/Cart.swift': 'struct Cart { let store: Store }\n', 'ui/Plain.swift': 'struct Plain { let name: String }\n' });
+    const both = NO_MODULE.replace('1 file of type ui names', '2 files of type ui name');
+    assert.equal((await check(repo)).stdout, `lawcheck: PASS  1 warning in 3 changed files (against main), 3 unresolved uses\n\n${both}\n${WHY}\n`);
+    const [row] = readersLine((await lawcheck(repo, ['doctor'])).stdout);
+    assert.equal(row, 'note  readers  uses are read in 3 files: swift 3; the 18 grammars load; 2 files are read in part, so check warns uses-not-read');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'more');
+    const full = (await lawcheck(repo, ['check', '--full', '--base', 'HEAD'])).stdout.split('\n');
+    assert.deepEqual(full.slice(2, 4), ['debt (not from this change): none, 3 unresolved uses, 2 files not read for uses', both]);
+  });
+  await onBranch({ ...BASE, ...sources, 'Package.swift': manifest!, 'shared/total.swift': 'func total() {}\n' }, async (repo) => {
+    put(repo, { [SWIFT.at]: 'let sum = Shop.total\n' });
+    assert.equal((await check(repo)).stdout, 'lawcheck: PASS  1 changed file (against main), 1 unresolved use\n');
+  });
+});
+
+const PAGES: Record<string, [page: string, isNamed: boolean]> = {
+  'an import': ['<script type="module">\n  import { rows } from "../data/rows.js";\n</script>\n', true],
+  'an import() after an open style': ['<style>p {}</style><SCRIPT>import("../data/rows.js")</SCRIPT>\n', true],
+  'a url() of a style': ['<style>p { background: url(../data/a.png) }</style>\n', true],
+  'an @import never closed': ['<style>@import "../data/a.css";', true],
+  'code that names no file': ['<script>start(document.title);</script><style>p { color: red }</style>\n', false],
+  'addresses on the web and data': ['<script>import "https://a.example/b.js";</script><style>p { background: url("data:image/png;base64,AA") } @import "//a.example/b.css";</style>\n', false],
+  'an import before 200,000 spaces': [`<script>import${' '.repeat(200_000)}</script>\n`, false],
+  'the same words in the text': ['<p>import "../data/rows.js" or url(../data/a.png)</p>\n', false],
+};
+
+test('test 2341: check warns of a page whose scripts or styles name files, which it does not read, and of no other page', async () => {
+  for (const [what, [page, isNamed]] of Object.entries(PAGES)) {
+    await onBranch(BASE, async (repo) => {
+      put(repo, { 'ui/index.html': page });
+      const warning = '.lawcheck/law.yaml:3  warning[uses-not-read]  1 file of type ui holds scripts or styles that name other files and are not read';
+      const said = isNamed ? `lawcheck: PASS  1 warning in 1 changed file (against main)\n\n${warning}\n${WHY}\n` : 'lawcheck: PASS  1 changed file (against main)\n';
+      assert.equal((await check(repo)).stdout, said, what);
+    });
+  }
+});
+
+const USES_RULE = 'export async function check({ files: [file] }) {\n  await file.uses();\n  return [];\n}\n';
+
+test('test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does', async () => {
+  const law = lawOf('    rules: [asks]\n').replace('types:', 'rules:\n  asks:\n    why: It asks.\ntypes:');
+  const pages = { 'ui/a.html': PAGES['an import']![0], 'ui/b.html': PAGES['a url() of a style']![0] };
+  await onBranch({ [LAW_PATH]: law, '.lawcheck/rules/asks.mjs': USES_RULE, 'data/Store.swift': 'struct Store {}\n' }, async (repo) => {
+    put(repo, { ...pages, 'ui/A.swift': 'struct A { let store: Store }\n', 'ui/B.swift': 'struct B { let store: Store }\n' });
+    const { bytes: shipped } = PORTION;
+    try {
+      for (const bytes of [1, shipped]) {
+        PORTION.bytes = bytes;
+        assert.deepEqual((await check(repo)).stdout.split('\n').filter((line) => line.includes('uses-not-read')).map((line) => line.split('  ')[2]).sort(), [
+          '2 files of type ui hold scripts or styles that name other files and are not read',
+          '2 files of type ui name Swift types that are not followed, because no Package.swift says which files share a module',
+        ]);
+      }
+    } finally {
+      PORTION.bytes = shipped;
+    }
   });
 });

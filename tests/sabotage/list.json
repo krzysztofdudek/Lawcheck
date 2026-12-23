@@ -1686,5 +1686,53 @@
     "find": ", 'bash', 'zsh'];",
     "replace": ", 'bash'];",
     "killedBy": "test 2332: a script whose name has no ending is read in the shell its type names"
+  },
+  {
+    "id": "swift-folder-without-a-package",
+    "promise": "test 2340",
+    "file": "src/adapters/readers/read-in-part.ts",
+    "find": "if (folder === '.') return true;",
+    "replace": "if (folder === '.') return false;",
+    "killedBy": "test 2340: check warns once for a type whose Swift files no Package.swift places in a module, also where Bazel builds them, and not where one does"
+  },
+  {
+    "id": "swift-file-its-package-places",
+    "promise": "test 2340",
+    "file": "src/adapters/readers/read-in-part.ts",
+    "find": "if (files.exists(posix.join(folder, MANIFEST))) return false;",
+    "replace": "if (files.exists(posix.join(folder, MANIFEST))) return true;",
+    "killedBy": "test 2340: check warns once for a type whose Swift files no Package.swift places in a module, also where Bazel builds them, and not where one does"
+  },
+  {
+    "id": "page-code-unsaid",
+    "promise": "test 2341",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "return pageCodeNamesFiles(view.content) ? 'page-code' : null;",
+    "replace": "return null;",
+    "killedBy": "test 2341: check warns of a page whose scripts or styles name files, which it does not read, and of no other page"
+  },
+  {
+    "id": "page-code-on-the-web",
+    "promise": "test 2341",
+    "file": "src/adapters/readers/read-in-part.ts",
+    "find": "(?![a-z][\\w+.-]*:|\\/\\/)",
+    "replace": "(?!mailto:)",
+    "killedBy": "test 2341: check warns of a page whose scripts or styles name files, which it does not read, and of no other page"
+  },
+  {
+    "id": "read-in-part-once-a-portion",
+    "promise": "test 2342",
+    "file": "src/steps/running/portion/uses.ts",
+    "find": "if (isLast) out.notRead",
+    "replace": "if (isLast || portion.length > 0) out.notRead",
+    "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
+  },
+  {
+    "id": "read-in-part-after-a-rule",
+    "promise": "test 2342",
+    "file": "src/adapters/readers/read-uses.ts",
+    "find": "if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };",
+    "replace": "if (left.length === 0) return { uses, inPart: new Map(), unreadable: [] };",
+    "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
   }
 ]

@@ -1003,6 +1003,9 @@
     "tests/unit/readers-trees.test.ts",
     "tests/unit/run-portions.test.ts"
   ],
+  "src/adapters/readers/read-in-part.ts": [
+    "tests/acceptance/new-languages.test.ts"
+  ],
   "src/adapters/readers/resolution.ts": [
     "tests/acceptance/languages.test.ts",
     "tests/acceptance/languages-rules.test.ts",

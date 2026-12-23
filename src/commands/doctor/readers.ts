@@ -49,6 +49,10 @@ function fixOf(files: string[]): string {
   return file.endsWith('Package.swift') ? `write each name and path in ${file} as plain text` : `fix ${file} so that it parses`;
 }
 
+function inPartPart(count: number): string {
+  return count === 0 ? '' : `; ${plural(count, 'file')} ${count === 1 ? 'is' : 'are'} read in part, so check warns uses-not-read`;
+}
+
 function configsRow(configs: UnreadableConfig[], first: string): Row {
   const files = configs.filter(({ what }) => what === 'config').map(({ file }) => file);
   const projects = configs.length - files.length;
@@ -68,13 +72,21 @@ export async function readersRow(inputs: Inputs, found: Found): Promise<Row> {
   }
 }
 
-async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<{ tried: Tried; configs: UnreadableConfig[] }> {
+interface TriedUses {
+  tried: Tried;
+  // How many of the files were read in part.
+  inPart: number;
+  configs: UnreadableConfig[];
+}
+
+async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<TriedUses> {
   const { readers, record } = tools;
   const { files, typed } = found;
   const read = present(found.read);
   const grammars = grammarDir === undefined ? {} : { grammarDir };
   const reader = readers.open({ root: present(found.root), files, read, typed, cacheWrites: false, ...grammars });
   const tried: Tried = [];
+  let inPart = 0;
   const configs = new Map<string, UnreadableConfig>();
   const source = { read, letGo: () => reader.letGo() };
   await inPortions({ record, source }, typed.filter(({ type }) => listInForce(type) !== null), async (portion) => {
@@ -83,9 +95,10 @@ async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<{
     if (toRead.length === 0) return;
     const outcome = await reader.uses(toRead);
     if ('error' in outcome) throw new Stop([outcome.error]);
+    inPart += outcome.inPart.size;
     for (const config of outcome.unreadable) if (!configs.has(config.message)) configs.set(config.message, config);
   });
-  return { tried, configs: [...configs.values()] };
+  return { tried, inPart, configs: [...configs.values()] };
 }
 
 async function usesRow(inputs: Inputs, found: Found): Promise<Row> {
@@ -95,8 +108,8 @@ async function usesRow(inputs: Inputs, found: Found): Promise<Row> {
   const grammars = `the ${count} grammars load`;
   if (!hasMayUse(present(found.law))) return ok(`no type has may_use, so no use is read; ${grammars}`);
   const unread = unreadOf(readers, found.files, found.typed);
-  const { tried, configs } = await triedUses(inputs, found);
-  const read = `${readPart(tried)}; ${grammars}`;
-  if (configs.length > 0) return configsRow(configs, unread.length > 0 ? unreadPart(unread) : read);
-  return unread.length > 0 ? note(unreadPart(unread), stepTo('lawcheck docs languages')) : ok(read);
+  const { tried, inPart, configs } = await triedUses(inputs, found);
+  const said = `${unread.length > 0 ? unreadPart(unread) : `${readPart(tried)}; ${grammars}`}${inPartPart(inPart)}`;
+  if (configs.length > 0) return configsRow(configs, said);
+  return unread.length + inPart > 0 ? note(said, stepTo('lawcheck docs languages')) : ok(said);
 }
