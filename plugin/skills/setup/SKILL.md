@@ -28,7 +28,7 @@ Every message to the user follows the page's part "The words for the user". The 
 
 The user's words count in any language, and so do the words typed after the command.
 
-The final message offers nothing more: no advice and no other run of the skill.
+The final message offers nothing more: no advice and no other run of the skill. The one exception is a rule left to a linter, as the page's step 11 says.
 
 ## In Claude Code
 

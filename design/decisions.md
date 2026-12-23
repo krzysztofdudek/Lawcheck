@@ -989,3 +989,14 @@ Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the rea
 - `doctor` counts grammars and not languages, since `zsh` is read with the grammar of `bash`.
 
 Lawcheck names its own programs by their sources, as `builtFrom(new URL('../../runner/runner.ts', import.meta.url))`. The address of the built `runner.js` names no file of the repository, so the law of this repository would no longer judge that use.
+
+## 258. The setup skill leaves to a linter what the linter stops
+
+Every rule has one guard. The setup skill writes no script for a written rule that a linter of the repository already stops. Two conditions hold:
+
+- The linter really stops a breach. Its rule is switched on, it gives an error and no warning, and the linter runs in the project's own checks: CI, a git hook, or the script the project names for its checks. A mention in a settings file is not enough. A rule that misses one of these is treated like any other written rule.
+- The user knows it and can choose otherwise. The final message names each such rule under **Not checked**, with the file that enforces it, and says that Lawcheck can hold it too. When the user asks for that, the skill writes the rule as it writes any other.
+
+Why: a second guard of the same rule finds nothing new. Each breach shows twice, and a change of the rule has to be made in two places.
+
+What it gives up: `lawcheck check` alone does not show a breach of such a rule. When the project later switches the linter's rule off, or takes the linter out of its checks, nothing stops the breach, and Lawcheck does not say so.
