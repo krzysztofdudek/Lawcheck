@@ -155,3 +155,19 @@ test('test 2153: a document or a data file is told by its ending, in any case of
   for (const path of ['a.json', 'A.JSON', 'x/package-lock.json', 'pnpm-lock.yaml', 'b.md', 'Cargo.lock', 'a.d.ts.map', 'q.graphql', 'logo.svg']) assert.ok(isData(path), path);
   for (const path of ['a.css', 'a.scss', 'a.html', 'a.mdx', 'a.proto', 'a.swift', 'Makefile', '.env', '.json', 'json', 'a.json/b']) assert.ok(!isData(path), path);
 });
+
+test('test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, [CONFIG]: 'memory: 700\n', 'next/law.yaml': LAW, 'app/A.swift': 'let a = 1\n' });
+    const record = new StepRecord();
+    const found = async (...more: string[]) => {
+      const { stdout } = await inside(repo, [...FULL, '--law', 'next', '--json', ...more], GIT_ENV, () => ({ record }));
+      return (JSON.parse(stdout) as { findings: { code: string; file: string; debt: boolean }[] }).findings.map(({ code, file, debt }) => [code, file, debt]);
+    };
+    assert.deepEqual(await found(), [['uses-not-read', 'next/law.yaml', true]]);
+    assert.equal(record.memory().bound / MiB, 700);
+    git(repo, 'checkout', '-q', '-b', 'work');
+    write(repo, 'app/B.swift', 'let b = 1\n');
+    assert.deepEqual(await found(), [['uses-not-read', 'next/law.yaml', false], ['uses-not-read', 'next/law.yaml', true]]);
+  });
+});
