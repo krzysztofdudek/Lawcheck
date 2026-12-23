@@ -52,6 +52,13 @@ export function standIn(clone: string): void {
   if (process.platform === 'win32') write(clone, 'node_modules/.bin/lawcheck.cmd', `@"${process.execPath}" "${CLI}" %*\r\n`);
 }
 
+// Stands in for npx --no-install and loads no npm. It gives the folder to put first on the PATH.
+export function quickNpx(dir: string): string {
+  write(dir, 'bin/npx', '#!/bin/sh\n[ "$1" = --no-install ] || exit 64\nprogram=$2\nshift 2\nexec "node_modules/.bin/$program" "$@"\n');
+  chmodSync(join(dir, 'bin/npx'), 0o755);
+  return join(dir, 'bin');
+}
+
 export function clone(dir: string, files: Record<string, string>): string {
   const origin = newRepository(join(dir, 'origin'), files);
   const work = join(dir, 'job');
