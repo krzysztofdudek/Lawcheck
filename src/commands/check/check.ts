@@ -171,6 +171,7 @@ interface Judging extends Omit<ToJudge, 'run'> {
 async function judgePortion({ law, read, kinds }: Front, judging: Judging, portion: PortionFile[]): Promise<void> {
   const { options, change: { changed }, reviews, budget, found, faults, rules, ofRules, time, untyped, atFork } = judging;
   const { total, chars } = ofRules;
+  judging.uses.expect(portion);
   const raw = await faults.at(STEP.rules, () => time.during(() => runScripts(rules, boundTo(kinds.scripts, portion), ofRules)));
   budget.addAt(ofRules.total - total, ofRules.chars - chars);
   const paired = pairedWith(kinds.reviewers, portion);

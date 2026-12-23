@@ -72,6 +72,8 @@ export interface ToOpen extends FilesRead {
 
 // The reader of one state of the repository, opened once for a run. It keeps the names the files declare, and what it read of the settings the uses go through.
 export interface OpenReader {
+  // Said before the rules of a portion run: the files whose uses the run reads after them, so one parse gives the tree and the uses.
+  expectUses(paths: string[]): void;
   // The trees and the uses a rule asks for, kept for every rule until letGo.
   serve: Reads;
   uses(files: ToReadForUses[]): Promise<ReadOutcome>;

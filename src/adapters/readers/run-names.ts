@@ -1,7 +1,5 @@
 import { SymbolTable } from '@chrisdudek/runes/relations';
-import type { GlobalFacts } from '../../parser/found-in.js';
-import type { Declared } from './declared-cache.js';
-import type { Extraction } from './extraction.js';
+import type { Declared, GlobalFacts } from '../../protocol/parse-thread.js';
 
 export interface DeclaredIn extends Declared {
   path: string;
@@ -15,7 +13,7 @@ export class RunNames {
   readonly groups = new Set<string>();
 
   // Taken only from a read that reached every file of these groups, so a read that failed leaves no half of a group behind.
-  take(groups: Iterable<string>, { declared }: Extraction): void {
+  take(groups: Iterable<string>, declared: DeclaredIn[]): void {
     for (const group of groups) this.groups.add(group);
     // A name cut from a text keeps the whole text in memory, so the names are copied.
     for (const { path, language, keys, csharp } of structuredClone(declared)) {

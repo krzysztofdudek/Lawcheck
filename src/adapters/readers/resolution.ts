@@ -1,8 +1,8 @@
 import { errorItem } from '../../core/report/errors.js';
-import type { Classification, FileView, TargetHint } from '@chrisdudek/runes/relations';
+import type { Classification, CsharpExtract, DetectedDep, FileView, TargetHint } from '@chrisdudek/runes/relations';
 import { firstLine } from '../../core/text/lines.js';
 import type { Answer, Use } from '../../core/uses/use.js';
-import type { Extraction } from './extraction.js';
+import type { UsesInFile } from '../../parser/found-in.js';
 import type { RunNames } from './run-names.js';
 import { ownLine } from './own-line.js';
 import type { Parse } from './parse-plan.js';
@@ -55,11 +55,12 @@ export class Resolution {
     private readonly names: RunNames,
   ) {}
 
-  usesOf({ path, view }: Parse, found: Extraction): Use[] {
+  usesOf({ path, view }: Parse, { csharp, detected }: UsesInFile): Use[] {
     const lineOf = ownLine(view.content);
+    const found = csharp === null ? detected : this.csharpUses(path, csharp);
     this.resolver ??= this.newResolver();
     const { resolver } = this;
-    return (found.detected.get(path) ?? []).map(({ line, candidates }) => {
+    return found.map(({ line, candidates }) => {
       const classified = resolver.classifyUse(candidates, path, view.language);
       return { line: lineOf(line), answer: answerOf(classified, candidates) };
     });
@@ -115,20 +116,22 @@ export class Resolution {
     }
   }
 
-  resolveCsharp({ csharp, detected }: Extraction): void {
+  // Before the first C# file, since a use there goes by the global usings of every project.
+  prepareCsharp(): void {
     this.scopes ??= this.csharpScopes();
-    for (const [path, extract] of csharp) {
-      const scope = this.scopes.get(path);
-      const globals = {
-        projectGlobalUsings: scope?.usings ?? [],
-        projectGlobalUsingAliases: scope?.aliases ?? [],
-        projectGlobalStatics: scope?.statics ?? [],
-      };
-      try {
-        detected.set(path, this.project.runes.assembleCsharpCandidates(extract, globals));
-      } catch (error) {
-        throw readerFailure('csharp', path, error);
-      }
+  }
+
+  private csharpUses(path: string, extract: CsharpExtract): DetectedDep[] {
+    const scope = this.scopes?.get(path);
+    const globals = {
+      projectGlobalUsings: scope?.usings ?? [],
+      projectGlobalUsingAliases: scope?.aliases ?? [],
+      projectGlobalStatics: scope?.statics ?? [],
+    };
+    try {
+      return this.project.runes.assembleCsharpCandidates(extract, globals);
+    } catch (error) {
+      throw readerFailure('csharp', path, error);
     }
   }
 }

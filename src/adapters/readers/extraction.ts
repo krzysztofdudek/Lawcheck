@@ -1,16 +1,20 @@
-import type { CsharpExtract, DetectedDep, ParsedFile } from '@chrisdudek/runes/relations';
 import { isLarge } from '../../core/report/limits.js';
-import { Stop } from '../../core/report/errors.js';
 import { comparePaths } from '../../core/text/order.js';
-import { foundIn } from '../../parser/found-in.js';
-import type { FoundInFile } from '../../parser/found-in.js';
+import { partsIn } from '../../parser/found-in.js';
+import type { ScriptView } from '../../core/doors/readers.js';
+import type { Wanted } from '../../protocol/parse-thread.js';
 import type { StepRecord } from '../machine/step-record.js';
-import { languageBesideEnding } from './choose-reader.js';
-import type { Declared, DeclaredCache, Entry } from './declared-cache.js';
+import { jobOf } from './choose-reader.js';
+import type { DeclaredCache, Entry } from './declared-cache.js';
+import { foundIn } from './founds.js';
+import type { Found, Founds, Given } from './founds.js';
 import { loadGrammar } from './grammars.js';
-import type { OwnThread } from './own-thread.js';
 import type { Parse } from './parse-plan.js';
+import { ALONE, POOL_CHARS } from './parse-pool.js';
+import type { ParsePool } from './parse-pool.js';
 import type { Host, Runes } from './runes.js';
+import { AHEAD } from './threads.js';
+import type { ReaderThreads } from './threads.js';
 import { readerFailure, ReadStopped } from './unreadable.js';
 import type { DeclaredIn } from './run-names.js';
 
@@ -19,10 +23,23 @@ interface With {
   host: Host;
   cache: DeclaredCache | null;
   record: StepRecord;
-  // Reads the large files, unless the readers cannot cross to a thread.
-  own: OwnThread | null;
+  // Null when the readers cannot cross to a thread.
+  threads: ReaderThreads | null;
+  founds: Founds;
   // The end of a step's name, which says who asked for the read.
   asked: string;
+}
+
+// A file of the plan with its text, which the disk gives anew at each look at its view.
+interface Opened {
+  view: ScriptView;
+  wanted: Wanted;
+  entry: Entry | null;
+}
+
+interface Going {
+  file: Opened;
+  answer: Promise<Found | null>;
 }
 
 // The large file whose uses are read, which has a portion of its own.
@@ -31,59 +48,95 @@ function largeOf(parses: Parse[]): string {
   return parses.find((parse) => parse.uses && isLarge(parse.view.content))?.path ?? '';
 }
 
+// Reads what files declare and use. The answers are taken in the order of the paths, so the first failure is the same however many threads read them.
 export class Extraction {
   readonly declared: DeclaredIn[] = [];
-  readonly detected = new Map<string, DetectedDep[]>();
-  readonly csharp = new Map<string, CsharpExtract>();
   private readonly loaded = new Set<string>();
+  private readonly going: Going[] = [];
+  // Files that wait until they hold enough code to start threads for.
+  private readonly few: Opened[] = [];
+  private size = 0;
 
   constructor(private readonly by: With) {}
 
   async read(parses: Parse[]): Promise<void> {
     const { cache, record, asked } = this.by;
     try {
-      for (const parse of [...parses].sort((a, b) => comparePaths(a.path, b.path))) await this.readOne(parse);
+      for (const parse of [...parses].sort((a, b) => comparePaths(a.path, b.path))) await this.open(parse);
+      for (const file of this.few.splice(0)) await this.here(file);
+      while (this.going.length > 0) await this.finishFirst();
     } catch (error) {
       cache?.write(false);
       throw error;
     }
+    this.declared.sort((a, b) => comparePaths(a.path, b.path));
     // From here no file is parsed, so the memory the run gains belongs to no file but a large one, which is read alone, and a file found in the cache must not change which file the last parse leaves named.
     record.step(`resolving the uses${asked}`, largeOf(parses));
     cache?.write(true);
   }
 
-  private async readOne(planned: Parse): Promise<void> {
-    const { cache, record, asked } = this.by;
-    const { path, uses } = planned;
-    const what = uses ? `reading the uses of ${path}${asked}` : `reading what ${path} declares${asked}`;
-    record.step(what);
+  private async open(planned: Parse): Promise<void> {
+    const { cache, record, founds, threads } = this.by;
+    const { path, uses, declarations } = planned;
+    record.step(this.stepOf(path, uses));
     // Each look at the view of a planned file can read the disk again, so what follows takes this copy.
-    const parse = { ...planned };
-    const { view } = parse;
-    const entry = cache?.entryOf(parse) ?? null;
+    const { view } = planned;
+    const { language, content } = view;
+    const entry = cache?.entryOf({ path, view, uses, declarations }) ?? null;
     const known = entry === null || uses ? undefined : cache!.get(entry);
-    if (known !== undefined) return this.takeKnown(parse, known);
+    if (known !== undefined) return void this.declared.push({ path, language, ...known });
+    const file = { view, wanted: { file: path, language, uses, declarations }, entry };
+    const held = founds.get(path, content, file.wanted);
+    if (held !== null) return this.wait({ file, answer: held });
+    const pool = threads?.pool ?? null;
+    if (threads === null || pool === null || content.length > POOL_CHARS) return this.here(file);
+    this.few.push(file);
+    this.size += content.length;
+    if (pool.hasThreads || this.size >= threads.from) for (const one of this.few.splice(0)) await this.send(one, pool);
+  }
+
+  private stepOf(path: string, uses: boolean): string {
+    return `${uses ? `reading the uses of ${path}` : `reading what ${path} declares`}${this.by.asked}`;
+  }
+
+  private send(file: Opened, pool: ParsePool): Promise<void> {
+    return this.wait({ file, answer: this.hold(file, pool.parse(jobOf(file.view, { tree: false, wanted: file.wanted }))) });
+  }
+
+  // Only the uses are asked for again, by the next rule or by may_use, so no more than the text of the portion is held.
+  private hold({ view, wanted }: Opened, given: Promise<Given | typeof ALONE>): Promise<Found | null> {
+    if (wanted.uses) return this.by.founds.hold(wanted, view.content, given);
+    return given.then((one) => (one === ALONE ? null : foundIn(one)));
+  }
+
+  private async wait(going: Going): Promise<void> {
+    this.going.push(going);
+    if (this.going.length >= AHEAD) await this.finishFirst();
+  }
+
+  private async finishFirst(): Promise<void> {
+    const { file, answer } = this.going.shift()!;
+    await this.take(file, (await answer) ?? (await this.alone(file, true)));
+  }
+
+  private async here(file: Opened): Promise<void> {
+    while (this.going.length > 0) await this.finishFirst();
+    await this.take(file, await this.alone(file, false));
+  }
+
+  // In the command, or in a thread of its own where a large file, or one the pool gave up, would leave its memory behind.
+  private async alone(file: Opened, isGivenUp: boolean): Promise<Found> {
+    const { record, runes, host, threads } = this.by;
+    const { view, wanted } = file;
     await this.load(view.language);
+    const what = this.stepOf(wanted.file, wanted.uses);
+    const isOwn = threads !== null && (isLarge(view.content) || (isGivenUp && threads.pool !== null));
     // The step names its file only from here, so the memory it may add counts from the parse and not from the grammar loaded before it.
-    record.step(what, path);
-    try {
-      this.take(parse, await this.foundIn(parse, what), entry);
-    } catch (error) {
-      throw error instanceof Stop ? error : readerFailure(view.language, path, error);
-    }
-  }
-
-  private foundIn({ path, view, uses, declarations }: Parse, what: string): Promise<FoundInFile> {
-    const { runes, host, own } = this.by;
-    const asked = { uses, declarations };
-    if (own !== null && isLarge(view.content)) return own.found({ what, file: path, view }, asked);
-    const { parsePath, content, language } = view;
-    const find = (tree: ParsedFile['tree']) => foundIn(runes, { path, content, tree, language, newParser: host.newParser }, asked);
-    return host.withParsedFile(parsePath, content, find, languageBesideEnding(view));
-  }
-
-  private takeKnown({ path, view: { language } }: Parse, known: Declared): void {
-    this.declared.push({ path, language, ...known });
+    record.step(what, wanted.file);
+    const asked = { tree: false, wanted };
+    const parsed = isOwn ? threads.own.read({ what, file: wanted.file, view, ...asked }) : partsIn(host, runes, jobOf(view, asked));
+    void this.hold(file, parsed);
+    return foundIn(await parsed);
   }
 
   private async load(language: string): Promise<void> {
@@ -93,11 +146,15 @@ export class Extraction {
     this.loaded.add(language);
   }
 
-  private take({ path, view: { language }, declarations }: Parse, found: FoundInFile, entry: Entry | null): void {
-    const { keys, globals, detected, csharp } = found;
-    if (detected !== null) this.detected.set(path, detected);
-    if (csharp !== null) this.csharp.set(path, csharp);
-    if (declarations) this.declared.push({ path, language, keys, csharp: globals });
-    if (entry !== null) this.by.cache!.put(entry, { keys, csharp: globals });
+  private async take({ wanted, entry }: Opened, { names, uses: given, failed }: Found): Promise<void> {
+    const { file: path, language, uses, declarations } = wanted;
+    if ((uses && given === undefined) || (declarations && names === undefined)) {
+      // A thread says only that the parser failed, and a grammar that cannot be loaded has a message of its own.
+      await this.load(language);
+      throw readerFailure(language, path, new Error(failed ?? 'the parser gave nothing'));
+    }
+    if (names === undefined || !declarations) return;
+    this.declared.push({ path, language, ...names });
+    if (entry !== null) this.by.cache!.put(entry, names);
   }
 }

@@ -9,7 +9,7 @@ const ROWS = {
   tool: ['node:fs', 'node:os', 'node:path', 'node:url', 'node:worker_threads'],
   runner: ['node:async_hooks', 'node:module', 'node:url'],
   guard: ['node:fs', 'node:path'],
-  parser: ['node:fs', 'node:path', 'node:url', 'node:worker_threads', ...RUNES],
+  parser: ['node:fs', 'node:path', 'node:url', 'node:v8', 'node:worker_threads', ...RUNES],
   protocol: [],
   app: [],
   core: [],

@@ -1,32 +1,42 @@
 import { extname } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { FlatTree } from '../../protocol/flat-tree.js';
+import { MiB } from '../../core/text/numbers.js';
 import { readParseAnswer } from '../../protocol/parse-thread.js';
-import type { ParseJob, ParseStart } from '../../protocol/parse-thread.js';
+import type { ParseAnswer, ParseJob, ParseStart } from '../../protocol/parse-thread.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { PARSE_THREAD } from '../own-files/package.js';
 
-// What a parse of the pool gives when the pool has ended: the caller then parses the file itself, in its turn and under the step that names the file.
+// What a parse of the pool gives when its thread or the whole pool has ended: the caller then has the file parsed alone, in its turn and under the step that names the file.
 export const ALONE = Symbol('alone');
 
-// How long one file may take in the pool. A parse past it ends the pool, and the file is parsed again under its own step, where the limit of a step names it.
+// How long one file may take in the pool. A parse past it ends its thread, and the file is parsed again under its own step, where the limit of a step names it.
 const PARSE_MS = 5_000;
+// A pool that loses this many threads ends, so a machine where no thread can work does not start one for every file.
+const MOST_LOST = 8;
 
-type Parsed = FlatTree | null | typeof ALONE;
+// The readers make millions of short-lived objects. With this room for them a check of every file took about a sixth less processor time on guava and Newtonsoft.Json than with Node's own, and no more memory.
+const YOUNG_MB = 64;
+
+// The longest file a thread of the pool takes. V8 does not always end the thread alone when its objects outgrow its heap: 5 MiB of C# ended the whole process. So the heap leaves a wide margin over what the densest text of this length was found to need, and a longer file is parsed by the command or by a thread of its own.
+export const POOL_CHARS = 256 * 1024;
+export const POOL_HEAP_BYTES = 192 * MiB;
+
+type Parsed = ParseAnswer | typeof ALONE;
 
 interface Job extends ParseJob {
-  settle: (tree: Parsed) => void;
+  settle: (answer: Parsed) => void;
   timer?: NodeJS.Timeout;
 }
 
 interface PoolOf {
   grammarDir: string;
   size: number;
+  heap: number;
   record: StepRecord;
   onStart: () => void;
 }
 
-// The threads that parse the trees of a run, at most as many as the machine gives cores. The memory guard of the tool reads the memory of the whole process, so it cannot tell which of several files parsed at once takes too much, and the threads hold memory while they wait too: while the pool has threads the guard asks the reader to end it instead (src/adapters/machine/step-record.ts), and so does a parse that takes too long or a thread that fails. Every file then goes through the tool's own parse, one at a time, where a file that takes too much memory or time is named as before.
+// The threads that parse the files of a run, at most as many as the machine gives cores. The memory guard of the tool reads the memory of the whole process, so it cannot tell which of several files parsed at once takes too much, and the threads hold memory while they wait too: while the pool has threads the guard asks the reader to end it instead (src/adapters/machine/step-record.ts). Every file then goes through the tool's own parse, one at a time, where a file that takes too much memory or time is named. A parse that takes too long, or whose objects outgrow the heap a thread may have, ends its thread alone.
 export class ParsePool {
   ended = false;
   private readonly idle: Worker[] = [];
@@ -35,16 +45,21 @@ export class ParsePool {
   private readonly waiting: Job[] = [];
   private readonly running = new Map<Worker, Job>();
   private next = 0;
+  private lost = 0;
 
   constructor(private readonly of: PoolOf) {}
 
-  parse(path: string, content: string, language: string | undefined): Promise<Parsed> {
+  parse(job: Omit<ParseJob, 'id'>): Promise<Parsed> {
     if (this.ended) return Promise.resolve(ALONE);
     return new Promise((settle) => {
-      this.waiting.push({ id: this.next++, path, content, ...(language === undefined ? {} : { language }), settle });
+      this.waiting.push({ id: this.next++, ...job, settle });
       this.of.onStart();
       this.pump();
     });
+  }
+
+  get hasThreads(): boolean {
+    return this.all.size > 0;
   }
 
   // Whether a thread has parsed a file with this ending: a file of a language the pool has not met goes to the pool only with enough others to parse.
@@ -63,8 +78,9 @@ export class ParsePool {
       this.loaded.get(worker)!.add(key);
       this.waiting.shift();
       this.running.set(worker, job);
-      job.timer = setTimeout(() => void this.end(), PARSE_MS);
-      worker.postMessage({ id: job.id, path: job.path, content: job.content, language: job.language } satisfies ParseJob);
+      job.timer = setTimeout(() => this.lose(worker), PARSE_MS);
+      const { settle: _, timer: __, ...message } = job;
+      worker.postMessage(message satisfies ParseJob);
     }
   }
 
@@ -76,29 +92,50 @@ export class ParsePool {
   }
 
   private start(): Worker {
-    const { grammarDir } = this.of;
-    const worker = new Worker(PARSE_THREAD, { workerData: { grammarDir } satisfies ParseStart, stdout: false, stderr: false });
+    const { grammarDir, heap } = this.of;
+    const worker = new Worker(PARSE_THREAD, {
+      workerData: { grammarDir } satisfies ParseStart,
+      resourceLimits: { maxOldGenerationSizeMb: heap / MiB, maxYoungGenerationSizeMb: YOUNG_MB },
+      stdout: false,
+      stderr: false,
+    });
     this.all.add(worker);
     this.loaded.set(worker, new Set());
     worker.on('message', (message: unknown) => this.take(worker, message));
-    worker.on('error', () => void this.end());
-    worker.on('exit', () => {
-      if (!this.ended) void this.end();
-    });
+    worker.on('error', () => this.lose(worker));
+    worker.on('exit', () => this.lose(worker));
     // After the listeners, since a listener for messages holds the process again: an idle pool must not keep a finished command from ending.
     worker.unref();
     return worker;
   }
 
   private take(worker: Worker, message: unknown): void {
-    const { id, tree } = readParseAnswer(message);
+    const answer = readParseAnswer(message);
     const job = this.running.get(worker);
-    if (job === undefined || job.id !== id) return;
+    if (job === undefined || job.id !== answer.id) return;
     clearTimeout(job.timer);
     this.running.delete(worker);
     this.idle.push(worker);
     this.of.record.alive();
-    job.settle(tree);
+    job.settle(answer);
+    this.pump();
+  }
+
+  private lose(worker: Worker): void {
+    if (this.ended || !this.all.delete(worker)) return;
+    if (++this.lost >= MOST_LOST) {
+      this.all.add(worker);
+      return void this.end();
+    }
+    const job = this.running.get(worker);
+    this.running.delete(worker);
+    this.loaded.delete(worker);
+    const at = this.idle.indexOf(worker);
+    if (at >= 0) this.idle.splice(at, 1);
+    clearTimeout(job?.timer);
+    // A thread that fails to end has left this pool all the same.
+    void worker.terminate().catch(() => undefined);
+    job?.settle(ALONE);
     this.pump();
   }
 

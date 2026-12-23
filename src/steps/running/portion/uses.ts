@@ -62,6 +62,11 @@ export class UsesOfRun {
     this.left = notRead(unreadOf(readers, view.files, run).map(({ path, type }) => ({ path, type, debt: !changed.has(path) })));
   }
 
+  // Called before the rules of the portion run.
+  expect(portion: PortionFile[]): void {
+    this.asked.view.reader.expectUses(portion.filter(({ type }) => listInForce(type) !== null).map(({ path }) => path));
+  }
+
   async judge(portion: PortionFile[]): Promise<UsesRead> {
     const { view, changed } = this.asked;
     // One warning stands for all files of a type, so the first portion brings those of the whole run.
