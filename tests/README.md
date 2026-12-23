@@ -139,7 +139,7 @@ In every part a run is red when its exit code is not the one its findings call f
 
 A smaller difference is a note: a quarter more time or memory, or one program more. A time under 100 ms and a memory under 128 MB in the candidate are never red and never a note, however many times more they are, because a person does not feel them. Of the runs of one version the shortest time counts and the highest memory.
 
-An entry of `allowed-differences.json` has four keys: `repository`, `change` (`new` or `gone`), `finding` (a regular expression over the line of the finding) and `changelog` (the line of `CHANGELOG.md` that tells the user, word for word). The line must stand above the heading of the released version that the check installed: an entry ends with the release that brings its difference, and the check then stops until the entry is taken out.
+An entry of `allowed-differences.json` has four keys: `repository`, `change` (`new`, `gone`, or `debt` for an error that the candidate gives as debt in the same words at the same line), `finding` (a regular expression over the line of the finding) and `changelog` (the line of `CHANGELOG.md` that tells the user, word for word). The line must stand above the heading of the released version that the check installed: an entry ends with the release that brings its difference, and the check then stops until the entry is taken out.
 
 The first line of the output names the two versions that were installed, each with a short hash of its files, because a candidate can carry the number of the released version. When both packages hold the same files, a note says so, and the run stays green.
 

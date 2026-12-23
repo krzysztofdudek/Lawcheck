@@ -202,3 +202,14 @@ test('test 1631: the report names the versions that were installed, and a note s
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+test('test 2351: an error the candidate gives as debt passes with an entry for debt, and one that is lost, has other words or stands at another line does not', () => {
+  const old = [measured({ code: 1, stdout: document([BLOCKING]) })];
+  const debt = { ...BLOCKING, severity: 'warning', blocking: false, debt: true };
+  const allowed = [{ repository: 'guava', change: 'debt' as const, finding: '^src/a\\.ts:1  error\\[no-console\\]', changelog: '- A line.' }];
+  const judged = (found: object, list: typeof allowed) => besideEachOther({ old, candidate: [measured({ stdout: document([found]) })] }, list);
+  assert.deepEqual([judged(debt, allowed).problems, judged(debt, allowed).notes], [[], ['2 findings differ as the changelog says']]);
+  assert.equal(judged(debt, []).problems.length, 2);
+  for (const other of [{ ...debt, message: 'other words' }, { ...debt, line: 2 }, { ...debt, code: 'no-todo' }]) assert.equal(judged(other, allowed).problems.length, 2, JSON.stringify(other));
+  assert.match(besideEachOther({ old, candidate: [measured({ stdout: document([]) })] }, allowed).problems[0]!, /^the candidate loses 1 findings/);
+});

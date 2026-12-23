@@ -12,7 +12,8 @@ export interface Answer {
 
 export interface Allowed {
   repository: string;
-  change: 'new' | 'gone';
+  // debt: an error of the released version that the candidate gives as debt, in the same words at the same line.
+  change: 'new' | 'gone' | 'debt';
   // A regular expression over the line of the finding.
   finding: string;
   // The line of CHANGELOG.md that tells the user of the difference, word for word.
@@ -92,6 +93,24 @@ function missingFrom(list: string[], other: string[]): string[] {
   });
 }
 
+type Change = { change: 'new' | 'gone'; line: string };
+
+const asDebt = (line: string) => line.replace('  error[', '  debt warning[');
+
+// The changes that no entry allows. An entry for debt takes an error away only together with the debt it became, so an error that is lost stays a change, and so does one with other words.
+function refusedOf(changes: Change[], allowed: Allowed[]): Change[] {
+  const isNamed = (kind: Allowed['change'], line: string) => allowed.some(({ change, finding }) => change === kind && new RegExp(finding).test(line));
+  const left = [...changes];
+  for (const one of changes) {
+    if (one.change !== 'gone' || asDebt(one.line) === one.line || !isNamed('debt', one.line)) continue;
+    const at = left.findIndex(({ change, line }) => change === 'new' && line === asDebt(one.line));
+    if (at === -1) continue;
+    left.splice(at, 1);
+    left.splice(left.indexOf(one), 1);
+  }
+  return left.filter(({ change, line }) => !isNamed(change, line));
+}
+
 const some = (lines: string[]) => `${lines.slice(0, 3).join(' | ')}${lines.length > 3 ? ` | and ${lines.length - 3} more` : ''}`;
 
 export function sameEachTime(name: string, runs: Measured[]): string[] {
@@ -109,12 +128,11 @@ export function sameFindings({ old, candidate }: Sides, allowed: Allowed[]): { p
   const [before, after] = [answerOf(old[0]!), answerOf(candidate[0]!)];
   const row: Row = { what: 'findings, unresolved uses', old: before.lines.length.toLocaleString('en'), candidate: after.lines.length.toLocaleString('en'), times: null, verdict: 'ok' };
   if (before.error !== null || after.error !== null) return { problems: [], notes: [], row: { ...row, verdict: 'RED' } };
-  const changes = [
-    ...missingFrom(before.lines, after.lines).map((line) => ({ change: 'gone', line })),
-    ...missingFrom(after.lines, before.lines).map((line) => ({ change: 'new', line })),
+  const changes: Change[] = [
+    ...missingFrom(before.lines, after.lines).map((line) => ({ change: 'gone' as const, line })),
+    ...missingFrom(after.lines, before.lines).map((line) => ({ change: 'new' as const, line })),
   ];
-  const isAllowed = ({ change, line }: { change: string; line: string }) => allowed.some((one) => one.change === change && new RegExp(one.finding).test(line));
-  const refused = changes.filter((change) => !isAllowed(change));
+  const refused = refusedOf(changes, allowed);
   const problems = ['gone', 'new'].flatMap((kind) => {
     const lines = refused.filter(({ change }) => change === kind).map(({ line }) => line);
     return lines.length === 0 ? [] : [`the candidate ${kind === 'gone' ? 'loses' : 'adds'} ${lines.length} findings that the changelog does not name: ${some(lines)}`];
