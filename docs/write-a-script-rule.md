@@ -318,6 +318,7 @@ An enforced rule about the whole project blocks every check until the project ke
 A check of named files does not run such a rule, and a note says so. A [waiver](waivers.md) covers a finding with a file and a line, also in a file outside the change. The file needs a type: Lawcheck reads no waiver in a file that no type takes.
 
 `lawcheck try key-files` runs the rule alone. Before it is in the law, run `lawcheck try --rule-file drafts/key-files.mjs --project`.
+
 ## 15. List the outside modules a file may use
 
 This step goes on in the repository of step 13. A [`may_use`](law.md#may-use) list names types of the repository. It says nothing about a package, or about a module of Node such as `node:fs`. A script rule can hold a list of those. `file.uses()` tells the rule that a use leaves the repository, but not which module it names, so the rule reads the imports from the tree.
