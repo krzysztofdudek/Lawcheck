@@ -1544,6 +1544,14 @@
     "killedBy": "test 2160: a long file such a rule asks for comes once the rules beside it have ended, and they run again after it"
   },
   {
+    "id": "project-again-gives-way",
+    "promise": "test 2280",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const second = await drive({ quiet: true }, null);",
+    "replace": "const second = await drive({ quiet: true, giveUp: new AbortController().signal }, null);",
+    "killedBy": "test 2280: such a rule that crashes in a runner another rule used, and runs again when a third one asks for a long file, gives way to it and is named"
+  },
+  {
     "id": "project-long-named",
     "promise": "test 2161",
     "file": "src/adapters/rule-host/rule-run.ts",

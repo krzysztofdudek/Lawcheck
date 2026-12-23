@@ -269,6 +269,7 @@ test('test 2280: such a rule that crashes in a runner another rule used, and run
   await onRepository({ ...FILES, 'src/long.ts': LONG, '.lawcheck/law.yaml': law, ...rules }, async (repo) => {
     const [longStarted, brokenAgain, longAsked] = [Promise.withResolvers<void>(), Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     let brokenAsks = 0;
+    let lastOfBroken: ServingProject | null = null;
     // first ends once long runs beside it, so broken takes its runner. long goes on once broken runs again, and broken asks once more after the ask for the long file.
     const held = async (id: string, path: string): Promise<void> => {
       if (id === 'first') await longStarted.promise;
@@ -290,8 +291,15 @@ test('test 2280: such a rule that crashes in a runner another rule used, and run
           const holding = (id: string, project: ProjectRun): ProjectRun => ({
             ...project,
             serve: async (what, place, serving) => {
+              if (id === 'broken') lastOfBroken = serving;
               await held(id, project.list.paths[place]!);
-              return project.serve(what, place, serving);
+              // A rule that does not give way here never gets its next turn to read, so the run would not end.
+              const alone = () => {
+                const others = serving.alone();
+                if (!lastOfBroken!.isOver()) throw new Error('the rule that runs again does not give way');
+                return others;
+              };
+              return project.serve(what, place, { ...serving, alone });
             },
           });
           return { ...runners, judge: (tasks) => runners.judge(tasks.map((task) => ({ ...task, run: { ...task.run, project: holding(task.run.rule, task.run.project!) } }))) };
