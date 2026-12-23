@@ -1555,8 +1555,8 @@
     "id": "project-ended-while-waiting",
     "promise": "test 2166",
     "file": "src/steps/running/project-rules.ts",
-    "find": "  if (isOver()) return;\n  await deliver(",
-    "replace": "  await deliver(",
+    "find": "  if (isOver()) return;\n  const answer",
+    "replace": "  const answer",
     "killedBy": "test 2166: a rule that ends while its ask for a long file waits for the others has that file parsed for nobody"
   },
   {
