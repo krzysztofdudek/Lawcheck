@@ -56,6 +56,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise the reviewer `timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand. A certificate that your machine refuses and a connection that was lost are named as such.
 - For `too-large-to-review`, the `next:` line says to split the file or to raise `reviewer.max_chars`, and gives the number of characters it takes.
 - For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
+- When every rule that `rules-too-slow` names had not started, the `next:` line no longer tells you to edit those rules. It asks for the rules that ran before them to take less time.
 - When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.
 - The `config-invalid` messages about a key in the config, about `provider` and about `temperature` name the setting and say what to do with it.
 - The `next:` lines for a missing base changed. In a CI job with no base, it now asks for `--base` and keeps `check --full` for a job that judges the whole code. When `origin/HEAD` names a branch that is not there, it gives the one command that repairs it.
