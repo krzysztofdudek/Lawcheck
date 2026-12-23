@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
@@ -12,7 +12,7 @@ import { main, type Given } from '../release/points.ts';
 import { compareProjects } from '../release/projects.ts';
 import { NAMES, questionHash, type Reviewer } from '../release/reviewers.ts';
 import type { StartTool } from '../release/start.ts';
-import { distHash, readResults, stale, writeResults, type Results } from '../release/results.ts';
+import { distHash, questionOf, readResults, stale, writeResults, type Results } from '../release/results.ts';
 
 function write(dir: string, path: string, text: string): void {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -168,6 +168,9 @@ function services(url: string): Record<string, string> {
   return Object.fromEntries(names.flatMap((name) => [[`LAWCHECK_RELEASE_${name}_ENDPOINT`, url], [`LAWCHECK_RELEASE_${name}_MODEL`, 'private-model'], [`LAWCHECK_RELEASE_${name}_KEY`, 'private-key']]));
 }
 
+// The folders of PATH that hold neither program, so no real one is ever asked.
+const withoutPrograms = (): string => (process.env.PATH ?? '').split(delimiter).filter((folder) => !['claude', 'codex'].some((name) => ['', '.cmd', '.exe'].some((end) => existsSync(join(folder, name + end))))).join(delimiter);
+
 async function service(calls: string[]): Promise<{ url: string; close: () => void }> {
   const server = createServer((request, response) => {
     let body = '';
@@ -182,25 +185,39 @@ async function service(calls: string[]): Promise<{ url: string; close: () => voi
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => void server.close() };
 }
 
-test('test 2392: run asks each reviewer that is set up two questions, keeps no address, key or model, and asks none again while nothing changed', async () => {
+test('test 2392: run asks each service that is set up two questions, keeps no address, key or model, and asks none again while nothing changed', async () => {
   const folder = ownFolder();
   const calls: string[] = [];
   const { url, close } = await service(calls);
   try {
-    const { given, said, asked } = scene(folder.dir);
-    Object.assign(given.env, services(url));
+    const { given, said } = scene(folder.dir);
+    Object.assign(given.env, services(url), { PATH: withoutPrograms() });
     await main(['run'], given);
     assert.equal(calls.length, 8, said.join('\n'));
-    assert.deepEqual(asked(), ['claude', 'claude', 'codex', 'codex']);
     const written = readResults(given.root).reviewers!;
-    assert.deepEqual([written.result, Object.keys(written.asked)], ['green', NAMES]);
+    assert.deepEqual([written.result, Object.keys(written.asked)], ['red', NAMES.slice(2)]);
     const text = readFileSync(join(given.root, 'tests', 'release', 'results.json'), 'utf8');
     assert.doesNotMatch(text, /127\.0\.0\.1|private-|lawcheck-points-/);
     await main(['run'], given);
     assert.equal(calls.length, 8);
-    assert.equal(asked().length, 4);
   } finally {
     close();
+    folder.remove();
+  }
+});
+
+test('test 2419: the reviewers are green once all six answered both questions rightly, and then run asks none of them', async () => {
+  const folder = ownFolder();
+  try {
+    const { given, said, asked } = scene(folder.dir);
+    const held: NonNullable<Results['reviewers']>['asked'] = {};
+    for (const name of NAMES) held[name] = { hash: await questionOf(given.root, name, start), good: 'pass', bad: 'fail' };
+    writeResults(given.root, { reviewers: { version: VERSION, result: 'red', asked: held } });
+    await main(['run'], given);
+    assert.equal(readResults(given.root).reviewers!.result, 'green', said.join('\n'));
+    assert.ok(said.includes('reviewers: holds'), said.join('\n'));
+    assert.equal(asked().length, 0);
+  } finally {
     folder.remove();
   }
 });
