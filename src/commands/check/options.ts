@@ -7,7 +7,6 @@ export interface CheckOptions {
   strict: boolean;
   base: string | null;
   lawFrom: string | null;
-  // The folder --law names, or null.
   law: string | null;
   review: boolean;
   again: boolean;
