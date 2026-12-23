@@ -976,6 +976,14 @@
     "killedBy": "S5-10: a number past 9007199254740991 is usage, and an empty path names no file"
   },
   {
+    "id": "too-large-said-no-reader",
+    "promise": "test 775",
+    "file": "src/adapters/readers/uses-reads.ts",
+    "find": "return { uses: null, absent: 'no-reader' };",
+    "replace": "return { uses: null, absent: 'reader-failed' };",
+    "killedBy": "test 775: a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run, and a large file has its tree"
+  },
+  {
     "id": "law-from-rules-of-the-change",
     "promise": "T7",
     "file": "src/steps/opening/commit-rules.ts",
