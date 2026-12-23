@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { counted, gitAlone, whyOf } from './fake-reviewer.ts';
-import { alive, F, F_PATH, lawcheck, PROMPT_F, run, SECOND, startLawcheck, withR, write } from './helpers.ts';
+import { alive, CLI, F, F_PATH, lawcheck, lawcheckAt, PROMPT_F, run, SECOND, startLawcheck, withR, write } from './helpers.ts';
 import { platformSkip, waitUntil } from '../harness/tool.ts';
 import { HELD_OUTPUT_RUN_MS, LATE_ANSWER_MS, LIST_DELAY_MS, PROGRAM_TIMEOUT_RUN_MS, SHARED_TIMEOUT_S } from '../numbers.ts';
 import { AGAIN, after, binaryOf, configOf, fakeEnv, PASSED, POLICY, record, SIGN_IN_KEYS, stopped, UNREACHABLE, type Program } from './program-bench.ts';
@@ -261,7 +261,8 @@ function keyCase({ program, told }: Bench): Promise<void> {
 function sharedTimeoutCase({ program, upper }: Bench): Promise<void> {
   return withR(async (r, dir) => {
     write(r, F_PATH, F);
-    const result = await run(r, null, ['--review', '--base', 'main'], { env: fakeEnv(program, dir, 'late', { [`FAKE_${upper}_LIST_DELAY`]: String(LIST_DELAY_MS), [`FAKE_${upper}_DELAY`]: String(LATE_ANSWER_MS) }) });
+    // A program the call gave up on is ended by the exit of the tool, so only a program shows that nothing of it stays.
+    const result = await lawcheckAt(CLI, r, ['check', '--review', '--base', 'main'], { env: fakeEnv(program, dir, 'late', { [`FAKE_${upper}_LIST_DELAY`]: String(LIST_DELAY_MS), [`FAKE_${upper}_DELAY`]: String(LATE_ANSWER_MS) }) });
     const next = `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now ${SHARED_TIMEOUT_S}) in .lawcheck/config.yaml, ${AGAIN}`;
     assert.equal(result.stdout, after(stopped(UNREACHABLE(`${program.name} gave no answer within ${SHARED_TIMEOUT_S} seconds`), 'reviewer-unreachable', next), 1));
     assert.equal(result.code, 2);

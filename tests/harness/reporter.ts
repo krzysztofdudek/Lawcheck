@@ -120,6 +120,12 @@ export interface Verdict {
 // The failed tests under each file's describes and tests that have not ended yet: node reports a test before whatever holds it.
 export type Held = Map<string, (Failed & { level: number })[]>;
 
+// The comparison of the checkout runs after the tests of a file, in a hook of the harness, so node names tests/harness/tool.ts for its failure; its message names the file whose tests changed it.
+function checkoutChange(error: any): Failed | null {
+  const name = /^harness-8: the tests of (\S+) changed the Lawcheck checkout/.exec(messageOf(error))?.[1];
+  return name === undefined ? null : { name, file: join(ROOT, name), error };
+}
+
 // The failures that become final with this event. A test inside a describe is one of its own, named by its describe when it carries no id; a test inside a test fails that test, which stands for it. A describe is a failure of its own when it fails for more than its tests, or when none of them is known here, as node gives a test the file that declares it.
 export function failuresOf(held: Held, type: string, data: any): Failed[] {
   const level: number = data.nesting ?? 0;
@@ -129,7 +135,7 @@ export function failuresOf(held: Held, type: string, data: any): Failed[] {
   const mine: Failed[] = [];
   if (type === 'test:fail' && kind === 'suite') mine.push(...inside.filter((one) => one.error?.failureType !== 'cancelledByParent').map((one) => ({ ...one, name: testIds(one.name).length > 0 ? one.name : `${data.name} > ${one.name}` })));
   const told = kind === 'suite' && error?.failureType === 'subtestsFailed' && mine.length > 0;
-  if (type === 'test:fail' && data.skip === undefined && data.todo === undefined && !told) mine.push({ name: data.name, file: data.file, error });
+  if (type === 'test:fail' && data.skip === undefined && data.todo === undefined && !told) mine.push(checkoutChange(error) ?? { name: data.name, file: data.file, error });
   const rest = waiting.filter((one) => one.level <= level);
   held.set(data.file, level === 0 ? rest : [...rest, ...mine.map((one) => ({ ...one, level }))]);
   return level === 0 ? mine : [];

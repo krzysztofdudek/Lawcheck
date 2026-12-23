@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { CLI } from '../harness/tool.ts';
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { openai } from '../acceptance/fake-reviewer.ts';
@@ -6,6 +7,11 @@ import { D, D_PATH, E, E_PATH, F, F_PATH, git, LAW, makeCopy, makeR, makeSample,
 import { MiB, sparse, textHead } from '../limits/support.ts';
 import { CALL, CHECK, CLEANUP, CS, type Case, HELD, MANY, REVIEW, alone, bigDeclarations, inS, repair, reviewer, waiver } from './codes-kit.ts';
 import { FRONT_CASES } from './codes-front-cases.ts';
+
+// Every run of the case is then the built program, also in a file that runs the tool inside.
+function byAProgram(made: Case): Case {
+  return { ...made, setup: async (dir, fake) => ({ ...(await made.setup(dir, fake)), cli: CLI }) };
+}
 
 export const REVIEW_CASES: Case[] = [
   reviewer('too-many-reviews', 'too-many-reviews', ['check', ...REVIEW, '--max-calls', '0'], { arrange: () => undefined, follow: () => undefined }),
@@ -226,10 +232,11 @@ export const LIMIT_CASES: Case[] = [
       return { cwd: repo, argv: ['init'], follow: { fix: () => rmSync(join(repo, '.lawcheck')) } };
     },
   },
-  inS('memory-too-large, a file read for what it declares', 'memory-too-large', CHECK, (s) => {
+  // src/cli.ts watches the memory, so only a program can show it.
+  byAProgram(inS('memory-too-large, a file read for what it declares', 'memory-too-large', CHECK, (s) => {
     CS(s);
     bigDeclarations(s);
-  }),
+  })),
 ];
 
 export const STOPPED: Case = {
