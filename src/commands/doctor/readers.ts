@@ -2,6 +2,7 @@ import { walk } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
 import { listInForce } from '../../core/law/may-use.js';
 import type { TypedFile } from '../../core/law/typing.js';
+import type { UnreadableConfig } from '../../core/doors/readers.js';
 import { Stop } from '../../core/report/errors.js';
 import { thenAgain } from '../../core/report/next-steps.js';
 import { plural } from '../../core/text/numbers.js';
@@ -41,16 +42,21 @@ function unreadPart(unread: TypedFile[]): string {
   return `${plural(unread.length, 'file')} ${unread.length === 1 ? 'is' : 'are'} not read for uses: ${named}, so check warns uses-not-read`;
 }
 
-interface UnreadableConfig {
-  file: string;
-  message: string;
+function fixOf(files: string[]): string {
+  if (files.length > 1) return 'fix the files named above so that they parse';
+  const file = present(files[0]);
+  // Swift compiles a manifest that computes a target, so it parses and still tells the reader nothing.
+  return file.endsWith('Package.swift') ? `write each name and path in ${file} as plain text` : `fix ${file} so that it parses`;
 }
 
 function configsRow(configs: UnreadableConfig[], first: string): Row {
-  const isOne = configs.length === 1;
-  const message = `${plural(configs.length, 'configuration file')} could not be read, so the uses that go through ${isOne ? 'it' : 'them'} are not followed`;
-  const next = isOne ? `fix ${present(configs[0]).file} so that it parses` : 'fix the files named above so that they parse';
-  return note(`${first}; ${message}`, stepTo(thenAgain(next, 'doctor')), configs.map((config) => config.message));
+  const files = configs.filter(({ what }) => what === 'config').map(({ file }) => file);
+  const projects = configs.length - files.length;
+  const said = [first];
+  if (files.length > 0) said.push(`${plural(files.length, 'configuration file')} could not be read, so the uses that go through ${files.length === 1 ? 'it' : 'them'} are not followed`);
+  if (projects > 0) said.push(`the modules of ${plural(projects, 'Swift project')} are not known, so the names that ${projects === 1 ? 'its' : 'their'} files declare for one another are not followed`);
+  const next = files.length === 0 ? stepTo('lawcheck docs languages') : stepTo(thenAgain(fixOf(files), 'doctor'));
+  return note(said.join('; '), next, configs.map((config) => config.message));
 }
 
 export async function readersRow(inputs: Inputs, found: Found): Promise<Row> {

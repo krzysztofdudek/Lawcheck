@@ -34,6 +34,15 @@ const LANGUAGES: Files = {
   'ts/app/a.ts': "import { b } from '../lib/b';\nexport const a = b;\n",
   'ts/app/c.tsx': "import { b } from '../lib/b';\nexport const c = <p>{b}</p>;\n",
   'ts/lib/b.ts': 'export const b = 1;\n',
+  'css/app/a.css': '@import "../lib/b.css";\n',
+  'css/lib/b.css': 'p {}\n',
+  'html/app/a.html': '<script src="../lib/b.js"></script>\n',
+  'html/lib/b.js': 'start();\n',
+  'scss/app/a.scss': '@use "../lib/b";\n',
+  'scss/lib/_b.scss': '$b: 1;\n',
+  'sh/app/a.sh': '. "$(dirname "$0")/../lib/b.sh"\n',
+  'sh/lib/b.sh': 'echo b\n',
+  'zsh/app/a.zsh': 'source "${0:h}/../../sh/lib/b.sh"\n',
   'vue/a.vue': '<script lang="ts">\nimport { b } from "../ts/lib/b";\n</script>\n',
 };
 
@@ -98,7 +107,7 @@ test('test 1990: threads give every language the trees and the uses that the too
   });
   const alone = await answers(1);
   const resolved = alone.flatMap(({ outcome }) => ('uses' in outcome ? [...outcome.uses] : [])).filter(([, uses]) => uses.some(({ answer }) => answer.kind === 'file')).map(([path]) => path);
-  for (const at of ['c/app/a.c', 'cc/app/a.cpp', 'cs/domain/Order.cs', 'go/app/a.go', 'j/domain/Order.java', 'js/app/a.js', 'k/domain/Watch.kt', 'php/app/a.php', 'py/app/a.py', 'ts/app/a.ts', 'ts/app/c.tsx', 'vue/a.vue']) assert.ok(resolved.some((path) => path.endsWith(at)), at);
+  for (const at of ['c/app/a.c', 'cc/app/a.cpp', 'cs/domain/Order.cs', 'go/app/a.go', 'j/domain/Order.java', 'js/app/a.js', 'k/domain/Watch.kt', 'php/app/a.php', 'py/app/a.py', 'ts/app/a.ts', 'ts/app/c.tsx', 'vue/a.vue', 'css/app/a.css', 'html/app/a.html', 'scss/app/a.scss', 'sh/app/a.sh', 'zsh/app/a.zsh', 'sw/src/domain/Order.swift']) assert.ok(resolved.some((path) => path.endsWith(at)), at);
   assert.deepEqual(await answers(3), alone);
 });
 

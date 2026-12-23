@@ -1630,5 +1630,61 @@
     "find": "...report.debt, ...(report.notRead?.findings ?? [])]) {",
     "replace": "...report.debt]) {",
     "killedBy": "test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it"
+  },
+  {
+    "id": "swift-names-of-other-files",
+    "promise": "test 2331",
+    "file": "src/adapters/readers/choose-reader.ts",
+    "find": ", swift: 'swift' };",
+    "replace": " };",
+    "killedBy": "test 2331: a Swift type is found in the file that declares it, over several files and through an extension, with the reader cache and without it"
+  },
+  {
+    "id": "new-url-of-a-folder",
+    "promise": "test 2333",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "return namesFolder(classified, candidates) ? [] : [",
+    "replace": "return namesFolder(classified, []) ? [] : [",
+    "killedBy": "test 2333: new URL uses the very file it names, a folder there is no use, a missing file is unresolved, and an import with a scheme lies outside"
+  },
+  {
+    "id": "new-url-of-a-missing-file",
+    "promise": "test 2333",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "classified.kind === 'absent' && classified.reason === undefined && hint",
+    "replace": "classified.kind === 'absent' && hint",
+    "killedBy": "test 2333: new URL uses the very file it names, a folder there is no use, a missing file is unresolved, and an import with a scheme lies outside"
+  },
+  {
+    "id": "swift-project-without-modules",
+    "promise": "test 2338",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": ", ['module-unknown', 'modules']]",
+    "replace": "]",
+    "killedBy": "test 2338: doctor names the Swift project whose modules no Package.swift gives, and the Package.swift that computes a target"
+  },
+  {
+    "id": "fix-of-a-computed-target",
+    "promise": "test 2338",
+    "file": "src/commands/doctor/readers.ts",
+    "find": "file.endsWith('Package.swift')",
+    "replace": "file.endsWith('Package.json')",
+    "killedBy": "test 2338: doctor names the Swift project whose modules no Package.swift gives, and the Package.swift that computes a target"
+  },
+  {
+    "id": "grammars-counted-once",
+    "promise": "R-39",
+    "file": "src/adapters/readers/grammars.ts",
+    "find": "new Set(LANGUAGES.map(grammarFile)).size",
+    "replace": "LANGUAGES.map(grammarFile).length",
+    "killedBy": "R-39: the readers check counts the files it cannot read by extension and the languages it reads, and says nothing of a list that is not there"
+  },
+  {
+    "id": "language-of-a-zsh-script",
+    "promise": "test 2332",
+    "file": "src/core/law/languages.ts",
+    "find": ", 'bash', 'zsh'];",
+    "replace": ", 'bash'];",
+    "killedBy": "test 2332: a script whose name has no ending is read in the shell its type names"
   }
 ]

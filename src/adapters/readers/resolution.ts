@@ -21,6 +21,9 @@ type Reach = ReturnType<Runes['buildCsharpReachability']>;
 type Scopes = ReturnType<Runes['buildCsharpProjectScopes']>;
 type PathToFile = ReturnType<Runes['makeResolvePathToFile']>;
 
+// What Runes tells of the repository that explains uses it could not follow. A person sees them in doctor; any other word of Runes is passed over.
+const UNREAD = new Map<string, UnreadableConfig['what']>([['config-unreadable', 'config'], ['module-unknown', 'modules']]);
+
 function targetName(hint: TargetHint | undefined): string {
   if (hint === undefined) return '';
   return hint.kind === 'path' ? hint.specifier : hint.symbolKey;
@@ -42,6 +45,11 @@ function answerOf(classified: Classification, candidates: readonly TargetHint[])
   }
 }
 
+// An address such as new URL('./folder/', import.meta.url) that names a folder, which is no file and nothing to follow. Runes gives a missing file a reason.
+function namesFolder(classified: Classification, [hint]: readonly TargetHint[]): boolean {
+  return classified.kind === 'absent' && classified.reason === undefined && hint?.kind === 'path' && hint.callForm === 'new-url';
+}
+
 // Finds the file each use reaches. One for the run, since the resolver keeps what it has read of settings such as tsconfig.json.
 export class Resolution {
   readonly unreadable: UnreadableConfig[] = [];
@@ -60,9 +68,9 @@ export class Resolution {
     const found = csharp === null ? detected : this.csharpUses(path, csharp);
     this.resolver ??= this.newResolver();
     const { resolver } = this;
-    return found.map(({ line, candidates }) => {
+    return found.flatMap(({ line, candidates }) => {
       const classified = resolver.classifyUse(candidates, path, view.language);
-      return { line: lineOf(line), answer: answerOf(classified, candidates) };
+      return namesFolder(classified, candidates) ? [] : [{ line: lineOf(line), answer: answerOf(classified, candidates) }];
     });
   }
 
@@ -88,7 +96,8 @@ export class Resolution {
     return runes.makeResolvePathToFile(root, ownerOf, undefined, {
       files: view,
       onDiagnostic: ({ code, file, line, message }) => {
-        if (code === 'config-unreadable') this.unreadable.push({ file, line: line ?? null, message });
+        const what = UNREAD.get(code);
+        if (what !== undefined) this.unreadable.push({ what, file, line: line ?? null, message });
       },
     });
   }

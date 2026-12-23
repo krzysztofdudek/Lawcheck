@@ -7,5 +7,5 @@ export interface GrammarsTried {
 }
 
 export async function tryGrammars(readers: ReadersDoor, grammarDir?: string): Promise<GrammarsTried> {
-  return { count: readers.languages.length, failure: await readers.loadGrammars(grammarDir) };
+  return { count: readers.grammars, failure: await readers.loadGrammars(grammarDir) };
 }

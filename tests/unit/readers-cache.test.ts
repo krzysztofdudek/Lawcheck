@@ -10,7 +10,7 @@ import { RUNES } from '../../dist/adapters/readers/runes.js';
 import { record } from '../../dist/thread.js';
 import { GROUP_FILES, JUDGED, counted, enc, ownerOfGroup, readGroups, readUses, uncached, withRoot } from './readers-shared.ts';
 
-const PACKS = ['csharp', 'jvm', 'ruby', 'rust'];
+const PACKS = ['csharp', 'jvm', 'ruby', 'rust', 'swift'];
 
 const packOf = (root: string, group: string) => readFileSync(join(root, '.lawcheck', '.local', 'readers', group), 'utf8');
 
@@ -25,7 +25,7 @@ function forge(text: string, change: (body: Record<string, unknown>) => void): s
 
 test('test 790: a second read parses only the files whose uses it reads, takes what the others declare from .lawcheck/.local/readers, and gives the uses a read without the cache gives', async () => {
   const reference = await uncached(GROUP_FILES);
-  assert.equal(reference.uses.length, 5);
+  assert.equal(reference.uses.length, 6);
   assert.ok(reference.uses.every(([, uses]) => uses.length === 1 && uses[0]!.answer.kind === 'file'), JSON.stringify(reference));
   await withRoot(async (root) => {
     const cold = counted();
@@ -218,7 +218,7 @@ test('test 797: a read that a reader failure stops keeps what it read before the
     assert.deepEqual(readdirSync(join(root, '.lawcheck', '.local', 'readers')).sort(), ['csharp', 'jvm']);
     const next = counted();
     assert.deepEqual(await readGroups(root, GROUP_FILES, { runes: next.runes }), reference);
-    assert.deepEqual(next.parsed, [...JUDGED, 'k/app/Clock.kt', 'rb/app/service.rb', 'rs/src/app.rs', 'rs/src/lib.rs'].sort());
+    assert.deepEqual(next.parsed, [...JUDGED, 'k/app/Clock.kt', 'rb/app/service.rb', 'rs/src/app.rs', 'rs/src/lib.rs', 'sw/Package.swift', 'sw/src/app/Service.swift'].sort());
   });
 });
 

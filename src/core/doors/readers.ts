@@ -27,7 +27,9 @@ export interface ToReadForUses {
   view: ScriptView | null;
 }
 
+// A configuration file a reader could not read, or the project of Swift files whose modules no file it reads names.
 export interface UnreadableConfig {
+  what: 'config' | 'modules';
   file: string;
   line: number | null;
   message: string;
@@ -88,7 +90,8 @@ export interface OpenReader {
 }
 
 export interface ReadersDoor {
-  languages: readonly string[];
+  // How many grammars the languages are read with.
+  grammars: number;
   loadGrammars(grammarDir?: string): Promise<ErrorItem | null>;
   siblingsOf(files: string[]): Siblings;
   readerOf(path: string, text: string, siblings: Siblings, declared?: string | null): Reader;

@@ -172,6 +172,19 @@ test('test 1913: the read of a large file by a thread of its own ends after 30 s
   await ended;
 });
 
+test('test 2339: a Swift file of open brackets, which the parser reads for minutes, ends after 30 seconds with its name', async (t) => {
+  const own = new OwnThread({ grammarDir: GRAMMARS, record, makeRoom: async () => undefined });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const file = 'app/Deep.swift';
+  const what = `reading the uses of ${file}`;
+  const wanted = { file, language: 'swift', uses: true, declarations: true };
+  const read = own.read({ what, file, tree: false, wanted, view: { language: 'swift', parsePath: file, content: '('.repeat(300_000) } });
+  const ended = read.then(() => null, (error: unknown) => (error instanceof Stop ? error.errors : error));
+  await turn();
+  t.mock.timers.tick(30_000);
+  assert.deepEqual(await ended, [stepTooSlow(what, file)]);
+});
+
 test('test 1918: a large file whose read passes 30 seconds ends the run, whether a rule asks for its tree or its uses or the law judges its uses, and is never an absence a rule could pass over', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const file = { path: 'src/a.ts', text: "'".repeat(PORTION_BYTES + 1) };

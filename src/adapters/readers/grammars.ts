@@ -1,6 +1,6 @@
 import { LANGUAGES } from '../../core/law/languages.js';
 import { errorItem } from '../../core/report/errors.js';
-import { primaryExtensionForLanguage } from '@chrisdudek/runes/grammars';
+import { getGrammarForExtension, primaryExtensionForLanguage } from '@chrisdudek/runes/grammars';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { firstLine } from '../../core/text/lines.js';
 import { GRAMMARS } from '../own-files/package.js';
@@ -8,6 +8,13 @@ import { RUNES } from './runes.js';
 import type { Host, Runes } from './runes.js';
 
 export { LANGUAGES };
+
+function grammarFile(language: string): string | undefined {
+  return getGrammarForExtension(primaryExtensionForLanguage(language) ?? '')?.wasmFile;
+}
+
+// Fewer than the languages, since zsh is read with the grammar of bash.
+export const GRAMMAR_COUNT = new Set(LANGUAGES.map(grammarFile)).size;
 
 // Runes tells the developer of Lawcheck to run its build, which no user of an installed Lawcheck can do.
 function grammarProblem(language: string, error: unknown): string {

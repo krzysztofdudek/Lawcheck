@@ -235,21 +235,21 @@ test('R-39: the readers check counts the files it cannot read by extension and t
   const law = 'lawcheck: 0.1.0\n\ntypes:\n  code:\n    paths: ["src/**"]\n    may_use: [code]\n  notes:\n    paths: ["notes/**"]\n    may_use: [notes]\n';
   const lawOf = (paths: string) => law.replace('"src/**"', paths);
   await inTemp(async (dir) => {
-    const many = newRepository(join(dir, 'many'), { '.lawcheck/law.yaml': law, 'notes/b.swift': 'let b = 1\n', 'notes/a.swift': 'let a = 1\n', 'notes/c.lua': 'c = 1\n', 'notes/d.swift': 'let d = 1\n', 'src/a.ts': 'export const a = 1;\n' });
-    assert.deepEqual(check(await plain(many), 'readers'), { id: 'readers', state: 'note', message: '4 files are not read for uses: 1 .lua, 3 .swift, so check warns uses-not-read', next: { command: 'lawcheck docs languages', text: 'lawcheck docs languages' } });
-    const one = newRepository(join(dir, 'one'), { '.lawcheck/law.yaml': law, 'notes/a.swift': 'let a = 1\n' });
-    assert.equal(check(await plain(one), 'readers')!.message, '1 file is not read for uses: 1 .swift, so check warns uses-not-read');
+    const many = newRepository(join(dir, 'many'), { '.lawcheck/law.yaml': law, 'notes/b.dart': 'var b = 1;\n', 'notes/a.dart': 'var a = 1;\n', 'notes/c.lua': 'c = 1\n', 'notes/d.dart': 'var d = 1;\n', 'src/a.ts': 'export const a = 1;\n' });
+    assert.deepEqual(check(await plain(many), 'readers'), { id: 'readers', state: 'note', message: '4 files are not read for uses: 3 .dart, 1 .lua, so check warns uses-not-read', next: { command: 'lawcheck docs languages', text: 'lawcheck docs languages' } });
+    const one = newRepository(join(dir, 'one'), { '.lawcheck/law.yaml': law, 'notes/a.dart': 'var a = 1;\n' });
+    assert.equal(check(await plain(one), 'readers')!.message, '1 file is not read for uses: 1 .dart, so check warns uses-not-read');
     const mixed = newRepository(join(dir, 'mixed'), {
       '.lawcheck/law.yaml': law,
-      'notes/a.swift': 'let a = 1\n',
-      'notes/b.swift': 'let b = 1\n',
+      'notes/a.dart': 'var a = 1;\n',
+      'notes/b.dart': 'var b = 1;\n',
       'src/a.ts': 'import { d } from "@/data/d";\nexport const x = d;\n',
       'src/data/d.ts': 'export const d = 1;\n',
       'tsconfig.json': "{'compilerOptions': {}}\n",
     });
     const readers = check(await plain(mixed), 'readers')! as { state: string; message: string; details?: string[]; next: { text: string } };
     assert.equal(readers.state, 'note');
-    assert.equal(readers.message, '2 files are not read for uses: 2 .swift, so check warns uses-not-read; 1 configuration file could not be read, so the uses that go through it are not followed');
+    assert.equal(readers.message, '2 files are not read for uses: 2 .dart, so check warns uses-not-read; 1 configuration file could not be read, so the uses that go through it are not followed');
     assert.equal(readers.details!.length, 1);
     assert.equal(readers.next.text, 'fix tsconfig.json so that it parses, then run lawcheck doctor again');
     const read = newRepository(join(dir, 'read'), {
@@ -259,9 +259,9 @@ test('R-39: the readers check counts the files it cannot read by extension and t
       'src/c.py': 'x = 1\n',
       'src/d.vue': '<template><p>d</p></template>\n',
     });
-    assert.deepEqual(check(await plain(read), 'readers'), { id: 'readers', state: 'ok', message: 'uses are read in 4 files: python 1, typescript 2, vue 1; the 13 grammars load', next: null });
+    assert.deepEqual(check(await plain(read), 'readers'), { id: 'readers', state: 'ok', message: 'uses are read in 4 files: python 1, typescript 2, vue 1; the 18 grammars load', next: null });
     const none = newRepository(join(dir, 'none'), { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  code:\n    paths: ["src/**"]\n', 'src/a.ts': 'x\n' });
-    assert.equal(check(await plain(none), 'readers')!.message, 'no type has may_use, so no use is read; the 13 grammars load');
+    assert.equal(check(await plain(none), 'readers')!.message, 'no type has may_use, so no use is read; the 18 grammars load');
     const typed = newRepository(join(dir, 'typed'), { '.lawcheck/law.yaml': law, 'notes/a.txt': 'a\n' });
     assert.equal(check(await plain(typed, { grammarDir: join(dir, 'no') }), 'readers')!.state, 'fail');
   });
