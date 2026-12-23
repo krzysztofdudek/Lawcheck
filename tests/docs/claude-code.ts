@@ -26,7 +26,7 @@ export async function scenario(page: Page): Promise<void> {
 
   const skill = readFileSync(new URL('../../plugin/skills/setup/SKILL.md', import.meta.url), 'utf8');
   const step = readFileSync(new URL('../../docs/claude-code.md', import.meta.url), 'utf8').split('\n## 5. Let the agent write the first law\n')[1]!.split('\n## ')[0]!;
-  assert.ok(step.includes('Both go to files beside the law, `.lawcheck/advice.md` and `.lawcheck/target.md`, and nothing in them is law until you say yes to one item or one step'), 'the step says where advice and a target go and that they are no law');
+  assert.ok(step.includes('To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard)'), 'the step sends a redesign to the skill that does it');
   assert.equal(page.text('block 1 under "5. Let the agent write the first law"'), `/${plugin.name}:${/^name: (\S+)$/m.exec(skill)?.[1]}`, 'the command names the plugin and its skill');
 
   await withBench(async (bench, dir) => {

@@ -955,3 +955,15 @@ What stays open:
 - A process that something else holds can still meet the fault.
 - In that second the module still runs. When it fails with an error nobody catches, Node ends the process with exit 1, also after a check that passed.
 - Node drops the listeners of signals while it lets go of the heap. A signal in those milliseconds ends the process as that signal does, with no exit code of Lawcheck. The result is whole by then.
+
+## 255. The setup skill writes the first law and nothing else
+
+The setup skill of the plugin follows `lawcheck docs agent-setup` and ends with the first law of a repository. It writes no advice on the architecture and no target architecture. To a user who asks for either, it names the skill Drawing Board in one sentence.
+
+It measures every draft of a law with `--law` from a folder outside the repository, and tries a rule with `--rule-file` ([decision 248](#248-a-law-from-a-folder-and-a-rule-from-a-file)). It copies nothing over the law in force, because a setup that was stopped in the middle left the draft there, and every other reader of the law took it for the law.
+
+Its limits are advice. In a law of many types and rules, a user who wants to discuss each rule needs more than two messages of questions, and a repository can hold code that fits no type.
+
+Why: this is the owner's decision. The plan for a large repository came to 4,551 lines, which nobody reads, and the skill writes down what the code does today, while a redesign starts from what it should do.
+
+What it gives up: nobody proposes a boundary that no file of the repository asks for.

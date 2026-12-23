@@ -107,6 +107,8 @@ claude plugin update lawcheck@lawcheck-marketplace
 
 In Codex and GitHub Copilot CLI, update the plugin with the agent's own plugin command. In Codex, then open `/hooks` and trust the hook of Lawcheck again. Codex runs no changed hook until you do.
 
+The setup skill of the plugin now writes the first law and nothing else. If an earlier version of the skill wrote `.lawcheck/advice.md` or `.lawcheck/target.md`, the file stays where it is. Keep it as a plan of your team, or delete it.
+
 ## 6. See the old findings
 
 With `--full`, Lawcheck lists what it only counted in step 1:

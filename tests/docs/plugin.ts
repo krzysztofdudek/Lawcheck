@@ -11,11 +11,9 @@ export const claims: Claims = {
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'));
 
 const SETUP_SENTENCES = [
-  '**Advice**, such as `/lawcheck:setup what could be better here?`: the agent writes at most three boundaries or rules that the code does not hold today into `.lawcheck/advice.md`.',
-  'lays out at most seven steps, each one change of the law that `lawcheck check` passes on the day it goes in.',
-  'Nothing in either file is law, and no command of Lawcheck reads them.',
-  'A line goes into `.lawcheck/law.yaml` only when you say yes to that item or that step, and a yes to the whole plan writes no law.',
-  'The skill never offers advice or a target on its own.',
+  'You start it by typing `/lawcheck:setup`, or the agent starts it when you ask for a law in your own words.',
+  'In a repository that already has a law, `/lawcheck:setup` alone says so and changes nothing.',
+  'The skill writes down the code as it is. To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard)',
 ];
 
 export async function scenario(page: Page): Promise<void> {
