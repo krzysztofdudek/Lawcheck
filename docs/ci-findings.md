@@ -120,7 +120,7 @@ Each rule of the law has one line, in the order of the law. After them stand six
 
 A line is a `not ok` with no `# TODO` exactly when it makes the run exit 1, and the exit code is that of `check --full` with the same flags. A missing review is such a finding when `check --full` fails on it: in a changed file, under an `enforced` rule. In a file outside the change it is debt, and its line has `# TODO`. With `--strict` debt is an error, so its line is a plain `not ok`. A reader that counts `# TODO` as skipped shows a rule with debt as skipped.
 
-A run that ends with exit 2 prints no result for any rule. It prints `Bail out!` with the first error, such as `Bail out! .lawcheck/law.yaml:3 law-invalid: unknown key 'rulez' at the top of the law`. TAP prints no note and no `next:` line. `--tap` does not go with `--json` or with paths.
+A run that ends with exit 2 prints no result for any rule. It prints `Bail out!` with the first error, such as `Bail out! .lawcheck/law.yaml:3 law-invalid: unknown key 'rulez' at the top of the law`. A signal that comes while the results are being written cuts them short, with exit 2: fewer lines stand than the plan says. TAP prints no note and no `next:` line. `--tap` does not go with `--json` or with paths.
 
 Add this step to [the workflow](ci.md#_2-add-the-workflow) after the check. It runs after a failed check too, and keeps the output as an artifact:
 
