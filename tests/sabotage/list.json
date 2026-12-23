@@ -1204,7 +1204,7 @@
     "promise": "test 2100",
     "file": "src/steps/running/portion/old-rules.ts",
     "find": "what === 'uses' && answer.absent === null",
-    "replace": "what === 'uses' && answer.absent === 'too-large'",
+    "replace": "what === 'uses' && answer.absent === 'no-reader'",
     "killedBy": "test 2100: a finding from the uses of an old text that did not parse is not taken for the base's either"
   },
   {
