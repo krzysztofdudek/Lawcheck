@@ -1789,7 +1789,7 @@
     "file": "tests/harness/agent-session.ts",
     "find": "return request.includes(primed.trim()) ? null :",
     "replace": "return request.includes('') ? null :",
-    "killedBy": "test 2370: a session is judged by the first request with the prompt"
+    "killedBy": "test 2370: a session is judged by the first request with the prompt, which must hold the text of lawcheck prime"
   },
   {
     "id": "gate-session-takes-latest",
@@ -1797,6 +1797,6 @@
     "file": "tests/release/parts.ts",
     "find": " . --program ./package/lawcheck-${version()}.tgz",
     "replace": " .",
-    "killedBy": "test 2372: each plugin part of the release gate"
+    "killedBy": "test 2372: each plugin part of the release gate starts its session with the package of the run"
   }
 ]
