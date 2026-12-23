@@ -1,3 +1,4 @@
+import { accessSync, constants } from 'node:fs';
 import { codeOf, fileUnwritable, stoppedBy } from './core/report/errors.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
@@ -5,13 +6,19 @@ import { hiddenJson, hide } from './keys.js';
 import { renderErrors } from './output/errors.js';
 
 const WORKER_END_MS = 1_000;
+const SHELL = '/bin/sh';
 
 // The threads of a run that ends for its memory still take more while process.exit waits for them, by a hundred megabytes in 15 ms, and in a small container the system then killed the run after it had printed its error. A new program in the place of this one ends the threads at once. Windows has no such call, and there the threads end as for any other run.
 function leaveAtOnce(code: number): void {
+  if (process.platform === 'win32') return;
   try {
-    if (process.platform !== 'win32') process.execve?.('/bin/sh', ['sh', '-c', `exit ${code}`], {});
+    // Node aborts, with a stack trace and another exit code, when the program cannot be started.
+    accessSync(SHELL, constants.X_OK);
+    // Node takes its mark off a shared pipe only when it exits itself, and the next program that writes there would fail with EAGAIN.
+    for (const stream of [process.stdout, process.stderr]) Reflect.get(stream, '_handle')?.setBlocking?.(true);
+    process.execve?.(SHELL, ['sh', '-c', `exit ${code}`], {});
   } catch {
-    // Without a shell the run ends as any other does.
+    // Without a shell, or without the permission to start one, the run ends as any other does.
   }
 }
 
