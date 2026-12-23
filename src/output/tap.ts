@@ -1,20 +1,13 @@
-import { placeOf } from '../core/report/codes.js';
 import { Internal } from '../core/report/errors.js';
-import type { ErrorItem, Finding, Report, ResultLine } from '../core/report/shapes.js';
-import { sortErrors } from '../core/report/sorting.js';
+import type { Finding, Report, ResultLine } from '../core/report/shapes.js';
 import type { Hide } from '../core/review/masking.js';
 import { digits, plural } from '../core/text/numbers.js';
+import { TAP_VERSION, tapEscaped } from './errors.js';
 import { shownPlace, shownWith } from './safe.js';
 import type { Shown } from './safe.js';
 
-const VERSION = 'TAP version 14';
 // The most findings listed under one line.
 const LISTED = 50;
-
-// TAP 14 reads # as the start of a directive and \ as its escape.
-function tapEscaped(text: string): string {
-  return text.replace(/[\\#]/g, '\\$&');
-}
 
 // A JSON string is a double-quoted string of YAML, but for the two characters YAML does not print at all.
 function yamlString(text: string): string {
@@ -58,14 +51,5 @@ export function renderTap(report: Report, lines: ResultLine[], hide: Hide): stri
   }
   const shown = shownWith(hide);
   const results = lines.flatMap((line, at) => linesOfResult(line, at + 1, byName.get(line.name) ?? [], shown));
-  return [VERSION, `1..${lines.length}`, ...results].join('\n') + '\n';
-}
-
-// No rule has a result when the run gives no conclusion, so the first error stands alone.
-export function renderBailOut(errors: ErrorItem[], hide: Hide): string {
-  const [first] = sortErrors(errors);
-  if (first === undefined) throw new Internal('no error to bail out with');
-  const shown = shownWith(hide);
-  const place = first.file === null ? '' : `${placeOf(shown(first.file), first.line)} `;
-  return `${VERSION}\nBail out! ${tapEscaped(`${place}${first.code}: ${shown(first.message)}`)}\n`;
+  return [TAP_VERSION, `1..${lines.length}`, ...results].join('\n') + '\n';
 }

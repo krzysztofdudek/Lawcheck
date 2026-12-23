@@ -121,8 +121,8 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/output/safe.ts` | a text with its keys masked and its characters escaped, and the JSON document of a command |
 | `src/output/check.ts`, `src/output/check-notes.ts` | the report of `check`, and its lines on a changed law and on added waivers |
 | `src/output/sarif.ts` | the report as a SARIF log |
-| `src/output/tap.ts` | the report as TAP, one result for each rule, and the bail out of a run with none |
-| `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, and their next step for the command that ran |
+| `src/output/tap.ts` | the report as TAP, one result for each rule |
+| `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, also as the bail out of TAP, and their next step for the command that ran |
 | `src/output/explain-file.ts`, `src/output/explain-law.ts`, `src/output/explain-tree.ts` | what `explain` says of a file, of a folder, a type or a rule, and of a syntax tree |
 | `src/output/try.ts`, `src/output/doctor.ts`, `src/output/init.ts`, `src/output/docs.ts` | what each of these commands prints |
 | `src/output/prime.ts` | the primer: how to work, what is the user's, and the count of types and rules |

@@ -2,8 +2,7 @@ import { codeOf, fileUnwritable, stoppedBy } from './core/report/errors.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
-import { renderErrors } from './output/errors.js';
-import { renderBailOut } from './output/tap.js';
+import { renderBailOut, renderErrors } from './output/errors.js';
 
 // How long a process whose run is over may take to end by itself, when something Lawcheck did not start holds it, such as a module of NODE_OPTIONS with a timer; and how long a run that a signal ends waits for the readers of its last words. A shorter time would call process.exit, which can wait forever, on a busy machine where the end of a killed git takes longer, and would cut what such a module sends or writes at the end.
 const LEAVE_MS = 1_000;

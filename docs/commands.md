@@ -210,8 +210,6 @@ With paths or patterns, `check` judges only the files you name, changed or not. 
 
 With `--full`, `check` judges every file, the files outside the change included. It lists their findings as [debt](concepts.md#debt), with the [old findings](change.md#old-findings-and-new-ones) of the changed files, which a plain check only counts. Every finding of debt is a warning, so debt does not fail the check. `--strict` changes that.
 
-`--full` is a deliberate audit of the whole code. CI judges only the change on purpose, so that people see findings only about what they change ([CI and git hooks](ci.md#_2-add-the-workflow)).
-
 ### --strict
 
 With `--strict`, `check` judges every file as `--full` does. It holds the debt to the standard of the change, in the changed files too. A finding of debt is an error when the same finding, new in the change, would be one: a finding of an `enforced` rule, a `forbidden-use`, or a waiver with no reason. A finding of an `advisory` rule stays a warning.
@@ -222,7 +220,7 @@ The run exits 1 on an error in debt. The first line counts those errors apart, a
 
 ### --tap
 
-`--tap` judges every file as `--full` does and prints TAP 14, the Test Anything Protocol, with one result for each rule. A tool that reads test results then shows which rules hold.
+`--tap` judges every file as `--full` does and prints TAP 14 with one result for each rule.
 
 ```text
 $ lawcheck check --tap --base main
@@ -245,18 +243,7 @@ ok 6 - waiver-without-reason
 ok 7 - waiver-unused
 ```
 
-Each rule of the law has one line, in the order of the law. After them stand six [codes](codes.md) of Lawcheck, always the same: `forbidden-use`, `untyped-file`, `uses-not-read` and the three codes of [waivers](waivers.md). A `not-reviewed` or a `too-large-to-review` stands on the line of its reviewer rule.
-
-| Line | What it says |
-|---|---|
-| `ok` | no finding |
-| `not ok` | a finding that makes the run exit 1. The block under it lists up to 50 such findings, and `more:` counts the rest |
-| `not ok` with `# TODO` | findings that do not fail the run: an `advisory` rule, debt, or other warnings. The reason counts them |
-| `ok` with `# SKIP` | the line judged no file: no type lists the rule, no file has such a type, or the law has no `may_use` or `required` |
-
-A line is a `not ok` with no `# TODO` exactly when it makes the run exit 1, and the exit code is that of `check --full` with the same flags. A missing review is such a finding when `check --full` fails on it: in a changed file, under an `enforced` rule. In a file outside the change it is debt, and its line has `# TODO`. With `--strict` debt is an error, so its line is a plain `not ok`. A reader that counts `# TODO` as skipped shows a rule with debt as skipped.
-
-A run that ends with exit 2 prints no result for any rule. It prints `Bail out!` with the first error, such as `Bail out! .lawcheck/law.yaml:3 law-invalid: unknown key 'rulez' at the top of the law`. TAP prints no note and no `next:` line. `--tap` does not go with `--json` or with paths.
+[A result for each rule](ci-findings.md#_4-keep-a-result-for-each-rule) says how to read the lines.
 
 ### --base `<ref>`
 
@@ -269,10 +256,6 @@ A run that ends with exit 2 prints no result for any rule. It prints `Bail out!`
 ### --law-from `<ref>`
 
 `--law-from` judges the change by the law of another commit, such as the base. Lawcheck reads `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/` of that commit from git, and changes nothing in the checkout. The files it judges are those of the work tree. A change that takes a rule off a type and breaks that rule then fails ([A change to the law](ci.md#a-change-to-the-law)). In CI, using this flag is [your team's choice](ci.md#the-law-that-judges-a-change).
-
-The script rules of that commit load from a copy, and a package they import comes from the work tree ([The law of the base](change.md#the-law-of-the-base)).
-
-The verdicts come from `.lawcheck/verdicts` of the work tree. A pass counts only for the text of the reviewer rule it was recorded under. When the commit's law names [signers](reviewer-rules.md#signed-passes), a pass also needs the signature of one of them. With `--review`, Lawcheck records passes under the commit's text.
 
 A ref that names no commit, or a commit with no `.lawcheck/law.yaml` at the place of the root, stops the run with `law-from-unreachable`. A law of that commit that is not valid stops it with `law-invalid`, and the message names the ref. A check of named files does not take `--law-from`.
 
