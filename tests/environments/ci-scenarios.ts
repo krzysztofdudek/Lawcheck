@@ -273,7 +273,7 @@ function pushRoots(cell: Cell): Outcome[] {
   out.push(
     pushed(
       cell,
-      'a root commit has no parent and is judged whole', { build: root(false), before: () => zeros(), check: (steps, _o, problems) => passes(steps, `lawcheck: PASS  ${files} files (no base: every file counts as changed)\n\ndebt (outside this change): none\n`, problems) },
+      'a root commit has no parent and is judged whole', { build: root(false), before: () => zeros(), check: (steps, _o, problems) => passes(steps, `lawcheck: PASS  ${files} files (no base: every file counts as changed)\n\ndebt (not from this change): none\n`, problems) },
     ),
   );
   out.push(

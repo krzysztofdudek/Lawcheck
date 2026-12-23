@@ -13,16 +13,76 @@ const NO_FILES = new Set([
 
 // Kept for the life of the runner: a module that is loaded once does not pass the hook a second time.
 const known = new Map<string, Reads>();
+const ROOT = `${pathToFileURL(process.cwd()).href}/`;
+const PACKAGES = '/node_modules/';
+const RULES = '.lawcheck/rules/';
 let rule = '';
 let isLoading = false;
+let isImporting = false;
 let rulesFolder: string | null = null;
 
-export function readsOf(): Reads {
-  return known.get(rule) ?? 'none';
+export function readsOf(): Reads | null {
+  return known.get(rule) ?? null;
 }
 
-export function sawRead(): void {
-  if (rule !== '' && !known.has(rule)) known.set(rule, isLoading ? 'load' : 'call');
+function plainPath(address: string): string {
+  try {
+    return decodeURI(address);
+  } catch {
+    // An address that is no valid encoding is shown as it stands.
+    return address;
+  }
+}
+
+// A module as its author knows it: a file of the rules or of the repository by its path, and a file of a package by the name of the package.
+function shownModule(url: string): string {
+  const address = url.replace(/[?#].*$/, '');
+  const at = address.lastIndexOf(PACKAGES);
+  if (at >= 0) {
+    const [first = '', second = ''] = address.slice(at + PACKAGES.length).split('/');
+    return `the package ${plainPath(first.startsWith('@') ? `${first}/${second}` : first)}`;
+  }
+  if (rulesFolder !== null && address.startsWith(rulesFolder)) return `${RULES}${plainPath(address.slice(rulesFolder.length))}`;
+  return plainPath(address.startsWith(ROOT) ? address.slice(ROOT.length) : address);
+}
+
+const PLACE = /^(file:\/\/.+?|\/.+?|[A-Za-z]:\\.+?):\d+:\d+\)?$/;
+const FRAMES = 100;
+
+// The stack as Node writes it, whatever a rule set for its own errors.
+function stackNow(): string {
+  const { stackTraceLimit, prepareStackTrace } = Error;
+  Error.stackTraceLimit = FRAMES;
+  Reflect.set(Error, 'prepareStackTrace', undefined);
+  const stack = String(new Error('where').stack);
+  Error.stackTraceLimit = stackTraceLimit;
+  if (prepareStackTrace === undefined) Reflect.deleteProperty(Error, 'prepareStackTrace');
+  else Error.prepareStackTrace = prepareStackTrace;
+  return stack;
+}
+
+// The files whose code runs, the innermost first, without those of Node.
+function filesRunning(): string[] {
+  return stackNow().split('\n').slice(1).flatMap((line) => {
+    const place = PLACE.exec(line.replace(/^\s*at (?:.*\()?/, ''))?.[1];
+    if (place === undefined) return [];
+    return [place.startsWith('file:') ? place : pathToFileURL(place).href];
+  });
+}
+
+const folderOf = (url: string): string => url.slice(0, url.lastIndexOf('/') + 1);
+// As the runner starts, only its own code runs.
+const OWN = folderOf(filesRunning()[0] ?? '');
+
+// The module that reads, for a read that passes no import. Undefined while only Node's own code runs.
+function readingModule(): string | undefined {
+  return filesRunning().find((url) => folderOf(url) !== OWN);
+}
+
+// what is the file, the module or the function that the rule reached, and by the module that reached it.
+export function sawRead(what: string, by: string | undefined = readingModule()): void {
+  if (rule === '' || known.has(rule)) return;
+  known.set(rule, { when: isLoading ? 'load' : 'call', what, by: by === undefined ? null : shownModule(by) });
 }
 
 export function startLoad(id: string): void {
@@ -31,45 +91,71 @@ export function startLoad(id: string): void {
   rulesFolder = null;
 }
 
+// Node's own search for the module of an import, which the hook tells of once it ends.
+export function whileImporting<T>(search: () => T): T {
+  isImporting = true;
+  try {
+    return search();
+  } finally {
+    isImporting = false;
+  }
+}
+
 export function endLoad(): void {
   isLoading = false;
 }
 
-export function sawBuiltin(id: string): void {
-  if (!NO_FILES.has(id.replace(/^node:/, ''))) sawRead();
+export function sawBuiltin(id: string, by?: string): void {
+  const name = id.replace(/^node:/, '');
+  if (!NO_FILES.has(name)) sawRead(`node:${name}`, by);
 }
 
 // A file of the rules or of a package is code of the rule. Any other module, such as a list of names under src/, belongs to the code that is judged.
 function isOfRules(url: string): boolean {
-  return !url.startsWith('file:') || url.includes('/node_modules/') || (rulesFolder !== null && url.startsWith(rulesFolder));
+  return !url.startsWith('file:') || url.includes(PACKAGES) || (rulesFolder !== null && url.startsWith(rulesFolder));
+}
+
+function seesUrl(url: string, by?: string): void {
+  if (!isOfRules(url)) sawRead(shownModule(url), by);
+}
+
+function seesPath(path: unknown, by?: string): void {
+  if (typeof path === 'string') seesUrl(pathToFileURL(path).href, by);
+  else sawRead('a file', by);
 }
 
 // The first module of a load is the rule itself, by the real path that Node gives it.
-export function sawModule(url: string): void {
-  if (isLoading && rulesFolder === null) rulesFolder = url.slice(0, url.lastIndexOf('/') + 1);
-  if (!isOfRules(url)) sawRead();
+export function sawModule(url: string, by?: string): void {
+  if (isLoading && rulesFolder === null) rulesFolder = folderOf(url);
+  seesUrl(url, by);
 }
 
-// An import that finds nothing tells the rule that a file is not there. A package that names itself reaches the files of the work tree by a bare name, and Node's error then holds the file it looked for.
+// A package that names itself reaches the files of the work tree by a bare name. Node's error then holds the file it looked for, the folder of that package, or the package.json that does not offer the name.
+function seesSought(error: unknown, by?: string): void {
+  if (typeof error !== 'object' || error === null) return;
+  const read = (name: string): unknown => Reflect.get(error, name);
+  const [url, path, code, message] = [read('url'), read('path'), read('code'), read('message')];
+  if (typeof url === 'string') seesUrl(url, by);
+  if (typeof path === 'string') seesPath(path, by);
+  if (code === 'ERR_PACKAGE_PATH_NOT_EXPORTED' && !/[\\/]node_modules[\\/]/.test(String(message))) sawRead('package.json', by);
+}
+
+// An import that finds nothing tells the rule that a file is not there.
 export function sawMissing(specifier: string, parent: string | undefined, error: unknown): void {
-  const sought: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'url') : undefined;
-  if (typeof sought === 'string' && !isOfRules(sought)) sawRead();
+  seesSought(error, parent);
   if (!/^(?:[./#]|file:)/.test(specifier)) return;
-  if (specifier.startsWith('#') || !URL.canParse(specifier, parent) || !isOfRules(new URL(specifier, parent).href)) sawRead();
+  if (specifier.startsWith('#') || !URL.canParse(specifier, parent)) sawRead(specifier, parent);
+  else seesUrl(new URL(specifier, parent).href, parent);
 }
 
 function counted(owner: object, name: string): void {
   const original: unknown = Reflect.get(owner, name);
   if (typeof original !== 'function') return;
   const value = function (this: unknown, ...args: unknown[]) {
-    sawRead();
+    sawRead(`process.${name}`);
     return Reflect.apply(original, this, args);
   };
   Object.defineProperty(owner, name, { value, writable: true, configurable: true, enumerable: true });
-}
-
-function seesPath(path: unknown): void {
-  if (typeof path !== 'string' || !isOfRules(pathToFileURL(path).href)) sawRead();
 }
 
 // Node's own loader calls these two by another name, so only a module that asks for one passes the getter.
@@ -78,16 +164,13 @@ function countGetter(owner: object, name: string): void {
   const get = found?.get;
   if (get === undefined) return;
   const read = () => {
-    sawRead();
+    sawRead("Node's loader of modules");
     return Reflect.apply(get, owner, []);
   };
   Object.defineProperty(owner, name, { ...found, get: read });
 }
 
-// A CommonJS module holds the loaders of Node in module.constructor and in require.extensions, and a loader it calls itself reads a file that passes no hook. Node calls them too, with the files of the rule and its packages.
-export function countReadsOfLoaders(): void {
-  const loader = process.getBuiltinModule('node:module');
-  for (const name of ['_stat', '_readPackage']) countGetter(loader, name);
+function countExtensions(loader: object): void {
   const extensions: unknown = Reflect.get(loader, '_extensions');
   if (typeof extensions !== 'object' || extensions === null) return;
   for (const ending of Object.keys(extensions)) {
@@ -98,27 +181,58 @@ export function countReadsOfLoaders(): void {
       return Reflect.apply(original, this, args);
     });
   }
+}
+
+// A search that finds nothing tells as much as one that finds a file. Node searches by itself for the error of an import, and the hook tells of that import. Node looks for a package in its own global folders too, which are no part of the work tree.
+function countFindPath(loader: object): void {
   const find: unknown = Reflect.get(loader, '_findPath');
   if (typeof find !== 'function') return;
   Reflect.set(loader, '_findPath', function (this: unknown, ...args: unknown[]) {
     const found: unknown = Reflect.apply(find, this, args);
     if (typeof found === 'string') seesPath(found);
+    else if (!isImporting) {
+      const [request, folders] = args;
+      const global: unknown = Reflect.get(loader, 'globalPaths');
+      for (const folder of Array.isArray(folders) ? folders : ['']) {
+        if (Array.isArray(global) && global.includes(folder)) continue;
+        seesPath(folder === '' ? request : `${String(folder)}/${String(request)}`);
+      }
+    }
     return found;
   });
 }
 
-// What the global process offers of the disk beside its modules. Standard input is a stream of node:fs here, whose class opens any file.
+// require.resolve passes no hook. A name of a built-in module is no path.
+function countResolve(loader: object): void {
+  const resolve: unknown = Reflect.get(loader, '_resolveFilename');
+  if (typeof resolve !== 'function') return;
+  Reflect.set(loader, '_resolveFilename', function (this: unknown, ...args: unknown[]) {
+    try {
+      const found: unknown = Reflect.apply(resolve, this, args);
+      if (typeof found === 'string' && /[\\/]/.test(found) && !found.startsWith('node:') && !NO_FILES.has(found)) seesPath(found);
+      return found;
+    } catch (error) {
+      if (!isImporting) seesSought(error);
+      throw error;
+    }
+  });
+}
+
+// A CommonJS module holds the loaders of Node in module.constructor and in require.extensions, and a loader it calls itself reads a file that passes no hook. Node calls them too, with the files of the rule and its packages.
+export function countReadsOfLoaders(): void {
+  const loader = process.getBuiltinModule('node:module');
+  for (const name of ['_stat', '_readPackage']) countGetter(loader, name);
+  countExtensions(loader);
+  countFindPath(loader);
+  countResolve(loader);
+}
+
+// What the global process offers of the disk beside its modules. Standard input is empty here, and Node makes a stream of node:fs of it, whose class opens any file. An empty stream of its own takes that place, since an import of node:process looks at each of its values.
 export function countReadsOfProcess(): void {
   for (const name of ['loadEnvFile', 'chdir']) counted(process, name);
-  const stdin = Reflect.getOwnPropertyDescriptor(process, 'stdin');
-  const get = stdin?.get;
-  if (get !== undefined) {
-    const read = () => {
-      sawRead();
-      return Reflect.apply(get, process, []);
-    };
-    Object.defineProperty(process, 'stdin', { get: read, configurable: true, enumerable: true });
-  }
+  const { Readable } = process.getBuiltinModule('node:stream');
+  const value = Object.assign(Readable.from([]), { fd: 0 });
+  Object.defineProperty(process, 'stdin', { value, writable: false, configurable: true, enumerable: true });
   // The named imports of node:process are copies, which would still lead to the functions as they were.
   syncBuiltinESMExports();
 }

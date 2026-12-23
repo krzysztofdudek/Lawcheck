@@ -201,7 +201,7 @@ Lawcheck compares each finding in a changed file with those the same rule finds 
 - a function of 80 lines that now has 75, or still 80, is [debt](concepts.md#debt) and passes;
 - one that now has 85 fails, and the message ends with `; 80 before this change`.
 
-Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself gives a new message each time the number changes, so its finding fails also when the number fell.
+Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself gives a new message each time the number changes, so its finding fails also when the number fell. `check` then prints a note that names the rule and `amount`.
 
 Keep the number of a line out of the message. A message that names line 12 changes when a line above it is added, and the old finding then counts as new.
 

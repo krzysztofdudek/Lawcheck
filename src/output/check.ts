@@ -107,7 +107,7 @@ function headline(report: Report, counts: Counts, shown: Shown): string {
 function debtHeading({ debt }: Report, { debtWaivers, debtUnresolved }: Counts): string {
   const files = new Set(debt.map((f) => f.file)).size;
   const heading = debt.length === 0 ? 'none' : `${plural(debt.length, 'finding')} in ${plural(files, 'file')}`;
-  return `debt (outside this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}`;
+  return `debt (not from this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}`;
 }
 
 // The why of a code follows its first finding alone, in the change or in the debt, so seen goes through both lists.

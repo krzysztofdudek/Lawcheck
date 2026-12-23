@@ -6,7 +6,7 @@ import { linesAdded } from '../../dist/core/judgement/new-lines.js';
 import { settleChange, toAsk, whoFound } from '../../dist/core/judgement/settle.js';
 import type { OldFound } from '../../dist/core/judgement/settle.js';
 import type { Finding, Report } from '../../dist/core/report/shapes.js';
-import { uncomparedLines } from '../../dist/output/check-notes.js';
+import { settledLines } from '../../dist/output/check-notes.js';
 import { PORTION } from '../../dist/steps/running/portion/texts.js';
 import { GIT_ENV, write } from '../acceptance/helpers.ts';
 import { FOO, onBranch, put } from '../acceptance/old-findings-shared.ts';
@@ -111,13 +111,13 @@ const scripts = new Set(['r', 's']);
 
 function settled(old: Partial<OldFound>, ...findings: Finding[]) {
   const all = report(...findings);
-  const uncompared = settleChange(all, { ...NOTHING, ...old }, { asked: whoFound(all, scripts), strict: false });
-  return { blocking: all.findings.length, debt: all.debt.map(({ severity }) => severity), uncompared };
+  const { uncompared, numbers } = settleChange(all, { ...NOTHING, ...old }, { asked: whoFound(all, scripts), strict: false });
+  return { blocking: all.findings.length, debt: all.debt.map(({ severity }) => severity), uncompared, numbers };
 }
 
 test('test 2075: what is not known to be old stays new, for a rule in one file, for a file, and for a rule that reads', () => {
   const old = [finding()];
-  assert.deepEqual(settled({ findings: old }, finding()), { blocking: 0, debt: ['warning'], uncompared: [] });
+  assert.deepEqual(settled({ findings: old }, finding()), { blocking: 0, debt: ['warning'], uncompared: [], numbers: [] });
   const cases: [Partial<OldFound>, string][] = [
     [{ uncompared: [{ rule: 'r', file: 'a.ts', why: 'crashed' }] }, 'crashed'],
     [{ uncompared: [{ rule: null, file: 'a.ts', why: 'large' }] }, 'large'],
@@ -140,9 +140,25 @@ test('test 2075: a review, and a file whose uses are not read, are never asked f
 
 test('test 2076: a note names three files and counts the rest, with one line for each rule and reason', () => {
   const crashed = ['d', 'c', 'b', 'a', 'a'].map((name) => ({ rule: 'r', file: `${name}.ts`, why: 'crashed' as const }));
-  const reads = [{ rule: 's', file: 'a.ts', why: 'reads' as const }, { rule: 'r', file: 'b.ts', why: 'reads' as const }];
-  assert.deepEqual(uncomparedLines([...crashed, ...reads], (text) => text), [
-    'note: r, s read files themselves, so their findings in the changed files are not compared with the base and count as new',
+  const node = { when: 'load' as const, what: 'node:fs', by: 'the package a' };
+  const reads = [{ rule: 's', file: 'a.ts', why: 'reads' as const, reads: { ...node, by: null } }, { rule: 'r', file: 'b.ts', why: 'reads' as const, reads: node }];
+  const files = 'so its findings in the changed files are not compared with the base and count as new';
+  assert.deepEqual(settledLines({ uncompared: [...crashed, ...reads], numbers: [] }, (text) => text), [
+    `note: r reads files itself (the package a uses node:fs), ${files}`,
+    `note: s reads files itself (through node:fs), ${files}`,
     'note: r crashed on the old text of a.ts, b.ts, c.ts and 1 more file, so its findings there count as new',
   ]);
+});
+
+test('test 2103: a rule is named for its number once, only where the old message is gone and differs in digits alone, and the finding stays new', () => {
+  const says = (message: string, line = 1) => finding({ message, line });
+  const old = { findings: [says('holds 85 lines'), says('holds 1,200 lines')] };
+  assert.deepEqual(settled(old, says('holds 80 lines'), says('holds 1.5 lines', 2)), { blocking: 2, debt: [], uncompared: [], numbers: ['r'] });
+  // Nothing went away, so the new one is one more breach and no number that changed.
+  assert.deepEqual(settled(old, says('holds 85 lines'), says('holds 1,200 lines'), says('holds 80 lines', 2)).numbers, []);
+  assert.deepEqual(settled(old, says('has 80 lines')).numbers, []);
+  assert.deepEqual(settled(old, finding({ message: 'holds 80 lines', file: 'b.ts' })).numbers, []);
+  assert.deepEqual(settled({ findings: [finding({ said: 'holds {amount} of 5', amount: 9 })] }, finding({ said: 'holds {amount} of 6', amount: 8 })).numbers, []);
+  const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+  assert.equal(settledLines({ uncompared: [], numbers: six }, (text) => text).length, 6);
 });

@@ -63,7 +63,7 @@ src/core/receipt.ts:1  error[forbidden-use]  core may not use src/cli/print.ts, 
 
 Debt is every finding that the change did not bring: all findings in the files outside the change, and those that a changed file already held at the [base](#base) ([Old findings and new ones](change.md#old-findings-and-new-ones)). `lawcheck check --full` lists it. A finding of debt is a warning, whatever the status of its rule. Debt never changes the exit code, unless you pass `--strict`. `--full` is a deliberate audit of the whole code, which you run on purpose.
 
-Example: `debt (outside this change): 1 finding in 1 file`, after the findings of the change.
+Example: `debt (not from this change): 1 finding in 1 file`, after the findings of the change.
 
 ## Waiver
 

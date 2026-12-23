@@ -218,7 +218,7 @@ Check that all four hold:
 End with one final message that stands on its own. Start it with the label **The law**, with no sentence before it. It has the parts below, under these labels, every time. Write each part out again, even when an earlier message said it. Never point back to an earlier message.
 
 1. **The law**: open with "The law is the file `.lawcheck/law.yaml`. It says which folders of the code may use which." Then the count of types and rules, each type with what its files do and their count, who may use whom in sentences, such as "the database code may use the core and nothing else", and each rule with its reason and the file and line it comes from.
-2. **Debt**: open with "Debt is old code that breaks the law. It fails no check. A new breach does, also in the same file." Then copy the counts of the line `debt (outside this change):` that the last `lawcheck check --full --base HEAD` printed. That line counts every finding of the law, never those of one boundary.
+2. **Debt**: open with "Debt is old code that breaks the law. It fails no check. A new breach does, also in the same file." Then copy the counts of the line `debt (not from this change):` that the last `lawcheck check --full --base HEAD` printed. That line counts every finding of the law, never those of one boundary.
 3. **You decided**: each answer of the user, or "nothing".
 4. **I decided**: each choice you took alone, such as the root, generated code or a type with no list.
 5. **Not checked**: the unresolved uses per language, the languages with no reader, the files with no type, the types with no list, and the types that no test file proved.

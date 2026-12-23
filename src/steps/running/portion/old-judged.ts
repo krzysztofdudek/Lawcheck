@@ -1,3 +1,4 @@
+import type { Reads } from '../../../core/rule-answers/shapes.js';
 import type { RulesDoor, RulesTime } from '../../../core/doors/rules.js';
 import { judge } from '../../../core/judgement/judge.js';
 import type { FoundInRun } from '../../../core/judgement/judge.js';
@@ -25,7 +26,7 @@ export interface OldRun extends StateAsked {
   // For each file of the change, what found something in it: a script rule, a code, or null for the text alone.
   wanted: Map<string, Set<string | null>>;
   // The script rules that can read files of their own, as the texts of today showed. The old texts add those that did it there alone.
-  reading: ReadonlySet<string>;
+  reading: ReadonlyMap<string, Reads>;
   reviewers: Map<string, ReviewerRule>;
   modules: string;
   copy?: CopyOfRules;
@@ -39,7 +40,7 @@ interface OldTask extends Judged {
   now: string;
 }
 
-type Collected = Pick<FoundInRun, 'raw' | 'waiversOf'> & Pick<FoundInRun['uses'], 'forbidden'> & Pick<OldFound, 'newLines' | 'uncompared'> & { reading: Set<string> };
+type Collected = Pick<FoundInRun, 'raw' | 'waiversOf'> & Pick<FoundInRun['uses'], 'forbidden'> & Pick<OldFound, 'newLines' | 'uncompared'> & { reading: Map<string, Reads> };
 
 // The files whose old text is judged, each at the place and with the type it had, by the rules that found something and bind it there.
 function tasksOf(state: OldState, { wanted, reading }: OldRun, uncompared: Uncompared[]): OldTask[] {
@@ -55,9 +56,17 @@ function tasksOf(state: OldState, { wanted, reading }: OldRun, uncompared: Uncom
   return tasks.sort((a, b) => comparePaths(a.path, b.path));
 }
 
-function untypedOf(state: OldState, { wanted, untypedAt }: OldRun): FoundInRun['untyped'] {
-  const paths = [...wanted].filter(([, asked]) => asked.has(UNTYPED)).map(([now]) => state.pathOf(now));
-  return untypedAt(paths.filter((path) => path !== null && state.untyped.has(path)).map(present));
+// A file that lost its type is no old one without: the change took it out of reach of the rules it had.
+function untypedOf(state: OldState, { wanted, inWorkTree, untypedAt }: OldRun, uncompared: Uncompared[]): FoundInRun['untyped'] {
+  const old: string[] = [];
+  for (const [now, asked] of wanted) {
+    const path = state.pathOf(now);
+    if (path === null || !asked.has(UNTYPED) || !state.untyped.has(path)) continue;
+    const had = inWorkTree ? state.hadType(path) : false;
+    if (had === null) uncompared.push({ rule: UNTYPED, file: now, why: 'law' });
+    if (had === false) old.push(path);
+  }
+  return untypedAt(old);
 }
 
 // A failure on an old text is no fault of the change, so it ends no run. A file that changed under the run does.
@@ -101,7 +110,7 @@ async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: 
   const answers = await orUncompared(() => run.time.during(() => runOnOldTexts(rules, files)), failed(null));
   for (const finding of answers?.raw ?? []) collected.raw.push(finding);
   for (const one of answers?.uncompared ?? []) collected.uncompared.push(one);
-  for (const rule of answers?.reading ?? []) collected.reading.add(rule);
+  for (const [rule, reads] of answers?.reading ?? []) collected.reading.set(rule, reads);
   const using = portion.filter(({ path }) => run.wanted.get(present(nowOf.get(path)))?.has(FORBIDDEN) === true);
   const used = using.length === 0 ? null : await orUncompared(() => uses.judge(using), failed(FORBIDDEN));
   for (const one of used?.forbidden ?? []) collected.forbidden.push(structuredClone(one));
@@ -115,7 +124,7 @@ async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: 
 // Judges the texts of the base by the rules that found something in the texts of today. It starts when every portion of the run is judged, so what fails here takes nothing from the run, and the answer does not depend on which other files the run had.
 export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run: OldRun): Promise<OldFound> {
   const state = oldState(tools, run, run.wanted);
-  const reading = new Set(run.reading);
+  const reading = new Map(run.reading);
   const collected: Collected = { raw: [], forbidden: [], waiversOf: new Map(), newLines: new Map(), reading, uncompared: [] };
   const tasks = tasksOf(state, run, collected.uncompared);
   const nowOf = new Map(tasks.map(({ path, now }) => [path, now]));
@@ -145,9 +154,9 @@ function foundIn(state: OldState, run: OldRun, tasks: OldTask[], collected: Coll
   // What such a rule says of an old text it says beside the files of today, so none of its answers is one about the base.
   for (const [file, asked] of run.wanted) {
     if (state.pathOf(file) === null) continue;
-    for (const rule of reading) if (asked.has(rule)) uncompared.push({ rule, file, why: 'reads' });
+    for (const [rule, reads] of reading) if (asked.has(rule)) uncompared.push({ rule, file, why: 'reads', reads });
   }
-  const untyped = untypedOf(state, run);
+  const untyped = untypedOf(state, run, uncompared);
   const changed = new Set([...tasks.map(({ path }) => path), ...untyped.map(({ file }) => file)]);
   const { findings } = judge(
     { law: run.law, files: tasks, reviewers: run.reviewers, changed, base: null, mode: 'change', strict: false },

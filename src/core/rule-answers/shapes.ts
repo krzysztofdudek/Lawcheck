@@ -1,4 +1,5 @@
 import type { MissingImport, Reads } from '../../protocol/runner-messages.js';
+export type { Reads } from '../../protocol/runner-messages.js';
 import type { TypeDef } from '../law/law.js';
 
 export interface RuleFile {
@@ -22,4 +23,4 @@ export type Crash = { crash: string; missing?: MissingImport };
 export type RuleFailure = Crash | { broken: string } | { slow: string };
 
 // reads is set for a rule that had a way to read files of its own.
-export type RuleOutcome = { findings: RawFinding[]; paths?: Map<string, string[]>; reads?: Exclude<Reads, 'none'> } | RuleFailure;
+export type RuleOutcome = { findings: RawFinding[]; paths?: Map<string, string[]>; reads?: Reads } | RuleFailure;

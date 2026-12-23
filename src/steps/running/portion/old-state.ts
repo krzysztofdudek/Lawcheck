@@ -27,6 +27,8 @@ export interface StateAsked extends OldAsked {
   law: Law;
   typed: TypedFile[];
   untyped: string[];
+  // False under --law and --law-from, where the law they name is the one measure of both texts.
+  inWorkTree: boolean;
 }
 
 // The repository as the base had it, judged by the law of today.
@@ -36,6 +38,8 @@ export interface OldState {
   pathOf: (path: string) => string | null;
   typed: Map<string, TypedFile>;
   untyped: Set<string>;
+  // Whether the law that the base held gave one of its files a type. Null when that law cannot be read.
+  hadType: (path: string) => boolean | null;
   view: RuleView;
   // The same view for may_use, which names a moved file by the path it has now.
   viewOfUses: { view: RuleView; typed: TypedFile[] };
@@ -65,26 +69,38 @@ function movesOf({ record }: OldTools, { typed, untyped, changed, read }: StateA
   return new Map(moves.map(({ from, to }) => [to, from]));
 }
 
+type LawOfBase = Law | 'none' | 'unreadable';
+
+function lawOfBase({ git }: OldTools, { root, fork }: StateAsked, texts: OldTexts): LawOfBase {
+  if (!texts.holds(LAW)) return 'none';
+  const bytes = git.blobAt(root, fork, LAW);
+  return (bytes === null ? null : parseLaw(decode(bytes)).law) ?? 'unreadable';
+}
+
+// A file that the types of the base overlap on, or whose text they could not test, counts as one that had a type.
+function typedAtBase(law: LawOfBase, read: Read, paths: string[]): Set<string> {
+  if (typeof law === 'string') return new Set();
+  const { typed, overlaps, unreadable } = typeFiles(paths, law, { read, binaryAt: read.startsBinary, step: () => undefined });
+  return new Set([...typed.map(({ path }) => path), ...[...overlaps, ...unreadable].map(({ file }) => file ?? '')]);
+}
+
 interface ToTypeByMove {
   moves: Map<string, string>;
   // The files of the base that the law of today gives a type.
   known: Set<string>;
   read: Read;
+  lawThen: () => LawOfBase;
 }
 
 // A moved file whose old place no type takes any more, because the law moved its paths with it, is judged as the type of its new place.
-function typedByMove({ git }: OldTools, { root, fork, typed }: StateAsked, { moves, known, read }: ToTypeByMove): TypedFile[] {
+function typedByMove({ typed }: StateAsked, { moves, known, read, lawThen }: ToTypeByMove): TypedFile[] {
   const today = new Map(typed.map((file) => [file.path, file]));
   const open = [...moves].flatMap(([to, from]) => {
     const file = today.get(to);
     return file === undefined || known.has(from) ? [] : [{ ...file, path: from }];
   });
   if (open.length === 0) return [];
-  const bytes = git.blobAt(root, fork, LAW);
-  const law = bytes === null ? null : parseLaw(decode(bytes)).law;
-  if (law === null) return [];
-  const had = typeFiles(open.map(({ path }) => path), law, { read, binaryAt: read.startsBinary, step: () => undefined });
-  const taken = new Set(had.typed.map(({ path }) => path));
+  const taken = typedAtBase(lawThen(), read, open.map(({ path }) => path));
   return open.filter(({ path }) => taken.has(path));
 }
 
@@ -123,8 +139,10 @@ export function oldState(tools: OldTools, asked: StateAsked, wanted: Map<string,
   const step = (path: string) => tools.record.step(`typing ${path}`);
   const typing = typeFiles(texts.gone.filter((path) => !WRITTEN.has(path)), law, { read, binaryAt: read.startsBinary, step });
   const kept = asked.typed.filter(({ path }) => !changed.has(path));
+  let then: LawOfBase | null = null;
+  const lawThen = () => (then ??= lawOfBase(tools, asked, texts));
   const own = new Set(typing.typed.map(({ path }) => path));
-  const typed = [...kept, ...typing.typed, ...typedByMove(tools, asked, { moves, known: own, read })];
+  const typed = [...kept, ...typing.typed, ...typedByMove(asked, { moves, known: own, read, lawThen })];
   const view = ruleView(tools.readers, { root, law, files: texts.files, read, cacheWrites: false, threads: 1 }, typed);
   const letGo = () => {
     view.letGo();
@@ -135,6 +153,7 @@ export function oldState(tools: OldTools, asked: StateAsked, wanted: Map<string,
     pathOf: (path) => (known.has(path) ? path : (moves.get(path) ?? null)),
     typed: new Map(typed.map((file) => [file.path, file])),
     untyped: new Set(typing.untyped),
+    hadType: (path) => (lawThen() === 'unreadable' ? null : typedAtBase(lawThen(), read, [path]).has(path)),
     view: { ...view, letGo },
     viewOfUses: viewOfUses(view, typed, moves),
   };

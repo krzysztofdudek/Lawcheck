@@ -40,7 +40,7 @@ Each step is one change of `.lawcheck/law.yaml` that `lawcheck check` passes on 
 - Step 1 holds the first problem the user named. Then the smallest bill first.
 - A step only tightens: its law is the law of the step before plus its one change, and it takes away nothing an earlier step put in. The law of the last step is the target law.
 - Every step of the kind `forbid now` adds findings. A split of a type goes into the step of the first boundary that needs it, never into a step of its own.
-- Save the law of each step as `$KEEP/step-<n>.yaml` and measure it as the candidate. What the step adds is the count of findings of its line `debt (outside this change):`, minus that count of the step before. Write that count into the step, and its files and lines.
+- Save the law of each step as `$KEEP/step-<n>.yaml` and measure it as the candidate. What the step adds is the count of findings of its line `debt (not from this change):`, minus that count of the step before. Write that count into the step, and its files and lines.
 - Every step carries its whole law in the file. A step you cannot write out with its law is no step: write fewer steps, and put the rest under `Later`.
 
 Each step has one kind, which is one of the ways of the page's part "A boundary the code already breaks":
@@ -90,7 +90,7 @@ Total: <N> uses in <M> files.
 - Adds: <N> uses in <M> files that the law before it allows
 - Code to change: <N> places in <M> files: <file:line, ...>
 - Changes: `.lawcheck/law.yaml`, and no other file
-- Done when: with this law in `.lawcheck/law.yaml`, `lawcheck check --full --base HEAD` exits 0 and prints a line that starts with `debt (outside this change): <N> findings in <M> files`
+- Done when: with this law in `.lawcheck/law.yaml`, `lawcheck check --full --base HEAD` exits 0 and prints a line that starts with `debt (not from this change): <N> findings in <M> files`
 - To make it law: type `/lawcheck:setup make step 1 of the target law`
 - Law after this step:
 
@@ -103,7 +103,7 @@ Total: <N> uses in <M> files.
 ## Not covered
 ````
 
-Under a heading with nothing in it, write "nothing". In the column `Where`, give up to three files and lines, and "and <n> more" for the rest. Every step has all seven lines and its law. The line "Done when" copies the line `debt (outside this change):` of that step's measurement, and says nothing about the code after a fix. `lawcheck check` can print counts of waivers and unresolved uses after it on the same line, and the measurement leaves them out.
+Under a heading with nothing in it, write "nothing". In the column `Where`, give up to three files and lines, and "and <n> more" for the rest. Every step has all seven lines and its law. The line "Done when" copies the line `debt (not from this change):` of that step's measurement, and says nothing about the code after a fix. `lawcheck check` can print counts of waivers and unresolved uses after it on the same line, and the measurement leaves them out.
 
 Check four things before you write the file:
 

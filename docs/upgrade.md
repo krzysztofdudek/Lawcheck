@@ -165,12 +165,12 @@ $ lawcheck check --full --base main
 ```output
 lawcheck: PASS  nothing changed against main
 
-debt (outside this change): 1 finding in 1 file
+debt (not from this change): 1 finding in 1 file
 src/core/price.test.ts:4  warning[forbidden-use]  core may not use cli (src/cli/print.ts); its may_use is [core]
   why:  a type's may_use names every type its files may use
 ```
 
-alpha.1 prints `debt (outside this change): none` for the same repository. Without `--strict`, debt does not change the exit code. The run exits 0.
+alpha.1 prints `debt (not from this change): none` for the same repository. Without `--strict`, debt does not change the exit code. The run exits 0.
 
 ## 5. Give the tests a type of their own
 
@@ -212,7 +212,7 @@ $ lawcheck check --full --base main
 lawcheck: PASS  1 changed file (against main)
 note: this change edits the law that judges it: adds the type core-test
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 The note names the change of the law. The person who reviews the pull request sees it in the output of the check.

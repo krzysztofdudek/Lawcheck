@@ -168,7 +168,7 @@ test('test 88: debt, every finding and unresolved use of L outside the change', 
     const run = await check(l, '--full', '--base', 'main');
     const lines = run.stdout.split('\n');
     assert.equal(lines[0], 'lawcheck: PASS  nothing changed against main');
-    assert.ok(lines.includes('debt (outside this change): 16 findings in 15 files, 7 unresolved uses'), run.stdout);
+    assert.ok(lines.includes('debt (not from this change): 16 findings in 15 files, 7 unresolved uses'), run.stdout);
     assert.deepEqual(findingLines(run.stdout), FINDINGS.map((line) => line.replace('  error[', '  warning[')));
     assert.equal(run.code, 0);
     const json = await check(l, '--full', '--base', 'main', '--json');

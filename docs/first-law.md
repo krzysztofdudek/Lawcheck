@@ -134,7 +134,7 @@ $ lawcheck check --full --base main
 lawcheck: PASS  3 changed files (against main)
 note: this change edits the law that judges it: adds .lawcheck/law.yaml; adds .lawcheck/rules/no-console.mjs
 
-debt (outside this change): 1 finding in 1 file
+debt (not from this change): 1 finding in 1 file
 src/report.ts:1  warning[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.
 ```

@@ -24,7 +24,7 @@ src/core/discount.ts:2  error[no-console]  writes to the terminal with console.l
 src/core/discount.ts:3  warning[no-todo]  TODO without an issue number
   why:  A TODO without an issue number gets forgotten.
 
-debt (outside this change): 3 findings in 3 files
+debt (not from this change): 3 findings in 3 files
 src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log
 src/core/tax.ts:1  warning[no-todo]  TODO without an issue number
 tools/release.mjs:2  warning[no-todo]  TODO without an issue number
@@ -130,7 +130,7 @@ note: this change adds 1 waiver: clear-errors at src/core/refund.ts:3
 src/core/refund.ts  error[not-reviewed]  clear-errors has no verdict for this content
   why:  a reviewer rule says nothing about content it has not judged
 
-debt (outside this change): 5 findings in 3 files
+debt (not from this change): 5 findings in 3 files
 src/core/price.ts  warning[not-reviewed]  clear-errors has no verdict for this content
 src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.

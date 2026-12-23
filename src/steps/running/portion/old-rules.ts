@@ -6,7 +6,7 @@ import type { Read } from '../../../core/law/typing.js';
 import type { FindingBudget } from '../../../core/rule-answers/budget.js';
 import { findingAsGiven } from '../../../core/rule-answers/outcome-error.js';
 import type { CopyOfRules } from '../../../core/rule-answers/outcome-error.js';
-import type { RawFinding, RuleFailure, RuleFile, RuleOutcome } from '../../../core/rule-answers/shapes.js';
+import type { RawFinding, RuleFailure, RuleFile, RuleOutcome, Reads } from '../../../core/rule-answers/shapes.js';
 import { present } from '../../../core/text/present.js';
 import { boundTo, ruleFileOf } from './script-rules.js';
 import type { BoundRule } from './script-rules.js';
@@ -34,7 +34,7 @@ export interface OldRules {
 export interface OldAnswers {
   raw: RawFinding[];
   uncompared: Uncompared[];
-  reading: Set<string>;
+  reading: Map<string, Reads>;
 }
 
 type Answered = Awaited<ReturnType<Serve>>;
@@ -80,11 +80,11 @@ function whyOf(failure: RuleFailure): Why {
 
 // A rule that fails on one text says nothing of the others it had, so it judges each of them once more by itself.
 export async function runOnOldTexts(run: OldRules, portion: OldFile[]): Promise<OldAnswers> {
-  const answers: OldAnswers = { raw: [], uncompared: [], reading: new Set() };
+  const answers: OldAnswers = { raw: [], uncompared: [], reading: new Map() };
   const judge = (bound: BoundRule<OldFile>[]) => run.runners.judge(bound.map((one) => oldTaskOf(run, one, answers.uncompared)));
   const take = ({ rule }: BoundRule<OldFile>, outcome: RuleOutcome): RuleFailure | null => {
     if (!('findings' in outcome)) return outcome;
-    if (outcome.reads !== undefined) answers.reading.add(rule);
+    if (outcome.reads !== undefined) answers.reading.set(rule, outcome.reads);
     for (const finding of outcome.findings) answers.raw.push(findingAsGiven(finding, run.copy));
     return null;
   };

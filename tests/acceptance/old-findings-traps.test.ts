@@ -36,34 +36,44 @@ const text = "readFileSync('src/names.json', 'utf8')";
 const HELPER = '.lawcheck/rules/lib/names.mjs';
 const PACKAGE = 'node_modules/reads-files/';
 
-const readers: [string, string, Files?][] = [
-  ['imports node:fs', catalogued(`JSON.parse(${text})`, "import { readFileSync } from 'node:fs';\n")],
-  ['imports fs/promises in the call', catalogued("JSON.parse(await (await import('f' + 's/promises')).readFile('src/names.json', 'utf8'))")],
-  ['takes fs from process.getBuiltinModule', catalogued(`JSON.parse(process.getBuiltinModule('fs').${text})`)],
-  ['takes getBuiltinModule from node:process', catalogued(`JSON.parse(getBuiltinModule('fs').${text})`, "import { getBuiltinModule } from 'node:process';\n")],
-  ['takes fs from createRequire', catalogued(`JSON.parse(require('fs').${text})`, "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\n")],
-  ['requires the file itself', catalogued("require('../../src/names.json')", "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\n")],
-  ['imports a module of the work tree', catalogued('names', "import names from '../../src/names.mjs';\n")],
-  ['imports a JSON file of the work tree', catalogued('names', "import names from '../../src/names.json' with { type: 'json' };\n")],
-  ['uses a helper that reads', catalogued('names()', "import { names } from './lib/names.mjs';\n"), { [HELPER]: `import { readFileSync } from 'node:fs';\nexport const names = () => JSON.parse(${text});\n` }],
-  ['uses a package that reads', catalogued('names()', "import names from 'reads-files';\n"), { [`${PACKAGE}package.json`]: '{ "name": "reads-files", "main": "index.js" }\n', [`${PACKAGE}index.js`]: `module.exports = () => JSON.parse(require('fs').${text});\n` }],
-  ['uses a package that calls the loaders of Node itself', catalogued('names()', "import names from 'reads-files';\n"), { [`${PACKAGE}package.json`]: '{ "name": "reads-files", "main": "index.js" }\n', [`${PACKAGE}index.js`]: "module.exports = () => {\n  const read = { exports: null };\n  require.extensions['.json'](read, process.cwd() + '/src/names.json');\n  return read.exports;\n};\n" }],
-  ['reads through the class of standard input', catalogued("JSON.parse((await new process.stdin.constructor('src/names.json').toArray()).join(''))")],
-  ['asks for the file by an import that may fail', "export async function check({ files: [file] }) {\n  if (!file.path.endsWith('a.ts')) return [];\n  const there = await import('../../src/gone.mjs').then(() => true, () => false);\n  return there ? [] : [{ message: 'uses two' }];\n}\n", { 'src/gone.mjs': 'export {};\n' }],
+// What the rule does, its text, and how the note says that it reads.
+const readers: [string, string, string, Files?][] = [
+  ['imports node:fs', '.lawcheck/rules/no-foo.mjs uses node:fs', catalogued(`JSON.parse(${text})`, "import { readFileSync } from 'node:fs';\n")],
+  ['imports fs/promises in the call', '.lawcheck/rules/no-foo.mjs uses node:fs/promises', catalogued("JSON.parse(await (await import('f' + 's/promises')).readFile('src/names.json', 'utf8'))")],
+  ['takes fs from process.getBuiltinModule', '.lawcheck/rules/no-foo.mjs uses node:fs', catalogued(`JSON.parse(process.getBuiltinModule('fs').${text})`)],
+  ['takes getBuiltinModule from node:process', '.lawcheck/rules/no-foo.mjs uses node:fs', catalogued(`JSON.parse(getBuiltinModule('fs').${text})`, "import { getBuiltinModule } from 'node:process';\n")],
+  ['takes fs from createRequire', '.lawcheck/rules/no-foo.mjs uses node:module', catalogued(`JSON.parse(require('fs').${text})`, "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\n")],
+  ['requires the file itself', '.lawcheck/rules/no-foo.mjs uses node:module', catalogued("require('../../src/names.json')", "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\n")],
+  ['imports a module of the work tree', '.lawcheck/rules/no-foo.mjs uses src/names.mjs', catalogued('names', "import names from '../../src/names.mjs';\n")],
+  ['imports a JSON file of the work tree', '.lawcheck/rules/no-foo.mjs uses src/names.json', catalogued('names', "import names from '../../src/names.json' with { type: 'json' };\n")],
+  ['uses a helper that reads', '.lawcheck/rules/lib/names.mjs uses node:fs', catalogued('names()', "import { names } from './lib/names.mjs';\n"), { [HELPER]: `import { readFileSync } from 'node:fs';\nexport const names = () => JSON.parse(${text});\n` }],
+  ['uses a package that reads', 'the package reads-files uses node:fs', catalogued('names()', "import names from 'reads-files';\n"), { [`${PACKAGE}package.json`]: '{ "name": "reads-files", "main": "index.js" }\n', [`${PACKAGE}index.js`]: `module.exports = () => JSON.parse(require('fs').${text});\n` }],
+  ['uses a package that calls the loaders of Node itself', 'the package reads-files uses src/names.json', catalogued('names()', "import names from 'reads-files';\n"), { [`${PACKAGE}package.json`]: '{ "name": "reads-files", "main": "index.js" }\n', [`${PACKAGE}index.js`]: "module.exports = () => {\n  const read = { exports: null };\n  require.extensions['.json'](read, process.cwd() + '/src/names.json');\n  return read.exports;\n};\n" }],
+  ['asks for the file by an import that may fail', '.lawcheck/rules/no-foo.mjs uses src/gone.mjs', "export async function check({ files: [file] }) {\n  if (!file.path.endsWith('a.ts')) return [];\n  const there = await import('../../src/gone.mjs').then(() => true, () => false);\n  return there ? [] : [{ message: 'uses two' }];\n}\n", { 'src/gone.mjs': 'export {};\n' }],
 ];
 
-for (const [what, rule, more = {}] of readers) {
+for (const [what, how, rule, more = {}] of readers) {
   test(`test 2055: a rule that ${what} is not compared, so what a change of the catalogue brings blocks, and a note names the rule`, async () => {
     await onBranch({ ...FOO, ...CATALOGUE, ...more, [RULE]: rule, 'src/a.ts': 'one\ntwo\n' }, async (repo) => {
       put(repo, { 'src/names.json': '["one"]\n', 'src/names.mjs': 'export default ["one"];\n', 'src/a.ts': 'two\none\n' });
       rmSync(join(repo, 'src/gone.mjs'), { force: true });
       const run = await check(repo);
       assert.deepEqual(errorsOf(run), ['src/a.ts  error[no-foo]  uses two'], run.stdout);
-      assert.deepEqual(notesOf(run), ['note: no-foo reads files itself, so its findings in the changed files are not compared with the base and count as new']);
+      assert.deepEqual(notesOf(run), [`note: no-foo reads files itself (${how}), so its findings in the changed files are not compared with the base and count as new`]);
       assert.equal((await bothWays(repo)).code, 1);
     });
   });
 }
+
+test('test 2105: standard input of a rule is an empty stream whose class opens no file, and a rule that imports node:process is compared', async () => {
+  const rule = "import { stdin } from 'node:process';\nexport async function check({ files: [file] }) {\n  const read = await stdin.toArray();\n  const opens = await Promise.resolve().then(() => new stdin.constructor('src/names.json').toArray()).then(() => true, () => false);\n  return [{ message: `reads ${read.length}, opens ${opens}` }];\n}\n";
+  await onBranch({ ...FOO, ...CATALOGUE, [RULE]: rule, 'src/a.ts': 'one\n' }, async (repo) => {
+    write(repo, 'src/a.ts', 'one\ntwo\n');
+    const run = await check(repo, '--full', '--base', 'main');
+    assert.deepEqual([errorsOf(run), notesOf(run)], [[], []], run.stdout);
+    assert.ok(run.stdout.includes('src/a.ts  warning[no-foo]  reads 0, opens false'), run.stdout);
+  });
+});
 
 test('test 2080: in a new file, where nothing can be old, no note names a rule that reads files', async () => {
   await onBranch({ ...FOO, [RULE]: `import 'node:fs';\n${word('foo')}`, 'src/a.ts': 'x\n' }, async (repo) => {
@@ -180,19 +190,26 @@ const looks = (body: string): [string, Files] => [
   { [`${LOOKS}package.json`]: '{ "name": "looks", "main": "index.js" }\n', [`${LOOKS}index.js`]: `module.exports = () => ${body};\n` },
 ];
 
-const unseen: [string, string, Files?][] = [
+const there = (name: string): string => `module.exports = () => {\n  try {\n    return require.resolve('${name}') !== '';\n  } catch {\n    return false;\n  }\n};\n`;
+
+// What the rule does, its text, its other files, and what the change takes away.
+const unseen: [string, string, Files?, string?][] = [
   ["asks Node's loader whether a file is there", ...looks("module.constructor._stat(process.cwd() + '/src/gone/package.json') === 0")],
   ["asks Node's loader for a package.json", ...looks("Boolean(module.constructor._readPackage(process.cwd() + '/src/gone')?.exists)")],
+  ['asks whether a file is there by require.resolve in a helper', found('there()', "import there from './lib/there.cjs';\n"), { '.lawcheck/rules/lib/there.cjs': there('../../../src/gone/index.mjs') }],
+  ['asks for a file by the name of its own package in a helper', found('there()', "import there from './lib/there.cjs';\n"), { '.lawcheck/rules/lib/there.cjs': there('app/gone') }],
+  ['asks for a name that package.json may offer', found("await import('app/gone').then(() => true, () => false)"), {}, 'package.json'],
   ['imports a file by the name of the package it stands in', found("await import('app/gone').then(() => true, () => false)")],
 ];
 
-for (const [what, rule, more = {}] of unseen) {
+for (const [what, rule, more = {}, gone = 'src/gone'] of unseen) {
   test(`test 2091: a rule that ${what} is not compared, so what the change of that file brings blocks, and a note names the rule`, async () => {
     const files = { 'package.json': '{ "name": "app", "exports": { "./gone": "./src/gone/index.mjs" } }\n', 'src/gone/index.mjs': 'export {};\n', 'src/gone/package.json': '{ "name": "gone" }\n' };
     await onBranch({ ...FOO, ...files, ...more, [RULE]: rule, 'src/a.ts': 'one\n' }, async (repo) => {
       write(repo, 'src/a.ts', 'two\n');
       assert.equal((await check(repo)).stdout, 'lawcheck: PASS  1 changed file (against main)\n');
-      rmSync(join(repo, 'src/gone'), { recursive: true });
+      if (gone === 'package.json') write(repo, gone, '{ "name": "app", "exports": {} }\n');
+      else rmSync(join(repo, gone), { recursive: true });
       const run = await check(repo);
       assert.deepEqual(errorsOf(run), ['src/a.ts  error[no-foo]  uses two'], run.stdout);
       assert.equal(notesOf(run).length, 1);

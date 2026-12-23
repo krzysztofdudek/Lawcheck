@@ -1,5 +1,5 @@
 import { lawChangeLine } from '../core/law/difference.js';
-import type { Uncompared, Why } from '../core/judgement/settle.js';
+import type { Settled, Uncompared, Why } from '../core/judgement/settle.js';
 import { OLD_TEXT_BYTES } from '../core/report/limits.js';
 import type { WaiverEntry } from '../core/report/shapes.js';
 import { mib, plural } from '../core/text/numbers.js';
@@ -45,12 +45,12 @@ const REASONS: Record<Exclude<Why, 'reads'>, (files: string, rule: string | null
   large: (files) => `the old text of ${files} holds more than ${mib(OLD_TEXT_BYTES)}`,
   converted: (files) => `git keeps the old text of ${files} in another form, by a filter, ident or an encoding in .gitattributes`,
   missing: (files) => `this clone does not hold the old text of ${files}`,
+  law: (files) => `Lawcheck cannot read the law of the base, which says whether ${files} had a type`,
   many: (files) => `the old texts hold more findings than one run may, those of ${files} among them`,
 };
 
 // One line for each rule and reason, since a finding that blocks as new has to say why it was not compared.
-export function uncomparedLines(uncompared: Uncompared[], shown: Shown): string[] {
-  const reading = [...new Set(uncompared.filter(({ why }) => why === 'reads').map(({ rule }) => rule))].sort();
+function reasonLines(uncompared: Uncompared[], shown: Shown): string[] {
   const groups = new Map<string, { rule: string | null; why: Exclude<Why, 'reads'>; files: Set<string> }>();
   for (const { rule, file, why } of uncompared) {
     if (why === 'reads') continue;
@@ -59,10 +59,36 @@ export function uncomparedLines(uncompared: Uncompared[], shown: Shown): string[
     groups.set(key, group);
     group.files.add(file);
   }
-  const lines = [...groups.values()].map(({ rule, why, files }) => {
-    return `note: ${REASONS[why](filesText([...files].sort(), shown), rule)}, so ${rule === null ? 'the' : 'its'} findings there count as new`;
+  return [...groups.values()].map(({ rule, why, files }) => {
+    const whose = rule === null || why === 'law' ? 'the' : 'its';
+    return `note: ${REASONS[why](filesText([...files].sort(), shown), rule)}, so ${whose} findings there count as new`;
   });
-  if (reading.length === 0) return lines;
-  const [who, its] = reading.length === 1 ? ['reads files itself', 'its'] : ['read files themselves', 'their'];
-  return [`note: ${reading.join(', ')} ${who}, so ${its} findings in the changed files are not compared with the base and count as new`, ...lines];
+}
+
+const RULES_SHOWN = 5;
+
+function firstRules(lines: string[], rest: (count: number) => string): string[] {
+  const more = lines.length - RULES_SHOWN;
+  return more > 0 ? [...lines.slice(0, RULES_SHOWN), rest(more)] : lines;
+}
+
+// The author of the rule has to know which of its modules, or of its packages, reaches the files.
+function readingLines(uncompared: Uncompared[], shown: Shown): string[] {
+  const rules = new Map(uncompared.filter(({ why }) => why === 'reads').map(({ rule, reads }) => [rule ?? '', reads]));
+  const lines = [...rules].sort(([a], [b]) => (a < b ? -1 : 1)).map(([rule, reads]) => {
+    const how = reads === undefined ? '' : ` (${reads.by === null ? 'through' : `${shown(reads.by)} uses`} ${shown(reads.what)})`;
+    return `note: ${rule} reads files itself${how}, so its findings in the changed files are not compared with the base and count as new`;
+  });
+  return firstRules(lines, (count) => `note: ${plural(count, 'more rule')} ${count === 1 ? 'reads files itself' : 'read files themselves'}, and what they find counts as new too`);
+}
+
+function numberLines(rules: string[]): string[] {
+  const lines = rules.map((rule) => {
+    return `note: ${rule} finds what the base held but for a number in the message, which counts as new; the rule can give that number as amount, and then a smaller one passes (lawcheck docs script-rules)`;
+  });
+  return firstRules(lines, (count) => `note: ${plural(count, 'more rule')} can give a number as amount in the same way`);
+}
+
+export function settledLines({ uncompared, numbers }: Settled, shown: Shown): string[] {
+  return [...readingLines(uncompared, shown), ...reasonLines(uncompared, shown), ...numberLines(numbers)];
 }

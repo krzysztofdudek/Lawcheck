@@ -4,7 +4,7 @@ import { RULES_DIR } from '../../../core/report/paths.js';
 import type { FindingBudget } from '../../../core/rule-answers/budget.js';
 import { findingAsGiven, outcomeError, slowMessage } from '../../../core/rule-answers/outcome-error.js';
 import type { CopyOfRules } from '../../../core/rule-answers/outcome-error.js';
-import type { RawFinding, RuleFile } from '../../../core/rule-answers/shapes.js';
+import type { RawFinding, RuleFile, Reads } from '../../../core/rule-answers/shapes.js';
 import { STEP } from './faults.js';
 import type { Faults } from './faults.js';
 import type { RuleView } from './script-view.js';
@@ -31,7 +31,7 @@ export interface RulesRun {
   signal: AbortSignal;
   faults: Faults;
   // Takes each rule that can read files of its own whatever it judges.
-  reading?: Set<string>;
+  reading?: Map<string, Reads>;
 }
 
 export function ruleFileOf(rule: string): string {
@@ -55,7 +55,7 @@ export async function runScripts(run: RulesRun, bound: BoundRule[], budget: Find
   for (const [at, { rule }] of left.entries()) {
     const outcome = present(ran[at]);
     if ('findings' in outcome) {
-      if (outcome.reads === 'load') run.reading?.add(rule);
+      if (outcome.reads?.when === 'load') run.reading?.set(rule, outcome.reads);
       for (const finding of outcome.findings) raw.push(findingAsGiven(finding, run.copy));
     } else faults.ofRule(STEP.rules, rule, outcomeError(ruleFileOf(rule), outcome, run.copy));
   }

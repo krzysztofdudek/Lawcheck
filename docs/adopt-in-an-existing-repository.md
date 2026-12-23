@@ -99,7 +99,7 @@ $ lawcheck check --full --base main
 lawcheck: PASS  3 changed files (against main)
 note: this change edits the law that judges it: adds .lawcheck/law.yaml; adds .lawcheck/rules/no-console.mjs
 
-debt (outside this change): 2 findings in 2 files
+debt (not from this change): 2 findings in 2 files
 src/core/report.ts:2  warning[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.
 src/core/tax.ts:2  warning[no-console]  writes to the terminal with console.warn
@@ -167,7 +167,7 @@ $ lawcheck check --full --base main
 ```output
 lawcheck: PASS  2 changed files (against main)
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 ## 9. Make the rule enforced

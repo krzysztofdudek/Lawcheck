@@ -38,7 +38,6 @@ const cases: fc.Arbitrary<Case> = fc.record({ before: each(text), now: each(text
 
 const count = (of: string[], word: string) => of.filter((one) => one === word).length;
 const textOf = (name: string, words: string[]) => [...Array.from({ length: 12 }, (_, at) => `own ${name} ${at}`), ...words, ''].join('\n');
-const pathOf = (name: string, moved: boolean) => (moved ? `src/moved/${name}2.ts` : `src/${name}.ts`);
 
 function expected({ before, now }: Case): string[] {
   return now.flatMap((words, i) => {
@@ -48,22 +47,42 @@ function expected({ before, now }: Case): string[] {
   });
 }
 
-async function holds(one: Case, args: string[]): Promise<void> {
-  const before = Object.fromEntries(NAMES.map((name, i) => [pathOf(name, false), textOf(name, one.before[i]!)]));
-  await onBranch({ ...FILES, ...before }, async (repo) => {
-    for (const path of Object.keys(before)) rmSync(join(repo, path));
-    const paths = NAMES.map((name, i) => pathOf(name, one.moves[i]!));
-    put(repo, Object.fromEntries(NAMES.map((name, i) => [paths[i]!, textOf(name, one.now[i]!)])));
-    if (one.state > 0) git(repo, 'add', '-A');
-    if (one.state > 1) git(repo, 'commit', '-q', '--allow-empty', '-m', 'change');
+// One case in a repository that holds many, with names of its own for its files, so that none is taken for a moved file of another.
+class Placed {
+  readonly before: Record<string, string>;
+  readonly now: Record<string, string>;
+  readonly one: Case;
+  private readonly paths: string[];
+
+  constructor(one: Case, at: number) {
+    this.one = one;
+    const own = NAMES.map((name) => `c${at}${name}`);
+    this.paths = own.map((name, i) => (one.moves[i] ? `src/moved/${name}2.ts` : `src/${name}.ts`));
+    this.before = Object.fromEntries(own.map((name, i) => [`src/${name}.ts`, textOf(name, one.before[i]!)]));
+    this.now = Object.fromEntries(own.map((name, i) => [this.paths[i]!, textOf(name, one.now[i]!)]));
+  }
+
+  holds(blocking: Found[]): void {
+    const own = blocking.filter(({ file }) => this.paths.includes(file));
+    assert.deepEqual(own.map(({ file, message }) => `${this.paths.indexOf(file)} ${message.replace(/\d+ /, '')}`).sort(), expected(this.one).sort(), JSON.stringify(this.one));
+  }
+}
+
+async function hold(placed: Placed[], state: Case['state'], args: string[]): Promise<void> {
+  await onBranch(Object.assign({ ...FILES }, ...placed.map(({ before }) => before)), async (repo) => {
+    for (const { before } of placed) for (const path of Object.keys(before)) rmSync(join(repo, path));
+    for (const { now } of placed) put(repo, now);
+    if (state > 0) git(repo, 'add', '-A');
+    if (state > 1) git(repo, 'commit', '-q', '-m', 'change');
     const { findings }: { findings: Found[] } = JSON.parse((await check(repo, ...args, '--base', 'main', '--json')).stdout);
     const blocking = findings.filter(({ debt }) => !debt);
-    assert.deepEqual(blocking.map(({ file, message }) => `${paths.indexOf(file)} ${message.replace(/\d+ /, '')}`).sort(), expected(one).sort());
+    for (const one of placed) one.holds(blocking);
+    assert.equal(blocking.length, placed.reduce((sum, { one }) => sum + expected(one).length, 0), 'every finding belongs to a case');
   });
 }
 
-// The change and --full are held to the same truth, each in a test of its own.
-export function onlyNewFindingsBlock(speed: Speed, ...args: string[]): Promise<void> {
+// The change and --full are held to the same truth, each in a test of its own. A repository for each state holds all its cases, since most of the time of a case goes into its repository and the start of a run.
+export async function onlyNewFindingsBlock(speed: Speed, ...args: string[]): Promise<void> {
   const classes = {
     'a finding that is new': (one: Case) => expected(one).length > 0,
     'old findings alone': (one: Case) => expected(one).length === 0 && one.now.some((words) => count(words, 'foo') > 0),
@@ -71,5 +90,7 @@ export function onlyNewFindingsBlock(speed: Speed, ...args: string[]): Promise<v
     staged: (one: Case) => one.state === 1,
     committed: (one: Case) => one.state === 2,
   };
-  return tool(speed, cases, { classes }, (one) => holds(one, args));
+  const drawn: Placed[] = [];
+  await tool(speed, cases, { classes }, async (one) => void drawn.push(new Placed(one, drawn.length)));
+  for (const state of [0, 1, 2] as const) await hold(drawn.filter(({ one }) => one.state === state), state, args);
 }

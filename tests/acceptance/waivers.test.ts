@@ -96,7 +96,7 @@ test('test 36: waivers outside the change count in the debt heading', async () =
     edit(s);
     const run = await check(s, '--full', '--base', 'main');
     assert.equal(run.stdout.split('\n')[0], 'lawcheck: PASS  3 changed files (against main)');
-    assert.ok(run.stdout.split('\n').includes('debt (outside this change): 3 findings in 3 files'), run.stdout);
+    assert.ok(run.stdout.split('\n').includes('debt (not from this change): 3 findings in 3 files'), run.stdout);
     assert.equal(run.code, 0);
   });
   await withSample(
@@ -104,7 +104,7 @@ test('test 36: waivers outside the change count in the debt heading', async () =
       edit(s);
       const run = await check(s, '--full', '--base', 'main');
       assert.equal(run.stdout.split('\n')[0], 'lawcheck: PASS  3 changed files (against main)');
-      assert.ok(run.stdout.split('\n').includes('debt (outside this change): 3 findings in 3 files, 1 waiver'), run.stdout);
+      assert.ok(run.stdout.split('\n').includes('debt (not from this change): 3 findings in 3 files, 1 waiver'), run.stdout);
       assert.equal(run.code, 0);
     },
     { onMain: (s) => append(s, 'src/cli/main.ts', '// TODO later lawcheck-waive no-todo -- a demo\n') },
@@ -117,7 +117,7 @@ test('test 37: waiver findings outside the change are debt', async () => {
       const run = await check(s, '--full', '--base', 'main');
       const lines = run.stdout.split('\n');
       assert.equal(lines[0], 'lawcheck: PASS  nothing changed against main');
-      assert.ok(lines.includes('debt (outside this change): 5 findings in 3 files, 1 waiver'), run.stdout);
+      assert.ok(lines.includes('debt (not from this change): 5 findings in 3 files, 1 waiver'), run.stdout);
       const found = findingLines(run.stdout);
       assert.ok(found.some((line) => line.startsWith('src/core/tax.ts:3  warning[waiver-unknown-rule]')), run.stdout);
       assert.ok(found.some((line) => line.startsWith('src/core/tax.ts:4  warning[waiver-unused]')), run.stdout);

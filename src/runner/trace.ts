@@ -107,7 +107,7 @@ function countHooks(): void {
       value: function (this: unknown, ...args: unknown[]) {
         hooks++;
         // A hook of the rule comes before the runner's, which then sees no import that it answers.
-        sawRead();
+        sawRead(`module.${name}`);
         return Reflect.apply(original, this, args);
       },
       writable: true,

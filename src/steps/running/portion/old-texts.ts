@@ -68,6 +68,10 @@ export class OldTexts {
     return size > OLD_TEXT_BYTES ? 'large' : null;
   }
 
+  holds(path: string): boolean {
+    return this.entries.has(path);
+  }
+
   letGo(): void {
     this.held = new Map();
   }

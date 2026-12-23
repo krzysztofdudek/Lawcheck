@@ -70,7 +70,7 @@ lawcheck: PASS  1 changed file (against main), 4 findings in debt
 
 Two findings are equal when they have the same file, the same rule or [code](codes.md) and the same message. The line does not count, so an old finding stays old when it moves down the file. Lawcheck counts equal findings: with three at the base and four now, one is new. The one it shows as new stands on a line that the base did not have, if there is one. A change that takes one breach away and adds an equal one passes. [Waivers](waivers.md) apply first in each text, so a finding whose waiver the change removes is new.
 
-A finding with an [`amount`](script-rules.md#the-return-value) is old when the base held the same message with the same or a larger amount. When the number grew, the finding is new, and `; 80 before this change` after its message gives the old number. A rule that writes the number into its message without `amount` gives another message each time the number changes, so its finding is new then.
+A finding with an [`amount`](script-rules.md#the-return-value) is old when the base held the same message with the same or a larger amount. When the number grew, the finding is new, and `; 80 before this change` after its message gives the old number. A rule that writes the number into its message without `amount` gives another message each time the number changes, so its finding is new then, also when the number fell. A note then names the rule once and says that it can give the number as `amount`. The finding still blocks.
 
 Lawcheck compares the findings of [script rules](script-rules.md), `forbidden-use`, `untyped-file` and the three codes of waivers. It does not compare what a [reviewer rule](reviewer-rules.md) finds, nor `not-reviewed`.
 
@@ -82,6 +82,7 @@ The law of today judges both texts. A rule that comes with the change can theref
 - A moved file keeps its old findings. Lawcheck takes a new file and a deleted one for the same file when at least half of the lines of the longer one are in both. Lines without a letter or a digit and the comment at the top of the file do not count. Lawcheck compares the texts itself, so its answer is the same before and after `git add`.
 - Lawcheck judges the old text of a moved file at its old place, with the type it had there. A rule that did not bind the file there finds everything new.
 - When the change moves the `paths` of a type together with its files, no type takes the old place any more. Lawcheck then judges the old text as the type of the new place, if the law of the base gave the old place a type.
+- An `untyped-file` is new when the law of the base gave the file a type, at its old place for a moved file. A change that takes a file out of the reach of the law and edits it therefore fails. Under `--law` and `--law-from`, the law they name says whether the file had a type before. An edit that the change makes to a file which had no type before stays debt.
 - A script rule that writes the path of a moved file into its message gives another message for the new path, so that finding is new. A `forbidden-use` that names a moved file stays old.
 
 ### When the old text cannot be compared
@@ -94,12 +95,13 @@ note: no-console crashed on the old text of src/a.ts, so its findings there coun
 
 | When | What counts as new |
 |---|---|
-| The rule can read files itself. It imports `node:fs` or another module of Node that reaches files, or a file outside `.lawcheck/rules/` and `node_modules/`. A helper or a package that does so counts too | the findings of that rule in every changed file. Such a rule sees the files of today beside the old text. The note names the rule only when one of these findings fails the run |
+| The rule can read files itself. It imports `node:fs` or another module of Node that reaches files, or a file outside `.lawcheck/rules/` and `node_modules/`. A helper or a package that does so counts too | the findings of that rule in every changed file. Such a rule sees the files of today beside the old text. The note names the rule, the module or the package that reads, and what it reaches, as in `(the package typescript uses node:fs)`. It comes only when one of these findings fails the run |
 | The rule crashes on the old text, or takes more than 30 seconds for it | the findings of that rule in that file |
 | The rule asks for the tree or the uses, and the old text does not parse where the new text does | the findings of that rule in that file |
 | The old text holds more than 16 MiB | every finding in that file |
 | git keeps the old text in another form, by a filter such as Git LFS, by `ident` or by `working-tree-encoding` | every finding in that file |
 | The clone does not hold the old text | every finding in that file |
+| The change edits a file with no type, and the law of the base cannot be read | the `untyped-file` of that file |
 | The old texts together hold more findings than [one run may](config.md) | every finding in the changed files |
 
 A file that was binary, a symbolic link or a submodule at the base has no old text to judge, so everything found in it is new. What a rule prints while it judges an old text is dropped, because you read what it printed about the text of today.
@@ -133,7 +135,7 @@ $ lawcheck check --full --base main
 
 With `--full`, Lawcheck judges every file outside the change as well. The findings in those files are debt, like the [old findings](#old-findings-and-new-ones) of the changed files. A plain check only counts the old findings in its first line, and `--full` lists them. Each finding of debt is a warning, whatever the status of its rule. So without `--strict`, debt never changes the exit code.
 
-Lawcheck prints the debt block, `debt (outside this change)`, after the findings of the change. The block has its own count of findings, files, waivers and unresolved uses. In `--json` each finding of debt has `debt: true`.
+Lawcheck prints the debt block, `debt (not from this change)`, after the findings of the change. The block has its own count of findings, files, waivers and unresolved uses. In `--json` each finding of debt has `debt: true`.
 
 With `--strict`, Lawcheck judges every file as `--full` does. A finding of debt is then an error when the same finding inside the change would be one. A finding of an `enforced` rule in an old file is an error. The run then exits 1. A finding of an `advisory` rule stays a warning. So does a finding that is a warning in the change, such as `waiver-unused`. A run can fail only on debt. Its first line then counts the errors in debt apart from the change: `lawcheck: FAIL  3 changed files (against main), 2 errors in debt`. Use `--strict` where a team has paid its debt. Each new breach then turns the branch red until someone fixes it.
 

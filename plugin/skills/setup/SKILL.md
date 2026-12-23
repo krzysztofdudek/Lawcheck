@@ -74,7 +74,7 @@ const uses = report.findings.filter((finding) => finding.code === 'forbidden-use
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 console.log(`total: ${count(uses.length, 'use')} in ${count(new Set(uses.map((finding) => finding.file)).size, 'file')}`);
 const debt = report.findings.filter((finding) => finding.debt);
-console.log(`debt (outside this change): ${debt.length === 0 ? 'none' : `${count(debt.length, 'finding')} in ${count(new Set(debt.map((finding) => finding.file)).size, 'file')}`}`);
+console.log(`debt (not from this change): ${debt.length === 0 ? 'none' : `${count(debt.length, 'finding')} in ${count(new Set(debt.map((finding) => finding.file)).size, 'file')}`}`);
 ```
 
 Write the candidate into that folder as `candidate.yaml`: the whole law, the same as `.lawcheck/law.yaml` except in its types and their `may_use` lists. Then run this as one shell command:
@@ -83,7 +83,7 @@ Write the candidate into that folder as `candidate.yaml`: the whole law, the sam
 $ cp .lawcheck/law.yaml "$KEEP/law.yaml" && cp "$KEEP/candidate.yaml" .lawcheck/law.yaml; lawcheck check --full --base HEAD --json > "$KEEP/report.json"; lawcheck explain . > "$KEEP/types.txt"; cp "$KEEP/law.yaml" .lawcheck/law.yaml && cmp "$KEEP/law.yaml" .lawcheck/law.yaml; node "$KEEP/uses.mjs" < "$KEEP/report.json"; node "$KEEP/total.mjs" < "$KEEP/report.json"
 ```
 
-It prints the table of the page's part, then one line `total:` with every use the candidate forbids and the files that make them, each file counted once. The line `debt (outside this change):` after it is the line that `lawcheck check --full --base HEAD` prints with the candidate as the law, without its counts of waivers and unresolved uses. The file `$KEEP/report.json` keeps each use with its file, line and type, for a question the table does not answer. The file `$KEEP/types.txt` holds the count of files of each type of the candidate. Lines that start with an error code mean the candidate is no valid law: fix the candidate, never the code.
+It prints the table of the page's part, then one line `total:` with every use the candidate forbids and the files that make them, each file counted once. The line `debt (not from this change):` after it is the line that `lawcheck check --full --base HEAD` prints with the candidate as the law, without its counts of waivers and unresolved uses. The file `$KEEP/report.json` keeps each use with its file, line and type, for a question the table does not answer. The file `$KEEP/types.txt` holds the count of files of each type of the candidate. Lines that start with an error code mean the candidate is no valid law: fix the candidate, never the code.
 
 A script rule that is not law yet is counted the same way, with its file in the folder as `<id>.mjs` and `candidate.yaml` holding the law plus the rule's entry and `why`. Pick an id the law does not use. Run as one shell command:
 

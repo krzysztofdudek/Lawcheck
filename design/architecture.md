@@ -132,7 +132,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 |---|---|
 | `src/runner/runner.ts` | the runner process: loads one rule after another and answers the tool's calls |
 | `src/runner/trace.ts` | the runner's record of what a rule leaves for the next rule of that runner, and the ending of module URLs that keeps each rule's modules apart |
-| `src/runner/reads.ts` | whether a rule had a way to read files of its own |
+| `src/runner/reads.ts` | whether a rule had a way to read files of its own, what it reached and by which module |
 | `src/runner/network.ts`, `src/runner/imports.ts` | the functions of Node that the runner closes, and the import that led to a module Node cannot find |
 | `src/runner/pending.ts` | the timers, requests and waits that a call leaves behind |
 | `src/runner/asks.ts`, `src/runner/returned.ts`, `src/runner/error-text.ts` | what a rule asks the tool for, the size of what it returned, and its error as text |

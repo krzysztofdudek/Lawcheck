@@ -8,7 +8,7 @@ import type { Report } from '../../core/report/shapes.js';
 import { cleanMessage } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
-import type { RawFinding } from '../../core/rule-answers/shapes.js';
+import type { RawFinding, Reads } from '../../core/rule-answers/shapes.js';
 import { comparePaths } from '../../core/text/order.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
 import { textFlag } from '../../steps/opening/args.js';
@@ -103,12 +103,12 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
     { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
   );
   const settling = { front, change, strict: options.strict, time, reading };
-  const uncompared = await counting(reviewed.sent, () => settleOldFindings(tools, report, settling));
+  const settled = await counting(reviewed.sent, () => settleOldFindings(tools, report, settling));
   const missing = [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length;
   report.reviews = { missing, calls_made: reviewed.sent, passes_recorded: reviewed.passesRecorded };
   const { hide } = tools;
   report.next = nextOf(report, { config, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
-  addNotes(tools, report, { options, front, change, uncompared });
+  addNotes(tools, report, { options, front, change, settled });
   return report;
 }
 
@@ -151,7 +151,7 @@ interface FilesJudged {
   found: Found;
   time: RulesTime;
   // The script rules that can read files of their own, whatever they judge.
-  reading: Set<string>;
+  reading: Map<string, Reads>;
 }
 
 // Judges the files one portion after another and keeps what was found.
@@ -163,7 +163,7 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
   const faults = new Faults();
   const ofRules = new FindingBudget();
   const found = nothingFound(judging.change);
-  const reading = new Set<string>();
+  const reading = new Map<string, Reads>();
   const clock = await withRunners(tools.rules, async ({ runners, time }) => {
     const rules = { view, reviewers, modules, copy, runners, signal: time.signal, faults, reading };
     const uses = new UsesOfRun(tools.readers, { view, typed, run, changed });

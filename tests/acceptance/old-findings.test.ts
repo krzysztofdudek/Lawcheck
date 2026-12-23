@@ -35,7 +35,7 @@ test('test 2040: at 80 lines and at 75 the same function passes, and --full list
       await bothWays(repo);
     }
     const full = await check(repo, '--full', '--base', 'main');
-    assert.equal(full.stdout.split('\n')[2], 'debt (outside this change): 4 findings in 1 file');
+    assert.equal(full.stdout.split('\n')[2], 'debt (not from this change): 4 findings in 1 file');
     assert.equal(findingLines(full.stdout)[0], 'src/orders/parse.ts:10  warning[functions-stay-small]  the function parse holds 75 lines, and 60 may stand');
     assert.equal(full.code, 0);
   });
@@ -240,5 +240,44 @@ test('test 2098: one more finding among a thousand equal ones blocks', async () 
     write(repo, 'src/a.ts', 'foo\n'.repeat(1001));
     const run = await check(repo);
     assert.deepEqual([errorsOf(run), headOf(run)], [['src/a.ts:1001  error[no-foo]  holds foo'], 'lawcheck: FAIL  1 error in 1 changed file (against main), 1000 findings in debt']);
+  });
+});
+
+const REQUIRED = (types: string): string => lawOf({ 'no-foo': '' }, types).replace('types:', 'required: ["src/**"]\ntypes:');
+
+test('test 2102: a file that a change takes out of the reach of its type and edits or moves blocks as untyped, and one that had no type is debt', async () => {
+  const before = REQUIRED(typeOf('code', 'src/{a,b}.ts', ['no-foo']));
+  const now = REQUIRED(typeOf('code', 'src/other/**', ['no-foo']));
+  await onBranch({ ...FOO, '.lawcheck/law.yaml': before, 'src/a.ts': BODY, 'src/b.ts': `${BODY}b\n`, 'src/c.ts': 'c\n' }, async (repo) => {
+    rmSync(join(repo, 'src/b.ts'));
+    put(repo, { '.lawcheck/law.yaml': now, 'src/a.ts': `${BODY}foo\n`, 'src/deep/b.ts': `${BODY}b\n`, 'src/c.ts': 'c\nend\n' });
+    const { change, code } = await bothWays(repo);
+    assert.deepEqual(change.findings.map(({ file, code: by, debt }) => [file, by, debt]), [['src/a.ts', 'untyped-file', false], ['src/deep/b.ts', 'untyped-file', false], ['src/c.ts', 'untyped-file', true]]);
+    assert.equal(code, 1);
+    // The law that is named measures both texts, so under it all three were without a type before.
+    write(repo, 'drafts/law.yaml', now);
+    write(repo, 'drafts/rules/no-foo.mjs', word('foo'));
+    assert.deepEqual(errorsOf(await check(repo, '--law', 'drafts', '--base', 'main')), []);
+  });
+});
+
+test('test 2102: where the law of the base cannot be read, an untyped file is not called old, and a note says why', async () => {
+  await onBranch({ ...FOO, '.lawcheck/law.yaml': 'types: 7\n', 'src/a.ts': 'a\n' }, async (repo) => {
+    put(repo, { '.lawcheck/law.yaml': REQUIRED(typeOf('code', 'src/other/**', ['no-foo'])), 'src/a.ts': 'a\nend\n' });
+    const run = await check(repo);
+    assert.equal(errorsOf(run).length, 1, run.stdout);
+    assert.equal(notesOf(run).at(-1), 'note: Lawcheck cannot read the law of the base, which says whether src/a.ts had a type, so the findings there count as new');
+  });
+});
+
+test('test 2104: a number that a rule writes into its message fails when it falls too, and one note names the way out', async () => {
+  const rule = "export function check({ files: [file] }) {\n  return [{ message: `holds ${file.lines.length} lines, and 2 may stand` }];\n}\n";
+  await onBranch({ ...FOO, [rulePath('no-foo')]: rule, 'src/a.ts': lines('1', '2', '3', '4'), 'src/b.ts': lines('1', '2', '3', '4') }, async (repo) => {
+    put(repo, { 'src/a.ts': lines('1', '2', '3'), 'src/b.ts': lines('1', '2', '3') });
+    const run = await check(repo);
+    assert.deepEqual([errorsOf(run).length, run.code], [2, 1]);
+    assert.deepEqual(notesOf(run), ['note: no-foo finds what the base held but for a number in the message, which counts as new; the rule can give that number as amount, and then a smaller one passes (lawcheck docs script-rules)']);
+    write(repo, rulePath('no-foo'), rule.replace('{ message: `holds ${file.lines.length}', '{ amount: file.lines.length, message: `holds {amount}'));
+    assert.equal((await check(repo)).code, 0);
   });
 });

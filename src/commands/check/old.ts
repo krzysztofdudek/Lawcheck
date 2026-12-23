@@ -1,6 +1,7 @@
+import type { Reads } from '../../core/rule-answers/shapes.js';
 import type { RulesTime } from '../../core/doors/rules.js';
 import { settleChange, toAsk, whoFound } from '../../core/judgement/settle.js';
-import type { Uncompared } from '../../core/judgement/settle.js';
+import type { Settled } from '../../core/judgement/settle.js';
 import type { Report } from '../../core/report/shapes.js';
 import type { Change } from '../../steps/opening/change.js';
 import { judgeOldTexts } from '../../steps/running/portion/old-judged.js';
@@ -14,13 +15,13 @@ export interface Settling {
   strict: boolean;
   // The one clock of the script rules, and those of them that can read files of their own.
   time: RulesTime;
-  reading: Set<string>;
+  reading: Map<string, Reads>;
 }
 
 // Moves the findings that the base held already from the change to the debt. With no base there is nothing to compare with, and with no finding git is asked for no old text.
-export async function settleOldFindings(tools: RunningTools, report: Report, settling: Settling): Promise<Uncompared[]> {
+export async function settleOldFindings(tools: RunningTools, report: Report, settling: Settling): Promise<Settled> {
   const { front, change: { fork, changed }, strict, time, reading } = settling;
-  if (fork === null) return [];
+  if (fork === null) return { uncompared: [], numbers: [] };
   const { root, law, files, read, typed, untyped, modules, copy, kinds: { scripts, reviewers } } = front;
   const asked = whoFound(report, new Set(scripts));
   const wanted = toAsk(report, asked);
@@ -28,6 +29,7 @@ export async function settleOldFindings(tools: RunningTools, report: Report, set
     ? { findings: [], newLines: new Map<string, Set<number>>(), uncompared: [] }
     : await judgeOldTexts(tools, {
         root, law, files, read, typed, untyped, changed, fork, wanted, reading, reviewers, modules, time,
+        inWorkTree: front.at === null,
         untypedAt: (paths) => untypedFindings(law, paths),
         ...(copy === undefined ? {} : { copy }),
       });

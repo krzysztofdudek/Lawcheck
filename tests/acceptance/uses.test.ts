@@ -47,7 +47,7 @@ test('test 80: U with nothing changed, then --full', async () => {
     const full = await check(u, '--full', '--base', 'main');
     const lines = full.stdout.split('\n');
     assert.equal(lines[0], 'lawcheck: PASS  nothing changed against main');
-    assert.ok(lines.includes('debt (outside this change): 3 findings in 3 files'), full.stdout);
+    assert.ok(lines.includes('debt (not from this change): 3 findings in 3 files'), full.stdout);
     assert.deepEqual(findingLines(full.stdout), SLICE_ONE_DEBT);
     assert.doesNotMatch(full.stdout, /forbidden-use/);
     assert.equal(full.code, 0);
@@ -93,7 +93,7 @@ test('test 83: a forbidden use outside the change is debt', async () => {
         test7 +
           [
             '',
-            'debt (outside this change): 4 findings in 4 files',
+            'debt (not from this change): 4 findings in 4 files',
             'src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log',
             '  why:  Only the command layer writes to the terminal.',
             'src/core/report.ts:2  warning[forbidden-use]  library may not use command (src/cli/main.ts); it takes may_use [library] from source',
