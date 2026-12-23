@@ -1512,22 +1512,6 @@
     "killedBy": "test 2170: a rule about the whole project finds a missing file and two lists that disagree, and passes once the project keeps it"
   },
   {
-    "id": "tap-files-not-read",
-    "promise": "test 2163",
-    "file": "src/output/tap.ts",
-    "find": "name === 'uses-not-read' ? (",
-    "replace": "name === 'forbidden-use' ? (",
-    "killedBy": "test 2163: check --tap counts the files not read for uses in their own words, and no debt for them"
-  },
-  {
-    "id": "folder-law-named-at-not-read",
-    "promise": "test 2159",
-    "file": "src/commands/check/notes.ts",
-    "find": "...report.debt, ...(report.notRead?.findings ?? [])]) {",
-    "replace": "...report.debt]) {",
-    "killedBy": "test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it"
-  },
-  {
     "id": "project-scope-sarif",
     "promise": "test 2184",
     "file": "src/output/sarif.ts",
@@ -1558,5 +1542,21 @@
     "find": "      if (past !== null) return this.end(past);\n      this.isFull",
     "replace": "      if (past === undefined) return this.end(past);\n      this.isFull",
     "killedBy": "test 2162: a text or a tree too large for the memory there is does not reach such a rule, and ends the run with the name of its file and the rule"
+  },
+  {
+    "id": "tap-files-not-read",
+    "promise": "test 2163",
+    "file": "src/output/tap.ts",
+    "find": "name === 'uses-not-read' ? (",
+    "replace": "name === 'forbidden-use' ? (",
+    "killedBy": "test 2163: check --tap counts the files not read for uses in their own words, and no debt for them"
+  },
+  {
+    "id": "folder-law-named-at-not-read",
+    "promise": "test 2159",
+    "file": "src/commands/check/notes.ts",
+    "find": "...report.debt, ...(report.notRead?.findings ?? [])]) {",
+    "replace": "...report.debt]) {",
+    "killedBy": "test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it"
   }
 ]
