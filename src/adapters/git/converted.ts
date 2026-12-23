@@ -37,7 +37,6 @@ export function convertedPaths(git: Git, root: string, commit: string, paths: st
   return converted;
 }
 
-// Whether the change touches a file of attributes.
 function changesAttributes(git: Git, root: string, commit: string): boolean {
   const args = ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules=all', '-z', '--name-only', '--no-renames', commit, '--'];
   const changed = git.run(root, args);
