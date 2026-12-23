@@ -31,7 +31,7 @@ function passOnTo(ending: RunEnding, worker: Worker, { progress, heapError }: Wa
     const message = readFromCommand(data);
     if (message.kind === 'warn') ending.passOn(safeText(message.line) + '\n');
     else if (message.kind === 'stderr') ending.passOn(message.text);
-    else ending.writeOut(message.stdout, message.code);
+    else ending.finish(message);
   });
   worker.on('error', (error) => ending.fail(isHeapFull(error) ? heapError() : internalError(error)));
   // Node ends the thread by itself once it has nothing left to wait for, also when the event it waited for was lost.

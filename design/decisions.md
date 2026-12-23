@@ -951,11 +951,13 @@ A run that a signal or a limit ends says so, and then does not wait for the read
 
 What a signal makes the run say, its result as stopped or the line on standard error, waits at most 1 second for a reader. Before, a run whose caller read neither stream waited for one forever, and only SIGKILL ended it. A limit of the run still waits for the reader of standard output, because nobody has asked the run to go and the error says what to do.
 
+The command can meet a limit before the watch of the run does: a parser is full at 2,048 MiB, and on macOS that came first. Such a run ends in the same way, so a caller that reads standard error only after the end does not hold it.
+
 One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
 
 A thread inside a call of the system that does not return, such as a read from a network drive that is gone, cannot be ended by Node, and `process.exit` waits for it as well. When the command's worker has not ended after the same second, the run puts a shell in its own place that only exits with the code, as a run that ends for its memory does. The guard then ends the runners and removes the folders. Windows has no such call, so there the run still waits for the thread.
 
-A worker that has nothing left to wait for ends by itself, also when the event it waited for was lost. The run then ends as `internal` and names the last step.
+A worker that has nothing left to wait for ends by itself, also when the event it waited for was lost. The run then ends as `internal` and names the last step. The worker starts its command without an `await` at the top of the module, since Node prints a line of the module on standard error for an await that never settles.
 
 The second is not shorter on purpose. A run that nothing holds never reaches it, but on a busy machine the end of a killed git can take more than 100 milliseconds, and the run would then call `process.exit`, which this decision avoids. A module of the user that sends or writes something once the work is done also gets that time.
 

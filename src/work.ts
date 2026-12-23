@@ -27,7 +27,13 @@ lifetime.guardThroughMainThread(start.guard, start.guardWritten);
 record.step('starting');
 setInterval(() => record.alive(), 1000).unref();
 const warn = (line: string) => toMain({ kind: 'warn', line });
-const result = await main(start.argv, { cwd: start.cwd, env: process.env, warn });
-record.step('writing the result');
-const stdout = new TextEncoder().encode(result.stdout);
-toMain({ kind: 'done', code: result.code, stdout }, [stdout.buffer]);
+
+async function runCommand(): Promise<void> {
+  const result = await main(start.argv, { cwd: start.cwd, env: process.env, warn });
+  record.step('writing the result');
+  const stdout = new TextEncoder().encode(result.stdout);
+  toMain({ kind: 'done', code: result.code, stdout, limit: result.limit === true }, [stdout.buffer]);
+}
+
+// Not awaited here: when nothing is left to wait for, Node prints a line of this file for an await at the top of a module, beside the error that names the step.
+void runCommand();
