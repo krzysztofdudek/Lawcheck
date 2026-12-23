@@ -129,13 +129,13 @@ Git reads some files through a filter, such as the files of Git LFS. Lawcheck co
 
 A script rule with [`scope: project`](law.md#scope) judges the repository as a whole, such as whether a file is there. Every check of the change runs it, with `--full` and `--strict` too, and also when nothing changed. The change can break it without touching the file it reads, for example by deleting another one.
 
-An enforced one blocks until the project keeps the rule, whoever broke it. The first line counts these findings apart, as `1 error about the whole project`. When none of them stands in a file of the change, a note says that the change may not be to blame:
+An enforced one blocks until the project keeps the rule, whoever broke it. The first line counts these findings apart, as `1 error about the whole project`. A note says that the change may not be to blame, also when the finding is in a file you changed, because the line that breaks the rule may be older:
 
 ```text
 note: key-files judges the whole project, so what breaks it may be older than this change
 ```
 
-These findings are never debt. `summary.errors` and `summary.warnings` of the JSON count them. The `next:` line names an error of the change first.
+These findings are never debt. `summary.errors` and `summary.warnings` of the JSON count them, and `findings.scope` is `project` for each. The `next:` line names an error of the change first.
 
 ## --full and debt
 
