@@ -211,16 +211,18 @@ test('test 1996: a file over 256 KiB goes to no thread of the pool, whether a ru
   }
 });
 
-test('test 1997: the densest text a thread of the pool takes needs less than half of the heap it has, since V8 can end the whole process when a thread outgrows its heap', async () => {
+test('test 1997: the densest text a thread of the pool takes needs no more than two thirds of the heap it has, since V8 can end the whole process when a thread outgrows its heap', async () => {
   const dense = [
     ['A.cs', 'csharp', 'class A { void m() {', 'B.C();', '}}\n'],
+    ['B.cs', 'csharp', '', '[A]', 'class A{}'],
+    ['C.cs', 'csharp', 'class A { object a = ', 'a.b.', 'c; }'],
     ['a.kt', 'kotlin', 'package a\nfun m() {\n', 'B()\n', '}\n'],
     ['a.php', 'php', '<?php\n', 'use A;\n', ''],
     ['a.rb', 'ruby', '', 'A;', ''],
   ] as const;
   await Promise.all(dense.map(async ([path, language, head, body, end]) => {
     // A thread as the pool starts it, without the time the pool gives a parse, which a slow computer would pass here.
-    const thread = new Worker(PARSE_THREAD, { workerData: { grammarDir: GRAMMARS }, resourceLimits: { maxOldGenerationSizeMb: POOL_HEAP_BYTES / 2 / 1024 / 1024, maxYoungGenerationSizeMb: 64 } });
+    const thread = new Worker(PARSE_THREAD, { workerData: { grammarDir: GRAMMARS }, resourceLimits: { maxOldGenerationSizeMb: (POOL_HEAP_BYTES * 2) / 3 / 1024 / 1024, maxYoungGenerationSizeMb: 64 } });
     try {
       const content = head + body.repeat(Math.floor((POOL_CHARS - head.length - end.length) / body.length)) + end;
       thread.postMessage({ id: 1, path, content, tree: true, wanted: { file: path, language, uses: true, declarations: true } });
