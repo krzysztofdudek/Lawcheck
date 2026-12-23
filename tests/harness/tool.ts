@@ -12,6 +12,7 @@ import { Broken } from './invariants.ts';
 import { FIRST_RUN_VARIABLE, lateMark } from './alone.ts';
 import { kindOf, none, programsMark } from './programs.ts';
 import { skipReason } from './skips.ts';
+import { endAFileThatStays } from './stays.ts';
 import { CLI, gate, HOOK, HOOK_WITH_DEADLINE, observe, ROOT_DIR, TOOL_WITH_LIMITS } from './start.ts';
 import { real, tree, treeChanges } from './state.ts';
 
@@ -140,6 +141,8 @@ const REGISTERED = Symbol.for('lawcheck.harness');
 const registry = globalThis as { [REGISTERED]?: boolean };
 if (!registry[REGISTERED]) {
   registry[REGISTERED] = true;
+  // Before every other hook after the tests, so one that hangs or throws does not keep the wait from starting.
+  endAFileThatStays(process.argv[1] ?? '');
   guardStarts();
   countAssertions();
   observe({

@@ -20,6 +20,8 @@ export const TEST_BUDGET_MS = 20_000;
 // On Windows a test with no entry has 90 s: a fresh runner can stall for up to a minute in the first minutes of a job, and every test running then takes that minute longer (R-115, ruling windows-limit-90s of the loop).
 export const WINDOWS_TEST_BUDGET_MS = 90_000;
 export const RUN_BUDGET_MS = 20_000;
+// How long the process of a test file may stay after its last test. It covers the file's own hooks after the tests and the ending of what they close, on a loaded computer too: six times the budget of a test, and twice the minute a fresh Windows runner can stall.
+export const FILE_STAYS_MS = 120_000;
 export const LOOP_TARGET_MS = 30_000;
 export const COMMIT_TARGET_MS = 600_000;
 export const LEFTOVER_GRACE_MS = 2_000;
@@ -174,6 +176,7 @@ export const stronger: Record<string, 'higher' | 'lower' | 'fixed'> = {
   TEST_BUDGET_MS: 'lower',
   WINDOWS_TEST_BUDGET_MS: 'lower',
   RUN_BUDGET_MS: 'lower',
+  FILE_STAYS_MS: 'lower',
   LOOP_TARGET_MS: 'lower',
   COMMIT_TARGET_MS: 'lower',
   LEFTOVER_GRACE_MS: 'lower',

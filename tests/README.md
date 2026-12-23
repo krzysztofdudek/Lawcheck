@@ -112,6 +112,8 @@ With `--started` every run is the built program again. CI gives `--started` to e
 - A rule that ends its process, or a fault that does, ends the test file with it inside.
 - The list may only grow.
 
+The process of a test file that stays after its last test, held by a server, a timer or a child nobody ended, is ended after `FILE_STAYS_MS` of `numbers.ts`, and the file is red: the report names it and what held it. A file that hangs inside a test or before its first one is not ended this way. A test is cut by the runner's own timeout, and the jobs of CI that run tests have a time limit.
+
 After a run, the reporter prints how many programs the test files started, and how many of them were the tool and git. What a started program starts itself is not in that number.
 
 ## The released version beside a candidate
