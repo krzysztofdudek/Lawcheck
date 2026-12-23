@@ -18,7 +18,7 @@ function settingsText(root: string, file: string): { text: string | null } | { p
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return { text: null };
-    return { problems: [{ file, line: 1, message: `${file} cannot be read (${code ?? 'an error'})` }] };
+    return { problems: [{ file, line: 1, message: `${file} cannot be read (${code ?? 'the system gave no error code'})` }] };
   }
   let bytes: Uint8Array;
   try {

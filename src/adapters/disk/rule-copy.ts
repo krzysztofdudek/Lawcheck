@@ -19,7 +19,7 @@ function orCannot<T>(work: () => T): T {
     return work();
   } catch (error) {
     if (error instanceof Unwritable) throw error;
-    throw cannot((error as NodeJS.ErrnoException).code ?? 'an error');
+    throw cannot((error as NodeJS.ErrnoException).code ?? 'the system gave no error code');
   }
 }
 

@@ -54,7 +54,7 @@ function foldersOf({ name, files }: ProgramCall, lifetime: Lifetime): Folders | 
   } catch (error) {
     for (const folder of made) lifetime.releaseFolder(folder);
     return {
-      failure: `a folder for ${name} cannot be made in ${tmpdir()} (${(error as NodeJS.ErrnoException).code ?? 'an error'})`,
+      failure: `a folder for ${name} cannot be made in ${tmpdir()} (${(error as NodeJS.ErrnoException).code ?? 'the system gave no error code'})`,
       resend: false,
       fix: 'set TMPDIR (TEMP on Windows) to a folder that exists and can be written',
     };

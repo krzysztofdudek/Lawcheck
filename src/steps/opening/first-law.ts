@@ -12,7 +12,7 @@ function inTheWay(place: string, message: string): Stop {
 }
 
 function unwritablePlace(place: string, error: unknown): Stop {
-  const code = codeOf(error) ?? 'an error';
+  const code = codeOf(error) ?? 'the system gave no error code';
   return new Stop([fileUnwritable(place, { cause: code }, `ask the user to make ${place} writable ${AGAIN}`)]);
 }
 
