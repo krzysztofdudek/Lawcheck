@@ -37,6 +37,13 @@ function readingNow(): () => Reading {
   return () => ({ rss: process.memoryUsage.rss(), available: availableNow(process.platform, above) });
 }
 
+// What the file that took the most still holds while the run is at another one.
+interface Taken {
+  file: string;
+  grown: number;
+  lost: number;
+}
+
 export class MemoryReads {
   private readonly total = memoryTotal();
   // The most the process has gained under the file of the last step. Its memory falls before the end of a thread is told, so the gain of that moment would not name the file.
@@ -44,6 +51,9 @@ export class MemoryReads {
   private file: string | null = null;
   private fileRss = 0;
   private fileAvailable: number | null = null;
+  private largest: Taken | null = null;
+  private lastRss = 0;
+  private lastAvailable: number | null = null;
   private askedAt = 0;
   private askedRss = 0;
 
@@ -63,19 +73,36 @@ export class MemoryReads {
     }
     const { rss, available } = reading;
     const last = lastStep(this.progress);
+    this.largestGivesBack(reading);
     // Several steps in a row about one file count as one, since each adds to what the file takes.
-    if (last.file === null || last.file !== this.file) {
-      this.file = last.file;
-      this.mostGrowth = 0;
-      this.fileRss = rss;
-      this.fileAvailable = available;
-    }
+    if (last.file === null || last.file !== this.file) this.turnTo(last.file, reading);
     const stepGrowth = last.file === null ? null : rss - this.fileRss;
     this.mostGrowth = Math.max(this.mostGrowth, stepGrowth ?? 0);
     const systemLoss = last.file === null || available === null || this.fileAvailable === null ? null : this.fileAvailable - available;
     const found = memoryCase({ rss, stepGrowth, systemLoss, available, total: this.total });
     if (found === null || this.givesBack(rss, available)) return null;
     return memoryError(found, last.what, last.file, this.command);
+  }
+
+  // The run comes back to a large file after a short step about another, such as one it reads for its names. The file then still counts with what it took and has not given back.
+  private turnTo(file: string | null, { rss, available }: Reading): void {
+    const lost = this.fileAvailable === null || available === null ? 0 : this.fileAvailable - available;
+    const left = this.file === null ? null : { file: this.file, grown: rss - this.fileRss, lost };
+    if (left !== null && (left.file === this.largest?.file || left.grown > (this.largest?.grown ?? 0))) this.largest = left;
+    const back = file !== null && this.largest?.file === file ? this.largest : null;
+    this.file = file;
+    this.mostGrowth = 0;
+    this.fileRss = rss - Math.max(0, back?.grown ?? 0);
+    this.fileAvailable = available === null ? null : available + Math.max(0, back?.lost ?? 0);
+  }
+
+  private largestGivesBack({ rss, available }: Reading): void {
+    const { largest, lastRss, lastAvailable } = this;
+    this.lastRss = rss;
+    this.lastAvailable = available;
+    if (largest === null || largest.file === this.file) return;
+    largest.grown -= Math.max(0, lastRss - rss);
+    if (available !== null && lastAvailable !== null) largest.lost -= Math.max(0, available - lastAvailable);
   }
 
   // The error of a command whose JavaScript ran out of the memory Node gives it.
