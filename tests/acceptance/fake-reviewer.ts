@@ -183,7 +183,7 @@ const ECHOED: Record<string, string[]> = {
 
 function fakeStart(name: string, upper: string): string {
   return `#!/usr/bin/env node
-const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { readdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs');
 const { spawn } = require('node:child_process');
 const envelope = ${JSON.stringify(name === 'claude')};
 const mode = process.env.FAKE_${upper}_MODE || 'answer';
@@ -202,10 +202,13 @@ const at = Date.now();
 const record = (extra) => {
   if (!process.env.FAKE_${upper}_RECORD) return;
   const policy = args.indexOf('--policy');
-  writeFileSync(process.env.FAKE_${upper}_RECORD, JSON.stringify({
+  // A test reads the record as soon as it is there, so it gets its name only once it is whole.
+  const part = process.env.FAKE_${upper}_RECORD + '.part';
+  writeFileSync(part, JSON.stringify({
     args, cwd: process.cwd(), listing: readdirSync(process.cwd()), stdin, pid: process.pid, env: process.env, at,
     policy: policy < 0 ? null : readFileSync(args[policy + 1], 'utf8'), ...extra,
   }));
+  renameSync(part, process.env.FAKE_${upper}_RECORD);
 };
 let stdin = '';
 if (mode === 'expired') {
