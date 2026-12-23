@@ -43,8 +43,8 @@ async function withProject<T>(work: (project: Project) => Promise<T>): Promise<T
   }
 }
 
-async function judged(door: RulesDoor, runs: RuleRun[]): Promise<RuleOutcome[]> {
-  const runners = door.open();
+async function judged(door: RulesDoor, runs: RuleRun[], limit?: number): Promise<RuleOutcome[]> {
+  const runners = door.open(limit);
   try {
     return await runners.judge(runs.map((run) => ({ run })));
   } finally {
@@ -88,7 +88,8 @@ test('test 1721: the rules of a run share one limit of findings on both sides of
   for (const [, door] of SIDES) {
     await withProject(async ({ run }) => {
       const budget = new FindingBudget();
-      const outcomes = await judged(door, ['one', 'two'].map((rule) => run(rule, many, { budget, files: [file('a.ts')] })));
+      // In one runner the first rule ends first; in two, a loaded computer can turn them around.
+      const outcomes = await judged(door, ['one', 'two'].map((rule) => run(rule, many, { budget, files: [file('a.ts')] })), 1);
       totals.push({ total: budget.total, byRule: [...budget.byRule], passed: budget.passed(), kept: outcomes.map((o) => ('findings' in o ? o.findings.length : o)) });
     });
   }
@@ -219,7 +220,8 @@ const ODD: [string, string][] = [
   ['a Proxy of an object', 'return new Proxy({}, {});'],
   ['a field the channel cannot carry', "return [{ message: 'x', extra: () => 1 }];"],
   ['a list changed after the return', "const list = [{ message: 'x' }]; queueMicrotask(() => list.push({ message: 'more' })); return list;"],
-  ['an amount below zero', "return [{ message: '{amount}', amount: -0 }];"],
+  ['a line one past the end', "return [{ message: 'x', line: 3 }];"],
+  ['an amount of minus zero', "return [{ message: '{amount}', amount: -0 }];"],
   ['a message its amount takes past the limit', "return [{ message: `${'x'.repeat(4090)}{amount}`, amount: 123456789 }];"],
   ['an error of many lines', "throw new Error('\\n\\n  first\\r\\nsecond');"],
   ['an error past the limit', "throw new Error('x'.repeat(9000));"],
@@ -228,7 +230,7 @@ const ODD: [string, string][] = [
 test('test 2031: an odd value of a rule, or a long error, is read in the same way on both sides of the rules door', async () => {
   const outcomes = await onBothSides(({ run }) => ODD.map(([, body], at) => run(`odd-${at}`, source(body))));
   const taken = outcomes.flatMap((outcome, at) => ('findings' in outcome ? [ODD[at]![0]] : []));
-  assert.deepEqual(taken, ['a message that is read by a getter', 'a finding of a class', 'a value with then', 'a field the channel cannot carry', 'a list changed after the return', 'an amount below zero']);
+  assert.deepEqual(taken, ['a message that is read by a getter', 'a finding of a class', 'a value with then', 'a field the channel cannot carry', 'a list changed after the return', 'an amount of minus zero']);
 });
 
 test('test 2032: findings past the limit in one call, characters past the limit, and findings before a crash count the same on both sides of the rules door', async () => {
