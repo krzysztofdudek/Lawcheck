@@ -11,6 +11,7 @@ import type { Forbidden } from '../uses/judge-uses.js';
 import type { NotRead } from '../uses/not-read.js';
 import { waive } from '../waivers/waivers.js';
 import type { Waiver, WaiversRead } from '../waivers/waivers.js';
+import { withAmount } from '../text/numbers.js';
 import { present } from '../text/present.js';
 
 export interface BuiltIn {
@@ -51,6 +52,7 @@ interface PlacedAt {
   file: string;
   line?: number;
   message: string;
+  amount?: number;
   stops: boolean;
   type?: string;
   debt?: boolean;
@@ -90,19 +92,21 @@ class Places {
   }
 
   place(placed: Placed): void {
-    const { code, rule, file, line, message, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
+    const { code, rule, file, line, message, amount, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
     const why = placed.why === undefined ? WHY[placed.code] : placed.why;
     const severity = stops && (!debt || this.run.strict) ? 'error' : 'warning';
     const at = line === undefined ? { file } : { file, line };
-    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, why });
+    const number = amount === undefined ? {} : { amount };
+    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, why });
   }
 }
 
 function placeRules(places: Places, { law, mode }: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
   const enforced = (rule: string) => present(law.rules.get(rule)).status === 'enforced';
-  for (const { rule, file, line, message } of raw) {
+  for (const { rule, file, line, message: written, amount } of raw) {
     if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
-    places.place({ code: rule, rule, file, line, message, stops: enforced(rule), why: present(law.rules.get(rule)).why });
+    const message = withAmount(written, amount);
+    places.place({ code: rule, rule, file, line, message, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
   for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' });
 }

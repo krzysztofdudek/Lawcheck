@@ -1,4 +1,5 @@
 import type { RawFinding, RuleFile } from '../../core/rule-answers/shapes.js';
+import { withAmount } from '../../core/text/numbers.js';
 import { waive } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
 import type { TriedFinding, TriedRun } from '../../output/try.js';
@@ -27,7 +28,10 @@ export function scriptRuns({ id, files, waiversOf, severity }: ScriptTried, foun
     const all = lists.get(path) ?? [];
     const waivers = present(waiversOf.get(path));
     const left = all.filter(({ line }) => line === undefined || !waive(waivers, id, line));
-    const findings = left.map(({ line, message }) => ({ ...(line === undefined ? {} : { line }), message, severity }));
+    const findings = left.map(({ line, message, amount }) => {
+      const shown = { message: withAmount(message, amount), amount: amount ?? null, severity };
+      return line === undefined ? shown : { line, ...shown };
+    });
     return { file: path, attempt: 1, verdict: null, findings, waived: all.length - left.length, answer: null, prompt_chars: null };
   });
 }

@@ -177,13 +177,16 @@ test('I-out-1: a base ref cannot forge a line, and its error stays one line', as
 test('I-out-1: the about text of a type and a rule id cannot forge a line of prime, explain or check', async () => {
   await inTemp(async (dir) => {
     const r = repo(dir, { about: NO_BREAK });
-    for (const args of [['prime'], ['explain', 'a.ts']]) {
-      const run = await lawcheck(r, args);
-      clean(run);
-      reached(run);
-      assert.equal(run.code, 0);
-      clean(await lawcheck(r, [...args, '--json']), true);
-    }
+    const primed = await lawcheck(r, ['prime']);
+    clean(primed);
+    assert.ok(!primed.stdout.includes(SHOWN), primed.stdout);
+    assert.equal(primed.code, 0);
+    clean(await lawcheck(r, ['prime', '--json']), true);
+    const run = await lawcheck(r, ['explain', 'a.ts']);
+    clean(run);
+    reached(run);
+    assert.equal(run.code, 0);
+    clean(await lawcheck(r, ['explain', 'a.ts', '--json']), true);
   });
   await inTemp(async (dir) => {
     const r = repo(dir, { ruleIds: [HOSTILE], rules: {} });
@@ -252,7 +255,7 @@ test('I-out-1: a pattern of the law that holds a line feed stays on its line in 
     const primed = await lawcheck(r, ['prime']);
     assert.equal(primed.code, 0, primed.stdout);
     clean(primed);
-    assert.ok(primed.stdout.split('\n').some((line) => line.includes('**/*.ts, x\\n::error title=forged::y')), primed.stdout);
+    assert.ok(!primed.stdout.includes('forged'), primed.stdout);
     const explained = await lawcheck(r, ['explain', 'a.ts']);
     clean(explained);
     assert.ok(!explained.stdout.split('\n').some((line) => line.startsWith('\\x3a:error')), explained.stdout);

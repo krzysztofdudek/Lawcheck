@@ -25,7 +25,7 @@ Read this file only when the user asked for a target architecture, a redesign or
   - `cycle`: two types that use each other;
   - `few`: a use between two types that three files or fewer make;
   - `mixed`: a type whose files fall into two groups by the types they use, which the target splits into two subtypes.
-- The target law must be a law: measured as a candidate, it prints no error code. It must fit `lawcheck prime` unshortened: the measurement prints no line `prime: shortened`.
+- The target law must be a law: measured as a candidate, it prints no error code.
 - Each problem the user named shows up as findings of the target law: its row of the table counts its uses. A named problem with no finding means the target law misses it. Fix the target law before you go on.
 - When the law of today already is the target, say so in one sentence, with what you checked, and write no file.
 

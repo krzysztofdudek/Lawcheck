@@ -31,10 +31,31 @@ function ofRule(old: Rule | undefined, now: Rule): string[] {
   return items;
 }
 
-function ofRulesOn(old: TypeDef, now: TypeDef, before: Law, after: Law): string[] {
+function bound(type: TypeDef): Set<string> {
+  const rules = new Set<string>();
+  for (let at: TypeDef | null = type; at !== null; at = at.parent) for (const rule of at.rules) rules.add(rule);
+  return rules;
+}
+
+function gained(type: TypeDef, other: TypeDef): string[] {
+  const had = bound(other);
+  return [...bound(type)].filter((rule) => !had.has(rule));
+}
+
+// A rule is told at the highest type that gained or lost it: a type below says nothing that its parent already says.
+function ofRulesOn(now: TypeDef, before: Law, after: Law): string[] {
+  const change = (type: TypeDef, lost: boolean): string[] => {
+    const old = before.byId.get(type.id);
+    if (old === undefined) return [];
+    return lost ? gained(old, type).filter((rule) => after.rules.has(rule)) : gained(type, old).filter((rule) => before.rules.has(rule));
+  };
+  const told = (lost: boolean) => {
+    const above = now.parent === null ? [] : change(now.parent, lost);
+    return change(now, lost).filter((rule) => !above.includes(rule));
+  };
   return [
-    ...old.rules.filter((rule) => !now.rules.includes(rule) && after.rules.has(rule)).map((rule) => `takes the rule ${rule} off the type ${now.id}`),
-    ...now.rules.filter((rule) => !old.rules.includes(rule) && before.rules.has(rule)).map((rule) => `puts the rule ${rule} on the type ${now.id}`),
+    ...told(true).map((rule) => `takes the rule ${rule} off the type ${now.id}`),
+    ...told(false).map((rule) => `puts the rule ${rule} on the type ${now.id}`),
   ];
 }
 
@@ -45,7 +66,7 @@ function ofType(old: TypeDef | undefined, now: TypeDef, before: Law, after: Law)
   const from = old.parent?.id ?? TOP;
   const to = now.parent?.id ?? TOP;
   if (from !== to) items.push(`moves the type ${id} from ${from} to ${to}`);
-  items.push(...ofRulesOn(old, now, before, after));
+  items.push(...ofRulesOn(now, before, after));
   if (!same(old.paths, now.paths)) items.push(`changes the paths of the type ${id}`);
   if (old.content?.source !== now.content?.source) items.push(`changes the content of the type ${id}`);
   if (!same(old.mayUse, now.mayUse)) items.push(widened(old, now, before.byId, after.byId) ?? `changes may_use of the type ${id}`);

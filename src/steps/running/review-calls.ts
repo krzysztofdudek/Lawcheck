@@ -1,5 +1,5 @@
 import { errorItem, Stop } from '../../core/report/errors.js';
-import { thenRun } from '../../core/report/next-steps.js';
+import { raiseStep, thenRun } from '../../core/report/next-steps.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { checkAnswer } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -65,7 +65,9 @@ export function preflight({ provider, config, cap, count, again }: Preflight): E
     add('reviewer-not-configured', 'no reviewer.provider is set in .lawcheck/config.yaml', next);
   }
   if (count > cap) {
-    const next = `${count} reviewer calls are needed and the limit is ${cap}; raising reviewer.max_calls or --max-calls is the user's decision`;
+    // A limit that is not the setting's came from --max-calls, which raising the setting does not change.
+    const step = cap === config.maxCalls ? raiseStep('max_calls', config.from) : "raising reviewer.max_calls or --max-calls is the user's decision";
+    const next = `${count} reviewer calls are needed and the limit is ${cap}; ${step}`;
     add('too-many-reviews', `this run needs ${count} reviewer calls and may send ${cap}`, next);
   }
   const problem = provider?.ready() ?? null;

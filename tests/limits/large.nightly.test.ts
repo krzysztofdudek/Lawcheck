@@ -207,9 +207,12 @@ test('test 252: kill -9 at a random moment of 50 reviews leaves a verdicts file 
   );
 });
 
-const STEP_NEXT = "next: make the step named faster, such as a type's content pattern that backtracks, then run lawcheck check again";
+const stepNext = (what: string) =>
+  what.startsWith('typing ')
+    ? `next: simplify the content pattern that backtracks on ${what.slice('typing '.length)}, then run lawcheck check again`
+    : `next: run ${what.slice('running '.length)} by hand to see what it waits for, then run lawcheck check again`;
 const stepTooSlow = (what: string) =>
-  ['lawcheck: ERROR  1 error', '', `error[step-too-slow]  one step of the run took more than 30 seconds without an end: ${what}`, '  why:  a step that never ends gives no answer, so one step of a run has a limit of time', '', STEP_NEXT, ''].join('\n');
+  ['lawcheck: ERROR  1 error', '', `error[step-too-slow]  one step of the run took more than 30 seconds without an end: ${what}`, '  why:  a step that never ends gives no answer, so one step of a run has a limit of time', '', stepNext(what), ''].join('\n');
 
 test('test 255: S1-1, a step that never ends, typing against a content pattern that backtracks, ends as step-too-slow after 30 seconds', async () => {
   await withSample(

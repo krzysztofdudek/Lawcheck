@@ -181,7 +181,7 @@ test('test 127: JSON of a script rule', async () => {
       files: 2,
       summary: { findings: 1, files_with_findings: 1, waived: 0, calls_made: 0 },
       runs: [
-        { file: 'src/core/price.ts', attempt: 1, verdict: null, findings: [{ line: 2, message: 'writes to the terminal with console.log', severity: 'error' }], waived: 0, answer: null, prompt_chars: null },
+        { file: 'src/core/price.ts', attempt: 1, verdict: null, findings: [{ line: 2, message: 'writes to the terminal with console.log', amount: null, severity: 'error' }], waived: 0, answer: null, prompt_chars: null },
         { file: 'src/core/tax.ts', attempt: 1, verdict: null, findings: [], waived: 0, answer: null, prompt_chars: null },
       ],
       next: null,

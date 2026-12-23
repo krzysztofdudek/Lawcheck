@@ -132,7 +132,7 @@ Example: `lawcheck check --base main` is a plain check. `lawcheck check --full -
 
 ### The law and the code
 
-The law sits in the repository beside the code. You change the law with the same commits and reviews as any other file. A check of a change that edits the law prints a note, such as `note: this change edits the law that judges it: takes the rule no-console off the type library`. `lawcheck prime` prints the law in short for a coding agent.
+The law sits in the repository beside the code. You change the law with the same commits and reviews as any other file. A check of a change that edits the law prints a note, such as `note: this change edits the law that judges it: takes the rule no-console off the type library`. `lawcheck prime` tells a coding agent how to work with the law, and `lawcheck explain <path>` prints what the law says of one file.
 
 ### A file and its type
 

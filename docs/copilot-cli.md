@@ -1,6 +1,6 @@
 # Lawcheck in GitHub Copilot CLI
 
-The Lawcheck plugin for GitHub Copilot CLI gives the agent your [law](concepts.md#law) at the start of a session. The agent then knows the boundaries of the repository before it writes code, and the command that checks them. This page covers the `copilot` program in a terminal. It does not cover Copilot in VS Code or the Copilot coding agent on GitHub.
+The Lawcheck plugin for GitHub Copilot CLI tells the agent how to work with your [law](concepts.md#law) at the start of a session. The agent then asks `lawcheck explain <path>` what holds for a file before it changes the file, and checks its code with `lawcheck check`. This page covers the `copilot` program in a terminal. It does not cover Copilot in VS Code or the Copilot coding agent on GitHub.
 
 ## 1. Install Lawcheck
 
@@ -25,7 +25,7 @@ The hook needs `node` on the `PATH`. The hook runs the `lawcheck` program on you
 
 ## 3. Start a session
 
-At the start of a session, the plugin gives the agent the text that `lawcheck prime` prints. The text says how to work in this repository, which steps need your word, and what the law holds, in short. You read the same text with:
+At the start of a session, the plugin gives the agent the text that `lawcheck prime` prints. The text says how to work in this repository, which steps need your word, and how to ask what holds for a file. You read the same text with:
 
 ```text
 $ lawcheck prime

@@ -3,6 +3,7 @@ import type { Asked, Provider } from '../../core/review/provider.js';
 import { findProgram } from '../processes/find-program.js';
 import type { Env } from '../processes/find-program.js';
 import type { Lifetime } from '../processes/lifetime.js';
+import type { SettingPlaces } from '../../core/report/next-steps.js';
 import { noAnswerInTime, programFailure } from './program-answer.js';
 import type { Ended } from './program-answer.js';
 import { callProgram } from './program-call.js';
@@ -19,6 +20,7 @@ export interface OfRun {
 export interface ProgramRun extends OfRun {
   env: Env;
   timeoutSeconds: number;
+  from?: SettingPlaces;
 }
 
 export interface Program {
@@ -43,18 +45,18 @@ class Calls {
 
   async ask(binary: string, prompt: string, seconds: number): Promise<Asked> {
     const { program } = this;
-    const { lifetime, timeoutSeconds } = this.run;
+    const { lifetime, timeoutSeconds, from } = this.run;
     lifetime.startListing();
     const deadline = Date.now() + Math.min(timeoutSeconds, seconds) * 1000;
     const call = (args: ProgramCall['args'], text: string, read: ProgramCall['read']): Promise<Asked> => {
       const limitMs = deadline - Date.now();
       const { name, aside: files } = program;
-      return callProgram({ name, binary, args, files, prompt: text, env: this.env, read, limitMs, timeoutSeconds }, lifetime);
+      return callProgram({ name, binary, args, files, prompt: text, env: this.env, read, limitMs, timeoutSeconds, from }, lifetime);
     };
     if (program.prepare !== undefined) this.prepared ??= program.prepare((args) => call(() => args, '', this.readList));
     const done = (await this.prepared) ?? { args: [] };
     if ('failure' in done) return done;
-    if (deadline <= Date.now()) return noAnswerInTime(program.name, timeoutSeconds);
+    if (deadline <= Date.now()) return noAnswerInTime(program.name, timeoutSeconds, from);
     return call((aside) => program.args(aside, done.args), prompt, program.read);
   }
 

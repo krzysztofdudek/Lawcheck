@@ -51,8 +51,6 @@ const filtered = (filter: (env: Record<string, string>) => void) => (path: strin
   return env;
 };
 
-const ANY_CASE = 'a fault: outside Windows path and Path are other variables than PATH, and the hook takes the first of them it finds';
-
 // The values both texts name after the word takes.
 const taken = (text: string) => /takes (.*? or \w+)/.exec(text)?.[1];
 
@@ -79,8 +77,7 @@ const COPIES: Copy[] = [
     piece: 'variableOf',
     hook: hookPrograms.variableOf,
     tool: variableOf,
-    equal: [[{ PATH: 'a' }, 'PATH'], [{ OTHER: 'a' }, 'PATH'], [{}, 'PATH'], ...(WINDOWS ? [[{ Path: 'a' }, 'PATH']] : [])],
-    differs: WINDOWS ? [] : [{ why: ANY_CASE, given: [{ Path: 'a' }, 'PATH'], hook: 'a', tool: undefined }],
+    equal: [[{ PATH: 'a' }, 'PATH'], [{ OTHER: 'a' }, 'PATH'], [{}, 'PATH'], [{ Path: 'a' }, 'PATH']],
   },
   { piece: 'absoluteEntry', hook: hookPrograms.absoluteEntry, tool: (dir: string) => absoluteEntry(dir, WINDOWS), equal: ENTRIES.map((dir) => [dir]) },
   { piece: 'absolutePath', hook: filtered(hookPrograms.absolutePath), tool: filtered(absolutePath), equal: [...ENTRIES, ENTRIES.join(delimiter)].map((path) => [path]) },
@@ -88,8 +85,7 @@ const COPIES: Copy[] = [
     piece: 'findProgram',
     hook: hookPrograms.findProgram,
     tool: findProgram,
-    equal: [['node', process.env], ['no-such-program', process.env], ['node', {}], ['node', { PATH: '.' }], ['node', { PATH: ['', '.', NODE_FOLDER].join(delimiter) }]],
-    differs: WINDOWS ? [] : [{ why: ANY_CASE, given: ['node', { path: '/nowhere', PATH: NODE_FOLDER }], hook: null, tool: join(NODE_FOLDER, 'node') }],
+    equal: [['node', process.env], ['no-such-program', process.env], ['node', {}], ['node', { PATH: '.' }], ['node', { PATH: ['', '.', NODE_FOLDER].join(delimiter) }], ...(WINDOWS ? [] : [['node', { path: '/nowhere', PATH: NODE_FOLDER }]])],
   },
   { piece: 'systemProgram', hook: () => hookPrograms.systemProgram('WindowsPowerShell\\v1.0\\powershell.exe'), tool: () => starts.powershell(process.env), equal: ONCE },
   { piece: 'NO_CURRENT_FOLDER', hook: () => hookPrograms.NO_CURRENT_FOLDER, tool: () => starts.NO_CURRENT_FOLDER, equal: ONCE },
@@ -135,17 +131,16 @@ test('test 1521: the plugin finds the root of a law where the tool does, or diff
     writeFileSync(law('outer/inner'), '');
     mkdirSync(law('outer/folder'), { recursive: true });
     mkdirSync(law('alone'));
-    const rows: { start: string; hook: string | null; tool: string | null; why?: string }[] = [
+    const rows: { start: string; hook: string | null; tool: string | null }[] = [
       { start: 'outer', hook: 'outer', tool: 'outer' },
       { start: 'outer/inner', hook: 'outer/inner', tool: 'outer/inner' },
       { start: 'outer/inner/deep', hook: 'outer/inner', tool: 'outer/inner' },
       { start: 'bare', hook: null, tool: null },
-      { start: 'outer/folder/deep', hook: 'outer', tool: 'outer/folder', why: 'a folder at the place of the law is a law the tool cannot read, and the hook looks further up' },
-      { start: 'alone', hook: null, tool: 'alone', why: 'a folder at the place of the law is a law the tool cannot read, and the hook sees no law' },
+      { start: 'outer/folder/deep', hook: 'outer/folder', tool: 'outer/folder' },
+      { start: 'alone', hook: 'alone', tool: 'alone' },
     ];
     const at = (root: string | null) => (root === null ? null : join(base, root));
-    for (const { start, hook, tool, why } of rows) {
-      assert.equal(hook !== tool, why !== undefined, start);
+    for (const { start, hook, tool } of rows) {
       assert.deepEqual({ hook: hookRepository.findRoot(join(base, start)), tool: findRoot(tools.disk, join(base, start)) }, { hook: at(hook), tool: at(tool) }, start);
     }
   });

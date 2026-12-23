@@ -227,33 +227,11 @@ test('test 150: prime names the command of the runner', async () => {
       assert.equal(result.code, 0);
     }
   });
-  await withR(
-    async (r) => {
-      write(r, '.lawcheck/config.yaml', lawFile(r, 'config.yaml') + 'runner: bun\n');
-      const result = await lawcheck(r, ['prime', '--json']);
-      const text = JSON.parse(result.stdout).text as string;
-      const first = text.slice(0, text.indexOf('\nThe law here: '));
-      assert.ok(first.includes('widening may_use\n- adding a pattern to ignored') && first.includes('--dry-run first'), first);
-      assert.equal(points(first), 2037);
-      assert.ok(first.split('\n')[0]!.endsWith(' Start it here as: bun x --no-install lawcheck'));
-    },
-    { onMain: (r) => write(r, '.lawcheck/law.yaml', lawFile(r, 'law.yaml').replace('        paths: ["src/core/**"]\n', '        paths: ["src/core/**"]\n        may_use: [library]\n')) },
-  );
-  await inTemp(async (dir) => {
-    const repo = newRepository(dir);
-    setRule(repo, 'r1', 'export function check() { return []; }\n');
-    const lawOf = (about: number) => `lawcheck: 0.1.0\n\nrules:\n  r1:\n    why: w\n\ntypes:\n  t1:\n    paths: ["src/**"]\n    about: ${'a'.repeat(about)}\n    rules: [r1]\n`;
-    const primed = async () => JSON.parse((await lawcheck(repo, ['prime', '--json'])).stdout) as { text: string; step: number; characters: number };
-    write(repo, '.lawcheck/law.yaml', lawOf(100));
-    const probe = await primed();
-    write(repo, '.lawcheck/law.yaml', lawOf(100 + 7990 - probe.characters));
-    const plain = await primed();
-    assert.equal(plain.characters, 7990);
-    assert.equal(plain.step, 1);
-    write(repo, '.lawcheck/config.yaml', 'runner: bun\n');
-    const longer = await primed();
-    assert.equal(longer.step, 2);
-    assert.ok(longer.characters <= 8000);
+  await withR(async (r) => {
+    write(r, '.lawcheck/config.yaml', lawFile(r, 'config.yaml') + 'runner: bun\n');
+    const result = await lawcheck(r, ['prime', '--json']);
+    const text = JSON.parse(result.stdout).text as string;
+    assert.ok(text.split('\n')[0]!.endsWith(' Start it here as: bun x --no-install lawcheck'), text);
   });
 });
 

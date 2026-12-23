@@ -126,7 +126,7 @@ const callFails: Fault = {
   says: [
     'lawcheck: ERROR  1 error, 2 reviewer calls',
     `${THIRD}  error[reviewer-unreachable]  clear-errors: HTTP 400 Bad Request`,
-    'next: fix what the reviewer at <fake> says, then run the same command again; what was answered is kept, so it asks only the rest',
+    'next: the reply above is the provider\'s own; when it does not say what to change, ask the user, then run the same command again; what was answered is kept, so it asks only the rest',
   ],
   calls: 2,
 };

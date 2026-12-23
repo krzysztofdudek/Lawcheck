@@ -102,7 +102,7 @@ const CASES: Case[] = [
         const base = baseOf(http, fake);
         const line = result.stdout.split('\n')[2]!;
         assert.ok(line.startsWith(`${UNREACHABLE}clear-errors: the connection to ${base} ended before the reply did (`), result.stdout);
-        assert.equal(result.stdout, after(stopped(line, 'reviewer-unreachable', `start the reviewer at ${base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs, ${AGAIN}`), fake.requests.length));
+        assert.equal(result.stdout, after(stopped(line, 'reviewer-unreachable', `start the server at ${base}, or correct LAWCHECK_REVIEWER_ENDPOINT, ${AGAIN}`), fake.requests.length));
         assert.equal(result.code, 2);
         assert.equal(fake.requests.length, 2);
       },
@@ -122,7 +122,7 @@ const CASES: Case[] = [
     respond: () => () => ({ hang: true }),
     extra: '  timeout: 1\n',
     expect: (result, fake, http) => {
-      assert.equal(result.stdout, after(failedWith('the reviewer gave no answer within 1 seconds', `check that the reviewer at ${baseOf(http, fake)} works, or ask the user to raise reviewer.timeout in .lawcheck/config.yaml`), fake.requests.length));
+      assert.equal(result.stdout, after(failedWith('the reviewer gave no answer within 1 seconds', `run it once more; when it runs out of time again, ask the user to raise reviewer.timeout (now 1) in .lawcheck/config.yaml`), fake.requests.length));
       assert.ok(result.ms < HTTP_TIMEOUT_RUN_MS, `${result.ms} ms`);
       assert.equal(fake.requests.length, 1);
     },
@@ -158,7 +158,7 @@ async function answers(http: Http): Promise<void> {
     await withR(async (r) => {
       write(r, F_PATH, F);
       const result = await run(r, null, ['--review', '--base', 'main'], { env: { ...http.env(gone), LAWCHECK_REVIEWER_ENDPOINT: base } });
-      assert.equal(result.stdout, after(failedWith(`nothing answers at ${base}: the connection was refused (ECONNREFUSED)`, `start the reviewer at ${base}, or set LAWCHECK_REVIEWER_ENDPOINT to the address where it runs`), 2), http.provider);
+      assert.equal(result.stdout, after(failedWith(`nothing answers at ${base}: the connection was refused (ECONNREFUSED)`, `start the server at ${base}, or correct LAWCHECK_REVIEWER_ENDPOINT`), 2), http.provider);
       assert.equal(result.code, 2);
     }, configOf(http.provider));
   }

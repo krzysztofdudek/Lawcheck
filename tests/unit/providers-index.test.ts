@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_CONFIG } from '../../dist/core/settings/settings.js';
 import { endpointOf, ownKey, variable } from '../../dist/adapters/providers/env.js';
+import type { ProviderName } from '../../dist/core/settings/settings.js';
 import { hide, useKeys } from '../../dist/keys.js';
 import { providerOf } from '../../dist/steps/running/provider.js';
 import { tools } from '../../dist/thread.js';
@@ -37,15 +38,16 @@ test('reviewer-slice §6: the provider is chosen by name, and none without one',
 test('test 404: a key under a provider name goes only to its own address', () => {
   const own = 'https://own.example/v1';
   const keyed = (env: Record<string, string>) => ownKey(env, 'p', own, 'OWN_KEY');
-  assert.deepEqual(keyed({ OWN_KEY: 'a', LAWCHECK_REVIEWER_KEY: 'l' }), { key: 'a', problem: null, fix: 'set OWN_KEY to the key alone, with no space or line break', keyName: 'OWN_KEY', base: own, keyed: { url: own, key: 'a' } });
+  assert.deepEqual(keyed({ OWN_KEY: 'a', LAWCHECK_REVIEWER_KEY: 'l' }), { key: 'a', problem: null, fix: 'set OWN_KEY to the key alone, with no space or line break', keyName: 'OWN_KEY', base: own, fromVariable: false, keyed: { url: own, key: 'a' } });
   assert.deepEqual(keyed({ LAWCHECK_REVIEWER_KEY: 'l' }).keyed, { url: own, key: 'l' });
-  assert.deepEqual(keyed({}), { key: null, problem: 'p needs a key in OWN_KEY or LAWCHECK_REVIEWER_KEY', fix: 'set OWN_KEY to your p key', keyName: 'LAWCHECK_REVIEWER_KEY', base: own, keyed: null });
+  assert.deepEqual(keyed({}), { key: null, problem: 'p needs a key in OWN_KEY or LAWCHECK_REVIEWER_KEY', fix: 'set OWN_KEY to your p key', keyName: 'LAWCHECK_REVIEWER_KEY', base: own, fromVariable: false, keyed: null });
   assert.deepEqual(keyed({ LAWCHECK_REVIEWER_ENDPOINT: 'http://h/v1/', OWN_KEY: 'a' }), {
     key: null,
     problem: 'with LAWCHECK_REVIEWER_ENDPOINT set, p sends LAWCHECK_REVIEWER_KEY alone, and it is not set',
     fix: 'set LAWCHECK_REVIEWER_KEY to the key for http://h/v1, or unset LAWCHECK_REVIEWER_ENDPOINT to call https://own.example/v1 with OWN_KEY',
     keyName: 'LAWCHECK_REVIEWER_KEY',
     base: 'http://h/v1',
+    fromVariable: true,
     keyed: null,
   });
   assert.deepEqual(keyed({ LAWCHECK_REVIEWER_ENDPOINT: 'http://h/v1/', OWN_KEY: 'a', LAWCHECK_REVIEWER_KEY: 'l' }).keyed, { url: 'http://h/v1', key: 'l' });
@@ -76,4 +78,19 @@ test('R-45: a provider that is created has its keys hidden from then on, and non
   assert.deepEqual(provider!.keys, ['sk-created-key-1234']);
   assert.equal(hide('error sk-created-key-1234 here'), 'error [key] here');
   useKeys({});
+});
+
+test('test 1763: a provider asked without an address and a key says which is missing, and quotes no key', async () => {
+  const failureOf = async (provider: ProviderName, env: Record<string, string>) => {
+    const asked = await createProvider({ ...DEFAULT_CONFIG, provider, model: 'm' }, env)!.ask('p');
+    assert.ok('failure' in asked);
+    return asked.failure;
+  };
+  assert.equal(await failureOf('anthropic', {}), 'anthropic needs a key in ANTHROPIC_API_KEY or LAWCHECK_REVIEWER_KEY');
+  assert.equal(await failureOf('openai', {}), 'openai needs a key in OPENAI_API_KEY or LAWCHECK_REVIEWER_KEY');
+  assert.equal(await failureOf('google', {}), 'google needs a key in GOOGLE_API_KEY or LAWCHECK_REVIEWER_KEY');
+  assert.equal(await failureOf('openai-compatible', {}), 'openai-compatible needs the address of its endpoint in LAWCHECK_REVIEWER_ENDPOINT');
+  for (const provider of ['openai-compatible', 'ollama'] as const) {
+    assert.equal(await failureOf(provider, { LAWCHECK_REVIEWER_ENDPOINT: 'gopher://h', LAWCHECK_REVIEWER_KEY: 'secret' }), 'LAWCHECK_REVIEWER_ENDPOINT is no http: or https: address');
+  }
 });

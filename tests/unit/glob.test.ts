@@ -47,7 +47,7 @@ test('check-slice §2: a list matches one plain pattern and no exclusion, in any
 });
 
 test('check-slice §2: invalid patterns', () => {
-  for (const pattern of ['', '!', '/src', 'src/', 'a//b', './a', 'a/../b', 'src/**core/*.ts', '***', 'a/{b,{c}}', 'a/{b', 'a/b}', 'a/{b/c}', 'a/{}', 'a/{b,}', 'a/{,b}']) {
+  for (const pattern of ['', '!', '/src', 'src/', 'a//b', './a', 'a/../b', 'src/**core/*.ts', '***', 'a/{b,{c}}', 'a/{b', 'a/b}', 'a/{}', 'a/{b,}', 'a/{,b}']) {
     assert.notEqual(patternProblem(pattern), null, pattern);
   }
   for (const pattern of ['src/**', '**', '!src/**/*.d.ts', 'a/{b,c}.ts', '.lawcheck/x', 'a,b']) {
@@ -75,7 +75,6 @@ test('R-40: patternProblem says in its own words what is wrong, for each fault',
     'a/{}': 'holds an empty alternative',
     'a/{b,}': 'holds an empty alternative',
     'a/{,b}': 'holds an empty alternative',
-    'a/{b/c}': "holds a '/' inside a brace",
     'a/{b': 'leaves a brace unclosed',
     '/src': 'holds an empty segment',
     'src/': 'holds an empty segment',
@@ -133,4 +132,48 @@ test('R-40: reaches says whether some path that starts with the prefix matches, 
     ['a?c', 'a/', false],
   ];
   for (const [pattern, prefix, expected] of cases) assert.equal(reaches(pattern, prefix), expected, `${pattern} reaches ${JSON.stringify(prefix)}`);
+});
+
+test('test 1740: a slash inside a brace means the patterns the brace writes out', () => {
+  for (const [pattern, written] of [
+    ['{apps/web,packages}/**', ['apps/web/**', 'packages/**']],
+    ['src/{a/b,c}/*.{ts,js}', ['src/a/b/*.ts', 'src/a/b/*.js', 'src/c/*.ts', 'src/c/*.js']],
+    ['{**,x}/a.ts', ['**/a.ts', 'x/a.ts']],
+    ['{apps/web,packages,src}/*/*.ts', ['apps/web/*/*.ts', 'packages/*/*.ts', 'src/*/*.ts']],
+    ['src/{core/**,cli}', ['src/core/**', 'src/cli']],
+  ] as const) {
+    assert.equal(patternProblem(pattern), null, pattern);
+    const paths = ['a.ts', 'x/a.ts', 'y/z/a.ts', 'apps/web/a.ts', 'apps/a.ts', 'packages/p/a.ts', 'src/a/b/c.ts', 'src/a/c.ts', 'src/c/c.js', 'src/core/x/y', 'src/cli', 'src/cli/x'];
+    const union = compileList([...written]);
+    for (const path of paths) assert.equal(matches(pattern, path), union(path), `${pattern} against ${path}`);
+  }
+  assert.ok(compilePattern('{apps/web,packages}/**').reaches('apps/'));
+  assert.ok(!compilePattern('{apps/web,packages}/**').reaches('lib/'));
+});
+
+test('test 1741: a pattern a slash brace writes out is refused for what the written pattern would be refused for', () => {
+  const said: Record<string, string> = {
+    '{a/,b}': 'holds an empty segment',
+    '{/a,b}': 'holds an empty segment',
+    'x/{a//b,c}': 'holds an empty segment',
+    '{../a,b}': "holds the segment '..'",
+    '{a/.,b}': "holds the segment '.'",
+    'a{**,b}': 'holds ** beside other characters in one segment',
+    'src/{a/*,b}*': 'makes a ** of two * that meet at the edge of a brace',
+    '*{*,a}/{b/c,d}': 'makes a ** of two * that meet at the edge of a brace',
+    '{b/c,d}/{*,a}{*,b}': 'makes a ** of two * that meet at the edge of a brace',
+    '{a/b,{c}}': 'nests a brace',
+    '{a/b,}': 'holds an empty alternative',
+  };
+  for (const [pattern, problem] of Object.entries(said)) assert.equal(patternProblem(pattern), problem, pattern);
+});
+
+test('test 1742: one pattern writes out at most 256 patterns, and braces with no slash are not written out', () => {
+  const two = (braces: number) => '{a/x,b}'.repeat(1) + '{a,b}'.repeat(braces - 1);
+  assert.equal(patternProblem(two(8)), null);
+  assert.equal(patternProblem(two(10)), 'writes out 1,024 patterns, more than the 256 one pattern may');
+  assert.equal(patternProblem(two(9)), 'writes out 512 patterns, more than the 256 one pattern may');
+  assert.equal(patternProblem(two(2000)), 'writes out more than 1,000,000 patterns, more than the 256 one pattern may');
+  assert.equal(patternProblem('{a,b}'.repeat(40)), null);
+  assert.ok(matches(two(8), `b${'a'.repeat(7)}`));
 });

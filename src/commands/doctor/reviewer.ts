@@ -1,4 +1,5 @@
-import { thenRun } from '../../core/report/next-steps.js';
+import { placeOfSetting, thenRun } from '../../core/report/next-steps.js';
+import type { ReviewerConfig } from '../../core/settings/settings.js';
 import { checkAnswer } from '../../core/review/answer.js';
 import type { Provider } from '../../core/review/provider.js';
 import type { Hide } from '../../core/review/masking.js';
@@ -27,7 +28,12 @@ async function probed(provider: Provider): Promise<{ at: string } | { problem: s
   return 'problem' in found ? found : { at: ` at ${found.at}` };
 }
 
-async function testCall(provider: Provider, named: string, hide: Hide): Promise<Row> {
+function anotherModel(from: ReviewerConfig['from']): string {
+  const { ask, name } = placeOfSetting('model', from);
+  return ask === '' ? `check ${name} or choose another model` : `${ask}check ${name} or to choose another model`;
+}
+
+async function testCall(provider: Provider, named: string, hide: Hide, from: ReviewerConfig['from']): Promise<Row> {
   const asked = await provider.ask(TEST_PROMPT);
   if ('failure' in asked) {
     return fail(`${named} did not answer a test call: ${hide(asked.failure)}`, stepTo(thenRun(asked.fix, 'lawcheck doctor --reviewer')));
@@ -35,7 +41,7 @@ async function testCall(provider: Provider, named: string, hide: Hide): Promise<
   const checked = checkAnswer(asked.answer, 0);
   if (!('problem' in checked) && checked.verdict === 'pass') return ok(`${named} answered a test call`);
   const what = 'problem' in checked ? 'answered with no verdict' : 'answered fail to a test call that asks for pass';
-  const next = thenRun('ask the user to check reviewer.model in .lawcheck/config.yaml or to choose another model', 'lawcheck doctor --reviewer');
+  const next = thenRun(anotherModel(from), 'lawcheck doctor --reviewer');
   return fail(`${named} ${what}: ${[...hide(asked.answer)].slice(0, ANSWER_SHOWN).join('')}`, stepTo(next));
 }
 
@@ -48,6 +54,6 @@ export async function reviewerRow({ tools, env, reviewer: asked }: Inputs, found
   const named = `${plural(count, 'reviewer rule')}; ${config.provider}`;
   const place = await probed(provider);
   if ('problem' in place) return fail(`${named} cannot be called: ${place.problem}`, stepTo(thenRun(place.fix, 'lawcheck doctor')));
-  if (asked) return testCall(provider, named, tools.hide);
+  if (asked) return testCall(provider, named, tools.hide, config.from);
   return ok(`${named} can be called${place.at} (lawcheck doctor --reviewer makes one call)`);
 }

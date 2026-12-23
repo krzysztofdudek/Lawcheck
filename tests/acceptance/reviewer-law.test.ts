@@ -206,6 +206,7 @@ test('test 75: JSON', async () => {
             code: 'not-reviewed', rule: 'clear-errors', severity: 'error', blocking: true, debt: false,
             file: 'src/core/refund.ts', type: 'library',
             message: 'clear-errors has no verdict for this content',
+            amount: null,
             why: 'a reviewer rule says nothing about content it has not judged',
           },
         ],

@@ -123,12 +123,11 @@ lawcheck: 0.1.0
 usage: lawcheck prime [--json]
 ```
 
-`prime` prints the text that a coding agent reads at the start of a session. The text has four parts:
+`prime` prints the text that a coding agent reads at the start of a session. The text starts with the number of types and rules of the law, and names none of them. It has three parts:
 
 - how to work with Lawcheck in this repository;
 - the steps that are the user's alone to take;
-- what the agent may do unasked;
-- the law in short.
+- what the agent may do unasked.
 
 `prime` reads the law, the rule files and the [`runner`](config.md#runner) setting. It writes nothing, and it does none of the work of a check:
 
@@ -136,9 +135,9 @@ usage: lawcheck prime [--json]
 - it reads no [use](concepts.md#use);
 - it calls no reviewer.
 
-The text holds at most 8,000 characters. For a large law, Lawcheck shortens the text in up to four steps. The text then says what it left out. With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
+With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
 
-Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without its part about the law, then the errors. An extra word after `prime` ends it with `usage`.
+Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without the number of types and rules, then the errors. An extra word after `prime` ends it with `usage`.
 
 Name `prime` in the instructions of an agent other than Claude Code. The Claude Code plugin runs `prime` at the start of each session ([The Claude Code plugin](plugin.md)).
 
@@ -146,16 +145,12 @@ Name `prime` in the instructions of an agent other than Claude Code. The Claude 
 $ lawcheck prime
 ```
 
-The text ends with the law in short:
+The text ends with what the agent may do unasked. For a law with no reviewer rule:
 
 ```output
-The law here: 3 types, 1 rule
-source  src/**/*.ts
-  library  src/core/**  rules: no-console
-  command  src/cli/**
-
-Rules
-no-console  script  Only the command layer writes to the terminal.
+You may, unasked, unless this project's instructions keep the law from you
+- add a type for a new kind of file, or make a type finer
+- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
 
 More: lawcheck docs
 ```

@@ -71,7 +71,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 ## Coding agents
 
 - [use Lawcheck with Claude Code](claude-code.md#_1-install-lawcheck)
-- [give the agent the law at the start of each session](claude-code.md#_3-start-a-session)
+- [tell the agent how to work with the law at the start of each session](claude-code.md#_3-start-a-session)
 - [use Lawcheck with Codex](codex-cli.md#_1-install-lawcheck)
 - [use Lawcheck with GitHub Copilot CLI](copilot-cli.md#_1-install-lawcheck)
 - [use Lawcheck with Cursor](cursor.md#_2-add-the-plugin)

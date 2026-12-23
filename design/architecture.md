@@ -100,6 +100,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/review/masking.ts` | a text with each given key written as `[key]` |
 | `src/core/judgement/judge.ts` | the report, made from what a run judged and what it found |
 | `src/core/judgement/next.ts` | the findings that block, and the next step of the report |
+| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved; no run uses them yet ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
 
 `src/core/doors/` declares each door to the outside that a thread hands to the steps: what it offers, the shapes that pass through it, and the errors it throws. It does nothing itself:
 
@@ -120,7 +121,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, and their next step for the command that ran |
 | `src/output/explain-file.ts`, `src/output/explain-law.ts`, `src/output/explain-tree.ts` | what `explain` says of a file, of a folder, a type or a rule, and of a syntax tree |
 | `src/output/try.ts`, `src/output/doctor.ts`, `src/output/init.ts`, `src/output/docs.ts` | what each of these commands prints |
-| `src/output/prime.ts` | the primer, shortened until it fits its budget |
+| `src/output/prime.ts` | the primer: how to work, what is the user's, and the count of types and rules |
 | `src/output/usage.ts` | the usage of every command |
 
 The runner, the guard and the thread that parses are programs of their own, and what crosses between them and the tool is a message of `src/protocol/`:
@@ -240,7 +241,6 @@ Version 0.2.0 still brings the modules below. Each has its folder and its type a
 
 | File | What it will hold (not built yet) | Decision |
 |---|---|---|
-| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved | [246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block) |
 | `src/steps/running/project-rules.ts` | the one run of each rule about the whole project | [247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law) |
 | `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
 | `src/commands/try/rule-file.ts` | the rule that `--rule-file` names, as one more rule of the law that judges | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |

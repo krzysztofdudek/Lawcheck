@@ -4,7 +4,7 @@ Lawcheck fits beside `AGENTS.md`, ArchUnit, eslint-plugin-boundaries, import-lin
 
 Lawcheck checks your code against a [law](concepts.md#law) you write in `.lawcheck/law.yaml`. The law names the [types](concepts.md#type) of your files, which types each type may [use](concepts.md#use), and the [rules](concepts.md#rule) each type keeps.
 
-In Claude Code, a turn is the work of the agent on one prompt, from your message to its answer. The Lawcheck plugin gives the agent the law when a session starts. It checks no file.
+In Claude Code, a turn is the work of the agent on one prompt, from your message to its answer. The Lawcheck plugin tells the agent how to work with the law when a session starts. It checks no file.
 
 A git hook or a CI job checks the law before the merge. It needs no key and no network.
 
@@ -16,7 +16,7 @@ A rules file holds rules about how the agent works, such as "run the tests befor
 
 The agent reads the rules file. Claude Code does not check the code against it. On 2026-11-24, the issues page of Claude Code showed 204 issues for [the query "ignores CLAUDE.md" is:issue created:<=2026-11-24](https://github.com/anthropics/claude-code/issues?q=%22ignores+CLAUDE.md%22+is%3Aissue+created%3A%3C%3D2026-11-24). [47 of them](https://github.com/anthropics/claude-code/issues?q=%22ignores+CLAUDE.md%22+is%3Aissue+created%3A2026-06-01..2026-11-24) were opened in June 2026 or later. Remove the date from the query to see the count today.
 
-You write the rules about files as a law. `lawcheck check` judges the code against the law. It prints each [finding](concepts.md#finding) with its file, its line and the rule it breaks. It exits 1 while the code breaks the law. `lawcheck prime` prints the law for the agent. Its text says which changes to the law the agent may make alone, and which need your word.
+You write the rules about files as a law. `lawcheck check` judges the code against the law. It prints each [finding](concepts.md#finding) with its file, its line and the rule it breaks. It exits 1 while the code breaks the law. `lawcheck prime` tells the agent how to work with the law, and `lawcheck explain <path>` prints what holds for one file. The text of `prime` says which changes to the law the agent may make alone, and which need your word.
 
 The rules file can bring Lawcheck to an agent other than Claude Code. One line in its instructions file tells the agent to run `lawcheck prime` at the start of every session. Lawcheck ships no hook for that agent ([Other coding agents](other-agents.md)). In Claude Code, the plugin hands the agent the output of `lawcheck prime` on four events: the start of a session, a resume, a `/clear` and a compaction. `CLAUDE.md` then needs no line for Lawcheck.
 

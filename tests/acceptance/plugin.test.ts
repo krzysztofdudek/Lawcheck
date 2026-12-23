@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { lawcheck, makeSample, ROOT } from './helpers.ts';
 import { example } from '../harness/examples.ts';
@@ -10,7 +10,8 @@ import { PAST_USER_SET_MS, TEST_HOOK_DEADLINE_S, USER_SET_DEADLINE_S } from '../
 import { LIMIT } from '../../plugin/hooks/lib/fit.mjs';
 import { DEADLINE } from '../../plugin/hooks/lib/deadline.mjs';
 import { LINE_LIMIT } from '../../plugin/hooks/lib/text.mjs';
-import { ended, json, PLUGIN, Session, withBench } from './plugin-bench.ts';
+import { ended, HOOK, json, PLUGIN, Session, withBench } from './plugin-bench.ts';
+import { variableOf } from '../../plugin/hooks/lib/programs.mjs';
 import { deadlineScenario } from './plugin-deadlines.ts';
 import { started } from './plugin-shared.ts';
 import { isAhead } from '../../site/landing/fragments.ts';
@@ -151,5 +152,29 @@ test('test 164: a long output is fitted', async () => {
     assert.equal(lines[lines.length - 1], 'next: fix a.ts:1');
     const nextOne = printed[1 + kept.length]!;
     assert.ok([...text].length + 1 + [...nextOne].length > 8999, 'the next line would not fit');
+  });
+});
+
+test('test 1770: a variable named path is not PATH outside Windows, so it hides no lawcheck', async () => {
+  const windows = process.platform === 'win32';
+  assert.equal(variableOf({ path: 'a', PATH: 'b' }, 'PATH'), windows ? 'a' : 'b');
+  if (windows) return;
+  await withBench(async (bench, dir) => {
+    const s = makeSample(dir);
+    const primed = (await lawcheck(s, ['prime'])).stdout.replace(/\n$/, '');
+    json(await startHook('session-start', new Session(bench, s).input(), { path: join(dir, 'nowhere'), ...bench.env() }, { hook: HOOK }).ended, started(primed));
+    assert.deepEqual(bench.log(), [{ args: ['prime'], cwd: s }]);
+  });
+});
+
+test('test 1771: a law.yaml that is a folder is a law, and the hook hands over what prime says of it', async () => {
+  await withBench(async (bench, dir) => {
+    const s = makeSample(dir);
+    rmSync(join(s, '.lawcheck', 'law.yaml'));
+    mkdirSync(join(s, '.lawcheck', 'law.yaml'));
+    const primed = await lawcheck(s, ['prime']);
+    assert.equal(primed.code, 2);
+    assert.match(primed.stdout, /law-invalid/);
+    json(await new Session(bench, s).start(), started(primed.stdout.replace(/\n$/, '')));
   });
 });

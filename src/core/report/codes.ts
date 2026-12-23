@@ -1,6 +1,7 @@
 import { mib } from '../text/numbers.js';
 import { FILE_TEXT_BYTES, RUN_TEXT_BYTES } from './limits.js';
-import { andThen, thenAgain, thenCheck } from './next-steps.js';
+import { andThen, raiseStep, thenAgain, thenCheck } from './next-steps.js';
+import type { SettingPlaces } from './next-steps.js';
 
 // What a next step may name: the place and the message of what was found, and the command that ran, or null when the program was started without one.
 export interface Found {
@@ -8,6 +9,7 @@ export interface Found {
   line?: number | null;
   message: string;
   command: string | null;
+  from?: SettingPlaces;
 }
 
 // The kinds of the table in docs/codes.md: a code ends the run with exit 2, or names a finding of its report.
@@ -45,6 +47,21 @@ function reviewerNext({ message }: Found): string {
   return andThen('check the reviewer key in the environment', ASK_THE_REST);
 }
 
+function tooLargeNext({ file, message, from }: Found): string {
+  const held = /holds (\d+) characters/.exec(message);
+  const enough = held === null ? '' : ` to ${held[1]} or more`;
+  return `split ${file}, or ${raiseStep('max_chars', from)}${enough}`;
+}
+
+// The message of step-too-slow ends with the step, which src/watches.ts writes after the first colon.
+function slowStepNext(found: Found): string {
+  const step = found.message.slice(found.message.indexOf(': ') + 2);
+  const command = nameOfCommand(found);
+  if (step.startsWith('typing ')) return thenAgain(`simplify the content pattern that backtracks on ${step.slice('typing '.length)}`, command);
+  if (step.startsWith('running git ')) return thenAgain(`run ${step.slice('running '.length)} by hand to see what it waits for`, command);
+  return `run lawcheck ${command} again with fewer programs beside it, and report it if it stays`;
+}
+
 export function placeOf(file: string | null, line: number | null | undefined): string | null {
   if (file === null) return null;
   return line === null || line === undefined ? file : `${file}:${line}`;
@@ -73,7 +90,7 @@ const CODE_TABLE = {
   'path-unsupported': { kind: 'exit 2', why: 'a script rule reads nothing outside the root and Lawcheck\'s folder, and the runner can keep that only on such a path', next: () => `${thenCheck('move the repository, or Lawcheck itself, to a path with no * or backslash')}; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root` },
   internal: { kind: 'exit 2', why: 'a fault of Lawcheck says nothing about the code', next: report },
   'not-reviewed': { kind: 'finding', why: 'a reviewer rule says nothing about content it has not judged', next: fixPlace },
-  'too-large-to-review': { kind: 'finding', why: 'the reviewer is never sent more than reviewer.max_chars characters', next: fixPlace },
+  'too-large-to-review': { kind: 'finding', why: 'the reviewer is never sent more than reviewer.max_chars characters', next: tooLargeNext },
   'config-invalid': { kind: 'exit 2', why: 'a misspelled setting changes the reviewer without a word', next: () => thenCheck('ask the user to fix .lawcheck/config.yaml') },
   'reviewer-not-configured': { kind: 'exit 2', why: 'reviewer rules need a reviewer to judge them', next: report },
   'too-many-reviews': { kind: 'exit 2', why: 'reviewer.max_calls bounds what one run spends', next: report },
@@ -92,7 +109,7 @@ const CODE_TABLE = {
   'file-unwritable': { kind: 'exit 2', why: 'what Lawcheck cannot write is lost, so the run cannot say it is done', next: (at) => thenAgain(`make ${at.file ?? 'the place named'} writable`, nameOfCommand(at)) },
   stopped: { kind: 'exit 2', why: 'a run stopped before its end says nothing about the code', next: (at) => `run lawcheck ${nameOfCommand(at)} again and let it end` },
   'memory-too-large': { kind: 'exit 2', why: 'a run past its memory would be ended by the system', next: report },
-  'step-too-slow': { kind: 'exit 2', why: 'a step that never ends gives no answer, so one step of a run has a limit of time', next: (at) => thenAgain(`make the step named faster, such as a type's content pattern that backtracks`, nameOfCommand(at)) },
+  'step-too-slow': { kind: 'exit 2', why: 'a step that never ends gives no answer, so one step of a run has a limit of time', next: slowStepNext },
 } as const satisfies Record<string, CodeEntry>;
 
 export type Code = keyof typeof CODE_TABLE;

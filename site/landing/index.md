@@ -28,9 +28,9 @@ try:
   plugin: Add the plugin to your agent, then start a new agent session
   agents: { claude: Claude Code, codex: Codex, copilot: Copilot CLI, other: Another agent }
   notes:
-    claude: The plugin gives the agent the law when a session starts.
+    claude: When a session starts, the plugin tells the agent how to work with the law.
     codex: "Codex runs the hooks of a plugin after you trust them in /hooks."
-    copilot: The plugin gives the agent the law when a session starts.
+    copilot: When a session starts, the plugin tells the agent how to work with the law.
     other: Any other agent gets one line in its instructions file.
   law: "Create the law: your agent describes your folders as types"
   lawCommands: ["lawcheck init", "/lawcheck:setup"]

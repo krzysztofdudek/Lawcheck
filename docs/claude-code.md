@@ -1,6 +1,6 @@
 # Lawcheck in Claude Code
 
-The Lawcheck plugin for Claude Code gives the agent your [law](concepts.md#law) at the start of every session. The agent then knows the boundaries of the repository before it writes code, and the command that checks them.
+The Lawcheck plugin for Claude Code tells the agent how to work with your [law](concepts.md#law) at the start of every session. The agent then asks `lawcheck explain <path>` what holds for a file before it changes the file, and checks its code with `lawcheck check`.
 
 ## 1. Install Lawcheck
 
@@ -30,7 +30,7 @@ The plugin gives the agent the text that `lawcheck prime` prints, at these momen
 - after `/clear`;
 - after Claude Code compacts the conversation into a summary.
 
-The text says how to work in this repository, which steps need your word, and what the law holds, in short. [Other coding agents](other-agents.md) shows the whole text. You read the same text with:
+The text says how to work in this repository, which steps need your word, and how to ask what holds for a file. [Other coding agents](other-agents.md) shows the whole text. You read the same text with:
 
 ```text
 $ lawcheck prime

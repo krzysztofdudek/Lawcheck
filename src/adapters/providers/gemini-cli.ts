@@ -33,9 +33,9 @@ export function geminiCli(config: ReviewerConfig, env: Env, run: OfRun): Provide
     {
       name: 'gemini',
       args: (aside) => geminiArguments(config.model, aside!),
-      read: plainOutput('gemini', run.hide),
+      read: plainOutput('gemini', run.hide, config.from),
       aside: { [POLICY_FILE]: NO_TOOLS_POLICY },
     },
-    { ...run, env, timeoutSeconds: config.timeout },
+    { ...run, env, timeoutSeconds: config.timeout, from: config.from },
   );
 }

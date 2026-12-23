@@ -3,7 +3,7 @@ import { RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../report/limits.js';
 import { thenCheck } from '../report/next-steps.js';
 import { RULES_DIR } from '../report/paths.js';
 import type { ErrorItem } from '../report/shapes.js';
-import { count, points } from '../text/numbers.js';
+import { count, points, withAmount } from '../text/numbers.js';
 import type { RawFinding } from './shapes.js';
 
 // The findings the rules of one run return, kept up to the limit and counted past it, so a run that passes it names every rule with its full count.
@@ -16,7 +16,7 @@ export class FindingBudget {
     let taken: { count: number; chars: number };
     if (Array.isArray(findings)) {
       let chars = 0;
-      for (const finding of findings) chars += points(finding.message);
+      for (const finding of findings) chars += points(withAmount(finding.message, finding.amount));
       taken = { count: findings.length, chars };
     } else taken = findings;
     this.total += taken.count;

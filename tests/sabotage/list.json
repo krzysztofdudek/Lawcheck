@@ -371,9 +371,9 @@
     "id": "prime-cut-60",
     "promise": "commands-slice §4",
     "file": "src/output/prime.ts",
-    "find": "points.length > 60 ? points.slice(0, 59)",
-    "replace": "points.length > 61 ? points.slice(0, 59)",
-    "killedBy": "commands-slice §4: a text longer than 60 characters is cut to 59 and an ellipsis, counted in code points"
+    "find": "...(mayUse ? ['- widening may_use'] : []),",
+    "replace": "...(mayUse ? [] : []),",
+    "killedBy": "commands-slice §4: a line that depends on the law stands only with its cause"
   },
   {
     "id": "key-shortest",
@@ -827,8 +827,8 @@
     "id": "prime-no-law-exit",
     "promise": "test 102",
     "file": "src/commands/prime/prime.ts",
-    "find": "  if (root === null) return answer(NO_LAW, null);",
-    "replace": "  if (root === null) return { ...answer(NO_LAW, null), code: 2 };",
+    "find": "  if (root === null) return answer(NO_LAW);",
+    "replace": "  if (root === null) return { ...answer(NO_LAW), code: 2 };",
     "killedBy": "test 102: prime without a law"
   },
   {
@@ -998,5 +998,45 @@
     "find": "SAFE_PART.test(part))) files.push",
     "replace": "SAFE_PART.test(part)) && !path.includes('/lib/')) files.push",
     "killedBy": "test 1072: T7, under --law-from the script rules and their helpers are those of the commit, and a rule the change adds neither runs nor stops the run"
+  },
+  {
+    "id": "old-finding-worse-passes",
+    "promise": "test 1783",
+    "file": "src/core/judgement/old-findings.ts",
+    "find": "if (present(sorted[middle]) < value)",
+    "replace": "if (present(sorted[middle]) > value)",
+    "killedBy": "test 1783: of several amounts each old one covers one new one, as many as can be, and a worse one never passes"
+  },
+  {
+    "id": "old-finding-any-line",
+    "promise": "test 1781",
+    "file": "src/core/judgement/old-findings.ts",
+    "find": "Number(a.onNewLine) - Number(b.onNewLine)",
+    "replace": "0",
+    "killedBy": "test 1781: of equal findings as many are old as the old text held, and the new one stands on a line it did not have"
+  },
+  {
+    "id": "moved-under-half",
+    "promise": "test 1788",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "shared * 2 < longer",
+    "replace": "shared * 3 < longer",
+    "killedBy": "test 1788: an added file moved from a deleted one when half of the lines of the longer one are in both"
+  },
+  {
+    "id": "moved-header-counts",
+    "promise": "test 1789",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "while (at < lines.length)",
+    "replace": "while (at < 0)",
+    "killedBy": "test 1789: empty files, braces, a licence header and fewer than three lines that say something move nothing"
+  },
+  {
+    "id": "moved-header-block",
+    "promise": "test 1789",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "for (const [opens, closes] of HEADER_BLOCKS)",
+    "replace": "for (const [opens, closes] of HEADER_BLOCKS.slice(0, 1))",
+    "killedBy": "test 1789: a licence header is no shared text in any form of a comment"
   }
 ]

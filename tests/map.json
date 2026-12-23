@@ -1980,6 +1980,7 @@
     "tests/unit/run-reads.test.ts"
   ],
   "src/core/report/codes.ts": [
+    "tests/unit/codes.test.ts",
     "tests/contract/codes.test.ts",
     "tests/contract/docs-inventory.test.ts",
     "tests/environments/refusal.test.ts",
@@ -2006,6 +2007,8 @@
   "src/core/report/next-steps.ts": [
     "tests/acceptance/cli.test.ts",
     "tests/acceptance/doctor.test.ts",
+    "tests/acceptance/providers.test.ts",
+    "tests/acceptance/reviewer-config.test.ts",
     "tests/environments/refusal.test.ts",
     "tests/unit/doctor.test.ts",
     "tests/unit/output.test.ts"
@@ -2993,6 +2996,7 @@
     "tests/unit/run.test.ts"
   ],
   "src/watches.ts": [
+    "tests/unit/codes.test.ts",
     "tests/limits/memory.test.ts",
     "tests/limits/signals.test.ts"
   ],
@@ -3008,5 +3012,11 @@
     "tests/acceptance/plugin-copilot.test.ts",
     "tests/acceptance/plugin-cursor.test.ts",
     "tests/environments/hook-shapes.test.ts"
+  ],
+  "src/core/judgement/moved-files.ts": [
+    "tests/unit/moved-files.test.ts"
+  ],
+  "src/core/judgement/old-findings.ts": [
+    "tests/unit/old-findings.test.ts"
   ]
 }
