@@ -201,7 +201,7 @@ test('test 1914: the next line of a step that is too slow or takes too much memo
   const slow = (what: string, file: string | null) => entryOf('step-too-slow').next({ ...errorItem('step-too-slow', stepTooSlow(what, file).message), file, command: 'check' });
   assert.equal(slow('reading the uses of a.ts', 'a.ts'), 'leave a.ts out of the types whose may_use is in force, then run lawcheck check again');
   assert.equal(slow('reading what A.cs declares', 'A.cs'), 'keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again');
-  assert.equal(slow('typing a.ts', null), "make the step named faster, such as a type's content pattern that backtracks, then run lawcheck check again");
+  assert.equal(slow('typing a.ts', null), 'simplify the content pattern that backtracks on a.ts, then run lawcheck check again');
 });
 
 test('test 1917: a run that leaves the system no memory names the file that took it, and says to leave it out or to free memory', () => {

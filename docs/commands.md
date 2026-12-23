@@ -486,7 +486,7 @@ ok  readers  no type has may_use, so no use is read; the 13 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 
-The `node` line names the version of the Node that runs Lawcheck, here 24.11.0. The repository holds six files. Four are code, which means a file whose uses Lawcheck can read. The one without a type is the rule file under `.lawcheck/`. The nine checks run in this order:
+The `node` line names the version of the Node that runs Lawcheck, here 24.11.0. A code file is one whose uses Lawcheck can read. The one without a type here is the rule file. The nine checks run in this order:
 
 | Check | What it looks at |
 |---|---|
@@ -494,7 +494,7 @@ The `node` line names the version of the Node that runs Lawcheck, here 24.11.0. 
 | `git` | git, its version, the work tree, and where the root lies in it |
 | `law` | `.lawcheck/law.yaml` and the rule files, and whether git lists the law (when git ignores `.lawcheck/law.yaml`, the check shows `note`) |
 | `config` | `.lawcheck/config.yaml`, `.lawcheck/config.local.yaml` and the variables of the reviewer, with the place of each value they set ([On one machine](config.md#on-one-machine)), the program of the `runner` setting on the `PATH`, and the [memory](config.md#memory) a run may hold |
-| `types` | how many code files have a type, how many other files have one, how many files are ignored, and a type overlap |
+| `types` | how many code files and how many others have a type, how many are ignored, and a type overlap |
 | `base` | the base, where it came from, and how many files the change holds |
 | `law-change` | whether the change touches the law |
 | `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 13 grammars, which it loads |
