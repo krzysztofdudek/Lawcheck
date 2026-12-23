@@ -1132,7 +1132,7 @@
     "promise": "test 2055",
     "file": "src/runner/imports.ts",
     "find": "        sawMissing(specifier, context.parentURL);\n",
-    "replace": "",
+    "replace": "        void sawMissing;\n",
     "killedBy": "test 2055: a rule that asks for the file by an import that may fail is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
   },
   {
@@ -1140,7 +1140,7 @@
     "promise": "test 2055",
     "file": "src/runner/trace.ts",
     "find": "        sawBuiltin(id);\n",
-    "replace": "",
+    "replace": "        void sawBuiltin;\n",
     "killedBy": "test 2055: a rule that takes fs from process.getBuiltinModule is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
   },
   {
