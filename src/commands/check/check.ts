@@ -51,6 +51,7 @@ import { addNotes } from './notes.js';
 import { settleOldFindings } from './old.js';
 import { againCommand, checkOptions, reviewCommand } from './options.js';
 import type { CheckOptions } from './options.js';
+import { resultsOfLaw } from './results.js';
 import { present } from '../../core/text/present.js';
 
 export async function check(args: Arguments, context: CommandContext): Promise<Answer> {
@@ -109,8 +110,11 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const missing = [...report.findings, ...report.debt].filter((f) => f.code === 'not-reviewed').length;
   report.reviews = { missing, calls_made: reviewed.sent, passes_recorded: reviewed.passesRecorded };
   const { hide } = tools;
-  report.next = nextOf(report, { config, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
+  // The command the next line names judges the files of the change alone, unless --strict judges every file.
+  const calls = found.asks.filter(({ file }) => options.strict || changed.has(file)).length;
+  report.next = nextOf(report, { config, calls, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
   addNotes(tools, report, { options, front, change, settled });
+  if (options.tap) report.results = resultsOfLaw(front, run);
   return report;
 }
 

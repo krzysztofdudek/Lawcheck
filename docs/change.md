@@ -211,6 +211,8 @@ note: this change edits its own law, and the law of main judged it: takes the ru
 
 `lawcheck doctor` reports the change of the law in its `law-change` check. No line of `check` or `doctor` reports the other two kinds of change of [The limits of a plain check](#the-limits-of-a-plain-check): a file that gets another type, and a file that the readers consult.
 
+The verdicts come from `.lawcheck/verdicts` of the work tree. A pass counts only for the text of the reviewer rule it was recorded under. When the commit's law names [signers](reviewer-rules.md#signed-passes), a pass also needs the signature of one of them. With `--review`, Lawcheck records passes under the commit's text.
+
 A rule of that commit judges the commit's text of `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/`, and the work tree's text of every other file. Lawcheck loads the script rules from a copy of the commit's `.lawcheck/rules/` in `.lawcheck/.local/`. It removes the copy when the run ends. A rule imports the helpers of that copy by a relative path.
 
 The copy also holds the commit's `package.json` and `.lawcheck/package.json`. The commit therefore decides what a rule gets for two kinds of import:

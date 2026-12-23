@@ -28,7 +28,7 @@ export const USAGE = {
     '',
   ].join('\n'),
   check: [
-    'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]',
+    'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json | --tap]',
     '       lawcheck check <path or pattern>... [--law <folder>] [--json]',
     '',
     'Checks the files of this change, or the files named, against .lawcheck/law.yaml.',
@@ -44,6 +44,7 @@ export const USAGE = {
     '  --max-calls <n>    with --review, the most requests this run sends',
     '  --sarif <file>     also write the findings to this file as SARIF 2.1.0',
     '  --json             print one JSON document',
+    '  --tap              as --full, and print TAP 14 with one result for each rule',
     '',
     'Exit 0: no error. Exit 1: the code breaks the law. Exit 2: no conclusion.',
     '',
