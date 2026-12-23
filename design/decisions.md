@@ -1041,7 +1041,7 @@ Before, every request carried 0. What the services say of it, read on 2026-12-23
 |---|---|
 | Anthropic | HTTP 400 on Claude 4.7 and later. The API version `2026-10-21` refuses the parameter on every model, at any value |
 | OpenAI | an error on the GPT-5 and GPT-6 models with any reasoning effort but `none`; some of them have no `none` |
-| Google | ignored by Gemini 3.5 and later and by Gemini 4, which may refuse it in a later generation. For the Gemini 3 models before them, Google advises against a temperature below 1 |
+| Google | ignored by Gemini 3.5 and later and by Gemini 4, which may refuse it in a later generation. For Gemini 3, Google strongly recommends the default of 1 |
 | `openai-compatible` | whatever the server and the model behind it do |
 | Ollama | taken by every model, and advised for answers in JSON. Without it, a model runs at the value of its own file, or at 0.8 |
 
