@@ -63,7 +63,7 @@ export class Extraction {
     const { cache, record, asked } = this.by;
     try {
       for (const parse of [...parses].sort((a, b) => comparePaths(a.path, b.path))) await this.open(parse);
-      for (const file of this.few.splice(0)) await this.here(file);
+      await this.readFew();
       while (this.going.length > 0) await this.finishFirst();
     } catch (error) {
       cache?.write(false);
@@ -87,12 +87,19 @@ export class Extraction {
     if (known !== undefined) return void this.declared.push({ path, language, ...known });
     const file = { view, wanted: { file: path, language, uses, declarations }, entry };
     const held = founds.get(path, content, file.wanted);
-    if (held !== null) return this.wait({ file, answer: held });
     const pool = threads?.pool ?? null;
-    if (threads === null || pool === null || content.length > POOL_CHARS) return this.here(file);
+    const isPooled = held === null && threads !== null && pool !== null && content.length <= POOL_CHARS;
+    if (!isPooled) await this.readFew();
+    if (held !== null) return this.wait({ file, answer: held });
+    if (!isPooled) return this.here(file);
     this.few.push(file);
     this.size += content.length;
     if (pool.hasThreads || this.size >= threads.from) for (const one of this.few.splice(0)) await this.send(one, pool);
+  }
+
+  // The files that wait come before the next one in the order of the paths, so a failure among them is met first.
+  private async readFew(): Promise<void> {
+    for (const file of this.few.splice(0)) await this.here(file);
   }
 
   private stepOf(path: string, uses: boolean): string {

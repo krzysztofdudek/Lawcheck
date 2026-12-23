@@ -63,8 +63,15 @@ export class Founds {
     return answer;
   }
 
-  drop(file: string): void {
+  // The pool gave up the parse of this answer. What another parse of the file found stays.
+  giveUp(file: string, answer: Held['answer']): void {
+    if (this.held.get(file)?.answer === answer) this.held.delete(file);
+  }
+
+  // The uses of the file are resolved, so a later parse for its tree need not find them again.
+  taken(file: string): void {
     this.held.delete(file);
+    this.expected.delete(file);
   }
 
   letGo(): void {

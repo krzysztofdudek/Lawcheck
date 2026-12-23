@@ -38,11 +38,11 @@ const LANGUAGES: Files = {
 
 const inFolders = (count: number, files: Files): Files => Object.fromEntries(Array.from({ length: count }, (_, at) => Object.entries(files).map(([path, text]) => [`r${at}/${path}`, text] as const)).flat());
 
-function opened(root: string, files: Files, threads: number, threadBytes?: number) {
+function opened(root: string, files: Files, threads: number, threadBytes?: number, threadsFrom = 100) {
   const paths = Object.keys(files).sort();
   const siblings = siblingsOf(paths);
   const bytes = Object.assign((path: string) => enc.encode(files[path]!), { startsBinary: (path: string) => isBinary(enc.encode(files[path]!)) });
-  const reader = openReader({ root, files: paths, record, threads, threadsFrom: 100, ...(threadBytes === undefined ? {} : { threadBytes }), bytes, ownerOf: (path) => (files[path] === undefined ? undefined : 'owner'), typeOf: () => 'owner' });
+  const reader = openReader({ root, files: paths, record, threads, threadsFrom, ...(threadBytes === undefined ? {} : { threadBytes }), bytes, ownerOf: (path) => (files[path] === undefined ? undefined : 'owner'), typeOf: () => 'owner' });
   const bound = (portion: string[]) => portion.map((path) => ({ path, text: files[path]! }));
   // The rules of one portion, a tree rule and one that reads uses, and may_use after them.
   const judge = async (portion: string[], { treeRule = true, usesRule = true } = {}) => {
@@ -230,4 +230,68 @@ test('test 1997: the densest text a thread of the pool takes needs less than hal
       await thread.terminate();
     }
   }));
+});
+
+const numbered = (count: number, text: string): Files => Object.fromEntries(Array.from({ length: count }, (_, at) => [`f${String(at).padStart(2, '0')}.ts`, text]));
+
+test('test 2120: a thread that ends while it reads the tree of a file takes nothing from the uses another thread found in it', async () => {
+  const files: Files = { ...numbered(20, "import x from './b';\n"), 'b.ts': 'export default 1;\n' };
+  const last = 'f19.ts';
+  await withRoot(async (root) => {
+    const { paths, reader } = opened(root, files, 3);
+    const judged = paths.map((path) => ({ path, text: files[path]! }));
+    const first = judged.find(({ path }) => path === 'f00.ts')!;
+    const ended = Promise.withResolvers<void>();
+    let isEnding = false;
+    const { postMessage } = Worker.prototype;
+    // The thread that has the tree of the first file ends, and the uses of the last file come only after that.
+    Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
+      const [job] = args as [Sent];
+      if (job.path === last && !job.tree) return void ended.promise.then(() => setImmediate(() => postMessage.apply(this, args)));
+      if (isEnding || job.path !== first.path || !job.tree) return postMessage.apply(this, args);
+      isEnding = true;
+      this.once('exit', () => ended.resolve());
+      void this.terminate();
+    };
+    try {
+      const uses = reader.serve(judged, 'the script rule uses')('uses', first);
+      await new Promise((done) => setImmediate(done));
+      const tree = reader.serve(judged, 'the script rule trees')('tree', first);
+      assert.deepEqual(((await uses) as { uses: { line: number }[] | null }).uses?.map(({ line }) => line), [1]);
+      assert.equal(((await tree) as { absent: string | null }).absent, null);
+    } finally {
+      Worker.prototype.postMessage = postMessage;
+      reader.letGo();
+    }
+  });
+});
+
+test('test 2121: a reader that fails on a short file and on a longer one after it names the short one, though it waits for others to start the threads', async () => {
+  const deep = `x = ${'('.repeat(20_000)}1${')'.repeat(20_000)}\n`;
+  const files: Files = { 'a.rb': deep, 'b.rb': `# ${'x'.repeat(POOL_CHARS)}\n${deep}`, 'c.rb': 'class C\nend\n' };
+  for (const threads of [1, 3]) {
+    await withRoot(async (root) => {
+      const { paths, judge } = opened(root, files, threads, undefined, 1024 * 1024);
+      const { outcome } = await judge(paths, { treeRule: false, usesRule: false });
+      assert.ok('error' in outcome);
+      assert.deepEqual([outcome.error.code, outcome.error.file], ['parser-failed', 'a.rb']);
+    });
+  }
+});
+
+test('test 2122: a tree asked for after the uses of its file are resolved does not find them again', async () => {
+  const files: Files = { ...numbered(20, "import x from './b';\n"), 'b.ts': 'export default 1;\n' };
+  await withRoot(async (root) => {
+    const { paths, reader } = opened(root, files, 3);
+    const judged = paths.map((path) => ({ path, text: files[path]! }));
+    reader.expectUses(paths);
+    const uses = reader.serve(judged, 'the script rule uses');
+    for (const file of judged) await uses('uses', file);
+    const trees = reader.serve(judged, 'the script rule trees');
+    const jobs = await sent(async () => {
+      for (const file of judged) await trees('tree', file);
+    });
+    assert.deepEqual([jobs.length, jobs.filter(({ wanted }) => wanted !== undefined).length], [paths.length, 0]);
+    reader.letGo();
+  });
 });
