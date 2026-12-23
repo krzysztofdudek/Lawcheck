@@ -1291,8 +1291,8 @@
     "id": "project-lets-go",
     "promise": "test 2187",
     "file": "src/steps/running/project-rules.ts",
-    "find": "          view.reader.letGo();\n",
-    "replace": "          view.reader.ownerOf(path);\n",
+    "find": "        view.reader.letGo();\n",
+    "replace": "        view.reader.ownerOf(path);\n",
     "killedBy": "test 2187: rules about the whole project ask at once and are answered one file at a time, and what they let go takes nothing from the portions"
   },
   {
@@ -1364,7 +1364,7 @@
     "promise": "test 2218",
     "file": "src/adapters/rule-host/rule-run.ts",
     "find": " || at >= project.list.paths.length",
-    "replace": "",
+    "replace": " || at < 0",
     "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
   },
   {
