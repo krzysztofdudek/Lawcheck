@@ -1616,22 +1616,6 @@
     "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
   },
   {
-    "id": "parser-prints-its-end",
-    "promise": "test 2350",
-    "file": "src/parser/tree.ts",
-    "find": "return super.init({ printErr: () => undefined });",
-    "replace": "return super.init();",
-    "killedBy": "test 2350: a parser that reaches the end of its memory in the command says so in the result alone, and prints nothing beside it"
-  },
-  {
-    "id": "runner-waits-for-nothing",
-    "promise": "S2-6",
-    "file": "src/runner/runner.ts",
-    "find": "while (!reported && Date.now() < until && leftBehind())",
-    "replace": "while (!reported && Date.now() < until)",
-    "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
-  },
-  {
     "id": "idle-thread-holds",
     "promise": "test 2284",
     "file": "src/adapters/readers/parse-pool.ts",
@@ -1798,5 +1782,53 @@
     "find": "if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };",
     "replace": "if (left.length === 0) return { uses, inPart: new Map(), unreadable: [] };",
     "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
+  },
+  {
+    "id": "release-dist-never-stale",
+    "promise": "test 2391",
+    "file": "tests/release/results.ts",
+    "find": "changed(projects.hash, distHash(root), 'dist/')",
+    "replace": "changed(projects.hash, projects.hash, 'dist/')",
+    "killedBy": "test 2391: a changed build makes the projects stale, a changed skill the setup and a changed page the texts, and papers names each"
+  },
+  {
+    "id": "release-question-not-hashed",
+    "promise": "test 2397",
+    "file": "tests/release/reviewers.ts",
+    "find": "update(sent.sort().join('\\n'))",
+    "replace": "update(reviewer)",
+    "killedBy": "test 2397: a changed word of the question, argument of the program or header of the request makes the entry of that reviewer stale"
+  },
+  {
+    "id": "release-again-ignored",
+    "promise": "test 2398",
+    "file": "tests/release/points.ts",
+    "find": "if (holds && (!again || lacking !== null))",
+    "replace": "if (holds)",
+    "killedBy": "test 2398: --again asks a reviewer whose question did not change, and keeps the answer of one that cannot be asked now"
+  },
+  {
+    "id": "release-projects-differ-unseen",
+    "promise": "test 2394",
+    "file": "tests/release/projects.ts",
+    "find": "return { problems, findings: before!.findings };",
+    "replace": "return { problems: [], findings: before!.findings };",
+    "killedBy": "test 2394: the released version and the build run on each repository, and what is kept counts them and names none"
+  },
+  {
+    "id": "parser-prints-its-end",
+    "promise": "test 2350",
+    "file": "src/parser/tree.ts",
+    "find": "return super.init({ printErr: () => undefined });",
+    "replace": "return super.init();",
+    "killedBy": "test 2350: a parser that reaches the end of its memory in the command says so in the result alone, and prints nothing beside it"
+  },
+  {
+    "id": "runner-waits-for-nothing",
+    "promise": "S2-6",
+    "file": "src/runner/runner.ts",
+    "find": "while (!reported && Date.now() < until && leftBehind())",
+    "replace": "while (!reported && Date.now() < until)",
+    "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
   }
 ]
