@@ -138,20 +138,30 @@ test('test 1992: when readers fail on several files in the threads, the first by
 });
 
 test('test 1993: a file that outgrows the heap of a thread is read by a thread of its own, and the pool goes on with the others', async () => {
-  const many = "import x from './b';\n".repeat(12_000);
-  const files: Files = { ...Object.fromEntries(Array.from({ length: 20 }, (_, at) => [`f${String(at).padStart(2, '0')}.ts`, "import x from './b';\n"])), 'f05.ts': many, 'b.ts': 'export default 1;\n' };
-  await withRoot(async (root) => {
-    const { paths, judge } = opened(root, files, 3, { threadBytes: 12 * 1024 * 1024 });
-    let uses = new Map<string, unknown[]>();
-    const jobs = await sent(async () => {
-      const { outcome } = await judge(paths, { treeRule: false, usesRule: false });
-      assert.ok('uses' in outcome, JSON.stringify(outcome).slice(0, 300));
-      uses = outcome.uses;
+  const files: Files = { ...numbered(20, "import x from './b';\n"), 'b.ts': 'export default 1;\n' };
+  const large = 'f05.ts';
+  const { postMessage } = Worker.prototype;
+  let isLost = false;
+  // Node ends the thread so when its objects outgrow the heap it has.
+  Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
+    if (isLost || (args[0] as Sent).path !== large) return postMessage.apply(this, args);
+    isLost = true;
+    setImmediate(() => this.emit('error', Object.assign(new Error('JS heap out of memory'), { code: 'ERR_WORKER_OUT_OF_MEMORY' })));
+  };
+  try {
+    await withRoot(async (root) => {
+      const { paths, judge } = opened(root, files, 3);
+      const jobs = await sent(async () => {
+        const { outcome } = await judge(paths, { treeRule: false, usesRule: false });
+        assert.ok('uses' in outcome, JSON.stringify(outcome).slice(0, 300));
+        assert.deepEqual([large, 'f06.ts', 'f19.ts'].map((path) => outcome.uses.get(path)!.length), [1, 1, 1]);
+      });
+      assert.equal(jobs.filter(({ path }) => path === large).length, 2);
+      assert.equal(jobs.length, paths.length + 1);
     });
-    assert.deepEqual([uses.get('f05.ts')!.length, uses.get('f06.ts')!.length, uses.get('f19.ts')!.length], [12_000, 1, 1]);
-    assert.deepEqual(jobs.filter(({ path }) => path === 'f05.ts').length, 2);
-    assert.equal(jobs.length, paths.length + 1);
-  });
+  } finally {
+    Worker.prototype.postMessage = postMessage;
+  }
 });
 
 test('test 1994: what a parse found answers only for the text it read, so the same path with another text gets the uses of that text, in the same portion and in the next', async () => {
@@ -310,5 +320,41 @@ test('test 2128: what the parses of a portion found is let go with the portion, 
     for (const file of judged) await trees('tree', file);
     reader.letGo();
     assert.equal((await sent(() => reader.uses(toRead))).length, paths.length);
+  });
+});
+
+test('test 2155: a tree that comes after its portion has ended is not kept for the next one', async () => {
+  const files: Files = numbered(20, 'export const a = 1;\n');
+  await withRoot(async (root) => {
+    const { paths, reader } = opened(root, files, 3);
+    const judged = paths.map((path) => ({ path, text: files[path]! }));
+    let answered = 0;
+    const onWorker = (worker: Worker) => void worker.on('message', () => answered++);
+    const held: (() => void)[] = [];
+    let isHolding = true;
+    const { postMessage } = Worker.prototype;
+    // The threads get every job but the first only once the portion has ended.
+    Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
+      if (isHolding && (args[0] as Sent).path !== paths[0]) held.push(() => postMessage.apply(this, args));
+      else postMessage.apply(this, args);
+    };
+    process.on('worker', onWorker);
+    try {
+      await reader.serve(judged, 'the script rule trees')('tree', judged[0]!);
+      reader.letGo();
+      isHolding = false;
+      for (const post of held) post();
+      while (answered < paths.length) await new Promise((done) => setTimeout(done, 5));
+      await new Promise((done) => setImmediate(done));
+      const trees = reader.serve(judged, 'the script rule trees');
+      const again = await sent(async () => {
+        for (const file of judged) await trees('tree', file);
+      });
+      assert.equal(again.length, paths.length);
+    } finally {
+      Worker.prototype.postMessage = postMessage;
+      process.off('worker', onWorker);
+      reader.letGo();
+    }
   });
 });
