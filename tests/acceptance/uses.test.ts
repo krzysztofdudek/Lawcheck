@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { append, check, E, E_PATH, findingLines, NOTHING_CHANGED, U_LAW, withU, write } from './helpers.ts';
 import { REPORT_LINE, TEST81, WHY } from './uses-bench.ts';
+import { onBranch, put } from './old-findings-shared.ts';
+import type { Files } from './old-findings-shared.ts';
 
 const TEST82 = {
   schema: 'lawcheck-check/0',
@@ -287,4 +289,18 @@ test('T5: a may_use list brought in on old code that breaks it, as the adoption 
     },
     { onMain: (m) => write(m, E_PATH, WAIVED) },
   );
+});
+
+const ANNOTATION_LAST: Files = {
+  '.lawcheck/law.yaml': 'lawcheck: 0.1.0\ntypes:\n  app:\n    paths: ["app/**"]\n  domain:\n    paths: ["domain/**"]\n    may_use: [domain]\n',
+  'app/Clock.kt': 'package app\nclass Clock\n',
+};
+
+test('test 2460: a Kotlin file that ends in an annotation below a property is read, and its uses are judged', async () => {
+  await onBranch(ANNOTATION_LAST, async (repo) => {
+    put(repo, { 'domain/Watch.kt': 'package domain\nimport app.Clock\nval a = 1\n@Test' });
+    const run = await check(repo);
+    assert.deepEqual(findingLines(run.stdout), ['domain/Watch.kt:2  error[forbidden-use]  domain may not use app (app/Clock.kt); its may_use is [domain]']);
+    assert.equal(run.code, 1);
+  });
 });

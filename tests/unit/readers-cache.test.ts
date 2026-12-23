@@ -9,6 +9,7 @@ import { readerOf, siblingsOf } from '../../dist/adapters/readers/choose-reader.
 import { RUNES } from '../../dist/adapters/readers/runes.js';
 import { record } from '../../dist/thread.js';
 import { GROUP_FILES, JUDGED, counted, enc, ownerOfGroup, readGroups, readUses, uncached, withRoot } from './readers-shared.ts';
+import type { Counted } from './readers-shared.ts';
 
 const PACKS = ['csharp', 'jvm', 'ruby', 'rust', 'swift'];
 
@@ -257,5 +258,27 @@ test('test 790: a C# file read only for what it declares stays in the reach of t
       const uses = await read(root);
       assert.deepEqual(uses, [['a/Use.cs', [{ line: 2, answer: { kind: 'file', file: 'c/Thing.cs' } }]]], run);
     }
+  });
+});
+
+test('test 2461: the uses of shell scripts are never taken from the cache, so what an older rev of the reader found cannot answer', async () => {
+  const files: Record<string, string> = { 'app/run.sh': '. ../lib/common.sh\n', 'lib/common.sh': 'x=1\n' };
+  const paths = Object.keys(files).sort();
+  const read = async (root: string, { runes }: Counted) => {
+    const outcome = await readUses(
+      { root, files: paths, bytes: (path: string) => enc.encode(files[path]!), ownerOf: () => 'owner', read: [{ path: 'app/run.sh', view: (readerOf('app/run.sh', files['app/run.sh']!, siblingsOf(paths)) as any).view }] },
+      runes,
+    );
+    assert.ok('uses' in outcome, JSON.stringify(outcome));
+    return [...outcome.uses];
+  };
+  await withRoot(async (root) => {
+    const older = counted({ rev: -1 });
+    const first = await read(root, older);
+    assert.deepEqual(first, [['app/run.sh', [{ line: 1, answer: { kind: 'file', file: 'lib/common.sh' } }]]]);
+    const now = counted();
+    assert.deepEqual(await read(root, now), first);
+    assert.deepEqual(now.parsed, ['app/run.sh']);
+    assert.equal(existsSync(join(root, '.lawcheck', '.local', 'readers')), false);
   });
 });
