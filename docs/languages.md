@@ -74,6 +74,8 @@ A project with no `ProjectReference` to another project does not reach it. A use
 
 The Swift reader learns from `Package.swift` which files make up a module. It reads the file as text and never runs it. A project that only Xcode, XcodeGen or Tuist builds has no such file. The reader then cannot tell which files share a module, so a type of the project's own is `unfollowed`. The same holds for Swift files that Bazel builds. `lawcheck check` then warns with [`uses-not-read`](#uses-not-read), and `lawcheck doctor` names a project of Xcode, XcodeGen or Tuist ([What a reader cannot read](#a-configuration-file-a-reader-cannot-read)).
 
+Without such a `Package.swift`, a type of the system, such as `String`, is `unfollowed` in two places: inside an extension of a type from another file, and inside a type whose superclass or protocol comes from another file. The other type could declare a `String` of its own, and the reader cannot follow it to see. Such uses only raise the count of [unresolved uses](#unresolved-uses), and no check fails for them.
+
 A shell script does not say from which folder a person starts it. The reader looks for the files of the repository that a path can mean. One file is the use. Several files make the use `ambiguous`.
 
 ## The reader cache
@@ -121,7 +123,7 @@ The readers count these uses as outside the repository:
 - C and C++: an `#include <...>` of a header the repository does not hold (`<stdio.h>`);
 - Ruby: a gem, the standard library and a constant the repository does not declare (`JSON`);
 - CSS, SCSS and HTML: an address on the web and an installed package;
-- Swift: a type or a module the repository does not declare (`String`, `Foundation`).
+- Swift: a type or a module the repository does not declare (`String`, `Foundation`). Where no `Package.swift` says which files share a module, [some uses of such a type](#languages-that-read-other-files-declarations) are `unfollowed`.
 
 The readers report two kinds of `#include` as `unfollowed`. The first is a quoted `#include` of a library header (`"gtest/gtest.h"`). The second is an `#include` that needs an `-I` folder of the compiler, in a repository whose `compile_commands.json` is not in git.
 
