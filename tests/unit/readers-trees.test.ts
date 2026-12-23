@@ -6,6 +6,7 @@ import { lastStep } from '../../dist/protocol/progress-layout.js';
 import { RUNES } from '../../dist/adapters/readers/runes.js';
 import { record } from '../../dist/thread.js';
 import { enc, ruleReads } from './readers-shared.ts';
+import { looked } from '../harness/time.ts';
 
 function countingParses(failFirst: string | null = null) {
   const parsed: string[] = [];
@@ -172,7 +173,7 @@ test('test 1399: asked by the thread that watches, a run gives back the trees it
   assert.deepEqual(await reads([a], 'the script rule two')('tree', a), first);
   assert.deepEqual(parsed, ['a.ts']);
   assert.equal(askPoolToEnd(buffer), 'asked');
-  await new Promise((done) => setTimeout(done, 50));
+  await looked(() => askPoolToEnd(buffer) === 'none', 5_000);
   assert.equal(askPoolToEnd(buffer), 'none');
   assert.deepEqual(await reads([a], 'the script rule three')('tree', a), first);
   assert.deepEqual(await reads([a], 'the script rule four')('tree', a), first);

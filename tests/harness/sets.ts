@@ -6,7 +6,7 @@ export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const TESTS = join(ROOT, 'tests');
 
 export const COMMIT_GROUPS: Record<string, string[]> = {
-  core: ['unit', 'acceptance', 'contract', 'guard'],
+  core: ['unit', 'acceptance', 'contract', 'doors', 'guard'],
   inputs: ['properties', 'security', 'limits'],
   environments: ['environments'],
   gate: ['gate'],

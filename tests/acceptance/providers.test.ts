@@ -11,11 +11,11 @@ import { CLAUDE_CONFIG, UNREACHABLE, claudeEnv, config, errorLine } from './revi
 
 type Ran = Awaited<ReturnType<typeof run>>;
 
-async function reviewF(respond: Responder, check: (result: Ran, fake: Fake) => void, args = ['--review', '--base', 'main']): Promise<void> {
+async function reviewF(respond: Responder, check: (result: Ran, fake: Fake) => void, args = ['--review', '--base', 'main'], realClock = false): Promise<void> {
   await withFake(async (fake) => {
     await withR(async (r) => {
       write(r, F_PATH, F);
-      check(await run(r, fake, args), fake);
+      check(await run(r, fake, args, { expect: { realClock } }), fake);
     });
   }, respond);
 }
@@ -31,7 +31,7 @@ test('test 57: what the HTTP reviewer answers', async () => {
     assert.equal(result.code, 1);
     assert.equal(fake.requests.length, 2);
     assert.ok(fake.requests[1]!.start - fake.requests[0]!.start >= 2000, `${fake.requests[1]!.start - fake.requests[0]!.start} ms`);
-  });
+  }, ['--review', '--base', 'main'], true);
   await reviewF(() => ({ status: 401, body: '{"error":{"message":"bad key"}}' }), (result, fake) => {
     assert.equal(result.code, 2);
     const line = errorLine(result.stdout, UNREACHABLE);

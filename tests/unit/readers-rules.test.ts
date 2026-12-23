@@ -6,6 +6,7 @@ import { RUNES } from '../../dist/adapters/readers/runes.js';
 import { Unreadable } from '../../dist/adapters/readers/unreadable.js';
 import { record } from '../../dist/thread.js';
 import { type Hint, type Kind, enc, fake, reads, ruleReads } from './readers-shared.ts';
+import { turn } from '../harness/time.ts';
 
 test('test 773: the reads of a script rule load no grammar and parse nothing until the rule asks, and a tree parses only its own file', async () => {
   const { runes, record } = fake({});
@@ -164,7 +165,7 @@ test('R-125: the reads of a run take turns, so each parse runs under the step th
       return {
         ...host,
         withParsedFile: async (path: string, content: string, fn: (tree: unknown) => unknown) => {
-          await new Promise((done) => setImmediate(done));
+          await turn();
           seen.push(`${path} under ${lastStep(buffer).what}`);
           return host.withParsedFile(path, content, fn);
         },

@@ -13,6 +13,7 @@ import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf, word } from '../acceptance/old-findings-shared.ts';
 import type { Files } from '../acceptance/old-findings-shared.ts';
 import { jsonProblem } from '../harness/invariants.ts';
+import { lateBy } from '../harness/time.ts';
 import { TEST_RULE_MS } from '../numbers.ts';
 import { filesOf, runRule, withRule } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
@@ -61,14 +62,14 @@ test('test 2188: two asks for one text at once share an answer, a later one asks
 });
 
 test('test 2181: the one call has a limit of its own, and the time its reads take does not count', async () => {
-  const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), TEST_RULE_MS / 2));
+  const slow = () => lateBy(TEST_RULE_MS / 2).then((): ProjectAnswer => text('x'));
   assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, TEST_RULE_MS)), ['read']);
   assert.deepEqual(await project(rule('  while (true) {}'), slow, TEST_RULE_MS), { crash: `passes ${TEST_RULE_MS / 1000} seconds on the whole project` });
 });
 
 test('test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself', async () => {
   const waits: ProjectRun['serve'] = async (_what, _at, { reading, deliver }) => {
-    await new Promise((resolve) => setTimeout(resolve, TEST_RULE_MS + 500));
+    await lateBy(TEST_RULE_MS + 500);
     await deliver(await reading(async () => text('x')), { path: 'a.ts', chars: 1 });
   };
   const asks = rule("  await files[0].read();\n  return [{ message: 'read' }];");

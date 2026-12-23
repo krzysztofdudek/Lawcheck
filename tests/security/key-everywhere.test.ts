@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { withFake, writeFakeClaude } from '../acceptance/fake-reviewer.ts';
-import { CLI, F, F_PATH, inTemp, lawcheck, lawcheckAt, makeSample, pathWith, setRule, withR, write } from '../acceptance/helpers.ts';
+import { CLI, F, F_PATH, inTemp, lawcheck, lawcheckAt, makeSample, pathWith, setRule, withR, withSample, write } from '../acceptance/helpers.ts';
 import type { Run } from '../acceptance/helpers.ts';
 
 const KEY = 'sk-live-ABCDEF0123456789abcdef';
@@ -172,5 +173,19 @@ test("S3-2: under provider google, a file named with the value of OPENAI_API_KEY
     assert.ok(lines.includes('src/core/[key].ts:1  error[no-console]  writes to the terminal with console.log'), run.stdout);
     assert.ok(lines.includes(`src/core/${openai}.ts:1  error[no-console]  writes to the terminal with console.log`), run.stdout);
     assert.ok(!run.stdout.includes(google), run.stdout);
+  });
+});
+
+test('test 2020: a crash whose own text holds the key shows [key], in text and JSON (I-secret-1)', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'crash.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) throw new Error(`broke with ${process.env.LAWCHECK_REVIEWER_KEY}`);\n");
+    const key = 'sk-test-2020-crash';
+    for (const format of [[], ['--json']]) {
+      const run = await lawcheck(s, ['check', '--base', 'main', ...format], { LAWCHECK_REVIEWER_KEY: key }, { nodeArgs: ['--import', pathToFileURL(hook).href], expect: { internal: true } });
+      assert.equal(run.code, 2, run.stdout);
+      assert.match(run.stdout, /broke with \[key\]/);
+      assert.ok(!run.stdout.includes(key) && !run.stderr.includes(key), run.stdout + run.stderr);
+    }
   });
 });

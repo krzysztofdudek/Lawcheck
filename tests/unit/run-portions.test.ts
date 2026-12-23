@@ -11,6 +11,7 @@ import { KeptTrees } from '../../dist/adapters/readers/kept-trees.js';
 import { inPortions, PORTION } from '../../dist/steps/running/portion/texts.js';
 import { append, GIT_ENV, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { inside } from './run-inside.ts';
+import { later } from '../harness/time.ts';
 
 type Files = Record<string, string>;
 
@@ -297,7 +298,7 @@ test('test 1817: the runners stay from one portion to the next, so a check in te
       let count = 0;
       const watch = (message: unknown) => {
         const { process: child } = message as { process: ChildProcess };
-        setImmediate(() => (count += child.spawnargs.some((word) => word.endsWith('runner.js')) ? 1 : 0));
+        later(() => (count += child.spawnargs.some((word) => word.endsWith('runner.js')) ? 1 : 0));
       };
       channel('child_process').subscribe(watch);
       try {

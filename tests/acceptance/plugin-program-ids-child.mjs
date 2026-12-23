@@ -1,7 +1,7 @@
 import childProcess from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { lateBy, looked } from '../harness/time.ts';
 
 const [platform, limit, stop, pidFile, ...words] = process.argv.slice(2);
 Object.defineProperty(process, 'platform', { value: platform });
@@ -28,21 +28,24 @@ process.kill = (id, signal) => {
 };
 syncBuiltinESMExports();
 
+const LOOK_MS = 10_000;
+function runs(id) {
+  try {
+    kill(id, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const { call, killCurrent } = await import('../../plugin/hooks/lib/call.mjs');
 const run = { deadline: { left: () => Number(limit) }, child: null };
 const done = call(words, process.cwd(), run);
 started = run.child;
 if (stop === 'signal') {
-  while (!existsSync(pidFile) || !readFileSync(pidFile, 'utf8')) await sleep(20);
-  for (;;) {
-    try {
-      kill(started, 0);
-    } catch {
-      break;
-    }
-    await sleep(20);
-  }
-  await sleep(200);
+  if (!(await looked(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '', LOOK_MS))) throw new Error('the program did not write its id');
+  if (!(await looked(() => !runs(started), LOOK_MS))) throw new Error('the program did not end');
+  await lateBy(200);
   killCurrent(run);
 }
 const { timedOut } = await done;

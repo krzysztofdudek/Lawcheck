@@ -126,6 +126,7 @@ const wide = (width: number): string => `export const wide = [${'1'.repeat(width
 
 // The same code twice, once with the break and once without it. Where a rule holds a limit, the clean code stands at it and the broken code one past it.
 const BREAKS: Break[] = [
+  { rule: 'tests-wait-for-events', path: 'tests/unit/wait.test.ts', line: 1, clean: 'export const wait = 1;\n', broken: 'export const wait = () => setTimeout(() => {}, 1);\n' },
   { rule: 'layer-imports', path: 'src/core/text/imports.ts', line: 1, clean: "import { join } from 'node:path';\n", broken: "import { readFileSync } from 'node:fs';\n" },
   { rule: 'pure-layers', path: 'src/core/report/clock.ts', line: 1, clean: 'export const at = (now: number) => now;\n', broken: 'export const at = () => Date.now();\n' },
   { rule: 'pure-layers', path: 'src/elsewhere/clock.ts', line: 1, clean: 'export const elsewhereAt = (now: number) => now;\n', broken: 'export const elsewhereAt = () => Date.now();\n' },
@@ -263,5 +264,56 @@ test('question 160: names-have-one-home, a function at the top of two modules is
     '.lawcheck/rules/pure-layers.mjs': [['export function check() {}']],
   }, {
     'src/core/text/other.ts': 'export async function* plain() {}\nexport const arrow = function () {};\nconst typed = <T>(a: T) => a;\nexport const value = 3;\nconst split = x => x;\nexport const inner = () => 1;\n',
+  });
+});
+
+test('test 2021: tests-wait-for-events, setTimeout in a test is found, and passes in the harness', async () => {
+  const line = "export const a = () => new Promise((done) => setTimeout(done, 1));";
+  await judge('tests-wait-for-events', {
+    'tests/unit/probe.test.ts': [[line, 'takes setTimeout in a test; wait for what the test asks for, or meet time through tests/harness/time.ts']],
+    'tests/harness/probe.ts': [[line]],
+  });
+});
+
+test('test 2022: tests-wait-for-events, setInterval in a test is found, and passes in the harness', async () => {
+  const line = "export const a = () => globalThis.setInterval(() => {}, 1);";
+  await judge('tests-wait-for-events', {
+    'tests/unit/probe.test.ts': [[line, 'takes setInterval in a test; wait for what the test asks for, or meet time through tests/harness/time.ts']],
+    'tests/harness/probe.ts': [[line]],
+  });
+});
+
+test('test 2023: tests-wait-for-events, setImmediate in a test is found, and passes in the harness', async () => {
+  const line = "const soon = setImmediate;";
+  await judge('tests-wait-for-events', {
+    'tests/unit/probe.test.ts': [[line, 'takes setImmediate in a test; wait for what the test asks for, or meet time through tests/harness/time.ts']],
+    'tests/harness/probe.ts': [[line]],
+  });
+});
+
+test('test 2024: tests-wait-for-events, Atomics in a test is found, and passes in the harness', async () => {
+  const line = "export const a = (cell) => Atomics.wait(cell, 0, 0, 1);";
+  await judge('tests-wait-for-events', {
+    'tests/unit/probe.test.ts': [[line, 'takes Atomics in a test; wait for what the test asks for, or meet time through tests/harness/time.ts']],
+    'tests/harness/probe.ts': [[line]],
+  });
+});
+
+test('test 2025: tests-wait-for-events, node:timers in a test is found, and passes in the harness', async () => {
+  const line = "import { setTimeout as sleep } from 'node:timers/promises';";
+  await judge('tests-wait-for-events', {
+    'tests/unit/probe.test.ts': [[line, 'takes node:timers in a test; wait for what the test asks for, or meet time through tests/harness/time.ts']],
+    'tests/harness/probe.ts': [[line]],
+  });
+});
+
+test('test 2026: tests-wait-for-events, a timer in the text of a planted program and a name the file declares are its own', async () => {
+  await judge('tests-wait-for-events', {
+    'tests/unit/probe.test.ts': [
+      ["export const planted = 'setInterval(() => {}, 1000)';"],
+      ['// setTimeout in a comment'],
+      ['const setImmediate = (act) => act();'],
+      ['export const a = () => setImmediate(() => {});'],
+    ],
   });
 });

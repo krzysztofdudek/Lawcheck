@@ -4,6 +4,7 @@ import type { ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ticksAt } from '../../dist/adapters/processes/process-table.js';
+import { lateBy } from '../harness/time.ts';
 import { withCopy } from '../acceptance/helpers.ts';
 import type { Copy } from '../acceptance/helpers.ts';
 
@@ -108,7 +109,7 @@ async function until(done: () => boolean, running: () => boolean, failure: strin
       assert.ok(done(), failure);
       return;
     }
-    await new Promise((next) => setTimeout(next, 20));
+    await lateBy(20);
   }
 }
 
@@ -217,7 +218,7 @@ class Scene {
 
   private async guardEnds(): Promise<void> {
     for (const held of ['hold looks', 'hold lists', 'hold end']) rmSync(this.file(held), { force: true });
-    while (this.guardRuns()) await new Promise((next) => setTimeout(next, 20));
+    while (this.guardRuns()) await lateBy(20);
   }
 
   async close(): Promise<void> {

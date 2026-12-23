@@ -7,6 +7,7 @@ import { beatOf, writeStep } from '../../dist/protocol/progress-layout.js';
 import type { RunEnding } from '../../dist/run-ending.js';
 import { watchSteps } from '../../dist/watches.js';
 import { STEP_MS } from '../../dist/core/report/limits.js';
+import { every } from '../harness/time.ts';
 
 test('test 1767: a prompt that is too large is split, or the limit is raised to at least the characters it holds', () => {
   const message = 'the prompt for clear-errors holds 1457 characters; reviewer.max_chars is 1000';
@@ -22,8 +23,8 @@ async function messageOfSlowStep(what: string): Promise<string> {
   writeStep(shared, what, '');
   beatOf(shared)[0] = Date.now() - STEP_MS - 1;
   return new Promise((done) => {
-    const hold = setInterval(() => {}, 100);
-    const ending = { writing: false, fail: (item: ErrorItem) => (clearInterval(hold), done(item.message)) };
+    const stop = every(100, () => {}, { hold: true });
+    const ending = { writing: false, fail: (item: ErrorItem) => (stop(), done(item.message)) };
     watchSteps(shared, ending as unknown as RunEnding);
   });
 }

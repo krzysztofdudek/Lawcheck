@@ -9,6 +9,7 @@ import { findProgram } from '../../dist/adapters/processes/find-program.js';
 import * as tables from '../../dist/adapters/processes/process-table.js';
 import { startProgram } from '../../dist/adapters/processes/start-program.js';
 import { withScene } from './guard-scene.ts';
+import { looked } from '../harness/time.ts';
 
 const { createdIn, descendantsIn, ticksAt } = tables;
 type Listed = { pids: number[]; floor?: string; since?: Map<number, string>; gone?: string; ended?: Map<number, string> };
@@ -35,6 +36,15 @@ function argvProgram(dir: string): string {
   }
   executable(join(dir, 'argv'), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
   return join(dir, 'argv');
+}
+
+function runs(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 test('reviewer-slice §6: a program is found on PATH, and on Windows by the endings of PATHEXT', async () => {
@@ -74,15 +84,7 @@ test('reviewer-slice §6: killTree ends a program and the programs it started', 
     const closed = new Promise((done) => parent.on('close', done));
     assert.equal(killTree(parent.pid!, 'SIGKILL'), true);
     await closed;
-    let alive = true;
-    for (let i = 0; i < 50 && alive; i++) {
-      try {
-        process.kill(grandchild, 0);
-        await new Promise((done) => setTimeout(done, 100));
-      } catch {
-        alive = false;
-      }
-    }
+    const alive = !(await looked(() => !runs(grandchild), 5_000));
     assert.equal(alive, false);
   });
 });
@@ -100,15 +102,7 @@ test('reviewer-slice §6: killTree with orphans ends the programs left by a prog
     const orphan = Number(out.trim());
     process.kill(orphan, 0);
     killTree(parent.pid!, 'SIGKILL', true);
-    let alive = true;
-    for (let i = 0; i < 50 && alive; i++) {
-      try {
-        process.kill(orphan, 0);
-        await new Promise((done) => setTimeout(done, 100));
-      } catch {
-        alive = false;
-      }
-    }
+    const alive = !(await looked(() => !runs(orphan), 5_000));
     if (alive) process.kill(orphan, 'SIGKILL');
     assert.equal(alive, false);
   });

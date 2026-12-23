@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { looked } from './time.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -229,12 +230,7 @@ export function fakeWrites(folder: string, paths: string[]): void {
 
 // Waits until the condition holds or the named time of tests/numbers.ts has passed, looking every 20 ms: for a change no event announces, such as a process ending.
 export async function waitUntil(condition: () => boolean, budget: string): Promise<boolean> {
-  const until = Date.now() + budgetNamed(budget);
-  while (!condition()) {
-    if (Date.now() >= until) return false;
-    await new Promise((done) => setTimeout(done, 20));
-  }
-  return true;
+  return looked(condition, budgetNamed(budget));
 }
 
 // Empty while no test runs, as in a hook of a file.
