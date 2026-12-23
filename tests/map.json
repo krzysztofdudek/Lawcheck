@@ -641,7 +641,8 @@
     "tests/limits/writes.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/properties/names.test.ts",
-    "tests/unit/files.test.ts"
+    "tests/unit/files.test.ts",
+    "tests/unit/programs.test.ts"
   ],
   "src/adapters/processes/runner-program.ts": [
     "tests/acceptance/rule-results.test.ts",
