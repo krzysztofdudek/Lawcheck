@@ -571,8 +571,8 @@
     "id": "rules-again-alone",
     "promise": "test 1398",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "!fresh && tried.timed !== true",
-    "replace": "!fresh && tried.timed === true",
+    "find": "in first.outcome && first.timed !== true",
+    "replace": "in first.outcome && first.timed === true",
     "killedBy": "test 1398: the findings of a rule count toward the run once, whether it ran in a shared runner or again alone"
   },
   {
@@ -611,8 +611,8 @@
     "id": "rules-fresh-once",
     "promise": "test 1403",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "'crash' in tried.outcome && !fresh && tried.timed",
-    "replace": "'crash' in tried.outcome && tried.timed",
+    "find": "held !== null && 'crash' in first.outcome",
+    "replace": "'crash' in first.outcome",
     "killedBy": "test 1403: a rule that crashes as the first rule of a fresh runner runs once, and a rule that crashes after another rule of its runner runs again alone"
   },
   {
