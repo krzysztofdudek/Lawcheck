@@ -126,14 +126,19 @@ class Lanes {
     return this.results;
   }
 
-  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it, because each one keeps a heap of its own for as long as it runs. On a long file with several rules at work every one gives up and runs again alone, so the step that ends the run names the rule that takes the memory.
+  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it, because each one keeps a heap of its own for as long as it runs. The step has the name of the rule that came to a file last, so on a long file that several rules judge every one gives up and runs again alone, and the step that ends the run names the rule that takes the memory.
   private async saveMemory(): Promise<void> {
     const { held, isLong } = this.work;
-    const stays = isLong && this.working.size > 1 ? 0 : 1;
+    const stays = isLong && !held.frugal && !this.isNamed() ? 0 : 1;
     held.frugal = true;
     clearTimeout(this.more);
     for (const id of [...this.working.keys()].sort((a, b) => a - b).slice(stays)) this.working.get(id)!.abort();
     await closeIdle(this.shared, held);
+  }
+
+  // No rule ran beside the one at work, or they gave up before it was given its tree.
+  private isNamed(): boolean {
+    return this.opened === 1 || (this.isAlone && this.working.size === 1);
   }
 
   // Only as it goes does a rule about the whole project say which files it asks for. At its first long one the rules beside it give up, and run again once it has ended. A rule that judges files comes here when it asks for the tree or the uses of a long one, which may take gigabytes, so no idle runner stays beside it either.

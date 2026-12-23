@@ -254,6 +254,40 @@ test('test 2497: a run that comes near its memory at a file over 1 MiB ends ever
   });
 });
 
+test('test 2502: a rule still at work on a file over 1 MiB when the rules beside it have ended runs again as well once the run comes near its memory, so the step has its name', async () => {
+  await inTemp(async (dir) => {
+    const wait = "export async function check({ files: [file] }) { if (file.text.length > 1) await new Promise((done) => setTimeout(done, 1000)); return []; }\n";
+    const ruleAt = (id: string) => `.lawcheck/rules/${id}.mjs`;
+    const root = newRepository(dir, { [ruleAt('costly')]: wait, [ruleAt('quick')]: 'export function check() { return []; }\n' });
+    const runners = rules.open(2);
+    const judge = (text: string, last: () => void) => {
+      const task = (id: string) => ({ run: { root, rule: id, ruleFile: join(root, ruleAt(id)), files: [{ ...file('a.ts', []), text }], filesOf } });
+      const notStarted = () => {
+        last();
+        return { findings: [] };
+      };
+      return runners.judge([task('costly'), task('quick'), { ...task('quick'), notStarted }]);
+    };
+    let release: (() => Promise<void>) | null = null;
+    mock.method(record, 'holding', (given: () => Promise<void>) => {
+      release = given;
+      return () => undefined;
+    });
+    const told: string[] = [];
+    mock.method(record, 'step', (what: string, name = '') => void told.push(`${what}|${name}`));
+    try {
+      await judge('x', () => undefined);
+      told.length = 0;
+      await judge('x'.repeat(MiB + 1), () => void turn().then(() => release!()));
+      const step = (id: string) => `judging the files for the script rule ${id}|a.ts`;
+      assert.deepEqual([told.slice(0, 2).sort(), told.slice(2)], [[step('costly'), step('quick')], [step('costly')]]);
+    } finally {
+      mock.restoreAll();
+      await runners.close();
+    }
+  });
+});
+
 test('test 2498: a rule that takes too long on one of several files over 1 MiB is stopped with the name of that file', async () => {
   await inTemp(async (dir) => {
     const root = newRepository(dir, { '.lawcheck/rules/slow.mjs': "export function check({ files: [file] }) { for (; file.path === 'c.txt';) file.lines.map((line) => line); return []; }\n" });

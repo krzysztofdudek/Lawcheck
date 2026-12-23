@@ -1947,8 +1947,8 @@
     "id": "long-near-memory-again",
     "promise": "test 2497",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "const stays = isLong && this.working.size > 1 ? 0 : 1;",
-    "replace": "const stays = isLong && this.working.size < 1 ? 0 : 1;",
+    "find": "const stays = isLong && !held.frugal && !this.isNamed() ? 0 : 1;",
+    "replace": "const stays = isLong && held.frugal && !this.isNamed() ? 0 : 1;",
     "killedBy": "test 2497: a run that comes near its memory at a file over 1 MiB ends every runner, and each rule judges the file again, alone in a new one"
   },
   {
@@ -1963,8 +1963,16 @@
     "id": "long-near-memory-one-rule",
     "promise": "test 1923",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "const stays = isLong && this.working.size > 1 ? 0 : 1;",
-    "replace": "const stays = isLong ? 0 : 1;",
+    "find": "return this.opened === 1 || (this.isAlone && this.working.size === 1);",
+    "replace": "return this.isAlone && this.working.size === 1;",
     "killedBy": "test 1923: a file of many small statements over 8 MiB, which its own thread reads, ends the run with its name"
+  },
+  {
+    "id": "long-near-memory-last-rule",
+    "promise": "test 2502",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "return this.opened === 1 || (this.isAlone && this.working.size === 1);",
+    "replace": "return this.working.size === 1;",
+    "killedBy": "test 2502: a rule still at work on a file over 1 MiB when the rules beside it have ended runs again as well once the run comes near its memory, so the step has its name"
   }
 ]
