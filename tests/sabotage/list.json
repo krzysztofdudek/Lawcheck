@@ -1819,8 +1819,8 @@
     "id": "full-parser-waits-for-a-reader",
     "promise": "test 2443",
     "file": "src/run-ending.ts",
-    "find": "    if (limit) this.stopped = true;\n",
-    "replace": "",
+    "find": "if (limit) this.stopped = true;",
+    "replace": "if (limit) this.stopped = false;",
     "killedBy": "test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either"
   },
   {

@@ -46,8 +46,8 @@ export async function run(argv: string[], given: Given, checking: Command = chec
   const answer = await answerTo(argv, given, { ...COMMANDS, check: checking });
   const command = commandNamed(argv);
   const tap = !json && command === 'check' && argv.includes('--tap');
-  const result = 'errors' in answer ? ofErrors(answer, { json, hide, command, tap }) : answer;
-  return { ...result, stdout: json ? safeJson(hiddenJson(result.stdout)) : safeText(result.stdout) };
+  const { stdout, ...ended } = 'errors' in answer ? ofErrors(answer, { json, hide, command, tap }) : answer;
+  return { ...ended, stdout: json ? safeJson(hiddenJson(stdout)) : safeText(stdout) };
 }
 
 type ErrorsPrinting = Parameters<typeof renderErrors>[1] & { tap: boolean };
