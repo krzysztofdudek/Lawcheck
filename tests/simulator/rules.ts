@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { RuleRun, RulesDoor, RuleTask } from '../../dist/core/doors/rules.js';
 import { MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../dist/core/report/limits.js';
@@ -7,28 +8,28 @@ import { pathsIn, validate } from '../../dist/core/rule-answers/validate.js';
 import { count, points, withAmount } from '../../dist/core/text/numbers.js';
 import { readersOf, settleAsk } from '../../dist/runner/asks.js';
 import { errorText } from '../../dist/runner/error-text.js';
-import { hookImports, missingOf } from '../../dist/runner/imports.js';
 import { oversized, withoutExtras } from '../../dist/runner/returned.js';
 
 // The rules door with the rule file loaded in the test's process. The answer is read by the code the runner and the tool read it with.
 // It holds nothing of a rule's isolation: no limit of time or memory, no closed network, no limit on reading, no process of its own.
+// So a rule that can reach another module, the process, the network or the console runs on the real side, as does every run whose prints are dropped.
 
 const LIMITS = { messageChars: MESSAGE_CHARS, findings: RUN_FINDINGS, chars: RUN_MESSAGE_CHARS };
 
-let hooked = false;
+const BEYOND = /\b(import|require|module|process|getBuiltinModule|globalThis|global|eval|Function|constructor|console|fetch|WebSocket)\b|\bfrom\s*['"`]/;
+
+const needsRunner = (run: RuleRun): boolean => run.quiet === true || (existsSync(run.ruleFile) && BEYOND.test(readFileSync(run.ruleFile, 'utf8')));
+
 let loads = 0;
 
-// Node keeps a loaded module for the life of the process, so each load has an address of its own, which the runner's hook hands on to the files the rule imports.
+// Node keeps a loaded module for the life of the process, so each load has an address of its own.
 async function load(run: RuleRun): Promise<Function | RuleOutcome> {
-  if (!hooked) hookImports();
-  hooked = true;
   const entry = run.entry ?? 'check';
   let module: Record<string, unknown>;
   try {
     module = await import(`${pathToFileURL(run.ruleFile).href}?rule=${run.rule}-${++loads}`);
   } catch (error) {
-    const missing = missingOf(error);
-    return { crash: `fails to load: ${errorText(error)}`, ...(missing === undefined ? {} : { missing }) };
+    return { crash: `fails to load: ${errorText(error)}` };
   }
   const exported = module[entry];
   return typeof exported === 'function' ? exported : { crash: `fails to load: the module exports no function ${entry}` };
@@ -108,19 +109,8 @@ function take(run: RuleRun, value: unknown, file: RuleFile, taken: Taken): strin
   return null;
 }
 
-// A runner works in the root, so a rule reads a relative path from there.
-async function judged(run: RuleRun): Promise<RuleOutcome> {
-  const before = process.cwd();
-  process.chdir(run.root);
-  try {
-    return await inRoot(run);
-  } finally {
-    process.chdir(before);
-  }
-}
-
 // The findings of a rule count toward the run only once the rule has ended.
-async function inRoot(run: RuleRun): Promise<RuleOutcome> {
+async function judged(run: RuleRun): Promise<RuleOutcome> {
   const rule = await load(run);
   if (typeof rule !== 'function') return rule;
   const taken: Taken = { budget: new FindingBudget(), findings: [], paths: new Map() };
@@ -140,10 +130,17 @@ async function inRoot(run: RuleRun): Promise<RuleOutcome> {
 
 // Everything that starts no runner stays the real door's.
 export function simulatedRules(real: RulesDoor): RulesDoor {
-  const judge = async (tasks: RuleTask[]) => {
-    const outcomes: RuleOutcome[] = [];
-    for (const { run, notStarted } of tasks) outcomes.push(notStarted?.() ?? (await judged(run)));
-    return outcomes;
+  const open = (limit?: number) => {
+    let runners: ReturnType<RulesDoor['open']> | null = null;
+    const judge = async (tasks: RuleTask[]) => {
+      const outcomes: RuleOutcome[] = [];
+      for (const task of tasks) {
+        if (needsRunner(task.run)) outcomes.push((await (runners ??= real.open(limit)).judge([task]))[0]!);
+        else outcomes.push(task.notStarted?.() ?? (await judged(task.run)));
+      }
+      return outcomes;
+    };
+    return { judge, close: async () => runners?.close() };
   };
-  return { ...real, runRule: judged, open: () => ({ judge, close: async () => undefined }) };
+  return { ...real, runRule: (run) => (needsRunner(run) ? real.runRule(run) : judged(run)), open };
 }

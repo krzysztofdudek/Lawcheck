@@ -11,11 +11,13 @@ import type { RuleRun, RulesDoor } from '../../dist/core/doors/rules.js';
 import { RUN_FINDINGS } from '../../dist/core/report/limits.js';
 import { FindingBudget } from '../../dist/core/rule-answers/budget.js';
 import type { Crash, RuleOutcome } from '../../dist/core/rule-answers/shapes.js';
+import { readers } from '../acceptance/old-findings-readers.ts';
 import { simulatedRules } from '../simulator/rules.ts';
 
+const printed: string[] = [];
 const lifetime = new Lifetime(process.env);
 process.on('exit', () => lifetime.endAll());
-const real: RulesDoor = openDoors({ env: process.env, record: new StepRecord(), lifetime, print: () => undefined }).doors.rules;
+const real: RulesDoor = openDoors({ env: process.env, record: new StepRecord(), lifetime, print: (lines) => void printed.push(lines) }).doors.rules;
 const SIDES: [string, RulesDoor][] = [['real', real], ['simulated', simulatedRules(real)]];
 
 const file = (path: string) => ({ path, type: { id: 'source' }, text: 'a\nb\n', lines: ['a', 'b'] }) as never;
@@ -138,7 +140,33 @@ test('test 1723: a rule asks for the files of a type, the tree and the uses, and
   const reads = "import { readFileSync } from 'node:fs';\nexport function check() { return [{ message: readFileSync('.lawcheck/rules/reads.mjs', 'utf8').slice(0, 6) }]; }\n";
   const outcomes = await onBothSides(({ run }) => [run('asks', asks, { serve }), run('unknown', unknown), run('is', is), run('reads', reads, { files: [file('a.ts')] })]);
   assert.match(JSON.stringify(outcomes[0]), /too-large.*no-grammar/);
-  assert.deepEqual(outcomes.slice(1), [{ crash: "throws on a.ts: unknown type 'nope'" }, { crash: "throws on a.ts: unknown type 'nope'" }, { findings: [{ rule: 'reads', file: 'a.ts', message: 'import' }] }]);
+  assert.deepEqual(outcomes.slice(1), [{ crash: "throws on a.ts: unknown type 'nope'" }, { crash: "throws on a.ts: unknown type 'nope'" }, { findings: [{ rule: 'reads', file: 'a.ts', message: 'import' }], reads: { when: 'load', what: 'node:fs', by: '.lawcheck/rules/reads.mjs' } }]);
+});
+
+test('test 1728: what a rule reads is told, and what it prints in a quiet run is dropped, on both sides of the rules door', async () => {
+  const printing = "export function check() { console.log('seen'); return []; }\n";
+  const plain = source('return [];');
+  const outcomes = await onBothSides(({ put, run }) => {
+    put('../../src/names.json', '["one"]\n');
+    put('../../src/names.mjs', 'export default ["one"];\n');
+    return [
+      ...readers.map(([, , text, more = {}], at) => {
+        for (const [path, content] of Object.entries(more)) put(`../../${path}`, content as string);
+        return run(`reader-${at}`, text, { files: [file('a.ts')] });
+      }),
+      run('plain', plain),
+    ];
+  });
+  assert.deepEqual(outcomes.map((outcome) => 'reads' in outcome), [...readers.map(() => true), false], JSON.stringify(outcomes));
+  for (const [side, door] of SIDES) {
+    for (const [quiet, said] of [[true, ''], [false, 'seen\n']] as const) {
+      await withProject(async ({ run }) => {
+        printed.length = 0;
+        await judged(door, [run('printing', printing, { files: [file('a.ts')], quiet })]);
+        assert.equal(printed.join(''), said, side);
+      });
+    }
+  }
 });
 
 test('test 1724: the module of a companion gives its paths, or is named for a wrong answer, on both sides of the rules door', async () => {
