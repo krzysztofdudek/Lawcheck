@@ -170,7 +170,8 @@ function withProgram(): NodeJS.ProcessEnv {
 async function started(): Promise<void> {
   const withLawcheck = withProgram();
   mkdirSync(join(project, '.lawcheck'));
-  writeFileSync(join(project, '.lawcheck', 'law.yaml'), 'types:\n  source:\n    about: The code of the session check.\n    paths: ["src/**"]\n');
+  const version = spawnSync('lawcheck', ['--version'], { cwd: project, env: withLawcheck, encoding: 'utf8', timeout: COMMAND_MS }).stdout?.trim();
+  writeFileSync(join(project, '.lawcheck', 'law.yaml'), `lawcheck: ${version}\n\ntypes:\n  source:\n    about: The code of the session check.\n    paths: ["src/**"]\n`);
   if (spawnSync('git', ['init', '--quiet'], { cwd: project, env, stdio: 'inherit' }).status !== 0) throw new Error('git init failed');
   const primed = spawnSync('lawcheck', ['prime'], { cwd: project, env: withLawcheck, encoding: 'utf8', timeout: COMMAND_MS });
   if (primed.status !== 0) throw new Error(`lawcheck prime ended with exit ${primed.status}: ${primed.stdout}${primed.stderr}`);
