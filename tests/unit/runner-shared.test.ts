@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { channel } from 'node:diagnostics_channel';
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { file, filesOf, record, rules } from './runner-bench.ts';
+import { looked } from '../harness/time.ts';
 
 async function runRules(tasks: Parameters<ReturnType<typeof rules.open>['judge']>[0], limit?: number) {
   const runners = rules.open(limit);
@@ -16,14 +17,14 @@ async function runRules(tasks: Parameters<ReturnType<typeof rules.open>['judge']
   }
 }
 
-async function withRules(sources: Record<string, string>, body: (root: string, task: (rule: string, run?: { timeoutMs?: number; files?: string[] }) => { run: never }) => Promise<void>): Promise<void> {
+async function withRules(sources: Record<string, string>, body: (root: string, task: (rule: string, run?: { timeoutMs?: number; files?: string[]; serve?: () => Promise<never> }) => { run: never }) => Promise<void>): Promise<void> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'lawcheck-runners-')));
   try {
     for (const [path, source] of Object.entries(sources)) {
       mkdirSync(join(root, '.lawcheck/rules', path, '..'), { recursive: true });
       writeFileSync(join(root, '.lawcheck/rules', path), source);
     }
-    await body(root, (rule, run = {}) => ({ run: { root, rule, ruleFile: join(root, `.lawcheck/rules/${rule}.mjs`), files: (run.files ?? ['a.ts']).map((path) => file(path, ['x'])), filesOf, ...(run.timeoutMs === undefined ? {} : { timeoutMs: run.timeoutMs }) } as never }));
+    await body(root, (rule, run = {}) => ({ run: { root, rule, ruleFile: join(root, `.lawcheck/rules/${rule}.mjs`), files: (run.files ?? ['a.ts']).map((path) => file(path, ['x'])), filesOf, ...(run.timeoutMs === undefined ? {} : { timeoutMs: run.timeoutMs }), ...(run.serve === undefined ? {} : { serve: run.serve }) } as never }));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -253,12 +254,21 @@ test('test 1403: a rule that crashes as the first rule of a fresh runner runs on
 test('test 1404: asked for memory by the thread that watches, the rules of a run go on one at a time, each in a runner that ends with it, and every rule still gives its findings once', async () => {
   const buffer = progressBuffer();
   record.attach(buffer);
-  const slow = "let calls = 0;\nexport async function check({ files: [file] }) { await new Promise((done) => setTimeout(done, 150)); return [{ message: `${process.pid} ${++calls} ${file.path}` }]; }\n";
+  const slow = "let calls = 0;\nexport async function check({ files: [file] }) { await file.uses(); return [{ message: `${process.pid} ${++calls} ${file.path}` }]; }\n";
   const ids = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'];
   await withRules(Object.fromEntries(ids.map((id) => [`${id}.mjs`, slow])), async (_root, task) => {
-    const running = runRules(ids.map((id) => task(id, { files: ['a.ts', 'b.ts'] })), 3);
-    await new Promise((done) => setTimeout(done, 400));
+    // The first three rules stay in their first call until the test has asked for the memory.
+    const held = Promise.withResolvers<void>();
+    const reached = new Set<string>();
+    const serveOf = (id: string) => async () => {
+      reached.add(id);
+      await held.promise;
+      return { uses: [], skipped: null } as never;
+    };
+    const running = runRules(ids.map((id) => task(id, { files: ['a.ts', 'b.ts'], serve: serveOf(id) })), 3);
+    assert.ok(await looked(() => reached.size === 3, 30_000), `${reached.size} rules are being judged`);
     assert.equal(askPoolToEnd(buffer), 'asked');
+    held.resolve();
     const outcomes = await running;
     const said = outcomes.map((outcome) => messages(outcome));
     assert.deepEqual(said.map((own) => own.map((message) => message.split(' ').slice(1).join(' '))), ids.map(() => ['1 a.ts', '2 b.ts']));

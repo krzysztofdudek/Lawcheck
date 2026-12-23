@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tools } from '../../dist/thread.js';
+import { lateBy } from '../harness/time.ts';
 
 export const { record, rules } = tools;
 export const runRule = rules.runRule.bind(rules);
@@ -28,7 +29,7 @@ export function serving(answer: (what: string, path: string) => unknown, waitMs 
   const asked: string[] = [];
   const serve = async (what: 'tree' | 'uses', asking: { path: string }) => {
     asked.push(`${what} ${asking.path}`);
-    if (waitMs > 0) await new Promise((done) => setTimeout(done, waitMs));
+    if (waitMs > 0) await lateBy(waitMs);
     return answer(what, asking.path) as never;
   };
   return { asked, serve };

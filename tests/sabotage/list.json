@@ -1534,5 +1534,21 @@
     "find": "scope: scopeOf(finding)",
     "replace": "scope: 'file'",
     "killedBy": "test 2184: the SARIF file holds what such a rule finds, at the rule in the law or in a file outside the change"
+  },
+  {
+    "id": "crash-text-shows-the-key",
+    "promise": "test 2020",
+    "file": "src/run-ending.ts",
+    "find": ": renderErrors([item], { json, hide, command });",
+    "replace": ": renderErrors([item], { json, hide: (shown: string) => shown, command });",
+    "killedBy": "test 2020: a crash whose own text holds the key shows [key], in text and JSON (I-secret-1)"
+  },
+  {
+    "id": "request-goes-out-again-without-the-wait",
+    "promise": "test 403",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "if (wait > 0) await machine.sleep(wait);",
+    "replace": "if (wait < 0) await machine.sleep(wait);",
+    "killedBy": "test 403: what openai answers"
   }
 ]

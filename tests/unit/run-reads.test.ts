@@ -8,6 +8,7 @@ import type { Doors } from '../../dist/app/run.js';
 import { FileChanged } from '../../dist/core/report/errors.js';
 import { append, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { inside } from './run-inside.ts';
+import { lateBy } from '../harness/time.ts';
 
 const lawOf = (types: string, rules = '') => `lawcheck: 0.1.0\n${rules === '' ? '' : `rules:\n${rules}`}types:\n${types}`;
 const CODE = '  code:\n    paths: ["src/**"]\n';
@@ -193,7 +194,7 @@ test('test 1658: another text of the same size under the old time of its content
     utimesSync(full, atime, mtime);
     const first = lookAt(full, 'a.ts');
     assert.equal(Buffer.from(readAsSeen(full, 'a.ts', first)).toString(), 'one\n');
-    await new Promise((done) => setTimeout(done, 50));
+    await lateBy(50);
     writeFileSync(full, 'two\n');
     utimesSync(full, atime, mtime);
     assert.throws(() => readAsSeen(full, 'a.ts', first), changed);
