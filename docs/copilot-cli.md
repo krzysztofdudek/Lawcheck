@@ -48,8 +48,7 @@ The plugin holds one skill, `lawcheck:setup`. A skill is a set of instructions t
 - It has no settings.
 - It is not in Copilot's own directory of plugins. It comes from the marketplace of the Lawcheck repository.
 - It does not run in Copilot in VS Code or in the Copilot coding agent on GitHub. The coding agent installs no plugins.
-
-On 2026-11-24 an earlier version of the plugin, which also checked files, ran in real sessions of GitHub Copilot CLI 1.0.105 on Linux. The law reached the agent in 10 of the 10 sessions that ran the whole plugin. No session ran on macOS or Windows.
+- No session of Copilot CLI has run the plugin on macOS or Windows, so this page does not say whether the hook runs there.
 
 ## If it goes wrong
 

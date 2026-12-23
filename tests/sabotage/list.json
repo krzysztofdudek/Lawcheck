@@ -1808,22 +1808,6 @@
     "killedBy": "test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step"
   },
   {
-    "id": "early-end-shows-a-line-of-the-tool",
-    "promise": "test 2442",
-    "file": "src/work.ts",
-    "find": "void runCommand();",
-    "replace": "await runCommand();",
-    "killedBy": "test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step"
-  },
-  {
-    "id": "full-parser-waits-for-a-reader",
-    "promise": "test 2443",
-    "file": "src/run-ending.ts",
-    "find": "if (limit) this.stopped = true;",
-    "replace": "if (limit) this.stopped = false;",
-    "killedBy": "test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either"
-  },
-  {
     "id": "parser-prints-its-end",
     "promise": "test 2350",
     "file": "src/parser/tree.ts",
@@ -1902,5 +1886,21 @@
     "find": "if (primed.trim() === '') return",
     "replace": "if (primed === '') return",
     "killedBy": "test 2370: a session is judged by the first request with the prompt, which must hold the text of lawcheck prime"
+  },
+  {
+    "id": "early-end-shows-a-line-of-the-tool",
+    "promise": "test 2442",
+    "file": "src/work.ts",
+    "find": "void runCommand();",
+    "replace": "await runCommand();",
+    "killedBy": "test 2442: a run whose thread has nothing left to wait for, as when the event of its step is lost, ends with an error that names the step"
+  },
+  {
+    "id": "full-parser-waits-for-a-reader",
+    "promise": "test 2443",
+    "file": "src/run-ending.ts",
+    "find": "if (limit) this.stopped = true;",
+    "replace": "if (limit) this.stopped = false;",
+    "killedBy": "test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either"
   }
 ]

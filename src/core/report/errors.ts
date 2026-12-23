@@ -97,7 +97,7 @@ export function usage(message: string): Stop {
 }
 
 export function internalError(error: unknown): ErrorItem {
-  return errorItem('internal', firstLine(error) || 'an unknown failure');
+  return errorItem('internal', firstLine(error) || 'an error with no message was thrown');
 }
 
 export class FileTooLarge extends Error {
@@ -138,11 +138,11 @@ export function readError(path: string, error: unknown): ErrorItem {
   if (error instanceof FileChanged) return fileChanged(path);
   if (error instanceof NotRegular) return fileUnreadable(path, 'it is no regular file');
   if (error instanceof FileTooLarge) return tooLargeError(error);
-  return fileUnreadable(path, codeOf(error) ?? 'an error');
+  return fileUnreadable(path, codeOf(error) ?? 'the system gave no error code');
 }
 
 export function readFailure(error: unknown): string {
   if (error instanceof FileTooLarge) return `it holds more than ${mib(error.most)}`;
   if (error instanceof NotRegular) return 'it is no regular file';
-  return codeOf(error) ?? 'an error';
+  return codeOf(error) ?? 'the system gave no error code';
 }

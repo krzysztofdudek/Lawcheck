@@ -37,12 +37,10 @@ rules:
     why: An agent does what a next line says, so no text hands it a step that is the user's to take.
   errors-name-the-fix:
     why: An agent acts on the text Lawcheck prints, so each message names the thing, the fact and the next step.
-    status: advisory
   docs-state-facts:
     why: A page of lawcheck docs says what this version does; a promise, praise or a hedge there is read as a fact.
-    status: advisory
 
-# A file that does not keep the rules of its place yet, or has not moved to it, is left out of its type by name: after a ! in paths, or in a type whose name ends with -unmoved, which holds what the file kept before. tests/acceptance/self-law.test.ts fails when a name is added, and when one whose file moved stays.
+# No type leaves a file out by name, after a ! in paths or in a type whose name ends with -unmoved, and tests/acceptance/self-law.test.ts fails when one does.
 types:
   source:
     about: Lawcheck's own code. A file outside every folder below may use nothing.
