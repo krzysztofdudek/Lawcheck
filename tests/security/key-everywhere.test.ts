@@ -179,7 +179,7 @@ test("S3-2: under provider google, a file named with the value of OPENAI_API_KEY
 test('test 2020: a crash whose own text holds the key shows [key], in text and JSON (I-secret-1)', async () => {
   await withSample(async (s, dir) => {
     const hook = join(dir, 'crash.mjs');
-    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) setImmediate(() => { throw new Error(`broke with ${process.env.LAWCHECK_REVIEWER_KEY}`); });\n");
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (!isMainThread) throw new Error(`broke with ${process.env.LAWCHECK_REVIEWER_KEY}`);\n");
     const key = 'sk-test-2020-crash';
     for (const format of [[], ['--json']]) {
       const run = await lawcheck(s, ['check', '--base', 'main', ...format], { LAWCHECK_REVIEWER_KEY: key }, { nodeArgs: ['--import', pathToFileURL(hook).href], expect: { internal: true } });

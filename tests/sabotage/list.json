@@ -1142,5 +1142,21 @@
     "find": "cap === config.maxCalls ?",
     "replace": "cap !== config.maxCalls ?",
     "killedBy": "test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable"
+  },
+  {
+    "id": "crash-text-shows-the-key",
+    "promise": "test 2020",
+    "file": "src/run-ending.ts",
+    "find": "const text = renderErrors([item], { json, hide, command });",
+    "replace": "const text = renderErrors([item], { json, hide: (shown: string) => shown, command });",
+    "killedBy": "test 2020: a crash whose own text holds the key shows [key], in text and JSON (I-secret-1)"
+  },
+  {
+    "id": "request-goes-out-again-without-the-wait",
+    "promise": "test 403",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "if (wait > 0) await machine.sleep(wait);",
+    "replace": "if (wait < 0) await machine.sleep(wait);",
+    "killedBy": "test 403: what openai answers"
   }
 ]
