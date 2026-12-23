@@ -7,7 +7,7 @@ facts:
   - { label: When it checks, text: "In a git hook, in CI, and when you or your agent run `lawcheck check`." }
   - { label: Where, text: "One law reads imports and other uses in twelve languages, from TypeScript and Python to Go and Java. Limits names the forms it misses." }
   - { label: Price, text: "Free and open source under the MIT license. It runs on your machine." }
-  - { label: AI model, text: "Only for rules written in prose, when you run `--review`, through a provider you pick and pay for, or a local Ollama." }
+  - { label: AI model, text: "Only for rules written in prose, when you ask for it, as with `--review`, through a provider you pick and pay for, or a local Ollama." }
 why:
   heading: "Three places can state a rule. One checks it in twelve languages."
   head: ["`CLAUDE.md` or `AGENTS.md`", "Your linter", "The law of Lawcheck"]
