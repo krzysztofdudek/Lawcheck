@@ -31,6 +31,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
 - In Codex, open `/hooks` after the update and trust the hook of Lawcheck again. Codex does not run a changed hook until you do.
 - A finding of a script rule now has a field `amount`, which takes a finite number. 0.1.0 ignored the field, so a rule that already returns an `amount` of another kind, such as a string or `null`, now stops the run with `rule-crashed`. Give the field another name, or leave it out where there is no number.
+- Lawcheck no longer sends `temperature: 0` to `anthropic`, `openai`, `google` and `openai-compatible` when you set no temperature. The model then runs at its own temperature. If your model takes a lower one, its reviews can vary more from run to run than with 0.1.0. To keep 0, write `temperature: 0` under `reviewer` in `.lawcheck/config.yaml`. The passes in `.lawcheck/verdicts` stay valid (`lawcheck docs config`).
 
 ### Added
 
@@ -106,6 +107,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - In a repository whose path holds a `*` or a `\`, `lawcheck try` and `lawcheck explain` cut off the end of the `next:` line.
 - `lawcheck init --json` did not name the command that shows which line makes git ignore the law.
 - A Kotlin file that ends in an annotation, below a property or a class with no body, stopped `lawcheck check` with `step-too-slow` or `memory-too-large` when the run read the file for its uses, as under a `may_use` list. The check now reads the file and judges its uses.
+- Every review with a current model of `anthropic` or `openai` stopped with `reviewer-unreachable` and a message such as `HTTP 400: temperature is deprecated for this model.` These models refuse the temperature of 0 that Lawcheck sent with each request. It now sends one only when you set it. When a service refuses the one you set, the `next:` line names the setting to take out.
+- Every review with `codex` stopped with an error that named `mcp_servers.<name>` when a plugin of Codex brought an MCP server. The review now runs, and starts no MCP server, whether it comes from a plugin or from your configuration.
 
 ## [0.1.0] - 2026-11-27
 

@@ -54,9 +54,8 @@ test('test 47: --review asks once, keeps the failure, and the next plain run rea
       assert.equal(fake.requests.length, 1);
       const request = fake.requests[0]!;
       assert.equal(request.path, '/v1/chat/completions');
-      assert.deepEqual(Object.keys(request.json), ['model', 'messages', 'temperature', 'response_format']);
+      assert.deepEqual(Object.keys(request.json), ['model', 'messages', 'response_format']);
       assert.equal(request.json.model, 'test-model');
-      assert.equal(request.json.temperature, 0);
       assert.deepEqual(request.json.response_format, { type: 'json_object' });
       assert.deepEqual(request.json.messages, [{ role: 'user', content: PROMPT_F }]);
       assert.equal(request.json.messages[0].content, PROMPT_F);

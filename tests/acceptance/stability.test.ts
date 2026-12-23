@@ -72,7 +72,7 @@ test('test 76: the measurement against the fake', async () => {
         assert.equal(document.verdict_format, 'lawcheck-verdict/2');
         assert.equal(document.provider, 'openai-compatible');
         assert.equal(document.model, 'test-model');
-        assert.equal(document.temperature_sent, 0);
+        assert.equal(document.temperature_sent, null);
         assert.equal(document.runs, 10);
         assert.equal(document.note, null);
         measuredShares(document);

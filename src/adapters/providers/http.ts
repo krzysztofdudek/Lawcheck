@@ -78,7 +78,17 @@ export function noAnswer(why: string, base: string): string {
   return `the connection to ${base} gave no answer (${why})`;
 }
 
-function statusFix(status: number, where: Where): string {
+// A model that takes no temperature but its own refuses the one the user set, and says so in its reply.
+function refusesTemperature(status: number, message: string | null, { from }: Where): boolean {
+  return (status === 400 || status === 422) && from?.temperature !== undefined && /temperature/i.test(message ?? '');
+}
+
+function temperatureFix({ from }: Where): string {
+  const { ask, name } = placeOfSetting('temperature', from);
+  return `${ask === '' ? `unset ${name}` : `${ask}take ${name} out`}, so that the model runs at its own temperature`;
+}
+
+function statusFix(status: number, message: string | null, where: Where): string {
   if (status === 401 || status === 403) {
     if (where.keyName !== null) return `check the key in ${where.keyName}`;
     const { ask, name } = placeOfSetting('provider', where.from);
@@ -88,6 +98,7 @@ function statusFix(status: number, where: Where): string {
     const model = checkStep('model', where.from);
     return where.fromVariable ? `check LAWCHECK_REVIEWER_ENDPOINT, ${where.base}; when the address is right, ${model}` : model;
   }
+  if (refusesTemperature(status, message, where)) return temperatureFix(where);
   if (status === 429) return "wait until the provider's rate limit allows another call";
   if (status >= 300 && status < 400) return 'set LAWCHECK_REVIEWER_ENDPOINT to the address that answers without a redirect';
   if (status >= 500) return `wait until the reviewer at ${where.base} works again`;
@@ -169,7 +180,7 @@ export async function post({ url, headers, body }: Request, call: Call): Promise
     return {
       failure: message === null ? status : `${status}: ${message}`,
       resend: response.status === 429 ? 'after-2s' : false,
-      fix: statusFix(response.status, where),
+      fix: statusFix(response.status, message, where),
     };
   }
   try {

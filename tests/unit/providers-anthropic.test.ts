@@ -55,7 +55,7 @@ test('test 65: the request, and the text items joined', async () => {
     assert.equal(seen[0]!.url, '/v1/messages');
     assert.equal(seen[0]!.headers!['x-api-key'], 'l');
     assert.equal(seen[0]!.headers!['anthropic-version'], '2023-06-01');
-    assert.equal(seen[0]!.body, JSON.stringify({ model: 'm', max_tokens: 8192, temperature: 0, messages: [{ role: 'user', content: 'p' }] }));
+    assert.equal(seen[0]!.body, JSON.stringify({ model: 'm', max_tokens: 8192, messages: [{ role: 'user', content: 'p' }] }));
   } finally {
     await new Promise((done) => server.close(done));
   }

@@ -22,7 +22,7 @@ test('reviewer-slice §6: an empty file, or one of comments, sets nothing', () =
 test('reviewer-slice §6: the defaults and every key', () => {
   assert.deepEqual(parseConfig(BASE), { config: { ...DEFAULT_CONFIG, provider: 'openai-compatible', model: 'test-model' } });
   assert.deepEqual(parseConfig('reviewer:\n  provider: claude-code\n'), {
-    config: { ...DEFAULT_CONFIG, provider: 'claude-code', timeout: 300, parallel: 1, temperature: null },
+    config: { ...DEFAULT_CONFIG, provider: 'claude-code', timeout: 300, parallel: 1 },
   });
   assert.deepEqual(
     parseConfig('reviewer:\n  provider: anthropic\n  model: m\n  timeout: 86400\n  temperature: 0.5\n  max_chars: 1\n  parallel: 9\n  max_calls: 0\n'),
@@ -30,11 +30,11 @@ test('reviewer-slice §6: the defaults and every key', () => {
   );
   for (const provider of ['codex', 'gemini-cli', 'copilot-cli'] as const) {
     assert.deepEqual(parseConfig(`reviewer:\n  provider: ${provider}\n`), {
-      config: { ...DEFAULT_CONFIG, provider, timeout: 300, parallel: 1, temperature: null },
+      config: { ...DEFAULT_CONFIG, provider, timeout: 300, parallel: 1 },
     });
   }
-  assert.deepEqual(parseConfig('reviewer:\n  provider: ollama\n  model: m\n'), { config: { ...DEFAULT_CONFIG, provider: 'ollama', model: 'm', timeout: 300 } });
-  assert.deepEqual(parseConfig(`reviewer:\n  provider: codex\n  model: ${'m'.repeat(256)}\n`), { config: { ...DEFAULT_CONFIG, provider: 'codex', model: 'm'.repeat(256), timeout: 300, parallel: 1, temperature: null } });
+  assert.deepEqual(parseConfig('reviewer:\n  provider: ollama\n  model: m\n'), { config: { ...DEFAULT_CONFIG, provider: 'ollama', model: 'm', timeout: 300, temperature: 0 } });
+  assert.deepEqual(parseConfig(`reviewer:\n  provider: codex\n  model: ${'m'.repeat(256)}\n`), { config: { ...DEFAULT_CONFIG, provider: 'codex', model: 'm'.repeat(256), timeout: 300, parallel: 1 } });
   for (const provider of ['openai', 'google'] as const) {
     assert.deepEqual(parseConfig(`reviewer:\n  provider: ${provider}\n  model: m\n`), { config: { ...DEFAULT_CONFIG, provider, model: 'm' } });
   }
@@ -121,7 +121,7 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
     });
     writeFileSync(join(root, LOCAL), 'reviewer:\n  provider: copilot-cli\n  max_calls: 7\n');
     assert.deepEqual(readSettings(root, { LAWCHECK_REVIEWER_PARALLEL: '2', LAWCHECK_REVIEWER_MAX_CHARS: '' }), {
-      config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', model: null, temperature: null, timeout: 10, parallel: 2, maxCalls: 7 },
+      config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', model: null, timeout: 10, parallel: 2, maxCalls: 7 },
       from: { provider: LOCAL, timeout: '.lawcheck/config.yaml', max_calls: LOCAL, parallel: 'LAWCHECK_REVIEWER_PARALLEL' },
       base: null,
       memory: null,
@@ -134,7 +134,7 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
       memory: null,
     });
     // The text of another commit stands in for the config.yaml on disk.
-    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, temperature: null, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL }, base: null, memory: null });
+    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL }, base: null, memory: null });
     for (const [variable, value, message] of [
       ['LAWCHECK_REVIEWER_PROVIDER', 'copilot', /^the provider 'copilot' is unknown/],
       ['LAWCHECK_REVIEWER_MODEL', ' ', /^LAWCHECK_REVIEWER_MODEL takes a non-empty string/],

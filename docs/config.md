@@ -30,7 +30,7 @@ The five providers that call a model over HTTP are `anthropic`, `openai`, `googl
 | `provider` | `anthropic`, `openai`, `google`, `openai-compatible`, `ollama`, `claude-code`, `codex`, `gemini-cli` or `copilot-cli` (`lawcheck docs providers`) | none: no reviewer |
 | `model` | a non-empty string of at most 256 characters with no control character | required for the five HTTP providers; without it the four programs run their own default |
 | `timeout` | an integer of seconds, from 1 to 86400, for one call | 60; 300 for `ollama` and the four programs |
-| `temperature` | a number, at least 0 | 0; the four programs take none |
+| `temperature` | a number, at least 0 | none is sent, so the model runs at its own; 0 for `ollama`; the four programs take none |
 | `max_chars` | an integer, at least 1: the largest prompt sent, in characters | 50000 |
 | `parallel` | an integer, at least 1: requests in flight at once | 4; 1 for the four programs |
 | `max_calls` | an integer, at least 0: the most requests one run sends, a request sent again included | 100 |
@@ -39,7 +39,7 @@ This file sets every key:
 
 ```yaml
 reviewer:
-  provider: anthropic
+  provider: ollama
   model: your-model-id
   timeout: 120
   temperature: 0
@@ -47,6 +47,8 @@ reviewer:
   parallel: 2
   max_calls: 40
 ```
+
+Many models of `anthropic` and `openai` refuse a `temperature` other than 1. When the service refuses the one you set, Lawcheck stops with [`reviewer-unreachable`](codes.md#reviewer-unreachable), and the `next:` line names the setting to take out. Without the setting, a model that takes a lower temperature varies its answers more than at 0.
 
 This file sets `claude-code` with a model and a longer timeout:
 

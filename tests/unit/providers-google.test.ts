@@ -37,7 +37,7 @@ test('test 401: the request: the model in the path, the key in x-goog-api-key an
         ['http://h/v1beta/models/m:generateContent', 'l'],
       ],
     );
-    assert.equal(stub.seen[1]!.body, JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'p' }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }));
+    assert.equal(stub.seen[1]!.body, JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'p' }] }], generationConfig: { responseMimeType: 'application/json' } }));
     assert.ok(stub.seen.every(({ url }) => !url.includes('key')));
   } finally {
     stub.restore();

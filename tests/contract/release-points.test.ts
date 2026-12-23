@@ -334,3 +334,19 @@ test('test 2396: a word of a person is refused, and so is a page that git does n
     await folder.remove();
   }
 });
+
+test('test 2484: the stand-ins refuse a temperature the services refuse and a switch codex refuses, so a build that sends one cannot be asked', async () => {
+  const folder = ownFolder();
+  try {
+    const root = checkout(join(folder.dir, 'root'));
+    edit(root, 'dist/core/settings/settings.js', '    model: null,', '    model: null,\n    temperature: 0,');
+    for (const [reviewer, said] of [['anthropic', 'temperature is deprecated for this model'], ['openai', "'temperature' does not support 0"], ['openai-compatible', "'temperature' does not support 0"]] as const) {
+      await assert.rejects(hashOf(root, reviewer), (error: Error) => error.message.includes(`the build cannot ask a stand-in for ${reviewer}`) && error.message.includes(said));
+    }
+    await hashOf(root, 'ollama');
+    edit(root, 'dist/adapters/providers/codex.js', "'--json', '--disable', 'plugins'", "'--json'");
+    await assert.rejects(hashOf(root, 'codex'), /the build cannot ask a stand-in for codex: .*mcp_servers\.of-a-plugin/);
+  } finally {
+    await folder.remove();
+  }
+});

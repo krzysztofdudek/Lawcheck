@@ -184,7 +184,7 @@ const result = {
   verdict_format: 'lawcheck-verdict/2',
   provider,
   model,
-  temperature_sent: PROGRAMS.includes(provider) ? null : 0,
+  temperature_sent: provider === 'ollama' ? 0 : null,
   note,
   runs: RUNS,
   agreement: { all: agreement(groups.all), clear: agreement(groups.clear), borderline: agreement(groups.borderline) },

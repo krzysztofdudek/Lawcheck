@@ -31,15 +31,16 @@ class ReviewerSettings {
     if (program !== undefined) {
       config.timeout = 300;
       config.parallel = 1;
-      config.temperature = null;
     } else if (config.provider === 'ollama') {
       config.timeout = 300;
+      config.temperature = 0;
     }
     config.timeout = this.integer('timeout', { min: 1, max: 86400, says: 'an integer of seconds from 1 to 86400' }) ?? config.timeout;
     config.maxChars = this.integer('max_chars', AT_LEAST_ONE) ?? config.maxChars;
     config.parallel = this.integer('parallel', AT_LEAST_ONE) ?? config.parallel;
     config.maxCalls = this.integer('max_calls', { min: 0, max: Infinity, says: 'an integer of at least 0' }) ?? config.maxCalls;
-    config.temperature = this.temperature(program) ?? config.temperature;
+    const temperature = this.temperature(program);
+    if (temperature !== null) config.temperature = temperature;
     return config;
   }
 
