@@ -13,7 +13,7 @@ A string holds the text as it is, a file name or a message included. A format ch
 - U+2028 and U+2029, which some programs read as line ends;
 - the format characters of Unicode, except the joiners U+200C and U+200D.
 
-The printed document holds none of these characters raw. A program that parses the document gets the text unchanged. In the text output, Lawcheck writes the same characters as visible escapes, such as `\x1b` and `\u202e` ([Codes](codes.md#escapes-in-the-output)). Lawcheck writes an API key of the reviewer as `[key]` in both outputs.
+The printed document holds none of these characters raw. A program that parses the document gets the text unchanged. In the text output, Lawcheck writes the same characters as visible escapes, such as `\x1b` and `\u202e` ([Codes](codes.md#escapes-in-the-output)). In both outputs, Lawcheck writes `[key]` in place of each key it [hides](providers.md#text-that-leaves-the-machine).
 
 This page names a field of a list's items by its path. `findings.code` is the `code` of each item of `findings`.
 

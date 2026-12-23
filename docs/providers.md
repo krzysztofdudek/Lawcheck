@@ -184,6 +184,8 @@ Lawcheck writes each of those keys as `[key]` wherever it shows text from outsid
 
 Lawcheck shows two kinds of API key as they are: the key in a variable of another provider, and a key shorter than 8 characters. It replaces each exact copy of a hidden key. Lawcheck leaves a prefix of the key, and a copy in percent encoding, unchanged.
 
+An error that Lawcheck does not catch can show a key. Lawcheck prints the text of such an error under the code [`internal`](codes.md#internal), and there it hides only the values of `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY`. A key in another variable, such as `ANTHROPIC_API_KEY`, shows when the text holds it. Look for your key before you put that text in an issue.
+
 A line of `.lawcheck/verdicts` holds a review hash and a rule id ([Reviewer rules](reviewer-rules.md#verdicts)). A person who can commit to the repository can write such a line. Under a law without [`signers`](reviewer-rules.md#signed-passes), Lawcheck reads that line as a pass. Under a law with `signers`, a pass counts only with the signature of a signer the law names. The signing key in `LAWCHECK_SIGNING_KEY` stays on the machine. Lawcheck writes it as `[key]` wherever it would show it. It gives that key to no reviewer program ([Signed passes](reviewer-rules.md#signed-passes)).
 
 Lawcheck keeps the reviewer's messages of a failed review on this machine, in `.lawcheck/.local/failures/`.

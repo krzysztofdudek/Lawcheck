@@ -1131,7 +1131,7 @@ Lawcheck has a fault, such as an exception it does not catch.
 
 **Fix**
 
-Run the command again. If the error stays, report it at https://github.com/krzysztofdudek/Lawcheck/issues with the command and its output.
+Run the command again. If the error stays, report it at https://github.com/krzysztofdudek/Lawcheck/issues with the command and its output. Look for an API key in the output first, because the text of such an error can hold one ([Reviewers and keys](providers.md#text-that-leaves-the-machine)).
 
 **Example**
 
