@@ -62,7 +62,7 @@ $ lawcheck check --full --base main
 
 With `--full`, Lawcheck judges every file outside the change as well. The findings in those files are debt. Each finding of debt is a warning, whatever the status of its rule. So without `--strict`, debt never changes the exit code.
 
-Lawcheck prints the debt block after the findings of the change. The block has its own count of findings, files, waivers and unresolved uses. In `--json` each finding of debt has `debt: true`.
+Lawcheck prints the debt block after the findings of the change. The block has its own count of findings, files, waivers and unresolved uses. The files whose uses no reader reads stand apart in it, because they break nothing ([`uses-not-read`](languages.md#uses-not-read)). In `--json` each finding of debt has `debt: true`.
 
 With `--strict`, Lawcheck judges every file as `--full` does. A finding of debt is then an error when the same finding inside the change would be one. A finding of an `enforced` rule in an old file is an error. The run then exits 1. A finding of an `advisory` rule stays a warning. So does a finding that is a warning in the change, such as `waiver-unused`. A run can fail only on debt. Its first line then counts the errors in debt apart from the change: `lawcheck: FAIL  3 changed files (against main), 2 errors in debt`. Use `--strict` where a team has paid its debt. Each new breach then turns the branch red until someone fixes it.
 

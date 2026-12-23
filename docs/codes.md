@@ -1216,11 +1216,11 @@ A file falls under the `may_use` list of its own type, or of the nearest type ab
 
 **Typical cause**
 
-A type's `paths` take files in a language that Lawcheck has no reader for, such as `.json` files.
+A type's `paths` take files in a language that Lawcheck has no reader for, such as `.swift` files. Lawcheck never gives this warning for documents and data files, such as `.md` and `.json` ([Languages and uses](languages.md#uses-not-read)).
 
 **Fix**
 
-Leave the files out of the type with a `!` pattern, such as `"!src/**/*.json"`. `lawcheck docs languages` lists what Lawcheck reads.
+Leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
 
 **Example**
 
@@ -1228,7 +1228,7 @@ Leave the files out of the type with a `!` pattern, such as `"!src/**/*.json"`. 
 $ lawcheck check --base main
 lawcheck: PASS  1 warning in 1 changed file (against main)
 
-.lawcheck/law.yaml:17  warning[uses-not-read]  1 file of type library is not read for uses: 1 .json
+.lawcheck/law.yaml:17  warning[uses-not-read]  1 file of type library is not read for uses: 1 .swift
   why:  a restriction that cannot be checked is not shown as kept
 ```
 
