@@ -63,6 +63,7 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 - A test file beside the code, such as `src/db/orders_test.go` or `src/db/orders.spec.ts` in the folder `src/db/`, stays in the type of that folder.
 - Never make a type of files from several folders, other than the tests, such as every `__init__.py` or every helper. Never put folders of different jobs into one type, such as the controllers with the database code.
 - Files that are not code in a language Lawcheck reads, such as images, styles, data, notes or shell scripts, get no type. When code imports some of them, one type, named assets, takes those files, with no list. Say why in the final message.
+- Give a type of scripts with no ending in their names a [`language`](law.md#language), such as `language: python`.
 - Give each type one `about` sentence that says what its files do. Read two or three of its files first, so the sentence is true of them.
 - Decide yourself for generated code, vendored code and build scripts, and say each decision in the final message.
 - Generated or vendored code inside a code folder, that no typed code uses, goes under `ignored`, so no type takes it. Name each pattern of `ignored` to the user ([The law file](law.md#ignored)). `ignored` holds nothing else.

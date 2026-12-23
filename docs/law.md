@@ -26,6 +26,7 @@ The law file holds at most 1 MiB, 10,000 rules and 1,000 types, subtypes include
 | `content` | type | a regular expression |
 | `rules` | type | rule ids |
 | `may_use` | type | type ids |
+| `language` | type | a language id |
 | `types` | type | type id to subtype |
 | `waivers` | type | `true` or `false` |
 
@@ -42,7 +43,7 @@ In YAML, an anchor such as `&base` marks a value. An alias such as `*base` stand
 
 Lawcheck stops with `law-invalid` when a type holds itself through an alias. For example, a subtype `again: *source` under `source: &source` makes `source` hold itself.
 
-The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `may_use` and `waivers`:
+The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `may_use`, `waivers` and `language`:
 
 ```yaml
 lawcheck: 0.1.0
@@ -291,6 +292,18 @@ next: fix apps/shop/src/db/orders.ts:3
 ```
 
 `apps/shop/src/main.ts`, which starts the shop, matches no subtype, so its type is `shop`. `shop` has no list, and `main.ts` may use every layer. No layer names `shop`, so none may use `main.ts`.
+
+### language
+
+`language` says in which language Lawcheck reads the files of the type whose name has no ending, such as `tools/deploy`. It takes one of the ids of `lawcheck docs languages`, such as `python`. Another value is `law-invalid`. A subtype without the key takes the language of the nearest type above it that has one, and a subtype may set its own.
+
+A name that shows the language says it alone: a `.py` file is read as Python and `Rakefile` as Ruby under every `language`. A name with another ending, such as `README.md`, stays as it is. A dot that opens a name starts no ending, so `.deploy` has none. Without `content`, the type takes every file its `paths` match, so a `LICENSE` there is read as the language too. Lawcheck never reads the first line of a file to find its language. To take only the files that start with a line such as `#!/usr/bin/env python3`, give the type `content: "^#!.*python"`.
+
+A file read this way has what every file of that language has: a [syntax tree](script-rules.md#the-syntax-tree), its uses, `may_use`, and in Java, Kotlin, C#, Ruby and Rust the names it declares. `lawcheck explain <path>` names the language and the type that gives it.
+
+A use of such a file is found when the language names the file whole, or names it by a name the file declares: an `#include` with quotes in C and C++, a `require __DIR__ . "/..."` in PHP, a class of a Ruby file. An import written without an ending does not reach it, because Lawcheck looks for that name with an ending of the language. This holds for `import './deploy'` in JavaScript, `from . import deploy` in Python and `require_relative 'deploy'` in Ruby. Lawcheck counts such a use as [unresolved](languages.md#unresolved-uses).
+
+Lawcheck 0.1.0 stops on the key, so update it on each machine and in CI before you write `language`.
 
 ### types
 

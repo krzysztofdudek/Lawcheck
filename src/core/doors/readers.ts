@@ -18,6 +18,8 @@ export interface Owners {
   bytes: Read;
   ownerOf: (path: string) => string | undefined;
   typeOf: (path: string) => string | null;
+  // The language the type of the file names, for a file whose name shows none.
+  languageOf?: (path: string) => string | null;
 }
 
 export interface ToReadForUses {
@@ -89,7 +91,7 @@ export interface ReadersDoor {
   languages: readonly string[];
   loadGrammars(grammarDir?: string): Promise<ErrorItem | null>;
   siblingsOf(files: string[]): Siblings;
-  readerOf(path: string, text: string, siblings: Siblings): Reader;
+  readerOf(path: string, text: string, siblings: Siblings, declared?: string | null): Reader;
   open(files: ToOpen): OpenReader;
   wholeTree(files: FilesRead, file: RuleFileText): Promise<WholeTree>;
 }

@@ -798,7 +798,7 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 Start with the rules whose message says "had not finished". Edit them so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
 
-Leave a rule that "had not started" as it is. It ran on no file, so its speed is unknown. On a machine that runs one rule at a time, one slow rule keeps every later rule waiting, and the error names them all. To see which rule is slow, run [`lawcheck try`](slow-check.md#_3-run-each-script-rule-alone) with each rule alone.
+Leave a rule that "had not started" as it is. It ran on no file, so its speed is unknown. On a machine that runs one rule at a time, one slow rule keeps every later rule waiting, and the error names them all. To see which rule is slow, run [`lawcheck try`](slow-check.md#_3-run-each-script-rule-alone) with each rule alone. When every rule the error names had not started, the `next:` line asks for the rules that ran before them to take less time.
 
 **Example**
 
@@ -1234,7 +1234,7 @@ A type's `paths` take files in a language that Lawcheck has no reader for, such 
 
 **Fix**
 
-Leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
+For files whose name has no ending, such as `tools/deploy`, name their language with [`language`](law.md#language) on the type. Otherwise leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
 
 **Example**
 

@@ -23,11 +23,12 @@ interface ToRead {
   bytes: Read;
   read: { path: string; view: ScriptView | null }[];
   siblings: Siblings;
+  languageOf?: ((path: string) => string | null) | undefined;
   isKnown: (group: string) => boolean;
 }
 
 // A language of a name-binding group names no file in its imports, so a use is found only once every file of the group has said what it declares.
-export function planOf({ files, bytes, read, siblings, isKnown }: ToRead): Plan {
+export function planOf({ files, bytes, read, siblings, languageOf, isKnown }: ToRead): Plan {
   const parses = new Map<string, Parse>();
   for (const { path, view } of read) {
     if (view !== null) parses.set(path, { path, view, declarations: false, uses: true });
@@ -37,7 +38,7 @@ export function planOf({ files, bytes, read, siblings, isKnown }: ToRead): Plan 
   if (toLearn.size === 0) return { parses, groups, toLearn };
   for (const path of files) {
     if (isComponent(path)) continue;
-    const language = languageOfPath(path, siblings);
+    const language = languageOfPath(path, siblings, languageOf?.(path));
     if (language === null || !toLearn.has(groupOf(language) ?? '')) continue;
     const known = parses.get(path);
     if (known !== undefined) {

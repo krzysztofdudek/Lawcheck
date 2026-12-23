@@ -223,13 +223,14 @@ For a directory, these fields follow `schema` and `subject`:
 | `types.type` | the type, or null |
 | `types.files` | its count of files |
 
-For a type, these fields follow `schema` and `subject`: `chain`, `about`, `may_use`, `rules` (without `review`) and `files`. They have the meanings above. The document of a type also holds four fields of its own:
+For a type, these fields follow `schema` and `subject`: `chain`, `about`, `may_use`, `rules` (without `review`) and `files`. They have the meanings above. The document of a type also holds five fields of its own:
 
 | Field | Value |
 |---|---|
 | `id` | the type |
 | `paths` | its patterns, as the law writes them |
 | `content` | its `content`, or null |
+| `language` | the [language](law.md#language) its files without an ending are read as, its own or that of the nearest type above it, or null |
 | `subtypes` | the ids of its subtypes |
 
 `waivers` is false when the type's files take no waivers, else true. `files` lists the paths of the type's files.

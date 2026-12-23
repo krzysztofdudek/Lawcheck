@@ -121,7 +121,7 @@ The tree is absent in two cases:
 
 | `absent` | When |
 |---|---|
-| `no-reader` | no reader reads the file's language ([Languages and uses](languages.md)), or a Vue or Svelte file has no script block |
+| `no-reader` | no reader reads the file's language ([Languages and uses](languages.md)) and its type names none with [`language`](law.md#language), or a Vue or Svelte file has no script block |
 | `reader-failed` | Lawcheck cannot load the grammar of the language, or the parser fails on the file |
 
 An absent tree stops nothing. The rule decides what to report for that file.

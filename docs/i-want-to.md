@@ -35,6 +35,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [understand and fix a forbidden-use finding](forbid-a-use.md#_4-check-it)
 - [understand an unresolved use](forbid-a-use.md#_8-check-it-with-the-new-import)
 - [handle a file in a language Lawcheck does not read](forbid-a-use.md#_10-check-the-whole-folder)
+- [check scripts whose names have no ending, such as `tools/deploy`](law.md#language)
 - [keep code away from a folder, such as copies of other repositories](law.md#a-use-of-an-ignored-file)
 - [let code import stylesheets and other files that are not code](law.md#a-use-of-an-ignored-file)
 - [guard the layers inside one application](law.md#layers-inside-one-application)

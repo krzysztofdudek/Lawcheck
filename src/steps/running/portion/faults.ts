@@ -1,16 +1,25 @@
 import { Stop } from '../../../core/report/errors.js';
+import { thenCheck } from '../../../core/report/next-steps.js';
 import type { ErrorItem } from '../../../core/report/shapes.js';
 import { tooManyFindings } from '../../../core/rule-answers/budget.js';
 import type { FindingBudget } from '../../../core/rule-answers/budget.js';
+import { slowMessage } from '../../../core/rule-answers/outcome-error.js';
 
 // The steps of a portion in their order. The error a run reports is the one of the earliest step, whichever portion met it, so the size of a portion does not decide what a run says.
 export const STEP = { rules: 0, companions: 1, uses: 2, waivers: 3, reviews: 4, added: 5 } as const;
 
 type Step = (typeof STEP)[keyof typeof STEP];
 
+// A rule that never started is not a slow one, and where no rule was stopped on a file, the time went to those that ran before.
+function nextOfUnstarted(errors: ErrorItem[]): string | undefined {
+  const slow = errors.filter(({ code }) => code === 'rules-too-slow');
+  if (slow.length === 0 || slow.some(({ message }) => message !== slowMessage('not started'))) return undefined;
+  return thenCheck('make the rules that ran before these take less time, or ask the user to narrow the types that list them');
+}
+
 // A rule about the whole project that used up the time the rules share leaves none for the others, so each of them ends with its step.
 function withOneCause(errors: ErrorItem[]): ErrorItem[] {
-  const next = errors.find(({ code, next: own }) => code === 'rules-too-slow' && own !== undefined)?.next;
+  const next = errors.find(({ code, next: own }) => code === 'rules-too-slow' && own !== undefined)?.next ?? nextOfUnstarted(errors);
   return next === undefined ? errors : errors.map((error) => (error.code === 'rules-too-slow' ? { ...error, next } : error));
 }
 
@@ -56,7 +65,7 @@ export class Faults {
     if (crashes.length > 0) throw new Stop(crashes);
     if (rules?.passed() === true) throw new Stop(tooManyFindings(rules));
     const { thrown } = this;
-    const refused = this.errorsAt(STEP.companions);
+    const refused = withOneCause(this.errorsAt(STEP.companions));
     if (refused.length > 0 && thrown?.step !== STEP.companions) throw new Stop(refused);
     if (thrown !== null) throw thrown.error;
   }

@@ -1,3 +1,4 @@
+import { LANGUAGES } from '../../core/law/languages.js';
 import { errorItem } from '../../core/report/errors.js';
 import { primaryExtensionForLanguage } from '@chrisdudek/runes/grammars';
 import type { ErrorItem } from '../../core/report/shapes.js';
@@ -6,7 +7,7 @@ import { GRAMMARS } from '../own-files/package.js';
 import { RUNES } from './runes.js';
 import type { Host, Runes } from './runes.js';
 
-export const LANGUAGES = ['typescript', 'tsx', 'javascript', 'python', 'go', 'rust', 'java', 'kotlin', 'csharp', 'c', 'cpp', 'php', 'ruby'];
+export { LANGUAGES };
 
 // Runes tells the developer of Lawcheck to run its build, which no user of an installed Lawcheck can do.
 function grammarProblem(language: string, error: unknown): string {

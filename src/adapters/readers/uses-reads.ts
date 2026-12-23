@@ -1,7 +1,7 @@
 import { Stop } from '../../core/report/errors.js';
 import type { Use } from '../../core/uses/use.js';
 import { groupOf, readerOf } from './choose-reader.js';
-import type { ScriptView, ReadOutcome, RuleFileText, RuleUse, RuleUses } from '../../core/doors/readers.js';
+import type { Reader, ScriptView, ReadOutcome, RuleFileText, RuleUse, RuleUses } from '../../core/doors/readers.js';
 import type { UsesOfRun } from './read-uses.js';
 import type { Reading } from './rule-asks.js';
 
@@ -34,7 +34,7 @@ export class UsesReads {
   forRule(bound: RuleFileText[], asker: string | undefined): (file: RuleFileText) => Promise<RuleUses> {
     let asked = false;
     return async (file) => {
-      const reader = readerOf(file.path, file.text, this.reading.siblings, this.reading.runes);
+      const reader = this.readerOf(file);
       if (!reader.reader) return { uses: null, absent: 'no-reader' };
       if (!asked) {
         asked = true;
@@ -42,6 +42,11 @@ export class UsesReads {
       }
       return (await this.answers.get(file.path)) ?? FAILED;
     };
+  }
+
+  private readerOf({ path, text }: RuleFileText): Reader {
+    const { siblings, runes, input } = this.reading;
+    return readerOf(path, text, siblings, { declared: input.languageOf?.(path), runes });
   }
 
   private readBound(bound: RuleFileText[], asker: string | undefined): void {
@@ -58,7 +63,7 @@ export class UsesReads {
   }
 
   private judgedOf({ path, text }: RuleFileText): Judged[] {
-    const reader = readerOf(path, text, this.reading.siblings, this.reading.runes);
+    const reader = this.readerOf({ path, text });
     return reader.reader ? [{ path, view: reader.view }] : [];
   }
 

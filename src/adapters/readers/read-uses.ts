@@ -17,7 +17,7 @@ import type { Host, Runes } from './runes.js';
 import { readerFailure, ReadStopped, Unreadable } from './unreadable.js';
 import type { Owners, ReadOutcome, Siblings, ToReadForUses, UsesFound } from '../../core/doors/readers.js';
 
-export interface UsesOfRunInput extends Pick<Owners, 'bytes' | 'ownerOf'> {
+export interface UsesOfRunInput extends Pick<Owners, 'bytes' | 'ownerOf' | 'languageOf'> {
   root: string;
   files: string[];
   record: StepRecord;
@@ -66,11 +66,11 @@ export class UsesOfRun {
   }
 
   private async readAll(read: ToReadForUses[], { asker, ownFailures = false }: HowToRead): Promise<UsesFound> {
-    const { files, bytes, siblings, names } = this.input;
+    const { files, bytes, siblings, languageOf, names } = this.input;
     const uses = new Map<string, Use[]>(read.map((file) => [file.path, this.resolvedOf(file) ?? []]));
     const left = read.filter((file) => file.view !== null && this.resolvedOf(file) === null);
     if (left.length === 0) return { uses, unreadable: [] };
-    const plan = planOf({ files, bytes, read: left, siblings, isKnown: (group) => names.groups.has(group) });
+    const plan = planOf({ files, bytes, read: left, siblings, languageOf, isKnown: (group) => names.groups.has(group) });
     await this.extract(plan, asker);
     const { resolution } = this;
     const from = resolution.unreadable.length;
