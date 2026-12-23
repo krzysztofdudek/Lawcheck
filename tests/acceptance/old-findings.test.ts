@@ -3,39 +3,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { check, findingLines, git, read, write } from './helpers.ts';
-import { bothWays, errorsOf, FOO, headOf, lawOf, lines, notesOf, onBranch, put, rulePath, typeOf, word } from './old-findings-shared.ts';
-
-const EXAMPLE = {
-  '.lawcheck/law.yaml': `lawcheck: 0.1.0
-rules:
-  functions-stay-small:
-    why: A function read whole is changed safely.
-  named-numbers:
-    why: A number without a name hides what it counts.
-types:
-  orders:
-    paths: ["src/orders/**"]
-    rules: [functions-stay-small, named-numbers]
-`,
-  [rulePath('functions-stay-small')]: `export async function check({ files: [file] }) {
-  const { root } = await file.tree();
-  return root.children.filter(({ type }) => type === 'function_declaration').flatMap(({ line, start, end }) => {
-    const text = file.text.slice(start, end);
-    const amount = text.split('\\n').length;
-    return amount > 60 ? [{ line, amount, message: \`the function \${/function (\\w+)/.exec(text)[1]} holds {amount} lines, and 60 may stand\` }] : [];
-  });
-}
-`,
-  [rulePath('named-numbers')]: "export function check({ files: [file] }) {\n  return file.lines.flatMap((text, at) => (/wait\\(\\d+\\)/.test(text) ? [{ line: at + 1, message: 'uses a number without a name' }] : []));\n}\n",
-};
-
-// The function starts on line 10, and the numbers stand from line 38 on.
-function parse(length: number, numbers: number, name = 'step'): string {
-  const body = Array.from({ length: length - 2 }, (_, at) => (at >= 27 && at < 27 + numbers ? `  wait(${at});` : `  ${name}${at}();`));
-  return lines(...Array.from({ length: 9 }, (_, at) => `// line ${at + 1}`), 'function parse() {', ...body, '}');
-}
-
-const PARSE = 'src/orders/parse.ts';
+import { bothWays, errorsOf, EXAMPLE, FOO, headOf, lawOf, lines, notesOf, onBranch, PARSE, parse, put, rulePath, typeOf, word } from './old-findings-shared.ts';
 
 test('test 2040: a function that grew from 80 lines to 85 and a fourth unnamed number block, and the three old numbers are debt', async () => {
   await onBranch({ ...EXAMPLE, [PARSE]: parse(80, 3) }, async (repo) => {

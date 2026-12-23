@@ -57,3 +57,36 @@ export async function bothWays(repo: string): Promise<{ change: Counted; code: n
   assert.equal(change.code, full.code);
   return { change: a!, code: change.code };
 }
+
+// The example of docs/change.md.
+export const EXAMPLE = {
+  '.lawcheck/law.yaml': `lawcheck: 0.1.0
+rules:
+  functions-stay-small:
+    why: A function read whole is changed safely.
+  named-numbers:
+    why: A number without a name hides what it counts.
+types:
+  orders:
+    paths: ["src/orders/**"]
+    rules: [functions-stay-small, named-numbers]
+`,
+  [rulePath('functions-stay-small')]: `export async function check({ files: [file] }) {
+  const { root } = await file.tree();
+  return root.children.filter(({ type }) => type === 'function_declaration').flatMap(({ line, start, end }) => {
+    const text = file.text.slice(start, end);
+    const amount = text.split('\\n').length;
+    return amount > 60 ? [{ line, amount, message: \`the function \${/function (\\w+)/.exec(text)[1]} holds {amount} lines, and 60 may stand\` }] : [];
+  });
+}
+`,
+  [rulePath('named-numbers')]: "export function check({ files: [file] }) {\n  return file.lines.flatMap((text, at) => (/wait\\(\\d+\\)/.test(text) ? [{ line: at + 1, message: 'uses a number without a name' }] : []));\n}\n",
+};
+
+// The function starts on line 10, and the numbers stand from line 38 on.
+export function parse(length: number, numbers: number, name = 'step'): string {
+  const body = Array.from({ length: length - 2 }, (_, at) => (at >= 27 && at < 27 + numbers ? `  wait(${at});` : `  ${name}${at}();`));
+  return lines(...Array.from({ length: 9 }, (_, at) => `// line ${at + 1}`), 'function parse() {', ...body, '}');
+}
+
+export const PARSE = 'src/orders/parse.ts';

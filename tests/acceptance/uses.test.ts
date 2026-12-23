@@ -14,6 +14,7 @@ const TEST82 = {
       file: 'src/core/report.ts', line: 2, type: 'library',
       message: 'library may not use command (src/cli/main.ts); it takes may_use [library] from source',
       amount: null,
+      before: null,
       why: "a type's may_use names every type its files may use",
     },
   ],
@@ -75,11 +76,11 @@ test('test 82: the same with --json', async () => {
 test('test 83: a forbidden use outside the change is debt', async () => {
   await withU(
     async (u) => {
-      append(u, 'src/core/tax.ts', '// end\n');
+      write(u, 'src/core/more.ts', '// TODO later\n');
       const test7 = [
         'lawcheck: PASS  1 warning in 1 changed file (against main)',
         '',
-        'src/core/tax.ts:1  warning[no-todo]  TODO without an issue number',
+        'src/core/more.ts:1  warning[no-todo]  TODO without an issue number',
         '  why:  A TODO without an issue number gets forgotten.',
         '',
       ].join('\n');
@@ -92,11 +93,12 @@ test('test 83: a forbidden use outside the change is debt', async () => {
         test7 +
           [
             '',
-            'debt (outside this change): 3 findings in 3 files',
+            'debt (outside this change): 4 findings in 4 files',
             'src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log',
             '  why:  Only the command layer writes to the terminal.',
             'src/core/report.ts:2  warning[forbidden-use]  library may not use command (src/cli/main.ts); it takes may_use [library] from source',
             WHY,
+            'src/core/tax.ts:1  warning[no-todo]  TODO without an issue number',
             'tools/release.mjs:2  warning[no-todo]  TODO without an issue number',
             '',
           ].join('\n'),

@@ -51,6 +51,7 @@ Two runs in one process share nothing when each has its own `Keys` and its own c
 |---|---|
 | `src/commands/check/check.ts` | the command `check`: the order of its steps, and the findings each of them gives |
 | `src/commands/check/options.ts`, `src/commands/check/front.ts` | its options with the commands its next steps name, and the law and the files it opens |
+| `src/commands/check/old.ts` | the old findings of the changed files, moved to the debt |
 | `src/commands/check/notes.ts`, `src/commands/check/answer.ts` | the notes of the report, and the report as text, as JSON and as the SARIF file |
 | `src/commands/explain/explain.ts` | the command `explain`, and its answer for a file that is there |
 | `src/commands/explain/typed.ts`, `src/commands/explain/untyped.ts`, `src/commands/explain/absent.ts` | what it says of the type of a file, of a file with no type, and of a path with no file |
@@ -100,7 +101,8 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/review/masking.ts` | a text with each given key written as `[key]` |
 | `src/core/judgement/judge.ts` | the report, made from what a run judged and what it found |
 | `src/core/judgement/next.ts` | the findings that block, and the next step of the report |
-| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved; no run uses them yet ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
+| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts`, `src/core/judgement/new-lines.ts` | which findings of a file its old text had, which added file is a deleted one that moved, and which lines the old text did not have ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
+| `src/core/judgement/settle.ts` | which findings need the old text, and the report with the old ones in the debt |
 
 `src/core/doors/` declares each door to the outside that a thread hands to the steps: what it offers, the shapes that pass through it, and the errors it throws. It does nothing itself:
 
@@ -130,6 +132,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 |---|---|
 | `src/runner/runner.ts` | the runner process: loads one rule after another and answers the tool's calls |
 | `src/runner/trace.ts` | the runner's record of what a rule leaves for the next rule of that runner, and the ending of module URLs that keeps each rule's modules apart |
+| `src/runner/reads.ts` | whether a rule had a way to read files of its own |
 | `src/runner/network.ts`, `src/runner/imports.ts` | the functions of Node that the runner closes, and the import that led to a module Node cannot find |
 | `src/runner/pending.ts` | the timers, requests and waits that a call leaves behind |
 | `src/runner/asks.ts`, `src/runner/returned.ts`, `src/runner/error-text.ts` | what a rule asks the tool for, the size of what it returned, and its error as text |
@@ -161,7 +164,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/processes/end-program.ts`, `src/adapters/processes/process-table.ts`, `src/adapters/processes/process-lists.ts` | ends a process tree, and finds one in the process list of Windows |
 | `src/adapters/git/git.ts`, `src/adapters/git/channel.ts` | one git command, and both ends of its channel between the threads |
 | `src/adapters/git/questions.ts`, `src/adapters/git/change.ts`, `src/adapters/git/nested.ts`, `src/adapters/git/links.ts` | the file list and the base, the change, the repositories inside the work tree, and the tracked links |
-| `src/adapters/git/blobs.ts` | the files of a commit and their text |
+| `src/adapters/git/blobs.ts`, `src/adapters/git/converted.ts` | the files of a commit and their text, and which of them git keeps in another form |
 | `src/adapters/git/next-steps.ts` | the git commands a next step gives the user |
 | `src/adapters/rule-host/rule-host.ts`, `src/adapters/rule-host/rule-run.ts`, `src/adapters/rule-host/runners.ts` | shares the runners between the rules, drives one rule in a runner, and starts and ends the runners |
 | `src/adapters/rule-host/clock.ts` | the time of each call |
@@ -223,6 +226,9 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/running/portion/uses.ts`, `src/steps/running/portion/waivers-read.ts` | the uses of the files judged, and the waivers with those the change adds |
 | `src/steps/running/portion/review-state.ts` | the state of each review, and the prompt, which is built when it is sent, from the files read again |
 | `src/steps/running/portion/spending.ts` | the budget of findings that the steps share |
+| `src/steps/running/portion/old-judged.ts` | the old texts of the files in which something was found, judged after the last portion in portions of their own ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
+| `src/steps/running/portion/old-texts.ts`, `src/steps/running/portion/old-state.ts` | the files as the base had them: their texts, their types, the moved ones, and what a rule sees of them |
+| `src/steps/running/portion/old-rules.ts` | the script rules on the old texts, in runners of their own, and what cannot be compared |
 
 A check judges its files in portions of 8 MiB, so what it holds of their texts, trees and uses does not grow with the repository ([decision 245](decisions.md#245-a-run-judges-its-files-in-portions)). `try`, `explain --rule` and `doctor` go through the same portions. This table says what each module does for it, and what is still to come:
 

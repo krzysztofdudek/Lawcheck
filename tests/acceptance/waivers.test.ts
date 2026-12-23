@@ -95,17 +95,17 @@ test('test 36: waivers outside the change count in the debt heading', async () =
   await withSample(async (s) => {
     edit(s);
     const run = await check(s, '--full', '--base', 'main');
-    assert.equal(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error, 2 warnings in 3 changed files (against main)');
-    assert.ok(run.stdout.split('\n').includes('debt (outside this change): none'), run.stdout);
-    assert.equal(run.code, 1);
+    assert.equal(run.stdout.split('\n')[0], 'lawcheck: PASS  3 changed files (against main)');
+    assert.ok(run.stdout.split('\n').includes('debt (outside this change): 3 findings in 3 files'), run.stdout);
+    assert.equal(run.code, 0);
   });
   await withSample(
     async (s) => {
       edit(s);
       const run = await check(s, '--full', '--base', 'main');
-      assert.equal(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error, 2 warnings in 3 changed files (against main)');
-      assert.ok(run.stdout.split('\n').includes('debt (outside this change): none, 1 waiver'), run.stdout);
-      assert.equal(run.code, 1);
+      assert.equal(run.stdout.split('\n')[0], 'lawcheck: PASS  3 changed files (against main)');
+      assert.ok(run.stdout.split('\n').includes('debt (outside this change): 3 findings in 3 files, 1 waiver'), run.stdout);
+      assert.equal(run.code, 0);
     },
     { onMain: (s) => append(s, 'src/cli/main.ts', '// TODO later lawcheck-waive no-todo -- a demo\n') },
   );

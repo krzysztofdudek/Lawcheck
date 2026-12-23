@@ -63,7 +63,7 @@ const FROM_RUNNER = [
   { kind: 'result', value: [{ message: 'm' }], left: false },
   { kind: 'ask', id: 3, what: 'tree' },
   { kind: 'ask', id: 4, what: 'uses' },
-  { kind: 'finished', clean: true },
+  { kind: 'finished', clean: true, reads: 'none' },
 ];
 
 test('test 1528: each message between the tool and a runner of script rules reads back as it was sent, and a message that its side never sends reads as nothing', () => {

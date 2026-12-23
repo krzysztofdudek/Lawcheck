@@ -74,7 +74,7 @@ async function reportOf(options: CheckOptions, context: CommandContext): Promise
 }
 
 function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { root, files, chosen, baseSetting }: Front): Change {
-  if (chosen !== null) return { base: null, from: null, changed: new Set(chosen) };
+  if (chosen !== null) return { base: null, from: null, fork: null, changed: new Set(chosen) };
   return theChange(git, { root, files, option: base, env, setting: baseSetting, full });
 }
 

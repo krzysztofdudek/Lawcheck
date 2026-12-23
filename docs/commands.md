@@ -208,13 +208,13 @@ With paths or patterns, `check` judges only the files you name, changed or not. 
 
 ### --full
 
-With `--full`, `check` judges every file, the files outside the change included. It lists their findings as [debt](concepts.md#debt). Every finding of debt is a warning, so debt does not fail the check. `--strict` changes that.
+With `--full`, `check` judges every file, the files outside the change included. It lists their findings as [debt](concepts.md#debt), together with the [old findings](change.md#old-findings-and-new-ones) of the changed files. A check without `--full` only counts those in its first line, as `3 findings in debt`. Every finding of debt is a warning, so debt does not fail the check. `--strict` changes that.
 
 `--full` is a deliberate audit of the whole code, which you run on purpose. CI judges only the change on purpose, so that people see findings only about what they change ([CI and git hooks](ci.md#_2-add-the-workflow)).
 
 ### --strict
 
-With `--strict`, `check` judges every file as `--full` does. It holds the debt to the standard of the change. A finding of debt is an error when the same finding inside the change would be one: a finding of an `enforced` rule, a `forbidden-use`, or a waiver with no reason. A finding of an `advisory` rule stays a warning.
+With `--strict`, `check` judges every file as `--full` does. It holds the debt to the standard of the change, in the changed files too. A finding of debt is an error when the same finding, new in the change, would be one: a finding of an `enforced` rule, a `forbidden-use`, or a waiver with no reason. A finding of an `advisory` rule stays a warning.
 
 The run exits 1 on an error in debt. The first line counts those errors apart, as `2 errors in debt`. A run with no such debt passes. `--strict` includes `--full`, so giving both is the same as giving `--strict`. `--strict` takes the other flags of `check`, and no paths.
 

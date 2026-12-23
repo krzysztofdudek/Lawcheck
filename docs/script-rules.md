@@ -188,17 +188,30 @@ When the reader fails, these files get `reader-failed`:
 - `message` is a non-empty string of at most 4,096 characters. Lawcheck turns a line break in it into a space. A finding with no `message`, or an empty one, makes the rule [`rule-crashed`](#rule-crashed). So does a `message` that is not a string, such as the number `42`, and the message of the crash then names that value.
 - `line` is optional. When present, it is an integer from 1 to the number of lines of the file. A finding without `line`, or with a `line` of `null`, is about the whole file. Any other value of `line`, such as a string like `'2'`, a bigint or `1.5`, makes the rule [`rule-crashed`](#rule-crashed). The message names the value.
 - `file` is optional. Its one allowed value is the `path` of the call.
-- `amount` is optional. It is a number where larger is worse, such as the lines of a function, and Lawcheck writes it where the message holds `{amount}`. For a limit from below, such as test coverage, give how far the value falls short. Any other value than a finite number, such as infinity, a string or `null`, makes the rule [`rule-crashed`](#rule-crashed).
+- `amount` is optional. It is a number where larger is worse, such as the lines of a function, and Lawcheck writes it where the message holds `{amount}`. Lawcheck compares it with the number at the base, so [a number may only fall](#a-number-that-may-only-fall). For a limit from below, such as test coverage, give how far the value falls short. Any other value than a finite number, such as infinity, a string or `null`, makes the rule [`rule-crashed`](#rule-crashed).
 
 A rule that finds a function of 85 lines returns `{ line: 12, message: 'a function holds {amount} lines, and 60 may stand', amount: 85 }`, and Lawcheck prints `a function holds 85 lines, and 60 may stand`. It writes the number in digits, with no exponent, rounded to 15 significant digits, so `0.1 + 0.2` is written `0.3`. The `amount` in the [JSON](json.md) is the number as the rule gave it. A message with `{amount}` and no `amount` is printed as written, and so is a message that has an `amount` and no `{amount}`. The limit of 4,096 characters holds for the message as the rule returns it, and again with the number in it.
 
 Lawcheck ignores other fields, whatever they hold. A rule that returns an empty list reports no finding. Together, the rules of one run may return at most 200,000 findings and 16 MiB of messages. A run past either limit stops with `too-many-findings`. The error names each rule with the number of findings it returned.
+
+### A number that may only fall
+
+Lawcheck compares each finding in a changed file with those the same rule finds in the text the file had at the [base](concepts.md#base) ([Old findings and new ones](change.md#old-findings-and-new-ones)). Give a finding that measures something its number as `amount`, and write `{amount}` in the message. Lawcheck then compares the messages without the number, and the numbers by size:
+
+- a function of 80 lines that now has 75, or still 80, is [debt](concepts.md#debt) and passes;
+- one that now has 85 fails, and the message ends with `; 80 before this change`.
+
+Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself gives a new message each time the number changes, so its finding fails also when the number fell.
+
+Keep the number of a line out of the message. A message such as `repeats line 12` changes when a line above it is added, and the old finding then counts as new.
 
 ## Calls
 
 Lawcheck calls `check` once for each file of the run whose type, or a type above it, lists the rule. It makes the calls in path order, one call at a time. A [plain `lawcheck check`](concepts.md#plain-check) passes the rule the files of the [change](concepts.md#change). With `--full`, Lawcheck passes it every file that the rule binds, changed or not. Keep no state in a rule from one call to the next. For example, a rule that counts the files it has seen reaches one count in a plain check and another with `--full`. Its findings then differ between the two.
 
 When the files to judge hold more than 8 MiB of code, the rules judge one portion of them after another. A portion is the next files in path order that together hold at most 8 MiB, and a larger file is a portion of its own. A rule still gets its files in path order and one at a time. It may get them in more than one [runner](#the-runner), and what it keeps in a variable may be gone for the next portion. So a rule that collects something from all files, such as one that looks for a name exported twice, misses findings in such a check.
+
+In a check with a base, Lawcheck calls the rule once more for each changed file in which it found something, with the text that file had at the base. `path`, `type`, `is()`, `tree()`, `uses()` and `repo.filesOf()` then answer for the base. These calls run in rule runners of their own, so nothing that the rule keeps in a variable reaches them. A rule that can [read files itself](change.md#when-the-old-text-cannot-be-compared) would see the files of today beside the old text. Lawcheck compares no finding of such a rule, and all its findings in the changed files count as new. Take what the rule needs from `text`, `tree()`, `uses()` and `repo.filesOf()`, or keep it in a module of `.lawcheck/rules/lib/`, to have its old findings count as debt.
 
 Lawcheck does not load a rule that has no file to judge in the run.
 

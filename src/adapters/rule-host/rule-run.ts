@@ -228,8 +228,8 @@ export class RuleInRunner {
       if (answer.kind !== 'finished') return this.endedByRule();
       this.clean = answer.clean === true;
       // An answer that does not say it did not read counts as one that did.
-      const reads = answer.reads === 'none' || answer.reads === 'load' ? answer.reads : 'call';
-      this.end(this.run.entry === 'companion' ? { findings: this.findings, paths: this.paths } : { findings: this.findings, reads });
+      const reads = answer.reads === 'none' ? {} : { reads: answer.reads === 'load' ? answer.reads : 'call' as const };
+      this.end(this.run.entry === 'companion' ? { findings: this.findings, paths: this.paths } : { findings: this.findings, ...reads });
     });
   }
 

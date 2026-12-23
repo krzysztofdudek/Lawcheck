@@ -15,7 +15,7 @@ import type { PortionFile } from './texts.js';
 
 // A text of the base, with the path and the text its file has now.
 export interface OldFile extends PortionFile {
-  now: { path: string; text: string };
+  now: { path: string; text: () => string };
 }
 
 export interface OldRules {
@@ -45,7 +45,8 @@ function treeState(answer: Answered): string {
 }
 
 async function stateNow({ root, readers, today }: OldRules, { now }: OldFile): Promise<string> {
-  const { absent, nodes } = await readers.wholeTree({ root, ...today, typed: [], cacheWrites: false }, now);
+  const file = { path: now.path, text: now.text() };
+  const { absent, nodes } = await readers.wholeTree({ root, ...today, typed: [], cacheWrites: false }, file);
   return absent ?? (nodes?.some(({ type }) => type === 'ERROR') === true ? 'broken' : 'whole');
 }
 
@@ -83,7 +84,7 @@ export async function runOnOldTexts(run: OldRules, portion: OldFile[]): Promise<
   const judge = (bound: BoundRule<OldFile>[]) => run.runners.judge(bound.map((one) => oldTaskOf(run, one, answers.uncompared)));
   const take = ({ rule }: BoundRule<OldFile>, outcome: RuleOutcome): RuleFailure | null => {
     if (!('findings' in outcome)) return outcome;
-    if (outcome.reads !== 'none') answers.reading.add(rule);
+    if (outcome.reads !== undefined) answers.reading.add(rule);
     for (const finding of outcome.findings) answers.raw.push(findingAsGiven(finding, run.copy));
     return null;
   };

@@ -189,7 +189,7 @@ src/report.ts:1  error[no-console]  writes to the terminal with console.log
 
 ## 10. Fix the debt, or start the rule advisory
 
-Fix `src/report.ts`: take out its call of `console.log`. The default status of a rule is `enforced`. So after the fix, the rule needs no `status` line. If the debt is too large to fix now, give the rule `status: advisory` instead. Lawcheck then prints its findings as warnings in every file. The run passes:
+Fix `src/report.ts`: take out its call of `console.log`. The default status of a rule is `enforced`, so the rule needs no `status` line. You can also leave the call and commit the law. The call is debt then, and a change of `src/report.ts` still passes as long as it adds no other call ([Old findings and new ones](change.md#old-findings-and-new-ones)). To have new calls pass too while you try the rule, give it `status: advisory`. Lawcheck then prints its findings as warnings in every file:
 
 ```yaml
 lawcheck: 0.1.0
@@ -200,7 +200,7 @@ rules:
     status: advisory
 ```
 
-After you fix the debt, delete the `status` line. The rule is then enforced again. [The law file](law.md) describes every key of the law.
+Delete the `status` line when you trust the rule. The rule is then enforced again. [The law file](law.md) describes every key of the law.
 
 ## If it goes wrong
 

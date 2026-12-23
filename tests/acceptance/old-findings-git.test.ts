@@ -87,7 +87,7 @@ test('test 2065: a file that was binary has only new findings, and one that was 
   });
 });
 
-test('test 2051: a rule that runs out of time on the old text alone ends no run either', async () => {
+test('test 2079: a rule that runs out of time on the old text alone ends no run either', async () => {
   const rule = `export function check({ files: [file] }) {\n  while (file.text.includes('boom')) {}\n  return file.text.includes('foo') ? [{ message: 'holds foo' }] : [];\n}\n`;
   await onBranch({ ...FOO, [RULE]: rule, 'src/a.ts': 'foo\nboom\n' }, async (repo) => {
     write(repo, 'src/a.ts', 'foo\n');
@@ -106,7 +106,7 @@ test('test 2074: old texts with more findings than a run may hold end no run, an
   });
 });
 
-test('test 2044: a file moved within a law that lies below the top of the work tree keeps its old findings', async () => {
+test('test 2077: a file moved within a law that lies below the top of the work tree keeps its old findings', async () => {
   const below = Object.fromEntries(Object.entries({ ...FOO, 'src/a.ts': lines('foo', 'one', 'two', 'three') }).map(([path, content]) => [`pkg/${path}`, content]));
   await onBranch(below, async (repo) => {
     git(repo, 'mv', 'pkg/src/a.ts', 'pkg/src/b.ts');
@@ -115,7 +115,7 @@ test('test 2044: a file moved within a law that lies below the top of the work t
   });
 });
 
-test('test 2048: a rule file that the change loosens or tightens judges both texts', async () => {
+test('test 2078: a rule file that the change loosens or tightens judges both texts', async () => {
   await onBranch({ ...FOO, 'src/a.ts': 'foo\nbar\n' }, async (repo) => {
     put(repo, { [RULE]: word('bar'), 'src/a.ts': 'foo\nbar\nfoo\n' });
     assert.deepEqual([(await check(repo)).code, headOf(await check(repo)).endsWith('1 finding in debt')], [0, true]);

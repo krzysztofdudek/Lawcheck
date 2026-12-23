@@ -279,7 +279,7 @@ test('test 1853: a rule that asks file.is keeps its finding when a subtype is ad
     write(s, 'src/core/price.ts', 'export const price = 1;\n');
     write(s, 'notes.txt', 'x\n');
     setRule(s, 'no-console', "export function check({ files: [file] }) {\n  return [{ message: `is ${file.is('library')}, type ${file.type === 'library'}` }];\n}\n");
-    const run = await check(s);
+    const run = await check(s, 'src/core/price.ts');
     assert.equal(run.code, 1, run.stdout);
     assert.ok(run.stdout.split('\n').includes('src/core/price.ts  error[no-console]  is true, type false'), run.stdout);
     const tried = await lawcheck(s, ['try', 'no-console', 'notes.txt']);

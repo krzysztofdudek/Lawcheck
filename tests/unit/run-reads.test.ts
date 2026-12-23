@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { lookAt, readAsSeen } from '../../dist/adapters/disk/read-file.js';
 import type { Doors } from '../../dist/app/run.js';
 import { FileChanged } from '../../dist/core/report/errors.js';
-import { append, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
+import { append, GIT_ENV, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { inside } from './run-inside.ts';
 
 const lawOf = (types: string, rules = '') => `lawcheck: 0.1.0\n${rules === '' ? '' : `rules:\n${rules}`}types:\n${types}`;
@@ -45,7 +45,7 @@ const PROJECT = {
   '.lawcheck/law.yaml': lawOf(`${CODE}    may_use: [code]\n    rules: [no-foo]\n  made:\n    paths: ["gen/**"]\n    content: "^// made"\n`, '  no-foo:\n    why: The word foo is not used here.\n'),
   '.lawcheck/rules/no-foo.mjs': "export async function check({ files: [file] }) {\n  await file.tree();\n  await file.uses();\n  return file.lines.flatMap((text, index) => (text.includes('foo') ? [{ line: index + 1, message: 'holds foo' }] : []));\n}\n",
   'tsconfig.json': '{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["src/*"] } } }\n',
-  'src/a.ts': "import { b } from './b.js';\nimport { c } from '@/c';\nimport page from '../docs/page.md';\nexport const a = [b, c, page];\n",
+  'src/a.ts': "import { b } from './b.js';\nimport { c } from '@/c';\nexport const a = [b, c];\n",
   'src/b.ts': 'export const b = 1;\n',
   'src/c.ts': 'export const c = 1;\n',
   'src/d.ts': "import { a } from './a.js';\nexport const d = a;\n",
@@ -55,12 +55,12 @@ const PROJECT = {
 test('test 1656: a check of one TypeScript file asks the disk for the whole text of that file and of the settings its uses go through and of no other file, and a check of every file for the text of each once', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, PROJECT);
-    append(repo, 'src/a.ts', 'export const foo = 1;\n');
+    append(repo, 'src/a.ts', "export const foo = 1;\nimport page from '../docs/page.md';\n");
     const one = nothing();
     const result = await inside(repo, CHECK, GIT_ENV, counting(one));
     assert.equal(result.code, 1, result.stdout);
-    assert.match(result.stdout, /^src\/a\.ts:5 {2}error\[no-foo\] {2}holds foo$/m);
-    assert.match(result.stdout, /^src\/a\.ts:3 {2}error\[forbidden-use\] {2}code may not use docs\/page\.md, which has no type; its may_use is \[code\]$/m);
+    assert.match(result.stdout, /^src\/a\.ts:4 {2}error\[no-foo\] {2}holds foo$/m);
+    assert.match(result.stdout, /^src\/a\.ts:5 {2}error\[forbidden-use\] {2}code may not use docs\/page\.md, which has no type; its may_use is \[code\]$/m);
     assert.deepEqual([...new Set(one.read)].sort(), ['src/a.ts', 'tsconfig.json']);
     assert.equal(one.read.filter((path) => path === 'src/a.ts').length, 1);
     assert.deepEqual(one.whole, ['.lawcheck/law.yaml']);
@@ -244,8 +244,9 @@ test('test 1662: a review is not asked about a text that changed without a sign 
 
 test('test 1663: what the reader cache keeps of a file is what the text its entry is named after declares, so a text that changes between two reads leaves no wrong entry', async () => {
   await inTemp(async (dir) => {
-    const repo = newRepository(dir, JAVA);
-    append(repo, 'app/Shop.java', '\n');
+    const repo = newRepository(dir, { ...JAVA, 'app/Shop.java': 'package app;\npublic class Shop {}\n' });
+    // The use is new, so no text of the base is judged for it and read beside those of today.
+    write(repo, 'app/Shop.java', JAVA['app/Shop.java']);
     const other = JAVA['lib/Price.java'].replace('Price', 'Prize');
     // Each read but the first gets another text, so a second read would name the entry after one text and fill it from the other.
     const later = (path: string, time: number) => (path === 'lib/Price.java' && time > 1 ? Buffer.from(other) : undefined);

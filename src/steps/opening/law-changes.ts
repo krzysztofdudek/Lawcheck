@@ -36,7 +36,7 @@ function ofLaw(record: StepRecordDoor, versions: Versions): string[] {
   return told.length > 0 ? told : [`edits ${LAW} without changing a rule or a type`];
 }
 
-export function forkOf(git: GitDoor, root: string, base: string): string | null {
+function forkOf(git: GitDoor, root: string, base: string): string | null {
   const commit = git.resolveCommit(root, base);
   return commit === null ? null : git.mergeBase(root, commit);
 }

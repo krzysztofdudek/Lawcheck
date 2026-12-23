@@ -3085,9 +3085,13 @@
     "tests/environments/hook-shapes.test.ts"
   ],
   "src/core/judgement/moved-files.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/properties/old-findings.test.ts",
     "tests/unit/moved-files.test.ts"
   ],
   "src/core/judgement/old-findings.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/properties/old-findings.test.ts",
     "tests/unit/old-findings.test.ts"
   ],
   "src/adapters/disk/folder-files.ts": [
@@ -3101,5 +3105,60 @@
   "src/steps/opening/file-rule.ts": [
     "tests/acceptance/law-from-a-folder.test.ts",
     "tests/acceptance/rule-from-a-file.test.ts"
+  ],
+  "src/commands/check/old.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/core/judgement/settle.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-judged.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-rules.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-state.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-texts.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/core/judgement/new-lines.ts": [
+    "tests/unit/old-texts.test.ts",
+    "tests/acceptance/old-findings.test.ts"
+  ],
+  "src/runner/reads.ts": [
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/runner-shared.test.ts"
+  ],
+  "src/adapters/git/converted.ts": [
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/acceptance/changes.test.ts"
   ]
 }

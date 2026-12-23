@@ -6,6 +6,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Before you upgrade
 
+- `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`).
 - `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
 - `file-changed` is now a code of Lawcheck, so a law with a rule of that id stops with `law-invalid`. Give the rule another id, and rename its file in `.lawcheck/rules/`.
 - The JSON of a run that exits with code 2 (`lawcheck-error/1`) now holds `"result": "error"` and an empty `findings` list. A script that tells such a run by a missing `findings` takes it for a pass. Read `result` first. If you copied the script for GitHub annotations from `lawcheck docs ci-findings`, copy it again, or it shows no errors of such a run.
@@ -18,8 +19,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A check with a base tells the findings a change brings from the old ones. Three breaches of a rule in a file that had two are one new finding, and a file that moved keeps its old ones. A new rule can be enforced from its first day, because what it finds in old text is debt. `--full` and `--json` list the old findings, and `--strict` makes errors of them. A rule that reads files itself, such as one that imports `node:fs`, is not compared: it blocks on old findings as in 0.1.0, and a note names it.
 - A script rule and a companion can ask `file.is('library')`. It is true for a file of that type or of a type below it, where `type === 'library'` misses the subtypes (`lawcheck docs script-rules`).
 - A finding can give a number as `amount`, such as the lines of a function. Lawcheck writes it where the message holds `{amount}`, and `check --json` and `try --json` give it as `amount`, which is null for a finding with no number.
+- With `amount`, the number of a finding may only fall. A function of 80 lines, where the rule allows 60, passes at 75 lines and fails at 85 with `; 80 before this change` after the message. `check --json` gives the old number in the new field `before`.
 - `.lawcheck/config.yaml` takes `base`, such as `base: origin/develop`. A check compares with it when `--base`, `LAWCHECK_BASE` and your CI service give no base, and before `origin/HEAD`. `lawcheck doctor` says which of these gave the base. Update Lawcheck on every machine and in CI before you write the key, because 0.1.0 stops on it.
 - `lawcheck check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck`, so you can try a law without copying it over the one in force. The run records nothing. The JSON of `check` holds the folder, or the ref of `--law-from`, in `scope.law`, and the JSON of `try` holds the folder in `law` (`lawcheck docs commands`).
 - `lawcheck try --rule-file <file>` runs a script rule from a file that the law does not hold yet, and `--types <ids>` runs a script rule on the files of those types. The JSON of `try` holds them in `rule_file` and `types`.

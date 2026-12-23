@@ -91,7 +91,7 @@ async function finish(): Promise<void> {
   const until = Date.now() + SETTLE_MS;
   await turn();
   while (!reported && Date.now() < until && leftBehind()) await new Promise((resolve) => setTimeout(resolve, 5));
-  if (!reported) send({ kind: 'finished', clean: !leftBehind() && clean(), reads: readsOf() });
+  if (!reported) send({ kind: 'finished', reads: readsOf(), clean: !leftBehind() && clean() });
 }
 
 function send(message: FromRunner): void {

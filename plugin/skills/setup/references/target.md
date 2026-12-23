@@ -45,7 +45,7 @@ Each step is one change of `.lawcheck/law.yaml` that `lawcheck check` passes on 
 
 Each step has one kind, which is one of the ways of the page's part "A boundary the code already breaks":
 
-- `forbid now`: the default. The files become debt: `lawcheck check --full --base HEAD` lists each use of the step, and each file fails the first change that edits it, as "Forbid it now" says. So the user sees each old use after a yes.
+- `forbid now`: the default. The files become debt: `lawcheck check --full --base HEAD` lists each use of the step. The old uses fail no check, and each new one fails the change that adds it, as "Forbid it now" says.
 - `exception type`: only when the user asks that edits to those files keep passing. The files that break the boundary get a subtype of their own, with their paths written out and the wider list, as "Make the exception visible" says. Every other file of the type gets the boundary at once. No check lists their uses, and the step says so. `lawcheck explain --type <id>` shows how many files are still in the exception.
 - `fix first`: the line goes into the law on the day the measured count is zero. Until then nothing holds the boundary, and the step says so.
 

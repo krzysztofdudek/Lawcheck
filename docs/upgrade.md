@@ -56,7 +56,7 @@ From alpha.1, alpha.2 changed these results, and alpha.3 to 0.1.0 keep them:
 | a C or C++ system header, a Ruby constant the repository does not declare, a Java or Kotlin member type inherited from a library | outside the repository, where alpha.1 counted an unresolved use |
 | an alias the readers cannot follow | an unresolved use, where alpha.1 dropped it |
 
-Lawcheck judges those uses against the `may_use` list of the file's type. So a branch that passed on alpha.1 can fail on 0.1.0 too, as in [A law that passed now fails](#a-law-that-passed-now-fails).
+Lawcheck judges those uses against the `may_use` list of the file's type. So 0.1.0 can report debt where alpha.1 reported none, as in [A file that passed now holds debt](#a-file-that-passed-now-holds-debt).
 
 The release notes in the [Changelog](changelog.md) list every change in prose. alpha.3 judges the code as alpha.2 does. alpha.4 judges it as alpha.3 does, with one exception. A script rule that uses the network gets an error from the call ([Before you upgrade](#before-you-upgrade)).
 
@@ -217,24 +217,19 @@ debt (outside this change): none
 
 The note names the change of the law. The person who reviews the pull request sees it in the output of the check.
 
-## A law that passed now fails
+## A file that passed now holds debt
 
-A plain `lawcheck check` judges the files that differ from the [base](concepts.md#base). An error anywhere in a changed file fails the run ([What a check judges](change.md#the-change)). A branch with the upgrade alone passes. The check fails on the first change that touches a file with a new finding. Take the law without the test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own). On a branch that adds a test to `src/core/price.test.ts`, `check` prints this:
+A plain `lawcheck check` judges the files that differ from the [base](concepts.md#base). It fails on the findings that the change brings ([Old findings and new ones](change.md#old-findings-and-new-ones)). The new version judges the text of the base too, so what it newly finds in an old line is debt. Take the law without the test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own). On a branch that adds a test to `src/core/price.test.ts`, `check` prints this:
 
 ```text
 $ lawcheck check --base main
 ```
 
 ```output
-lawcheck: FAIL  1 error in 1 changed file (against main)
-
-src/core/price.test.ts:4  error[forbidden-use]  core may not use cli (src/cli/print.ts); its may_use is [core]
-  why:  a type's may_use names every type its files may use
-
-next: fix src/core/price.test.ts:4
+lawcheck: PASS  1 changed file (against main), 1 finding in debt
 ```
 
-The branch did not touch line 4. That line holds the `vi.mock` call. alpha.1 passes the same branch, because alpha.1 does not read `vi.mock`. The test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own) clears the finding.
+The finding is the `vi.mock` call on line 4, which the branch did not touch. alpha.1 does not read `vi.mock` and counts nothing there. A second `vi.mock` of the same file on this branch would fail the check. The test type of [Give the tests a type of their own](#_5-give-the-tests-a-type-of-their-own) clears the finding.
 
 ## If it goes wrong
 

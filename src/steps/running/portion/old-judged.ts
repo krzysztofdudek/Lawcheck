@@ -78,11 +78,20 @@ interface Judging {
   collected: Collected;
 }
 
+// The lines tell apart equal findings alone, so the text of today is read again only for a file whose old text gave some.
+function takeNewLines({ waiversOf, newLines }: Collected, files: OldFile[], found: Set<string>): void {
+  for (const { path, lines, now } of files) {
+    const held = waiversOf.get(path);
+    if (!found.has(path) && !held?.waivers.length && !held?.problems.length) continue;
+    newLines.set(now.path, linesAdded(splitLines(now.text()), lines));
+  }
+}
+
 async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: Map<string, string>): Promise<void> {
   const { run, state, rules, uses, budget, collected } = judging;
   const files: OldFile[] = portion.map(({ path, type, rules: bound, text, lines }) => {
     const now = present(nowOf.get(path));
-    return { path, type, rules: bound, text, lines, now: { path: now, text: decode(bytesOf(run.read, now)) } };
+    return { path, type, rules: bound, text, lines, now: { path: now, text: () => decode(bytesOf(run.read, now)) } };
   });
   const failed = (rule: string | null) => (why: Why) => {
     for (const { now } of files) collected.uncompared.push({ rule, file: now.path, why });
@@ -97,7 +106,7 @@ async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: 
   const waivers = await orUncompared(async () => readWaivers(run.law, portion, budget), failed(null));
   // A file whose waivers were not read is not compared, and the judgement still asks for its waivers.
   for (const { path } of files) collected.waiversOf.set(path, structuredClone(waivers?.get(path) ?? { waivers: [], problems: [] }));
-  for (const { lines, now } of files) collected.newLines.set(now.path, linesAdded(splitLines(now.text), lines));
+  takeNewLines(collected, files, new Set([...(answers?.raw ?? []), ...(used?.forbidden ?? [])].map(({ file }) => file)));
   state.view.letGo();
 }
 

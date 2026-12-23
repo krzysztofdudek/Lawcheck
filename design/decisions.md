@@ -839,14 +839,12 @@ What it gives up: a rule that keeps something from one file for the next, which 
 
 ## 246. A finding the change did not bring does not block
 
-(not built yet: today every finding in a changed file blocks, on a line the change left alone too. One part stands: a finding may hold `amount`, which Lawcheck checks, writes where the message holds `{amount}` and gives in the JSON. Nothing compares it.)
-
 Where a rule finds something in a changed file, the same rule judges the text that file had at the merge base, and Lawcheck compares the two lists. A finding is old when the base held the same file, the same rule or code and the same message; the line does not count, and equal findings are counted. An old finding is debt: a warning, and an error only under `--strict`. This holds for script rules, `forbidden-use`, `untyped-file` and the codes of waivers. Reviewer rules stay as they are.
 
 - **Today's law judges both texts**, so a new or stricter rule can be enforced from its first day, and what it finds in old text is debt. Under `--law-from` and `--law`, the law they name judges both.
 - **A number may only fall.** A finding may hold `amount`, where larger is worse, and its message holds `{amount}` in the place of the number. It is old when the base held the same message with the same or a larger amount.
 - **A moved file keeps its old findings.** An added file and a deleted one are the same file when at least half of the lines of the longer one are in both. Lawcheck compares the texts itself, because git's own answer differs before and after `git add`, and a check gives one answer in both states (I-git-3). The old text is judged at its old place, with the type it has there, so a move under more rules is no way around them. Where the law of the base gave the old place a type and today's law gives none, the type of the new place stands in.
-- **A rule that loads `node:fs` is not compared.** It reads the work tree whichever text it judges, so a catalogue changed with the code would make a new finding look old. Its findings block as before, and a note names it.
+- **A rule that can read files itself is not compared.** It reads the work tree whichever text it judges, so a catalogue changed with the code would make a new finding look old. Its findings block as before, and a note names it. The next section says how it is known.
 - **A rule that fails on the old text alone does not end the run.** What it finds in that file counts as new, and a note says so.
 
 What counts as equal, moved and new:
@@ -856,6 +854,18 @@ What counts as equal, moved and new:
 - **Ties.** An exact copy goes first. Then the larger share, the same folder and name, the same name, the more shared lines, and the first path. Each file takes part in one move.
 - **A bound.** A line that more than 50 deleted files hold names no candidate, and an added file is compared line by line with 8 deleted files at most, chosen by their rarest shared lines, folder and name. A moved and edited file past that bound counts as new, which is the stricter answer. Exact copies are always found.
 - **What is kept of a text.** A hash of the whole and one number for each counted line. Whoever reads the texts lets each go before the next, so the comparison adds no text to what a portion holds.
+
+How the old texts are judged:
+
+- **After the whole run.** The rules judge every portion of today's texts first. The old texts then go through portions of their own. So a fault on an old text takes nothing from the run, and the answer does not depend on which other files the run had: a check of the change and `--full` ask for the same pairs in the same order.
+- **In runners of their own.** A rule's module stays loaded in its runner. A rule that remembers what it said of a path would give the old text the answer of today, and a new finding would look old. No runner that saw a text of today judges an old one. What a rule prints there is dropped.
+- **On the one clock, with a budget of their own.** The 600 seconds of the script rules hold for both texts together. The old findings are counted apart. Past that count none is compared.
+- **How a rule that reads files is known.** The runner sees each module that a rule loads, by a static or dynamic import, by `require` in a package or through `createRequire`, and by `process.getBuiltinModule`. A short list names the modules of Node that give no way to a file. Any other one counts as a read, and so does `node:module`. A module outside `.lawcheck/rules/` and `node_modules/` counts too, because a list of names under `src/` is a catalogue like one read through `node:fs`. So do an import that finds no file, `process.loadEnvFile`, `process.chdir`, standard input and a hook for the loading of modules. One read on an old text is enough for the whole run. A read on a text of today alone is not one: the answer for the old text then still came from that text alone.
+- **What is not seen.** A CommonJS module that takes the loaders of Node out of `module.constructor` or `require.extensions` and calls them itself. No package known does it to read data.
+
+Where the old text cannot be known, its findings count as new and a note says why: a rule that crashes or runs out of time, a text over 16 MiB, one that a filter, `ident` or an encoding keeps in another form, one that the clone does not hold, and one that does not parse where the new text does, when the rule asked for the tree or the uses. A rule that finds nothing in a broken tree would else hand its finding to the base. Line endings are compared as the commit holds them, since a checkout changes no more than that.
+
+A `forbidden-use` names the file it reaches. When that file moved, the old finding is read with the new path, so moving a folder leaves its old uses debt. Lawcheck does not rewrite the message of a script rule.
 
 Why: a rule with many old findings could only be advisory, and an advisory rule stops nothing, so its debt grew. A list of old findings in the repository would do the same and needs upkeep at every merge; the merge base holds the old text already. The old text is read only for a pair of a rule and a file with a finding, so a change with no finding pays nothing.
 
@@ -905,7 +915,7 @@ Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does 
 
 `lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
 
-Two lines of the text describe what stands today and change with the piece that changes it. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
+The text says that a check blocks on what a change brings ([decision 246](#246-a-finding-the-change-did-not-bring-does-not-block)). The line on deleting a rule gains `scope` with decision 247.
 
 Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.
 

@@ -66,14 +66,14 @@ test('test 2042: an error on a line the change left alone is debt and passes, an
 
 test('test 7: an advisory finding is a warning and passes', async () => {
   await withSample(async (s) => {
-    append(s, 'src/core/tax.ts', '// end\n');
+    append(s, 'src/core/tax.ts', '// TODO again\n');
     const run = await check(s);
     assert.equal(
       run.stdout,
       [
-        'lawcheck: PASS  1 warning in 1 changed file (against main)',
+        'lawcheck: PASS  1 warning in 1 changed file (against main), 1 finding in debt',
         '',
-        'src/core/tax.ts:1  warning[no-todo]  TODO without an issue number',
+        'src/core/tax.ts:3  warning[no-todo]  TODO without an issue number',
         '  why:  A TODO without an issue number gets forgotten.',
         '',
       ].join('\n'),
@@ -127,9 +127,9 @@ test('test 12: a path with letters outside ASCII', async () => {
   });
   await withSample(
     async (s) => {
-      append(s, 'src/core/zażółć gęślą.ts', '// end\n');
+      append(s, 'src/core/zażółć gęślą.ts', 'console.log(2);\n');
       const run = await check(s);
-      assert.deepEqual(findingLines(run.stdout), ['src/core/zażółć gęślą.ts:1  error[no-console]  writes to the terminal with console.log']);
+      assert.deepEqual(findingLines(run.stdout), ['src/core/zażółć gęślą.ts:2  error[no-console]  writes to the terminal with console.log']);
       assert.equal(run.code, 1);
     },
     { onMain: (s) => write(s, 'src/core/zażółć gęślą.ts', 'console.log(1);\n') },
@@ -140,9 +140,10 @@ test('test 13: renames, deletions and staged edits', async () => {
   await withSample(async (s) => {
     git(s, 'mv', 'src/core/price.ts', 'src/core/cost.ts');
     const run = await check(s);
-    assert.equal(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against main)');
-    assert.ok(findingLines(run.stdout).some((line) => line.startsWith('src/core/cost.ts:2  error[no-console]')));
-    assert.equal(run.code, 1);
+    assert.equal(run.stdout, 'lawcheck: PASS  1 changed file (against main), 1 finding in debt\n');
+    assert.equal(run.code, 0);
+    const full = await check(s, '--full', '--base', 'main');
+    assert.ok(findingLines(full.stdout).some((line) => line.startsWith('src/core/cost.ts:2  warning[no-console]')), full.stdout);
   });
   await withSample(async (s) => {
     git(s, 'rm', '-q', 'src/core/price.ts');
@@ -151,10 +152,10 @@ test('test 13: renames, deletions and staged edits', async () => {
     assert.equal(run.code, 0);
   });
   await withSample(async (s) => {
-    append(s, 'src/core/price.ts', '// end\n');
+    append(s, 'src/core/price.ts', 'console.log(1);\n');
     git(s, 'add', 'src/core/price.ts');
     const run = await check(s);
-    assert.deepEqual(findingLines(run.stdout), ['src/core/price.ts:2  error[no-console]  writes to the terminal with console.log']);
+    assert.deepEqual(findingLines(run.stdout), ['src/core/price.ts:5  error[no-console]  writes to the terminal with console.log']);
     assert.equal(run.code, 1);
   });
 });
@@ -178,8 +179,8 @@ test('check-slice §4: a change of the mode alone counts', async (t) => {
   await withSample(async (s) => {
     chmodSync(join(s, 'src/core/price.ts'), 0o755);
     const run = await check(s);
-    assert.equal(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against main)');
-    assert.equal(run.code, 1);
+    assert.equal(run.stdout, 'lawcheck: PASS  1 changed file (against main), 1 finding in debt\n');
+    assert.equal(run.code, 0);
   });
 });
 
@@ -210,8 +211,8 @@ test('test 13: an edit that keeps the size, made in the second git last wrote th
     utimesSync(file, second, second);
     utimesSync(join(s, '.git', 'index'), second, second);
     const run = await check(s);
-    assert.equal(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error in 1 changed file (against main)');
-    assert.equal(run.code, 1);
+    assert.equal(run.stdout, 'lawcheck: PASS  1 changed file (against main), 1 finding in debt\n');
+    assert.equal(run.code, 0);
     assert.equal(git(s, 'diff', '--name-only', 'main'), 'src/core/price.ts\n');
   });
 });
@@ -291,6 +292,7 @@ test('check-slice §4: every git command runs with GIT_OPTIONAL_LOCKS=0, in the 
       'rev-parse --verify --quiet --end-of-options main^{commit}',
       'merge-base HEAD <sha>',
       'cat-file --batch',
+      'ls-tree -r -z <sha> --',
     ]);
   });
 });
