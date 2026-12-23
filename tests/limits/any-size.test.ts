@@ -174,3 +174,12 @@ test('test 2145: a file that stops a run at memory: 512 passes at 1024, and the 
     assert.deepEqual([passes.code, errorLines(passes.stdout)], [1, [`${A}  error[no-console]  program 1100000`]]);
   });
 });
+
+test('test 2126: a command that Node ends because its JavaScript is out of memory ends as memory-too-large, and not as a fault of Lawcheck', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'full.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (isMainThread) process.on('worker', (worker) => setImmediate(() => worker.emit('error', Object.assign(new Error('full'), { code: 'ERR_WORKER_OUT_OF_MEMORY' }))));\n");
+    const { code, stdout } = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([code, errorLines(stdout)], [2, ['error[memory-too-large]  the run passed the memory Node gives its JavaScript while starting the command']]);
+  });
+});

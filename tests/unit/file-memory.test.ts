@@ -1,19 +1,20 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import type { Worker } from 'node:worker_threads';
 import { readWhole } from '../../dist/adapters/disk/read-file.js';
-import { limitedAbove, memoryTotal, runnerLimit } from '../../dist/adapters/machine/capacity.js';
+import { availableNow, limitedAbove, memoryTotal, runnerLimit } from '../../dist/adapters/machine/capacity.js';
 import { progressBuffer, StepRecord } from '../../dist/adapters/machine/step-record.js';
 import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
 import { OwnThread } from '../../dist/adapters/readers/own-thread.js';
 import { openReader } from '../../dist/adapters/readers/rule-reads.js';
 import { RUNES } from '../../dist/adapters/readers/runes.js';
-import { FileTooLarge, heapFull, parserFull, Stop } from '../../dist/core/report/errors.js';
+import { FileTooLarge, heapFull, parserFull, Stop, tooManyNodes } from '../../dist/core/report/errors.js';
 import { memoryCase, OWN_FILE_BYTES, PORTION_BYTES, runBound } from '../../dist/core/report/limits.js';
-import { mayWait } from '../../dist/watches.js';
+import { mayWait, MemoryReads, watchMemory } from '../../dist/watches.js';
 import { inTemp, newRepository } from '../acceptance/helpers.ts';
 import { file, filesOf, record, rules } from './runner-bench.ts';
 
@@ -185,4 +186,105 @@ test('test 1939: a file over 1 MiB is judged by one runner that starts for it an
       await runners.close();
     }
   });
+});
+
+test('test 2125: a command whose JavaScript runs out of memory names the file that took it, though the memory is given back before the end is told', (t) => {
+  const progress = progressBuffer();
+  const steps = new StepRecord();
+  steps.attach(progress);
+  let rss = 200 * MiB;
+  t.mock.method(process.memoryUsage, 'rss', () => rss);
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const ending = { writing: false, fail: (item: { message: string }) => assert.fail(item.message) };
+  const heapError = watchMemory(progress, ending as unknown as Parameters<typeof watchMemory>[1], 'check');
+  const reads = (at: number) => {
+    rss = at;
+    t.mock.timers.tick(5);
+  };
+  steps.step(`reading the uses of ${SRC}`, SRC);
+  const quarter = runBound(memoryTotal()) / 4;
+  for (const at of [200 * MiB, 200 * MiB + quarter + MiB, 210 * MiB]) reads(at);
+  assert.equal(heapError().file, SRC);
+  steps.step('reading the uses of src/b.ts', 'src/b.ts');
+  for (const at of [210 * MiB, 220 * MiB]) reads(at);
+  assert.equal(heapError().file, null);
+});
+
+test('test 2127: the memory left is never more than a cgroup above the process has left', () => {
+  assert.equal(availableNow('linux', [{ folder: '/no/such/cgroup', limit: MiB }]), MiB);
+});
+
+// What two rules that ask for a tree of this many nodes give in one runner while the system has this much memory left: the process each ran in, or the error that ended the run.
+async function judgedWith(nodes: number, left: number): Promise<{ pids: Set<unknown> } | { errors: unknown }> {
+  const tree = { types: ['a'], fields: [], nodes: new Int32Array(nodes * 8) };
+  const rule = 'export async function check({ files: [file] }) { await file.tree(); return [{ message: String(process.pid) }]; }\n';
+  return inTemp(async (dir) => {
+    const root = newRepository(dir, { '.lawcheck/rules/one.mjs': rule, '.lawcheck/rules/two.mjs': rule });
+    mock.method(process, 'availableMemory', () => left);
+    mock.method(os, 'freemem', () => left);
+    syncBuiltinESMExports();
+    const runners = rules.open(1);
+    try {
+      const serve = async () => ({ language: 'typescript', tree, absent: null }) as never;
+      const outcomes = await runners.judge(['one', 'two'].map((id) => ({ run: { root, rule: id, ruleFile: join(root, `.lawcheck/rules/${id}.mjs`), files: [file('a.ts', ['x'])], filesOf, serve } })));
+      return { pids: new Set(outcomes.map((outcome) => ('findings' in outcome ? outcome.findings[0]?.message : JSON.stringify(outcome)))) };
+    } catch (error) {
+      return { errors: error instanceof Stop ? error.errors : error };
+    } finally {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+      await runners.close();
+    }
+  });
+}
+
+test('test 2147: a tree whose nodes would take more memory than the system has left is not sent to the rule, and the run ends with the name of its file', async () => {
+  const what = 'reading the tree of a.ts for the script rule one';
+  const refused = await judgedWith(500_000, 100 * MiB);
+  // macOS does not say what it has left, so nothing is refused there.
+  if (process.platform === 'darwin') return void assert.ok('pids' in refused);
+  assert.deepEqual(refused, { errors: [tooManyNodes(what, 'a.ts', 500_000)] });
+  const { code, message, next } = tooManyNodes(what, 'a.ts', 500_000);
+  assert.deepEqual([code, message], ['memory-too-large', `the 500,000 nodes of its syntax tree would take more memory than the system has left while ${what}`]);
+  assert.equal(next, 'leave a.ts out of the types whose files the script rule one judges, or keep the rule from calling tree() on it, or free memory on this machine, then run lawcheck check again');
+  assert.ok('pids' in (await judgedWith(400_000, 100 * MiB)), 'a tree smaller than the reserve of the memory guard is left to the guard');
+});
+
+test('test 2149: a runner that took a tree of more than half of the memory left ends with its rule, and any other judges the next rule', async () => {
+  const runnersOf = async (left: number) => {
+    const judged = await judgedWith(500_000, left);
+    assert.ok('pids' in judged, JSON.stringify(judged));
+    return judged.pids.size;
+  };
+  assert.equal(await runnersOf(200 * MiB), process.platform === 'darwin' ? 1 : 2);
+  assert.equal(await runnersOf(4 * GiB), 1);
+});
+
+test('test 2148: what the system lost since the run turned to a file counts when the run says which file took its memory', () => {
+  const progress = progressBuffer();
+  const steps = new StepRecord();
+  steps.attach(progress);
+  const reading = { rss: 200 * MiB, available: 2 * GiB };
+  const reads = new MemoryReads(progress, 'check', () => reading);
+  steps.step('judging the files for the script rule one', SRC);
+  assert.equal(reads.next(), null);
+  reading.available = 100 * MiB;
+  assert.equal(reads.next()?.file, SRC);
+  const later = new MemoryReads(progress, 'check', () => reading);
+  assert.equal(later.next()?.file, null, 'the system had lost it before');
+});
+
+test('test 2154: while uses are resolved the step has the name of the longest file past 1 MiB, and of none where all are shorter', async () => {
+  const stepsOf = async (texts: Record<string, string>) => {
+    const steps: string[] = [];
+    const told = new StepRecord();
+    mock.method(told, 'step', (what: string, file = '') => void steps.push(`${what}|${file}`));
+    const bytes = Object.assign((path: string) => Buffer.from(texts[path]!), { startsBinary: () => false });
+    const reader = openReader({ root: '/nowhere', files: Object.keys(texts), bytes, ownerOf: () => 'app', typeOf: () => 'app', record: told, threads: 1 });
+    await reader.uses(Object.entries(texts).map(([path, content]) => ({ path, view: { language: 'typescript', parsePath: path, content } })));
+    return steps.filter((step) => step.startsWith('resolving the uses'));
+  };
+  const comment = (chars: number) => `/*${'x'.repeat(chars)}*/\n`;
+  assert.deepEqual(await stepsOf({ 'a.ts': comment(MiB), 'b.ts': comment(2 * MiB), 'c.ts': comment(MiB) }), ['resolving the uses|b.ts']);
+  assert.deepEqual(await stepsOf({ 'a.ts': comment(10), 'b.ts': comment(1000) }), ['resolving the uses|']);
 });

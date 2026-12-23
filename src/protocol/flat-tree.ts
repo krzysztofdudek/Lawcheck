@@ -9,6 +9,10 @@ export interface FlatTree {
   nodes: Int32Array<ArrayBuffer>;
 }
 
+export function nodesOf({ nodes }: FlatTree): number {
+  return nodes.length / NODE_INTS;
+}
+
 export type TreeAnswer = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };
 
 export type UsesAnswer<RuleUse> = { uses: RuleUse[]; absent: null } | { uses: null; absent: Absent };

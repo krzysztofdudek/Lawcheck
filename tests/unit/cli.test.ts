@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { parseArguments } from '../../dist/commands/check/options.js';
 import { main } from '../../dist/main.js';
 import { MEMORY_BYTES } from '../../dist/core/report/limits.js';
@@ -82,4 +84,32 @@ test('test 277: memory-too-large names the whole rule and file of a step whose p
   const path = `src/${'a'.repeat(40_000)}.ts`;
   record.step(`reading the tree of ${path} for the companion of the reviewer rule ${rule}`, path);
   assert.match(next()!, new RegExp(`out of the types whose files the reviewer rule ${rule} judges, or keep its companion from calling tree\\(\\) on it, or run Lawcheck on a machine with more memory, then run lawcheck check again$`));
+});
+
+// A program that ends as a run that passed its memory does, after what the test puts before it.
+function endsForMemory(before: string): string {
+  const ending = new URL('../../dist/run-ending.js', import.meta.url).href;
+  return `${before}
+    const { RunEnding } = await import(${JSON.stringify(ending)});
+    new RunEnding({ json: false, command: 'check', endWorker: async () => undefined }).fail({ code: 'memory-too-large', file: null, message: 'too much', next: 'less' });`;
+}
+
+const asProgram = (text: string) => ['--input-type=module', '-e', text];
+
+test('test 2123: a run that passed its memory ends with exit 2 and its whole error where no shell can be started', () => {
+  const noShell = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
+    const real = fs.accessSync; fs.accessSync = (path, mode) => real(path === '/bin/sh' ? '/nowhere/sh' : path, mode); syncBuiltinESMExports();
+    const { execve } = process; if (execve) process.execve = (path, ...given) => execve(path === '/bin/sh' ? '/nowhere/sh' : path, ...given);`;
+  const { status, signal, stdout, stderr } = spawnSync(process.execPath, asProgram(endsForMemory(noShell)), { encoding: 'utf8' });
+  assert.deepEqual([status, signal, stderr], [2, null, '']);
+  assert.match(stdout, /error\[memory-too-large\] {2}too much\n[^]*next: less\n$/);
+});
+
+test('test 2124: a run that passed its memory leaves a pipe it shares with later programs as it found it', () => {
+  // Only Linux shows the flags of an open file; 0o4000 is the one that makes a write fail while the pipe is full.
+  if (!existsSync('/proc/self/fdinfo/1')) return;
+  const script = '("$0" --input-type=module -e "$1"; echo "exit $?" >&2; grep flags /proc/self/fdinfo/3 3>&1 >&2) | cat';
+  const { stderr } = spawnSync('/bin/sh', ['-c', script, process.execPath, endsForMemory('')], { encoding: 'utf8' });
+  const [, code, flags] = /^exit (\d+)\nflags:\s+(\d+)\n$/.exec(stderr) ?? [];
+  assert.deepEqual([code, Number.parseInt(flags ?? '', 8) & 0o4000], ['2', 0], stderr);
 });

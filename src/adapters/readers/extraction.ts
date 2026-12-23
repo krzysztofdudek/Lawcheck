@@ -1,4 +1,4 @@
-import { isLarge } from '../../core/report/limits.js';
+import { HEAVY_BYTES, isLarge } from '../../core/report/limits.js';
 import { comparePaths } from '../../core/text/order.js';
 import { partsIn } from '../../parser/found-in.js';
 import type { ScriptView } from '../../core/doors/readers.js';
@@ -42,10 +42,17 @@ interface Going {
   answer: Promise<Found | null>;
 }
 
-// The large file whose uses are read, which has a portion of its own.
-function largeOf(parses: Parse[]): string {
+// The longest file whose uses are read, where it is long enough to take much of the memory by itself.
+function longestOf(parses: Parse[]): string {
+  let longest = '';
+  let chars = HEAVY_BYTES;
   // The view of a file read only for its names reads the disk, so it is not looked at.
-  return parses.find((parse) => parse.uses && isLarge(parse.view.content))?.path ?? '';
+  for (const { path, uses, view } of parses) {
+    if (!uses || view.content.length <= chars) continue;
+    longest = path;
+    chars = view.content.length;
+  }
+  return longest;
 }
 
 // Reads what files declare and use. The answers are taken in the order of the paths, so the first failure is the same however many threads read them.
@@ -63,15 +70,15 @@ export class Extraction {
     const { cache, record, asked } = this.by;
     try {
       for (const parse of [...parses].sort((a, b) => comparePaths(a.path, b.path))) await this.open(parse);
-      for (const file of this.few.splice(0)) await this.here(file);
+      await this.readFew();
       while (this.going.length > 0) await this.finishFirst();
     } catch (error) {
       cache?.write(false);
       throw error;
     }
     this.declared.sort((a, b) => comparePaths(a.path, b.path));
-    // From here no file is parsed, so the memory the run gains belongs to no file but a large one, which is read alone, and a file found in the cache must not change which file the last parse leaves named.
-    record.step(`resolving the uses${asked}`, largeOf(parses));
+    // From here no file is parsed, so the memory the run gains belongs to no file but one that is long by itself, and a file found in the cache must not change which file the last parse leaves named.
+    record.step(`resolving the uses${asked}`, longestOf(parses));
     cache?.write(true);
   }
 
@@ -87,12 +94,19 @@ export class Extraction {
     if (known !== undefined) return void this.declared.push({ path, language, ...known });
     const file = { view, wanted: { file: path, language, uses, declarations }, entry };
     const held = founds.get(path, content, file.wanted);
-    if (held !== null) return this.wait({ file, answer: held });
     const pool = threads?.pool ?? null;
-    if (threads === null || pool === null || content.length > POOL_CHARS) return this.here(file);
+    const isPooled = held === null && threads !== null && pool !== null && content.length <= POOL_CHARS;
+    if (!isPooled) await this.readFew();
+    if (held !== null) return this.wait({ file, answer: held });
+    if (!isPooled) return this.here(file);
     this.few.push(file);
     this.size += content.length;
     if (pool.hasThreads || this.size >= threads.from) for (const one of this.few.splice(0)) await this.send(one, pool);
+  }
+
+  // The files that wait come before the next one in the order of the paths, so a failure among them is met first.
+  private async readFew(): Promise<void> {
+    for (const file of this.few.splice(0)) await this.here(file);
   }
 
   private stepOf(path: string, uses: boolean): string {

@@ -1,11 +1,14 @@
-import { Stop, tooManyLines } from '../../core/report/errors.js';
-import { HEAVY_BYTES, LINE_BYTES, MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
+import { Stop, tooManyLines, tooManyNodes } from '../../core/report/errors.js';
+import { HEAVY_BYTES, LINE_BYTES, MEMORY_RESERVE_BYTES, MESSAGE_CHARS, NODE_BYTES, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
 import { pathsIn, validate } from '../../core/rule-answers/validate.js';
 import { countLineEnds } from '../../core/text/lines.js';
 import { count } from '../../core/text/numbers.js';
+import { nodesOf } from '../../protocol/flat-tree.js';
+import type { TreeAnswer, UsesAnswer } from '../../protocol/flat-tree.js';
+import { availableToSize } from '../machine/capacity.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
 import type { Asked, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -61,6 +64,7 @@ export class RuleInRunner {
   private current: Call | null = null;
   private stage = 'in its load';
   private leftover = false;
+  private isFull = false;
 
   constructor(
     private readonly shared: Shared,
@@ -164,7 +168,7 @@ export class RuleInRunner {
   }
 
   private mayBeKept(): boolean {
-    return this.run.shared === true && this.clean && !this.shared.runners.hasClosed(this.child) && this.child.connected;
+    return this.run.shared === true && this.clean && !this.isFull && !this.shared.runners.hasClosed(this.child) && this.child.connected;
   }
 
   private letGo(): void {
@@ -212,7 +216,11 @@ export class RuleInRunner {
   }
 
   private step(): string {
-    return `judging the files for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`;
+    return `judging the files for ${this.asker()}`;
+  }
+
+  private asker(): string {
+    return `the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`;
   }
 
   private linesPastMemory({ path, text }: RuleFile): Stop | null {
@@ -220,6 +228,17 @@ export class RuleInRunner {
     const room = this.shared.record.memory();
     const lines = countLineEnds(text);
     return lines * LINE_BYTES > room.bound ? new Stop([tooManyLines(this.step(), path, { lines, room })]) : null;
+  }
+
+  // A runner keeps the room its largest tree took, so where that is much of what the system had left, the next rule gets a runner of its own.
+  private treePastMemory({ path }: RuleFile, value: TreeAnswer | UsesAnswer<unknown>): Stop | null {
+    if (!('tree' in value) || value.tree === null) return null;
+    const nodes = nodesOf(value.tree);
+    const needs = nodes * NODE_BYTES;
+    const left = needs < MEMORY_RESERVE_BYTES ? null : availableToSize();
+    if (left === null) return null;
+    this.isFull ||= needs > left / 2;
+    return needs > left ? new Stop([tooManyNodes(`reading the tree of ${path} for ${this.asker()}`, path, nodes)]) : null;
   }
 
   private callNext(index: number): void {
@@ -290,6 +309,8 @@ export class RuleInRunner {
     this.shared.reads.during(() => serve(what, call.file)).then(
       (value) => {
         if (this.settled || this.current !== call) return;
+        const past = this.treePastMemory(call.file, value);
+        if (past !== null) return this.end(past);
         this.judging(call.file);
         this.post({ kind: 'answer', id, value });
         if (--call.serving === 0) this.clock.goOn();

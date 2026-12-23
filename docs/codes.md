@@ -1000,6 +1000,7 @@ The cause is one of these:
 - the run holds more than a small machine allows;
 - the parser reaches the 2,048 MiB it can use for one file, whatever `memory` says;
 - the list of a file's lines would not fit, such as 100 MB of line ends;
+- the nodes of a file's syntax tree would not fit in the memory the system has left, when a rule asks for the tree;
 - the JavaScript of Lawcheck needs more memory than Node gives it, which `NODE_OPTIONS=--max-old-space-size` sets;
 - the system has less than 128 MiB of memory left.
 

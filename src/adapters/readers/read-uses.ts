@@ -105,7 +105,7 @@ export class UsesOfRun {
         const own = this.resolution.usesOf(parse, usesIn(found.uses));
         uses.set(path, own);
         this.resolved.set(path, { content, uses: own });
-        founds.drop(path);
+        founds.taken(path);
       } catch (error) {
         if (error instanceof ReadStopped) throw error;
         if (!ownFailures || !(error instanceof Unreadable) || error.endsRun) throw readerFailure(language, path, error);

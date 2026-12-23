@@ -111,9 +111,10 @@ export class TreeReads {
     const { founds } = this.reading;
     const wanted = founds.wantedBeside(file.path, view);
     const parsed = parse(wanted);
-    if (wanted !== undefined) void founds.hold(wanted, view.content, parsed);
+    if (wanted === undefined) return parsed;
+    const held = founds.hold(wanted, view.content, parsed);
     const given = await parsed;
-    if (given === ALONE) founds.drop(file.path);
+    if (given === ALONE) founds.giveUp(file.path, held);
     return given;
   }
 
