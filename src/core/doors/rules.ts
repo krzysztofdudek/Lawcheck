@@ -2,15 +2,29 @@ import type { FindingBudget } from '../rule-answers/budget.js';
 import type { CopyOfRules, NameOf } from '../rule-answers/outcome-error.js';
 import type { RuleFile, RuleOutcome } from '../rule-answers/shapes.js';
 import type { TreeAnswer, UsesAnswer } from '../../protocol/flat-tree.js';
-import type { Asked, Entry } from '../../protocol/runner-messages.js';
+export type { ProjectList } from '../../protocol/runner-messages.js';
+import type { Asked, AskedOfProject, Entry, ProjectList, TextAnswer } from '../../protocol/runner-messages.js';
 
 export type Serve = (what: Asked, file: RuleFile) => Promise<TreeAnswer | UsesAnswer<unknown>>;
+
+// Answers one ask about one file of the list. deliver ends once the answer has left the process, so whoever serves holds one answer at a time.
+export type ServeProject = (what: AskedOfProject, at: number, deliver: (value: ProjectAnswer) => Promise<void>) => Promise<void>;
+
+export type ProjectAnswer = TreeAnswer | UsesAnswer<unknown> | TextAnswer;
+
+export interface ProjectRun {
+  list: ProjectList;
+  isListed: (path: string) => boolean;
+  serve: ServeProject;
+}
 
 export interface RuleRun {
   root: string;
   rule: string;
   ruleFile: string;
+  // Empty for a rule about the whole project, which has its one call from project.
   files: RuleFile[];
+  project?: ProjectRun;
   filesOf: Map<string, string[]>;
   timeoutMs?: number;
   budget?: FindingBudget;

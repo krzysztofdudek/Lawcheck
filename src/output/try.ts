@@ -15,7 +15,8 @@ export interface TriedFinding {
 
 // One answer about one file: a script rule gives one, a reviewer rule as many as --times asks for.
 export interface TriedRun {
-  file: string;
+  // Null for what a rule about the whole project finds and names no file for.
+  file: string | null;
   attempt: number;
   verdict: 'pass' | 'fail' | null;
   findings: TriedFinding[];
@@ -33,6 +34,8 @@ export interface Tried {
   types: string[] | null;
   // False for a rule from a file that the law has no entry for.
   inLaw: boolean;
+  // Whether the rule got the whole project in one call.
+  project: boolean;
   kind: 'script' | 'reviewer';
   status: string;
   why: string | null;
@@ -53,7 +56,7 @@ interface Tally {
 function tallyOf({ runs }: Tried): Tally {
   return {
     findings: runs.reduce((sum, run) => sum + run.findings.length, 0),
-    filesWithFindings: new Set(runs.filter((run) => run.findings.length > 0).map((run) => run.file)).size,
+    filesWithFindings: new Set(runs.filter((run) => run.findings.length > 0 && run.file !== null).map((run) => run.file)).size,
     waived: runs.reduce((sum, run) => sum + run.waived, 0),
   };
 }
@@ -73,8 +76,9 @@ export function tryJson(tried: Tried, hide: Hide): string {
   });
 }
 
-function countsText({ dryRun, times, files, runs, maxChars }: Tried, { findings, filesWithFindings }: Tally): string {
+function countsText({ dryRun, times, files, runs, maxChars, project }: Tried, { findings, filesWithFindings }: Tally): string {
   const judged = plural(files.length, 'file');
+  if (project) return `${findings > 0 ? `${plural(findings, 'finding')} about` : 'nothing found in'} the whole project (${judged})`;
   if (dryRun) return `dry run: ${plural(runs.filter((run) => present(run.prompt_chars) <= maxChars).length, 'reviewer call')}, none made`;
   if (times > 1) {
     const fails = runs.filter((run) => run.verdict === 'fail').length;
@@ -84,19 +88,21 @@ function countsText({ dryRun, times, files, runs, maxChars }: Tried, { findings,
 }
 
 function callLine({ file, prompt_chars }: TriedRun, { times, maxChars }: Tried, shown: Shown): string {
-  if (present(prompt_chars) > maxChars) return `${shown(file)}  too large: a prompt of ${prompt_chars} characters; reviewer.max_chars is ${maxChars}`;
-  return `${shown(file)}  ${plural(times, 'call')}, a prompt of ${prompt_chars} characters`;
+  if (present(prompt_chars) > maxChars) return `${placeIn(file, shown)}  too large: a prompt of ${prompt_chars} characters; reviewer.max_chars is ${maxChars}`;
+  return `${placeIn(file, shown)}  ${plural(times, 'call')}, a prompt of ${prompt_chars} characters`;
 }
 
 // Past the limit the list ends whole: no finding and no answer follows the first finding left out.
+const placeIn = (file: string | null, shown: Shown): string => (file === null ? 'the whole project' : shown(file));
+
 function runLines({ runs, rule, why, times }: Tried, shown: Shown): string[] {
   const lines: string[] = [];
   let left = LIMIT;
   for (const { file, attempt, verdict, findings } of runs) {
     const cut = findings.length > left;
-    if (times > 1) lines.push(`${shown(file)}  answer ${attempt} of ${times}: ${verdict}`);
+    if (times > 1) lines.push(`${placeIn(file, shown)}  answer ${attempt} of ${times}: ${verdict}`);
     for (const { line, severity, message } of findings.slice(0, left)) {
-      lines.push(`${shownPlace(file, line, shown)}  ${severity}[${rule}]  ${shown(message)}`);
+      lines.push(`${file === null ? placeIn(file, shown) : shownPlace(file, line, shown)}  ${severity}[${rule}]  ${shown(message)}`);
       if (left === LIMIT && why !== null) lines.push(`  why:  ${why}`);
       left--;
     }

@@ -9,6 +9,9 @@ export interface RuleFile {
   lines: string[];
 }
 
+// The file of a finding of a rule about the whole project that names none. git lists no such path.
+export const NO_FILE = '';
+
 export interface RawFinding {
   rule: string;
   file: string;

@@ -26,6 +26,8 @@ export interface Finding {
   before?: number;
   // The message as the text of the base would give it: with {amount} in the place of the number, and without the numbers of lines.
   said?: string;
+  // Set for a finding of a rule about the whole project: whether it names a file, or stands at the rule's line of the law.
+  project?: 'file' | 'whole';
   why: string;
 }
 

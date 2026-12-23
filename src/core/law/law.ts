@@ -2,6 +2,9 @@ import { compilePattern } from './glob.js';
 
 export type Status = 'enforced' | 'advisory';
 
+// Whether a rule judges each file of its types, or all files of the repository in one call.
+export type Scope = 'files' | 'project';
+
 export interface ContextItem {
   path: string;
   line: number;
@@ -11,6 +14,8 @@ export interface Rule {
   id: string;
   why: string;
   status: Status;
+  scope: Scope;
+  scopeLine: number | null;
   line: number;
   context: ContextItem[] | null;
   contextLine: number | null;
@@ -50,6 +55,11 @@ export interface LawProblem {
   line: number;
   message: string;
   tooLarge?: boolean;
+}
+
+// Those of the rules that have the scope. A rule tried from a file may have no entry in the law, and then it judges files.
+export function rulesOfScope(law: Law, rules: Iterable<string>, scope: Scope): string[] {
+  return [...rules].filter((id) => (law.rules.get(id)?.scope ?? 'files') === scope);
 }
 
 export function patternFor(folders: Folders, path: string): string | null {

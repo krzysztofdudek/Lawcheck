@@ -32,13 +32,17 @@ const OF_TEXT = ['waiver-unknown-rule', 'waiver-without-reason'];
 // What must judge the old text before a finding can be called old: a script rule, forbidden-use, untyped-file, or null where the text alone tells. Undefined is a finding that is never compared.
 export type WhoFound = (finding: Finding) => string | null | undefined;
 
-export function whoFound(report: Report, scripts: ReadonlySet<string>): WhoFound {
+// scripts are the script rules that judge files. What a rule about the whole project finds is never debt, and its waivers say nothing without it.
+export function whoFound(report: Report, scripts: ReadonlySet<string>, ofProject: ReadonlySet<string> = new Set()): WhoFound {
   const waived = new Map(report.waivers.map(({ file, line, rule }) => [`${line} ${file}`, rule]));
   const known = (rule: string | undefined) => (rule !== undefined && (scripts.has(rule) || rule === FORBIDDEN) ? rule : null);
   return ({ code, rule, file, line }) => {
     if (rule !== null) return code === rule && scripts.has(rule) ? rule : undefined;
     if (code === FORBIDDEN || code === UNTYPED) return code;
-    if (code === 'waiver-unused') return known(waived.get(`${line} ${file}`));
+    if (code === 'waiver-unused') {
+      const named = waived.get(`${line} ${file}`);
+      return named !== undefined && ofProject.has(named) ? undefined : known(named);
+    }
     return OF_TEXT.includes(code) ? null : undefined;
   };
 }

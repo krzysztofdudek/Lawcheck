@@ -2,20 +2,20 @@ import { MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/repor
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
-import { pathsIn, validate } from '../../core/rule-answers/validate.js';
+import { pathsIn, validate, validateProject } from '../../core/rule-answers/validate.js';
 import { count } from '../../core/text/numbers.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
-import type { Asked, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
+import type { AskedOfProject, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { whyNotStarted } from '../processes/runner-program.js';
 import type { RunnerProcess } from '../processes/runner-program.js';
 import { CallClock } from './clock.js';
 import type { ReadClock } from './clock.js';
 import type { Runners } from './runners.js';
-import type { RuleRun } from '../../core/doors/rules.js';
+import type { ProjectAnswer, RuleRun } from '../../core/doors/rules.js';
 
-// docs/script-rules.md: 30 seconds for the load and for each call. Only a test changes it, from an entry of its own that sets it before it starts the tool; no option, variable or file a user controls reaches it, and a rule runs in a process of its own, which cannot.
-export const LIMITS = { ruleMs: 30_000 };
+// docs/script-rules.md: 30 seconds for the load and for each call, and 120 for the one call about the whole project. Only a test changes it, from an entry of its own that sets it before it starts the tool; no option, variable or file a user controls reaches it, and a rule runs in a process of its own, which cannot.
+export const LIMITS = { ruleMs: 30_000, projectMs: 120_000 };
 
 export interface Shared {
   record: StepRecord;
@@ -31,9 +31,10 @@ export interface Driven {
 }
 
 interface Call {
-  file: RuleFile;
+  // Null for the one call of a rule about the whole project.
+  file: RuleFile | null;
   serving: number;
-  asked: Set<Asked>;
+  asked: Set<AskedOfProject>;
 }
 
 function closeHandle(handle: unknown): void {
@@ -59,6 +60,7 @@ export class RuleInRunner {
   private current: Call | null = null;
   private stage = 'in its load';
   private leftover = false;
+  private limitMs: number;
 
   constructor(
     private readonly shared: Shared,
@@ -66,12 +68,13 @@ export class RuleInRunner {
     held: RunnerProcess | null,
   ) {
     const timeoutMs = run.timeoutMs ?? LIMITS.ruleMs;
+    this.limitMs = timeoutMs;
     this.budget = run.budget ?? new FindingBudget();
     this.child = held ?? shared.runners.start(run.root, run.quiet === true);
     this.started = held !== null;
     this.clock = new CallClock(timeoutMs, shared.reads, () => {
       this.timed = true;
-      this.end({ crash: `passes ${timeoutMs / 1000} seconds ${this.where()}` });
+      this.end({ crash: `passes ${this.limitMs / 1000} seconds ${this.where()}` });
     });
   }
 
@@ -173,13 +176,12 @@ export class RuleInRunner {
   }
 
   private post(message: ToRunner): void {
-    this.child.send(message, (error) => {
-      if (error) this.endedEarly();
-    });
+    void this.sent(message);
   }
 
-  private ask(message: ToRunner, onAnswer: (answer: FromRunner) => void): void {
-    this.clock.start();
+  private ask(message: ToRunner, onAnswer: (answer: FromRunner) => void, limitMs = this.run.timeoutMs ?? LIMITS.ruleMs): void {
+    this.limitMs = limitMs;
+    this.clock.start(limitMs);
     this.waiting = (answer) => {
       this.clock.stop();
       this.waiting = null;
@@ -190,9 +192,10 @@ export class RuleInRunner {
   }
 
   private load(): void {
-    const { ruleFile, rule, filesOf, entry = 'check' } = this.run;
+    const { ruleFile, rule, filesOf, project, entry = 'check' } = this.run;
     const limits = { messageChars: MESSAGE_CHARS, findings: RUN_FINDINGS, chars: RUN_MESSAGE_CHARS };
-    if (!this.shared.runners.isTold(this.child, filesOf)) this.post({ kind: 'types', filesOf });
+    if (!this.shared.runners.isTold(this.child, 'types', filesOf)) this.post({ kind: 'types', filesOf });
+    if (project !== undefined && !this.shared.runners.isTold(this.child, 'listed', project.list)) this.post({ kind: 'listed', list: project.list });
     this.ask({ kind: 'load', file: ruleFile, rule, entry, limits }, (answer) => {
       if (answer.kind === 'load-failed') {
         const { missing } = answer;
@@ -200,12 +203,25 @@ export class RuleInRunner {
       }
       if (answer.kind === 'uncloneable') return this.end({ crash: `fails to load: ${answer.message}` });
       if (answer.kind !== 'loaded') return this.endedByRule();
-      this.callNext(0);
+      if (project === undefined) this.callNext(0);
+      else this.callProject();
     });
   }
 
   private judging(): void {
-    this.shared.record.step(`judging the files for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`);
+    const what = this.run.project === undefined ? 'the files' : 'the whole project';
+    this.shared.record.step(`judging ${what} for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`);
+  }
+
+  private callProject(): void {
+    this.stage = 'on the whole project';
+    this.judging();
+    this.current = { file: null, serving: 0, asked: new Set() };
+    this.ask({ kind: 'project' }, (answer) => {
+      const crash = this.take(null, answer);
+      if (crash !== null) return this.end({ crash });
+      this.finish();
+    }, this.run.timeoutMs ?? LIMITS.projectMs);
   }
 
   private callNext(index: number): void {
@@ -232,15 +248,16 @@ export class RuleInRunner {
     });
   }
 
-  private take(file: RuleFile, answer: FromRunner): string | null {
+  private take(file: RuleFile | null, answer: FromRunner): string | null {
+    const about = file === null ? 'the whole project' : file.path;
     this.leftover = 'left' in answer && answer.left === true;
     switch (answer.kind) {
       case 'threw':
-        return `throws on ${file.path}: ${answer.message}`;
+        return `throws on ${about}: ${answer.message}`;
       case 'uncloneable':
-        return `returns a value the channel cannot carry for ${file.path}: ${answer.message}`;
+        return `returns a value the channel cannot carry for ${about}: ${answer.message}`;
       case 'too-long':
-        return `returns a message of ${count(answer.count)} characters for ${file.path}, and a message holds at most ${count(MESSAGE_CHARS)}`;
+        return `returns a message of ${count(answer.count)} characters for ${about}, and a message holds at most ${count(MESSAGE_CHARS)}`;
       case 'too-many':
         this.budget.take(this.run.rule, this.findings, { count: answer.count, chars: answer.chars });
         return null;
@@ -251,28 +268,31 @@ export class RuleInRunner {
     }
   }
 
-  private takeResult(file: RuleFile, value: unknown): string | null {
-    if (this.run.entry === 'companion') {
+  private takeResult(file: RuleFile | null, value: unknown): string | null {
+    if (file !== null && this.run.entry === 'companion') {
       const returned = pathsIn(value);
       if ('problem' in returned) return `returns ${returned.problem} for ${file.path}`;
       this.paths.set(file.path, returned);
       return null;
     }
-    const checked = validate(this.run.rule, value, file);
-    if ('problem' in checked) return `returns ${checked.problem} for ${file.path}`;
-    this.budget.take(this.run.rule, this.findings, checked.findings);
+    const { rule, project } = this.run;
+    const checked = file === null ? validateProject(rule, value, (path) => project?.isListed(path) === true) : validate(rule, value, file);
+    if ('problem' in checked) return `returns ${checked.problem} for ${file === null ? 'the whole project' : file.path}`;
+    this.budget.take(rule, this.findings, checked.findings);
     return null;
   }
 
   // The time Lawcheck takes to read what the rule asks for is not the rule's, so the call's clock stops while it reads.
-  private serve({ id, what }: { id: number; what: Asked }): void {
+  private serve({ id, what, at }: { id: number; what: AskedOfProject; at?: number }): void {
     const call = this.current;
     const { serve } = this.run;
+    if (call?.file === null) return this.serveProject(call, { id, what, at });
     // The runner asks for each at most once a call, so a second ask is the rule's own write to the channel, and each one would cost the tool a read while the call's clock stands still.
-    if (call === null || serve === undefined || call.asked.has(what)) return this.endedByRule();
+    if (call === null || call.file === null || serve === undefined || what === 'read' || call.asked.has(what)) return this.endedByRule();
+    const { file } = call;
     call.asked.add(what);
     if (call.serving++ === 0) this.clock.pause();
-    this.shared.reads.during(() => serve(what, call.file)).then(
+    this.shared.reads.during(() => serve(what, file)).then(
       (value) => {
         if (this.settled || this.current !== call) return;
         this.judging();
@@ -281,5 +301,32 @@ export class RuleInRunner {
       },
       (error: unknown) => this.end(error instanceof Error ? error : new Error(String(error))),
     );
+  }
+
+  // A rule about the whole project may ask for a file again, since nothing of it is kept, and for many at once.
+  private serveProject(call: Call, { id, what, at }: { id: number; what: AskedOfProject; at?: number }): void {
+    const { project } = this.run;
+    if (project === undefined || at === undefined || at >= project.list.paths.length) return this.endedByRule();
+    if (call.serving++ === 0) this.clock.pause();
+    const deliver = async (value: ProjectAnswer): Promise<void> => {
+      if (!this.settled) await Promise.race([this.sent({ kind: 'answer', id, value }), this.ended.promise]);
+    };
+    this.shared.reads.during(() => project.serve(what, at, deliver)).then(
+      () => {
+        if (this.settled || this.current !== call) return;
+        this.judging();
+        if (--call.serving === 0) this.clock.goOn();
+      },
+      (error: unknown) => this.end(error instanceof Error ? error : new Error(String(error))),
+    );
+  }
+
+  private sent(message: ToRunner): Promise<void> {
+    return new Promise((resolve) => {
+      this.child.send(message, (error) => {
+        if (error) this.endedEarly();
+        resolve();
+      });
+    });
   }
 }

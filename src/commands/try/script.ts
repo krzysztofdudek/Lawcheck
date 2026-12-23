@@ -1,3 +1,5 @@
+import type { ProjectFound } from '../../core/judgement/judge.js';
+import { NO_FILE } from '../../core/rule-answers/shapes.js';
 import type { RawFinding, RuleFile } from '../../core/rule-answers/shapes.js';
 import { withAmount } from '../../core/text/numbers.js';
 import { waive } from '../../core/waivers/waivers.js';
@@ -22,16 +24,30 @@ function byFile(found: RawFinding[]): Map<string, RawFinding[]> {
   return lists;
 }
 
+interface Trying {
+  id: string;
+  waivers: Waiver[];
+  severity: TriedFinding['severity'];
+}
+
+function runOf(file: string | null, all: RawFinding[], { id, waivers, severity }: Trying): TriedRun {
+  const left = all.filter(({ line }) => line === undefined || !waive(waivers, id, line));
+  const findings = left.map(({ line, message, amount }) => {
+    const shown = { message: withAmount(message, amount), amount: amount ?? null, severity };
+    return line === undefined ? shown : { line, ...shown };
+  });
+  return { file, attempt: 1, verdict: null, findings, waived: all.length - left.length, answer: null, prompt_chars: null };
+}
+
 export function scriptRuns({ id, files, waiversOf, severity }: ScriptTried, found: RawFinding[]): TriedRun[] {
   const lists = byFile(found);
-  return files.map(({ path }) => {
-    const all = lists.get(path) ?? [];
-    const waivers = present(waiversOf.get(path));
-    const left = all.filter(({ line }) => line === undefined || !waive(waivers, id, line));
-    const findings = left.map(({ line, message, amount }) => {
-      const shown = { message: withAmount(message, amount), amount: amount ?? null, severity };
-      return line === undefined ? shown : { line, ...shown };
-    });
-    return { file: path, attempt: 1, verdict: null, findings, waived: all.length - left.length, answer: null, prompt_chars: null };
+  return files.map(({ path }) => runOf(path, lists.get(path) ?? [], { id, waivers: present(waiversOf.get(path)), severity }));
+}
+
+// Of a hundred thousand files only those with a finding, or with one that a waiver dropped, are worth a run. What names no file comes first, in a run of its own.
+export function projectRuns(id: string, { raw, waiversOf }: ProjectFound, severity: TriedFinding['severity']): TriedRun[] {
+  return [...byFile(raw)].map(([path, all]) => {
+    const waivers = waiversOf.get(path) ?? [];
+    return runOf(path === NO_FILE ? null : path, all, { id, waivers, severity });
   });
 }

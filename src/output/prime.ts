@@ -51,7 +51,7 @@ function theUsers({ reviewers, mayUse, folders = false }: PrimerCase): string[] 
   return [
     "Only on the user's word",
     `- a waiver comment: ${MARKER} <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type`,
-    '- deleting a rule, or changing its status or its why',
+    '- deleting a rule, or changing its status, its scope or its why',
     ...(mayUse ? ['- widening may_use'] : []),
     ...(mayUse || folders ? ['- adding a pattern to ignored, or taking one from required'] : []),
     ...(reviewers ? ['- lawcheck check --review --again, or --max-calls above reviewer.max_calls'] : []),

@@ -14,6 +14,11 @@ export function fixNext({ code, file, line, message }: Finding, hide: Hide, from
   return isCode(code) ? entryOf(code).next(found) : fixPlace(found);
 }
 
+// The change may have broken nothing, so the step names the rule and what is wrong, and no place to edit.
+function projectNext({ code, file, message, project }: Finding, hide: Hide): string {
+  return `make the project keep the rule ${code}: ${project === 'file' ? `${hide(file)} ` : ''}${hide(message)}`;
+}
+
 export interface Reviewing {
   config: ReviewerConfig;
   cap: number;
@@ -24,8 +29,10 @@ export interface Reviewing {
 export function nextOf(report: Report, { config, cap, review, hide }: Reviewing): Next | null {
   const stopping = blocking(report);
   if (stopping.length === 0) return null;
-  const other = stopping.find((f) => f.code !== 'not-reviewed');
+  const other = stopping.find((f) => f.code !== 'not-reviewed' && f.project === undefined);
   if (other !== undefined) return { command: null, text: fixNext(other, hide, config.from) };
+  const broken = stopping.find((f) => f.project !== undefined);
+  if (broken !== undefined) return { command: null, text: projectNext(broken, hide) };
   const count = stopping.length;
   if (config.provider === null) {
     return { command: null, text: thenRun('ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml', review) };

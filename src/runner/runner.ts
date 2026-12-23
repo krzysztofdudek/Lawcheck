@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url';
 import { readToRunner } from '../protocol/runner-messages.js';
-import type { AnswerLimits, CallFile, Entry, FromRunner, ToRunner } from '../protocol/runner-messages.js';
-import { forgetAsks, readersOf, settleAsk } from './asks.js';
-import type { Call } from './asks.js';
+import type { AnswerLimits, CallFile, Entry, FromRunner, ProjectList, ToRunner } from '../protocol/runner-messages.js';
+import { forgetAsks, projectFiles, readersOf, settleAsk } from './asks.js';
+import type { Call, ProjectCall } from './asks.js';
 import { errorText } from './error-text.js';
 import { hookImports, missingOf } from './imports.js';
 import { closeNetwork } from './network.js';
@@ -15,7 +15,7 @@ type RuleFile = CallFile & ReturnType<typeof readersOf> & { is(typeId: string): 
 
 type Repo = { filesOf(typeId: string): string[] };
 
-type Check = (input: { files: RuleFile[]; repo: Repo }) => unknown;
+type Check = (input: { files: RuleFile[] | ReturnType<typeof projectFiles>; repo: Repo }) => unknown;
 
 type Companion = (input: { file: RuleFile; repo: Repo }) => unknown;
 
@@ -49,6 +49,7 @@ hookImports();
 let check: Check | null = null;
 let companion: Companion | null = null;
 let filesOf = new Map<string, string[]>();
+let listed: ProjectList | null = null;
 // A rule asks is() of every file it gets, so each type's paths become a set at the first ask.
 const pathSets = new WeakMap<string[], Set<string>>();
 let repo: Repo | null = null;
@@ -164,10 +165,34 @@ async function call(file: CallFile): Promise<void> {
   send({ ...(over ?? { kind: 'result', value }), left: leftBehind() });
 }
 
+async function callProject(): Promise<void> {
+  let value: unknown;
+  let over: ReturnType<typeof oversized>;
+  const state: ProjectCall = { ended: false, going: new Map() };
+  try {
+    if (check === null || repo === null || limits === null || listed === null) throw new Error('no rule is loaded');
+    value = await check({ files: projectFiles({ list: listed, call: state, send, is: hasType }), repo });
+    over = oversized(value, limits);
+    if (over === null) value = withoutExtras(value);
+    // An answer the rule did not wait for still comes before the result, as in the call for one file.
+    while (state.going.size > 0) await Promise.all(state.going.values());
+  } catch (error) {
+    send({ kind: 'threw', message: errorText(error) });
+    return;
+  } finally {
+    state.ended = true;
+  }
+  await turn();
+  if (reported) return;
+  send({ ...(over ?? { kind: 'result', value }), left: leftBehind() });
+}
+
 process.on('message', (data: unknown) => {
   countOwn();
   const message = readToRunner(data);
   if (message?.kind === 'types') filesOf = message.filesOf;
+  else if (message?.kind === 'listed') listed = message.list;
+  else if (message?.kind === 'project') void callProject();
   else if (message?.kind === 'load') void load(message, message.entry === 'companion' ? 'companion' : 'check');
   else if (message?.kind === 'finish') void finish();
   else if (message?.kind === 'answer') settleAsk(message.id, message.value);
