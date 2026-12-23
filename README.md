@@ -1,6 +1,6 @@
 # Lawcheck
 
-Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules in a git hook and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. I work this way: the less of the agent's code I read, the sooner I deliver to my clients. One law reads imports and other uses in twelve languages. It is free and open source under the [MIT license](LICENSE), and it runs on your machine. It calls an AI model only for a rule written in prose, and only when you ask for it, as with `lawcheck check --review`. You pick the provider and pay for it yourself, or run a local Ollama.
+Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck holds your coding agent to your rules in a git hook and in CI. The structure stays as you agreed, so what is left for you to check is behaviour, and your tests do that. I work this way: the less of the agent's code I read, the sooner I deliver to my clients. One law reads imports and other uses in seventeen languages. It is free and open source under the [MIT license](LICENSE), and it runs on your machine. It calls an AI model only for a rule written in prose, and only when you ask for it, as with `lawcheck check --review`. You pick the provider and pay for it yourself, or run a local Ollama.
 
 ## Why not `CLAUDE.md` or your linter
 
@@ -79,7 +79,7 @@ Codex and GitHub Copilot CLI install the same plugin with their own two commands
 
 ## In CI
 
-`lawcheck check --base origin/main` judges the files a branch changes, so people see findings only about what they changed. The verdicts of rules written in prose are saved in `.lawcheck/verdicts` when you review, and the branch commits them, so the CI job calls no model unless you set it up to review. `lawcheck docs ci` has the whole job.
+`lawcheck check --base origin/main` judges the files a branch changes, so people see findings only about what they changed, apart from those of a rule about the whole project. The verdicts of rules written in prose are saved in `.lawcheck/verdicts` when you review, and the branch commits them, so the CI job calls no model unless you set it up to review. `lawcheck docs ci` has the whole job.
 
 ## One law holds uses, rules, debt and waivers
 

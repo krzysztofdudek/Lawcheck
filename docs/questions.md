@@ -10,7 +10,7 @@ Lawcheck runs on Linux, macOS and Windows, with Node 24 or later and git 2.34 or
 
 ## Code that leaves the machine
 
-A [plain `lawcheck check`](concepts.md#plain-check) opens no connection and starts no reviewer program. Only `check --review`, `lawcheck try` on a reviewer rule and `lawcheck doctor --reviewer` send a prompt to the reviewer you set. Each call sends one prompt with one judged file, the rule and the files of the rule's `context`. [Reviewers and keys](providers.md#text-that-leaves-the-machine) says where each provider sends it.
+A [plain `lawcheck check`](concepts.md#plain-check) opens no connection and starts no reviewer program. Only `check --review`, `lawcheck try` on a reviewer rule and `lawcheck doctor --reviewer` send a prompt to the reviewer you set. Each call sends one prompt with one judged file, the rule, the files of the rule's `context` and those that the rule's [companion](reviewer-rules.md#files-for-each-judged-file) returns. [Reviewers and keys](providers.md#text-that-leaves-the-machine) says where each provider sends it.
 
 ## A key in CI
 
@@ -22,7 +22,7 @@ Lawcheck calls a [script rule](concepts.md#script-rule) once for each file it bi
 
 ## A reviewer rule that needs another file
 
-The reviewer sees one file per call and nothing else of the repository. To give it other files, name them in the rule's `context` in the law. The reviewer then gets them beside every file it judges. After a change to a context file, each file that the rule binds needs a new review. [The law file](law.md#context) gives the form.
+The reviewer sees one file per call and nothing else of the repository. To give it other files, name them in the rule's `context` in the law. The reviewer then gets them beside every file it judges. For files that differ with each judged file, write a [companion](reviewer-rules.md#files-for-each-judged-file). After a change to a context file, each file that the rule binds needs a new review. [The law file](law.md#context) gives the form.
 
 ## Old code that breaks the law
 
@@ -34,7 +34,8 @@ When you change the provider or the model of the reviewer, Lawcheck keeps every 
 
 - the judged file;
 - the rule's text or its `why`;
-- a context file of the rule.
+- a context file of the rule;
+- the companion of the rule, or a file that it returns for the judged file.
 
 [Reviewer rules](reviewer-rules.md#verdicts) lists every part of the key.
 
