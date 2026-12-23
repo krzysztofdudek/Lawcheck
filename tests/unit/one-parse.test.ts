@@ -38,7 +38,7 @@ const LANGUAGES: Files = {
 
 const inFolders = (count: number, files: Files): Files => Object.fromEntries(Array.from({ length: count }, (_, at) => Object.entries(files).map(([path, text]) => [`r${at}/${path}`, text] as const)).flat());
 
-function opened(root: string, files: Files, threads: number, threadBytes?: number, threadsFrom = 100) {
+function opened(root: string, files: Files, threads: number, { threadBytes, threadsFrom = 100 }: { threadBytes?: number; threadsFrom?: number } = {}) {
   const paths = Object.keys(files).sort();
   const siblings = siblingsOf(paths);
   const bytes = Object.assign((path: string) => enc.encode(files[path]!), { startsBinary: (path: string) => isBinary(enc.encode(files[path]!)) });
@@ -141,7 +141,7 @@ test('test 1993: a file that outgrows the heap of a thread is read by a thread o
   const many = "import x from './b';\n".repeat(12_000);
   const files: Files = { ...Object.fromEntries(Array.from({ length: 20 }, (_, at) => [`f${String(at).padStart(2, '0')}.ts`, "import x from './b';\n"])), 'f05.ts': many, 'b.ts': 'export default 1;\n' };
   await withRoot(async (root) => {
-    const { paths, judge } = opened(root, files, 3, 12 * 1024 * 1024);
+    const { paths, judge } = opened(root, files, 3, { threadBytes: 12 * 1024 * 1024 });
     let uses = new Map<string, unknown[]>();
     const jobs = await sent(async () => {
       const { outcome } = await judge(paths, { treeRule: false, usesRule: false });
@@ -273,7 +273,7 @@ test('test 2121: a reader that fails on a short file and on a longer one after i
   const files: Files = { 'a.rb': deep, 'b.rb': `# ${'x'.repeat(POOL_CHARS)}\n${deep}`, 'c.rb': 'class C\nend\n' };
   for (const threads of [1, 3]) {
     await withRoot(async (root) => {
-      const { paths, judge } = opened(root, files, threads, undefined, 1024 * 1024);
+      const { paths, judge } = opened(root, files, threads, { threadsFrom: 1024 * 1024 });
       const { outcome } = await judge(paths, { treeRule: false, usesRule: false });
       assert.ok('error' in outcome);
       assert.deepEqual([outcome.error.code, outcome.error.file], ['parser-failed', 'a.rb']);
