@@ -369,6 +369,7 @@ test('test 2290: git that ends with a status of its own before it has read its i
 
 test('test 2291: git that ends with status 0 before it has read its input is an error, so no cut answer passes for a whole one', async () => {
   for (const reply of [runAndWait(endsUnread(0)), await runBeside(endsUnread(0))]) {
-    assert.deepEqual([reply.error?.code, reply.status], ['EPIPE', 0]);
+    assert.match(reply.error?.code ?? 'none', /^(EPIPE|EOF)$/);
+    assert.equal(reply.status, 0);
   }
 });

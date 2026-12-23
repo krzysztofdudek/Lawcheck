@@ -18,9 +18,9 @@ function replyOfRefusal(error: Error): GitReply {
   return { error: failureOf(error), status: null, signal: null, stdout: new Uint8Array(), stderr: new Uint8Array() };
 }
 
-// git before 2.40 ends at an option it does not know before it has read its input, and the failed write must not hide its status. A status of 0 keeps the failure: that answer covers only a part of what was asked.
+// git before 2.40 ends at an option it does not know before it has read its input, and the failed write must not hide its status. Windows calls that write EOF. A status of 0 keeps the failure: that answer covers only a part of what was asked.
 function hidesStatus(code: string | null, status: number | null): boolean {
-  return code === 'EPIPE' && status !== null && status !== 0;
+  return (code === 'EPIPE' || code === 'EOF') && status !== null && status !== 0;
 }
 
 export function runAndWait(request: GitRequest): GitReply {
