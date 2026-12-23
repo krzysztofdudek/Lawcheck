@@ -5,7 +5,7 @@ import type { HeadConfig } from 'vitepress';
 import { brandStyles, dropEmptyIcons, CANONICAL, fontPreloads, GITHUB, manifest, NPM, themeColor, viteShared } from '../../theme/brand.ts';
 import { CARD, cardHead, twitterHead } from '../../theme/card.mjs';
 import { writeChapterFiles } from '../../theme/film.ts';
-import { AUTHOR, copyIcons, iconHead, SOFTWARE_ID } from '../../theme/seo.mjs';
+import { AUTHOR, copyIcons, iconHead, jsonLdText, SOFTWARE_ID } from '../../theme/seo.mjs';
 import { copyOf, head, llms, pageUrl } from '../facts.ts';
 
 const page = head();
@@ -87,7 +87,7 @@ export default defineConfig({
       ['meta', { property: 'og:url', content: CANONICAL.landing }],
       ...cardHead(),
       ...twitterHead(page.title, page.description),
-      ['script', { type: 'application/ld+json' }, JSON.stringify(structured)],
+      ['script', { type: 'application/ld+json' }, jsonLdText(structured)],
     ];
   },
   async buildEnd(site) {
