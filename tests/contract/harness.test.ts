@@ -179,7 +179,7 @@ test('test 1906: a run that gives its whole answer and does not end is told apar
     const over = (body: string) => expectBroken('harness-6', () => tool(dir, `${body} setTimeout(() => {}, 60000);`, ['check', '--json'], { expect: { budget: 'LEFTOVER_GRACE_MS' } }));
     const hung = (await over(printed(PASS_DOC))).message;
     assert.match(hung, /did not end within its budget of 2000 ms; it last printed \d+ ms after its start, and standard output holds a whole JSON document: it gave its answer and hung/);
-    if (process.platform === 'linux') assert.match(hung, /; its threads waited in: \S/);
+    if (process.platform === 'linux') assert.match(hung, /; its threads waited in: .*\d x V8Worker/);
     const cut = (await over("process.stdout.write('{\\n  \"schema\"');")).message;
     assert.match(cut, /; it last printed \d+ ms after its start/);
     assert.doesNotMatch(cut, /whole JSON document/);
