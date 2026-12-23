@@ -4,7 +4,6 @@ import { writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import { join } from 'node:path';
-import { StepRecord } from '../../dist/adapters/machine/step-record.js';
 import type { Doors } from '../../dist/app/run.js';
 import type { ProjectAnswer, ProjectRun, RuleOutcome, RuleTask, ServingProject } from '../../dist/core/doors/rules.js';
 import { Stop } from '../../dist/core/report/errors.js';
@@ -261,10 +260,12 @@ test('test 2160: a long file such a rule asks for comes once the rules beside it
 test('test 2161: while such a rule holds a long file it asked for, the step has the name of that file, and of none after a short one', async () => {
   const asks = rule("  for (const path of ['src/long.ts', 'src/b.ts']) await files.find((file) => file.path === path).read();\n  return [];");
   await onRepository({ ...FILES, 'src/long.ts': LONG, [rulePath('whole')]: asks }, async (repo) => {
-    const record = new StepRecord();
     const steps: string[] = [];
-    mock.method(record, 'step', (what: string, file = '') => void steps.push(`${what}|${file}`));
-    const { code, stdout } = await inside(repo, CHECK, GIT_ENV, () => ({ record }));
+    const listening = ({ record }: Doors): Partial<Doors> => {
+      mock.method(record, 'step', (what: string, file = '') => void steps.push(`${what}|${file}`));
+      return {};
+    };
+    const { code, stdout } = await inside(repo, CHECK, GIT_ENV, listening);
     assert.equal(code, 0, stdout);
     const judging = 'judging the whole project for the project-wide rule whole|';
     assert.deepEqual(steps.filter((step) => step.startsWith(judging)), [judging, `${judging}src/long.ts`, judging]);
@@ -296,13 +297,13 @@ test('test 2162: a text or a tree too large for the memory there is does not rea
     'the list of its 6,000,000 lines would pass the 128 MiB of memory the run may hold while judging the whole project for the project-wide rule r',
     'keep the rule r from reading a.ts, then run lawcheck check again',
   ]]);
-  // macOS does not say what it has left, so nothing is refused there.
-  if (process.platform === 'darwin') return;
   const tree = { types: ['a'], fields: [], nodes: new Int32Array(500_000 * 8) };
-  assert.deepEqual(await errorOf('tree', { language: 'typescript', tree, absent: null }, 10), [[
+  const refused = [[
     'memory-too-large',
     'a.ts',
     'the 500,000 nodes of its syntax tree would take more memory than the system has left while reading the tree of a.ts for the project-wide rule r',
     'keep the rule r from calling tree() on a.ts, or free memory on this machine, then run lawcheck check again',
-  ]]);
+  ]];
+  // macOS does not say what it has left, so nothing is refused there.
+  assert.deepEqual(await errorOf('tree', { language: 'typescript', tree, absent: null }, 10), process.platform === 'darwin' ? null : refused);
 });
