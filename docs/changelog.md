@@ -104,6 +104,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - `lawcheck try` and `lawcheck explain` wrote the reader cache in `.lawcheck/.local/`. They now only read it. In Java, Kotlin, C#, Ruby and Rust, a `try` of a rule that reads uses stays slow until a `lawcheck check` has read the uses of such a file.
 - On a path with `*` or `\`, `lawcheck try` and `lawcheck explain` cut off the end of the `next:` line.
 - `lawcheck init --json` did not name the command that shows which line makes git ignore the law.
+- A Kotlin file that ends in an annotation, below a property or a class with no body, stopped `lawcheck check` with `memory-too-large` when the run read the file for its uses, as under a `may_use` list. The check now reads the file and judges its uses.
 
 ## [0.1.0] - 2026-11-27
 

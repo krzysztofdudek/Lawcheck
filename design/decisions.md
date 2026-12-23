@@ -981,7 +981,7 @@ What it gives up: nobody proposes a boundary that no file of the repository asks
 
 ## 256. Stylesheets, pages, Swift and shell scripts are read, and data is not
 
-Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the readers of Runes 1.3.0. Swift joins the languages whose files are read for their names first ([decision 165](#165-the-reader-cache)). `language` on a type takes the ids of Runes, `bash` and `zsh` among them, and no short name such as `sh`: one spelling keeps two laws comparable.
+Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the readers of Runes 1.3.1. Swift joins the languages whose files are read for their names first ([decision 165](#165-the-reader-cache)). `language` on a type takes the ids of Runes, `bash` and `zsh` among them, and no short name such as `sh`: one spelling keeps two laws comparable.
 
 - A page gives what its elements load. The scripts and styles written in it are not read, because a file has one view and one language today. When they name other files, `check` warns with `uses-not-read`.
 - JSON, YAML and TOML get no tree and no uses, though Runes can parse them.
