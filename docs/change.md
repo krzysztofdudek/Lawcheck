@@ -125,6 +125,18 @@ Settings you pass to git yourself, through `GIT_CONFIG_PARAMETERS` or `git -c` i
 
 Git reads some files through a filter, such as the files of Git LFS. Lawcheck compares such a file as its bytes on disk. For such a file, git stores other bytes than the ones on disk. So Lawcheck counts the file as changed when its time or size differs from what git's index records. The index is git's staging area. An edit of such a file that keeps its size is in the change when git compares times below the second. Git can also compare whole seconds only. Then an edit that keeps the size, in the same second as git last wrote that file to the index, is not in the change.
 
+## Rules about the whole project
+
+A script rule with [`scope: project`](law.md#scope) judges the repository as a whole, such as whether a file is there. Every check of the change runs it, with `--full` and `--strict` too, and also when nothing changed. The change can break it without touching the file it reads, for example by deleting another one.
+
+An enforced one blocks until the project keeps the rule, whoever broke it. The first line counts these findings apart, as `1 error about the whole project`. When none of them stands in a file of the change, a note says that the change may not be to blame:
+
+```text
+note: key-files judges the whole project, so what breaks it may be older than this change
+```
+
+These findings are never debt. `summary.errors` and `summary.warnings` of the JSON count them. The `next:` line names an error of the change first.
+
 ## --full and debt
 
 ```text
@@ -147,7 +159,7 @@ A [plain check](concepts.md#plain-check) calls no reviewer. It judges only the f
 - a file whose new text gives it another type: the judgment of each file that uses it can change;
 - a file that the language readers consult, such as `tsconfig.json`, `package.json`, `go.mod`, `Cargo.toml`, `composer.json` or a C# project file.
 
-Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
+Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change, or a rule about the whole project, fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
 
 To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds in old code as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
 
@@ -238,7 +250,7 @@ Lawcheck names only the waivers it counts: those with a known rule and a reason,
 
 Lawcheck reads each path and pattern relative to the folder you run it in. A folder selects its files at any depth. A path that selects nothing, such as a missing file, a file that git does not track and `.gitignore` names or a binary file, adds nothing to the run. The root is the folder that holds `.lawcheck/`. A path outside the root stops the run with the error [`usage`](codes.md#usage). Write a file whose name starts with `-` with `./` before it, as in `./-x.ts`.
 
-This form prints no debt, no law-change note and no note of added waivers. It takes one flag, `--json`. In this form, `not-reviewed` and `too-large-to-review` are warnings. So a missing review never makes this form exit 1.
+This form runs no [rule about the whole project](#rules-about-the-whole-project), and a note counts those that did not run. It prints no debt, no law-change note and no note of added waivers. It takes one flag, `--json`. In this form, `not-reviewed` and `too-large-to-review` are warnings. So a missing review never makes this form exit 1.
 
 ## Exit codes
 

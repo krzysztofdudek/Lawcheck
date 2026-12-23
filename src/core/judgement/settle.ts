@@ -39,10 +39,8 @@ export function whoFound(report: Report, scripts: ReadonlySet<string>, ofProject
   return ({ code, rule, file, line }) => {
     if (rule !== null) return code === rule && scripts.has(rule) ? rule : undefined;
     if (code === FORBIDDEN || code === UNTYPED) return code;
-    if (code === 'waiver-unused') {
-      const named = waived.get(`${line} ${file}`);
-      return named !== undefined && ofProject.has(named) ? undefined : known(named);
-    }
+    if (code === 'waiver-unused' && ofProject.has(waived.get(`${line} ${file}`) ?? '')) return undefined;
+    if (code === 'waiver-unused') return known(waived.get(`${line} ${file}`));
     return OF_TEXT.includes(code) ? null : undefined;
   };
 }

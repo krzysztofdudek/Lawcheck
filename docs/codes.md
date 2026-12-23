@@ -750,7 +750,8 @@ The rule does one of these:
 - it returns something other than a list of findings;
 - it returns a message over 4,096 characters;
 - it returns a finding whose `amount` is no finite number;
-- it takes more than 30 seconds on one file.
+- it takes more than 30 seconds on one file;
+- as a [rule about the whole project](law.md#scope), it takes more than 120 seconds, or it names a file that git does not list or a line that the file does not have.
 
 A rule that imports a package installed above the root does not load.
 

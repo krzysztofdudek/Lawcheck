@@ -80,8 +80,8 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `scope.law` | the folder of `--law` or the ref of `--law-from` as given, else null |
 | `scope.law_changes` | present only when a base was compared and the law differs: a list of what the change does to the law, in words ([What a check judges](change.md)) |
 | `summary` | counts over the change |
-| `summary.errors` | findings of the change with severity error; under `--strict`, an error of the debt counts in `summary.debt` and in `findings.blocking` alone |
-| `summary.warnings` | findings of the change with severity warning |
+| `summary.errors` | findings of the change with severity error, and those of rules about the whole project, whose file may lie outside the change; under `--strict`, an error of the debt counts in `summary.debt` and in `findings.blocking` alone |
+| `summary.warnings` | findings of the change with severity warning, and those of rules about the whole project |
 | `summary.debt` | findings that the change did not bring: the old ones in the changed files, and with `--full` all those outside the change |
 | `summary.waivers` | waivers in the files of the change |
 | `summary.unresolved` | unresolved uses in the files of the change |
@@ -121,6 +121,8 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `next` | the next step, or null when the check passes |
 | `next.command` | the command alone, where the step is one command, else null |
 | `next.text` | the step in words, as the `next:` line of the text output |
+
+A finding of a rule about the whole project that names no file has the law file as `findings.file`, the line of the rule as `findings.line` and an empty `findings.type`.
 
 ## lawcheck-error/1
 
@@ -234,6 +236,7 @@ For a rule, these fields follow `schema` and `subject`:
 |---|---|
 | `kind` | `script` or `reviewer` |
 | `status` | `enforced` or `advisory` |
+| `scope` | `files`, or `project` for a rule about the whole project |
 | `why` | the rule's `why` |
 | `file` | the rule file, such as `.lawcheck/rules/no-console.mjs` |
 | `context` | the paths of its `context`, or null |
@@ -282,7 +285,7 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 | `summary.waived` | the findings that waivers dropped |
 | `summary.calls_made` | the requests this run sent |
 | `runs` | one item per file and answer |
-| `runs.file` | the file |
+| `runs.file` | the file, or null for what a [rule about the whole project](law.md#scope) finds and names no file for |
 | `runs.attempt` | the answer's number, from 1; 1 for a script rule |
 | `runs.verdict` | `pass` or `fail`, or null for a script rule and in a dry run |
 | `runs.findings` | the findings after waivers; empty in a dry run |
@@ -294,6 +297,8 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 | `runs.answer` | the reviewer's answer as it came, or null for a script rule and in a dry run |
 | `runs.prompt_chars` | the size of the prompt in characters, or null for a script rule |
 | `next` | null |
+
+For a rule about the whole project, `files` counts every file git lists, and `runs` holds one item for each file with a finding and one for the findings that name no file.
 
 ## lawcheck-docs/0
 
@@ -333,7 +338,7 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 
 SARIF 2.1.0 is the format of findings that GitHub code scanning reads. With `--sarif <file>`, `check` also writes its findings to that file in this format ([Findings in the pull request](ci-findings.md#_3-show-the-findings-in-github-code-scanning)). `check` writes the file when it ends with exit 0 or 1. With exit 2, it writes no file, because a file with no result would tell code scanning that every open alert was fixed. A file already at that path then stays as it was. When `check` cannot write the file, it stops with `file-unwritable` and exit 2. Lawcheck writes an API key of the reviewer as `[key]` in the file, as in the JSON.
 
-Code scanning takes each upload of a branch as the whole analysis. It closes as fixed every alert that the upload lacks. A [check of the change](concepts.md#check-of-the-change) holds no finding of a file outside the change. The optional recipe of [Findings in the pull request](ci-findings.md#_3-show-the-findings-in-github-code-scanning) therefore writes the file from `check --full`, which holds the findings of every file, and so adds an audit of the whole code to the job. Without `--strict`, [debt](concepts.md#debt) fails nothing, so the exit code stays that of the change. The job also runs a second check with the law of the base. The second check writes no file, since its findings would replace those of the first.
+Code scanning takes each upload of a branch as the whole analysis. It closes as fixed every alert that the upload lacks. A [check of the change](concepts.md#check-of-the-change) holds no finding of a file outside the change, but for those of rules about the whole project. The optional recipe of [Findings in the pull request](ci-findings.md#_3-show-the-findings-in-github-code-scanning) therefore writes the file from `check --full`, which holds the findings of every file, and so adds an audit of the whole code to the job. Without `--strict`, [debt](concepts.md#debt) fails nothing, so the exit code stays that of the change. The job also runs a second check with the law of the base. The second check writes no file, since its findings would replace those of the first.
 
 The file validates against the SARIF 2.1.0 schema of OASIS. It holds one run. The run holds one result for each item of `findings` in `lawcheck-check/0`, in the same order. The results include the debt.
 

@@ -1,0 +1,159 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Doors } from '../../dist/app/run.js';
+import type { ProjectAnswer, ProjectRun, RuleOutcome } from '../../dist/core/doors/rules.js';
+import { PORTION } from '../../dist/steps/running/portion/texts.js';
+import { git, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
+import { lawOf, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
+import type { Files } from '../acceptance/old-findings-shared.ts';
+import { filesOf, runRule, withRule } from './runner-bench.ts';
+import { inside } from './run-inside.ts';
+
+const CHECK = ['check', '--base', 'main'];
+const PROJECT = '    scope: project\n';
+const law = (more = '') => lawOf({ whole: PROJECT }, `${typeOf('code', 'src/**', [])}${more}`);
+
+const PATHS = ['a.ts', 'b.ts', 'c.md'];
+const LIST = { paths: PATHS, ids: ['source'], typeAt: Int32Array.from([0, 0, -1]) };
+
+type Served = (what: string, path: string) => ProjectAnswer | Promise<ProjectAnswer>;
+
+function project(source: string, served: Served, timeoutMs?: number): Promise<RuleOutcome> {
+  const serve: ProjectRun['serve'] = async (what, at, deliver) => deliver(await served(what, PATHS[at]!));
+  let outcome: Promise<RuleOutcome> | undefined;
+  return withRule(source, async (root, ruleFile) => {
+    const run = { list: LIST, isListed: (path: string) => PATHS.includes(path), serve };
+    outcome = runRule({ root, rule: 'r', ruleFile, files: [], filesOf, project: run, ...(timeoutMs === undefined ? {} : { timeoutMs }) });
+    await outcome;
+  }).then(() => outcome!);
+}
+
+const text = (of: string): ProjectAnswer => ({ text: of, absent: null });
+const says = (outcome: RuleOutcome) => ('findings' in outcome ? outcome.findings.map(({ message }) => message) : outcome);
+const rule = (body: string) => `export async function check({ files, repo }) {\n${body}\n}\n`;
+
+test('test 2176: such a rule gets every file with its type or null, and takes read, is, tree and uses out of a file as it likes', async () => {
+  const source = rule(`
+  const [{ read, is }, , last] = files;
+  const { text, lines, absent } = await read();
+  const none = await last.read();
+  return [files.map(({ path, type }) => path + ' ' + type).join(), Object.keys(files[0]).join(), is('source'), last.is('source'), text.length, lines.join('|'), absent, none.text, none.lines, none.absent, repo.filesOf('source').join()].map((said) => ({ message: String(said) + '.' }));`);
+  const outcome = await project(source, (_what, path) => (path === 'c.md' ? { text: null, absent: 'binary' } : text('one\r\ntwo\n')));
+  assert.deepEqual(says(outcome), ['a.ts source,b.ts source,c.md null.', 'path,type.', 'true.', 'false.', '9.', 'one|two.', 'null.', 'null.', 'null.', 'binary.', 'a.ts,b.ts.']);
+});
+
+test('test 2188: two asks for one text at once share an answer, a later one asks again, and a file kept past its call answers with an error', async () => {
+  const asked: string[] = [];
+  const twice = await project(rule('  const [a] = files;\n  const both = [a.read(), a.read()];\n  const same = both[0] === both[1];\n  await Promise.all(both);\n  await a.read();\n  return [{ message: String(same) }];'), (what, path) => (asked.push(`${what} ${path}`), text('x')));
+  assert.deepEqual([says(twice), asked], [['true'], ['read a.ts', 'read a.ts']]);
+  const late = await project("let kept;\nexport function check({ files }) { kept = files[0]; setTimeout(() => kept.read().catch((e) => { throw e; }), 5); return []; }\n", () => text('x'));
+  assert.deepEqual(late, { crash: 'fails in the background: read() was called after its call of check ended' });
+});
+
+test('test 2181: the one call has a limit of its own, and the time its reads take does not count', async () => {
+  const slow = () => new Promise<ProjectAnswer>((resolve) => setTimeout(() => resolve(text('x')), 400));
+  assert.deepEqual(says(await project(rule("  for (const file of files) await file.read();\n  return [{ message: 'read' }];"), slow, 1000)), ['read']);
+  assert.deepEqual(await project(rule('  while (true) {}'), slow, 1000), { crash: 'passes 1 seconds on the whole project' });
+});
+
+test('test 2189: a list of findings past its limit is counted and never crosses whole', async () => {
+  const outcome = await project(rule("  return Array.from({ length: 200_001 }, () => ({ message: 'x' }));"), () => text('x'));
+  assert.deepEqual(outcome, { findings: [] });
+});
+
+// The disk of a run, which keeps the path of each whole read.
+function counting(reads: string[]): (doors: Doors) => Partial<Doors> {
+  return ({ disk }) => ({
+    disk: {
+      ...disk,
+      onceReader: (root) => {
+        const own = disk.onceReader(root);
+        return Object.assign((path: string) => (reads.push(path), own(path)), { startsBinary: (path: string) => own.startsBinary(path) });
+      },
+    },
+  });
+}
+
+async function onRepository(files: Files, body: (repo: string) => Promise<void>): Promise<void> {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, files);
+    git(repo, 'checkout', '-q', '-b', 'work');
+    await body(repo);
+  });
+}
+
+const FILES: Files = { [`.lawcheck/law.yaml`]: law(), 'src/a.ts': "import './b.js';\n", 'src/b.ts': 'b\n', 'other/c.ts': "import '../src/a.js';\n", 'pic.png': 'P\0\n' };
+
+test('test 2178: a rule that asks for no text makes the run read none, and one that asks for one makes it read that one', async () => {
+  for (const [body, expected] of [['  return files.length > 5 ? [] : [{ message: String(files.length) }];', []], ["  await files.find(({ path }) => path === 'other/c.ts').read();\n  return [];", ['other/c.ts']]] as const) {
+    await onRepository({ ...FILES, [rulePath('whole')]: rule(body) }, async (repo) => {
+      const reads: string[] = [];
+      const run = await inside(repo, CHECK, GIT_ENV, counting(reads));
+      assert.deepEqual([run.stdout, reads], ['lawcheck: PASS  nothing changed against main\n', expected]);
+    });
+  }
+});
+
+test('test 2186: the files of such a rule hold the binary, the ignored and the untyped ones, and tree() and uses() answer for a file of no type', async () => {
+  const body = `  const at = (path) => files.find((file) => file.path === path);
+  const tree = await at('other/c.ts').tree();
+  const { uses } = await at('other/c.ts').uses();
+  const picture = await at('pic.png').read();
+  const none = [await at('pic.png').tree(), await at('pic.png').uses()].map(({ absent }) => absent);
+  return [{ message: [files.length, at('gen/d.ts').type, tree.language, uses.map(({ file, type }) => file + ' ' + type).join(), picture.absent, ...none].join(' | ') }];`;
+  const ignoring = law().replace('types:', 'ignored: ["gen/**"]\ntypes:');
+  await onRepository({ ...FILES, '.lawcheck/law.yaml': ignoring, 'gen/d.ts': 'd\n', [rulePath('whole')]: rule(body) }, async (repo) => {
+    const { stdout } = await inside(repo, CHECK, GIT_ENV);
+    assert.ok(stdout.includes('error[whole]  8 |  | typescript | src/a.ts code | binary | no-reader | no-reader\n'), stdout);
+  });
+});
+
+test('test 2187: rules about the whole project ask at once and are answered one file at a time, and what they let go takes nothing from the portions', async () => {
+  const law2 = lawOf({ whole: PROJECT, second: PROJECT, trees: '' }, typeOf('code', 'src/**', ['trees']));
+  const asksAll = rule('  await Promise.all(files.flatMap((file) => [file.read(), file.tree(), file.uses()]));\n  return [];');
+  const trees = "export async function check({ files: [file] }) {\n  const { root } = await file.tree();\n  return root === null ? [] : [{ message: 'has ' + root.children.length }];\n}\n";
+  await onRepository({ ...FILES, '.lawcheck/law.yaml': law2, [rulePath('whole')]: asksAll, [rulePath('second')]: asksAll, [rulePath('trees')]: trees }, async (repo) => {
+    let gone = 0;
+    let open = 0;
+    let most = 0;
+    const watched = ({ rules, readers }: Doors): Partial<Doors> => ({
+      readers: {
+        ...readers,
+        open: (files) => {
+          const reader = readers.open(files);
+          return { ...reader, letGo: () => (gone++, reader.letGo()) };
+        },
+      },
+      rules: {
+        ...rules,
+        open: (limit) => {
+          const runners = rules.open(limit);
+          const watch = (project: ProjectRun): ProjectRun => ({
+            ...project,
+            serve: (what, at, deliver) => project.serve(what, at, async (value) => {
+              most = Math.max(most, ++open);
+              await deliver(value);
+              open--;
+            }),
+          });
+          return { ...runners, judge: (tasks) => runners.judge(tasks.map((task) => (task.run.project === undefined ? task : { ...task, run: { ...task.run, project: watch(task.run.project) } }))) };
+        },
+      },
+    });
+    writeFileSync(join(repo, 'src/a.ts'), 'changed\n');
+    const whole = await inside(repo, [...CHECK, '--full'], GIT_ENV, watched);
+    assert.deepEqual([most, whole.code], [1, 0], whole.stdout);
+    // Two rules ask three things of nine files, and the portions let go too.
+    assert.ok(gone >= 2 * 3 * 9, `${gone} times`);
+    assert.ok(whole.stdout.includes('src/b.ts  warning[trees]  has 1'), whole.stdout);
+    const shipped = PORTION.bytes;
+    PORTION.bytes = 1;
+    try {
+      assert.equal((await inside(repo, [...CHECK, '--full'], GIT_ENV)).stdout, whole.stdout);
+    } finally {
+      PORTION.bytes = shipped;
+    }
+  });
+});

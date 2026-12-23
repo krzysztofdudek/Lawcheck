@@ -94,7 +94,7 @@
         ],
         "properties": {
           "file": {
-            "type": "string",
+            "type": ["string", "null"],
             "minLength": 1
           },
           "attempt": {

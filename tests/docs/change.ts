@@ -14,6 +14,7 @@ export const claims: Claims = {
   'block 2 under "Old findings and new ones"': SCENARIO,
   'block 3 under "Old findings and new ones"': SCENARIO,
   'block 1 under "When the old text cannot be compared"': SCENARIO,
+  'block 1 under "Rules about the whole project"': 'tests/acceptance/project-rules.test.ts > test 2171: what the base broke blocks a change that is not to blame, and one with no file in it, and a note says that it may be older',
   'block 1 under "The limits of a plain check"': SCENARIO,
   'block 1 under "The law of the base"': SCENARIO,
   'block 1 under "Waivers a change adds"': 'tests/acceptance/waivers.test.ts > test 850: check names a waiver the change adds, in text and in JSON, and not one the base already holds',

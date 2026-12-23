@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { git, inTemp, lawcheck, read, write } from '../acceptance/helpers.ts';
+import { git, inTemp, lawcheck, newRepository, read, write } from '../acceptance/helpers.ts';
 import { SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
 
@@ -15,8 +15,9 @@ const EDITS = ['1. Add the rule to the law', '2. Write a helper the rules share'
 const STEPS = [...EDITS, ...Object.keys(RUNS)].sort((a, b) => parseInt(a) - parseInt(b));
 
 const TREE = '13. Read the syntax tree';
+const WHOLE = '14. Write a rule about the whole project';
 
-export const claims: Claims = Object.fromEntries([...STEPS.flatMap((step) => (step in RUNS ? [`block 1 under "${step}"`, `block 2 under "${step}"`] : [`block 1 under "${step}"`])), ...[1, 2, 3, 4].map((n) => `block ${n} under "${TREE}"`)].map((key) => [key, SCENARIO]));
+export const claims: Claims = Object.fromEntries([...STEPS.flatMap((step) => (step in RUNS ? [`block 1 under "${step}"`, `block 2 under "${step}"`] : [`block 1 under "${step}"`])), ...[1, 2, 3, 4].flatMap((n) => [`block ${n} under "${TREE}"`, `block ${n} under "${WHOLE}"`])].map((key) => [key, SCENARIO]));
 
 const FILES: Record<string, string> = {
   '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  source:\n    about: Everything that ships.\n    paths: ["src/**/*.ts"]\n    types:\n      api:\n        about: The HTTP handlers.\n        paths: ["src/api/**"]\n      core:\n        about: The business logic.\n        paths: ["src/core/**"]\n',
@@ -34,7 +35,21 @@ function swap(repo: string, path: string, from: string, to: string): void {
   write(repo, path, text.replace(from, to));
 }
 
+async function aboutTheProject(page: Page): Promise<void> {
+  const block = (at: number) => page.text(`block ${at} under "${WHOLE}"`);
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { [LAW]: block(1) + '\n', '.lawcheck/rules/key-files.mjs': block(2) + '\n', LICENSE: 'free\n', 'docs/index.md': 'index\n', 'docs/old.md': 'old\n', 'docs/topics.json': '["index"]\n' });
+    git(repo, 'checkout', '-q', '-b', 'work');
+    git(repo, 'rm', '-q', 'docs/index.md');
+    write(repo, 'docs/topics.json', '["upgrade"]\n');
+    write(repo, 'docs/old.md', 'new\n');
+    const run = await lawcheck(repo, block(3).replace(/^\$ lawcheck /, '').split(' '));
+    assert.deepEqual([run.code, run.stdout], [1, block(4) + '\n']);
+  });
+}
+
 export async function scenario(page: Page): Promise<void> {
+  await aboutTheProject(page);
   await inTemp(async (dir) => {
     const repo = `${dir}/repo`;
     for (const [path, text] of Object.entries(FILES)) write(repo, path, text);
