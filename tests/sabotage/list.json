@@ -1846,5 +1846,13 @@
     "find": "while (!reported && Date.now() < until && leftBehind())",
     "replace": "while (!reported && Date.now() < until)",
     "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
+  },
+  {
+    "id": "tool-waits-after-the-runner",
+    "promise": "S2-6",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "this.clean = answer.clean === true;",
+    "replace": "this.clean = answer.clean === true && Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2_000) !== 'ok';",
+    "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
   }
 ]

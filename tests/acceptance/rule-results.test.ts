@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { LEFT_RUNNING_EXTRA_MS, NOTHING_LEFT_EXTRA_MS, TEST_RULE_MS } from '../numbers.ts';
 import { check, LAW, lawcheck, setRule, startLawcheck, withSample, write } from './helpers.ts';
 import { replaceOnce } from './reviewer-law-shared.ts';
@@ -239,8 +242,10 @@ export function check({ files }) {
 }
 `;
 
+const TELLS_ITS_CALL = "export function check({ files }) { process.stdout.write(`called ${Date.now()}\\n`); return files.map(() => []).flat(); }\n";
+
 test('S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner', async () => {
-  await withSample(async (s) => {
+  await withSample(async (s, dir) => {
     write(s, 'src/core/a.ts', BREACH);
     setRule(s, 'no-console', tellsOfWaits(''));
     const nothing = await check(s);
@@ -250,6 +255,17 @@ test('S2-6: a rule that leaves nothing running adds no wait: one file judged by 
     const waited = await lawcheck(s, ['check', '--base', 'main'], {}, { expect: { stderr: /^(the runner waits\n)+$/ } });
     assert.equal(waited.code, 1, waited.stdout);
     assert.ok(waited.ms >= NOTHING_LEFT_EXTRA_MS, `${waited.ms} ms`);
+    // The lines tell of the runner alone, so the time from the call to the exit holds the rest of the tool. A loaded machine lengthens some runs, and a wait lengthens every run, so the shortest of a few counts.
+    setRule(s, 'no-console', TELLS_ITS_CALL);
+    const hook = join(dir, 'exit.mjs');
+    writeFileSync(hook, "import { writeSync } from 'node:fs';\nimport { isMainThread } from 'node:worker_threads';\nif (isMainThread) process.on('exit', () => writeSync(2, `ended ${Date.now()}\\n`));\n");
+    let least = Infinity;
+    for (let round = 0; round < 5 && least > NOTHING_LEFT_EXTRA_MS; round++) {
+      const { stderr } = await lawcheck(s, ['check', '--base', 'main'], {}, { nodeArgs: ['--import', pathToFileURL(hook).href], expect: { stderr: /^called \d+\nended \d+\n$/ } });
+      const [called, ended] = stderr.match(/\d+/g)!.map(Number);
+      least = Math.min(least, ended! - called!);
+    }
+    assert.ok(least <= NOTHING_LEFT_EXTRA_MS, `${least} ms from the call to the exit`);
   });
 });
 

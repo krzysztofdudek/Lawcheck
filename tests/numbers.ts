@@ -146,7 +146,7 @@ export const ANSWER_ROUNDS = 12;
 export const LAW_PARSE_BUDGET_MS = 1_500;
 // What a rule that leaves an interval running may add to a run of 200 files: the one wait of 2 seconds after its last call (docs/script-rules.md), and 2 seconds for the noise of two runs.
 export const LEFT_RUNNING_EXTRA_MS = 4_000;
-// What starting the runners of a rule that leaves nothing adds to a run of one file: measured at 16 ms in the dev container; a runner that waited its full 2 seconds after the last call would pass it.
+// The most a run of one file takes from the call of a rule that leaves nothing to its exit; a tool or a runner that waited 2 seconds after the last call would pass it.
 export const NOTHING_LEFT_EXTRA_MS = 1_000;
 // One pure call on generated input, for the base oracle of no run over its budget; the slowest measured, glob on a name of 4,096 characters, takes under 14 ms.
 export const PURE_CALL_BUDGET_MS = 1_000;
