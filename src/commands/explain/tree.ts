@@ -23,7 +23,7 @@ function requirePlainFile(disk: DiskDoor, root: string, path: string, word: stri
   if (kind === 'other') throw usage(`'${word}' is no regular file, and a rule never judges one, so it has no tree`);
 }
 
-// Only a file whose name shows no language takes one from the law, so for no other file is the law read, and a tree is printed with a broken law or none.
+// Only a file whose name shows no language takes one from the law, so for no other file is the law read, and its tree is printed with a broken law too.
 function typedForTree(tools: RunTools, root: string, { path, text }: RuleFileText, files: string[]): TypedFile[] {
   if (!hasNoEnding(path) || tools.readers.readerOf(path, text, tools.readers.siblingsOf(files)).reader) return [];
   const law = loadLaw(tools, root);
