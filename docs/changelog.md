@@ -52,7 +52,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - For a law over its limits at the commit of `--law-from`, the `next:` line asks for another commit, and no longer for a smaller file.
 - A finding whose `file` is not a path now says what it is, such as an object.
 - The setup skill counts what a draft of the law finds from a folder outside your repository. It no longer puts the draft in the place of `.lawcheck/law.yaml` for the time of a check, so a setup you interrupt leaves your law as it was.
-- The setup skill gives the rule files of the law a type at once. Before it writes a script rule, it looks whether a `may_use` list already holds what your project wrote down.
+- The setup skill gives the rule files of the law a type at once. Before it writes a script rule, it looks whether a `may_use` list already holds what your project wrote down. A written rule such as "this file must exist" becomes a rule about the whole project.
 
 ### Removed
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLI, git, GIT_ENV, inTemp, lawcheck, newRepository, read, write } from '../acceptance/helpers.ts';
 import { SCENARIO, shows } from '../contract/docs-blocks.ts';
@@ -98,6 +98,20 @@ async function probes(page: Page, dir: string, repo: string, keep: string): Prom
   assert.match(warned.stdout, /^src\/core\/lawcheck-probe\.ts:1  warning\[no-console\]/m);
 }
 
+// The page says how a rule about the whole project is tried and proved, without a block of its own.
+async function wholeProject(repo: string, keep: string): Promise<void> {
+  const copy = join(keep, 'copy');
+  write(keep, 'key-files.mjs', "export const check = ({ files }) => (files.some((file) => file.path === 'README.md') ? [] : [{ message: 'README.md is missing' }]);\n");
+  const tried = await lawcheck(repo, ['try', '--rule-file', join(keep, 'key-files.mjs'), '--project']);
+  assert.equal(tried.code, 0, tried.stdout);
+  write(repo, '.lawcheck/rules/key-files.mjs', read(keep, 'key-files.mjs'));
+  write(repo, '.lawcheck/law.yaml', read(repo, '.lawcheck/law.yaml').replace('\nrules:\n', '\nrules:\n  key-files:\n    why: The package ships it.\n    scope: project\n'));
+  rmSync(join(copy, 'README.md'));
+  const broken = await lawcheck(copy, ['try', 'key-files', '--law', join(repo, '.lawcheck')]);
+  assert.equal(broken.code, 1);
+  assert.match(broken.stdout, /error\[key-files\]  README\.md is missing/);
+}
+
 export async function scenario(page: Page): Promise<void> {
   const intro = readFileSync(new URL('../../docs/agent-setup.md', import.meta.url), 'utf8').split('\n## ')[0]!;
   assert.ok(intro.includes('To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard)'), 'the page sends a redesign to the skill that does it');
@@ -117,5 +131,6 @@ export async function scenario(page: Page): Promise<void> {
     assert.deepEqual([full.code, findings.filter((f) => f.code === 'forbidden-use')], [0, []], 'the lists of step 6 hold today');
     await rules(page, dir, repo, keep);
     await probes(page, dir, repo, keep);
+    await wholeProject(repo, keep);
   });
 }

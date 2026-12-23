@@ -101,6 +101,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [show the findings on the changed lines of a GitHub pull request, with a ready script](ci-findings.md#_1-annotate-on-github)
 - [show them as a GitLab code quality report, with a ready script](ci-findings.md#_2-report-code-quality-on-gitlab)
 - [show them in GitHub code scanning](ci-findings.md#_3-show-the-findings-in-github-code-scanning)
+- [keep a result for each rule, also for the rules that hold](ci-findings.md#_4-keep-a-result-for-each-rule)
 - [read the result as JSON in a script of my own](json.md#lawcheck-check-0)
 - [share one law in a team](team.md#_1-give-everyone-one-reviewer)
 - [merge two branches that both recorded reviews](team.md#_5-merge-two-branches-that-both-recorded-reviews)
