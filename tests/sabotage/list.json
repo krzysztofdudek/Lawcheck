@@ -1645,7 +1645,7 @@
     "file": "src/adapters/processes/run-program.ts",
     "find": "const error = failed && hidesStatus(failed.code, status) ? null : failed;",
     "replace": "const error = failed;",
-    "killedBy": "test 2290: git that ends with a status of its own"
+    "killedBy": "test 2290: git that ends with a status of its own before it has read its input answers with that status, not with the failed write"
   },
   {
     "id": "cut-answer-taken-beside",
@@ -1653,6 +1653,6 @@
     "file": "src/adapters/processes/run-program.ts",
     "find": "if (status === 0) failed ??= unread;",
     "replace": "if (status === 1) failed ??= unread;",
-    "killedBy": "test 2291: git that ends with status 0"
+    "killedBy": "test 2291: git that ends with status 0 before it has read its input is an error, so no cut answer passes for a whole one"
   }
 ]
