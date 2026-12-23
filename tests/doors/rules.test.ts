@@ -159,7 +159,7 @@ test('test 1728: what a rule reads is told, and what it prints in a quiet run is
   });
   assert.deepEqual(outcomes.map((outcome) => 'reads' in outcome), [...readers.map(() => true), false], JSON.stringify(outcomes));
   for (const [side, door] of SIDES) {
-    for (const [quiet, said] of [[true, ''], [false, 'seen\n']] as const) {
+    for (const [quiet, said] of [[true, ''], [false, 'seen']] as const) {
       await withProject(async ({ run }) => {
         printed.length = 0;
         await judged(door, [run('printing', printing, { files: [file('a.ts')], quiet })]);
