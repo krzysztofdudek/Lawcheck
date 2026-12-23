@@ -204,8 +204,7 @@ test('R-98: a rule reads no SQLite database outside the root and writes none thr
 
 const REFUSED_NET = 'uses the network, which is closed to script rules';
 
-// A listener on 127.0.0.1 that counts what reaches it, over TCP and over UDP.
-// The listeners of a test, and a call of the test's own: it comes after every call a rule made, so once it has arrived, so have theirs.
+// Listeners on 127.0.0.1 that count what reaches them, over TCP and over UDP. settle() makes a call of the test's own, which comes after every call a rule made: once it has arrived, so have theirs. reached() leaves it out.
 async function listening(): Promise<{ tcp: number; udp: number; reached(): number; settle(): Promise<void>; close(): void }> {
   const from = { tcp: [] as number[], udp: [] as number[] };
   const own = new Set<string>();

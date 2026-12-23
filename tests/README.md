@@ -105,7 +105,9 @@ With `--started` every run is the built program again. CI gives `--started` to e
 - A run inside does not pass the threads and the exit of `src/cli.ts` and `src/work.ts`. The tests of signals, limits, output, installation and the rule runner stay off the list for that reason, and so does `acceptance/cli.test.ts`, where test 1606 compares both ways command by command.
 - An error that nothing catches, thrown in a callback or by a promise nobody waits for, ends a run inside with `internal`, as it ends the program. The test's own does so too, such as one its fake reviewer throws: the failure then shows the stack of the error, which says whose it is.
 - What the code writes to standard error or standard output past the result reaches no check of a run inside. The rule `programs-own-the-process` refuses such a line in `src/`, and `--started` shows it.
-- What a rule prints is masked and escaped by `src/thread.ts`, for which the harness stands in inside. A test of that starts the program with `lawcheckAt(CLI, …)`.
+- What a rule prints is masked and escaped by `src/thread.ts`, for which the harness stands in inside. A test of that starts the program with `lawcheckAt(CLI, …)`. On the simulated side a rule prints to the output of the test file, and the run shows none of it.
+- The simulated side lets a rule do what the runner refuses: read outside the root, write, start a program, use the network, read the variables of the process, pass its time limit. A test whose rule does one of these keeps the runner.
+- On the simulated side a rule starts anew for each portion of a run, where a runner may keep its variables, and what it leaves in a global object or a CommonJS module reaches the rules after it, where a runner is not used again. A rule that fails in the background ends the run inside with `internal`.
 - A request of a run inside reaches a server the test itself runs. A port of the computer that is not one answers as a closed port, and any other address fails the run.
 - A rule that ends its process, or a fault that does, ends the test file with it inside.
 - The list may only grow.

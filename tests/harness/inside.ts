@@ -84,7 +84,6 @@ export const REAL_RULES_FILES = [
 
 export const simulatesRules = (file: string): boolean => !file.startsWith('tests/security/') && !REAL_RULES_FILES.includes(file);
 
-// The clock of a run inside is held (tests/simulator/machine.ts), so a wait of the tool, such as the one before a request goes out again, takes no time.
 // Set to 1 by --started of tests/run.ts and of tests/sabotage/run.ts: every run of the tool is then the built program again, in each file of the list.
 export const STARTED_VARIABLE = 'LAWCHECK_TOOL_STARTED';
 
@@ -326,10 +325,10 @@ async function ranInside(start: Start, options: InsideOptions): Promise<Run> {
   return crash === null ? run : run.catch((broken: Error) => Promise.reject(withStack(broken, crash.crash)));
 }
 
-// One run of the tool as startTool gives it, with the same checks after it, in the process of the test.
-// A test that judges the runner of script rules, or that the tool waits, leaves the side or the clock real.
+// The clock of a run inside is held (tests/simulator/machine.ts), so a wait of the tool, such as the one before a request goes out again, takes no time; realClock leaves it real. The rules keep the runner unless simulated asks for the other side.
 export type InsideOptions = ToolOptions & { simulated?: boolean };
 
+// One run of the tool as startTool gives it, with the same checks after it, in the process of the test.
 export function runInside(cwd: string, args: string[], base: NodeJS.ProcessEnv, options: InsideOptions = {}): Promise<Run> {
   if (!existsSync(CLI)) throw new CouldNotRun(`${CLI} is missing; run npm run build`);
   const own = options.env ?? {};
