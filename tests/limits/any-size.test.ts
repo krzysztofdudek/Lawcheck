@@ -178,3 +178,15 @@ test('test 2158: a run that passes its memory on the old text of a file ends wit
     assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 256 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
   }, { onMain: (s) => large(s, A, ['a;'.repeat(4.3e6)]) });
 });
+
+test('test 2164: a rule about the whole project that asks for the tree of a file too large for the run ends it with the name of both, and under --tap as Bail out!', async () => {
+  await inTemp(async (dir) => {
+    const law = 'lawcheck: 0.1.0\nrules:\n  whole:\n    scope: project\n    why: because\ntypes:\n  src:\n    paths: ["src/**"]\n';
+    const rule = "export async function check({ files }) { const { root } = await files.find(({ path }) => path === 'src/core/a.ts').tree(); return root.children.length > 0 ? [] : [{ message: 'is empty' }]; }\n";
+    const repo = newRepository(join(dir, 'repo'), { '.lawcheck/law.yaml': law, '.lawcheck/rules/whole.mjs': rule });
+    large(repo, A, ['a;'.repeat(4.3e6)]);
+    const ends = await run(repo, [...CHECK, '--tap'], { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
+    assert.equal(ends.code, 2);
+    assert.match(ends.stdout, /^TAP version 14\nBail out! src\/core\/a\.ts memory-too-large: [^\n]* for the project-wide rule whole\n$/);
+  });
+});
