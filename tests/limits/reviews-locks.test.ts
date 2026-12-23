@@ -9,21 +9,20 @@ import { run } from './support.ts';
 import { LOCK_HELD_LOOK_MS } from '../numbers.ts';
 import { platformSkip } from '../harness/tool.ts';
 import { REVIEW, heldAtLock, stop } from './reviews-bench.ts';
+import { every, lateBy, looked } from '../harness/time.ts';
 
 const LOCK_TOUCH_MS = 250;
 
 // The review calls a verdicts lock stale ten seconds after its folder's time (LOCK_WAIT_MS in src/adapters/verdicts/lock.ts), however long its holder lives, so a test that holds the lock while a slow review gets to it touches the folder as it waits.
 function keepLock(lock: string): () => void {
-  const timer = setInterval(() => {
+  return every(LOCK_TOUCH_MS, () => {
     try {
       const now = new Date();
       utimesSync(lock, now, now);
     } catch {
       // The test has let go of the lock.
     }
-  }, LOCK_TOUCH_MS);
-  timer.unref();
-  return () => clearInterval(timer);
+  });
 }
 
 test('test 261: a lock left by a run that ended, whose pid now names a live process, is taken over before the first call', async () => {
@@ -61,8 +60,7 @@ test('R-76: test 253, two runs that write the verdicts file at once keep the lin
       const before = existsSync(verdicts) ? readFileSync(verdicts, 'utf8') : '';
       const review = run(r, REVIEW, { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url }, budget: 'LIMITS_RUN_MS', writes: [/^\.lawcheck\/\.local(\/|$)/] });
       await heldAtLock(local, review);
-      const until = Date.now() + LOCK_HELD_LOOK_MS;
-      while (fake.requests.length === 0 && Date.now() < until) await new Promise((done) => setTimeout(done, 20));
+      await looked(() => fake.requests.length > 0, LOCK_HELD_LOOK_MS);
       assert.equal(fake.requests.length, 0, 'the review called the reviewer while the test held the lock');
       const touched = statSync(lock).mtimeMs > madeAt;
       letGo();
@@ -103,8 +101,7 @@ test('test 1230: a review waiting at the lock while Windows still holds the dele
         closeSync(openSync(lock, constants.O_RDONLY | O_TEMPORARY));
         assert.ok(readdirSync(local).includes('verdicts.lock'), 'the lock was deleted at once, so its delete is not pending');
         assert.throws(() => mkdirSync(lock), { code: 'EPERM' }, 'Windows made a folder whose delete is pending');
-        const until = Date.now() + LOCK_HELD_LOOK_MS;
-        while (Date.now() < until) await new Promise((done) => setTimeout(done, 20));
+        await lateBy(LOCK_HELD_LOOK_MS);
         assert.equal(fake.requests.length, 0, 'the review called the reviewer while the delete of the lock was pending');
       } finally {
         closeSync(held);

@@ -10,6 +10,7 @@ import { SEED } from '../numbers.ts';
 import { testFolder } from '../harness/tool.ts';
 import { errorLines, MiB, run } from './support.ts';
 import { codesPage, exampleOf, shownRun } from '../contract/codes-page.ts';
+import { lateBy } from '../harness/time.ts';
 
 // These run nightly, on Linux, in a container of 1 GB of memory and 2 CPUs, tests 248, 251 and 1640 in one of 2 GB (tests/release/parts.ts); the table of limits in docs/config.md holds the numbers.
 
@@ -187,9 +188,8 @@ test('test 252: kill -9 at a random moment of 50 reviews leaves a verdicts file 
             writes: [/^\.lawcheck\//],
           });
           const delay = Math.floor(next() * 1500);
-          const timer = setTimeout(() => running.kill('SIGKILL'), delay);
+          void lateBy(delay).then(() => running.kill('SIGKILL'));
           await running.ended;
-          clearTimeout(timer);
           verdictLines(r);
         }
         const after = await run(r, ['check', '--review', '--base', 'main'], { env: { LAWCHECK_REVIEWER_ENDPOINT: fake.url }, budget: 'LIMITS_RUN_MS' });
@@ -201,7 +201,7 @@ test('test 252: kill -9 at a random moment of 50 reviews leaves a verdicts file 
       });
     },
     async (request) => {
-      await new Promise((done) => setTimeout(done, 50));
+      await lateBy(50);
       return openai(defaultAnswer(request.prompt));
     },
   );
@@ -318,7 +318,7 @@ test('test 274: in 1 GB, 64 KiB of `a<a,` under may_use ends as memory-too-large
 
 // A process beside the run holds 450 MB of the container's 1 GB, with the test runner's own memory,, so the run reaches the end of the system's memory before its own bounds.
 test('test 278: in 1 GB with 450 MB held by another process, 64 KiB of `a<a,` ends as memory-too-large, not killed', async () => {
-  const holder = fork(join(ROOT, 'tests', 'limits', 'hold-memory.mjs'), ['450'], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  const holder = fork(join(ROOT, 'tests', 'harness', 'hold-memory.mjs'), ['450'], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
   try {
     await new Promise<void>((done) => holder.once('message', () => done()));
     await withSample(

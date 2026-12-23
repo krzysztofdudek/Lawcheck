@@ -269,8 +269,8 @@ test('test 56: a bad answer is asked once more, then fails the run', async () =>
     finding('2'),
     finding(2, '  '),
   ];
-  for (const answer of cases) {
-    await withFake(
+  const refused = (answer: string) =>
+    withFake(
       async (fake) => {
         await withR(async (r) => {
           write(r, F_PATH, F);
@@ -286,7 +286,7 @@ test('test 56: a bad answer is asked once more, then fails the run', async () =>
       },
       () => openai(answer),
     );
-  }
+  await Promise.all(cases.map(refused));
   await withFake(
     async (fake) => {
       await withR(async (r) => {

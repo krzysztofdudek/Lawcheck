@@ -8,6 +8,7 @@ import { append, F, F_PATH, git, lawcheck, setRule, write } from './helpers.ts';
 import { badConfig, badLaw, companionAlone, companionThrows, eachBeforeTheNext, inMain, linkOutside, noGit, noLaw, noRuleFile, overlap, tooLargeToType, withBrokenRunner, withSlowRule, withUnsupportedPath } from './two-faults.ts';
 import type { Fault, Setting } from './two-faults.ts';
 import { PAIR, refused } from './reviewer-law-shared.ts';
+import { looked } from '../harness/time.ts';
 
 const CHECK = 'lawcheck check';
 
@@ -110,7 +111,8 @@ const answerLost: Fault = {
   answer: async (request, fake, r) => {
     if (filePath(request.prompt) !== SECOND) return null;
     const kept = join(r, '.lawcheck/.local/failures');
-    while (fake.requests.length < 3 || fake.requests.some((other) => other !== request && other.end === 0) || !existsSync(kept) || readdirSync(kept).length === 0) await new Promise((done) => setTimeout(done, 10));
+    const failed = await looked(() => fake.requests.length >= 3 && !fake.requests.some((other) => other !== request && other.end === 0) && existsSync(kept) && readdirSync(kept).length > 0, 15_000);
+    assert.ok(failed, 'the calls before the last one did not all end, or no answer of theirs was kept');
     rmSync(join(r, '.lawcheck/.local'), { recursive: true });
     writeFileSync(join(r, '.lawcheck/.local'), '');
     return openai(defaultAnswer(request.prompt));

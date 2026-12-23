@@ -27,19 +27,20 @@ test('question 95: a plan that leaves a file out, names one twice, or names a fi
   assert.deepEqual(planProblems(changed(at, [...shards[at]!, 'tests/unit/none.test.ts'])).filter((p) => p.startsWith('linux:')), [`linux: shard ${at + 1} names tests/unit/none.test.ts, which is not a test file of the commit set`]);
 });
 
+// Windows and macOS run only at the release gate, so no branch can measure them and the share is held for Linux alone.
 // A file with no measured time is placed as if it took the median, so the more of them, the more of the plan is a guess. A share leaves room for the test files that come between two measurements, and grows with the set.
 const guessed = (plan: Plan, files: string[]): string[] =>
-  SYSTEMS.flatMap((system) => {
+  (['linux'] as const).flatMap((system) => {
     const unmeasured = files.filter((file) => plan.measured[system]?.cost[file] === undefined);
     return unmeasured.length * 10 <= files.length ? [] : [`${system}: ${unmeasured.length} of ${files.length} files have no measured time, so tests/harness/shards.ts places them blind; measure them with a run of CI: ${unmeasured.join(', ')}`];
   });
 
-test('test 1710: at most one test file in ten of each system\'s per-push set has no measured time in tests/harness/shards.json', () => {
+test('test 1710: at most one test file in ten of Linux\'s per-push set has no measured time in tests/harness/shards.json', () => {
   assert.deepEqual(guessed(readPlan(), commitFiles()), []);
   const files = Array.from({ length: 20 }, (_, i) => `tests/unit/${i}.test.ts`);
   const measured = (count: number): Plan => ({ shards: {}, measured: Object.fromEntries(SYSTEMS.map((system) => [system, { from: '1', slots: 1, tests: {}, cost: Object.fromEntries(files.slice(20 - count).map((file) => [file, 1])) }])) });
   assert.deepEqual(guessed(measured(18), files), []);
-  assert.deepEqual(guessed(measured(17), files).map((problem) => problem.split(',')[0]), SYSTEMS.map((system) => `${system}: 3 of 20 files have no measured time`));
+  assert.deepEqual(guessed(measured(17), files).map((problem) => problem.split(',')[0]), ['linux: 3 of 20 files have no measured time']);
 });
 
 type Step = { id?: string; shell?: string; 'working-directory'?: string; name?: string; uses?: string; if?: string; env?: Record<string, string>; run?: string; with?: Record<string, unknown>; 'continue-on-error'?: unknown };
