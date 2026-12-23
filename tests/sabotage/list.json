@@ -1902,5 +1902,21 @@
     "find": "if (limit) this.stopped = true;",
     "replace": "if (limit) this.stopped = false;",
     "killedBy": "test 2443: a run whose parser is full before the run is past its memory waits for no reader of standard error either"
+  },
+  {
+    "id": "second-result-after-a-limit",
+    "promise": "test 2444",
+    "file": "src/run-ending.ts",
+    "find": "    if (this.stopped) return;\n    if (limit)",
+    "replace": "    if (limit)",
+    "killedBy": "test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it"
+  },
+  {
+    "id": "crash-cuts-the-error-of-a-limit",
+    "promise": "test 2444",
+    "file": "src/run-ending.ts",
+    "find": "    if (this.stopped) return;\n    this.stopWith(item);",
+    "replace": "    this.stopWith(item);",
+    "killedBy": "test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it"
   }
 ]

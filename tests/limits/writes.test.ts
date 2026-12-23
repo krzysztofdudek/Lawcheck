@@ -224,6 +224,35 @@ function leftBy(dir: string): { env: NodeJS.ProcessEnv; left: () => string } {
   return { env: { NODE_OPTIONS: `--import=${pathToFileURL(hook).href}`, LAWCHECK_TEST_EXIT: seen }, left: () => readFileSync(seen, 'utf8') };
 }
 
+// Brings a run past its memory at once, holds standard output as a slow caller does until the command gives its result, and lets it go then. With `crash` the command breaks at that moment instead.
+const ENDS_TWICE = (how: string) => `import { isMainThread, Worker } from 'node:worker_threads';
+if (isMainThread) {
+  process.memoryUsage.rss = () => 2 ** 40;
+  const held = [];
+  process.stdout.write = (...given) => held.push(given) === 0;
+  const { emit } = Worker.prototype;
+  Worker.prototype.emit = function (name, data) {
+    if (name !== 'message' || data?.kind !== 'done') return emit.call(this, name, data);
+    emit.call(this, ...(${JSON.stringify(how)} === 'crash' ? ['error', new Error('the command broke')] : [name, data]));
+    delete process.stdout.write;
+    for (const given of held) process.stdout.write(...given);
+    return true;
+  };
+}
+`;
+
+test('test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it', async () => {
+  for (const how of ['result', 'crash']) {
+    await withSample(async (s, dir) => {
+      const hook = join(dir, 'ends-twice.mjs');
+      writeFileSync(hook, ENDS_TWICE(how));
+      const { code, stdout, stderr } = await run(s, ['check', '--base', 'main', '--json'], { node: ['--import', pathToFileURL(hook).href] });
+      const errors = JSON.parse(stdout).errors as { code: string }[];
+      assert.deepEqual([how, code, errors.map((error) => error.code), stderr], [how, 2, ['memory-too-large'], '']);
+    });
+  }
+});
+
 test('test 1902: a run that a signal ends while its caller has not taken the result or standard error ends by itself, without process.exit', async (t) => {
   const skipped = platformSkip('the whole test');
   if (skipped !== null) return t.skip(skipped);
