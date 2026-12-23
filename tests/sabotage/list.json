@@ -1051,8 +1051,8 @@
     "id": "law-folder-cache",
     "promise": "T7",
     "file": "src/steps/opening/open-law.ts",
-    "find": "return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds };",
-    "replace": "return { root, at, law, config, from, baseSetting, cacheWrites: true, ...work, kinds };",
+    "find": "return { root, at, law, config, from, memory, baseSetting, cacheWrites: false, ...work, kinds };",
+    "replace": "return { root, at, law, config, from, memory, baseSetting, cacheWrites: true, ...work, kinds };",
     "killedBy": "test 1968: T7, a run under --law writes no reader cache for the files it reads, so .lawcheck/ holds what it held"
   },
   {
@@ -1606,5 +1606,29 @@
     "find": "const own = most < FILE_TEXT_BYTES ?",
     "replace": "const own = most < 0 ?",
     "killedBy": "test 2165: the step for a file too large names the limit that file has, which is lower for a file of Lawcheck itself"
+  },
+  {
+    "id": "thread-prints-beside",
+    "promise": "test 2168",
+    "file": "src/adapters/readers/own-thread.ts",
+    "find": "      stderr: true,",
+    "replace": "      stderr: false,",
+    "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
+  },
+  {
+    "id": "tap-files-not-read",
+    "promise": "test 2163",
+    "file": "src/output/tap.ts",
+    "find": "name === 'uses-not-read' ? (",
+    "replace": "name === 'forbidden-use' ? (",
+    "killedBy": "test 2163: check --tap counts the files not read for uses in their own words, and no debt for them"
+  },
+  {
+    "id": "folder-law-named-at-not-read",
+    "promise": "test 2159",
+    "file": "src/commands/check/notes.ts",
+    "find": "...report.debt, ...(report.notRead?.findings ?? [])]) {",
+    "replace": "...report.debt]) {",
+    "killedBy": "test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it"
   }
 ]

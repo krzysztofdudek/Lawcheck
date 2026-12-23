@@ -36,6 +36,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
     "errors": 1,
     "warnings": 0,
     "debt": 0,
+    "not_read": 0,
     "waivers": 0,
     "unresolved": 0
   },
@@ -83,10 +84,11 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `summary` | counts over the change |
 | `summary.errors` | findings of the change with severity error, and those of rules about the whole project, whose file may lie outside the change; under `--strict`, an error of the debt counts in `summary.debt` and in `findings.blocking` alone |
 | `summary.warnings` | findings of the change with severity warning, and those of rules about the whole project |
-| `summary.debt` | findings that the change did not bring: the old ones in the changed files, and with `--full` all those outside the change |
+| `summary.debt` | findings that the change did not bring: the old ones in the changed files, and with `--full` all those outside the change, without `uses-not-read` |
+| `summary.not_read` | code files outside the change whose uses no reader reads, under `--full` ([`uses-not-read`](languages.md#uses-not-read)) |
 | `summary.waivers` | waivers in the files of the change |
 | `summary.unresolved` | unresolved uses in the files of the change |
-| `findings` | every finding, those of the change first, then the debt |
+| `findings` | every finding, those of the change first, then the debt, then `uses-not-read` for the files outside the change |
 | `findings.code` | the rule's id for a finding of a rule, or the code, such as `forbidden-use` ([Codes](codes.md)) |
 | `findings.rule` | the id of the rule the finding concerns, or null for a code that concerns none |
 | `findings.severity` | `error` or `warning` |

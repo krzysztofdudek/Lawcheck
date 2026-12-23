@@ -14,7 +14,14 @@ export interface ConfigText {
   text: string | null;
 }
 
-function entriesOf(file: string, text: string, problems: SettingProblem[]): { entries: Entries; base: string | null } | null {
+// What one file of settings gives. A base or a memory of null is one the file leaves out, so the default holds or another place gives it.
+interface Layer {
+  entries: Entries;
+  base: string | null;
+  memory: number | null;
+}
+
+function entriesOf(file: string, text: string, problems: SettingProblem[]): Layer | null {
   const counter = new LineCounter();
   const { doc, errors } = parseUnique(text, counter);
   for (const { pos, message, whole } of errors) {
@@ -24,7 +31,7 @@ function entriesOf(file: string, text: string, problems: SettingProblem[]): { en
   const reader = new ConfigReader(new YamlNodes(doc, counter), text, file);
   const entries = reader.read();
   problems.push(...reader.problems);
-  return { entries, base: reader.base };
+  return { entries, base: reader.base, memory: reader.memory };
 }
 
 function fromVariables(env: Variables): Entries {
@@ -57,8 +64,11 @@ export function settle(texts: ConfigText[], env: Variables): Settings {
   const read = texts.flatMap(({ file, text }) => (text === null ? [] : [entriesOf(file, text, problems)]));
   const layers = read.filter((layer) => layer !== null);
   if (layers.length < read.length) return { problems };
+  const settled = reviewerSettings(layered([...layers.map((layer) => layer.entries), fromVariables(env)]), problems);
+  if ('problems' in settled) return settled;
   const base = layers.find((layer) => layer.base !== null)?.base ?? null;
-  return reviewerSettings(layered([...layers.map((layer) => layer.entries), fromVariables(env)]), problems, base);
+  const memory = layers.find((layer) => layer.memory !== null)?.memory ?? null;
+  return { ...settled, base, memory };
 }
 
 export function inFile(problems: SettingProblem[]): ConfigProblem[] {

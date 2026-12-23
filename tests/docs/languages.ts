@@ -14,7 +14,7 @@ export async function scenario(page: Page): Promise<void> {
       'domain/price.ts': 'export const price = 1;\n',
     });
     git(repo, 'checkout', '-q', '-b', 'work');
-    write(repo, 'domain/schema.json', '{}\n');
+    write(repo, 'domain/Schema.swift', 'struct Schema {}\n');
     const run = await lawcheck(repo, ['check', '--base', 'main']);
     assert.equal(run.code, 0, run.stdout);
     shows(run.stdout, page.text('block 1 under "uses-not-read"'));

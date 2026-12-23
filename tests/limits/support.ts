@@ -53,3 +53,11 @@ export function assertSameText(actual: string, expected: string, what: string): 
 export function errorLines(stdout: string): string[] {
   return stdout.split('\n').filter((line) => /(^|  )error\[[a-z0-9-]+\]  /.test(line));
 }
+
+export const RAISED = 'raise memory in .lawcheck/config.yaml (this machine allows N MiB)';
+export const LARGER = 'run Lawcheck on a machine with more memory';
+
+// What a machine allows is a number of its own.
+export function onAnyMachine(text: string): string {
+  return text.replace(/\(this machine allows \d+ MiB\)/, '(this machine allows N MiB)');
+}

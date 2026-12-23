@@ -25,7 +25,7 @@ export interface Noted {
 // What Lawcheck itself finds in the law stands in the law that judged.
 function nameTheFolder(report: Report, nameOf: NameOf): void {
   const file = nameOf(LAW);
-  for (const finding of [...report.findings, ...report.debt]) {
+  for (const finding of [...report.findings, ...report.debt, ...(report.notRead?.findings ?? [])]) {
     if ((finding.code === 'uses-not-read' && finding.file === LAW) || finding.project === 'whole') finding.file = file;
   }
   if (report.next) report.next = { ...report.next, text: stepAsNamed(report.next.text, nameOf) };

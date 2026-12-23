@@ -1,5 +1,5 @@
 import { Stop, tooManyLines, tooManyNodes } from '../../core/report/errors.js';
-import { HEAVY_BYTES, LINE_BYTES, MEMORY_RESERVE_BYTES, MESSAGE_CHARS, NODE_BYTES, runBound, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
+import { HEAVY_BYTES, LINE_BYTES, MEMORY_RESERVE_BYTES, MESSAGE_CHARS, NODE_BYTES, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
@@ -7,7 +7,7 @@ import { pathsIn, validate, validateProject } from '../../core/rule-answers/vali
 import { countLineEnds } from '../../core/text/lines.js';
 import { count } from '../../core/text/numbers.js';
 import { nodesOf } from '../../protocol/flat-tree.js';
-import { availableToSize, memoryTotal } from '../machine/capacity.js';
+import { availableToSize } from '../machine/capacity.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
 import type { AskedOfProject, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -240,9 +240,9 @@ export class RuleInRunner {
 
   private linesPastMemory(path: string, text: string): Stop | null {
     if (text.length <= HEAVY_BYTES) return null;
-    const bound = runBound(memoryTotal());
+    const room = this.shared.record.memory();
     const lines = countLineEnds(text);
-    return lines * LINE_BYTES > bound ? new Stop([tooManyLines(this.step(), path, { lines, bound })]) : null;
+    return lines * LINE_BYTES > room.bound ? new Stop([tooManyLines(this.step(), path, { lines, room })]) : null;
   }
 
   // A runner keeps the room its largest tree took, so where that is much of what the system had left, the next rule gets a runner of its own.

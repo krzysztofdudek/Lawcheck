@@ -87,14 +87,22 @@ export function judge(run: JudgedRun, found: FoundInRun): Report {
     changed: run.changed.size,
     findings: sortFindings(places.change),
     debt: sortFindings(places.debts),
+    notRead: { files: filesNotRead(found.uses), findings: sortFindings(places.notRead) },
     waivers,
     unresolved: found.uses.unresolved,
   };
 }
 
+function filesNotRead({ notRead }: UsesRead): number {
+  let files = 0;
+  for (const one of notRead) if (one.debt) files += one.files;
+  return files;
+}
+
 class Places {
   readonly change: Finding[] = [];
   readonly debts: Finding[] = [];
+  readonly notRead: Finding[] = [];
   private readonly typeOf: Map<string, string>;
 
   constructor(private readonly run: JudgedRun) {
@@ -112,8 +120,9 @@ class Places {
     const at = line === undefined ? { file } : { file, line };
     const said = placed.said === undefined ? {} : { said: placed.said };
     const number = amount === undefined ? {} : { amount };
+    const outside = code === 'uses-not-read' ? this.notRead : this.debts;
     const about = placed.project === undefined ? {} : { project: placed.project };
-    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, ...said, ...about, why });
+    (debt ? outside : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, ...said, ...about, why });
   }
 }
 

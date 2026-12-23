@@ -165,6 +165,33 @@ test('test 1993: a file that outgrows the heap of a thread is read by a thread o
   }
 });
 
+test('test 2281: a thread whose parser is full gives no answer for its file, which another thread then reads, and no rule is told that the file has no tree', async () => {
+  const files: Files = { ...numbered(20, "import x from './b';\n"), 'b.ts': 'export default 1;\n' };
+  // The first file a rule asks for, since a later one would be read ahead again.
+  const dense = 'b.ts';
+  const { postMessage } = Worker.prototype;
+  let isFull = false;
+  Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker['postMessage']>) {
+    const { path, id } = args[0] as Sent & { id: number };
+    if (isFull || path !== dense) return postMessage.apply(this, args);
+    isFull = true;
+    queueMicrotask(() => this.emit('message', { id, tree: null, failed: 'aborted', parserFull: true }));
+  };
+  try {
+    await withRoot(async (root) => {
+      const { paths, judge } = opened(root, files, 3);
+      const jobs = await sent(async () => {
+        const { out } = await judge(paths, { usesRule: false });
+        assert.deepEqual(out.map((answer) => (answer as { absent: string | null }).absent), paths.map(() => null));
+      });
+      assert.ok(isFull);
+      assert.equal(jobs.filter(({ path }) => path === dense).length, 2);
+    });
+  } finally {
+    Worker.prototype.postMessage = postMessage;
+  }
+});
+
 test('test 1994: what a parse found answers only for the text it read, so the same path with another text gets the uses of that text, in the same portion and in the next', async () => {
   const files: Files = { 'a.ts': "import { b } from './b';\n", 'b.ts': '', 'c.ts': '' };
   await withRoot(async (root) => {

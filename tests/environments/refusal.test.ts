@@ -352,6 +352,6 @@ test('test 210: doctor fails its config row when the runner the config names has
     writeFileSync(pnpm, WINDOWS ? '@exit /b 0\r\n' : '#!/bin/sh\nexit 0\n');
     chmodSync(pnpm, 0o755);
     const found = await lawcheck(s, ['doctor'], { PATH: [bin, GIT_ENV.PATH].join(delimiter) });
-    assert.match(found.stdout, new RegExp(`^ok  config  \\.lawcheck/config\\.yaml: no reviewer set; runner pnpm, pnpm at ${pnpm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+    assert.match(found.stdout, new RegExp(`^ok  config  \\.lawcheck/config\\.yaml: no reviewer set; runner pnpm, pnpm at ${pnpm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}; memory 1536 MiB \\(the default\\)$`, 'm'));
   });
 });

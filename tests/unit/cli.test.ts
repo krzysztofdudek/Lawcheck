@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { parseArguments } from '../../dist/commands/check/options.js';
 import { main } from '../../dist/main.js';
+import { MEMORY_BYTES } from '../../dist/core/report/limits.js';
 import { memoryError } from '../../dist/memory-error.js';
 import { readerGone } from '../../dist/run-ending.js';
 import { progressBuffer } from '../../dist/adapters/machine/step-record.js';
@@ -55,15 +56,17 @@ test('test 240: R-82, a write that fails because the reader is gone is not a los
 });
 
 test('R-121: memory-too-large names a step that fits what the run was reading: a may_use list, a script rule, a companion, or a file read for what it declares', () => {
-  const next = (found: 'file' | 'run', what: string, file: string | null) => memoryError(found, what, file, 'check').next;
-  const again = 'then run lawcheck check again';
-  assert.equal(next('file', 'reading the uses of a.ts', 'a.ts'), `ask the user to leave a.ts out of the types whose may_use is in force, ${again}`);
-  assert.equal(next('file', 'reading the uses of a.ts for the script rule no-todo', 'a.ts'), `keep the rule no-todo from calling uses() on a.ts, or ask the user to leave a.ts out of the types that list the rule no-todo, ${again}`);
-  assert.equal(next('file', 'reading the tree of a.ts for the script rule no-todo', 'a.ts'), `keep the rule no-todo from calling tree() on a.ts, or ask the user to leave a.ts out of the types that list the rule no-todo, ${again}`);
-  assert.equal(next('file', 'reading the uses of a.ts for the companion of the reviewer rule spec-of-test', 'a.ts'), `keep the companion of the rule spec-of-test from calling uses() on a.ts, or ask the user to leave a.ts out of the types that list the rule spec-of-test, ${again}`);
-  assert.equal(next('file', 'reading what A.cs declares for the script rule no-todo', 'A.cs'), `ask the user to keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, ${again}`);
-  assert.equal(next('run', 'resolving the uses for the script rule no-todo', null), `ask the user to narrow the types that list the rule no-todo in .lawcheck/law.yaml, ${again}`);
-  assert.equal(next('run', 'resolving the uses', null), `ask the user to narrow the types whose may_use is in force in .lawcheck/law.yaml, ${again}`);
+  const next = (found: 'file' | 'run', what: string, file: string | null) => memoryError(found, { what, file, command: 'check', room: { bound: MEMORY_BYTES, allowed: MEMORY_BYTES } }).next;
+  const larger = 'run Lawcheck on a machine with more memory';
+  const then = 'then run lawcheck check again';
+  const again = `or ${larger}, ${then}`;
+  assert.equal(next('file', 'reading the uses of a.ts', 'a.ts'), `${larger}, or ask the user to leave a.ts out of the types whose may_use is in force, ${then}`);
+  assert.equal(next('file', 'reading the uses of a.ts for the script rule no-todo', 'a.ts'), `keep the rule no-todo from calling uses() on a.ts, ${larger}, or ask the user to leave a.ts out of the types that list the rule no-todo, ${then}`);
+  assert.equal(next('file', 'reading the tree of a.ts for the script rule no-todo', 'a.ts'), `keep the rule no-todo from calling tree() on a.ts, ${larger}, or ask the user to leave a.ts out of the types that list the rule no-todo, ${then}`);
+  assert.equal(next('file', 'reading the uses of a.ts for the companion of the reviewer rule spec-of-test', 'a.ts'), `keep the companion of the rule spec-of-test from calling uses() on a.ts, ${larger}, or ask the user to leave a.ts out of the types that list the rule spec-of-test, ${then}`);
+  assert.equal(next('file', 'reading what A.cs declares for the script rule no-todo', 'A.cs'), `${larger}, or ask the user to keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, ${then}`);
+  assert.equal(next('run', 'resolving the uses for the script rule no-todo', null), `${larger}, ${then}`);
+  assert.equal(next('run', 'resolving the uses', null), `${larger}, ${then}`);
   assert.equal(next('file', 'reading a.ts for the project-wide rule key-files', 'a.ts'), `keep the rule key-files from calling read() on a.ts, ${again}`);
   assert.equal(next('file', 'reading the tree of a.ts for the project-wide rule key-files', 'a.ts'), `keep the rule key-files from calling tree() on a.ts, ${again}`);
   assert.equal(next('run', 'judging the whole project for the project-wide rule key-files', null), `keep the rule key-files from reading so much, ${again}`);
@@ -76,16 +79,16 @@ test('test 277: memory-too-large names the whole rule and file of a step whose p
   const rule = 'no-console-in-core';
   const next = () => {
     const last = lastStep(progress);
-    return memoryError('file', last.what, last.file, 'check').next;
+    return memoryError('file', { ...last, command: 'check', room: { bound: MEMORY_BYTES, allowed: MEMORY_BYTES } }).next;
   };
   for (const length of [205, 240, 4_096, 32_767]) {
     const path = `src/${'a'.repeat(length - 7)}.ts`;
     record.step(`reading the uses of ${path} for the script rule ${rule}`, path);
-    assert.equal(next(), `keep the rule ${rule} from calling uses() on ${path}, or ask the user to leave ${path} out of the types that list the rule ${rule}, then run lawcheck check again`, `a path of ${length}`);
+    assert.equal(next(), `keep the rule ${rule} from calling uses() on ${path}, run Lawcheck on a machine with more memory, or ask the user to leave ${path} out of the types that list the rule ${rule}, then run lawcheck check again`, `a path of ${length}`);
   }
   const path = `src/${'a'.repeat(40_000)}.ts`;
   record.step(`reading the tree of ${path} for the companion of the reviewer rule ${rule}`, path);
-  assert.match(next()!, new RegExp(`^keep the companion of the rule ${rule} from calling tree\\(\\) on .+, or ask the user to leave .+ out of the types that list the rule ${rule}, then run lawcheck check again$`));
+  assert.match(next()!, new RegExp(`^keep the companion of the rule ${rule} from calling tree\\(\\) on .+, run Lawcheck on a machine with more memory, or ask the user to leave .+ out of the types that list the rule ${rule}, then run lawcheck check again$`));
 });
 
 // A program that ends as a run that passed its memory does, after what the test puts before it.

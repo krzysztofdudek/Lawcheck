@@ -15,11 +15,15 @@ function yamlString(text: string): string {
 }
 
 // A plain "not ok" stands for a finding that fails the run, so a line without one is ok or says why it does not fail.
-function todoOf(line: ResultLine, found: Finding[]): string {
+function todoOf(line: ResultLine, found: Finding[], unread: number): string {
   if (line.advisory) return `advisory, ${plural(found.length, 'finding')}`;
   const debt = found.filter((finding) => finding.debt).length;
   const warnings = found.length - debt;
-  const said = [warnings === 0 ? '' : plural(warnings, 'warning'), debt === 0 ? '' : `${plural(debt, 'finding')} in debt`];
+  const said = [
+    warnings === 0 ? '' : plural(warnings, 'warning'),
+    debt === 0 ? '' : `${plural(debt, 'finding')} in debt`,
+    unread === 0 ? '' : `${plural(unread, 'file')} not read for uses`,
+  ];
   return said.filter((part) => part !== '').join(', ');
 }
 
@@ -34,11 +38,17 @@ function failureLines(errors: Finding[], shown: Shown): string[] {
   return ['  ---', `  message: ${plural(errors.length, 'error')} in ${plural(files, 'file')}`, '  findings:', ...listed, ...more, '  ...'];
 }
 
-function linesOfResult(line: ResultLine, number: number, found: Finding[], shown: Shown): string[] {
+interface Judged {
+  found: Finding[];
+  // The files outside the change whose uses no reader reads. They are no debt, since they break nothing.
+  unread: number;
+}
+
+function linesOfResult(line: ResultLine, number: number, { found, unread }: Judged, shown: Shown): string[] {
   const name = `${number} - ${tapEscaped(line.name)}`;
   const errors = found.filter((finding) => finding.severity === 'error');
   if (errors.length > 0) return [`not ok ${name}`, ...failureLines(errors, shown)];
-  if (found.length > 0) return [`not ok ${name} # TODO ${todoOf(line, found)}`];
+  if (found.length > 0 || unread > 0) return [`not ok ${name} # TODO ${todoOf(line, found, unread)}`];
   return [line.skip === null ? `ok ${name}` : `ok ${name} # SKIP ${line.skip}`];
 }
 
@@ -50,6 +60,7 @@ export function renderTap(report: Report, lines: ResultLine[], hide: Hide): stri
     found.push(finding);
   }
   const shown = shownWith(hide);
-  const results = lines.flatMap((line, at) => linesOfResult(line, at + 1, byName.get(line.name) ?? [], shown));
+  const judged = (name: string): Judged => ({ found: byName.get(name) ?? [], unread: name === 'uses-not-read' ? (report.notRead?.files ?? 0) : 0 });
+  const results = lines.flatMap((line, at) => linesOfResult(line, at + 1, judged(line.name), shown));
   return [TAP_VERSION, `1..${lines.length}`, ...results].join('\n') + '\n';
 }

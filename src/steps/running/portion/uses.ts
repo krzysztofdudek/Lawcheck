@@ -8,17 +8,17 @@ import { LAW } from '../../../core/report/paths.js';
 import { comparePaths } from '../../../core/text/order.js';
 import { judgeUses } from '../../../core/uses/judge-uses.js';
 import type { Target } from '../../../core/uses/judge-uses.js';
-import { notRead } from '../../../core/uses/not-read.js';
+import { isData, notRead } from '../../../core/uses/not-read.js';
 import type { NotRead } from '../../../core/uses/not-read.js';
 import type { RuleView } from './script-view.js';
 import type { PortionFile } from './texts.js';
 
 type Restricted = Pick<TypedFile, 'path' | 'type'>;
 
-// The files under a may_use list that no reader takes, which their names tell.
+// The files of code under a may_use list that no reader takes, which their names tell.
 export function unreadOf<F extends Restricted>(readers: ReadersDoor, files: string[], judged: F[]): F[] {
   const siblings = readers.siblingsOf(files);
-  return judged.filter(({ path, type }) => listInForce(type) !== null && !readers.readerOf(path, '', siblings).reader);
+  return judged.filter(({ path, type }) => listInForce(type) !== null && !isData(path) && !readers.readerOf(path, '', siblings).reader);
 }
 
 export function usesToRead(readers: ReadersDoor, files: string[], judged: PortionFile[]): ToReadForUses[] {

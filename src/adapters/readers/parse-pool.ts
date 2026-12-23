@@ -97,7 +97,7 @@ export class ParsePool {
       workerData: { grammarDir } satisfies ParseStart,
       resourceLimits: { maxOldGenerationSizeMb: heap / MiB, maxYoungGenerationSizeMb: YOUNG_MB },
       stdout: false,
-      stderr: false,
+      stderr: true,
     });
     this.all.add(worker);
     this.loaded.set(worker, new Set());
@@ -113,6 +113,7 @@ export class ParsePool {
     const answer = readParseAnswer(message);
     const job = this.running.get(worker);
     if (job === undefined || job.id !== answer.id) return;
+    if (answer.parserFull === true) return this.lose(worker);
     clearTimeout(job.timer);
     this.running.delete(worker);
     this.idle.push(worker);

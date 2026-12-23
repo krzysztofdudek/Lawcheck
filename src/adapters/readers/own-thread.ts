@@ -7,6 +7,7 @@ import type { ParseAnswer, ParseJob, ParseStart, Wanted } from '../../protocol/p
 import type { StepRecord } from '../machine/step-record.js';
 import { PARSE_THREAD } from '../own-files/package.js';
 import { jobOf } from './choose-reader.js';
+import { requireParser } from './unreadable.js';
 
 // Node ends a thread whose heap is full by itself, and gives it 16 MiB more until it has ended. One collection of young objects may move as many as fit in their room into the heap, and past those 16 MiB V8 ends the whole process with SIGABRT. Node's own room is above that.
 const OWN_YOUNG_MB = 24;
@@ -34,13 +35,14 @@ export class OwnThread {
       workerData: { grammarDir } satisfies ParseStart,
       resourceLimits: { maxYoungGenerationSizeMb: OWN_YOUNG_MB },
       stdout: false,
-      stderr: false,
+      // The runtime of the parser prints `Aborted()` when it is full, beside the result of a run that may go on, and the answer of the thread says it already.
+      stderr: true,
     });
     // The command waits here and shows that it is alive, so the watch on its steps does not see how long the thread takes.
     const slow = Promise.withResolvers<never>();
     const timer = setTimeout(() => slow.reject(new Stop([stepTooSlow(what, file)])), STEP_MS);
     try {
-      return await Promise.race([this.answerOf(worker, jobOf(view, asked)), slow.promise]);
+      return requireParser(await Promise.race([this.answerOf(worker, jobOf(view, asked)), slow.promise]), what, file);
     } catch (error) {
       throw isHeapFull(error) ? new Stop([heapFull(what, file)]) : error;
     } finally {

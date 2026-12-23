@@ -63,10 +63,11 @@ A finding of a rule of the law carries the rule's id as its code. Lawcheck refus
 
 Each Example below is the standard output of a test of Lawcheck's own suite. The test runs in a sample repository that the suite builds. This page leaves out standard error, where Lawcheck prints lines such as the count of reviewer calls.
 
-Two paths of the examples differ from machine to machine. The page writes each in a fixed form:
+Three parts of the examples differ from machine to machine. The page writes each in a fixed form:
 
 - `/home/you/projects` for the temporary folder of the test;
-- `/usr/local/bin/node` for the node that runs the test.
+- `/usr/local/bin/node` for the node that runs the test;
+- `13926 MiB` for the memory the machine allows a run.
 
 ## usage
 
@@ -1003,8 +1004,9 @@ The run went over the memory it may hold. Lawcheck ended the run before the syst
 The cause is one of these:
 
 - one file takes more memory than the run has, such as a file of code of 24 MB, or a small one the parser cannot make sense of;
-- the run holds more than 1,536 MiB;
-- the run holds more than the machine's memory less 256 MiB, on a machine with less than 1,792 MiB, or more than half of the memory of a machine with less than 512 MiB;
+- the run holds more than the setting `memory` allows, or more than 1,536 MiB without the setting ([Settings](config.md#memory));
+- the run holds more than a small machine allows;
+- the parser reaches the 2,048 MiB it can use for one file, whatever `memory` says;
 - the list of a file's lines would not fit, such as 100 MB of line ends;
 - the nodes of a file's syntax tree would not fit in the memory the system has left, when a rule asks for the tree;
 - the JavaScript of Lawcheck needs more memory than Node gives it, which `NODE_OPTIONS=--max-old-space-size` sets;
@@ -1020,7 +1022,7 @@ The `next:` line names the step for the case. A type with a `may_use` list on it
 - For one file that Lawcheck reads for its uses, leave the file out of every such type with a `!` pattern.
 - For any other file that a rule judges, leave the file out of the types that list the rule.
 - For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
-- For a whole run over its memory, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where this one has less than 1,792 MiB.
+- For a file that has to be judged, and for a whole run over its memory, raise `memory` in `.lawcheck/config.yaml`. The settings are the user's, so an agent asks for it. The `next:` line says how much the machine allows. When the run already holds that much, the line names a machine with more memory instead.
 - For a file that a rule about the whole project reads, edit the rule so it does not read that file.
 - For a system short of memory, free memory on the machine, or leave out the file that the error names.
 
@@ -1039,7 +1041,7 @@ lawcheck: ERROR  1 error
 cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares
   why:  a run past its memory would be ended by the system
 
-next: ask the user to keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again
+next: ask the user to keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, or to raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB), then run lawcheck check again
 ```
 
 ## step-too-slow
@@ -1228,11 +1230,11 @@ A file falls under the `may_use` list of its own type, or of the nearest type ab
 
 **Typical cause**
 
-A type's `paths` take files in a language that Lawcheck has no reader for, such as `.json` files.
+A type's `paths` take files in a language that Lawcheck has no reader for, such as `.swift` files. Lawcheck never gives this warning for documents and data files, such as `.md` and `.json` ([Languages and uses](languages.md#uses-not-read)).
 
 **Fix**
 
-Leave the files out of the type with a `!` pattern, such as `"!src/**/*.json"`. `lawcheck docs languages` lists what Lawcheck reads.
+Leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
 
 **Example**
 
@@ -1240,7 +1242,7 @@ Leave the files out of the type with a `!` pattern, such as `"!src/**/*.json"`. 
 $ lawcheck check --base main
 lawcheck: PASS  1 warning in 1 changed file (against main)
 
-.lawcheck/law.yaml:17  warning[uses-not-read]  1 file of type library is not read for uses: 1 .json
+.lawcheck/law.yaml:17  warning[uses-not-read]  1 file of type library is not read for uses: 1 .swift
   why:  a restriction that cannot be checked is not shown as kept
 ```
 

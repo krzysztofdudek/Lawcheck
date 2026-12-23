@@ -8,7 +8,7 @@ export const PROGRAM_PROVIDERS: Partial<Record<ProviderName, string>> = {
   'copilot-cli': 'copilot',
 };
 
-export const TOP_KEYS = ['reviewer', 'runner', 'base'];
+export const TOP_KEYS = ['reviewer', 'runner', 'base', 'memory'];
 export const REVIEWER_KEYS = ['provider', 'model', 'timeout', 'temperature', 'max_chars', 'parallel', 'max_calls'] as const;
 export type ReviewerKey = (typeof REVIEWER_KEYS)[number];
 
@@ -61,4 +61,14 @@ export interface SettingProblem {
   next?: string;
 }
 
-export type Settings = { config: ReviewerConfig; from: Sources; base: string | null } | { problems: SettingProblem[] };
+// memory is what a run may hold, in MiB, or null for the default.
+export interface Settled {
+  config: ReviewerConfig;
+  from: Sources;
+  base: string | null;
+  memory: number | null;
+}
+
+export type Settings = Settled | { problems: SettingProblem[] };
+
+export type ReviewerSettled = Pick<Settled, 'config' | 'from'> | { problems: SettingProblem[] };

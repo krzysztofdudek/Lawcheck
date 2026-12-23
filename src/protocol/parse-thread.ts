@@ -24,7 +24,6 @@ export interface ParseJob {
 // What a C# file says for its whole project.
 export type GlobalFacts = { globalPrefixes: string[]; globalAliases: [string, string][]; globalStatics: string[] };
 
-// The names a file declares.
 export interface Declared {
   keys: string[];
   csharp: GlobalFacts | null;
@@ -37,6 +36,7 @@ export interface ParseAnswer {
   names?: Declared;
   uses?: Uint8Array<ArrayBuffer>;
   failed?: string;
+  parserFull?: true;
 }
 
 export function readParseStart(data: unknown): ParseStart {

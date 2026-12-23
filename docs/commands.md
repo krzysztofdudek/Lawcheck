@@ -509,23 +509,23 @@ lawcheck: PASS  9 checks
 ok  node  Node 24.11.0; Lawcheck needs 24 or later
 ok  git  a git work tree, and the law's root is its top
 ok  law  .lawcheck/law.yaml: 3 types, 1 rule (1 script, 0 reviewer)
-ok  config  no .lawcheck/config.yaml; every setting has its default
-ok  types  3 of 6 files have a type
+ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536 MiB (the default)
+ok  types  3 of 4 code files have a type
 ok  base  main, from --base; the change holds 1 file
 ok  law-change  the change does not touch the law
 ok  readers  no type has may_use, so no use is read; the 13 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 
-The `node` line names the version of the Node that runs Lawcheck, here 24.11.0. Three of the six files have no type: `README.md` and the two files under `.lawcheck/`. In a repository where `lawcheck init` started the law, `.lawcheck/.gitignore` is a seventh file. `doctor` then prints `3 of 7 files have a type`. The nine checks run in this order:
+The `node` line names the version of Node that runs Lawcheck. A code file is one whose uses Lawcheck can read. Here the rule file has no type. The nine checks run in this order:
 
 | Check | What it looks at |
 |---|---|
 | `node` | the Node version, and Bun or Yarn Plug'n'Play |
 | `git` | git, its version, the work tree, and where the root lies in it |
 | `law` | `.lawcheck/law.yaml` and the rule files, and whether git lists the law (when git ignores `.lawcheck/law.yaml`, the check shows `note`) |
-| `config` | `.lawcheck/config.yaml`, `.lawcheck/config.local.yaml` and the variables of the reviewer, with the place of each value they set ([On one machine](config.md#on-one-machine)), and the program of the `runner` setting on the `PATH` |
-| `types` | how many files have a type, and a type overlap |
+| `config` | `.lawcheck/config.yaml`, `.lawcheck/config.local.yaml` and the variables of the reviewer, with the place of each value they set ([On one machine](config.md#on-one-machine)), the program of the `runner` setting on the `PATH`, and the [memory](config.md#memory) a run may hold |
+| `types` | how many code files and how many others have a type, how many are ignored, and a type overlap |
 | `base` | the base, where it came from, and how many files the change holds |
 | `law-change` | whether the change touches the law |
 | `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 13 grammars, which it loads |

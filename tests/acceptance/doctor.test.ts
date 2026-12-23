@@ -180,7 +180,7 @@ test('test 136: the reviewer check', async () => {
       assert.equal(unset.code, 2);
       const set = await doctor(r, ['--base', 'main'], env);
       assert.equal(line(set.stdout, 'law'), 'ok  law  .lawcheck/law.yaml: 4 types, 3 rules (2 script, 1 reviewer)');
-      assert.equal(line(set.stdout, 'config'), 'ok  config  .lawcheck/config.yaml: reviewer openai-compatible, model test-model');
+      assert.equal(line(set.stdout, 'config'), 'ok  config  .lawcheck/config.yaml: reviewer openai-compatible, model test-model; memory 1536 MiB (the default)');
       assert.equal(line(set.stdout, 'reviewer'), 'ok  reviewer  1 reviewer rule; openai-compatible can be called (lawcheck doctor --reviewer makes one call)');
       assert.equal(set.code, 0);
       assert.equal(fake.requests.length, 0);
@@ -228,14 +228,14 @@ test('test 137: types, unread files and a broken grammar', async () => {
   await withU(
     async (u) => {
       const result = await doctor(u, ['--base', 'main']);
-      assert.match(line(result.stdout, 'readers'), /^note {2}readers {2}.*1 \.md.*so check warns uses-not-read$/);
+      assert.match(line(result.stdout, 'readers'), /^note {2}readers {2}.*1 \.swift.*so check warns uses-not-read$/);
       assert.equal(nextAfter(result.stdout, 'readers'), '  next: lawcheck docs languages');
       assert.equal(result.code, 0);
     },
     {
       onMain: (u) => {
         write(u, '.lawcheck/law.yaml', read(u, '.lawcheck/law.yaml').replace('types:\n', 'types:\n  notes:\n    paths: ["notes/**"]\n    may_use: [notes]\n'));
-        write(u, 'notes/a.md', '# A\n');
+        write(u, 'notes/a.swift', 'let a = 1\n');
       },
     },
   );

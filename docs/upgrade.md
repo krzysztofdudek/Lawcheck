@@ -77,6 +77,8 @@ A law of 0.1.0 and its rules seldom need an edit. Look for these:
 | a script that counts the items of `findings` in `check --json` or in the SARIF file | also lists the old findings of the changed files | read `summary.errors`, or count by `findings.blocking`; in SARIF, count the results whose `runs.results.level` is `error` |
 | a script that tells exit 2 by a missing `findings` | prints an empty `findings` and `"result": "error"` | read `result` first |
 | the script for GitHub annotations of `lawcheck docs ci-findings` | shows no errors of a run that ends with exit 2 | copy the script again ([Findings in the pull request](ci-findings.md)) |
+| a script that reads `summary.debt` | leaves the files not read for uses out of that number, and counts no document and no data file | read `summary.not_read` for the files not read |
+| a script that reads the `types` or the `config` line of `lawcheck doctor` | counts the code files apart from the others, and ends `config` with the memory a run may hold | change what the script looks for |
 | a script that looks for `debt (outside this change)` | prints `debt (not from this change)` | look for the new words |
 | a program that reads `step` in `prime --json` | prints no `step` | stop reading it |
 | a build or an editor that writes files during the check | stops with [`file-changed`](codes.md#file-changed) and exit 2 | run the check once nothing writes |
@@ -138,9 +140,10 @@ src/core/tax.ts:2  warning[no-console]  writes to the terminal with console.warn
 
 You may have a rule with `status: advisory` only because the old code breaks it. In 0.2.0 it can be enforced now. What it finds in old code is debt, and a new breach fails the change. Delete the `status` line of the rule ([Make the rule enforced](adopt-in-an-existing-repository.md#_9-make-the-rule-enforced)).
 
-Three new forms are for later, once every machine, CI job and hook runs 0.2.0:
+Four new forms are for later, once every machine, CI job and hook runs 0.2.0:
 
 - the setting `base` in `.lawcheck/config.yaml`, on which 0.1.0 stops with `config-invalid`;
+- the setting [`memory`](config.md#memory), for a repository with a file that needs more than 1,536 MiB, on which 0.1.0 stops with `config-invalid`;
 - `scope: project` in the entry of a rule, for a [rule about the whole project](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project), on which 0.1.0 stops with `law-invalid`;
 - a `/` inside a brace of a pattern, such as `{apps/web,packages}/**`, on which 0.1.0 stops with `law-invalid`.
 
@@ -162,7 +165,7 @@ From alpha.4 or older, Lawcheck also reports [uses](concepts.md#use) that your v
 - `lawcheck --version` still prints `0.1.0`: the command started the other copy. Upgrade the copy that the `runner` setting names, or start Lawcheck with the command of that setting, as in `npx --no-install lawcheck --version`.
 - On the first day after the release, Yarn 4.15.0 and later refuse the install, and pnpm 11 and later install the version before it ([Settings](config.md#runner)).
 - CI finds something else than your machine: the job runs the version of the committed lockfile. Commit `package.json` and the lockfile.
-- A check stops with `config-invalid` on the key `base`, or with `law-invalid` on `scope` or on a `/` inside a brace: a machine still runs 0.1.0. Upgrade it.
+- A check stops with `config-invalid` on the key `base` or `memory`, or with `law-invalid` on `scope` or on a `/` inside a brace: a machine still runs 0.1.0. Upgrade it.
 - A change passes and you expected an error on an old line: that is [step 1](#_1-decide-how-strict-the-gate-stays).
 
 Next: [I want to](i-want-to.md)

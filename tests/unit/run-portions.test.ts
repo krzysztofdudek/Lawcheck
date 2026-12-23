@@ -60,7 +60,7 @@ const MIXED: Files = {
   ...many(3, (at) => [`lib/Price${at}.java`, `package lib;\npublic class Price${at} {}\n`]),
   ...many(3, (at) => [`app/Order${at}.cs`, `using Lib;\nnamespace App { public class Order${at} { Tax${at} tax; } }\n`]),
   ...many(3, (at) => [`lib/Tax${at}.cs`, `namespace Lib { public class Tax${at} {} }\n`]),
-  'app/data.json': '{}\n',
+  'app/data.swift': 'let a = 1\n',
   'app/more.json': '{}\n',
 };
 

@@ -62,7 +62,7 @@ test('test 2170: a rule about the whole project finds a missing file and two lis
     ));
     assert.equal(run.code, 1);
     const document = JSON.parse((await check(repo, '--base', 'main', '--json')).stdout);
-    assert.deepEqual(document.summary, { errors: 2, warnings: 0, debt: 0, waivers: 0, unresolved: 0 });
+    assert.deepEqual(document.summary, { errors: 2, warnings: 0, debt: 0, not_read: 0, waivers: 0, unresolved: 0 });
     assert.deepEqual(document.findings.map((f: { file: string; line?: number; type: string; debt: boolean; scope: string }) => [f.file, f.line, f.type, f.debt, f.scope]), [[LAW_PATH, 4, '', false, 'project'], ['docs/topics.json', undefined, 'docs', false, 'project']]);
     put(repo, { 'docs/index.md': 'index\n', 'docs/upgrade.md': 'upgrade\n' });
     assert.deepEqual([(await check(repo)).stdout, (await check(repo)).code], ['lawcheck: PASS  3 changed files (against main)\n', 0]);

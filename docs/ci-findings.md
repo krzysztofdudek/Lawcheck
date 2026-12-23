@@ -115,7 +115,7 @@ Each rule of the law has one line, in the order of the law. After them stand six
 |---|---|
 | `ok` | no finding |
 | `not ok` | a finding that makes the run exit 1. The block under it lists up to 50 such findings, and `more:` counts the rest |
-| `not ok` with `# TODO` | findings that do not fail the run: an `advisory` rule, debt, or other warnings. The reason counts them |
+| `not ok` with `# TODO` | findings that do not fail the run: an `advisory` rule, debt, other warnings, or files not read for uses. The reason counts them |
 | `ok` with `# SKIP` | the line judged no file: no type lists the rule, no file has such a type, or the law has no `may_use` or `required` |
 
 A line is a `not ok` with no `# TODO` exactly when it makes the run exit 1, and the exit code is that of `check --full` with the same flags. A missing review is such a finding when `check --full` fails on it: in a changed file, under an `enforced` rule. In a file outside the change it is debt, and its line has `# TODO`. With `--strict` debt is an error, so its line is a plain `not ok`. A reader that counts `# TODO` as skipped shows a rule with debt as skipped.

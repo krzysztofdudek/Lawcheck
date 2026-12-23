@@ -11,6 +11,7 @@ export function heldClock(real: MachineDoor): MachineDoor {
     first.done();
   };
   return {
+    memory: (mebibytes) => real.memory(mebibytes),
     platform: real.platform,
     now: () => real.now() + ahead,
     sleep: (ms) =>

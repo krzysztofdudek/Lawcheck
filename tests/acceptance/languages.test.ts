@@ -25,7 +25,7 @@ test('test 88: one use from domain to app in each language', async () => {
     const run = await lawcheck(l, ['check', '--json']);
     const document = JSON.parse(run.stdout);
     assert.deepEqual(document.scope, { mode: 'change', base: null, files: 36, law_changed: false, law: null });
-    assert.deepEqual(document.summary, { errors: 15, warnings: 1, debt: 0, waivers: 0, unresolved: 7 });
+    assert.deepEqual(document.summary, { errors: 15, warnings: 0, debt: 0, not_read: 0, waivers: 0, unresolved: 7 });
     assert.deepEqual(
       document.findings.map((f: any) => `${place(f)}  ${f.severity}[${f.code}]  ${f.message}`),
       FINDINGS,
@@ -39,7 +39,7 @@ test('test 88: one use from domain to app in each language', async () => {
     assert.equal(run.code, 1);
 
     const text = await lawcheck(l, ['check']);
-    assert.equal(text.stdout.split('\n')[0], 'lawcheck: FAIL  15 errors, 1 warning in 36 files (no base: every file counts as changed), 7 unresolved uses');
+    assert.equal(text.stdout.split('\n')[0], 'lawcheck: FAIL  15 errors in 36 files (no base: every file counts as changed), 7 unresolved uses');
     assert.deepEqual(findingLines(text.stdout), FINDINGS);
 
     git(l, 'checkout', '-q', '-b', 'work');
@@ -168,14 +168,14 @@ test('test 88: debt, every finding and unresolved use of L outside the change', 
     const run = await check(l, '--full', '--base', 'main');
     const lines = run.stdout.split('\n');
     assert.equal(lines[0], 'lawcheck: PASS  nothing changed against main');
-    assert.ok(lines.includes('debt (not from this change): 16 findings in 15 files, 7 unresolved uses'), run.stdout);
+    assert.ok(lines.includes('debt (not from this change): 15 findings in 14 files, 7 unresolved uses'), run.stdout);
     assert.deepEqual(findingLines(run.stdout), FINDINGS.map((line) => line.replace('  error[', '  warning[')));
     assert.equal(run.code, 0);
     const json = await check(l, '--full', '--base', 'main', '--json');
     const document = JSON.parse(json.stdout);
     assert.equal(document.summary.unresolved, 0);
-    assert.equal(document.summary.debt, 16);
-    assert.ok(document.findings.some((f: any) => f.code === 'uses-not-read' && f.debt === true), json.stdout);
+    assert.equal(document.summary.debt, 15);
+    assert.ok(document.findings.every((f: any) => f.code !== 'uses-not-read'), json.stdout);
     assert.deepEqual(document.unresolved.map(unresolvedLine), UNRESOLVED);
     assert.ok(document.unresolved.every((u: any) => u.debt === true), json.stdout);
     assert.equal(json.code, 0);

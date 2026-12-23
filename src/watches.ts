@@ -1,10 +1,10 @@
 import { heapFull, stepTooSlow } from './core/report/errors.js';
-import { availableNow, limitsAbove, memoryTotal } from './adapters/machine/capacity.js';
+import { availableNow, limitsAbove, memoryTotal, memoryRoom } from './adapters/machine/capacity.js';
 import { askPoolToEnd } from './adapters/machine/step-record.js';
 import { MEMORY_CHECK_MS, MEMORY_RESERVE_BYTES, STEP_MS, memoryCase, tookMuch } from './core/report/limits.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { memoryError } from './memory-error.js';
-import { lastStep } from './protocol/progress-layout.js';
+import { lastStep, memoryOf } from './protocol/progress-layout.js';
 import type { RunEnding } from './run-ending.js';
 
 // How long the reader of trees has to give back its kept trees and its threads once the memory guard asked, and the process to let that memory go, before the run ends as it would without them.
@@ -79,9 +79,13 @@ export class MemoryReads {
     const stepGrowth = last.file === null ? null : rss - this.fileRss;
     this.mostGrowth = Math.max(this.mostGrowth, stepGrowth ?? 0);
     const systemLoss = last.file === null || available === null || this.fileAvailable === null ? null : this.fileAvailable - available;
-    const found = memoryCase({ rss, stepGrowth, systemLoss, available, total: this.total });
+    const found = memoryCase({ rss, stepGrowth, systemLoss, available, total: this.total, asked: this.asked() });
     if (found === null || this.givesBack(rss, available)) return null;
-    return memoryError(found, last.what, last.file, this.command);
+    return memoryError(found, { ...last, command: this.command, room: memoryRoom(this.asked(), this.total) });
+  }
+
+  private asked(): number | undefined {
+    return memoryOf(this.progress)[0] || undefined;
   }
 
   // The run comes back to a large file after a short step about another, such as one it reads for its names. The file then still counts with what it took and has not given back.
@@ -108,7 +112,7 @@ export class MemoryReads {
   // The error of a command whose JavaScript ran out of the memory Node gives it.
   heapError(): ErrorItem {
     const { what, file } = lastStep(this.progress);
-    return heapFull(what, tookMuch(this.mostGrowth, this.total) ? file : null);
+    return heapFull(what, tookMuch(this.mostGrowth, memoryRoom(this.asked(), this.total).bound) ? file : null);
   }
 
   // While the reader of trees keeps trees or parses several files at once on its threads, it gives that memory back first, and the run ends only if its memory is still too large then, under a step that names one file.

@@ -4,7 +4,7 @@ import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from 'node:f
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inTemp, newRepository, setRule, withSample, write } from '../acceptance/helpers.ts';
-import { errorLines, MiB, run, sparse, textHead } from './support.ts';
+import { errorLines, LARGER, MiB, onAnyMachine, RAISED, run, sparse, textHead } from './support.ts';
 
 const A = 'src/core/a.ts';
 
@@ -56,14 +56,14 @@ test('test 1925: a file of 100 MB of line ends ends the run with its name and th
     large(s, A, ['TODO', '\n'.repeat(50e6), '\n'.repeat(50e6)]);
     const ends = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
     assert.equal(
-      ends.stdout,
+      onAnyMachine(ends.stdout),
       [
         'lawcheck: ERROR  1 error',
         '',
         `${A}  error[memory-too-large]  the list of its 100,000,000 lines would pass the 1536 MiB of memory the run may hold while judging the files for the script rule no-console`,
         '  why:  a run past its memory would be ended by the system',
         '',
-        `next: ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again`,
+        `next: ask the user to leave ${A} out of the types that list the rule no-console, or to ${RAISED}, then run lawcheck check again`,
         '',
       ].join('\n'),
     );
@@ -86,7 +86,7 @@ test('test 1926: 10 MB of open brackets end the run with the name of the file an
     large(s, A, ['('.repeat(10e6)]);
     const open = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
     assert.deepEqual([open.code, errorLines(open.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
-    assert.ok(open.stdout.endsWith(`\nnext: keep the rule no-console from calling tree() on ${A}, or ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again\n`), open.stdout);
+    assert.ok(onAnyMachine(open.stdout).endsWith(`\nnext: keep the rule no-console from calling tree() on ${A}, or ask the user to leave ${A} out of the types that list the rule no-console, or to ${RAISED}, then run lawcheck check again\n`), open.stdout);
   });
 });
 
@@ -125,7 +125,7 @@ test('test 1928: explain --tree --json of a file whose nodes do not fit says to 
     const many = await run(repo, ['explain', 'many.ts', '--tree', '--json'], { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
     assert.equal(many.code, 2, many.stdout.slice(0, 300));
     const { errors, next } = JSON.parse(many.stdout) as { errors: { code: string; file: string }[]; next: { text: string } };
-    assert.deepEqual([errors.map(({ code, file }) => [code, file]), next.text], [[['memory-too-large', 'many.ts']], 'take a smaller file of the same language, then run lawcheck explain again']);
+    assert.deepEqual([errors.map(({ code, file }) => [code, file]), next.text], [[['memory-too-large', 'many.ts']], `take a smaller file of the same language, or ${LARGER}, then run lawcheck explain again`]);
   });
 });
 
@@ -157,7 +157,21 @@ test('test 1940: a run that ends for its memory waits for none of its threads, w
     const result = await run(s, CHECK, { node: [...inContainer(dir), '--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS', stderr: /^left/ });
     // Windows has no call that puts a program in the place of another, so there the run ends as any other.
     assert.deepEqual([result.code, result.stderr], [2, process.platform === 'win32' ? '' : 'left\n']);
-    assert.ok(result.stdout.endsWith('out of the types that list the rule no-console, then run lawcheck check again\n'), result.stdout);
+    assert.ok(result.stdout.endsWith(`from calling tree() on ${A}, ${LARGER}, or ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again\n`), result.stdout);
+  });
+});
+
+test('test 2145: a file that stops a run at memory: 512 passes at 1024, and the next line says to ask the user for more', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', TREE);
+    large(s, A, ['a;'.repeat(1_100_000)]);
+    write(s, '.lawcheck/config.yaml', 'memory: 512\n');
+    const stops = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([stops.code, errorLines(stops.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 512 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+    assert.ok(onAnyMachine(stops.stdout).endsWith(`, or to ${RAISED}, then run lawcheck check again\n`), stops.stdout);
+    write(s, '.lawcheck/config.yaml', 'memory: 1024\n');
+    const passes = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([passes.code, errorLines(passes.stdout)], [1, [`${A}  error[no-console]  program 1100000`]]);
   });
 });
 
@@ -188,5 +202,17 @@ test('test 2164: a rule about the whole project that asks for the tree of a file
     const ends = await run(repo, [...CHECK, '--tap'], { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
     assert.equal(ends.code, 2);
     assert.match(ends.stdout, /^TAP version 14\nBail out! src\/core\/a\.ts memory-too-large: [^\n]* for the project-wide rule whole\n$/);
+  });
+});
+
+test('test 2168: what the runtime of the parser prints in a thread does not stand beside the result', async () => {
+  await withSample(async (s, dir) => {
+    setRule(s, 'no-console', TREE);
+    // Over 8 MiB, so a thread of its own reads it.
+    large(s, A, ['/*', 'x'.repeat(9 * MiB), '*/\nexport const a = 1;\n']);
+    const hook = join(dir, 'prints.mjs');
+    writeFileSync(hook, "import { workerData } from 'node:worker_threads';\nif (workerData?.grammarDir !== undefined) process.stderr.write('Aborted()\\n');\n");
+    const { code, stderr } = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([code, stderr], [1, '']);
   });
 });

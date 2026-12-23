@@ -1,7 +1,9 @@
+import { mib } from '../text/numbers.js';
 import { CONFIG, LOCAL_CONFIG } from './paths.js';
 
 // Every next step that ends in another command is written here, so the text an agent acts on has one form.
 const CHECK = 'lawcheck check';
+const ASK = 'ask the user to ';
 
 export function andThen(step: string, after: string): string {
   return `${step}, then ${after}`;
@@ -82,29 +84,46 @@ function oneOf(ways: (string | null)[]): string {
   return given.length === 0 ? last : `${given.join(', ')}, or ${last}`;
 }
 
-// The next step where no one file is too much for the step, and all of them are. Another way is one the reader may take without the user, so it stands before what only the user decides.
-export function lessOfAll(what: string, otherWay: string | null = null): string {
+// What a run may hold, and the most it could hold on this machine, in bytes.
+export interface MemoryRoom {
+  bound: number;
+  allowed: number;
+}
+
+// The settings are the user's, so an agent asks for the number and never writes it.
+export function moreMemory({ bound, allowed }: MemoryRoom): string {
+  if (bound >= allowed) return 'run Lawcheck on a machine with more memory';
+  return `ask the user to raise memory in ${CONFIG} (this machine allows ${mib(allowed)})`;
+}
+
+// The ways out of a limit: what the reader may do, then what only the user decides. Another way may be of either kind, and the reader asks the user once for all of it.
+function waysOut(own: string | null, otherWay: string | null, asked: string | null): string {
+  if (otherWay === null || !otherWay.startsWith(ASK)) return oneOf([own, otherWay, asked]);
+  return oneOf([own, asked === null ? otherWay : `${asked}, or to ${otherWay.slice(ASK.length)}`]);
+}
+
+// The next step where no one file is too much for the step, and all of them are. A run lets each portion go, so narrower types would not help it. Only a rule about the whole project chooses what it reads.
+export function lessOfAll(what: string, otherWay: string): string {
   const asker = askerOf(what);
-  if (asker?.types === null) return oneOf([`keep ${asker.code} from reading so much`, otherWay]);
-  return oneOf([otherWay, `ask the user to narrow ${asker?.types ?? 'the types whose may_use is in force'} in .lawcheck/law.yaml`]);
+  return waysOut(asker?.types === null ? `keep ${asker.code} from reading so much` : null, otherWay, null);
 }
 
 // The next step where one file is too much for the step that reads it. The name of the step says which rule asked, and so whose code could do without the file.
 export function withoutFile(file: string, what: string, otherWay: string | null = null): string {
   if (what.startsWith('reading what')) {
-    return oneOf([otherWay, `ask the user to keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`]);
+    return waysOut(null, otherWay, `ask the user to keep ${file} out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares`);
   }
   const asker = askerOf(what);
   const call = /^(?:reading|resolving) the (tree|uses)\b/.exec(what)?.[1];
   if (asker?.types === null) {
     const asked = call ?? (what.startsWith(`reading ${file} `) ? 'read' : null);
-    return oneOf([`keep ${asker.code} from ${asked === null ? 'reading' : `calling ${asked}() on`} ${file}`, otherWay]);
+    return waysOut(`keep ${asker.code} from ${asked === null ? 'reading' : `calling ${asked}() on`} ${file}`, otherWay, null);
   }
   // Only explain --tree reads a tree no rule asked for, and it reads any file, whatever its type.
-  if (what.startsWith('printing the tree') || (call === 'tree' && asker === null)) return oneOf(['take a smaller file of the same language', otherWay]);
+  if (what.startsWith('printing the tree') || (call === 'tree' && asker === null)) return waysOut('take a smaller file of the same language', otherWay, null);
   if (call === undefined && asker === null) {
-    return oneOf([otherWay, `ask the user to leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml`]);
+    return waysOut(null, otherWay, `ask the user to leave ${file} out of the types with a pattern that starts with ! in .lawcheck/law.yaml`);
   }
   const ownWay = asker === null || call === undefined ? null : `keep ${asker.code} from calling ${call}() on ${file}`;
-  return oneOf([ownWay, otherWay, `ask the user to leave ${file} out of ${asker?.types ?? 'the types whose may_use is in force'}`]);
+  return waysOut(ownWay, otherWay, `ask the user to leave ${file} out of ${asker?.types ?? 'the types whose may_use is in force'}`);
 }
