@@ -178,7 +178,7 @@ A repository of any number of files and a file of any size are checked while the
 | all script rules of a run: 600 seconds together | [`rules-too-slow`](codes.md#rules-too-slow) |
 | one step of a run, such as typing one file or reading its tree: 30 seconds | [`step-too-slow`](codes.md#step-too-slow) |
 | a reviewer call: its `timeout` | [`reviewer-unreachable`](codes.md#reviewer-unreachable) |
-| one run: 1536 MiB of memory, or the machine's memory less 256 MiB where that is less | [`memory-too-large`](codes.md#memory-too-large) |
+| one run: 1536 MiB of memory, or what [`memory`](config.md#memory) sets; less on a small machine | [`memory-too-large`](codes.md#memory-too-large) |
 | one file: 536,870,888 bytes, the longest text Node can hold | [`file-too-large`](codes.md#file-too-large) |
 
 Lawcheck cannot limit the memory a script rule takes by itself: when a rule fills the memory of the machine faster than Lawcheck can stop it, the system ends the rule's runner or the whole run, and the run never passes. The same holds when `NODE_OPTIONS` gives Node far less memory than a large file needs: Node may then end the run with an error of its own.
@@ -191,7 +191,8 @@ Lawcheck cannot limit the memory a script rule takes by itself: when a rule fill
   - for a file whose uses Lawcheck reads, leave the file out of the types whose `may_use` is in force;
   - for a file that Lawcheck reads only for the names it declares, keep it out of the files git lists: run `git rm --cached` on it, and add a line to `.gitignore`;
   - for a file that a rule judges, leave the file out of the types that list the rule;
-  - for a whole run, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where this one has less than 1,792 MiB.
+  - for a file you want judged all the same, and for a whole run, raise [`memory`](config.md#memory) in `.lawcheck/config.yaml`.
+- A run can hold more than its limit for a moment and still pass. Near the limit it first gives back what it can, and waits up to 3 seconds for that memory to leave the process.
 - [`internal`](codes.md#internal) is a fault of Lawcheck. Run the command again, and report the error if it comes back.
 
 Next: [The commands](commands.md)

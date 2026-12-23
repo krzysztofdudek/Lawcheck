@@ -5,7 +5,8 @@ const SIZES = 8;
 const WHAT = 16;
 const FILE = WHAT + TEXT_BYTES;
 const POOL = FILE + TEXT_BYTES;
-const SIZE = POOL + 8;
+const MEMORY = POOL + 8;
+const SIZE = MEMORY + 8;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -31,6 +32,11 @@ export function beatOf(shared: SharedArrayBuffer): Float64Array {
 
 export function poolOf(shared: SharedArrayBuffer): Int32Array {
   return new Int32Array(shared, POOL, 1);
+}
+
+// What the setting memory asks for, in bytes, or 0 while the run has read none. The command writes it once it has the settings.
+export function memoryOf(shared: SharedArrayBuffer): Float64Array {
+  return new Float64Array(shared, MEMORY, 1);
 }
 
 // A longer text keeps its start and its end, where a step names the rule it reads for.

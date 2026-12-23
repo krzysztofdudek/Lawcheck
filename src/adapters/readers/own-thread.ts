@@ -7,6 +7,7 @@ import type { ParseAnswer, ParseJob, ParseStart, Wanted } from '../../protocol/p
 import type { StepRecord } from '../machine/step-record.js';
 import { PARSE_THREAD } from '../own-files/package.js';
 import { jobOf } from './choose-reader.js';
+import { requireParser } from './unreadable.js';
 
 export interface AloneRead {
   // The name of the step, and the file it is about.
@@ -32,7 +33,7 @@ export class OwnThread {
     const slow = Promise.withResolvers<never>();
     const timer = setTimeout(() => slow.reject(new Stop([stepTooSlow(what, file)])), STEP_MS);
     try {
-      return await Promise.race([this.answerOf(worker, jobOf(view, asked)), slow.promise]);
+      return requireParser(await Promise.race([this.answerOf(worker, jobOf(view, asked)), slow.promise]), what, file);
     } catch (error) {
       throw isHeapFull(error) ? new Stop([heapFull(what, file)]) : error;
     } finally {

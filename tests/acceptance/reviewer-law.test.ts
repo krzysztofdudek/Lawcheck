@@ -200,7 +200,7 @@ test('test 75: JSON', async () => {
         schema: 'lawcheck-check/0',
         result: 'fail',
         scope: { mode: 'change', base: 'main', files: 1, law_changed: false, law: null },
-        summary: { errors: 1, warnings: 0, debt: 0, waivers: 1, unresolved: 0 },
+        summary: { errors: 1, warnings: 0, debt: 0, not_read: 0, waivers: 1, unresolved: 0 },
         findings: [
           {
             code: 'not-reviewed', rule: 'clear-errors', severity: 'error', blocking: true, debt: false,

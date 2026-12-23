@@ -46,8 +46,8 @@ function ofCommit(tools: RunTools, root: string, ref: string): Opened {
   const work = workFiles(tools, root);
   localConfigOfChange(tools, root, work.listed);
   packagesOfChange(work.listed, ref);
-  const { config, from, baseSetting } = at;
-  return { root, at, law: at.law, config, from, baseSetting, ...work, kinds: kindsAt(at, work.files, work.read) };
+  const { config, from, baseSetting, memory } = at;
+  return { root, at, law: at.law, config, from, baseSetting, memory, ...work, kinds: kindsAt(at, work.files, work.read) };
 }
 
 // A law from a folder needs none in the repository, and then the current folder is the root, as for init.
@@ -57,9 +57,9 @@ function ofFolder(tools: RunTools, cwd: string, folder: string, named: LawAsked[
   const at = lawFromFolder(tools, root, cwd, folder);
   named?.(at.law);
   const work = workFiles(tools, root);
-  const { law, config, from, baseSetting, nameOf = (path) => path } = at;
+  const { law, config, from, baseSetting, memory, nameOf = (path) => path } = at;
   const kinds = kindsInFolder(at, nameOf, work.files, work.read);
-  return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds };
+  return { root, at, law, config, from, baseSetting, memory, cacheWrites: false, ...work, kinds };
 }
 
 function ofRuleFile(tools: RunTools, cwd: string, rule: FileRule, folder: string | null): Opened {
@@ -68,8 +68,8 @@ function ofRuleFile(tools: RunTools, cwd: string, rule: FileRule, folder: string
   const base = folder === null ? { law: loadLaw(tools, root), ...loadConfigured(tools, root) } : lawFromFolder(tools, root, cwd, folder);
   const at = lawWithRule(tools, { root, cwd }, base, { ...rule, law: folder });
   const work = workFiles(tools, root);
-  const { law, config, from, baseSetting } = at;
-  return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds: kindsOfRule(rule) };
+  const { law, config, from, baseSetting, memory } = at;
+  return { root, at, law, config, from, baseSetting, memory, cacheWrites: false, ...work, kinds: kindsOfRule(rule) };
 }
 
 export function openLaw(tools: RunTools, asked: LawAsked): Opened {

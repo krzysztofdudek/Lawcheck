@@ -2,9 +2,10 @@ import { readFileSync, realpathSync } from 'node:fs';
 
 export const PARTS = ['Meaning', 'Typical cause', 'Fix', 'Example'];
 
-// The page shows the temporary folder of a test and the node that runs it as these, since both differ from machine to machine.
+// The page shows the temporary folder of a test and the node that runs it as these, and the memory its machine allows, since they differ from machine to machine.
 export const SHOWN_DIR = '/home/you/projects';
 export const SHOWN_NODE = '/usr/local/bin/node';
+export const SHOWN_MEMORY = 13926;
 
 export function codesPage(): string {
   return readFileSync(new URL('../../docs/codes.md', import.meta.url), 'utf8');
@@ -69,6 +70,6 @@ export function shownRun(argv: string[], stdout: string, dir: string): string {
   for (const folder of new Set([dir, realpathSync.native(dir)])) {
     text = text.replace(new RegExp(`${escaped(folder)}((?:[\\\\/][^\\s,'"]*)*)`, 'g'), (_, rest: string) => SHOWN_DIR + rest.replace(/\\/g, '/'));
   }
-  text = text.split(process.execPath).join(SHOWN_NODE);
+  text = text.split(process.execPath).join(SHOWN_NODE).replace(/this machine allows \d+ MiB/, `this machine allows ${SHOWN_MEMORY} MiB`);
   return `$ lawcheck ${argv.join(' ')}\n${text}`;
 }

@@ -27,7 +27,7 @@ const PASS_DOC = {
   schema: 'lawcheck-check/0',
   result: 'pass',
   scope: { mode: 'change', base: 'main', files: 0, law_changed: false, law: null },
-  summary: { errors: 0, warnings: 0, debt: 0, waivers: 0, unresolved: 0 },
+  summary: { errors: 0, warnings: 0, debt: 0, not_read: 0, waivers: 0, unresolved: 0 },
   findings: [],
   waivers: [],
   unresolved: [],

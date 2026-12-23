@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { availableParallelism, freemem, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
-import { HEAVY_BYTES, MEMORY_RESERVE_BYTES, RUNNER_BYTES, RUNNER_BYTES_OF_CHAR } from '../../core/report/limits.js';
+import { HEAVY_BYTES, machineBound, MEMORY_BYTES, MEMORY_RESERVE_BYTES, runBound, RUNNER_BYTES, RUNNER_BYTES_OF_CHAR } from '../../core/report/limits.js';
+import type { MemoryRoom } from '../../core/report/next-steps.js';
 
 const CGROUPS = '/sys/fs/cgroup';
 
@@ -80,6 +81,11 @@ function leftAbove(above: Limited[]): number {
 // The memory this process may use: the machine's, or the least limit of its cgroup and those above it where that is less, as in a container started with a limit of memory. Node's count of the machine's memory leaves that limit out.
 export function memoryTotal(machine: number = totalmem(), limit: number = process.constrainedMemory(), above = limitsAbove()): number {
   return Math.min(machine, limit > 0 ? limit : Infinity, ...above.map((parent) => parent.limit));
+}
+
+// What a run may hold here when the settings ask for this many bytes.
+export function memoryRoom(asked: number = MEMORY_BYTES, total: number = memoryTotal()): MemoryRoom {
+  return { bound: runBound(total, asked), allowed: machineBound(total) };
 }
 
 export function spare(available: number | null = availableToSize()): number {

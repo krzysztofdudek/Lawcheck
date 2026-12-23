@@ -11,7 +11,8 @@ import { progressBuffer, StepRecord } from '../../dist/adapters/machine/step-rec
 import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
 import { OwnThread } from '../../dist/adapters/readers/own-thread.js';
 import { openReader } from '../../dist/adapters/readers/rule-reads.js';
-import { FileTooLarge, heapFull, Stop, tooManyNodes } from '../../dist/core/report/errors.js';
+import { RUNES } from '../../dist/adapters/readers/runes.js';
+import { FileTooLarge, heapFull, parserFull, Stop, tooManyNodes } from '../../dist/core/report/errors.js';
 import { memoryCase, OWN_FILE_BYTES, PORTION_BYTES, runBound } from '../../dist/core/report/limits.js';
 import { mayWait, MemoryReads, watchMemory } from '../../dist/watches.js';
 import { inTemp, newRepository } from '../acceptance/helpers.ts';
@@ -110,6 +111,26 @@ test('test 1936: a large file whose thread fails, or ends without an answer, has
   const wanted = { file: SRC, language: 'typescript', uses: true, declarations: false };
   const { tree, uses, failed } = await own.read({ what: 'reading', file: SRC, view: VIEW, tree: false, wanted });
   assert.deepEqual([tree, uses, typeof failed], [null, undefined, 'string']);
+});
+
+test('test 2146: a parser that ran out of its own memory ends the run with the name of the file, in a thread and in the command, and no rule is told that the file has no tree', async () => {
+  const { tree, ruleUses, uses } = await endedBy((worker) => worker.emit('message', { id: 0, tree: null, failed: 'aborted', parserFull: true }));
+  assert.deepEqual(tree, [parserFull(`reading the tree of ${SRC} for ${ASKER}`, SRC)]);
+  assert.deepEqual(ruleUses, [parserFull(`reading the uses of ${SRC} for ${ASKER}`, SRC)]);
+  assert.deepEqual(uses, [parserFull(`reading the uses of ${SRC}`, SRC)]);
+  const small = { path: SRC, text: 'export const a = 1;\n' };
+  const aborts = async () => {
+    throw Object.assign(new Error('the tree-sitter runtime aborted'), { code: 'ERUNTIMEABORTED' });
+  };
+  const runes = { ...RUNES, createHost: (dir: string) => ({ ...RUNES.createHost(dir), withParsedFile: aborts }) };
+  const bytes = Object.assign(() => Buffer.from(small.text), { startsBinary: () => false });
+  const reader = () => openReader({ root: '/nowhere', files: [SRC], bytes, ownerOf: () => 'app', typeOf: () => 'app', record }, runes as never);
+  const errorsOf = (read: Promise<unknown>) => read.then(() => null, (error: unknown) => (error instanceof Stop ? error.errors : error));
+  assert.deepEqual(await errorsOf(reader().serve([small], ASKER)('tree', small)), [parserFull(`reading the tree of ${SRC} for ${ASKER}`, SRC)]);
+  assert.deepEqual(await errorsOf(reader().serve([small], ASKER)('uses', small)), [parserFull(`reading the uses of ${SRC} for ${ASKER}`, SRC)]);
+  const { message, next } = parserFull(`reading the uses of ${SRC}`, SRC);
+  assert.equal(message, `the parser reached the 2048 MiB of memory it can use while reading the uses of ${SRC}`);
+  assert.equal(next, `leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
 });
 
 test('test 1937: the step that resolves the uses of a large file has its name', async () => {

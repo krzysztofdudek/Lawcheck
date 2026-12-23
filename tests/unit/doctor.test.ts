@@ -192,13 +192,13 @@ test('R-39: the config check names a config that is wrong, and the program of ea
         message: `.lawcheck/config.yaml: runner ${runner}, and ${program} is not on the PATH`,
         next: { command: null, text: `install ${program}, or ask the user to set runner to the way this repository starts Lawcheck, then run lawcheck doctor again` },
       });
-      assert.deepEqual(check(await plain(repo, { env: { PATH: bin } }), 'config'), { id: 'config', state: 'ok', message: `.lawcheck/config.yaml: no reviewer set; runner ${runner}, ${program} at ${shim(program!)}`, next: null });
+      assert.deepEqual(check(await plain(repo, { env: { PATH: bin } }), 'config'), { id: 'config', state: 'ok', message: `.lawcheck/config.yaml: no reviewer set; runner ${runner}, ${program} at ${shim(program!)}; memory 1536 MiB (the default)`, next: null });
     }
     const named = newRepository(join(dir, 'named'), { ...files, '.lawcheck/config.yaml': 'runner: npx\nreviewer:\n  provider: ollama\n  model: llama\n' });
-    assert.equal(check(await plain(named, { env: { PATH: bin } }), 'config')!.message, `.lawcheck/config.yaml: reviewer ollama, model llama; runner npx, npx at ${shim('npx')}`);
+    assert.equal(check(await plain(named, { env: { PATH: bin } }), 'config')!.message, `.lawcheck/config.yaml: reviewer ollama, model llama; runner npx, npx at ${shim('npx')}; memory 1536 MiB (the default)`);
     const unnamed = newRepository(join(dir, 'unnamed'), { ...files, '.lawcheck/config.yaml': 'reviewer:\n  provider: ollama\n  model: llama\n' });
-    assert.equal(check(await plain(unnamed), 'config')!.message, '.lawcheck/config.yaml: reviewer ollama, model llama');
-    assert.equal(check(await plain(newRepository(join(dir, 'absent'), files)), 'config')!.message, 'no .lawcheck/config.yaml; every setting has its default');
+    assert.equal(check(await plain(unnamed), 'config')!.message, '.lawcheck/config.yaml: reviewer ollama, model llama; memory 1536 MiB (the default)');
+    assert.equal(check(await plain(newRepository(join(dir, 'absent'), files)), 'config')!.message, 'no .lawcheck/config.yaml; every setting has its default; memory 1536 MiB (the default)');
   });
 });
 
@@ -235,21 +235,21 @@ test('R-39: the readers check counts the files it cannot read by extension and t
   const law = 'lawcheck: 0.1.0\n\ntypes:\n  code:\n    paths: ["src/**"]\n    may_use: [code]\n  notes:\n    paths: ["notes/**"]\n    may_use: [notes]\n';
   const lawOf = (paths: string) => law.replace('"src/**"', paths);
   await inTemp(async (dir) => {
-    const many = newRepository(join(dir, 'many'), { '.lawcheck/law.yaml': law, 'notes/b.md': '# b\n', 'notes/a.md': '# a\n', 'notes/c.txt': 'c\n', 'notes/d.md': '# d\n', 'src/a.ts': 'export const a = 1;\n' });
-    assert.deepEqual(check(await plain(many), 'readers'), { id: 'readers', state: 'note', message: '4 files are not read for uses: 3 .md, 1 .txt, so check warns uses-not-read', next: { command: 'lawcheck docs languages', text: 'lawcheck docs languages' } });
-    const one = newRepository(join(dir, 'one'), { '.lawcheck/law.yaml': law, 'notes/a.md': '# a\n' });
-    assert.equal(check(await plain(one), 'readers')!.message, '1 file is not read for uses: 1 .md, so check warns uses-not-read');
+    const many = newRepository(join(dir, 'many'), { '.lawcheck/law.yaml': law, 'notes/b.swift': 'let b = 1\n', 'notes/a.swift': 'let a = 1\n', 'notes/c.lua': 'c = 1\n', 'notes/d.swift': 'let d = 1\n', 'src/a.ts': 'export const a = 1;\n' });
+    assert.deepEqual(check(await plain(many), 'readers'), { id: 'readers', state: 'note', message: '4 files are not read for uses: 1 .lua, 3 .swift, so check warns uses-not-read', next: { command: 'lawcheck docs languages', text: 'lawcheck docs languages' } });
+    const one = newRepository(join(dir, 'one'), { '.lawcheck/law.yaml': law, 'notes/a.swift': 'let a = 1\n' });
+    assert.equal(check(await plain(one), 'readers')!.message, '1 file is not read for uses: 1 .swift, so check warns uses-not-read');
     const mixed = newRepository(join(dir, 'mixed'), {
       '.lawcheck/law.yaml': law,
-      'notes/a.md': '# a\n',
-      'notes/b.md': '# b\n',
+      'notes/a.swift': 'let a = 1\n',
+      'notes/b.swift': 'let b = 1\n',
       'src/a.ts': 'import { d } from "@/data/d";\nexport const x = d;\n',
       'src/data/d.ts': 'export const d = 1;\n',
       'tsconfig.json': "{'compilerOptions': {}}\n",
     });
     const readers = check(await plain(mixed), 'readers')! as { state: string; message: string; details?: string[]; next: { text: string } };
     assert.equal(readers.state, 'note');
-    assert.equal(readers.message, '2 files are not read for uses: 2 .md, so check warns uses-not-read; 1 configuration file could not be read, so the uses that go through it are not followed');
+    assert.equal(readers.message, '2 files are not read for uses: 2 .swift, so check warns uses-not-read; 1 configuration file could not be read, so the uses that go through it are not followed');
     assert.equal(readers.details!.length, 1);
     assert.equal(readers.next.text, 'fix tsconfig.json so that it parses, then run lawcheck doctor again');
     const read = newRepository(join(dir, 'read'), {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { parseConfig } from '../../dist/core/settings/layers.js';
+import { parseConfig, settle } from '../../dist/core/settings/layers.js';
 import { SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
 
@@ -19,6 +19,7 @@ export const claims: Claims = {
   'block 1 under "On one machine"': MACHINE,
   'block 2 under "On one machine"': MACHINE,
   'block 1 under "runner"': READ,
+  'block 1 under "memory"': SCENARIO,
   'block 2 under "runner"': SCENARIO,
   'block 3 under "runner"': SCENARIO,
 };
@@ -30,6 +31,8 @@ const REFUSED: [string, string, RegExp][] = [
 ];
 
 export async function scenario(page: Page): Promise<void> {
+  const settled = settle([{ file: '.lawcheck/config.yaml', text: page.text('block 1 under "memory"') }], {});
+  assert.equal('memory' in settled && settled.memory, 3072);
   const messages = new Set<string>();
   for (const [key, refused, says] of REFUSED) {
     const text = page.text(key);

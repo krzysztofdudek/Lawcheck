@@ -174,9 +174,9 @@ test('R-108: the step of a run that judges files for a script rule names that ru
   });
   const last = lastStep(progress);
   assert.equal(last.what, 'judging the files for the script rule no-console');
-  const error = memoryError('run', last.what, last.file, 'check');
+  const error = memoryError('run', { ...last, command: 'check', room: record.memory() });
   assert.equal(error.message, 'the run passed the 1536 MiB of memory it may hold while judging the files for the script rule no-console');
-  assert.equal(error.next, 'narrow the types whose files the script rule no-console judges in .lawcheck/law.yaml, then run lawcheck check again');
+  assert.match(error.next!, /^(ask the user to raise memory in \.lawcheck\/config\.yaml \(this machine allows \d+ MiB\)|run Lawcheck on a machine with more memory), then run lawcheck check again$/);
 });
 
 test('R-42: a message holds at most 4,096 code points, a pair of surrogates counts as one, and any other surrogate counts by itself', async () => {

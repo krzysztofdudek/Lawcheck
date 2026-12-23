@@ -1,4 +1,3 @@
-.lawcheck/law.yaml:23  warning[uses-not-read]  1 file of type middleware is not read for uses: 1 .json
 perf-measures/type-check/client.ts:1  warning[forbidden-use]  measures may not use client (src/client/index.ts); its may_use is [measures]
 src/hono-base.ts:10  warning[forbidden-use]  core may not use helper (src/helper/route/index.ts); its may_use is [core, utils, router]
 src/index.ts:48  warning[forbidden-use]  core may not use client (src/client/index.ts); its may_use is [core, utils, router]

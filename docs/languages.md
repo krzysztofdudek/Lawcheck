@@ -157,13 +157,17 @@ An alias written in a form the reader does not follow, such as a variable in `vi
 
 ## uses-not-read
 
-Lawcheck has no reader for some text files, such as `.json`. If such a file has a `may_use` list in force, Lawcheck cannot check its uses against the list. It warns with `uses-not-read`, so that it does not show the list as kept:
+Lawcheck has no reader for some languages, such as Swift. If a file of such a language has a `may_use` list in force, Lawcheck cannot check its uses against the list. It warns with `uses-not-read`, so that it does not show the list as kept:
 
 ```text
-.lawcheck/law.yaml:4  warning[uses-not-read]  1 file of type domain is not read for uses: 1 .json
+.lawcheck/law.yaml:4  warning[uses-not-read]  1 file of type domain is not read for uses: 1 .swift
 ```
 
-Lawcheck gives this warning once per type, at the type's line in the law. In the message, it counts the files by extension, such as `1 .json`. The warning never fails a run. A waiver cannot drop it. To clear it, narrow the type's `paths` to files with a reader, or give the other files a type without a list. `lawcheck doctor` counts these files in its `readers` check.
+Lawcheck gives this warning once per type, at the type's line in the law. In the message, it counts the files by extension, such as `1 .swift`. The warning never fails a run. A waiver cannot drop it. To clear it, narrow the type's `paths` to files with a reader, or give the other files a type without a list. `lawcheck doctor` counts these files in its `readers` check.
+
+Under `--full`, these files are no [debt](concepts.md#debt), because nothing in them breaks the law. The debt line counts them apart, as `debt (not from this change): none, 36 files not read for uses`.
+
+Documents and data files get no warning, and no count holds them. Lawcheck tells them by these endings: `.json`, `.json5`, `.jsonc`, `.jsonl`, `.ndjson`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.csv`, `.tsv`, `.xml`, `.plist`, `.svg`, `.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.sql`, `.graphql`, `.gql`, `.lock`, `.snap`, `.map` and `.po`. Any other ending keeps the warning. So do `.css`, `.html`, `.mdx` and `.proto`, because such files name other files.
 
 Lawcheck reads the uses of a file of any size, as long as the run stays within its [memory and time](slow-check.md#the-limits-of-a-run).
 

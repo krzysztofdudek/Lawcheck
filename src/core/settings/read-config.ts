@@ -2,6 +2,7 @@ import { isMap, isScalar } from 'yaml';
 import type { Node as YamlNode, Pair, YAMLMap } from 'yaml';
 import { unknownKey } from '../law/nodes.js';
 import type { YamlNodes } from '../law/nodes.js';
+import { LEAST_MEMORY } from '../report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../report/paths.js';
 import { RUNNER_ONE_LINE, RUNNERS, runnerOf, unknownRunner } from './runners.js';
 import { REVIEWER_KEYS, TOP_KEYS } from './settings.js';
@@ -14,6 +15,7 @@ const KEY_PLACES = "set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_A
 export class ConfigReader {
   readonly problems: SettingProblem[] = [];
   base: string | null = null;
+  memory: number | null = null;
   private readonly local: boolean;
 
   constructor(
@@ -40,6 +42,7 @@ export class ConfigReader {
     if (key === 'reviewer') this.readReviewer(this.nodes.resolve(pair.value), line, entries);
     else if (key === 'runner') this.readRunner(this.nodes.resolve(pair.value), line);
     else if (key === 'base') this.readBase(this.nodes.resolve(pair.value), line);
+    else if (key === 'memory') this.readMemory(this.nodes.resolve(pair.value), line);
     else if (key === 'keys') this.noKeys('keys', line);
     else this.problem(line, unknownKey(key, this.local ? ['reviewer'] : TOP_KEYS, 'at the top of the config'));
   }
@@ -62,6 +65,16 @@ export class ConfigReader {
     const name = stringOf(value);
     if (name === null || !/^[^-\p{Cc}]\P{Cc}*$/u.test(name)) this.problem(line, `base takes a branch, a tag or a commit, not ${describe(value)}${numberOf(value) === null ? '' : '; write a name of digits in quotes'}`);
     else this.base = name;
+  }
+
+  private readMemory(value: YamlNode | null, line: number): void {
+    if (this.local) {
+      this.problem(line, `memory is not read from ${LOCAL_CONFIG}; each machine takes what it has of the value in ${CONFIG}`);
+      return;
+    }
+    const given = numberOf(value);
+    if (Number.isSafeInteger(given) && given! >= LEAST_MEMORY) this.memory = given;
+    else this.problem(line, `memory takes a whole number of MiB of at least ${LEAST_MEMORY}, not ${describe(value)}`);
   }
 
   private readReviewer(value: YamlNode | null, section: number, entries: Entries): void {

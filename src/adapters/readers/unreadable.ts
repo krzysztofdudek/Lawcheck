@@ -1,4 +1,4 @@
-import { errorItem, fileUnreadable } from '../../core/report/errors.js';
+import { errorItem, fileUnreadable, parserFull, Stop } from '../../core/report/errors.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { firstLine } from '../../core/text/lines.js';
 
@@ -33,4 +33,10 @@ export function readerFailure(language: string, path: string, error: unknown): R
   if (error instanceof Unreadable) return new ReadStopped(error.item);
   const next = `report it at ${ISSUES} with the file; leaving ${path} out of the types whose may_use is in force or whose rules read its tree or uses is the user's decision`;
   return new ReadStopped(errorItem('parser-failed', `the ${language} reader fails on this file: ${firstLine(error)}`, { file: path, next }));
+}
+
+// A rule may pass over a file whose parse failed, and a parser that ran out of memory says nothing about the file, so it ends the run.
+export function requireParser<T extends { parserFull?: true }>(parsed: T, what: string, file: string): T {
+  if (parsed.parserFull === true) throw new Stop([parserFull(what, file)]);
+  return parsed;
 }

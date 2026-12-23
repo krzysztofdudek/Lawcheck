@@ -242,9 +242,9 @@ A check judges its files in portions of 8 MiB, so what it holds of their texts, 
 | `src/adapters/readers/own-thread.ts` | reads one file in a thread that ends with it: a file over 8 MiB, or one that takes the pool too much time or memory. The pool's threads end before a file over 8 MiB | nothing |
 | `src/parser/`, `src/protocol/parse-thread.ts` | one parse gives what the job asks for: the tree, the uses, the names | the grammars of the thread |
 | `src/core/doors/rules.ts`, `src/adapters/rule-host/` | gives the runners of a run, which judge one portion after another, and its 600 seconds | the runners, for the run |
-| `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches (not built yet) | one number |
-| `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` (not built yet) | nothing |
-| `src/core/uses/not-read.ts` | the endings of documents and data files (not built yet) | nothing |
+| `src/adapters/machine/step-record.ts`, `src/protocol/progress-layout.ts` | carry the limit of memory from the settings to the thread that watches | one number |
+| `src/core/settings/` | the setting `memory`, beside `reviewer` and `runner` | nothing |
+| `src/core/uses/not-read.ts` | the endings of documents and data files | nothing |
 
 Three things stay as they are when a run has several portions. The error a run reports is the one of the earliest step, whichever portion met it, and after a fault of the rules the later portions still run their rules, so every rule that crashes is named. The 600 seconds count only while rules run. The count of findings that ends a run, and its exit, do not depend on the portions; which file `too-many-findings` names can.
 

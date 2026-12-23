@@ -18,6 +18,7 @@ export interface Configured {
   from: Sources;
   // base of config.yaml, which stands after --base, LAWCHECK_BASE and the CI service.
   baseSetting: string | null;
+  memory: number | null;
 }
 
 // The text of config.yaml in another commit, for a law judged by --law-from; said ends each message about that text.
@@ -63,10 +64,11 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
     return { errors: [configTooLarge(error)] };
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
-  const { from, base } = configured;
+  const { from, base, memory } = configured;
+  tools.record.mayHold(memory);
   const config = { ...configured.config, from };
   if (config.provider !== null) hideKeysOf(config);
-  return { config, from, baseSetting: base };
+  return { config, from, baseSetting: base, memory };
 }
 
 export function configText(disk: DiskDoor, root: string): string | null {

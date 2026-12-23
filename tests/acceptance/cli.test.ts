@@ -114,7 +114,7 @@ test('test 41: JSON', async () => {
       schema: 'lawcheck-check/0',
       result: 'fail',
       scope: { mode: 'full', base: 'main', files: 1, law_changed: false, law: null },
-      summary: { errors: 1, warnings: 1, debt: 3, waivers: 1, unresolved: 0 },
+      summary: { errors: 1, warnings: 1, debt: 3, not_read: 0, waivers: 1, unresolved: 0 },
       findings: [
         {
           code: 'no-console', rule: 'no-console', severity: 'error', blocking: true, debt: false,
@@ -272,7 +272,7 @@ test('test 777: --strict fails on the debt that --full lists, as an error where 
     const json = JSON.parse((await check(s, '--strict', '--base', 'main', '--json')).stdout);
     assert.equal(json.result, 'fail');
     assert.equal(json.scope.mode, 'full');
-    assert.deepEqual(json.summary, { errors: 0, warnings: 0, debt: 3, waivers: 0, unresolved: 0 });
+    assert.deepEqual(json.summary, { errors: 0, warnings: 0, debt: 3, not_read: 0, waivers: 0, unresolved: 0 });
     assert.deepEqual(json.findings.filter((f: { blocking: boolean }) => f.blocking).map((f: { file: string; debt: boolean }) => [f.file, f.debt]), [['src/core/price.ts', true]]);
     assert.deepEqual(json.next, { command: null, text: 'fix src/core/price.ts:2' });
   });

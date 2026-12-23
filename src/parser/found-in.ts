@@ -19,6 +19,8 @@ export interface Parts {
   names?: Declared;
   uses?: UsesInFile;
   failed?: string;
+  // The parser reached the 2 GiB its WebAssembly memory can hold. It is of no use after that, for any file.
+  parserFull?: true;
 }
 
 interface ParsingHost {
@@ -42,6 +44,11 @@ function find(by: Extractors, parsed: ParsedFile, { uses, declarations }: Asked,
   if (uses) parts.uses = { detected: null, csharp: extract };
 }
 
+// The code Runes gives an abort of the parser's runtime, which is how the runtime ends at the limit of its memory.
+function isParserFull(error: unknown): boolean {
+  return error instanceof Error && Reflect.get(error, 'code') === 'ERUNTIMEABORTED';
+}
+
 function reason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -63,6 +70,6 @@ export async function partsIn(host: ParsingHost, by: Extractors, job: Omit<Parse
   try {
     return await host.withParsedFile(path, content, take, beside);
   } catch (error) {
-    return { tree: null, failed: reason(error) };
+    return { tree: null, failed: reason(error), ...(isParserFull(error) ? { parserFull: true } : {}) };
   }
 }

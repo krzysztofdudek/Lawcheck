@@ -69,7 +69,7 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 - Generated or vendored code that typed code uses gets a type of its own, with no `may_use` list, and never a place under `ignored`. Search the typed code for imports of each generated or vendored folder before you decide.
 - Put the code files under `required`, by folder and extension, such as `src/**/*.ts`. A code file there that no type takes is then `untyped-file` ([The law file](law.md#required)). The law starts with no `untyped-file` finding. So leave out of `required` a stylesheet or a JSON file that no type takes, and a folder whose type names single files.
 
-Check how many files have a type with `lawcheck explain .`, in every run. At least nine in ten files of the languages Lawcheck reads have a type ([Languages and uses](languages.md)). Use units for that, never a parent or a type that takes everything. Name each file left without a type in the final message.
+Check how many files have a type with `lawcheck doctor`, in every run. Its `types` line counts the code files alone, which are the files of the languages Lawcheck reads ([Languages and uses](languages.md)). At least nine in ten of them have a type. `lawcheck explain <folder>` counts the files of a folder that have none. Use units for that, never a parent or a type that takes everything. Name each file left without a type in the final message.
 
 ## 5. Measure the uses between types
 

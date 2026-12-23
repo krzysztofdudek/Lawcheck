@@ -2,7 +2,8 @@ import { firstLine } from '../text/lines.js';
 import { count, mib } from '../text/numbers.js';
 import type { ErrorCode } from './codes.js';
 import { STEP_MS } from './limits.js';
-import { thenAgain, typesRead, withoutFile } from './next-steps.js';
+import { moreMemory, thenAgain, withoutFile } from './next-steps.js';
+import type { MemoryRoom } from './next-steps.js';
 import { LAW } from './paths.js';
 import type { ErrorItem } from './shapes.js';
 
@@ -66,14 +67,20 @@ export function stepTooSlow(what: string, file: string | null): ErrorItem {
 
 // Node gives the JavaScript of each of its threads a part of the memory, small in a small container or where NODE_OPTIONS says so, and ends the thread that needs more.
 export function heapFull(what: string, file: string | null): ErrorItem {
-  const step = file === null ? `narrow ${typesRead(what)} in .lawcheck/law.yaml` : withoutFile(file, what);
-  const next = thenAgain(`${step}, or give Node more memory (NODE_OPTIONS=--max-old-space-size)`, 'check');
+  const more = 'give Node more memory (NODE_OPTIONS=--max-old-space-size)';
+  const next = thenAgain(file === null ? more : `${withoutFile(file, what)}, or ${more}`, 'check');
   return errorItem('memory-too-large', `the run passed the memory Node gives its JavaScript while ${what}`, { file, next });
 }
 
-export function tooManyLines(what: string, file: string, { lines, bound }: { lines: number; bound: number }): ErrorItem {
-  const message = `the list of its ${count(lines)} lines would pass the ${mib(bound)} of memory the run may hold while ${what}`;
+// A parser has a limit of its own, which no setting moves.
+export function parserFull(what: string, file: string): ErrorItem {
+  const message = `the parser reached the 2048 MiB of memory it can use while ${what}`;
   return errorItem('memory-too-large', message, { file, next: thenAgain(withoutFile(file, what), 'check') });
+}
+
+export function tooManyLines(what: string, file: string, { lines, room }: { lines: number; room: MemoryRoom }): ErrorItem {
+  const message = `the list of its ${count(lines)} lines would pass the ${mib(room.bound)} of memory the run may hold while ${what}`;
+  return errorItem('memory-too-large', message, { file, next: thenAgain(`${withoutFile(file, what)}, or ${moreMemory(room)}`, 'check') });
 }
 
 export function tooManyNodes(what: string, file: string, nodes: number): ErrorItem {

@@ -201,14 +201,15 @@ test('test 1914: the next line of a step that is too slow or takes too much memo
   const slow = (what: string, file: string | null) => entryOf('step-too-slow').next({ ...errorItem('step-too-slow', stepTooSlow(what, file).message), file, command: 'check' });
   assert.equal(slow('reading the uses of a.ts', 'a.ts'), 'leave a.ts out of the types whose may_use is in force, then run lawcheck check again');
   assert.equal(slow('reading what A.cs declares', 'A.cs'), 'keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, then run lawcheck check again');
-  assert.equal(slow('typing a.ts', null), "make the step named faster, such as a type's content pattern that backtracks, then run lawcheck check again");
+  assert.equal(slow('typing a.ts', null), 'simplify the content pattern that backtracks on a.ts, then run lawcheck check again');
 });
 
 test('test 1917: a run that leaves the system no memory names the file that took it, and says to leave it out or to free memory', () => {
   const what = 'reading the uses of a.ts';
-  const { file, message, next } = memoryError('system-file', what, 'a.ts', 'check');
+  const at = { what, file: 'a.ts', command: 'check', room: { bound: 1, allowed: 1 } };
+  const { file, message, next } = memoryError('system-file', at);
   assert.deepEqual([file, message, next], ['a.ts', `the system had less than 128 MiB of memory left while ${what}`, 'leave a.ts out of the types whose may_use is in force, or free memory on this machine, then run lawcheck check again']);
-  assert.deepEqual([memoryError('system', what, 'a.ts', 'check').file, memoryError('system', what, 'a.ts', 'check').next], [null, 'free memory on this machine, or run Lawcheck where it has more, then run lawcheck check again']);
+  assert.deepEqual([memoryError('system', at).file, memoryError('system', at).next], [null, 'free memory on this machine, or run Lawcheck where it has more, then run lawcheck check again']);
 });
 
 test('test 1915: a file of 180,000 waivers is read, matched with its findings and compared with its base in one pass each', () => {

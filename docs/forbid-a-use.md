@@ -6,7 +6,7 @@ The outputs below come from a repository with three files:
 
 - `src/api/orders.ts` imports `src/core/price.ts`;
 - `src/core/price.ts`;
-- `src/core/orders.sql`.
+- `src/core/Orders.swift`.
 
 The build writes `src/generated/schema.ts`, into a folder that `.gitignore` names. The law gives `src/api/` the type `api` and `src/core/` the type `core` ([Types for an existing project](types-for-a-project.md)).
 
@@ -162,18 +162,18 @@ $ lawcheck check src/core
 ```output
 lawcheck: PASS  1 warning in 3 named files, 1 unresolved use
 
-.lawcheck/law.yaml:7  warning[uses-not-read]  1 file of type core is not read for uses: 1 .sql
+.lawcheck/law.yaml:7  warning[uses-not-read]  1 file of type core is not read for uses: 1 .swift
   why:  a restriction that cannot be checked is not shown as kept
 ```
 
-Lawcheck reads the uses of twelve languages. A reader is the part of Lawcheck that reads the uses of one language. Lawcheck has no reader for `.sql` files. It cannot check a `.sql` file of `core` against the list. It warns once for the type, at the line of `core` in the law. The warning never fails a run.
+Lawcheck reads the uses of twelve languages. A reader is the part of Lawcheck that reads the uses of one language. Lawcheck has no reader for `.swift` files. It cannot check a `.swift` file of `core` against the list. It warns once for the type, at the line of `core` in the law. The warning never fails a run.
 
-## 11. Leave the .sql files out of core
+## 11. Leave the .swift files out of core
 
 Give `core` these `paths`:
 
 ```yaml
-    paths: ["src/core/**", "!src/core/**/*.sql"]
+    paths: ["src/core/**", "!src/core/**/*.swift"]
 ```
 
 ## 12. Check the folder again
@@ -186,7 +186,7 @@ $ lawcheck check src/core
 lawcheck: PASS  3 named files, 1 unresolved use
 ```
 
-After this step, the `.sql` files have no type. Lawcheck checks them against no `may_use` list. A [script rule](concepts.md#script-rule) can check what they use ([Write a script rule](write-a-script-rule.md)).
+After this step, the `.swift` files have no type. Lawcheck checks them against no `may_use` list. A [script rule](concepts.md#script-rule) can check what they use ([Write a script rule](write-a-script-rule.md)).
 
 ## If it goes wrong
 

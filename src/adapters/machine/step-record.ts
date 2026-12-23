@@ -1,4 +1,7 @@
-import { beatOf, newProgress, poolOf, POOL_ASKED, POOL_HELD, POOL_NONE, writeStep } from '../../protocol/progress-layout.js';
+import type { MemoryRoom } from '../../core/report/next-steps.js';
+import { MiB } from '../../core/text/numbers.js';
+import { beatOf, memoryOf, newProgress, poolOf, POOL_ASKED, POOL_HELD, POOL_NONE, writeStep } from '../../protocol/progress-layout.js';
+import { memoryRoom } from './capacity.js';
 
 // The main thread starts the watch when it starts the worker, which on a starved processor may take seconds to run its first line.
 export function progressBuffer(): SharedArrayBuffer {
@@ -25,6 +28,7 @@ export class StepRecord {
   private shared: SharedArrayBuffer | null = null;
   private beat: Float64Array | null = null;
   private pool: Int32Array | null = null;
+  private asked: number | undefined;
   // The run says in the pool's cell whether it holds memory it can give back: the trees the reader keeps for the rules of the run and the threads that parse (src/adapters/readers/), and the runners of script rules past the first (src/adapters/rule-host/). The thread that watches reads the memory of the whole process and cannot tell which of several files parsed at once grows it, so while the run holds such memory it asks for it and ends the run only after the run has given it back, or has not in time.
   private watching = false;
   private readonly releases = new Set<Release>();
@@ -42,6 +46,16 @@ export class StepRecord {
     if (this.beat === null) return;
     this.beat[0] = Date.now();
     writeStep(this.shared!, what, file);
+  }
+
+  // The settings of the run say how much memory it may hold, and the thread that watches reads it from there.
+  mayHold(mebibytes: number | null): void {
+    this.asked = mebibytes === null ? undefined : mebibytes * MiB;
+    if (this.shared !== null) memoryOf(this.shared)[0] = this.asked ?? 0;
+  }
+
+  memory(): MemoryRoom {
+    return memoryRoom(this.asked);
   }
 
   alive(): void {
