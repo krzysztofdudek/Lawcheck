@@ -157,7 +157,7 @@ test('test 1940: a run that ends for its memory waits for none of its threads, w
     const result = await run(s, CHECK, { node: [...inContainer(dir), '--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS', stderr: /^left/ });
     // Windows has no call that puts a program in the place of another, so there the run ends as any other.
     assert.deepEqual([result.code, result.stderr], [2, process.platform === 'win32' ? '' : 'left\n']);
-    assert.ok(result.stdout.endsWith(`from calling tree() on it, or ${LARGER}, then run lawcheck check again\n`), result.stdout);
+    assert.ok(result.stdout.endsWith(`from calling tree() on ${A}, ${LARGER}, or ask the user to leave ${A} out of the types that list the rule no-console, then run lawcheck check again\n`), result.stdout);
   });
 });
 
