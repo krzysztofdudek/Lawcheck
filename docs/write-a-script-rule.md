@@ -296,7 +296,7 @@ A finding with no file stands at the line of the rule in the law. The law is rig
 
 ### What the rule gets and returns
 
-`files` holds every regular file that git lists below the root, binary and ignored files and files with no type too. It holds no text, so a rule that looks at paths alone costs little in a large repository. Each file has these keys:
+`files` holds every regular file on disk that git lists below the root, binary files, files that `ignored` of the law names and files with no type too. Links, the files of a submodule and files that a sparse checkout leaves out are not in it. It holds no text, so a rule that looks at paths alone costs little in a large repository. Each file has these keys:
 
 | Key | Value |
 |---|---|
@@ -308,7 +308,7 @@ A finding with no file stands at the line of the rule in the law. The law is rig
 
 `repo.filesOf(typeId)` is there as in every script rule. A finding has a `message`, and may have an `amount`. It may name a `file` of the list, and a `line` of that file. A file that git does not list, or a line the file does not have, is [`rule-crashed`](codes.md#rule-crashed).
 
-Lawcheck reads one file at a time, sends it to the rule and lets it go, also when the rule asks for all of them at once. What the rule keeps of the texts stays in the memory of the rule's own process, so keep only what you compare. A second `read()` of a file reads it again. To read many files, ask for some at once, which is faster than one after another. The one call has 120 seconds, and the time that Lawcheck takes to read does not count.
+Lawcheck reads one file at a time, sends it to the rule and lets it go, also when the rule asks for all of them at once. What the rule keeps of the texts stays in the memory of the rule's own process, so keep only what you compare. A second `read()` of a file reads it again. The [limits](config.md#limits) of a run hold here too: a text over 16 MiB, or over 128 MiB of text in all, ends the check with exit 2, also in files that `ignored` names. So read only the files you need. To read many files, ask for some at once, which is faster than one after another. The one call has 120 seconds, and the time that Lawcheck takes to read does not count.
 
 ### When it blocks
 
