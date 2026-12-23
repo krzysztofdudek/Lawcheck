@@ -25,3 +25,13 @@ test('test 1727: the held clock of the machine door waits an hour without an hou
   assert.ok(door.now() - before >= LONG_MS, `${door.now() - before} ms`);
   assert.ok(Date.now() - started < LONG_MS / 2);
 });
+
+test('test 2028: two waits side by side share the time and end in the order of their ends on both sides of the machine door', async () => {
+  for (const [side, door, ms] of [['real', machineDoor(), WAIT_MS], ['held', heldClock(machineDoor()), LONG_MS]] as const) {
+    const before = door.now();
+    const ended: string[] = [];
+    await Promise.all([door.sleep(ms * 5).then(() => ended.push('long')), door.sleep(ms).then(() => ended.push('short'))]);
+    assert.deepEqual(ended, ['short', 'long'], side);
+    if (side === 'held') assert.ok(door.now() - before < ms * 6, `${door.now() - before} ms`);
+  }
+});

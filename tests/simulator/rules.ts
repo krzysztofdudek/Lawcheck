@@ -59,7 +59,9 @@ interface Taken {
 async function callOn(run: RuleRun, rule: Function, file: RuleFile, taken: Taken): Promise<string | null> {
   const asks: Promise<unknown>[] = [];
   const failure = Promise.withResolvers<never>();
-  const { state, argument } = argumentFor(run, file, asks, failure.reject);
+  let broken: Error | null = null;
+  const failed = (error: unknown) => failure.reject((broken = error instanceof Error ? error : new Error(String(error))));
+  const { state, argument } = argumentFor(run, file, asks, failed);
   const repo = { filesOf: (typeId: string) => [...pathsOf(run, typeId)] };
   const companion = run.entry === 'companion';
   let value: unknown;
@@ -73,6 +75,8 @@ async function callOn(run: RuleRun, rule: Function, file: RuleFile, taken: Taken
   try {
     await Promise.race([answer(), failure.promise]);
   } catch (error) {
+    // What the tool could not read ends its run, whatever the rule does with it.
+    if (broken !== null) throw broken;
     return `throws on ${file.path}: ${errorText(error)}`;
   } finally {
     state.ended = true;

@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { StepRecord } from '../../dist/adapters/machine/step-record.js';
 import { openDoors } from '../../dist/adapters/open-doors.js';
 import { Lifetime } from '../../dist/adapters/processes/lifetime.js';
 import type { RuleRun, RulesDoor } from '../../dist/core/doors/rules.js';
 import { RUN_FINDINGS } from '../../dist/core/report/limits.js';
 import { FindingBudget } from '../../dist/core/rule-answers/budget.js';
-import type { RuleOutcome } from '../../dist/core/rule-answers/shapes.js';
+import type { Crash, RuleOutcome } from '../../dist/core/rule-answers/shapes.js';
 import { simulatedRules } from '../simulator/rules.ts';
 
 const lifetime = new Lifetime(process.env);
@@ -51,13 +52,19 @@ async function judged(door: RulesDoor, runs: RuleRun[]): Promise<RuleOutcome[]> 
   }
 }
 
+function rootless({ crash, missing }: Crash, root: string): Crash {
+  const inUrl = (url: string | null) => url?.replace(pathToFileURL(root).href, '<root>') ?? null;
+  const said = { crash: crash.replaceAll(root, '<root>') };
+  return missing === undefined ? said : { ...said, missing: { specifier: missing.specifier, parent: inUrl(missing.parent), url: inUrl(missing.url) } };
+}
+
 // Each side gets a project of its own, so neither reads what the other made. The root is taken out of what they say.
 async function onBothSides(runs: (project: Project) => RuleRun[]): Promise<RuleOutcome[]> {
   const said: RuleOutcome[][] = [];
   for (const [, door] of SIDES) {
     await withProject(async (project) => {
       const outcomes = await judged(door, runs(project));
-      said.push(outcomes.map((outcome) => ('crash' in outcome ? { crash: outcome.crash.replaceAll(project.root, '<root>') } : outcome)));
+      said.push(outcomes.map((outcome) => ('crash' in outcome ? rootless(outcome, project.root) : outcome)));
     });
   }
   assert.deepEqual(said[1], said[0], 'the simulated side answers as the real one');
@@ -154,5 +161,92 @@ test('test 1725: a helper of a rule that is edited between two runs is loaded ag
       }
       assert.deepEqual(messages, ['before', 'after'], side);
     });
+  }
+});
+
+test('test 2027: what the tool cannot read for a rule ends the run with its own error on both sides of the rules door, also when the rule catches it or does not wait for it', async () => {
+  const bodies = ['await file.tree(); return [];', 'try { await file.uses(); } catch {} return [];', 'file.uses(); return [];'];
+  const serve = (async () => {
+    throw new Error('the file changed');
+  }) as never;
+  for (const [side, door] of SIDES) {
+    for (const body of bodies) {
+      await withProject(async ({ run }) => {
+        const rule = run('reads', `export async function check({ files: [file] }) { ${body} }\n`, { serve });
+        await assert.rejects(judged(door, [rule]), { message: 'the file changed' }, `${side}: ${body}`);
+      });
+    }
+  }
+});
+
+test('test 2029: an import that leads nowhere is named with the module that wrote it on both sides of the rules door', async () => {
+  const check = 'export function check() { return []; }\n';
+  const outcomes = await onBothSides(({ put, run }) => {
+    put('lib/helper.mjs', "import './gone.mjs';\nexport const here = 1;\n");
+    put('lib/plain.mjs', 'export const here = 1;\n');
+    return [
+      run('relative', `import './lib/no.mjs';\n${check}`),
+      run('package', `import 'no-such-package';\n${check}`),
+      run('through-a-helper', `import './lib/helper.mjs';\n${check}`),
+      run('no-such-export', `import { gone } from './lib/plain.mjs';\n${check}`),
+      run('in-a-call', "export async function check() { await import('./lib/no.mjs'); return []; }\n"),
+    ];
+  });
+  assert.deepEqual(outcomes.map((outcome) => 'missing' in outcome ? [outcome.missing!.specifier, outcome.missing!.parent?.split('/').at(-1)] : null), [['./lib/no.mjs', 'relative.mjs'], ['no-such-package', 'package.mjs'], ['./gone.mjs', 'helper.mjs'], null, null]);
+  assert.deepEqual(outcomes.map((outcome) => 'crash' in outcome), outcomes.map(() => true), JSON.stringify(outcomes));
+});
+
+test('test 2030: a rule keeps its variables from file to file, shares no helper with another rule, and changes only its own copy of what it gets, on both sides of the rules door', async () => {
+  const helped = "import { next } from './lib/count.mjs';\nlet calls = 0;\nexport function check({ files: [file] }) { return [{ message: `call ${++calls}, helper ${next()}` }]; }\n";
+  const changes = "export function check({ files, repo }) { const [file] = files; const was = [files.length, file.lines.length, file.text.length, repo.filesOf('source').length].join(' '); file.lines.push('c'); file.text = ''; repo.filesOf('source').push('c.ts'); files.push(file); return [{ message: was, line: 2 }]; }\n";
+  const outcomes = await onBothSides(({ put, run }) => {
+    put('lib/count.mjs', 'let count = 0;\nexport const next = () => ++count;\n');
+    const filesOf = new Map([['source', [...FILES]]]);
+    return [run('one', helped), run('two', helped), run('changes', changes, { filesOf }), run('after', changes, { filesOf })];
+  });
+  const messages = outcomes.map((outcome) => ('findings' in outcome ? outcome.findings.map(({ message }) => message) : outcome));
+  assert.deepEqual(messages, [['call 1, helper 1', 'call 2, helper 2'], ['call 1, helper 1', 'call 2, helper 2'], ['1 2 4 2', '1 2 4 2'], ['1 2 4 2', '1 2 4 2']]);
+});
+
+const ODD: [string, string][] = [
+  ['a message that is read by a getter', "let reads = 0; return [{ get message() { return `read ${++reads}`; } }];"],
+  ['a getter that throws', "return [{ get message() { throw new Error('in a getter'); } }];"],
+  ['a finding of a class', "return [new (class { message = 'x'; line = 1; })()];"],
+  ['a message that is a String object', "return [{ message: new String('x') }];"],
+  ['a list with a hole', "return [, { message: 'x' }];"],
+  ['a Set', "return new Set([{ message: 'x' }]);"],
+  ['a value with then', "return { then(done) { done([{ message: 'x' }]); } };"],
+  ['a Proxy of an object', 'return new Proxy({}, {});'],
+  ['a field the channel cannot carry', "return [{ message: 'x', extra: () => 1 }];"],
+  ['a list changed after the return', "const list = [{ message: 'x' }]; queueMicrotask(() => list.push({ message: 'more' })); return list;"],
+  ['an amount below zero', "return [{ message: '{amount}', amount: -0 }];"],
+  ['a message its amount takes past the limit', "return [{ message: `${'x'.repeat(4090)}{amount}`, amount: 123456789 }];"],
+  ['an error of many lines', "throw new Error('\\n\\n  first\\r\\nsecond');"],
+  ['an error past the limit', "throw new Error('x'.repeat(9000));"],
+];
+
+test('test 2031: an odd value of a rule, or a long error, is read in the same way on both sides of the rules door', async () => {
+  const outcomes = await onBothSides(({ run }) => ODD.map(([, body], at) => run(`odd-${at}`, source(body))));
+  const taken = outcomes.flatMap((outcome, at) => ('findings' in outcome ? [ODD[at]![0]] : []));
+  assert.deepEqual(taken, ['a message that is read by a getter', 'a finding of a class', 'a value with then', 'a field the channel cannot carry', 'a list changed after the return', 'an amount below zero']);
+});
+
+test('test 2032: findings past the limit in one call, characters past the limit, and findings before a crash count the same on both sides of the rules door', async () => {
+  const rules: [string, string][] = [
+    ['many', source(`return Array.from({ length: ${RUN_FINDINGS + 1} }, () => ({ message: 'x' }));`)],
+    ['wide', source("return Array.from({ length: 3000 }, () => ({ message: 'x'.repeat(4000) }));")],
+    ['late', source("if (file.path === 'b.ts') throw new Error('late'); return [{ message: 'x' }];")],
+  ];
+  for (const [rule, text] of rules) {
+    const totals: unknown[] = [];
+    for (const [, door] of SIDES) {
+      await withProject(async ({ run }) => {
+        const budget = new FindingBudget();
+        const [outcome] = await judged(door, [run(rule, text, { budget })]);
+        totals.push({ total: budget.total, chars: budget.chars, byRule: [...budget.byRule], outcome: outcome !== undefined && 'findings' in outcome ? outcome.findings.length : outcome });
+      });
+    }
+    assert.deepEqual(totals[1], totals[0], rule);
+    assert.equal((totals[0] as { total: number }).total, { many: (RUN_FINDINGS + 1) * 2, wide: 6000, late: 0 }[rule], rule);
   }
 });
