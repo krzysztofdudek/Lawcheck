@@ -1,10 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { availableToSize, cores, memoryTotal, runnerLimit, spare } from '../../dist/adapters/machine/capacity.js';
 import { askPoolToEnd, progressBuffer } from '../../dist/adapters/machine/step-record.js';
 import { lastStep } from '../../dist/protocol/progress-layout.js';
 import { RUNES } from '../../dist/adapters/readers/runes.js';
 import { record } from '../../dist/thread.js';
+import { inTemp } from '../acceptance/helpers.ts';
 import { enc, ruleReads } from './readers-shared.ts';
 import { looked } from '../harness/time.ts';
 
@@ -203,4 +209,25 @@ test('test 1421: a run in a container whose page cache fills most of its limit, 
   assert.equal(availableToSize('linux', 416 * MiB, null, 28 * GiB), 416 * MiB);
   assert.equal(availableToSize('win32', 416 * MiB, warm, 28 * GiB), 416 * MiB);
   assert.equal(availableToSize('darwin', 416 * MiB, warm, 28 * GiB), null);
+});
+
+test('test 2284: a process ends by itself while the threads of its pool wait, also when each of them wrote to its standard error, of which nothing is shown', async () => {
+  await inTemp(async (dir) => {
+    const [hook, script, wrote] = ['hook.mjs', 'reads.mjs', 'wrote.txt'].map((name) => join(dir, name)) as [string, string, string];
+    writeFileSync(hook, `import { appendFileSync } from 'node:fs';\nimport { isMainThread } from 'node:worker_threads';\nif (!isMainThread) { process.stderr.write('a line\\n'); appendFileSync(${JSON.stringify(wrote)}, 'x'); }\n`);
+    const at = (path: string) => JSON.stringify(new URL(`../../dist/${path}`, import.meta.url).href);
+    writeFileSync(script, `import { ParsePool } from ${at('adapters/readers/parse-pool.js')};
+import { GRAMMARS } from ${at('adapters/own-files/package.js')};
+const pool = new ParsePool({ grammarDir: GRAMMARS, size: 2, heap: 192 * 1024 * 1024, record: { alive() {} }, onStart() {} });
+const answers = await Promise.all(['a.ts', 'b.ts'].map((path) => pool.parse({ path, content: 'export const a = 1;', tree: true })));
+console.log(answers.filter(({ tree }) => tree !== null).length, pool.hasThreads);
+`);
+    // Killed at the limit where the threads hold it.
+    const child = spawn(process.execPath, ['--import', pathToFileURL(hook).href, script], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 10_000, killSignal: 'SIGKILL' });
+    const said = { stdout: '', stderr: '' };
+    for (const stream of ['stdout', 'stderr'] as const) child[stream].on('data', (text: Buffer) => { said[stream] += text; });
+    const [code, signal] = await once(child, 'close');
+    assert.deepEqual({ code, signal, ...said }, { code: 0, signal: null, stdout: '2 true\n', stderr: '' });
+    assert.equal(readFileSync(wrote, 'utf8'), 'xx');
+  });
 });

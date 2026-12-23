@@ -99,6 +99,8 @@ export class ParsePool {
       stdout: false,
       stderr: true,
     });
+    // Kept off the standard error of the run (own-thread.ts says why). At the first line a thread writes there, Node holds the process until this stream ends, read or not, and unref() below no longer lets it go; a destroyed stream holds nothing.
+    worker.stderr.destroy();
     this.all.add(worker);
     this.loaded.set(worker, new Set());
     worker.on('message', (message: unknown) => this.take(worker, message));
