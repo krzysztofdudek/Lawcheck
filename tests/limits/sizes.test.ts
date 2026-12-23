@@ -158,8 +158,8 @@ const MAY_USE = (s: string) => writeFileSync(join(s, '.lawcheck/law.yaml'), read
 function endsAt(stdout: string, path: string, what: string, leave: string): void {
   const told = (message: string, more: string) => ['lawcheck: ERROR  1 error', '', `${path}  error[memory-too-large]  ${message} while ${what}`, '  why:  a run past its memory would be ended by the system', '', `next: ${leave}${more}, then run lawcheck check again`, ''].join('\n');
   const parserFull = told('the parser reached the 2048 MiB of memory it can use', '');
-  if (process.platform === 'darwin' && stdout === parserFull) return;
-  assert.equal(onAnyMachine(stdout), told('the run passed the 1536 MiB of memory it may hold', `, or to ${RAISED}`));
+  const runFull = told('the run passed the 1536 MiB of memory it may hold', `, or to ${RAISED}`);
+  assert.equal(onAnyMachine(stdout), process.platform === 'darwin' && stdout === parserFull ? parserFull : runFull);
 }
 
 // 64 KiB of `a<a,`: the syntax tree of TypeScript grows by the square of such a file, past a gigabyte, inside Runes, where nothing can stop it.
