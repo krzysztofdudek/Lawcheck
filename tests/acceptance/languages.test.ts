@@ -39,7 +39,7 @@ test('test 88: one use from domain to app in each language', async () => {
     assert.equal(run.code, 1);
 
     const text = await lawcheck(l, ['check']);
-    assert.equal(text.stdout.split('\n')[0], 'lawcheck: FAIL  15 errors, 1 warning in 36 files (no base: every file counts as changed), 7 unresolved uses');
+    assert.equal(text.stdout.split('\n')[0], 'lawcheck: FAIL  15 errors in 36 files (no base: every file counts as changed), 7 unresolved uses');
     assert.deepEqual(findingLines(text.stdout), FINDINGS);
 
     git(l, 'checkout', '-q', '-b', 'work');

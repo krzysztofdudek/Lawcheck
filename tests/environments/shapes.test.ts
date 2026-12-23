@@ -44,7 +44,7 @@ const TEST41 = {
   schema: 'lawcheck-check/0',
   result: 'fail',
   scope: { mode: 'full', base: 'main', files: 1, law_changed: false },
-  summary: { errors: 1, warnings: 1, debt: 3, waivers: 1, unresolved: 0 },
+  summary: { errors: 1, warnings: 1, debt: 3, not_read: 0, waivers: 1, unresolved: 0 },
   findings: [
     finding({ code: 'no-console', severity: 'error', debt: false, file: 'src/core/discount.ts', line: 2, type: 'library', message: 'writes to the terminal with console.log', why: NO_CONSOLE_WHY }),
     finding({ code: 'no-todo', severity: 'warning', debt: false, file: 'src/core/discount.ts', line: 3, type: 'library', message: 'TODO without an issue number', why: NO_TODO_WHY }),
