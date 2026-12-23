@@ -71,6 +71,7 @@ function ofType(old: TypeDef | undefined, now: TypeDef, before: Law, after: Law)
   if (!same(old.paths, now.paths)) items.push(`changes the paths of the type ${id}`);
   if (old.content?.source !== now.content?.source) items.push(`changes the content of the type ${id}`);
   if (!same(old.mayUse, now.mayUse)) items.push(widened(old, now, before.byId, after.byId) ?? `changes may_use of the type ${id}`);
+  if (old.language !== now.language) items.push(`changes the language of the type ${id}`);
   if (old.about !== now.about) items.push(`changes the about of the type ${id}`);
   if (old.waivers !== now.waivers) items.push(!takesWaivers(old) && takesWaivers(now) ? `reads waivers in the type ${id}` : `changes the waivers of the type ${id}`);
   return items;
@@ -126,7 +127,8 @@ const SAYS_LOOSENS = [
   /^makes the rule \S+ judge the files of its types$/,
   /^(?:adds (?!!).* to ignored$|adds !.* to required$|takes (?!!).* off required$|takes !.* off ignored$)/,
 ];
-const MAY_LOOSEN = /^(?:changes the (?:paths|content) of the type |moves the type |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/;
+const MAY_LOOSEN =
+  /^(?:changes the (?:paths|content|language) of the type |moves the type |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/;
 // A type added under another may carry a may_use or waivers of its own, which its files take in place of the parent's.
 const ADDED_TYPE = /^adds the type /;
 const LOOSENS = [SAYS_LOOSENS, [MAY_LOOSEN], [ADDED_TYPE]];

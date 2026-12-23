@@ -1,6 +1,7 @@
-import type { ReadersDoor, ToReadForUses } from '../../../core/doors/readers.js';
+import type { ReadersDoor, RuleFileText, ToReadForUses } from '../../../core/doors/readers.js';
 import type { UsesRead } from '../../../core/judgement/judge.js';
 import { listInForce } from '../../../core/law/may-use.js';
+import { languageOf } from '../../../core/law/law.js';
 import type { TypeDef } from '../../../core/law/law.js';
 import type { TypedFile } from '../../../core/law/typing.js';
 import { Stop } from '../../../core/report/errors.js';
@@ -18,14 +19,15 @@ type Restricted = Pick<TypedFile, 'path' | 'type'>;
 // The files of code under a may_use list that no reader takes, which their names tell.
 export function unreadOf<F extends Restricted>(readers: ReadersDoor, files: string[], judged: F[]): F[] {
   const siblings = readers.siblingsOf(files);
-  return judged.filter(({ path, type }) => listInForce(type) !== null && !isData(path) && !readers.readerOf(path, '', siblings).reader);
+  const isRead = ({ path, type }: F) => readers.readerOf(path, '', siblings, languageOf(type)?.language).reader;
+  return judged.filter((file) => listInForce(file.type) !== null && !isData(file.path) && !isRead(file));
 }
 
 export function usesToRead(readers: ReadersDoor, files: string[], judged: PortionFile[]): ToReadForUses[] {
   const siblings = readers.siblingsOf(files);
   return judged.flatMap(({ path, type, text }) => {
     if (listInForce(type) === null) return [];
-    const reader = readers.readerOf(path, text, siblings);
+    const reader = readers.readerOf(path, text, siblings, languageOf(type)?.language);
     return reader.reader ? [{ path, view: reader.view }] : [];
   });
 }
@@ -33,11 +35,17 @@ export function usesToRead(readers: ReadersDoor, files: string[], judged: Portio
 export interface LanguageRead {
   read: boolean;
   language: string | null;
+  // The type that names the language, where the name of the file shows none.
+  from: string | null;
 }
 
-export function languageRead(readers: ReadersDoor, files: string[], path: string, text: string): LanguageRead {
-  const reader = readers.readerOf(path, text, readers.siblingsOf(files));
-  return reader.reader ? { read: true, language: reader.view?.language ?? null } : { read: false, language: null };
+export function languageRead(readers: ReadersDoor, files: string[], type: TypeDef, { path, text }: RuleFileText): LanguageRead {
+  const siblings = readers.siblingsOf(files);
+  const declared = languageOf(type);
+  const reader = readers.readerOf(path, text, siblings, declared?.language);
+  if (!reader.reader) return { read: false, language: null, from: null };
+  const from = declared !== null && !readers.readerOf(path, text, siblings).reader ? declared.from.id : null;
+  return { read: true, language: reader.view?.language ?? null, from };
 }
 
 export interface UsesAsked {

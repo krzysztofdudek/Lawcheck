@@ -835,16 +835,17 @@
     "tests/unit/providers-program.test.ts"
   ],
   "src/adapters/readers/choose-reader.ts": [
-    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
     "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/languages.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
+    "tests/acceptance/uses.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/readers.test.ts"
   ],
   "src/adapters/readers/collect-garbage.ts": [
     "tests/acceptance/languages.test.ts",
@@ -948,16 +949,17 @@
     "tests/unit/readers-trees.test.ts"
   ],
   "src/adapters/readers/owners.ts": [
-    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
     "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/languages.test.ts",
     "tests/acceptance/runes-limits.test.ts",
-    "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
+    "tests/acceptance/uses.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
-    "tests/unit/readers-trees.test.ts"
+    "tests/unit/readers-trees.test.ts",
+    "tests/unit/readers.test.ts"
   ],
   "src/adapters/readers/parse-plan.ts": [
     "tests/acceptance/languages.test.ts",
@@ -1673,11 +1675,12 @@
     "tests/unit/explain.test.ts"
   ],
   "src/commands/explain/tree.ts": [
-    "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
+    "tests/acceptance/explain.test.ts",
     "tests/acceptance/hostile.test.ts",
-    "tests/acceptance/languages.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
     "tests/acceptance/languages-rules.test.ts",
+    "tests/acceptance/languages.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/environments/systems.test.ts",
     "tests/limits/internals.test.ts",
@@ -1936,6 +1939,9 @@
     "tests/properties/law.test.ts",
     "tests/unit/law.test.ts"
   ],
+  "src/core/law/languages.ts": [
+    "tests/acceptance/language-on-type.test.ts"
+  ],
   "src/core/law/law-nodes.ts": [
     "tests/acceptance/doctor.test.ts",
     "tests/acceptance/explain.test.ts",
@@ -1953,15 +1959,16 @@
   ],
   "src/core/law/law.ts": [
     "tests/acceptance/doctor.test.ts",
-    "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
     "tests/acceptance/law.test.ts",
     "tests/acceptance/prime.test.ts",
-    "tests/acceptance/reviewer-law.test.ts",
-    "tests/acceptance/reviewer-verdicts.test.ts",
     "tests/acceptance/reviewer-companion.test.ts",
-    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
+    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-verdicts.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/law.test.ts"
@@ -2027,15 +2034,16 @@
   ],
   "src/core/law/read-types.ts": [
     "tests/acceptance/doctor.test.ts",
-    "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
+    "tests/acceptance/explain.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
     "tests/acceptance/law.test.ts",
     "tests/acceptance/prime.test.ts",
-    "tests/acceptance/reviewer-law.test.ts",
-    "tests/acceptance/reviewer-verdicts.test.ts",
     "tests/acceptance/reviewer-companion.test.ts",
-    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
+    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-verdicts.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/law.test.ts"
@@ -2960,8 +2968,9 @@
     "tests/acceptance/rule-results.test.ts"
   ],
   "src/steps/running/portion/faults.ts": [
-    "tests/unit/run-portions.test.ts",
-    "tests/acceptance/changes.test.ts"
+    "tests/acceptance/changes.test.ts",
+    "tests/acceptance/language-on-type.test.ts",
+    "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/portion/review-state.ts": [
     "tests/acceptance/http-providers.test.ts",

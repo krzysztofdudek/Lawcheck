@@ -6,7 +6,7 @@ A reader is the part of Lawcheck that parses the files of one language and repor
 
 ## The languages whose uses are read
 
-Lawcheck reads twelve languages under thirteen ids, because TypeScript with JSX has an id of its own, `tsx`. Lawcheck takes a file's language from its extension, whatever the case of its letters:
+Lawcheck reads twelve languages under thirteen ids, because TypeScript with JSX has an id of its own, `tsx`. Lawcheck takes a file's language from its extension, whatever the case of its letters. For a file whose name has no ending, the type of the file can name the language with [`language`](law.md#language):
 
 | Language id | Files |
 |---|---|

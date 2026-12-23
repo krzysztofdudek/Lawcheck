@@ -39,7 +39,7 @@ export interface FileAnswer {
   matched: Matched[];
   notMatched: { type: string; content: string }[];
   then: string | null;
-  uses: { read: boolean; language: string | null } | null;
+  uses: { read: boolean; language: string | null; from: string | null } | null;
   rules: RuleItem[];
   waivers: { line: number; rule: string; reason: string }[];
 }
@@ -70,9 +70,10 @@ function matchedLine({ matched, notMatched }: FileAnswer, shown: Shown): string 
   return `  matched:  ${[...taken, ...not].join(', ')}`;
 }
 
-function usesText({ read, language }: { read: boolean; language: string | null }): string {
+function usesText({ read, language, from }: NonNullable<FileAnswer['uses']>): string {
   if (!read) return 'not read: Lawcheck has no reader for this file';
-  return language === null ? 'none: the file has no script block' : `read as ${language}`;
+  if (language === null) return 'none: the file has no script block';
+  return from === null ? `read as ${language}` : `read as ${language}, the language of the type ${from}`;
 }
 
 function waiverLines({ path, waivers }: FileAnswer, shown: Shown): string[] {
@@ -112,7 +113,7 @@ export function fileJson(answer: FileAnswer): string {
     not_matched: answer.notMatched,
     then: answer.then,
     may_use: mayUseJson(answer.type),
-    uses: answer.uses,
+    uses: answer.uses === null ? null : { read: answer.uses.read, language: answer.uses.language },
     rules: answer.rules,
     waivers: answer.waivers,
   });

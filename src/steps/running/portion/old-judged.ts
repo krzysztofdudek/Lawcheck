@@ -148,7 +148,7 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
   const { root, modules, copy, files, read, time } = run;
   const runners = tools.rules.open();
   const rules: OldRules = {
-    root, view: state.view, readers: tools.readers, today: { files, read }, runners, modules, signal: time.signal, budget,
+    root, view: state.view, readers: tools.readers, today: { files, read, typed: run.typed }, runners, modules, signal: time.signal, budget,
     ...(copy === undefined ? {} : { copy }),
   };
   const uses = new UsesOfRun(tools.readers, { ...state.viewOfUses, run: tasks, changed: new Set() });

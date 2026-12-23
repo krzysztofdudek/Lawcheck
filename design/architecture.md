@@ -82,6 +82,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/law/nodes.ts` | the nodes of a YAML file, which the law and the config share |
 | `src/core/law/parse-law.ts`, `src/core/law/law-nodes.ts`, `src/core/law/read-rules.ts`, `src/core/law/read-types.ts` | reads and validates `law.yaml`: the top of the law, its values, its rules and its types |
 | `src/core/law/glob.ts` | the patterns, matched in time linear in the path |
+| `src/core/law/languages.ts` | the ids that `language` takes, which are those of the readers ([decision 250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it)) |
 | `src/core/law/typing.ts` | the type of each file; a typed file has no text |
 | `src/core/law/rule-files.ts` | the rule files the law names, and whether each rule is a script or a reviewer rule |
 | `src/core/law/may-use.ts` | the `may_use` list in force for a type |
@@ -252,12 +253,6 @@ A check judges its files in portions of 8 MiB, so what it holds of their texts, 
 Three things stay as they are when a run has several portions. The error a run reports is the one of the earliest step, whichever portion met it, and after a fault of the rules the later portions still run their rules, so every rule that crashes is named. The 600 seconds count only while rules run. The count of findings that ends a run, and its exit, do not depend on the portions; which file `too-many-findings` names can.
 
 `.lawcheck/law.yaml` has a type for each of these folders: `app`, `commands`, `steps`, `adapters`, `output`, `core`, `protocol`, `runner`, `guard` and `parser`, and one for the files that lie in `src/` itself. Folders inside `core`, `adapters` and `steps` have types of their own, `src/steps/running/portion/` among them, and so has the file that opens the doors. The type `app` may use no adapter, and the programs may use no command, so there is one composition. The type `source` takes all of `src/` with the one pattern `src/**`, so its script rules hold on every file there ([decision 160](decisions.md#160-lawchecks-repository-keeps-its-own-law)).
-
-Version 0.2.0 still brings the modules below. Each has its folder and its type already:
-
-| File | What it will hold (not built yet) | Decision |
-|---|---|---|
-| `src/core/law/languages.ts` | the ids that `language` takes, held equal to those of the readers by a test | [250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it) |
 
 ## The plugin
 

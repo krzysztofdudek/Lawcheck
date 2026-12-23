@@ -35,6 +35,7 @@ export interface TypeDef {
   line: number;
   mayUse: string[] | null;
   waivers: boolean | null;
+  language: string | null;
 }
 
 export interface Folders {
@@ -70,6 +71,17 @@ export function patternFor(folders: Folders, path: string): string | null {
 export function takesWaivers(type: TypeDef | null): boolean {
   for (let at = type; at !== null; at = at.parent) if (at.waivers !== null) return at.waivers;
   return true;
+}
+
+// The language of the files of a type whose name shows none, with the type that names it: the type itself or the nearest above it.
+export function languageOf(type: TypeDef | null): { language: string; from: TypeDef } | null {
+  for (let at = type; at !== null; at = at.parent) if (at.language !== null) return { language: at.language, from: at };
+  return null;
+}
+
+// Whether the name of a file has no ending, such as tools/deploy. A dot that opens the name starts no ending.
+export function hasNoEnding(path: string): boolean {
+  return !path.slice(path.lastIndexOf('/') + 1).includes('.', 1);
 }
 
 export function walk(types: TypeDef[], visit: (type: TypeDef, depth: number) => void, depth = 0): void {

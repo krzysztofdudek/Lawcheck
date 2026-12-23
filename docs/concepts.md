@@ -44,7 +44,7 @@ Example: `.lawcheck/rules/clear-errors.md` says "Every error message a caller ca
 
 ## Use
 
-A use is a reference from one file to another file of the repository, such as an `import`. Lawcheck reads uses in TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. The part of Lawcheck that reads the uses of one language is the reader of that language. The `may_use` list of a type names the types its files may use. Lawcheck reports each use outside the list as the finding `forbidden-use`.
+A use is a reference from one file to another file of the repository, such as an `import`. Lawcheck reads uses in TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. A type can name the language of files whose name has no ending ([`language`](law.md#language)). The part of Lawcheck that reads the uses of one language is the reader of that language. The `may_use` list of a type names the types its files may use. Lawcheck reports each use outside the list as the finding `forbidden-use`.
 
 Example: `import { print } from "../cli/print.js";` in `src/core/receipt.ts` is a use of `src/cli/print.ts`.
 

@@ -920,8 +920,6 @@ What it leaves open: a change can edit the setting that chooses its own base. `d
 
 ## 250. A type may name the language of files whose name does not show it
 
-(not built yet)
-
 `language` on a type takes one of the ids of the readers and holds for its subtypes. It counts only for a file whose name has no ending and is none a reader knows, such as `Rakefile`. Lawcheck never reads the first line of a file to guess: a law that wants to go by it writes a `content` pattern.
 
 Why a name with no ending and not every unread file: the README and the settings beside such scripts would otherwise be parsed as code.
