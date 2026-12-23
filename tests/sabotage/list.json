@@ -1254,5 +1254,109 @@
     "find": "  if (typeof path === 'string') seesPath(path, by);",
     "replace": "  if (typeof path === 'number') seesPath(path, by);",
     "killedBy": "test 2091: a rule that asks for a file by the name of its own package in a helper is not compared, so what the change of that file brings blocks, and a note names the rule"
+  },
+  {
+    "id": "try-script-rule-takes-times",
+    "promise": "test 122",
+    "file": "src/commands/try/options.ts",
+    "find": "(times !== null || dryRun",
+    "replace": "(times === 0 || dryRun",
+    "killedBy": "test 122: usage"
+  },
+  {
+    "id": "try-waived-not-counted",
+    "promise": "test 119",
+    "file": "src/commands/try/script.ts",
+    "find": "waived: all.length - left.length",
+    "replace": "waived: 0",
+    "killedBy": "test 119: waivers count, and nothing is written"
+  },
+  {
+    "id": "try-pattern-for-reviewer-taken",
+    "promise": "test 118",
+    "file": "src/commands/try/targets.ts",
+    "find": "if (isPattern(word) && !isListedFile(named, word)) throw",
+    "replace": "if (isPattern(word) && !isListedFile(named, word) && isNamedFolder(named, word)) throw",
+    "killedBy": "test 118: a reviewer rule takes files alone"
+  },
+  {
+    "id": "docs-link-not-a-command",
+    "promise": "test 417",
+    "file": "src/output/docs.ts",
+    "find": "code === undefined && ids.includes(id) ?",
+    "replace": "code === undefined && ids.includes(id) && label === '' ?",
+    "killedBy": "test 417: lawcheck docs prints a link to another page as the command that prints it, and --json gives the page as written"
+  },
+  {
+    "id": "docs-changelog-uncut",
+    "promise": "test 1414",
+    "file": "src/output/docs.ts",
+    "find": "if (starts.length < 2) return text;",
+    "replace": "if (starts.length < 200) return text;",
+    "killedBy": "test 1414: lawcheck docs changelog prints a changelog over 30000 characters as Unreleased whole and the newest releases that fit, ends with the line that names the whole changelog and the Next line of the page, and --json gives the page whole"
+  },
+  {
+    "id": "doctor-checks-miscounted",
+    "promise": "test 131",
+    "file": "src/output/doctor.ts",
+    "find": "plural(checks.length, 'check')",
+    "replace": "plural(checks.length - 1, 'check')",
+    "killedBy": "test 131: doctor in S with a base, and its JSON"
+  },
+  {
+    "id": "doctor-next-of-a-fail-lost",
+    "promise": "test 134",
+    "file": "src/output/doctor.ts",
+    "find": "(check.state === 'note' || check.state === 'fail')",
+    "replace": "check.state === 'note'",
+    "killedBy": "test 134: doctor with a law that cannot be read"
+  },
+  {
+    "id": "usage-why-reworded",
+    "promise": "test 232",
+    "file": "src/core/report/codes.ts",
+    "find": "why: 'the tool does only what its usage line says'",
+    "replace": "why: 'the tool does what its usage line says'",
+    "killedBy": "check-slice §6: usage, not-initialized, already-initialized, no-git and unsupported-environment, in text and in JSON, and the commands their next lines name"
+  },
+  {
+    "id": "doctor-row-of-a-page-reshaped",
+    "promise": "test 432",
+    "file": "src/output/doctor.ts",
+    "find": "lines.push(`${check.state}  ${check.id}",
+    "replace": "lines.push(`${check.state} ${check.id}",
+    "killedBy": "test 432: the scenario of docs/install.md runs the blocks it claims, and each output the page shows is the one the tool prints, byte for byte"
+  },
+  {
+    "id": "provider-key-not-hidden",
+    "promise": "I-secret-1",
+    "file": "src/core/review/masking.ts",
+    "find": "if (list.length === 0) return text;",
+    "replace": "if (list.length < 2) return text;",
+    "killedBy": "S3-2: a rule message that quotes a line holding the key shows [key], in text, JSON and try (I-secret-1)"
+  },
+  {
+    "id": "rate-limit-not-asked-again",
+    "promise": "test 403",
+    "file": "src/adapters/providers/http.ts",
+    "find": "resend: response.status === 429 ? 'after-2s' : false",
+    "replace": "resend: false",
+    "killedBy": "test 403: what openai answers"
+  },
+  {
+    "id": "bad-answer-not-asked-again",
+    "promise": "test 56",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "if (firstProblem !== null || !this.mayResend())",
+    "replace": "if (firstProblem !== '' || !this.mayResend())",
+    "killedBy": "test 56: a bad answer is asked once more, then fails the run"
+  },
+  {
+    "id": "limit-of-a-setting-said-as-the-flag",
+    "promise": "test 1778",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "cap === config.maxCalls ?",
+    "replace": "cap !== config.maxCalls ?",
+    "killedBy": "test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable"
   }
 ]
