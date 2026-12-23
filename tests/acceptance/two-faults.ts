@@ -214,6 +214,6 @@ export const withSlowRule = (run: string, { module, source, spinsOn }: { module:
       name: 'a rule still running when the time of the rules is over',
       cli,
       plant: (r) => write(r, module, source),
-      says: ['lawcheck: ERROR  1 error', `${module}  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the slow rules faster, or ask the user to narrow the types that list them, then run ${run}`],
+      says: ['lawcheck: ERROR  1 error', `${module}  error[rules-too-slow]  had not finished on ${spinsOn} when the script rules of this run passed the 8 seconds they may take together`, `next: make the rules that took the time faster, or ask the user to narrow the types that list them, then run ${run}`],
     }),
   );
