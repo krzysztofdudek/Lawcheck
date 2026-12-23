@@ -160,3 +160,12 @@ test('test 1940: a run that ends for its memory waits for none of its threads, w
     assert.ok(result.stdout.endsWith('from calling tree() on it, then run lawcheck check again\n'), result.stdout);
   });
 });
+
+test('test 2126: a command that Node ends because its JavaScript is out of memory ends as memory-too-large, and not as a fault of Lawcheck', async () => {
+  await withSample(async (s, dir) => {
+    const hook = join(dir, 'full.mjs');
+    writeFileSync(hook, "import { isMainThread } from 'node:worker_threads';\nif (isMainThread) process.on('worker', (worker) => setImmediate(() => worker.emit('error', Object.assign(new Error('full'), { code: 'ERR_WORKER_OUT_OF_MEMORY' }))));\n");
+    const { code, stdout } = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([code, errorLines(stdout)], [2, ['error[memory-too-large]  the run passed the memory Node gives its JavaScript while starting the command']]);
+  });
+});

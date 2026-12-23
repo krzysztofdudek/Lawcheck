@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import type { Worker } from 'node:worker_threads';
 import { readWhole } from '../../dist/adapters/disk/read-file.js';
-import { limitedAbove, memoryTotal, runnerLimit } from '../../dist/adapters/machine/capacity.js';
+import { availableNow, limitedAbove, memoryTotal, runnerLimit } from '../../dist/adapters/machine/capacity.js';
 import { progressBuffer, StepRecord } from '../../dist/adapters/machine/step-record.js';
 import { GRAMMARS } from '../../dist/adapters/own-files/package.js';
 import { OwnThread } from '../../dist/adapters/readers/own-thread.js';
@@ -186,4 +186,8 @@ test('test 2125: a command whose JavaScript runs out of memory names the file th
   steps.step('reading the uses of src/b.ts', 'src/b.ts');
   for (const at of [210 * MiB, 220 * MiB]) reads(at);
   assert.equal(heapError().file, null);
+});
+
+test('test 2127: the memory left is never more than a cgroup above the process has left', () => {
+  assert.equal(availableNow('linux', [{ folder: '/no/such/cgroup', limit: MiB }]), MiB);
 });
