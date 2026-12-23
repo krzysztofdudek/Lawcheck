@@ -223,7 +223,7 @@ export class RuleInRunner {
     });
   }
 
-  // One runner at a time judges a file this long, so only then what the run and the system lose of their memory is that file's.
+  // A file this long is a portion of its own, so what the run and the system lose of their memory while its rules run is that file's.
   private judging({ path, chars }: Sized): void {
     this.shared.record.step(this.step(), chars > HEAVY_BYTES ? path : '');
   }
@@ -337,7 +337,11 @@ export class RuleInRunner {
     const { file } = call;
     call.asked.add(what);
     if (call.serving++ === 0) this.clock.pause();
-    this.shared.reads.during(() => serve(what, file)).then(
+    const answer = async () => {
+      if (file.text.length > HEAVY_BYTES) await this.run.alone?.();
+      return serve(what, file);
+    };
+    this.shared.reads.during(answer).then(
       (value) => {
         if (this.settled || this.current !== call) return;
         const past = this.treePastMemory(file.path, value);

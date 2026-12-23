@@ -2,14 +2,18 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ChildProcess } from 'node:child_process';
 import { channel } from 'node:diagnostics_channel';
+import { join } from 'node:path';
 import type { Doors } from '../../dist/app/run.js';
 import type { ProjectRun, RuleTask, ServingProject } from '../../dist/core/doors/rules.js';
 import { HEAVY_BYTES } from '../../dist/core/report/limits.js';
-import { GIT_ENV } from '../acceptance/helpers.ts';
+import { MiB } from '../../dist/core/text/numbers.js';
+import { inPortions, PORTION } from '../../dist/steps/running/portion/texts.js';
+import { GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
 import { lawOf, rulePath, typeOf } from '../acceptance/old-findings-shared.ts';
 import { turn } from '../harness/time.ts';
+import { TEST_RULE_MS } from '../numbers.ts';
 import { CHECK, FILES, onRepository, PROJECT, rule } from './project-bench.ts';
-import { filesOf, runRule, withRule } from './runner-bench.ts';
+import { file, filesOf, HELD, noTree, record, rules, runRule, withRule, withThreeRules } from './runner-bench.ts';
 import { inside } from './run-inside.ts';
 
 const LONG = `// ${'x'.repeat(HEAVY_BYTES)}\n`;
@@ -186,5 +190,133 @@ test('test 2167: a rule that gives way while its runner starts sends it nothing 
     } finally {
       channel('child_process').unsubscribe(onStart);
     }
+  });
+});
+
+const isAlive = (pid: string | undefined): boolean => {
+  try {
+    return process.kill(Number(pid), 0);
+  } catch {
+    // No process has the number any more.
+    return false;
+  }
+};
+
+test('test 2495: rules that read only the text of a file over 1 MiB go through the runners of the files before and after it, and its step has its name', async () => {
+  await withThreeRules(HELD, async ({ judgedBy, steps }) => {
+    const before = await judgedBy('x');
+    steps.splice(0);
+    const long = await judgedBy('x'.repeat(MiB + 1));
+    assert.deepEqual([...new Set(steps)], ['a.ts']);
+    const after = await judgedBy('x');
+    assert.equal(before.size, 3);
+    assert.deepEqual([long, after], [before, before]);
+  });
+});
+
+test('test 2496: when a rule asks for the tree or the uses of a file over 1 MiB, every runner but its own has ended before the file is parsed, and its own ends after the last rule', async () => {
+  for (const what of ['tree', 'uses']) {
+    await withThreeRules(`await file.${what}(); ${HELD}`, async ({ judgedBy }) => {
+      const before = await judgedBy('x', noTree);
+      const alive: number[] = [];
+      const heavy = await judgedBy('x'.repeat(MiB + 1), async (asked, of) => {
+        alive.push([...before].filter(isAlive).length);
+        return noTree(asked, of);
+      });
+      assert.deepEqual([before.size, heavy.size, alive], [3, 1, [1, 1, 1]], what);
+      assert.deepEqual([...before, ...heavy].filter(isAlive), [], what);
+    });
+  }
+});
+
+test('test 2497: a run that comes near its memory at a file over 1 MiB ends every runner, and each rule judges the file again, alone in a new one', async () => {
+  await withThreeRules(HELD, async ({ judgedBy, steps }) => {
+    const before = await judgedBy('x');
+    let release: (() => Promise<void>) | null = null;
+    mock.method(record, 'holding', (given: () => Promise<void>) => {
+      release = given;
+      return () => undefined;
+    });
+    const given: Promise<void>[] = [];
+    const alive: number[] = [];
+    const told: string[] = [];
+    mock.method(record, 'step', (what: string, name = '') => {
+      told.push(`${what}|${name}`);
+      alive.push([...before].filter(isAlive).length);
+      if (told.length === 3) given.push(release!());
+    });
+    const long = await judgedBy('x'.repeat(MiB + 1));
+    await Promise.all(given);
+    const step = (id: string) => `judging the files for the script rule ${id}|a.ts`;
+    assert.deepEqual([before.size, long.size, given.length, steps.length > 0], [3, 3, 1, true]);
+    assert.deepEqual(told.slice(3).sort(), ['one', 'two', 'three'].map(step).sort());
+    assert.deepEqual(alive.slice(3), [0, 0, 0]);
+  });
+});
+
+test('test 2498: a rule that takes too long on one of several files over 1 MiB is stopped with the name of that file', async () => {
+  await inTemp(async (dir) => {
+    const root = newRepository(dir, { '.lawcheck/rules/slow.mjs': "export function check({ files: [file] }) { for (; file.path === 'c.txt';) file.lines.map((line) => line); return []; }\n" });
+    const files = ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map((path) => ({ ...file(path, []), text: 'x'.repeat(MiB + 1) }));
+    const runners = rules.open(3);
+    try {
+      const outcomes = await runners.judge([{ run: { root, rule: 'slow', ruleFile: join(root, '.lawcheck/rules/slow.mjs'), files, filesOf, timeoutMs: TEST_RULE_MS } }]);
+      assert.deepEqual(outcomes, [{ crash: `passes ${TEST_RULE_MS / 1000} seconds on c.txt` }]);
+    } finally {
+      await runners.close();
+    }
+  });
+});
+
+test('test 2499: a file over 1 MiB is a portion of its own, in the order of the files', async () => {
+  const sizes = [1, MiB, MiB + 1, 3 * MiB, 5 * MiB, 9, MiB + 1, 9 * MiB, MiB, 7 * MiB, 2];
+  const read = (path: string) => Buffer.alloc(sizes[Number(path)]!);
+  const files = sizes.map((_, at) => ({ path: String(at), type: null, rules: [] }));
+  for (const sizeOf of [undefined, (path: string) => sizes[Number(path)]!]) {
+    const told: string[] = [];
+    const source = { read: Object.assign((path: string) => read(path), { startsBinary: () => false, ...(sizeOf === undefined ? {} : { sizeOf }) }), letGo: () => undefined };
+    await inPortions({ record: { step: () => undefined }, source }, files, (portion) => void told.push(portion.map(({ path }) => path).join(' ')));
+    assert.deepEqual(told, ['0 1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+  }
+});
+
+test('test 2501: the rules that judge a long text at once are so few that the copies of its lines the command sends them take at most half of what the run may hold', async () => {
+  await withThreeRules(HELD, async ({ judgedBy }) => {
+    const chars = MiB + 1;
+    const judgedAt = async (copies: number) => {
+      const bound = copies * 2 * 48 * chars;
+      mock.method(record, 'memory', () => ({ bound, allowed: bound }));
+      return (await judgedBy('x'.repeat(chars))).size;
+    };
+    assert.deepEqual([await judgedAt(2), await judgedAt(0.5)], [2, 1]);
+  });
+});
+
+test('test 2500: a check of long files among short ones says the same as one that gives each file a portion of its own, and a type with a language gives a long file with no ending its tree', async () => {
+  const long = `${'// a line of text\n'.repeat(65_000)}export const a = 1; // TODO\n`;
+  const law = lawOf({ todo: '', trees: '' }, `${typeOf('text', 'text/**', ['todo'])}${typeOf('tool', 'tools/**', ['todo', 'trees'])}    language: typescript\n`);
+  const files = {
+    '.lawcheck/law.yaml': law,
+    [rulePath('todo')]: rule("  return files[0].lines.flatMap((text, at) => (text.endsWith('TODO') ? [{ line: at + 1, message: 'a TODO' }] : []));"),
+    [rulePath('trees')]: rule('  const { root } = await files[0].tree();\n  return [{ message: `${root.children.length} statements` }];'),
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, at) => [`text/n${at}.txt`, at % 2 === 0 ? 'short TODO\n' : long])),
+    'tools/run': long,
+    'tools/small': 'export const b = 1; // TODO\n',
+  };
+  await onRepository(files, async (repo) => {
+    const answerAt = async (bytes: number) => {
+      const shipped = PORTION.bytes;
+      PORTION.bytes = bytes;
+      try {
+        return (await inside(repo, ['check', '--full', '--base', 'main', '--json'], GIT_ENV)).stdout;
+      } finally {
+        PORTION.bytes = shipped;
+      }
+    };
+    const answer = await answerAt(PORTION.bytes);
+    const found = (JSON.parse(answer) as { findings: { file: string; code: string; message: string }[] }).findings;
+    const todos = Array.from({ length: 6 }, (_, at) => `text/n${at}.txt todo a TODO`);
+    assert.deepEqual(found.map(({ file, code, message }) => `${file} ${code} ${message}`), [...todos, 'tools/run trees 65002 statements', 'tools/run todo a TODO', 'tools/small trees 2 statements', 'tools/small todo a TODO']);
+    assert.equal(await answerAt(1), answer);
   });
 });

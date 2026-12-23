@@ -1918,5 +1918,45 @@
     "find": "    if (this.stopped) return;\n    this.stopWith(item);",
     "replace": "    this.stopWith(item);",
     "killedBy": "test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it"
+  },
+  {
+    "id": "long-file-own-portion",
+    "promise": "test 2499",
+    "file": "src/steps/running/portion/texts.ts",
+    "find": "(!isLong && size <= HEAVY_BYTES && bytes + size <= PORTION.bytes)",
+    "replace": "(size <= HEAVY_BYTES * PORTION.bytes && bytes + size <= PORTION.bytes)",
+    "killedBy": "test 2499: a file over 1 MiB is a portion of its own, in the order of the files"
+  },
+  {
+    "id": "long-text-shares-runners",
+    "promise": "test 2495",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "isLong ? (chars * TEXT_BYTES_OF_CHAR) / RUNNER_BYTES_OF_CHAR : chars",
+    "replace": "isLong ? chars * TEXT_BYTES_OF_CHAR : chars",
+    "killedBy": "test 2495: rules that read only the text of a file over 1 MiB go through the runners of the files before and after it, and its step has its name"
+  },
+  {
+    "id": "long-tree-alone",
+    "promise": "test 2496",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "if (file.text.length > HEAVY_BYTES) await this.run.alone?.();",
+    "replace": "if (file.text.length < 0) await this.run.alone?.();",
+    "killedBy": "test 2496: when a rule asks for the tree or the uses of a file over 1 MiB, every runner but its own has ended before the file is parsed, and its own ends after the last rule"
+  },
+  {
+    "id": "long-near-memory-again",
+    "promise": "test 2497",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const stays = isLong && !held.frugal ? 0 : 1;",
+    "replace": "const stays = isLong && held.frugal ? 0 : 1;",
+    "killedBy": "test 2497: a run that comes near its memory at a file over 1 MiB ends every runner, and each rule judges the file again, alone in a new one"
+  },
+  {
+    "id": "long-text-few-copies",
+    "promise": "test 2501",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const most = isLong ? Math.min(fit, copies) : fit;",
+    "replace": "const most = isLong ? Math.max(fit, copies) : fit;",
+    "killedBy": "test 2501: the rules that judge a long text at once are so few that the copies of its lines the command sends them take at most half of what the run may hold"
   }
 ]

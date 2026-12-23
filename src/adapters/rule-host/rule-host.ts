@@ -1,6 +1,6 @@
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import type { RawFinding, RuleOutcome } from '../../core/rule-answers/shapes.js';
-import { HEAVY_BYTES } from '../../core/report/limits.js';
+import { HEAVY_BYTES, PORTION_BYTES, RUNNER_BYTES_OF_CHAR } from '../../core/report/limits.js';
 import { points, withAmount } from '../../core/text/numbers.js';
 import { cores, runnerLimit, spare } from '../machine/capacity.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -17,6 +17,9 @@ import type { OpenRunners, RuleTask } from '../../core/doors/rules.js';
 // How long the rules of a run share the runners they have before more start: a runner takes about half of this to start, so the rules of a small check stay in one, and slow rules have twice the runners after each step, up to the limit.
 const RUNNER_STEP_MS = 75;
 
+// What a runner holds for each character of a text with the list of its lines, and at most what the command holds while it sends them: 47 and 37 bytes, measured on 8 MB of lines of two characters. A long file counts with this, and not with RUNNER_BYTES_OF_CHAR, until a rule asks for its tree or its uses.
+const TEXT_BYTES_OF_CHAR = 48;
+
 export class RuleHost {
   private readonly shared: Shared;
 
@@ -31,28 +34,38 @@ export class RuleHost {
 
   open(limit = cores()): OpenRunners {
     const room = spare();
-    const held: Held = { idle: [], frugal: false };
-    const closeIdle = async () => void (await Promise.all(held.idle.splice(0).map((runner) => this.shared.runners.close(runner))));
+    const held: Held = { idle: [], frugal: false, isGrown: false };
+    const close = () => closeIdle(this.shared, held);
     return {
-      // Each runner holds the text and the tree of a file it judges, so the longer the file, the fewer runners judge at once, and none of them keeps what it grew to.
+      // Each runner holds the text and the tree of a file it judges, so the longer the file, the fewer runners judge at once, and none of them keeps what it grew to. Past 1 MiB a rule that asks for the tree or the uses judges alone (below).
       judge: async (tasks) => {
         const chars = longest(tasks);
-        const most = runnerLimit(limit, room, chars);
-        const fewer = chars > HEAVY_BYTES || most < runnerLimit(limit, room);
-        if (fewer) await closeIdle();
-        const outcomes = await new Lanes(this.shared, { tasks, limit: most, held }).outcomes();
-        if (fewer || held.frugal) await closeIdle();
+        const isLong = chars > HEAVY_BYTES;
+        const fit = runnerLimit(limit, room, isLong ? (chars * TEXT_BYTES_OF_CHAR) / RUNNER_BYTES_OF_CHAR : chars);
+        const fewer = chars > PORTION_BYTES || fit < runnerLimit(limit, room);
+        // The command makes the lines anew for each rule, so the copies it sends at once take at most half of what the run may hold.
+        const copies = Math.max(1, Math.floor(this.shared.record.memory().bound / 2 / (chars * TEXT_BYTES_OF_CHAR)));
+        const most = isLong ? Math.min(fit, copies) : fit;
+        if (fewer) await close();
+        const outcomes = await new Lanes(this.shared, { tasks, limit: most, held, isLong }).outcomes();
+        if (fewer || held.frugal || held.isGrown) await close();
+        held.isGrown = false;
         return outcomes;
       },
-      close: closeIdle,
+      close,
     };
   }
 }
 
-// What stays from one portion of a run to the next: the runners no rule is in, and that the run came near its memory and so takes one runner at a time from then on.
+// What stays from one portion of a run to the next: the runners no rule is in, and that the run came near its memory and so takes one runner at a time from then on. isGrown says that a rule was alone in this portion.
 interface Held {
   idle: RunnerProcess[];
   frugal: boolean;
+  isGrown: boolean;
+}
+
+async function closeIdle({ runners }: Shared, { idle }: Held): Promise<void> {
+  await Promise.all(idle.splice(0).map((runner) => runners.close(runner)));
 }
 
 // How a rule ended, and what it found, which counts toward the run only then.
@@ -92,13 +105,13 @@ class Lanes {
 
   constructor(
     private readonly shared: Shared,
-    private readonly work: { tasks: RuleTask[]; limit: number; held: Held },
+    private readonly work: { tasks: RuleTask[]; limit: number; held: Held; isLong: boolean },
   ) {
     this.results = new Array(work.tasks.length);
   }
 
   async outcomes(): Promise<RuleOutcome[]> {
-    const drop = this.shared.record.holding(async () => this.saveMemory());
+    const drop = this.shared.record.holding(() => this.saveMemory());
     this.open();
     try {
       for (let at = 0; at < this.all.length; at++) await this.all[at];
@@ -113,21 +126,25 @@ class Lanes {
     return this.results;
   }
 
-  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it, because each one keeps a heap of its own for as long as it runs.
-  private saveMemory(): void {
-    this.work.held.frugal = true;
+  // When the run comes near the memory it may hold, the thread that watches asks for what can be given back (src/adapters/machine/step-record.ts). The runners hold most of it, because each one keeps a heap of its own for as long as it runs. On a long file every rule gives up and runs again alone, so the step that ends the run names the rule that takes the memory.
+  private async saveMemory(): Promise<void> {
+    const { held, isLong } = this.work;
+    const stays = isLong && !held.frugal ? 0 : 1;
+    held.frugal = true;
     clearTimeout(this.more);
-    const [, ...others] = [...this.working.keys()].sort((a, b) => a - b);
-    for (const id of others) this.working.get(id)!.abort();
+    for (const id of [...this.working.keys()].sort((a, b) => a - b).slice(stays)) this.working.get(id)!.abort();
+    await closeIdle(this.shared, held);
   }
 
-  // Only as it goes does a rule about the whole project say which files it asks for. At its first long one the rules beside it give up, and run again once it has ended.
+  // Only as it goes does a rule about the whole project say which files it asks for. At its first long one the rules beside it give up, and run again once it has ended. A rule that judges files comes here when it asks for the tree or the uses of a long one, which may take gigabytes, so no idle runner stays beside it either.
   private async alone(id: number): Promise<void> {
     this.isAlone = true;
+    this.work.held.isGrown = true;
     clearTimeout(this.more);
     const others = [...this.working].filter(([other]) => other !== id);
     for (const [, stop] of others) stop.abort();
     await Promise.all(others.map(([other]) => this.all[other]));
+    await closeIdle(this.shared, this.work.held);
   }
 
   private readonly open = (): void => {

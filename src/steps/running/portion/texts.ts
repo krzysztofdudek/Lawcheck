@@ -2,7 +2,7 @@ import type { StepRecordDoor } from '../../../core/doors/machine.js';
 import type { TypeDef } from '../../../core/law/law.js';
 import type { Read } from '../../../core/law/typing.js';
 import { decode, splitLines } from '../../../core/text/lines.js';
-import { PORTION_BYTES } from '../../../core/report/limits.js';
+import { HEAVY_BYTES, PORTION_BYTES } from '../../../core/report/limits.js';
 import { bytesOf } from '../../opening/work-files.js';
 
 // Only a test changes it: no option, variable or file a user controls reaches it.
@@ -45,7 +45,7 @@ interface Tools {
   source: Source;
 }
 
-// Hands the work the files in their order, a portion at a time: as many as fit its size, and at least one, so a larger file is a portion of its own. No files are one portion too, since a run with nothing to judge still takes its steps. What the work keeps must hold no part of a text, or the text stays with it.
+// Hands the work the files in their order, a portion at a time: as many as fit its size, and at least one, so a larger file is a portion of its own. So is each file over 1 MiB, or a run that ends for its memory could not say which of two took it. No files are one portion too, since a run with nothing to judge still takes its steps. What the work keeps must hold no part of a text, or the text stays with it.
 export async function inPortions<Type extends TypeDef | null>(
   { record, source }: Tools,
   files: Judged<Type>[],
@@ -63,22 +63,21 @@ export async function inPortions<Type extends TypeDef | null>(
   } while (at < files.length);
 }
 
-function isPast(bytes: number): boolean {
-  return bytes > PORTION.bytes;
-}
-
 // The cut goes by the size a source knows before it reads the file, so a very large file is not held beside the portion before it. Where a source knows none, the file that no longer fits is read again with its own portion.
 function nextPortion<Type extends TypeDef | null>({ record, source }: Tools, files: Judged<Type>[], from: number) {
   const portion: PortionFile<Type>[] = [];
   let bytes = 0;
+  let isLong = false;
+  const fits = (size: number) => portion.length === 0 || (!isLong && size <= HEAVY_BYTES && bytes + size <= PORTION.bytes);
   for (const [index, { path, type, rules }] of files.slice(from).entries()) {
     record.step(`reading ${path}`, path);
     const next = from + index;
     const { sizeOf } = source.read;
-    if (portion.length > 0 && sizeOf !== undefined && isPast(bytes + bytesOf(sizeOf, path))) return { portion, next };
+    if (portion.length > 0 && sizeOf !== undefined && !fits(bytesOf(sizeOf, path))) return { portion, next };
     const read = bytesOf(source.read, path);
+    if (!fits(read.length)) return { portion, next };
     bytes += read.length;
-    if (portion.length > 0 && isPast(bytes)) return { portion, next };
+    isLong = read.length > HEAVY_BYTES;
     portion.push(new LinedFile(path, type, rules, decode(read)));
   }
   return { portion, next: files.length };
