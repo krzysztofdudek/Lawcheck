@@ -228,14 +228,14 @@ test('test 137: types, unread files and a broken grammar', async () => {
   await withU(
     async (u) => {
       const result = await doctor(u, ['--base', 'main']);
-      assert.match(line(result.stdout, 'readers'), /^note {2}readers {2}.*1 \.md.*so check warns uses-not-read$/);
+      assert.match(line(result.stdout, 'readers'), /^note {2}readers {2}.*1 \.swift.*so check warns uses-not-read$/);
       assert.equal(nextAfter(result.stdout, 'readers'), '  next: lawcheck docs languages');
       assert.equal(result.code, 0);
     },
     {
       onMain: (u) => {
         write(u, '.lawcheck/law.yaml', read(u, '.lawcheck/law.yaml').replace('types:\n', 'types:\n  notes:\n    paths: ["notes/**"]\n    may_use: [notes]\n'));
-        write(u, 'notes/a.md', '# A\n');
+        write(u, 'notes/a.swift', 'let a = 1\n');
       },
     },
   );

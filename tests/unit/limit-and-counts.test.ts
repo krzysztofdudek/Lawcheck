@@ -6,8 +6,9 @@ import type { Doors } from '../../dist/app/run.js';
 import { heapFull, tooManyLines } from '../../dist/core/report/errors.js';
 import { machineBound, memoryCase, runBound } from '../../dist/core/report/limits.js';
 import { settle } from '../../dist/core/settings/layers.js';
+import { isData } from '../../dist/core/uses/not-read.js';
 import { memoryError } from '../../dist/memory-error.js';
-import { GIT_ENV, inTemp, newRepository, write } from '../acceptance/helpers.ts';
+import { git, GIT_ENV, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { inside } from './run-inside.ts';
 
 const MiB = 1024 * 1024;
@@ -100,4 +101,57 @@ test('test 2144: a check, one by the law of a commit and explain --tree take the
     write(repo, CONFIG, 'memory: much\n');
     assert.equal(await heldBy('explain', 'app/a.ts', '--tree'), new StepRecord().memory().bound / MiB);
   });
+});
+
+const LAW = 'lawcheck: 0.1.0\nignored: ["vendor/**"]\ntypes:\n  app:\n    paths: ["app/**"]\n    may_use: [app]\n';
+const DATA = { 'app/a.json': '{}\n', 'app/README.md': '# a\n', 'app/a.sql': 'select 1;\n' };
+const FULL = ['check', '--full', '--base', 'main'];
+
+test('test 2150: documents and data files under a may_use list are in no count, and files of a language no reader reads are counted apart from the debt', async () => {
+  await inTemp(async (dir) => {
+    const quiet = newRepository(join(dir, 'quiet'), { '.lawcheck/law.yaml': LAW, 'app/a.ts': 'export const a = 1;\n', ...DATA });
+    assert.equal((await inside(quiet, FULL, GIT_ENV)).stdout, 'lawcheck: PASS  nothing changed against main\n\ndebt (outside this change): none\n');
+    const swift = newRepository(join(dir, 'swift'), { '.lawcheck/law.yaml': LAW, 'app/a.ts': "import '../gone.js';\nimport { b } from '../lib/b.js';\nexport const a = b;\n", 'app/A.swift': 'let a = 1\n', 'app/B.swift': 'let b = 1\n', 'lib/b.ts': 'export const b = 1;\n', ...DATA });
+    const text = (await inside(swift, FULL, GIT_ENV)).stdout.split('\n');
+    assert.equal(text[2], 'debt (outside this change): 1 finding in 1 file, 1 unresolved use, 2 files not read for uses');
+    assert.match(text[3]!, /^app\/a\.ts:2 {2}warning\[forbidden-use\]/);
+    assert.equal(text[5], '.lawcheck/law.yaml:4  warning[uses-not-read]  2 files of type app are not read for uses: 2 .swift');
+    const report = JSON.parse((await inside(swift, [...FULL, '--json'], GIT_ENV)).stdout) as { summary: Record<string, number>; findings: { code: string; debt: boolean }[] };
+    assert.deepEqual([report.summary.debt, report.summary.not_read, report.summary.warnings], [1, 2, 0]);
+    assert.deepEqual(report.findings.map(({ code, debt }) => [code, debt]), [['forbidden-use', true], ['uses-not-read', true]]);
+    assert.equal((await inside(swift, [...FULL, '--strict'], GIT_ENV)).stdout.split('\n')[0], 'lawcheck: FAIL  nothing changed against main, 1 error in debt');
+  });
+});
+
+test('test 2151: a change that adds documents and data has no warning for them, and one that adds a file of a language no reader reads has one', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, 'app/a.ts': 'export const a = 1;\n' });
+    git(repo, 'checkout', '-q', '-b', 'work');
+    for (const [path, text] of Object.entries(DATA)) write(repo, path, text);
+    assert.equal((await inside(repo, ['check', '--base', 'main'], GIT_ENV)).stdout, 'lawcheck: PASS  3 changed files (against main)\n');
+    write(repo, 'app/A.swift', 'let a = 1\n');
+    const report = JSON.parse((await inside(repo, ['check', '--base', 'main', '--json'], GIT_ENV)).stdout) as { summary: Record<string, number> };
+    assert.deepEqual([report.summary.warnings, report.summary.debt, report.summary.not_read], [1, 0, 0]);
+  });
+});
+
+test('test 2152: doctor counts the code files with a type, the other files with one and the ignored files apart, and names no part that is 0', async () => {
+  const typesOf = async (dir: string, files: Record<string, string>) => {
+    const { stdout } = await inside(newRepository(dir, files), ['doctor', '--base', 'main'], GIT_ENV);
+    return stdout.split('\n').find((line) => line.startsWith('ok  types'));
+  };
+  await inTemp(async (dir) => {
+    const law = { '.lawcheck/law.yaml': LAW };
+    const code = { 'app/a.ts': 'export {};\n', 'app/b.vue': '<template><p>b</p></template>\n', 'lib/c.ts': 'export {};\n' };
+    assert.equal(await typesOf(join(dir, 'all'), { ...law, ...code, ...DATA, 'vendor/v.ts': 'export {};\n', 'vendor/w.md': '# w\n', 'docs.md': '# d\n' }), 'ok  types  2 of 3 code files have a type; 3 other files have one; 2 files are ignored');
+    assert.equal(await typesOf(join(dir, 'one'), { ...law, 'app/a.ts': 'export {};\n', 'app/a.md': '# a\n', 'vendor/v.ts': 'export {};\n' }), 'ok  types  1 of 1 code file has a type; 1 other file has one; 1 file is ignored');
+    assert.equal(await typesOf(join(dir, 'code'), { ...law, ...code }), 'ok  types  2 of 3 code files have a type');
+    assert.equal(await typesOf(join(dir, 'data'), { ...law, ...DATA }), 'ok  types  3 files have a type, and none is code');
+    assert.equal(await typesOf(join(dir, 'none'), law), 'ok  types  no file has a type');
+  });
+});
+
+test('test 2153: a document or a data file is told by its ending, in any case of letters, and no other file is', () => {
+  for (const path of ['a.json', 'A.JSON', 'x/package-lock.json', 'pnpm-lock.yaml', 'b.md', 'Cargo.lock', 'a.d.ts.map', 'q.graphql', 'logo.svg']) assert.ok(isData(path), path);
+  for (const path of ['a.css', 'a.scss', 'a.html', 'a.mdx', 'a.proto', 'a.swift', 'Makefile', '.env', '.json', 'json', 'a.json/b']) assert.ok(!isData(path), path);
 });

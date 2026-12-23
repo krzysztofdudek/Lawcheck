@@ -153,7 +153,6 @@ export const report = (): number => price(1);
 
 <!-- example: dependency-l-findings -->
 ```
-.lawcheck/law.yaml:4  warning[uses-not-read]  1 file of type domain is not read for uses: 1 .json
 c/domain/order.c:1  error[forbidden-use]  domain may not use app (c/app/service.h); its may_use is [domain]
 cpp/domain/order.cpp:1  error[forbidden-use]  domain may not use app (cpp/app/service.hpp); its may_use is [domain]
 cs/domain/Order.cs:5  error[forbidden-use]  domain may not use app (cs/app/Service.cs); its may_use is [domain]
@@ -340,7 +339,7 @@ ok  node  Node 24.22.1; Lawcheck needs 24 or later
 ok  git  a git work tree, and the law's root is its top
 ok  law  .lawcheck/law.yaml: 4 types, 2 rules (2 script, 0 reviewer)
 ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536 MiB (the default)
-ok  types  4 of 8 files have a type
+ok  types  4 of 6 code files have a type
 ok  base  main, from --base; the change holds 0 files
 ok  law-change  the change does not touch the law
 ok  readers  no type has may_use, so no use is read; the 13 grammars load

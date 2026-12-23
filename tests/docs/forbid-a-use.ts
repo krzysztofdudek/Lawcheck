@@ -12,7 +12,7 @@ const RUNS: Record<string, number> = {
   '10. Check the whole folder': 0,
   '12. Check the folder again': 0,
 };
-const EDITS = ['1. Give core a may_use list', '3. Write a file that breaks the list', '5. Fix the import', '7. Add an import of a file git does not list', '11. Leave the .sql files out of core'];
+const EDITS = ['1. Give core a may_use list', '3. Write a file that breaks the list', '5. Fix the import', '7. Add an import of a file git does not list', '11. Leave the .swift files out of core'];
 const STEPS = [...EDITS, ...Object.keys(RUNS)].sort((a, b) => parseInt(a) - parseInt(b));
 
 export const claims: Claims = Object.fromEntries(STEPS.flatMap((step) => (step in RUNS ? [`block 1 under "${step}"`, `block 2 under "${step}"`] : [`block 1 under "${step}"`])).map((key) => [key, SCENARIO]));
@@ -33,7 +33,7 @@ const FILES: Record<string, string> = {
   '.lawcheck/law.yaml': LAW,
   'src/api/orders.ts': "import { price } from '../core/price';\n\nexport const order = price;\n",
   'src/core/price.ts': 'export const price = 1;\n',
-  'src/core/orders.sql': 'select id from orders;\n',
+  'src/core/Orders.swift': 'struct Orders {}\n',
 };
 
 export async function scenario(page: Page): Promise<void> {

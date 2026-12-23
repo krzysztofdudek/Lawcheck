@@ -7,7 +7,7 @@ const TEST82 = {
   schema: 'lawcheck-check/0',
   result: 'fail',
   scope: { mode: 'change', base: 'main', files: 1, law_changed: false },
-  summary: { errors: 1, warnings: 0, debt: 0, waivers: 0, unresolved: 0 },
+  summary: { errors: 1, warnings: 0, debt: 0, not_read: 0, waivers: 0, unresolved: 0 },
   findings: [
     {
       code: 'forbidden-use', rule: null, severity: 'error', blocking: true, debt: false,

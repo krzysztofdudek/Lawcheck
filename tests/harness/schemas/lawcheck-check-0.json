@@ -22,11 +22,12 @@
     "summary": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["errors", "warnings", "debt", "waivers", "unresolved"],
+      "required": ["errors", "warnings", "debt", "not_read", "waivers", "unresolved"],
       "properties": {
         "errors": { "$ref": "#/definitions/count" },
         "warnings": { "$ref": "#/definitions/count" },
         "debt": { "$ref": "#/definitions/count" },
+        "not_read": { "$ref": "#/definitions/count" },
         "waivers": { "$ref": "#/definitions/count" },
         "unresolved": { "$ref": "#/definitions/count" }
       }
