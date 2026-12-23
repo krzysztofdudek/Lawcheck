@@ -2,6 +2,7 @@ import { firstLine } from '../text/lines.js';
 import { count, mib } from '../text/numbers.js';
 import type { ErrorCode } from './codes.js';
 import { STEP_MS } from './limits.js';
+import { thenAgain, typesOf, withoutFile } from './next-steps.js';
 import { LAW } from './paths.js';
 import type { ErrorItem } from './shapes.js';
 
@@ -61,6 +62,22 @@ export function stoppedBy(signal: string): ErrorItem {
 // The next step reads the step from the end of the message.
 export function stepTooSlow(what: string, file: string | null): ErrorItem {
   return errorItem('step-too-slow', `one step of the run took more than ${STEP_MS / 1000} seconds without an end: ${what}`, { file });
+}
+
+// Node gives the JavaScript of each of its threads a part of the memory, small in a small container or where NODE_OPTIONS says so, and ends the thread that needs more.
+export function heapFull(what: string, file: string | null): ErrorItem {
+  const step = file === null ? `narrow ${typesOf(what)} in .lawcheck/law.yaml` : withoutFile(file, what);
+  const next = thenAgain(`${step}, or give Node more memory (NODE_OPTIONS=--max-old-space-size)`, 'check');
+  return errorItem('memory-too-large', `the run passed the memory Node gives its JavaScript while ${what}`, { file, next });
+}
+
+export function tooManyLines(what: string, file: string, { lines, bound }: { lines: number; bound: number }): ErrorItem {
+  const message = `the list of its ${count(lines)} lines would pass the ${mib(bound)} of memory the run may hold while ${what}`;
+  return errorItem('memory-too-large', message, { file, next: thenAgain(withoutFile(file, what), 'check') });
+}
+
+export function isHeapFull(error: unknown): boolean {
+  return codeOf(error) === 'ERR_WORKER_OUT_OF_MEMORY';
 }
 
 export function usage(message: string): Stop {

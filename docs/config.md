@@ -210,7 +210,7 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 | A script rule's load, and each call | 30 seconds | `rule-crashed` |
 | All script rules of a run | 600 seconds | `rules-too-slow` |
 | One step of a run, such as reading one file | 30 seconds | `step-too-slow` |
-| The memory of a run | 1,536 MiB, or 85 percent of the machine's memory if less | `memory-too-large` |
+| The memory of a run | 1,536 MiB; with less than 1,792 MiB in the machine, its memory less 256 MiB, and at least half of it | `memory-too-large` |
 | The memory the system has left | 128 MiB | `memory-too-large` |
 | A reviewer prompt | `reviewer.max_chars` | `too-large-to-review` |
 | The reviewer requests of one run | `reviewer.max_calls`, or `--max-calls <n>` for one run | `too-many-reviews` |

@@ -1,7 +1,7 @@
-import { stepTooSlow } from './core/report/errors.js';
-import { availableNow, memoryTotal } from './adapters/machine/capacity.js';
+import { heapFull, stepTooSlow } from './core/report/errors.js';
+import { availableNow, limitsAbove, memoryTotal } from './adapters/machine/capacity.js';
 import { askPoolToEnd } from './adapters/machine/step-record.js';
-import { MEMORY_CHECK_MS, STEP_MS, memoryCase } from './core/report/limits.js';
+import { MEMORY_CHECK_MS, MEMORY_RESERVE_BYTES, STEP_MS, memoryCase, tookMuch } from './core/report/limits.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { memoryError } from './memory-error.js';
 import { lastStep } from './protocol/progress-layout.js';
@@ -21,10 +21,19 @@ export function watchSteps(progress: SharedArrayBuffer, ending: RunEnding): void
   watch.unref();
 }
 
+// A system with almost nothing left would end the run without a word, so then the run does not wait for what it gives back.
+export function mayWait({ waited, grown, available }: { waited: number; grown: number; available: number | null }): boolean {
+  if (available !== null && available < MEMORY_RESERVE_BYTES / 2) return false;
+  return waited < GIVE_BACK_MS && grown <= GIVE_BACK_GROWTH;
+}
+
 class MemoryReads {
+  private readonly above = limitsAbove();
   private readonly total = memoryTotal();
+  private growth: number | null = null;
   private file: string | null = null;
   private fileRss = 0;
+  private fileAvailable: number | null = null;
   private askedAt = 0;
   private askedRss = 0;
 
@@ -35,31 +44,42 @@ class MemoryReads {
 
   next(): ErrorItem | null {
     const rss = process.memoryUsage.rss();
+    const available = availableNow(process.platform, this.above);
     const last = lastStep(this.progress);
     // Several steps in a row about one file count as one, since each adds to what the file takes.
     if (last.file === null || last.file !== this.file) {
       this.file = last.file;
       this.fileRss = rss;
+      this.fileAvailable = available;
     }
     const stepGrowth = last.file === null ? null : rss - this.fileRss;
-    const found = memoryCase({ rss, stepGrowth, available: availableNow(), total: this.total });
-    if (found === null || this.givesBack(rss)) return null;
+    this.growth = stepGrowth;
+    const systemLoss = last.file === null || available === null || this.fileAvailable === null ? null : this.fileAvailable - available;
+    const found = memoryCase({ rss, stepGrowth, systemLoss, available, total: this.total });
+    if (found === null || this.givesBack(rss, available)) return null;
     return memoryError(found, last.what, last.file, this.command);
+  }
+
+  // The error of a command whose JavaScript ran out of the memory Node gives it.
+  heapError(): ErrorItem {
+    const { what, file } = lastStep(this.progress);
+    return heapFull(what, tookMuch(this.growth, this.total) ? file : null);
   }
 
   // While the reader of trees keeps trees or parses several files at once on its threads, it gives that memory back first, and the run ends only if its memory is still too large then, under a step that names one file.
   // The memory it gave back leaves the process a moment later, so for GIVE_BACK_MS after the ask the run ends only if it has grown by GIVE_BACK_GROWTH since the ask. A reader that grows inside one call keeps the command from answering the ask at all, and that growth ends the run within milliseconds, under the step that names the file.
-  private givesBack(rss: number): boolean {
+  private givesBack(rss: number, available: number | null): boolean {
     if (askPoolToEnd(this.progress) === 'asked') {
       this.askedAt = Date.now();
       this.askedRss = rss;
     }
-    return Date.now() - this.askedAt < GIVE_BACK_MS && rss <= this.askedRss + GIVE_BACK_GROWTH;
+    return mayWait({ waited: Date.now() - this.askedAt, grown: rss - this.askedRss, available });
   }
 }
 
 // A reader of uses can grow by megabytes a millisecond and cannot be stopped from within, so the memory of the whole process is read from here, often, and the run ends before the system ends it.
-export function watchMemory(progress: SharedArrayBuffer, ending: RunEnding, command: string): void {
+// It gives what names the memory-too-large error of a command that Node itself ended for its memory.
+export function watchMemory(progress: SharedArrayBuffer, ending: RunEnding, command: string): () => ErrorItem {
   const reads = new MemoryReads(progress, command);
   const watch = setInterval(() => {
     const error = ending.writing ? null : reads.next();
@@ -68,4 +88,5 @@ export function watchMemory(progress: SharedArrayBuffer, ending: RunEnding, comm
     ending.fail(error);
   }, MEMORY_CHECK_MS);
   watch.unref();
+  return () => reads.heapError();
 }

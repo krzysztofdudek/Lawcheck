@@ -1,9 +1,12 @@
-import { isLarge, MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
+import { Stop, tooManyLines } from '../../core/report/errors.js';
+import { HEAVY_BYTES, LINE_BYTES, MESSAGE_CHARS, runBound, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
 import { pathsIn, validate } from '../../core/rule-answers/validate.js';
+import { countLineEnds } from '../../core/text/lines.js';
 import { count } from '../../core/text/numbers.js';
+import { memoryTotal } from '../machine/capacity.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
 import type { Asked, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -204,9 +207,20 @@ export class RuleInRunner {
     });
   }
 
-  // A large file is judged with no other beside it, so only then the memory of the run is that file's.
+  // One runner at a time judges a file this long, so only then what the run and the system lose of their memory is that file's.
   private judging({ path, text }: RuleFile): void {
-    this.shared.record.step(`judging the files for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`, isLarge(text) ? path : '');
+    this.shared.record.step(this.step(), text.length > HEAVY_BYTES ? path : '');
+  }
+
+  private step(): string {
+    return `judging the files for the ${this.run.entry === 'companion' ? 'companion of the reviewer rule' : 'script rule'} ${this.run.rule}`;
+  }
+
+  private linesPastMemory({ path, text }: RuleFile): Stop | null {
+    if (text.length <= HEAVY_BYTES) return null;
+    const bound = runBound(memoryTotal());
+    const lines = countLineEnds(text);
+    return lines * LINE_BYTES > bound ? new Stop([tooManyLines(this.step(), path, { lines, bound })]) : null;
   }
 
   private callNext(index: number): void {
@@ -214,6 +228,8 @@ export class RuleInRunner {
     if (file === undefined) return this.finish();
     this.stage = `on ${file.path}`;
     this.judging(file);
+    const past = this.linesPastMemory(file);
+    if (past !== null) return this.end(past);
     this.current = { file, serving: 0, asked: new Set() };
     const payload = { path: file.path, type: file.type?.id ?? null, text: file.text, lines: file.lines };
     this.ask({ kind: 'call', file: payload }, (answer) => {

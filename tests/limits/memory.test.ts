@@ -17,8 +17,8 @@ test('test 276: R-83, the memory guard ends a run past its bound, with the file 
   assert.equal(memoryCase({ ...quiet, stepGrowth: 384 * MiB, rss: 1536 * MiB + 1 }), 'run');
   assert.equal(memoryCase({ ...quiet, stepGrowth: null, rss: 1536 * MiB + 1 }), 'run');
   assert.equal(memoryCase({ ...quiet, rss: 1536 * MiB }), null);
-  assert.equal(runBound(GiB), 870 * MiB);
-  assert.equal(memoryCase({ ...quiet, total: GiB, rss: 871 * MiB }), 'run');
+  assert.equal(runBound(GiB), 768 * MiB);
+  assert.equal(memoryCase({ ...quiet, total: GiB, rss: 768 * MiB + 1 }), 'run');
   assert.equal(memoryCase({ ...quiet, available: 128 * MiB - 1 }), 'system');
   assert.equal(memoryCase({ ...quiet, available: 128 * MiB - 1, stepGrowth: 384 * MiB + 1 }), 'system-file');
   assert.equal(memoryCase({ ...quiet, available: 128 * MiB }), null);

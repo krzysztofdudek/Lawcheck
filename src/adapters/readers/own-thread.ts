@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import { Stop, stepTooSlow } from '../../core/report/errors.js';
+import { heapFull, isHeapFull, Stop, stepTooSlow } from '../../core/report/errors.js';
 import { STEP_MS } from '../../core/report/limits.js';
 import type { ScriptView } from '../../core/doors/readers.js';
 import type { FoundInFile } from '../../parser/found-in.js';
@@ -51,6 +51,8 @@ export class OwnThread {
     const timer = setTimeout(() => slow.reject(new Stop([stepTooSlow(what, file)])), STEP_MS);
     try {
       return await Promise.race([this.answerOf<Found>(worker, jobOf(view, asked)), slow.promise]);
+    } catch (error) {
+      throw isHeapFull(error) ? new Stop([heapFull(what, file)]) : error;
     } finally {
       clearTimeout(timer);
       await worker.terminate();
@@ -58,8 +60,12 @@ export class OwnThread {
   }
 
   private answerOf<Found>(worker: Worker, job: ParseJob): Promise<ParseAnswer<Found>> {
-    return new Promise((settle) => {
-      const failed = (error: unknown) => settle({ id: 0, tree: null, failed: error instanceof Error ? error.message : 'the thread ended without an answer' });
+    return new Promise((settle, reject) => {
+      // A reader that fails is an answer a rule is told of; one that ran out of memory says nothing about the file and ends the run.
+      const failed = (error: unknown) => {
+        if (isHeapFull(error)) reject(error);
+        else settle({ id: 0, tree: null, failed: error instanceof Error ? error.message : 'the thread ended without an answer' });
+      };
       worker.on('message', (message: unknown) => settle(readLargeAnswer<Found>(message)));
       worker.once('error', failed);
       worker.once('exit', failed);

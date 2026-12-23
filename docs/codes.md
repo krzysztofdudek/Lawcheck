@@ -996,10 +996,12 @@ The cause is one of these:
 
 - one file takes more memory than the run has, such as a file of code of 24 MB, or a small one the parser cannot make sense of;
 - the run holds more than 1,536 MiB;
-- the run holds more than 85 percent of the machine's memory, on a machine where that share is below 1,536 MiB;
+- the run holds more than the machine's memory less 256 MiB, on a machine with less than 1,792 MiB, or more than half of the memory of a machine with less than 512 MiB;
+- the list of a file's lines would not fit, such as 100 MB of line ends;
+- the JavaScript of Lawcheck needs more memory than Node gives it, which `NODE_OPTIONS=--max-old-space-size` sets;
 - the system has less than 128 MiB of memory left.
 
-The limit counts the memory of Lawcheck's own process. In a container, the container's limit of memory counts as the machine's memory. The error names a file when that file alone took more than a quarter of what the run may hold.
+The limit counts the memory of Lawcheck's own process. In a container, the container's limit of memory counts as the machine's memory. So does a limit that a cgroup above the process sets, such as the slice of a service. The error names a file when that file alone took more than a quarter of what the run may hold. For a file over 1 MiB that a script rule judges, the memory of the rule's runner counts too.
 
 **Fix**
 
@@ -1008,7 +1010,7 @@ The `next:` line names the step for the case. A type with a `may_use` list on it
 - For one file that Lawcheck reads for its uses, leave the file out of every such type with a `!` pattern.
 - For one file that a rule judges, leave the file out of the types that list the rule.
 - For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
-- For a whole run over its memory, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where 85 percent of its memory is less than 1,536 MiB.
+- For a whole run over its memory, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where this one has less than 1,792 MiB.
 - For a system short of memory, free memory on the machine, or leave out the file that the error names.
 
 Lawcheck also reads a file for its uses when a script rule calls `uses()` on that file ([The uses](script-rules.md#the-uses)). The companion of a reviewer rule can call `uses()` too. The error then names that rule. Its `next:` line names the types whose files the rule judges, or says to keep the rule from calling `uses()` on the file. A rule that calls `tree()` makes Lawcheck read the [syntax tree](script-rules.md#the-syntax-tree) of the file. The error then names the rule and `tree()`. A law with no `may_use` list can end with this error too.

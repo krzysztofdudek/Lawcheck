@@ -6,6 +6,15 @@ import { renderErrors } from './output/errors.js';
 
 const WORKER_END_MS = 1_000;
 
+// The threads of a run that ends for its memory still take more while process.exit waits for them, by a hundred megabytes in 15 ms, and in a small container the system then killed the run after it had printed its error. A new program in the place of this one ends the threads at once. Windows has no such call, and there the threads end as for any other run.
+function leaveAtOnce(code: number): void {
+  try {
+    if (process.platform !== 'win32') process.execve?.('/bin/sh', ['sh', '-c', `exit ${code}`], {});
+  } catch {
+    // Without a shell the run ends as any other does.
+  }
+}
+
 // macOS reports a write to a pipe whose reader closed as ENOTCONN, as well as EPIPE.
 export function readerGone(error: unknown): boolean {
   const code = codeOf(error);
@@ -22,6 +31,7 @@ export class RunEnding {
   private isLeaving = false;
   private isWriting = false;
   private stopped = false;
+  private outOfMemory = false;
   private unwritten = 0;
   private ended: number | null = null;
 
@@ -57,6 +67,7 @@ export class RunEnding {
 
   fail(item: ErrorItem): void {
     this.stopped = true;
+    this.outOfMemory = item.code === 'memory-too-large';
     if (this.isWriting) {
       process.stderr.write(safeText(`error[${item.code}]  ${hide(item.message)}\n`), () => this.exit(2));
       return;
@@ -81,6 +92,7 @@ export class RunEnding {
   private exit(code: number): void {
     if (this.isLeaving) return;
     this.isLeaving = true;
+    if (this.outOfMemory) leaveAtOnce(code);
     setTimeout(() => process.exit(code), WORKER_END_MS);
     void this.started.endWorker().then(() => process.exit(code));
   }

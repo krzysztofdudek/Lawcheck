@@ -24,10 +24,10 @@ function large(repo: string, path: string, parts: Iterable<string>): void {
 
 const CHECK = ['check', '--base', 'main'];
 
-// The run as a container of 300 MiB would have it, so a small file reaches its limit, and a loaded machine reaches it long before the 30 seconds of a step.
+// The run as a container of 512 MiB would have it, so a small file reaches its limit, and a loaded machine reaches it long before the 30 seconds of a step.
 function inContainer(dir: string): string[] {
   const hook = join(dir, 'container.mjs');
-  writeFileSync(hook, `process.constrainedMemory = () => ${300 * MiB};\n`);
+  writeFileSync(hook, `process.constrainedMemory = () => ${512 * MiB};\n`);
   return ['--import', pathToFileURL(hook).href];
 }
 
@@ -50,7 +50,7 @@ test('test 1921: a file of one line of 100 MB is judged', async () => {
   });
 });
 
-test('test 1925: a file of 100 MB of line ends ends the run with its name and the rule that was given it', async () => {
+test('test 1925: a file of 100 MB of line ends ends the run with its name and the rule that was given it, before the list of its lines is made', async () => {
   await withSample(async (s) => {
     setRule(s, 'no-console', TODO);
     large(s, A, ['TODO', '\n'.repeat(50e6), '\n'.repeat(50e6)]);
@@ -60,7 +60,7 @@ test('test 1925: a file of 100 MB of line ends ends the run with its name and th
       [
         'lawcheck: ERROR  1 error',
         '',
-        `${A}  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while judging the files for the script rule no-console`,
+        `${A}  error[memory-too-large]  the list of its 100,000,000 lines would pass the 1536 MiB of memory the run may hold while judging the files for the script rule no-console`,
         '  why:  a run past its memory would be ended by the system',
         '',
         `next: leave ${A} out of the types whose files the script rule no-console judges, then run lawcheck check again`,
@@ -95,7 +95,7 @@ test('test 1923: a file of many small statements over 8 MiB, which its own threa
     setRule(s, 'no-console', TREE);
     large(s, A, ['a;'.repeat(4.3e6)]);
     const result = await run(s, CHECK, { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
-    assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 255 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+    assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 256 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
   });
 });
 
@@ -135,6 +135,28 @@ test('test 1929: the memory a container allows counts as the memory of the machi
     // Too much for the container, and far from too much for a machine of its own.
     large(s, A, ['TODO', '\n'.repeat(20e6)]);
     const ends = await run(s, CHECK, { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
-    assert.deepEqual([ends.code, errorLines(ends.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 255 MiB of memory it may hold while judging the files for the script rule no-console`]]);
+    assert.deepEqual([ends.code, errorLines(ends.stdout)], [2, [`${A}  error[memory-too-large]  the list of its 20,000,000 lines would pass the 256 MiB of memory the run may hold while judging the files for the script rule no-console`]]);
+  });
+});
+
+test('test 1919: a large file whose thread runs out of the memory Node gives it ends the run with its name, though the rule says nothing when a file has no uses', async () => {
+  await withSample(async (s) => {
+    setRule(s, 'no-console', "export async function check({ files: [file] }) { const { uses } = await file.uses(); return (uses ?? []).map(() => ({ message: 'a use' })); }\n");
+    large(s, A, ["import'a'\n".repeat(850_000)]);
+    const ends = await run(s, CHECK, { node: ['--max-old-space-size=60'], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([ends.code, errorLines(ends.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the memory Node gives its JavaScript while reading the uses of ${A} for the script rule no-console`]]);
+  });
+});
+
+test('test 1940: a run that ends for its memory waits for none of its threads, which would take more of it meanwhile, and leaves its whole error and exit 2', async () => {
+  await withSample(async (s, dir) => {
+    setRule(s, 'no-console', TREE);
+    large(s, A, ['a;'.repeat(4.3e6)]);
+    const hook = join(dir, 'left.mjs');
+    writeFileSync(hook, "import { writeSync } from 'node:fs';\nconst real = process.execve?.bind(process);\nprocess.execve = (...given) => { writeSync(2, 'left\\n'); real(...given); };\n");
+    const result = await run(s, CHECK, { node: [...inContainer(dir), '--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS', stderr: /^left/ });
+    // Windows has no call that puts a program in the place of another, so there the run ends as any other.
+    assert.deepEqual([result.code, result.stderr], [2, process.platform === 'win32' ? '' : 'left\n']);
+    assert.ok(result.stdout.endsWith('from calling tree() on it, then run lawcheck check again\n'), result.stdout);
   });
 });

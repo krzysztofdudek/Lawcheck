@@ -1,8 +1,8 @@
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import type { RawFinding, RuleOutcome } from '../../core/rule-answers/shapes.js';
-import { isLarge } from '../../core/report/limits.js';
+import { HEAVY_BYTES } from '../../core/report/limits.js';
 import { points } from '../../core/text/numbers.js';
-import { runnerLimit } from '../machine/capacity.js';
+import { cores, runnerLimit, spare } from '../machine/capacity.js';
 import type { StepRecord } from '../machine/step-record.js';
 import type { Lifetime } from '../processes/lifetime.js';
 import type { RunnerProcess } from '../processes/runner-program.js';
@@ -29,16 +29,19 @@ export class RuleHost {
     return outcome;
   }
 
-  open(limit = runnerLimit()): OpenRunners {
+  open(limit = cores()): OpenRunners {
+    const room = spare();
     const held: Held = { idle: [], frugal: false };
     const closeIdle = async () => void (await Promise.all(held.idle.splice(0).map((runner) => this.shared.runners.close(runner))));
     return {
-      // Each runner holds the text and the tree of a file it judges, so a large file is judged by one runner at a time, and none keeps what it grew to.
+      // Each runner holds the text and the tree of a file it judges, so the longer the file, the fewer runners judge at once, and none of them keeps what it grew to.
       judge: async (tasks) => {
-        const large = tasks.some(({ run }) => run.files.some(({ text }) => isLarge(text)));
-        if (large) await closeIdle();
-        const outcomes = await new Lanes(this, this.shared, { tasks, limit: large ? 1 : limit, held }).outcomes();
-        if (large || held.frugal) await closeIdle();
+        const chars = longest(tasks);
+        const most = runnerLimit(limit, room, chars);
+        const fewer = chars > HEAVY_BYTES || most < runnerLimit(limit, room);
+        if (fewer) await closeIdle();
+        const outcomes = await new Lanes(this, this.shared, { tasks, limit: most, held }).outcomes();
+        if (fewer || held.frugal) await closeIdle();
         return outcomes;
       },
       close: closeIdle,
@@ -50,6 +53,12 @@ export class RuleHost {
 interface Held {
   idle: RunnerProcess[];
   frugal: boolean;
+}
+
+function longest(tasks: RuleTask[]): number {
+  let most = 0;
+  for (const { run } of tasks) for (const { text } of run.files) most = Math.max(most, text.length);
+  return most;
 }
 
 function kept(run: RuleRun, own: FindingBudget, findings: RawFinding[]): RawFinding[] {
