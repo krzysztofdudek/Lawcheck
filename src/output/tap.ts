@@ -19,7 +19,11 @@ function todoOf(line: ResultLine, found: Finding[], unread: number): string {
   if (line.advisory) return `advisory, ${plural(found.length, 'finding')}`;
   const debt = found.filter((finding) => finding.debt).length;
   const warnings = found.length - debt;
-  const said = [warnings === 0 ? '' : plural(warnings, 'warning'), debt === 0 ? '' : `${plural(debt, 'finding')} in debt`, unread === 0 ? '' : `${plural(unread, 'file')} not read for uses`];
+  const said = [
+    warnings === 0 ? '' : plural(warnings, 'warning'),
+    debt === 0 ? '' : `${plural(debt, 'finding')} in debt`,
+    unread === 0 ? '' : `${plural(unread, 'file')} not read for uses`,
+  ];
   return said.filter((part) => part !== '').join(', ');
 }
 

@@ -295,7 +295,7 @@ test('test 2162: a text or a tree too large for the memory there is does not rea
     'memory-too-large',
     'a.ts',
     'the list of its 6,000,000 lines would pass the 128 MiB of memory the run may hold while judging the whole project for the project-wide rule r',
-    'keep the rule r from reading a.ts, then run lawcheck check again',
+    'keep the rule r from reading a.ts, or run Lawcheck on a machine with more memory, then run lawcheck check again',
   ]]);
   const tree = { types: ['a'], fields: [], nodes: new Int32Array(500_000 * 8) };
   const refused = [[
