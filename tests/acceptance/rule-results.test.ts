@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEFT_RUNNING_EXTRA_MS, NOTHING_LEFT_EXTRA_MS, TEST_RULE_MS } from '../numbers.ts';
-import { append, check, git, LAW, lawcheck, setRule, startLawcheck, withSample, write } from './helpers.ts';
+import { check, LAW, lawcheck, setRule, startLawcheck, withSample, write } from './helpers.ts';
 import { replaceOnce } from './reviewer-law-shared.ts';
 
 const BREACH = 'console.log(1)\n';
@@ -231,18 +231,25 @@ test('S2-6: a rule that leaves an interval of ten minutes judges 200 files withi
   assert.ok(times[1]! - times[0]! <= LEFT_RUNNING_EXTRA_MS, `${times[1]} ms against ${times[0]} ms`);
 });
 
+// Judges as the rule beside it and, from its last call on, prints a line each time the runner sets a timer, which is how the runner waits for what a rule left.
+const tellsOfWaits = (left: string) => `const { setTimeout: real } = globalThis;
+export function check({ files }) {
+  ${left}globalThis.setTimeout = (...given) => { process.stdout.write('the runner waits\\n'); return real(...given); };
+  return files.flatMap((file) => file.lines.flatMap((text, i) => (text.includes('console.log') ? [{ line: i + 1, message: 'writes to the terminal with console.log' }] : [])));
+}
+`;
+
 test('S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner', async () => {
   await withSample(async (s) => {
-    setRule(s, 'no-console', "export function check({ files }) { return files.flatMap((file) => file.lines.flatMap((text, i) => (text.includes('console.log') ? [{ line: i + 1, message: 'writes to the terminal with console.log' }] : []))); }\n");
-    git(s, 'add', '-A');
-    git(s, 'commit', '-q', '-m', 'rule');
-    append(s, 'README.md', 'more\n');
-    const none = await check(s, '--base', 'HEAD');
-    assert.equal(none.code, 0, none.stdout);
     write(s, 'src/core/a.ts', BREACH);
-    const one = await check(s, '--base', 'HEAD');
-    assert.equal(one.code, 1, one.stdout);
-    assert.ok(one.ms - none.ms <= NOTHING_LEFT_EXTRA_MS, `${one.ms} ms with the rule against ${none.ms} ms without`);
+    setRule(s, 'no-console', tellsOfWaits(''));
+    const nothing = await check(s);
+    assert.deepEqual([nothing.code, nothing.stderr], [1, '']);
+    // The control: beside an interval the runner waits, the line tells of it, and the wait takes its time, which a loaded machine only makes longer.
+    setRule(s, 'no-console', tellsOfWaits('setInterval(() => {}, 600000); '));
+    const waited = await lawcheck(s, ['check', '--base', 'main'], {}, { expect: { stderr: /^(the runner waits\n)+$/ } });
+    assert.equal(waited.code, 1, waited.stdout);
+    assert.ok(waited.ms >= NOTHING_LEFT_EXTRA_MS, `${waited.ms} ms`);
   });
 });
 
