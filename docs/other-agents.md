@@ -67,7 +67,7 @@ The part `Only on the user's word` lists the changes that the agent leaves to yo
 
 - a [waiver](concepts.md#waiver);
 - taking a [rule](concepts.md#rule) off a [type](concepts.md#type);
-- deleting a rule, or changing its `status` or its `why`;
+- deleting a rule, or changing its `status`, its `scope` or its `why`;
 - an edit of `.lawcheck/verdicts` or of `.lawcheck/config.yaml`.
 
 For a law with `may_use`, the part also holds widening a `may_use` list. For a law with `may_use`, [`required`](law.md#required) or [`ignored`](law.md#ignored), it holds adding a pattern to `ignored` and taking a pattern from `required`. A pattern of `ignored` takes a file out of the `may_use` list in force. For a law with [reviewer rules](concepts.md#reviewer-rule), it also holds `lawcheck check --review --again` and a `--max-calls` above [`reviewer.max_calls`](config.md).

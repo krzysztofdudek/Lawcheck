@@ -143,7 +143,7 @@ These findings are never debt. `summary.errors` and `summary.warnings` of the JS
 $ lawcheck check --full --base main
 ```
 
-`--full` is a deliberate audit of the whole code, which you run on purpose. [The CI job](ci.md#_2-add-the-workflow) judges only the change on purpose, so that people see findings only about what they change.
+`--full` is a deliberate audit of the whole code, which you run on purpose. [The CI job](ci.md#_2-add-the-workflow) judges only the change on purpose, so that people see findings only about what they change, apart from those of a [rule about the whole project](#rules-about-the-whole-project).
 
 With `--full`, Lawcheck judges every file outside the change as well. The findings in those files are debt, like the [old findings](#old-findings-and-new-ones) of the changed files. A plain check only counts the old findings in its first line, and `--full` lists them. Each finding of debt is a warning, whatever the status of its rule. So without `--strict`, debt never changes the exit code.
 

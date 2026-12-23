@@ -233,7 +233,7 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 | The settings | 1 MiB | `file-too-large` |
 | The findings of one run | 200,000, with 16 MiB of messages | `too-many-findings` |
 | One message of a script rule | 4,096 characters | `rule-crashed` |
-| A script rule's load, and each call | 30 seconds | `rule-crashed` |
+| A script rule's load, and each call | 30 seconds; 120 seconds for the call of a [rule about the whole project](law.md#scope) | `rule-crashed` |
 | All script rules of a run | 600 seconds | `rules-too-slow` |
 | One step of a run, such as reading one file | 30 seconds | `step-too-slow` |
 | The memory of a run | `memory`, or 1,536 MiB; less on a small machine ([memory](#memory)) | `memory-too-large` |

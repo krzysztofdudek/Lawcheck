@@ -154,7 +154,7 @@ Each call of these commands sends one prompt ([Reviewer rules](reviewer-rules.md
 
 - a fixed text that tells the reviewer how to answer;
 - the rule's `why` and its text;
-- the files that the rule's `context` names in the law;
+- the files that the rule's `context` names in the law, and those that its [companion](reviewer-rules.md#files-for-each-judged-file) returns for the judged file;
 - one judged file with its path;
 - the numbers of the waived lines.
 
@@ -190,7 +190,7 @@ Three texts can show a key. Look for your key before you put one of them in an i
 - An error about the arguments, the law or the config, such as an unknown flag, hides only the values of `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY`. A key in another variable, such as `ANTHROPIC_API_KEY`, shows when the text holds it.
 - An error that Lawcheck does not catch, printed under the code [`internal`](codes.md#internal), hides only the values of these two variables too.
 
-A line of `.lawcheck/verdicts` holds a review hash and a rule id ([Reviewer rules](reviewer-rules.md#verdicts)). A person who can commit to the repository can write such a line. Under a law without [`signers`](reviewer-rules.md#signed-passes), Lawcheck reads that line as a pass. Under a law with `signers`, a pass counts only with the signature of a signer the law names. The signing key in `LAWCHECK_SIGNING_KEY` stays on the machine. Lawcheck writes it as `[key]` wherever it would show it. It gives that key to no reviewer program ([Signed passes](reviewer-rules.md#signed-passes)).
+A line of `.lawcheck/verdicts` holds a review hash and a rule id ([Reviewer rules](reviewer-rules.md#verdicts)). A person who can commit to the repository can write such a line. Under a law without [`signers`](reviewer-rules.md#signed-passes), Lawcheck reads that line as a pass. Under a law with `signers`, a pass counts only with the signature of a signer the law names. The signing key in `LAWCHECK_SIGNING_KEY` stays on the machine. Lawcheck writes it as `[key]` in every text but the first of the three above. It gives that key to no reviewer program ([Signed passes](reviewer-rules.md#signed-passes)).
 
 Lawcheck keeps the reviewer's messages of a failed review on this machine, in `.lawcheck/.local/failures/`.
 

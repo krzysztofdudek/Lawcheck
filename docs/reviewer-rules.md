@@ -134,7 +134,7 @@ A signer is a person or a job whose public key the law lists under `signers`. Wh
 node -e "const k = require('node:crypto').generateKeyPairSync('ed25519'); console.log(k.privateKey.export({ format: 'jwk' }).d); console.log(k.publicKey.export({ format: 'jwk' }).x)"
 ```
 
-Keep the first line secret. Set it as the variable `LAWCHECK_SIGNING_KEY` where you run `lawcheck check --review`. Lawcheck shows the key as `[key]` wherever it would print it. It passes the variable to no reviewer program. Then name the signer with the second line in `.lawcheck/law.yaml`:
+Keep the first line secret. Set it as the variable `LAWCHECK_SIGNING_KEY` where you run `lawcheck check --review`. Lawcheck prints the key as `[key]`, except in a `why`, an `about` or a file name that holds it ([Text that leaves the machine](providers.md#text-that-leaves-the-machine)). It passes the variable to no reviewer program. Then name the signer with the second line in `.lawcheck/law.yaml`:
 
 ```yaml
 signers:
