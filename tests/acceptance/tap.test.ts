@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, inTemp, newRepository } from './helpers.ts';
+import { ROOT, check, inTemp, newRepository, startLawcheck } from './helpers.ts';
 import { lawOf, lines, onBranch, put, rulePath, typeOf, word } from './old-findings-shared.ts';
 import type { Files } from './old-findings-shared.ts';
 import { fails, lineOf, readTap } from './tap-reader.ts';
@@ -115,6 +115,8 @@ test('test 2236: a missing review fails the line of its rule in a changed file a
     assert.equal(lineOf(tap.stdout, 'advised'), 'not ok 2 - advised # TODO advisory, 2 findings');
     const plain = await check(repo, '--base', 'main');
     assert.match(plain.stdout, /\nnext: lawcheck check --review --base main  \(2 reviewer calls\)\n$/);
+    const full = await check(repo, '--full', '--base', 'main');
+    assert.match(full.stdout, /\nnext: lawcheck check --review --base main  \(2 reviewer calls\)\n$/);
     const strict = await check(repo, '--strict', '--base', 'main');
     assert.match(strict.stdout, /\nnext: lawcheck check --strict --review --base main  \(4 reviewer calls\)\n$/);
   }));
@@ -135,4 +137,41 @@ test('test 2237: a message with line breaks, a # and a \\ stays one string of YA
     assert.equal(tap.points.length, 7);
     assert.deepEqual(tap.points[0]!.yaml!.findings, ['src/a.js:1  a # TODO \\ "b" ok 2 - forged   ... ##vso[task] ::error::']);
     assert.doesNotMatch(run.stdout, /##vso\[/);
+  }));
+
+// Finds how many lines the file holds past one, as an amount.
+const LONG = "export function check({ files: [file] }) {\n  return file.lines.length < 2 ? [] : [{ message: 'too long', amount: file.lines.length }];\n}\n";
+
+test('test 2242: a line says how large a finding was before the change, and may_use of a parent type holds its subtypes', () =>
+  onBranch({ '.lawcheck/law.yaml': lawOf({ long: '' }, '  code:\n    paths: ["src/**"]\n    may_use: []\n    types:\n      deep:\n        paths: ["src/deep/**"]\n        rules: [long]\n'), [rulePath('long')]: LONG, 'src/deep/a.js': lines('a', 'b') }, async (repo) => {
+    put(repo, { 'src/deep/a.js': lines('a', 'b', 'c') });
+    const { read } = await sameAsFull(repo);
+    assert.deepEqual(read.points[0]!.yaml!.findings, ['src/deep/a.js  too long; 2 before this change']);
+    assert.deepEqual(read.points.slice(1, 4).map(({ name, directive }) => [name, directive?.reason ?? null]), [['forbidden-use', null], ['untyped-file', 'the law has no required'], ['uses-not-read', null]]);
+  }));
+
+const SLEEPS = "export async function check() {\n  console.log('asleep');\n  await new Promise((done) => setTimeout(done, 600_000));\n  return [];\n}\n";
+
+test('test 2240: check --tap that a signal stops prints a bail out and no plan', () =>
+  onBranch({ '.lawcheck/law.yaml': lawOf({ sleeps: '' }, typeOf('code', 'src/**', ['sleeps'])), [rulePath('sleeps')]: SLEEPS }, async (repo) => {
+    put(repo, { 'src/a.js': 'a\n' });
+    const running = startLawcheck(repo, ['check', '--tap', '--base', 'main'], { stderr: /asleep/ });
+    await running.output(/asleep/, 'stderr');
+    running.kill('SIGTERM');
+    const run = await running.ended;
+    // Windows ends a process on a signal, so it says nothing there.
+    if (process.platform === 'win32') assert.equal(run.stdout, '');
+    else assert.deepEqual([run.code, readTap(run.stdout).bail], [2, 'stopped: stopped by SIGTERM']);
+  }));
+
+test("test 2241: check --tap under Node's --permission prints a bail out", () =>
+  inTemp(async (dir) => {
+    const repo = newRepository(dir, EXAMPLE);
+    const [major, minor] = process.versions.node.split('.').map(Number);
+    // docs/support.md: Node 24.0 and 24.1 under --permission refuse to read the entry file itself.
+    const unreadable = major === 24 && minor! < 2;
+    const expect = unreadable ? { stderr: /ERR_ACCESS_DENIED/ } : {};
+    const run = await startLawcheck(repo, ['check', '--tap'], { cli: join(ROOT, 'dist', 'bin.cjs'), env: { NODE_OPTIONS: '--permission' }, ...expect }).ended;
+    if (unreadable) assert.equal(run.stdout, '');
+    else assert.deepEqual([run.code, readTap(run.stdout).bail!.split(',')[0]], [2, 'unsupported-environment: Node runs with --permission']);
   }));
