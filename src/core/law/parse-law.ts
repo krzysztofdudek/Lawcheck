@@ -116,7 +116,9 @@ class LawReader {
 
   private unknownNames(): void {
     for (const { owner, id, line } of this.typeReader.rules) {
-      if (!this.rules.has(id)) this.nodes.problem(line, `type '${owner}' lists the rule '${id}', which the law does not have`);
+      const rule = this.rules.get(id);
+      if (rule === undefined) this.nodes.problem(line, `type '${owner}' lists the rule '${id}', which the law does not have`);
+      else if (rule.scope === 'project') this.nodes.problem(line, `type '${owner}' lists the rule '${id}', which is about the whole project and needs no type`);
     }
     for (const { owner, id, line } of this.typeReader.used) {
       if (!this.typeReader.byId.has(id)) this.nodes.problem(line, `'may_use' of type '${owner}' names '${id}', which is no type of the law`);

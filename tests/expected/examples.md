@@ -388,7 +388,7 @@ How to work here
 
 Only on the user's word
 - a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
-- deleting a rule, or changing its status or its why
+- deleting a rule, or changing its status, its scope or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
 
 You may, unasked, unless this project's instructions keep the law from you
@@ -406,7 +406,7 @@ A [plain check](concepts.md#plain-check) calls no reviewer. It judges only the f
 - a file whose new text gives it another type: the judgment of each file that uses it can change;
 - a file that the language readers consult, such as `tsconfig.json`, `package.json`, `go.mod`, `Cargo.toml`, `composer.json` or a C# project file.
 
-Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
+Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change, or a rule about the whole project, fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
 
 To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds in old code as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
 ```

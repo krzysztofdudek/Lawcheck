@@ -1,6 +1,7 @@
 import { judge } from '../../core/judgement/judge.js';
-import type { BuiltIn, UsesRead } from '../../core/judgement/judge.js';
+import type { BuiltIn, ProjectFound, UsesRead } from '../../core/judgement/judge.js';
 import { nextOf } from '../../core/judgement/next.js';
+import { rulesOfScope } from '../../core/law/law.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { errorItem, Stop, usage } from '../../core/report/errors.js';
 import { andThen } from '../../core/report/next-steps.js';
@@ -28,6 +29,7 @@ import type { RulesTime } from '../../core/doors/rules.js';
 import type { Passes } from '../../core/doors/verdicts.js';
 import { reviewOf } from '../../steps/running/portion/review-state.js';
 import type { Ask, PortionReviews, ReviewRun } from '../../steps/running/portion/review-state.js';
+import { runProjectRules } from '../../steps/running/project-rules.js';
 import { rulesOfCommit } from '../../steps/running/rules-copy.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { guardRunner, withRunners } from '../../steps/running/script-guard.js';
@@ -97,10 +99,10 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
 
   tools.record.step('judging the findings');
   const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
-  const { uses, waiversOf, added } = found;
+  const { uses, waiversOf, added, project } = found;
   const report = judge(
     { law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null },
-    { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added },
+    { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added, project },
   );
   const settling = { front, change, strict: options.strict, time, reading };
   const settled = await counting(reviewed.sent, () => settleOldFindings(tools, report, settling));
@@ -137,6 +139,7 @@ interface ToJudge {
 }
 
 interface Found extends ReviewStates {
+  project: ProjectFound;
   uses: UsesRead;
   waiversOf: WaiversOf;
   added: Set<Waiver> | null;
@@ -144,7 +147,8 @@ interface Found extends ReviewStates {
 
 function nothingFound({ base }: Change): Found {
   const uses = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
-  return { raw: [], builtIn: [], asks: [], uses, waiversOf: new Map(), added: base === null ? null : new Set() };
+  const project = { raw: [], waiversOf: new Map(), typeOf: new Map() };
+  return { raw: [], builtIn: [], asks: [], project, uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
 
 interface FilesJudged {
@@ -158,7 +162,9 @@ interface FilesJudged {
 async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): Promise<FilesJudged> {
   const { root, kinds: { scripts, reviewers }, typed, modules, copy } = front;
   const { change: { base, changed }, run } = judging;
-  if (boundTo(scripts, run).length > 0 || pairedWith(reviewers, run).length > 0) guardRunner(tools, root);
+  // Every check of the change runs them, one with an empty change too: an enforced one blocks until the project keeps it.
+  const ofProject = front.chosen === null ? rulesOfScope(front.law, scripts, 'project') : [];
+  if (ofProject.length > 0 || boundTo(scripts, run).length > 0 || pairedWith(reviewers, run).length > 0) guardRunner(tools, root);
   const view = ruleView(tools.readers, front, typed);
   const faults = new Faults();
   const ofRules = new FindingBudget();
@@ -169,6 +175,9 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
     const uses = new UsesOfRun(tools.readers, { view, typed, run, changed });
     const atFork = once(() => (base === null ? null : atBase(tools.git, root, base)));
     const kept = { found, faults, rules, ofRules, time, uses, atFork, untyped: [...judging.untyped] };
+    const asked = { run: rules, record: tools.record, law: front.law, typed, rules: ofProject, budget: ofRules };
+    found.project = await time.during(() => runProjectRules(asked));
+    judging.budget.addProject(ofRules);
     await inPortions({ record: tools.record, source: view }, run, (portion, isLast) => {
       return judgePortion(front, { ...judging, ...kept, isLast }, portion);
     });
@@ -220,7 +229,7 @@ async function judgePortion({ law, read, kinds }: Front, judging: Judging, porti
 }
 
 // A string cut from a text keeps the whole text in memory, so what a portion found is copied before its texts go. One copy of both keeps a waiver the change added the same object as in the list of its file.
-function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Found): void {
+function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Omit<Found, 'project'>): void {
   const own = structuredClone({ waiversOf, added, forbidden: uses.forbidden, unresolved: uses.unresolved });
   for (const [file, read] of own.waiversOf) found.waiversOf.set(file, read);
   for (const waiver of own.added ?? []) found.added?.add(waiver);

@@ -26,7 +26,14 @@ export interface Finding {
   before?: number;
   // The message as the text of the base would give it: with {amount} in the place of the number, and without the numbers of lines.
   said?: string;
+  // Set for a finding of a rule about the whole project: whether it names a file, or stands at the rule's line of the law.
+  project?: 'file' | 'whole';
   why: string;
+}
+
+// What a finding is about, as the documents for programs say it.
+export function scopeOf({ project }: Pick<Finding, 'project'>): 'project' | 'file' {
+  return project === undefined ? 'file' : 'project';
 }
 
 export interface WaiverEntry {

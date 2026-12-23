@@ -3160,5 +3160,9 @@
   "src/adapters/git/converted.ts": [
     "tests/acceptance/old-findings-git.test.ts",
     "tests/acceptance/changes.test.ts"
+  ],
+  "src/steps/running/project-rules.ts": [
+    "tests/acceptance/project-rules.test.ts",
+    "tests/unit/project-rules.test.ts"
   ]
 }

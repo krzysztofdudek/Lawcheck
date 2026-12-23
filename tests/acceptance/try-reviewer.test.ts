@@ -137,7 +137,7 @@ test('test 126: JSON of a reviewer rule asked twice', async () => {
         file: F_PATH,
         attempt,
         verdict: 'fail',
-        findings: [{ line: 2, message: FAILED_MESSAGE, amount: null, severity: 'error' }],
+        findings: [{ line: 2, message: FAILED_MESSAGE, amount: null, severity: 'error', scope: 'file' }],
         waived: 1,
         answer,
         prompt_chars: 2127,

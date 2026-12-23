@@ -203,7 +203,7 @@ test('test 75: JSON', async () => {
         summary: { errors: 1, warnings: 0, debt: 0, waivers: 1, unresolved: 0 },
         findings: [
           {
-            code: 'not-reviewed', rule: 'clear-errors', severity: 'error', blocking: true, debt: false,
+            code: 'not-reviewed', rule: 'clear-errors', severity: 'error', blocking: true, debt: false, scope: 'file',
             file: 'src/core/refund.ts', type: 'library',
             message: 'clear-errors has no verdict for this content',
             amount: null,

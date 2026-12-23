@@ -24,15 +24,16 @@ import { guardRunner, withRunners } from '../../steps/running/script-guard.js';
 import { runScripts } from '../../steps/running/portion/script-rules.js';
 import { ruleView } from '../../steps/running/portion/script-view.js';
 import type { RuleView } from '../../steps/running/portion/script-view.js';
+import { runProjectRules } from '../../steps/running/project-rules.js';
 import { inPortions } from '../../steps/running/portion/texts.js';
 import type { PortionFile } from '../../steps/running/portion/texts.js';
 import { stopped } from '../../steps/running/stopped.js';
-import { requireFlagsOf, tryOptions } from './options.js';
+import { isAboutProject, requireFlagsOf, tryOptions } from './options.js';
 import type { TryOptions } from './options.js';
 import { callRuns, dryRuns } from './reviewer.js';
 import type { Prompted } from './reviewer.js';
-import { scriptRuns } from './script.js';
-import { requireRule, targetsOf } from './targets.js';
+import { projectRuns, scriptRuns } from './script.js';
+import { requireRule, targetsOf, wholeProject } from './targets.js';
 import type { Targets } from './targets.js';
 import { present } from '../../core/text/present.js';
 
@@ -59,9 +60,9 @@ export async function tryRule(args: Arguments, context: CommandContext): Promise
 }
 
 // The command that runs this trial again, which the errors of a law from a folder or of a rule from a file end with.
-function trialAgain({ id, words, law, ruleFile, types }: TryOptions, hide: CommandContext['tools']['hide']): string {
+function trialAgain({ id, words, law, ruleFile, types, project }: TryOptions, hide: CommandContext['tools']['hide']): string {
   const rule = ruleFile === null ? id : `--rule-file ${hide(ruleFile.given)}`;
-  const chosen = types === null ? '' : ` --types ${types.join(',')}`;
+  const chosen = types === null ? (project ? ' --project' : '') : ` --types ${types.join(',')}`;
   const given = law === null ? '' : ` --law ${hide(law)}`;
   return `lawcheck try ${[rule, ...words.map(hide)].join(' ')}${chosen}${given}`;
 }
@@ -85,7 +86,8 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
   const { law, config, kinds } = opened;
   const kind = ruleKind(kinds, id);
   requireFlagsOf(options, kind);
-  const targets = targetsOf(opened, options, kind, context);
+  const isProject = kind === 'script' && isAboutProject(law, options);
+  const targets = isProject ? wholeProject(opened, context) : targetsOf(opened, options, kind, context);
   // A rule from a file may have no entry in the law, and then it has no why and each finding of it is an error.
   const entry = ruleFile === null ? present(law.rules.get(id)) : law.rules.get(id);
   const { status = 'enforced', why = null } = entry ?? {};
@@ -94,10 +96,10 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
   const view = ruleView(tools.readers, { ...opened, cacheWrites: false }, targets.typed);
   const severity = status === 'enforced' ? 'error' : 'warning';
   const { runs, calls } = await judged(context, { options, opened, targets, view, waiversOf, severity, modules: opened.root }, kind);
-  runs.sort((a, b) => comparePaths(a.file, b.file) || a.attempt - b.attempt);
+  runs.sort((a, b) => comparePaths(a.file ?? '', b.file ?? '') || a.attempt - b.attempt);
   for (const run of runs) run.findings.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
-  const files = targets.chosen.map((file) => file.path);
-  const given = { law: options.law, ruleFile: ruleFile?.given ?? null, types, inLaw: entry !== undefined };
+  const files = targets.chosen === null ? opened.files : targets.chosen.map((file) => file.path);
+  const given = { law: options.law, ruleFile: ruleFile?.given ?? null, types, inLaw: entry !== undefined, project: isProject };
   return { rule: id, ...given, kind, status, why, files, times: times ?? 1, dryRun, runs, calls, maxChars: config.maxChars };
 }
 
@@ -119,9 +121,16 @@ async function byScript(tools: RunningTools, trying: Trying): Promise<Outcome> {
   const faults = new Faults();
   const budget = new FindingBudget();
   const runs: TriedRun[] = [];
-  await withRunners(tools.rules, ({ runners, time }) => {
+  const { chosen, typed } = targets;
+  await withRunners(tools.rules, async ({ runners, time }) => {
     const run = { view, runners, modules, copy, signal: time.signal, faults };
-    return inPortions({ record: tools.record, source: view }, targets.chosen, async (files) => {
+    if (chosen === null) {
+      const asked = { run, record: tools.record, law: trying.opened.law, typed, rules: [id], budget };
+      const found = await time.during(() => runProjectRules(asked));
+      for (const one of projectRuns(id, found, severity)) runs.push(one);
+      return;
+    }
+    await inPortions({ record: tools.record, source: view }, chosen, async (files) => {
       const found = await time.during(() => runScripts(run, [{ rule: id, files }], budget));
       const tried = scriptRuns({ id, files, waiversOf: new Map(files.map((file) => [file.path, waiversOf(file)])), severity }, found);
       // One by one, since a portion can hold more small files than the arguments a call may have.
@@ -137,7 +146,7 @@ async function promptsOf(tools: RunningTools, trying: Trying): Promise<Prompted[
   const { root, law, config, read, kinds } = opened;
   const reviewers = new Map([[id, present(kinds.reviewers.get(id))]]);
   const prompts: Prompted[] = [];
-  await eachReviewed(tools, { view, reviewers, modules, copy, files: targets.chosen }, (portion, companions) => {
+  await eachReviewed(tools, { view, reviewers, modules, copy, files: targets.chosen ?? [] }, (portion, companions) => {
     const run = { root, law, config, reviewers, read, companions };
     for (const file of portion) prompts.push(reviewOf(run, { path: file.path, text: file.text, waivers: waiversOf(file) }, id).asked());
   });

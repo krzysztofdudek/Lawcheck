@@ -28,8 +28,8 @@ function requireNamedFiles(named: Typed, { id, words, law }: TryOptions): void {
 
 export interface Targets {
   typed: TypedFile[];
-  // The rule tried is the one rule of each, whether its type lists the rule or not.
-  chosen: Judged<TypeDef | null>[];
+  // Null for a rule about the whole project. The rule tried is the one rule of each, whether its type lists the rule or not.
+  chosen: Judged<TypeDef | null>[] | null;
 }
 
 function ofTypes(typed: TypedFile[], law: Law, ids: string[]): string[] {
@@ -41,6 +41,11 @@ function ofTypes(typed: TypedFile[], law: Law, ids: string[]): string[] {
   const paths = typed.filter(below).map((file) => file.path);
   if (paths.length === 0) throw usage(`no file has ${ids.length === 1 ? 'the type' : 'one of the types'} ${ids.join(', ')}`);
   return paths;
+}
+
+// A rule about the whole project is tried on every file git lists.
+export function wholeProject(opened: Opened, { tools }: CommandContext): Targets {
+  return { typed: typeAll(tools, opened).typed, chosen: null };
 }
 
 export function targetsOf(opened: Opened, options: TryOptions, kind: 'script' | 'reviewer', { cwd, tools }: CommandContext): Targets {

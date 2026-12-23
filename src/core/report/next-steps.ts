@@ -15,6 +15,11 @@ export function thenCheck(step: string): string {
   return thenRun(step, CHECK);
 }
 
+// No type lists a rule about the whole project, so where such a rule spends too much, the step names the rule and never the types. What a rule is about is the user's to change.
+export function thriftyRule(rule: string, step: string): string {
+  return thenCheck(`make the rule ${rule} ${step}, or ask the user to change its scope`);
+}
+
 export function thenAgain(step: string, command: string): string {
   return thenRun(step, `lawcheck ${command} again`);
 }

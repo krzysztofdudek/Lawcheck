@@ -299,7 +299,7 @@ test('test 1854: the number a finding gives as amount stands where its message h
     const tried = await lawcheck(s, ['try', 'no-console', 'src/core/x.ts']);
     assert.ok(tried.stdout.split('\n').includes(shown), tried.stdout);
     const triedJson = JSON.parse((await lawcheck(s, ['try', 'no-console', 'src/core/x.ts', '--json'])).stdout);
-    assert.deepEqual(triedJson.runs[0].findings, [{ line: 1, message: 'holds 85 lines, 85 too many', amount: 85, severity: 'error' }]);
+    assert.deepEqual(triedJson.runs[0].findings, [{ line: 1, message: 'holds 85 lines, 85 too many', amount: 85, severity: 'error', scope: 'file' }]);
   });
 });
 

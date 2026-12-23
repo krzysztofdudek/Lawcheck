@@ -209,6 +209,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/running/command.ts` | what every command takes and gives |
 | `src/steps/running/script-guard.ts` | the guard of the root and of the time the rules of a run share |
 | `src/steps/running/untyped.ts` | the files with no type |
+| `src/steps/running/project-rules.ts` | the one run of each rule about the whole project, before the first portion, which reads, answers and lets go of one file at a time ([decision 247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law)) |
 | `src/steps/running/rules-copy.ts` | the rules of the commit that `--law-from` names, copied for the run |
 | `src/steps/running/tree.ts`, `src/steps/running/readers-tried.ts` | the syntax tree of one file, and the trial of the grammars and the readers that `doctor` makes |
 | `src/steps/running/review-passes.ts` | the recorded passes the state of each review is read from |
@@ -252,7 +253,6 @@ Version 0.2.0 still brings the modules below. Each has its folder and its type a
 
 | File | What it will hold (not built yet) | Decision |
 |---|---|---|
-| `src/steps/running/project-rules.ts` | the one run of each rule about the whole project | [247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law) |
 | `src/core/law/languages.ts` | the ids that `language` takes, held equal to those of the readers by a test | [250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it) |
 | `src/output/tap.ts` | the report as TAP | [252](decisions.md#252-check---tap-gives-every-rule-a-result) |
 

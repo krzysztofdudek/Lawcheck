@@ -215,7 +215,7 @@ When the files to judge hold more than 8 MiB of code, the rules judge one portio
 
 In a check with a base, Lawcheck calls the rule once more for each changed file in which it found something, with the text that file had at the base. `path`, `type`, `is()`, `tree()`, `uses()` and `repo.filesOf()` then answer for the base. These calls run in rule runners of their own, so nothing that the rule keeps in a variable reaches them. A rule that can [read files itself](change.md#when-the-old-text-cannot-be-compared) would see the files of today beside the old text, so all its findings in the changed files count as new. Take what the rule needs from `text`, `tree()`, `uses()` and `repo.filesOf()`, or keep it in a module of `.lawcheck/rules/lib/`, to have its old findings count as debt.
 
-Lawcheck does not load a rule that has no file to judge in the run.
+Lawcheck does not load a rule that has no file to judge in the run. A rule [about the whole project](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project) gets all files in one call.
 
 ## The runner
 
@@ -317,7 +317,7 @@ $ lawcheck try no-todo src/core/tax.ts
 $ lawcheck try no-todo
 ```
 
-With a file named, `lawcheck try` runs the rule on that file. Without one, it runs a script rule on every file whose type, or a type above it, lists the rule. `lawcheck try` records nothing in the repository.
+With a file named, `lawcheck try` runs the rule on that file. Without one, it runs the rule on every file it binds.
 
 `lawcheck try --rule-file <file>` runs a script rule that no law holds, such as `lawcheck try --rule-file drafts/no-raw-sql.mjs --types api,worker`. The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused. `lawcheck docs first-law` shows how to write a rule and try it, step by step.
 

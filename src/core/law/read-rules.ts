@@ -12,6 +12,13 @@ function readStatus(nodes: LawNodes, field: Field, rule: Rule): void {
   else if (text !== null) nodes.problem(field.line, `'status' of rule '${rule.id}' is '${text}'; it takes 'enforced' or 'advisory'`);
 }
 
+function readScope(nodes: LawNodes, field: Field, rule: Rule): void {
+  const text = nodes.string(field.value, field.line, `'scope' of rule '${rule.id}'`);
+  rule.scopeLine = field.line;
+  if (text === 'files' || text === 'project') rule.scope = text;
+  else if (text !== null) nodes.problem(field.line, `'scope' of rule '${rule.id}' is '${text}'; it takes 'files' or 'project'`);
+}
+
 function readWhy(nodes: LawNodes, field: Field, rule: Rule): void {
   const why = nodes.line(field.value, field.line, `'why' of rule '${rule.id}'`);
   if (why === null) return;
@@ -23,6 +30,7 @@ function readField(nodes: LawNodes, field: Field, rule: Rule): void {
   const { key, line, value } = field;
   if (key === 'why') readWhy(nodes, field, rule);
   else if (key === 'status') readStatus(nodes, field, rule);
+  else if (key === 'scope') readScope(nodes, field, rule);
   else if (key === 'context') {
     rule.contextLine = line;
     rule.context = nodes.paths(value, line, `'context' of rule '${rule.id}'`);
@@ -41,7 +49,7 @@ export function readRules(nodes: LawNodes, map: YAMLMap): Map<string, Rule> {
     if (!ID.test(id)) nodes.problem(line, `the rule id '${id}' is not kebab-case`);
     else if (isCode(id)) nodes.problem(line, `the rule id '${id}' is a code of Lawcheck`);
     if (!nodes.mapping(value, line, `rule '${id}'`)) continue;
-    const rule: Rule = { id, why: '', status: 'enforced', line, context: null, contextLine: null, companion: null };
+    const rule: Rule = { id, why: '', status: 'enforced', scope: 'files', scopeLine: null, line, context: null, contextLine: null, companion: null };
     let sawWhy = false;
     for (const item of value.items) {
       const field = nodes.field(item);

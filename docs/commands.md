@@ -226,7 +226,7 @@ The run exits 1 on an error in debt. The first line counts those errors apart, a
 
 ### --law `<folder>`
 
-`--law` judges the files of the work tree by the law of a folder shaped as `.lawcheck` is, to try it before it goes into `.lawcheck/`. It records nothing. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
+`--law` judges the work tree by the law of a folder shaped as `.lawcheck` is, and records nothing. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
 
 ### --law-from `<ref>`
 
@@ -362,12 +362,10 @@ For an id that the law does not have, the command ends with `usage`. When a rule
 
 ```text
 usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
-       lawcheck try --rule-file <file> (<path or pattern>... | --types <ids>) [--law <folder>] [--json]
+       lawcheck try --rule-file <file> (<path or pattern>... | --types <ids> | --project) [--law <folder>] [--json]
 ```
 
 `try` runs one rule on the files you choose, with no base. It records nothing, so the verdicts, the cached failures and the files of the repository stay as they were. Without `--rule-file`, the rule needs an entry in the law, but no type has to list it yet. Each finding carries the severity of the rule's `status`. The waivers of the file apply.
-
-Run `try` while you write a rule, before a type lists it ([Script rules](script-rules.md)).
 
 ```text
 $ lawcheck try no-console src/cli/main.ts
@@ -394,7 +392,11 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --rule-file `<file>`
 
-`--rule-file` runs a script rule that no law has to hold, on paths or on `--types` ([Script rules](script-rules.md#trying-a-rule)).
+`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Script rules](script-rules.md#trying-a-rule)).
+
+### --project
+
+`--project` tells `--rule-file` that the rule is [about the whole project](law.md#scope).
 
 ### --law `<folder>`
 
