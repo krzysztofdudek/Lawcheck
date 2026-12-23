@@ -70,7 +70,7 @@ A law of 0.1.0 and its rules seldom need an edit. Look for these:
 | a rule whose id is `file-changed` | stops with [`law-invalid`](codes.md#law-invalid), because the id is now a code of Lawcheck | give the rule and its file another name |
 | a script rule whose findings have a field `amount` that is no finite number | stops with [`rule-crashed`](codes.md#rule-crashed) | give the field another name, or leave it out |
 | a script rule that collects something over several files | judges more than 8 MiB of code in portions, and what the rule keeps in a variable can be gone in the next portion | see [Calls](script-rules.md#calls) |
-| a script that counts the items of `findings` in `check --json` or in the SARIF file | also lists the old findings of the changed files | read `summary.errors`, or count by `findings.blocking`; in SARIF, count the results whose `level` is `error` |
+| a script that counts the items of `findings` in `check --json` or in the SARIF file | also lists the old findings of the changed files | read `summary.errors`, or count by `findings.blocking`; in SARIF, count the results whose `runs.results.level` is `error` |
 | a script that tells exit 2 by a missing `findings` | prints an empty `findings` and `"result": "error"` | read `result` first |
 | the script for GitHub annotations of `lawcheck docs ci-findings` | shows no errors of a run that ends with exit 2 | copy the script again ([Findings in the pull request](ci-findings.md)) |
 | a script that looks for `debt (outside this change)` | prints `debt (not from this change)` | look for the new words |
