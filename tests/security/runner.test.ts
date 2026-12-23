@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { platformSkip } from '../harness/tool.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { createSocket } from 'node:dgram';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join, sep } from 'node:path';
@@ -310,7 +310,7 @@ test('test 772: a rule that binds, listens or connects through the class of a ra
     if ('BoundSocket' in process.getBuiltinModule('node:net')) {
       routes.push({ route: 'net.BoundSocket', rule: `import { BoundSocket } from 'node:net';\nexport function check() { new BoundSocket({ host: '127.0.0.1', port: 0 }); return [{ message: 'bound' }]; }\n`, refused: call });
     }
-    await assertNoNetwork(routes, at.reached);
+    await assertNoNetwork(routes, at);
   } finally {
     at.close();
   }
