@@ -95,6 +95,15 @@ test('test 1935: a large file whose thread runs out of memory ends the run with 
   assert.equal(next, `leave ${SRC} out of the types whose may_use is in force, or give Node more memory (NODE_OPTIONS=--max-old-space-size), then run lawcheck check again`);
 });
 
+test('test 2282: the thread of a large file has at most 24 MiB for young objects, since one collection that moves more than the 16 MiB Node adds at the end of its heap ends the whole run by a signal', async () => {
+  const given: (number | undefined)[] = [];
+  await endedBy((worker) => {
+    given.push(worker.resourceLimits?.maxYoungGenerationSizeMb);
+    void worker.terminate();
+  });
+  assert.deepEqual(given, [24, 24, 24]);
+});
+
 test('test 1936: a large file whose thread fails, or ends without an answer, has no tree and no uses, and never an empty list of uses', async () => {
   const absent = (cause: string) => ({
     tree: { language: 'typescript', tree: null, absent: 'reader-failed' },

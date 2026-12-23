@@ -82,7 +82,6 @@ async function orUncompared<T>(work: () => Promise<T>, failed: (why: Why) => voi
 
 interface Judging {
   run: OldRun;
-  state: OldState;
   rules: OldRules;
   uses: UsesOfRun;
   budget: FindingBudget;
@@ -119,7 +118,7 @@ async function judgeByRules({ run, rules, collected }: Judging, files: OldFile[]
 }
 
 async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: Map<string, string>): Promise<void> {
-  const { run, state, uses, budget, collected } = judging;
+  const { run, uses, budget, collected } = judging;
   const files: OldFile[] = portion.map(({ path, type, rules: bound, text, lines }) => {
     const now = present(nowOf.get(path));
     return { path, type, rules: bound, text, lines, now: { path: now, text: () => decode(bytesOf(run.read, now)) } };
@@ -136,7 +135,6 @@ async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: 
   // A file whose waivers were not read is not compared, and the judgement still asks for its waivers.
   for (const { path } of files) collected.waiversOf.set(path, structuredClone(waivers?.get(path) ?? { waivers: [], problems: [] }));
   takeNewLines(collected, files, new Set([...raw, ...(used?.forbidden ?? [])].map(({ file }) => file)));
-  state.view.letGo();
 }
 
 // Judges the texts of the base by the rules that found something in the texts of today. It starts when every portion of the run is judged, so what fails here takes nothing from the run, and the answer does not depend on which other files the run had.
@@ -156,7 +154,7 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
   const uses = new UsesOfRun(tools.readers, { ...state.viewOfUses, run: tasks, changed: new Set() });
   try {
     await inPortions({ record: tools.record, source: state.view }, tasks, (portion) => {
-      return judgeOldPortion({ run, state, rules, uses, budget, collected }, portion, nowOf);
+      return judgeOldPortion({ run, rules, uses, budget, collected }, portion, nowOf);
     });
   } finally {
     await runners.close();
