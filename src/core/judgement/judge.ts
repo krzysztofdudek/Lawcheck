@@ -54,6 +54,8 @@ interface PlacedAt {
   file: string;
   line?: number;
   message: string;
+  // The message to compare with the base, where it is not the one to show.
+  said?: string;
   amount?: number;
   stops: boolean;
   type?: string;
@@ -94,11 +96,11 @@ class Places {
   }
 
   place(placed: Placed): void {
-    const { code, rule, file, line, message, amount, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
+    const { code, rule, file, line, message, said, amount, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
     const why = placed.why === undefined ? WHY[placed.code] : placed.why;
     const severity = stops && (!debt || this.run.strict) ? 'error' : 'warning';
     const at = line === undefined ? { file } : { file, line };
-    const number = amount === undefined ? {} : { amount };
+    const number = { ...(amount === undefined ? {} : { amount }), ...(said === undefined ? {} : { said }) };
     (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, why });
   }
 }
@@ -109,7 +111,7 @@ function placeRules(places: Places, judged: JudgedRun, { raw, builtIn, waiversOf
   for (const { rule, file, line, message: written, amount } of raw) {
     if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
     const message = withAmount(written, amount);
-    places.place({ code: rule, rule, file, line, message, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
+    places.place({ code: rule, rule, file, line, message, said: written, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
   const blocks = mode !== 'paths' && !unrecorded;
   for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: blocks && enforced(rule) });
@@ -136,10 +138,11 @@ interface WaiversOfFile {
   added: Set<Waiver> | null;
 }
 
-function unusedMessage(waiver: Waiver, valid: Waiver[]): string {
+function unusedMessage(waiver: Waiver, valid: Waiver[]): { message: string; said: string } {
   const taken = valid.find((other) => other !== waiver && other.rule === waiver.rule && other.covers === waiver.covers && other.waived > 0);
   const because = taken === undefined ? '' : `; the waiver on line ${taken.line} already drops the findings of that line`;
-  return `the waiver of '${waiver.rule}' drops no finding${because}`;
+  const said = `the waiver of '${waiver.rule}' drops no finding`;
+  return { message: `${said}${because}`, said };
 }
 
 function placeWaivers(places: Places, { reviewers }: JudgedRun, { file, read, added }: WaiversOfFile): WaiverEntry[] {
@@ -147,8 +150,7 @@ function placeWaivers(places: Places, { reviewers }: JudgedRun, { file, read, ad
   return read.waivers.map((waiver) => {
     const { line, rule, waived, reason } = waiver;
     if (waived === 0 && !reviewers.has(rule)) {
-      const message = unusedMessage(waiver, read.waivers);
-      places.place({ code: 'waiver-unused', rule: null, file, line, message, stops: false });
+      places.place({ code: 'waiver-unused', rule: null, file, line, ...unusedMessage(waiver, read.waivers), stops: false });
     }
     return { file, line, rule, debt: places.isDebt(file), waived, reason, added: added === null ? null : added.has(waiver) };
   });

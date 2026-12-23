@@ -4,6 +4,9 @@ export type Entry = 'check' | 'companion';
 
 export type Asked = 'tree' | 'uses';
 
+// Whether a rule had a way to read files of its own: once it was loaded, whatever it judges, or only from a call on.
+export type Reads = 'none' | 'load' | 'call';
+
 export interface CallFile {
   path: string;
   type: string | null;
@@ -41,7 +44,7 @@ export type FromRunner =
   | { kind: 'too-many'; count: number; chars: number; left: boolean }
   | { kind: 'result'; value: unknown; left: boolean }
   | { kind: 'ask'; id: number; what: Asked }
-  | { kind: 'finished'; clean: boolean };
+  | { kind: 'finished'; clean: boolean; reads: Reads };
 
 const TO_RUNNER: string[] = ['types', 'load', 'call', 'answer', 'finish'] satisfies ToRunner['kind'][];
 

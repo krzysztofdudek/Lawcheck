@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, lstatSync, statSync, utimesSync } from 'node:
 import { join, resolve } from 'node:path';
 import { bytesOfName, nameOf, onDisk, quotedLine } from '../../core/text/names.js';
 import type { Env } from '../processes/find-program.js';
+import { driversOf } from './converted.js';
 import { entriesZ, outputText, splitZ } from './git.js';
 import type { Git } from './git.js';
 import { showPrefix } from './questions.js';
@@ -52,8 +53,7 @@ export function changedPaths(git: Git, root: string, base: string): string[] {
 // git runs no clean filter for Lawcheck, so it hashes a file of Git LFS or another filter as its bytes on disk, which are not the bytes it stores; read by its content because it is not older than the index, as after a checkout, such a file would count as changed. It counts as changed only when its time or size differs from the index, as the diff on a copy dated a day ahead finds: a copy with a fresh time is still in the second of a checkout that just ended, and git would read the file by its content again.
 function byTimeWhenFiltered(git: Git, root: string, diffArgs: string[], listed: string[]): string[] {
   if (listed.length === 0) return listed;
-  const keys = git.filterKeys(root).filter((key) => !key.endsWith('.smudge'));
-  const drivers = new Set(keys.map((key) => key.slice('filter.'.length, key.lastIndexOf('.'))));
+  const drivers = driversOf(git.filterKeys(root).filter((key) => !key.endsWith('.smudge')));
   if (drivers.size === 0) return listed;
   const names = Buffer.concat(listed.flatMap((path) => [bytesOfName(path), Buffer.from([0])]));
   const fields = git.output(root, ['check-attr', '-z', '--stdin', 'filter'], {}, names).toString('utf8').split('\0');

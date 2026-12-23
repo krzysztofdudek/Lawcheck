@@ -30,9 +30,11 @@ export interface RulesRun {
   // The end of the time the script rules and the companions share.
   signal: AbortSignal;
   faults: Faults;
+  // Takes each rule that can read files of its own whatever it judges.
+  reading?: Set<string>;
 }
 
-function ruleFileOf(rule: string): string {
+export function ruleFileOf(rule: string): string {
   return `${RULES_DIR}${rule}.mjs`;
 }
 
@@ -52,8 +54,10 @@ export async function runScripts(run: RulesRun, bound: BoundRule[], budget: Find
   const raw: RawFinding[] = [];
   for (const [at, { rule }] of left.entries()) {
     const outcome = present(ran[at]);
-    if ('findings' in outcome) for (const finding of outcome.findings) raw.push(findingAsGiven(finding, run.copy));
-    else faults.ofRule(STEP.rules, rule, outcomeError(ruleFileOf(rule), outcome, run.copy));
+    if ('findings' in outcome) {
+      if (outcome.reads === 'load') run.reading?.add(rule);
+      for (const finding of outcome.findings) raw.push(findingAsGiven(finding, run.copy));
+    } else faults.ofRule(STEP.rules, rule, outcomeError(ruleFileOf(rule), outcome, run.copy));
   }
   if (budget.passed()) faults.stopAfter(STEP.rules);
   return raw;

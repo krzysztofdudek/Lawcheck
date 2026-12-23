@@ -7,6 +7,7 @@ import { errorText } from './error-text.js';
 import { hookImports, missingOf } from './imports.js';
 import { closeNetwork } from './network.js';
 import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBehind } from './pending.js';
+import { countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
 import { oversized, withoutExtras } from './returned.js';
 import { clean, record, watchBuiltins } from './trace.js';
 
@@ -41,6 +42,7 @@ closeNetwork();
 keepTimersReferenced();
 countAsyncWaits();
 watchBuiltins();
+countReadsOfProcess();
 hookImports();
 
 let check: Check | null = null;
@@ -89,7 +91,7 @@ async function finish(): Promise<void> {
   const until = Date.now() + SETTLE_MS;
   await turn();
   while (!reported && Date.now() < until && leftBehind()) await new Promise((resolve) => setTimeout(resolve, 5));
-  if (!reported) send({ kind: 'finished', clean: !leftBehind() && clean() });
+  if (!reported) send({ kind: 'finished', clean: !leftBehind() && clean(), reads: readsOf() });
 }
 
 function send(message: FromRunner): void {
@@ -107,6 +109,7 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
   reported = false;
   forgetAsks();
   record();
+  startLoad(rule);
   limits = given;
   repo = {
     filesOf(typeId: string): string[] {
@@ -122,6 +125,7 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
     return;
   }
   await turn();
+  endLoad();
   loaded = true;
   if (reported) return;
   const exported: unknown = Reflect.get(module, entry);

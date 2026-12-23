@@ -1,7 +1,8 @@
+import type { Uncompared } from '../../core/judgement/settle.js';
 import { LAW, touchesLaw } from '../../core/report/paths.js';
 import type { NameOf } from '../../core/rule-answers/outcome-error.js';
 import type { Report } from '../../core/report/shapes.js';
-import { addedWaiversLine, judgedByFolderLine, lawChangedLine, lawEditedLine } from '../../output/check-notes.js';
+import { addedWaiversLine, uncomparedLines, judgedByFolderLine, lawChangedLine, lawEditedLine } from '../../output/check-notes.js';
 import { shownWith } from '../../output/safe.js';
 import type { Change } from '../../steps/opening/change.js';
 import { lawChanges } from '../../steps/opening/law-changes.js';
@@ -15,6 +16,8 @@ export interface Noted {
   options: CheckOptions;
   front: Front;
   change: Change;
+  // What could not be compared with the base, and so counts as new.
+  uncompared: Uncompared[];
 }
 
 // What Lawcheck itself finds in the law stands in the law that judged.
@@ -24,7 +27,7 @@ function nameTheFolder(report: Report, nameOf: NameOf): void {
   if (report.next) report.next = { ...report.next, text: stepAsNamed(report.next.text, nameOf) };
 }
 
-export function addNotes(tools: RunTools, report: Report, { options, front, change: { base, changed } }: Noted): void {
+export function addNotes(tools: RunTools, report: Report, { options, front, change: { base, changed }, uncompared }: Noted): void {
   const { root, law, files, listed, chosen, elsewhere } = front;
   const { full, lawFrom, law: folder } = options;
   const notes: string[] = [];
@@ -40,6 +43,7 @@ export function addNotes(tools: RunTools, report: Report, { options, front, chan
   }
   const addedLine = addedWaiversLine(report.waivers, shownWith(tools.hide));
   if (addedLine !== null) notes.push(addedLine);
+  notes.push(...uncomparedLines(uncompared, shownWith(tools.hide)));
   const unseen = chosen === null ? unseenRepositories(tools.git, root, listed, law) : null;
   if (unseen !== null) notes.push(unseen);
   notes.push(...elsewhere);

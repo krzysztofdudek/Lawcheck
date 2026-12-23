@@ -227,7 +227,9 @@ export class RuleInRunner {
     this.ask({ kind: 'finish' }, (answer) => {
       if (answer.kind !== 'finished') return this.endedByRule();
       this.clean = answer.clean === true;
-      this.end(this.run.entry === 'companion' ? { findings: this.findings, paths: this.paths } : { findings: this.findings });
+      // An answer that does not say it did not read counts as one that did.
+      const reads = answer.reads === 'none' || answer.reads === 'load' ? answer.reads : 'call';
+      this.end(this.run.entry === 'companion' ? { findings: this.findings, paths: this.paths } : { findings: this.findings, reads });
     });
   }
 
