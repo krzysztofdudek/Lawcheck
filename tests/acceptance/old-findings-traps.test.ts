@@ -10,7 +10,8 @@ const RULE = rulePath('no-foo');
 const findsFoo = "file.lines.flatMap((text, at) => (text.includes('foo') ? [{ line: at + 1, message: 'holds foo' }] : []))";
 
 test('test 2053: a rule that remembers its answers by path gives the text of the base an answer of its own, so a new finding blocks', async () => {
-  const rule = `const known = new Map();\nexport function check({ files: [file] }) {\n  if (!known.has(file.path)) known.set(file.path, ${findsFoo});\n  return known.get(file.path);\n}\n`;
+  // The finding has no line, so nothing but the comparison could refuse an answer that belongs to the other text.
+  const rule = "const known = new Map();\nexport function check({ files: [file] }) {\n  if (!known.has(file.path)) known.set(file.path, file.text.includes('foo') ? [{ message: 'holds foo' }] : []);\n  return known.get(file.path);\n}\n";
   await onBranch({ ...FOO, [RULE]: rule, 'src/a.ts': 'x\n', 'src/b.ts': 'foo\n' }, async (repo) => {
     put(repo, { 'src/a.ts': 'x\nfoo\n', 'src/b.ts': 'foo\nend\n' });
     const { change } = await bothWays(repo);
@@ -46,6 +47,7 @@ const readers: [string, string, Files?][] = [
   ['imports a JSON file of the work tree', catalogued('names', "import names from '../../src/names.json' with { type: 'json' };\n")],
   ['uses a helper that reads', catalogued('names()', "import { names } from './lib/names.mjs';\n"), { [HELPER]: `import { readFileSync } from 'node:fs';\nexport const names = () => JSON.parse(${text});\n` }],
   ['uses a package that reads', catalogued('names()', "import names from 'reads-files';\n"), { [`${PACKAGE}package.json`]: '{ "name": "reads-files", "main": "index.js" }\n', [`${PACKAGE}index.js`]: `module.exports = () => JSON.parse(require('fs').${text});\n` }],
+  ['uses a package that calls the loaders of Node itself', catalogued('names()', "import names from 'reads-files';\n"), { [`${PACKAGE}package.json`]: '{ "name": "reads-files", "main": "index.js" }\n', [`${PACKAGE}index.js`]: "module.exports = () => {\n  const read = { exports: null };\n  require.extensions['.json'](read, process.cwd() + '/src/names.json');\n  return read.exports;\n};\n" }],
   ['reads through the class of standard input', catalogued("JSON.parse((await new process.stdin.constructor('src/names.json').toArray()).join(''))")],
   ['asks for the file by an import that may fail', "export async function check({ files: [file] }) {\n  if (!file.path.endsWith('a.ts')) return [];\n  const there = await import('../../src/gone.mjs').then(() => true, () => false);\n  return there ? [] : [{ message: 'uses two' }];\n}\n", { 'src/gone.mjs': 'export {};\n' }],
 ];

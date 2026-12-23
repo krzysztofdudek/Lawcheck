@@ -7,7 +7,7 @@ import { errorText } from './error-text.js';
 import { hookImports, missingOf } from './imports.js';
 import { closeNetwork } from './network.js';
 import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBehind } from './pending.js';
-import { countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
+import { countReadsOfLoaders, countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
 import { oversized, withoutExtras } from './returned.js';
 import { clean, record, watchBuiltins } from './trace.js';
 
@@ -41,6 +41,7 @@ for (const stream of [process.stdout, process.stderr]) Reflect.get(stream, '_han
 closeNetwork();
 keepTimersReferenced();
 countAsyncWaits();
+countReadsOfLoaders();
 watchBuiltins();
 countReadsOfProcess();
 hookImports();

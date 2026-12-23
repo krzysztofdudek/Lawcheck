@@ -134,7 +134,7 @@ test('S7-13: the recipes of docs/ci-findings.md turn --json into GitHub annotati
   assert.equal(sections(findings)[0], '# Findings in the pull request');
   assert.ok(sections(findings).includes('## 1. Annotate on GitHub'));
   assert.ok(sections(findings).includes('## 2. Report code quality on GitLab'));
-  for (const what of ['A job that passes prints its warnings in its log, and nowhere else', 'A plain check prints no debt either', '`summary.debt` of its JSON is 0', 'With `--full` or `--strict`, `findings` holds the debt with `debt: true`']) assert.ok(findings.includes(what), what);
+  for (const what of ['A job that passes prints its warnings in its log, and nowhere else', 'A plain check does not list its debt either', 'Its JSON lists them in `findings` with `debt: true` and counts them in `summary.debt`', 'With `--full` or `--strict`, `findings` holds the debt with `debt: true`']) assert.ok(findings.includes(what), what);
   // The recipes run in three repositories, each in a folder of its own, so the three run at once.
   const repositories: [what: string, run: () => Promise<void>][] = [['the recipes', recipes], ['a law below the top', lawBelowTop], ['a warning and debt', warningAndDebt]];
   await atOnce(repositories, repositories.length, ([what]) => what, ([, run]) => run());

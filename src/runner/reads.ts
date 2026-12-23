@@ -1,6 +1,7 @@
 // The record of which rules can read the work tree. A text of the base is judged with the files of today on disk, so what a rule reads there says nothing of the base, and the tool compares no finding of such a rule. The runner imports nothing of Lawcheck beyond src/runner/ and src/protocol/.
 
 import { syncBuiltinESMExports } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import type { Reads } from '../protocol/runner-messages.js';
 
 // The built-in modules that give no way to a file. Any other one counts as a read, so a module that a later Node brings is on the strict side until it stands here.
@@ -63,6 +64,32 @@ function counted(owner: object, name: string): void {
     return Reflect.apply(original, this, args);
   };
   Object.defineProperty(owner, name, { value, writable: true, configurable: true, enumerable: true });
+}
+
+function seesPath(path: unknown): void {
+  if (typeof path !== 'string' || !isOfRules(pathToFileURL(path).href)) sawRead();
+}
+
+// A CommonJS module holds the loaders of Node in module.constructor and in require.extensions, and a loader it calls itself reads a file that passes no hook. Node calls them too, with the files of the rule and its packages.
+export function countReadsOfLoaders(): void {
+  const loader = process.getBuiltinModule('node:module');
+  const extensions: unknown = Reflect.get(loader, '_extensions');
+  if (typeof extensions !== 'object' || extensions === null) return;
+  for (const ending of Object.keys(extensions)) {
+    const original: unknown = Reflect.get(extensions, ending);
+    if (typeof original !== 'function') continue;
+    Reflect.set(extensions, ending, function (this: unknown, ...args: unknown[]) {
+      seesPath(args[1]);
+      return Reflect.apply(original, this, args);
+    });
+  }
+  const find: unknown = Reflect.get(loader, '_findPath');
+  if (typeof find !== 'function') return;
+  Reflect.set(loader, '_findPath', function (this: unknown, ...args: unknown[]) {
+    const found: unknown = Reflect.apply(find, this, args);
+    if (typeof found === 'string') seesPath(found);
+    return found;
+  });
 }
 
 // What the global process offers of the disk beside its modules. Standard input is a stream of node:fs here, whose class opens any file.
