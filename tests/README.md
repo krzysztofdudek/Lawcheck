@@ -75,6 +75,7 @@ A new part enters when all of this holds: it names a risk for the user that the 
 | `unit/` | one file per source file |
 | `acceptance/` | the tool from the outside: one command in a repository built in a temporary folder, with its exact output |
 | `contract/` | the suite's own rules: every test leads with a source, the docs name only allowed tools, every code has a case, the CI groups match the sets |
+| `doors/` | the contract of a door that has a simulated side in `simulator/`: the same cases on the real side and on the simulated one |
 | `guard/` | the suite guard and its cases in `guard/cases/` |
 | `gate/` | the code of `npm run gate`; its group of the commit set holds no tests yet |
 | `properties/` | generated inputs for the promises of [design/promises.md](../design/promises.md); the nightly files run more of them |
@@ -95,7 +96,7 @@ Every run of the tool in a test passes the checks of `harness/invariants.ts`: `h
 
 ## The tool inside a test
 
-A test asks for a run of the tool with `lawcheck()` of `acceptance/helpers.ts`. In the files that `INSIDE_FILES` of `harness/inside.ts` lists, that run stays in the process of the test: it calls `run()` of `src/app/run.ts` and hands it the real disk, git, readers and providers. In every other file it starts the built program. The two ways take the same tests and the same checks of `harness/invariants.ts`.
+A test asks for a run of the tool with `lawcheck()` of `acceptance/helpers.ts`. In the files that `INSIDE_FILES` of `harness/inside.ts` lists, that run stays in the process of the test: it calls `run()` of `src/app/run.ts` and hands it the real disk, git, readers and providers, and in place of the runner of script rules `simulator/rules.ts`, which loads a rule file in the test's process and reads its answer with the runner's and the tool's own code. That side holds nothing of a rule's isolation, so `doors/rules.test.ts` runs the same cases on it and on the runner, and `REAL_RULES_FILES` of `harness/inside.ts`, with every file of `security/`, keeps the runner. In every other file it starts the built program. The two ways take the same tests and the same checks of `harness/invariants.ts`.
 
 With `--started` every run is the built program again. CI gives `--started` to each run but that of a pull request, and every part of the release gate has it. The weekly coverage list, which judges nothing, follows the list of files, as `npm test` on a computer does.
 
