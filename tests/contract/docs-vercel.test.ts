@@ -11,6 +11,7 @@ import { ROOT } from '../harness/sets.ts';
 import { problems, vercelConfig } from '../../site/docs-vercel.mjs';
 import { changedOn, sitemapProblems } from '../../site/theme/dates.mjs';
 import { lostPage, lostPageProblems } from '../../site/theme/lost.mjs';
+import { jsonLdOf, jsonLdText } from '../../site/theme/seo.mjs';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
@@ -123,4 +124,12 @@ test('test 2302: no font of the two sites takes the place of another after the f
   const faces = [...read('site/theme/fonts.css').matchAll(/@font-face \{([^}]*)\}/g)].map((match) => match[1]!);
   assert.equal(faces.length, 2);
   for (const face of faces) assert.match(face, /\bfont-display: optional;/);
+});
+
+test('test 2260: a description that holds </script> stays whole inside the structured data of a page, and cuts the block short when it is written as it is (control)', () => {
+  const graph = { '@graph': [{ '@type': 'TechArticle', description: 'A page about </script> and <b>.' }] };
+  const page = (text: string): string => `<head><script type="application/ld+json">${text}</script></head>`;
+  assert.deepEqual(jsonLdOf(page(jsonLdText(graph)), 'a.html'), { nodes: graph['@graph'], problems: [] });
+  assert.match(jsonLdOf(page(JSON.stringify(graph)), 'a.html').problems[0]!, /^a\.html: the JSON-LD does not parse/);
+  for (const config of ['site/.vitepress/config.ts', 'site/landing/.vitepress/config.ts']) assert.match(read(config), /jsonLdText\(/, `${config} writes its structured data through jsonLdText`);
 });

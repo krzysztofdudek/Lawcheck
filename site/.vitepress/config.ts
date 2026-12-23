@@ -22,7 +22,7 @@ import { changedOn } from '../theme/dates.mjs';
 import { describe } from '../theme/describe.ts';
 import { chapterOf } from '../theme/film.ts';
 import { lostPage } from '../theme/lost.mjs';
-import { AUTHOR, copyIcons, iconHead, SOFTWARE_ID } from '../theme/seo.mjs';
+import { AUTHOR, copyIcons, iconHead, jsonLdText, SOFTWARE_ID } from '../theme/seo.mjs';
 
 const HOME_TITLE = 'Lawcheck documentation';
 const HOME_DESCRIPTION = 'The documentation of Lawcheck: install, quick start, guides for Claude Code, other agents and CI, every command, and what each code in the output means.';
@@ -89,7 +89,7 @@ const WEBSITE_ID = `${CANONICAL.docs}#website`;
 
 function structured(head: { name: string; description: string }, url: string): string {
   const site = { isPartOf: { '@id': WEBSITE_ID }, about: { '@id': SOFTWARE_ID }, author: AUTHOR };
-  return JSON.stringify({
+  return jsonLdText({
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', '@id': WEBSITE_ID, name: HOME_TITLE, url: CANONICAL.docs, description: HOME_DESCRIPTION },
