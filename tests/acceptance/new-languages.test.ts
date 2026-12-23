@@ -247,9 +247,12 @@ test('test 2342: the files a type has read in part are one warning in portions o
   await onBranch({ [LAW_PATH]: law, '.lawcheck/rules/asks.mjs': USES_RULE, 'data/Store.swift': 'struct Store {}\n' }, async (repo) => {
     put(repo, { ...pages, 'ui/A.swift': 'struct A { let store: Store }\n', 'ui/B.swift': 'struct B { let store: Store }\n' });
     const { bytes: shipped } = PORTION;
+    // A started program keeps its own size of a portion, so there only a file past that size, between the two pages, makes more than one.
+    const large = { 'ui/a.txt': 'x'.repeat(shipped + 1) };
     try {
-      for (const bytes of [1, shipped]) {
+      for (const [bytes, files] of [[1, {}], [shipped, {}], [shipped, large]] as const) {
         PORTION.bytes = bytes;
+        put(repo, files);
         assert.deepEqual((await check(repo)).stdout.split('\n').filter((line) => line.includes('uses-not-read')).map((line) => line.split('  ')[2]).sort(), [
           '2 files of type ui hold scripts or styles that name other files and are not read',
           '2 files of type ui name Swift types that are not followed, because no Package.swift says which files share a module',
