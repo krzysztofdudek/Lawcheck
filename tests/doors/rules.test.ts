@@ -127,9 +127,10 @@ test('test 1723: a rule asks for the files of a type, the tree and the uses, and
   const asks = "export async function check({ files: [file], repo }) { const [a, b, uses] = await Promise.all([file.tree(), file.tree(), file.uses()]); return [{ message: JSON.stringify([a, a === b, uses, await file.uses(), repo.filesOf('source'), repo.filesOf('none'), file.is('source'), file.is('none'), file.lines]) }]; }\n";
   const unknown = source("return repo.filesOf('nope');");
   const is = source("return file.is('nope') ? [] : [];");
-  const outcomes = await onBothSides(({ run }) => [run('asks', asks, { serve }), run('unknown', unknown), run('is', is)]);
+  const reads = "import { readFileSync } from 'node:fs';\nexport function check() { return [{ message: readFileSync('.lawcheck/rules/reads.mjs', 'utf8').slice(0, 6) }]; }\n";
+  const outcomes = await onBothSides(({ run }) => [run('asks', asks, { serve }), run('unknown', unknown), run('is', is), run('reads', reads, { files: [file('a.ts')] })]);
   assert.match(JSON.stringify(outcomes[0]), /too-large.*no-grammar/);
-  assert.deepEqual(outcomes.slice(1), [{ crash: "throws on a.ts: unknown type 'nope'" }, { crash: "throws on a.ts: unknown type 'nope'" }]);
+  assert.deepEqual(outcomes.slice(1), [{ crash: "throws on a.ts: unknown type 'nope'" }, { crash: "throws on a.ts: unknown type 'nope'" }, { findings: [{ rule: 'reads', file: 'a.ts', message: 'import' }] }]);
 });
 
 test('test 1724: the module of a companion gives its paths, or is named for a wrong answer, on both sides of the rules door', async () => {

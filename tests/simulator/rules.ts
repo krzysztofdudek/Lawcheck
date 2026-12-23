@@ -104,8 +104,19 @@ function take(run: RuleRun, value: unknown, file: RuleFile, taken: Taken): strin
   return null;
 }
 
-// The findings of a rule count toward the run only once the rule has ended.
+// A runner works in the root, so a rule reads a relative path from there.
 async function judged(run: RuleRun): Promise<RuleOutcome> {
+  const before = process.cwd();
+  process.chdir(run.root);
+  try {
+    return await inRoot(run);
+  } finally {
+    process.chdir(before);
+  }
+}
+
+// The findings of a rule count toward the run only once the rule has ended.
+async function inRoot(run: RuleRun): Promise<RuleOutcome> {
   const rule = await load(run);
   if (typeof rule !== 'function') return rule;
   const taken: Taken = { budget: new FindingBudget(), findings: [], paths: new Map() };

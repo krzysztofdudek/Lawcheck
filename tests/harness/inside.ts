@@ -76,6 +76,9 @@ export const INSIDE_FILES = [
 // Inside, the rules of a run are loaded in the test's process (tests/simulator/rules.ts), which holds nothing of a rule's isolation. A file that proves something of the runner keeps the real one, and so does each file of tests/security/.
 export const REAL_RULES_FILES = [
   'tests/acceptance/hostile.test.ts',
+  'tests/acceptance/reviewer-companion.test.ts',
+  'tests/contract/codes.test.ts',
+  'tests/properties/rules.test.ts',
 ];
 
 export const simulatesRules = (file: string): boolean => !file.startsWith('tests/security/') && !REAL_RULES_FILES.includes(file);
