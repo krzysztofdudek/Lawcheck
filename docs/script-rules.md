@@ -196,12 +196,12 @@ Lawcheck ignores other fields, whatever they hold. A rule that returns an empty 
 
 ### A number that may only fall
 
-Lawcheck compares each finding in a changed file with those the same rule finds in the text the file had at the [base](concepts.md#base) ([Old findings and new ones](change.md#old-findings-and-new-ones)). Give a finding that measures something its number as `amount`, and write `{amount}` in the message. Lawcheck then compares the messages without the number, and the numbers by size:
+Lawcheck compares each finding in a changed file with those the rule finds in the text of the [base](concepts.md#base) ([Old findings and new ones](change.md#old-findings-and-new-ones)). Give a finding that measures something its number as `amount`, and write `{amount}` in the message. Lawcheck then compares the messages without the number, and the numbers by size:
 
 - a function of 80 lines that now has 75, or still 80, is [debt](concepts.md#debt) and passes;
 - one that now has 85 fails, and the message ends with `; 80 before this change`.
 
-Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself gives a new message each time the number changes, so its finding fails also when the number fell. `check` then prints a note that names the rule and `amount`.
+Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself fails also when the number fell, and a note then names the rule and `amount`.
 
 Keep the number of a line out of the message. A message that names line 12 changes when a line above it is added, and the old finding then counts as new.
 
@@ -213,7 +213,7 @@ Lawcheck calls `check` once for each file of the run whose type, or a type above
 
 When the files to judge hold more than 8 MiB of code, the rules judge one portion of them after another. A portion is the next files in path order that together hold at most 8 MiB, and a larger file is a portion of its own. A rule still gets its files in path order and one at a time. It may get them in more than one [runner](#the-runner), and what it keeps in a variable may be gone for the next portion. So a rule that collects something from all files, such as one that looks for a name exported twice, misses findings in such a check.
 
-In a check with a base, Lawcheck calls the rule once more for each changed file in which it found something, with the text that file had at the base. `path`, `type`, `is()`, `tree()`, `uses()` and `repo.filesOf()` then answer for the base. These calls run in rule runners of their own, so nothing that the rule keeps in a variable reaches them. A rule that can [read files itself](change.md#when-the-old-text-cannot-be-compared) would see the files of today beside the old text. Lawcheck compares no finding of such a rule, and all its findings in the changed files count as new. Take what the rule needs from `text`, `tree()`, `uses()` and `repo.filesOf()`, or keep it in a module of `.lawcheck/rules/lib/`, to have its old findings count as debt.
+In a check with a base, Lawcheck calls the rule once more for each changed file in which it found something, with the text that file had at the base. `path`, `type`, `is()`, `tree()`, `uses()` and `repo.filesOf()` then answer for the base. These calls run in rule runners of their own, so nothing that the rule keeps in a variable reaches them. A rule that can [read files itself](change.md#when-the-old-text-cannot-be-compared) would see the files of today beside the old text, so all its findings in the changed files count as new. Take what the rule needs from `text`, `tree()`, `uses()` and `repo.filesOf()`, or keep it in a module of `.lawcheck/rules/lib/`, to have its old findings count as debt.
 
 Lawcheck does not load a rule that has no file to judge in the run.
 
