@@ -106,7 +106,9 @@ test('test 1936: a large file whose thread fails, or ends without an answer, has
   assert.deepEqual(await given((worker) => void worker.terminate()), absent('the thread ended without an answer'));
   assert.deepEqual(await given((worker) => worker.emit('error', new Error('no grammar'))), absent('no grammar'));
   const own = new OwnThread({ grammarDir: '/nowhere', record, makeRoom: async () => undefined });
-  await assert.rejects(own.found({ what: 'reading', file: SRC, view: VIEW }, { uses: true, declarations: false }), (error: unknown) => !(error instanceof Stop));
+  const wanted = { file: SRC, language: 'typescript', uses: true, declarations: false };
+  const { tree, uses, failed } = await own.read({ what: 'reading', file: SRC, view: VIEW, tree: false, wanted });
+  assert.deepEqual([tree, uses, typeof failed], [null, undefined, 'string']);
 });
 
 test('test 1937: the step that resolves the uses of a large file has its name', async () => {

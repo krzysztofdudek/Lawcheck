@@ -138,8 +138,8 @@ test('test 1912: a file over 8 MiB gets the answers a small one gets, from a thr
     assert.deepEqual(await foundIn(large), small);
     const only = newRepository(join(dir, 'only'), { ...files(PORTION_BYTES), 'app/Shop.java': '\u0000' });
     const { runners, threads, left } = await counted(async () => void (await foundIn(only)));
-    // One for the tree every rule gets, one for the uses the rule asks for and one for may_use.
-    assert.deepEqual({ runners, threads, left }, { runners: 1, threads: 3, left: 0 });
+    // One parse gives the tree to every rule, and the uses to the rule and to may_use.
+    assert.deepEqual({ runners, threads, left }, { runners: 1, threads: 1, left: 0 });
   });
 });
 
@@ -150,7 +150,7 @@ test('test 1913: the read of a large file by a thread of its own ends after 30 s
   const own = new OwnThread({ grammarDir: GRAMMARS, record, makeRoom: async () => void room++ });
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const what = 'reading the tree of src/a.ts for the script rule no-todo';
-  const read = own.tree({ what, file: 'src/a.ts', view: { language: 'typescript', parsePath: 'src/a.ts', content: "'".repeat(PORTION_BYTES + 1) } });
+  const read = own.read({ what, file: 'src/a.ts', tree: true, wanted: undefined, view: { language: 'typescript', parsePath: 'src/a.ts', content: "'".repeat(PORTION_BYTES + 1) } });
   const ended = assert.rejects(read, (error: unknown) => {
     assert.ok(error instanceof Stop);
     assert.deepEqual(error.errors, [stepTooSlow(what, 'src/a.ts')]);

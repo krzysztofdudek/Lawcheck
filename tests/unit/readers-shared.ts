@@ -7,6 +7,8 @@ import { ruleReads as readsWith } from '../../dist/adapters/readers/rule-reads.j
 import { UsesOfRun } from '../../dist/adapters/readers/read-uses.js';
 import type { HowToRead, UsesOfRunInput } from '../../dist/adapters/readers/read-uses.js';
 import type { RuleReadsInput } from '../../dist/adapters/readers/rule-asks.js';
+import { Founds } from '../../dist/adapters/readers/founds.js';
+import { RunNames } from '../../dist/adapters/readers/run-names.js';
 import { RUNES } from '../../dist/adapters/readers/runes.js';
 import type { Runes } from '../../dist/adapters/readers/runes.js';
 import { Unreadable } from '../../dist/adapters/readers/unreadable.js';
@@ -17,9 +19,14 @@ type Plain<Input> = Omit<Input, 'record' | 'bytes'> & { bytes: (path: string) =>
 
 const asRead = (bytes: (path: string) => Uint8Array) => Object.assign((path: string) => bytes(path), { startsBinary: (path: string) => isBinary(bytes(path)) });
 
-type ReadInput = Omit<UsesOfRunInput, 'siblings'> & HowToRead & { read: Parameters<UsesOfRun['read']>[0] };
+type ReadInput = Omit<UsesOfRunInput, 'siblings' | 'threads' | 'names' | 'founds'> & HowToRead & { read: Parameters<UsesOfRun['read']>[0] };
 
-export const usesOfRun = (input: Plain<Omit<ReadInput, 'read'>>, runes: Runes = RUNES) => new UsesOfRun({ record, siblings: siblingsOf(input.files), ...input, bytes: asRead(input.bytes) }, runes);
+// The uses of a run read in the thread that asks for them.
+export function usesOfRun(input: Plain<Omit<ReadInput, 'read'>>, runes: Runes = RUNES): UsesOfRun {
+  const names = new RunNames();
+  const founds = new Founds((group) => names.groups.has(group));
+  return new UsesOfRun({ record, siblings: siblingsOf(input.files), threads: null, names, founds, ...input, bytes: asRead(input.bytes) }, runes);
+}
 
 export const readUses = (input: Plain<ReadInput>, runes?: Runes) => usesOfRun(input, runes).read(input.read, input);
 
