@@ -120,7 +120,7 @@ Lawcheck writes the one exact key it sent as `[key]` wherever it prints or write
 
 Why: the tool knows the key it sent, so it replaces that string. Text it does not own stays as it came.
 
-One output is left out. The text of an error that nothing catches is printed by the main thread, which has read no config, so it knows the keys of `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY` and not the one of a provider's own variable. The owner left the mend out of 0.2.0, and the pages say what holds.
+Three texts are left out. The text output prints a `why`, an `about` and the file names of `explain` as they stand. An error about the arguments, the law or the config comes before Lawcheck knows which variable holds the provider's key, so it hides only `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY`. The text of an error that nothing catches is printed by the main thread, which has read no config, so it hides the same two. The owner left the mend out of 0.2.0, and the pages say what holds.
 
 ## 90. Nine providers in the first alpha
 
