@@ -245,15 +245,15 @@ test('test 1662: a review is not asked about a text that changed without a sign 
 test('test 1663: what the reader cache keeps of a file is what the text its entry is named after declares, so a text that changes between two reads leaves no wrong entry', async () => {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, JAVA);
-    // With no base each file is read for the texts of today alone.
-    const every = ['check', '--full'];
+    // Named, so no text of the base is judged and lib/Price.java is read for its names alone.
+    const named = ['check', 'app/Shop.java'];
     const other = JAVA['lib/Price.java'].replace('Price', 'Prize');
     // Each read but the first gets another text, so a second read would name the entry after one text and fill it from the other.
     const later = (path: string, time: number) => (path === 'lib/Price.java' && time > 1 ? Buffer.from(other) : undefined);
     const forbidden = /^app\/Shop\.java:\d+ {2}error\[forbidden-use\] {2}app may not use lib \(lib\/Price\.java\); its may_use is \[app\]$/m;
     const seen = nothing();
-    assert.match((await inside(repo, every, GIT_ENV, counting(seen, later))).stdout, forbidden);
+    assert.match((await inside(repo, named, GIT_ENV, counting(seen, later))).stdout, forbidden);
     assert.equal(seen.read.filter((path) => path === 'lib/Price.java').length, 1);
-    assert.match((await inside(repo, every, GIT_ENV)).stdout, forbidden);
+    assert.match((await inside(repo, named, GIT_ENV)).stdout, forbidden);
   });
 });
