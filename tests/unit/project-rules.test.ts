@@ -63,6 +63,14 @@ test('test 2189: a list of findings past its limit is counted and never crosses 
   assert.deepEqual(outcome, { findings: [] });
 });
 
+test('test 2210: such a rule cannot replace what the files of a later rule in its runner answer', async () => {
+  const outcome = await project(rule(`
+  const shape = Object.getPrototypeOf(files[0]);
+  const tries = [() => Object.defineProperty(shape, 'read', { value: 1 }), () => Object.defineProperty(shape, 'more', { value: 1 }), () => Object.setPrototypeOf(shape, {}), () => Object.defineProperty(shape.constructor, 'more', { value: 1 })];
+  return tries.map((attempt) => { try { attempt(); return 'done'; } catch (error) { return error.name; } }).map((message) => ({ message }));`), () => text('x'));
+  assert.deepEqual(says(outcome), ['TypeError', 'TypeError', 'TypeError', 'TypeError']);
+});
+
 // The disk of a run, which keeps the path of each whole read.
 function counting(reads: string[]): (doors: Doors) => Partial<Doors> {
   return ({ disk }) => ({
