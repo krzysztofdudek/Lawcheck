@@ -226,6 +226,16 @@ test('test 2184: the SARIF file holds what such a rule finds, at the rule in the
   });
 });
 
+test('test 2215: a key that such a rule quotes shows as [key], in the finding and in the next step', async () => {
+  const key = 'sk-ant-of-this-test-0123456789';
+  await onBranch(one("export const check = async ({ files }) => [{ message: `holds ${(await files.find(({ path }) => path === 'src/a.ts').read()).lines[0]}` }];\n", { 'src/a.ts': `${key}\n` }), async (repo) => {
+    for (const more of [[], ['--json']]) {
+      const { stdout } = await lawcheck(repo, ['check', '--base', 'main', ...more], { LAWCHECK_REVIEWER_KEY: key });
+      assert.deepEqual([stdout.includes(key), stdout.split('holds [key]').length - 1], [false, 2], stdout);
+    }
+  });
+});
+
 test('test 2185: the note on a changed law names a scope that changed, and explain says what the rule is about', async () => {
   const law = lawOf({ whole: PROJECT }, typeOf('code', 'src/**', []));
   await onBranch({ ...one('export const check = () => [];\n', { 'src/a.ts': 'a\n' }), [LAW_PATH]: law }, async (repo) => {
