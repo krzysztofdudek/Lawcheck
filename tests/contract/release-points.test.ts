@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
 import { ROOT } from '../harness/sets.ts';
-import { startTool, testFolder } from '../harness/tool.ts';
+import { startTool, testFolder, waitUntil } from '../harness/tool.ts';
 import { staleProblems } from '../release/papers.ts';
 import { main, type Given } from '../release/points.ts';
 import { compareProjects } from '../release/projects.ts';
@@ -31,19 +31,30 @@ const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as
 const start: StartTool = (cli, { args, cwd, env }) => startTool(cwd, args, env, { cli, ...(args[0] === 'try' && { stderr: /reviewer call/, outside: [/\.log$/] }) }).ended.then(({ code, stdout, stderr }) => ({ code, stdout, stderr }));
 const hashOf = (root: string, reviewer: Reviewer) => questionHash(root, reviewer, start);
 
+// On Windows the guard of a copied build stands in the folder of that build, and it ends only after the list of processes it began, seconds after the run.
+function isGone(dir: string): boolean {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // The command makes its folders in the temporary folder, and the harness takes a run only inside the folder of its test.
-function ownFolder(): { dir: string; remove(): void } {
+function ownFolder(): { dir: string; remove(): Promise<void> } {
   const folder = testFolder('lawcheck-points-');
   const names = ['TMPDIR', 'TEMP', 'TMP'] as const;
   const before = names.map((name) => process.env[name]);
   for (const name of names) process.env[name] = folder.dir;
   return {
     dir: folder.dir,
-    remove() {
+    async remove() {
       for (const [at, name] of names.entries()) {
         if (before[at] === undefined) delete process.env[name];
         else process.env[name] = before[at];
       }
+      await waitUntil(() => isGone(folder.dir), 'WINDOWS_KILLED_GRACE_MS');
       folder.remove();
     },
   };
@@ -112,7 +123,7 @@ test('test 2390: a changed word of the question makes the entry of the reviewers
     write(root, 'dist/core/review/prompt.js', "export * from './asked/prompt.js';\n");
     assert.deepEqual([await hashOf(root, 'claude-code'), await hashOf(root, 'openai')], before);
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -131,7 +142,7 @@ test('test 2397: a changed word of the question, argument of the program or head
     edit(root, 'dist/adapters/providers/openai-compatible.js', '`Bearer ${key}`', '`Token ${key}`');
     assert.notEqual(await hashOf(root, 'openai'), before[1]);
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -158,7 +169,7 @@ test('test 2391: a changed build makes the projects stale, a changed skill the s
       'the texts: a page that was read changed since it was checked',
     ]);
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -202,7 +213,7 @@ test('test 2392: run asks each service that is set up two questions, keeps no ad
     assert.equal(calls.length, 8);
   } finally {
     close();
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -218,7 +229,7 @@ test('test 2419: the reviewers are green once all six answered both questions ri
     assert.ok(said.includes('reviewers: holds'), said.join('\n'));
     assert.equal(asked().length, 0);
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -236,7 +247,7 @@ test('test 2398: --again asks a reviewer whose question did not change, and keep
     assert.equal(asked().length, 8);
     assert.deepEqual(readResults(given.root).reviewers!.asked, before);
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -253,7 +264,7 @@ test('test 2393: a reviewer that is not set up or answers the bad file with a pa
     assert.ok(problems.includes('the real reviewers: claude-code answered pass to the good file and pass to the bad one'), problems.join('\n'));
     assert.ok(problems.includes('the real reviewers: anthropic was not asked'), problems.join('\n'));
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -280,7 +291,7 @@ test('test 2394: the released version and the build run on each repository, and 
     edit(given.root, 'dist/core/waivers/waivers.js', 'gives no reason', 'has no reason');
     assert.deepEqual(await compared(), { result: 'red', repositories: 2, differing: 2, findings: 2 }, said.join('\n'));
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -302,7 +313,7 @@ test('test 2395: without a word the command says what to repeat and why, writes 
     write(given.root, 'docs/agent-setup.md', 'Other words.\n');
     assert.deepEqual((await stale(given.root, start)).setup, ['plugin/skills/setup or docs/agent-setup.md changed since it was checked']);
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
 
@@ -320,6 +331,6 @@ test('test 2396: a word of a person is refused, and so is a page that git does n
     for (const page of ['private.md', '../old.cjs', join(root, 'README.md'), 'gone.md']) await assert.rejects(main(['texts', 'green', '--page', page], given), /git holds no page/);
     assert.deepEqual(readResults(root), {});
   } finally {
-    folder.remove();
+    await folder.remove();
   }
 });
