@@ -26,6 +26,8 @@ export const MEMORY_CHECK_MS = 5;
 export const RUNNER_BYTES = 160 * MiB;
 // What a runner holds, for each character of the file it judges, once a rule has walked its tree: measured on a file of statements of two characters, the most nodes a text was found to have.
 export const RUNNER_BYTES_OF_CHAR = 512;
+// What a runner holds at most for each node of a tree while it makes the objects a rule gets: 250 to 310 bytes in trees of one to three million nodes of TypeScript, Java and C#. It makes them at 7 MiB a millisecond, faster than the watch ends a run, so a tree that would not fit is not sent.
+export const NODE_BYTES = 320;
 // What the list of a file's lines takes for each line while it is made and sent to a runner. V8 copies the list as it grows, in one step that nothing can end, so a list that would not fit is not begun.
 export const LINE_BYTES = 24;
 // A file past it may take a runner more than half a gigabyte, so one runner at a time judges it.

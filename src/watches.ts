@@ -27,8 +27,17 @@ export function mayWait({ waited, grown, available }: { waited: number; grown: n
   return waited < GIVE_BACK_MS && grown <= GIVE_BACK_GROWTH;
 }
 
-class MemoryReads {
-  private readonly above = limitsAbove();
+interface Reading {
+  rss: number;
+  available: number | null;
+}
+
+function readingNow(): () => Reading {
+  const above = limitsAbove();
+  return () => ({ rss: process.memoryUsage.rss(), available: availableNow(process.platform, above) });
+}
+
+export class MemoryReads {
   private readonly total = memoryTotal();
   // The most the process has gained under the file of the last step. Its memory falls before the end of a thread is told, so the gain of that moment would not name the file.
   private mostGrowth = 0;
@@ -41,11 +50,11 @@ class MemoryReads {
   constructor(
     private readonly progress: SharedArrayBuffer,
     private readonly command: string,
+    private readonly read: () => Reading = readingNow(),
   ) {}
 
   next(): ErrorItem | null {
-    const rss = process.memoryUsage.rss();
-    const available = availableNow(process.platform, this.above);
+    const { rss, available } = this.read();
     const last = lastStep(this.progress);
     // Several steps in a row about one file count as one, since each adds to what the file takes.
     if (last.file === null || last.file !== this.file) {

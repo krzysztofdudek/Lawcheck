@@ -76,6 +76,11 @@ export function tooManyLines(what: string, file: string, { lines, bound }: { lin
   return errorItem('memory-too-large', message, { file, next: thenAgain(withoutFile(file, what), 'check') });
 }
 
+export function tooManyNodes(what: string, file: string, nodes: number): ErrorItem {
+  const message = `the ${count(nodes)} nodes of its syntax tree would take more memory than the system has left while ${what}`;
+  return errorItem('memory-too-large', message, { file, next: thenAgain(`${withoutFile(file, what)}, or free memory on this machine`, 'check') });
+}
+
 export function isHeapFull(error: unknown): boolean {
   return codeOf(error) === 'ERR_WORKER_OUT_OF_MEMORY';
 }

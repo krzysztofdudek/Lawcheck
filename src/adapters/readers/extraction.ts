@@ -1,4 +1,4 @@
-import { isLarge } from '../../core/report/limits.js';
+import { HEAVY_BYTES, isLarge } from '../../core/report/limits.js';
 import { comparePaths } from '../../core/text/order.js';
 import { partsIn } from '../../parser/found-in.js';
 import type { ScriptView } from '../../core/doors/readers.js';
@@ -42,10 +42,17 @@ interface Going {
   answer: Promise<Found | null>;
 }
 
-// The large file whose uses are read, which has a portion of its own.
-function largeOf(parses: Parse[]): string {
+// The longest file whose uses are read, where it is long enough to take much of the memory by itself.
+function longestOf(parses: Parse[]): string {
+  let longest = '';
+  let chars = HEAVY_BYTES;
   // The view of a file read only for its names reads the disk, so it is not looked at.
-  return parses.find((parse) => parse.uses && isLarge(parse.view.content))?.path ?? '';
+  for (const { path, uses, view } of parses) {
+    if (!uses || view.content.length <= chars) continue;
+    longest = path;
+    chars = view.content.length;
+  }
+  return longest;
 }
 
 // Reads what files declare and use. The answers are taken in the order of the paths, so the first failure is the same however many threads read them.
@@ -70,8 +77,8 @@ export class Extraction {
       throw error;
     }
     this.declared.sort((a, b) => comparePaths(a.path, b.path));
-    // From here no file is parsed, so the memory the run gains belongs to no file but a large one, which is read alone, and a file found in the cache must not change which file the last parse leaves named.
-    record.step(`resolving the uses${asked}`, largeOf(parses));
+    // From here no file is parsed, so the memory the run gains belongs to no file but one that is long by itself, and a file found in the cache must not change which file the last parse leaves named.
+    record.step(`resolving the uses${asked}`, longestOf(parses));
     cache?.write(true);
   }
 
