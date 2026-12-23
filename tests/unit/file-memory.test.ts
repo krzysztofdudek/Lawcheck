@@ -12,7 +12,7 @@ import { OwnThread } from '../../dist/adapters/readers/own-thread.js';
 import { openReader } from '../../dist/adapters/readers/rule-reads.js';
 import { FileTooLarge, heapFull, Stop } from '../../dist/core/report/errors.js';
 import { memoryCase, OWN_FILE_BYTES, PORTION_BYTES, runBound } from '../../dist/core/report/limits.js';
-import { mayWait } from '../../dist/watches.js';
+import { mayWait, watchMemory } from '../../dist/watches.js';
 import { inTemp, newRepository } from '../acceptance/helpers.ts';
 import { file, filesOf, record, rules } from './runner-bench.ts';
 
@@ -164,4 +164,26 @@ test('test 1939: a file over 1 MiB is judged by one runner that starts for it an
       await runners.close();
     }
   });
+});
+
+test('test 2125: a command whose JavaScript runs out of memory names the file that took it, though the memory is given back before the end is told', (t) => {
+  const progress = progressBuffer();
+  const steps = new StepRecord();
+  steps.attach(progress);
+  let rss = 200 * MiB;
+  t.mock.method(process.memoryUsage, 'rss', () => rss);
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const ending = { writing: false, fail: (item: { message: string }) => assert.fail(item.message) };
+  const heapError = watchMemory(progress, ending as unknown as Parameters<typeof watchMemory>[1], 'check');
+  const reads = (at: number) => {
+    rss = at;
+    t.mock.timers.tick(5);
+  };
+  steps.step(`reading the uses of ${SRC}`, SRC);
+  const quarter = runBound(memoryTotal()) / 4;
+  for (const at of [200 * MiB, 200 * MiB + quarter + MiB, 210 * MiB]) reads(at);
+  assert.equal(heapError().file, SRC);
+  steps.step('reading the uses of src/b.ts', 'src/b.ts');
+  for (const at of [210 * MiB, 220 * MiB]) reads(at);
+  assert.equal(heapError().file, null);
 });

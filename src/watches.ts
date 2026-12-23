@@ -30,7 +30,8 @@ export function mayWait({ waited, grown, available }: { waited: number; grown: n
 class MemoryReads {
   private readonly above = limitsAbove();
   private readonly total = memoryTotal();
-  private growth: number | null = null;
+  // The most the process has gained under the file of the last step. Its memory falls before the end of a thread is told, so the gain of that moment would not name the file.
+  private mostGrowth = 0;
   private file: string | null = null;
   private fileRss = 0;
   private fileAvailable: number | null = null;
@@ -49,11 +50,12 @@ class MemoryReads {
     // Several steps in a row about one file count as one, since each adds to what the file takes.
     if (last.file === null || last.file !== this.file) {
       this.file = last.file;
+      this.mostGrowth = 0;
       this.fileRss = rss;
       this.fileAvailable = available;
     }
     const stepGrowth = last.file === null ? null : rss - this.fileRss;
-    this.growth = stepGrowth;
+    this.mostGrowth = Math.max(this.mostGrowth, stepGrowth ?? 0);
     const systemLoss = last.file === null || available === null || this.fileAvailable === null ? null : this.fileAvailable - available;
     const found = memoryCase({ rss, stepGrowth, systemLoss, available, total: this.total });
     if (found === null || this.givesBack(rss, available)) return null;
@@ -63,7 +65,7 @@ class MemoryReads {
   // The error of a command whose JavaScript ran out of the memory Node gives it.
   heapError(): ErrorItem {
     const { what, file } = lastStep(this.progress);
-    return heapFull(what, tookMuch(this.growth, this.total) ? file : null);
+    return heapFull(what, tookMuch(this.mostGrowth, this.total) ? file : null);
   }
 
   // While the reader of trees keeps trees or parses several files at once on its threads, it gives that memory back first, and the run ends only if its memory is still too large then, under a step that names one file.
