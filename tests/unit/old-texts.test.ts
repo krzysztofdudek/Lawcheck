@@ -85,7 +85,7 @@ test('test 2073: as many lines are added as the new text holds more of each', ()
 
 const finding = (more: Partial<Finding> = {}): Finding => ({ code: 'r', rule: 'r', severity: 'error', debt: false, file: 'a.ts', line: 1, type: 't', message: 'm', why: 'w', ...more });
 const report = (...findings: Finding[]): Report => ({ mode: 'change', base: 'main', changed: 1, findings, debt: [], waivers: [] });
-const NOTHING: OldFound = { findings: [], newLines: new Map(), uncompared: [], reading: new Set() };
+const NOTHING: OldFound = { findings: [], newLines: new Map(), uncompared: [] };
 const scripts = new Set(['r', 's']);
 
 function settled(old: Partial<OldFound>, ...findings: Finding[]) {
@@ -100,20 +100,20 @@ test('test 2075: what is not known to be old stays new, for a rule in one file, 
   const cases: [Partial<OldFound>, string][] = [
     [{ uncompared: [{ rule: 'r', file: 'a.ts', why: 'crashed' }] }, 'crashed'],
     [{ uncompared: [{ rule: null, file: 'a.ts', why: 'large' }] }, 'large'],
-    [{ reading: new Set(['r']) }, 'reads'],
+    [{ uncompared: [{ rule: 'r', file: 'a.ts', why: 'reads' }] }, 'reads'],
   ];
   for (const [state, why] of cases) {
     const { blocking, debt, uncompared } = settled({ findings: old, ...state }, finding());
     assert.deepEqual([blocking, debt, uncompared.map((one) => one.why)], [1, [], [why]]);
   }
   assert.deepEqual(settled({ findings: old, uncompared: [{ rule: 's', file: 'a.ts', why: 'crashed' }] }, finding()).uncompared, []);
-  assert.deepEqual(settled({ reading: new Set(['r']) }, finding({ severity: 'warning' })).uncompared, []);
+  assert.deepEqual(settled({ uncompared: [{ rule: 'r', file: 'a.ts', why: 'reads' }] }, finding({ severity: 'warning' })).uncompared, []);
 });
 
 test('test 2075: a review, and a file whose uses are not read, are never asked for or compared', () => {
   const others = [finding({ code: 'q', rule: 'q' }), finding({ code: 'not-reviewed', rule: 'q' }), finding({ code: 'uses-not-read', rule: null })];
   const all = report(...others);
-  assert.equal(toAsk(all, whoFound(all, scripts), new Set()).size, 0);
+  assert.equal(toAsk(all, whoFound(all, scripts)).size, 0);
   assert.equal(settled({ findings: others }, ...others).blocking, 3);
 });
 

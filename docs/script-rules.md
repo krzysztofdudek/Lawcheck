@@ -203,7 +203,7 @@ Lawcheck compares each finding in a changed file with those the same rule finds 
 
 Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself gives a new message each time the number changes, so its finding fails also when the number fell.
 
-Keep the number of a line out of the message. A message such as `repeats line 12` changes when a line above it is added, and the old finding then counts as new.
+Keep the number of a line out of the message. A message that names line 12 changes when a line above it is added, and the old finding then counts as new.
 
 ## Calls
 

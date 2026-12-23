@@ -1084,7 +1084,7 @@
     "promise": "test 2053",
     "file": "src/steps/running/portion/old-rules.ts",
     "find": "  const first = await judge(bound);",
-    "replace": "  await judge(bound.map(({ rule, files }) => ({ rule, files: files.map((file) => ({ ...file, text: file.now.text() })) })));\n  answers.uncompared.length = 0;\n  const first = await judge(bound);",
+    "replace": "  await judge(bound.map(({ rule, files }) => ({ rule, files: files.map((file) => ({ ...file, text: file.now.text(), lines: file.now.text().split('\\n') })) })));\n  answers.uncompared.length = 0;\n  const first = await judge(bound);",
     "killedBy": "test 2053: a rule that remembers its answers by path gives the text of the base an answer of its own, so a new finding blocks"
   },
   {
@@ -1099,8 +1099,8 @@
     "id": "old-crash-unsaid",
     "promise": "test 2051",
     "file": "src/steps/running/portion/old-rules.ts",
-    "find": "if (failure !== null) for",
-    "replace": "if (failure === null) for",
+    "find": "answers.uncompared.push({ rule: one.rule, file: now.path, why: whyOf(failure) });",
+    "replace": "whyOf(failure).concat(now.path);",
     "killedBy": "test 2051: a rule that crashes on the old text of one file ends no run: its findings there block, a note says why, and in the other files it is compared"
   },
   {

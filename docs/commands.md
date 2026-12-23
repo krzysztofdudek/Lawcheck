@@ -208,9 +208,9 @@ With paths or patterns, `check` judges only the files you name, changed or not. 
 
 ### --full
 
-With `--full`, `check` judges every file, the files outside the change included. It lists their findings as [debt](concepts.md#debt), together with the [old findings](change.md#old-findings-and-new-ones) of the changed files. A check without `--full` only counts those in its first line, as `3 findings in debt`. Every finding of debt is a warning, so debt does not fail the check. `--strict` changes that.
+With `--full`, `check` judges every file, the files outside the change included. It lists their findings as [debt](concepts.md#debt), with the [old findings](change.md#old-findings-and-new-ones) of the changed files, which a plain check only counts. Every finding of debt is a warning, so debt does not fail the check. `--strict` changes that.
 
-`--full` is a deliberate audit of the whole code, which you run on purpose. CI judges only the change on purpose, so that people see findings only about what they change ([CI and git hooks](ci.md#_2-add-the-workflow)).
+`--full` is a deliberate audit of the whole code. CI judges only the change on purpose, so that people see findings only about what they change ([CI and git hooks](ci.md#_2-add-the-workflow)).
 
 ### --strict
 

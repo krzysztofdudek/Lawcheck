@@ -63,6 +63,14 @@ for (const [what, rule, more = {}] of readers) {
   });
 }
 
+test('test 2080: in a new file, where nothing can be old, no note names a rule that reads files', async () => {
+  await onBranch({ ...FOO, [RULE]: `import 'node:fs';\n${word('foo')}`, 'src/a.ts': 'x\n' }, async (repo) => {
+    write(repo, 'src/b.ts', 'foo\n');
+    const run = await check(repo);
+    assert.deepEqual([errorsOf(run), notesOf(run)], [['src/b.ts:1  error[no-foo]  holds foo'], []]);
+  });
+});
+
 test('test 2056: a rule whose helpers, lists and packages read nothing is compared', async () => {
   const rule = `import { basename } from 'node:path';\nimport { createHash } from 'node:crypto';\nimport words from './lib/words.json' with { type: 'json' };\nimport has from 'plain-package';\nexport function check({ files: [file] }) {\n  createHash('sha256').update(basename(file.path));\n  return words.filter((name) => has(file.text, name)).map((name) => ({ message: 'holds ' + name }));\n}\n`;
   const files = { '.lawcheck/rules/lib/words.json': '["foo", "bar"]\n', 'node_modules/plain-package/package.json': '{ "name": "plain-package", "main": "index.js" }\n', 'node_modules/plain-package/index.js': 'module.exports = (text, name) => text.includes(name);\n' };

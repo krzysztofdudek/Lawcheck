@@ -20,8 +20,6 @@ export interface OldFound {
   findings: Finding[];
   newLines: Map<string, Set<number>>;
   uncompared: Uncompared[];
-  // The rules that can read the work tree, whose answers on an old text are no answers about the base.
-  reading: Set<string>;
 }
 
 export const FORBIDDEN = 'forbidden-use';
@@ -43,11 +41,11 @@ export function whoFound(report: Report, scripts: ReadonlySet<string>): WhoFound
 }
 
 // For each file of the change, what found something in it.
-export function toAsk(report: Report, asked: WhoFound, reading: ReadonlySet<string>): Map<string, Set<string | null>> {
+export function toAsk(report: Report, asked: WhoFound): Map<string, Set<string | null>> {
   const files = new Map<string, Set<string | null>>();
   for (const finding of report.findings) {
     const by = asked(finding);
-    if (by === undefined || (by !== null && reading.has(by))) continue;
+    if (by === undefined) continue;
     files.set(finding.file, (files.get(finding.file) ?? new Set()).add(by));
   }
   return files;
@@ -68,10 +66,7 @@ interface Settling {
 // Moves each finding of the change that the base held already to the debt, and gives back why the others that could not be compared count as new.
 export function settleChange(report: Report, old: OldFound, { asked, strict }: Settling): Uncompared[] {
   const reasons = new Map(old.uncompared.map((one) => [placeKey(one.rule, one.file), one]));
-  const reasonFor = (by: string | null, file: string): Uncompared | undefined => {
-    if (by !== null && old.reading.has(by)) return { rule: by, file, why: 'reads' };
-    return reasons.get(placeKey(null, file)) ?? reasons.get(placeKey(by, file));
-  };
+  const reasonFor = (by: string | null, file: string) => reasons.get(placeKey(null, file)) ?? reasons.get(placeKey(by, file));
   const uncompared = new Set<Uncompared>();
   const now: { finding: Finding; comparable: Comparable }[] = [];
   const left: Finding[] = [];

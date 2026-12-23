@@ -15,7 +15,7 @@ const TRY_REVIEWER = '- try a reviewer rule on one file: lawcheck try <rule> <fi
 function said(reviewers: boolean, mayUse: boolean, counts = '4 types, 2 rules'): string {
   const lines = PRIME_S.replace('4 types, 2 rules', counts).split('\n');
   const before = (line: string, ...added: string[]) => lines.splice(lines.findIndex((l) => l.startsWith(line)), 0, ...added);
-  if (reviewers) before('- A plain check judges', REVIEW);
+  if (reviewers) before('- A check blocks on what your change brings', REVIEW);
   if (mayUse) before('- any edit of', ...WIDEN);
   if (reviewers) {
     before('- any edit of', AGAIN);

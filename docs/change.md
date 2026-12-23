@@ -76,7 +76,7 @@ Lawcheck compares the findings of [script rules](script-rules.md), `forbidden-us
 
 The law of today judges both texts. A rule that comes with the change can therefore be `enforced` from its first day: what it finds in old text is debt. The same holds for a stricter rule, and for a `may_use` list that the change narrows. With `--law` or `--law-from`, the law they name judges both texts. For the old text, `repo.filesOf()`, `is()` and `uses()` answer from the files of the base.
 
-### New, moved and deleted files
+### Files that moved or are new
 
 - Everything in a new file is new. That includes code that the change copied there from a file that stays.
 - A moved file keeps its old findings. Lawcheck takes a new file and a deleted one for the same file when at least half of the lines of the longer one are in both. Lines without a letter or a digit and the comment at the top of the file do not count. Lawcheck compares the texts itself, so its answer is the same before and after `git add`.
@@ -92,7 +92,7 @@ Where Lawcheck cannot tell whether a finding is old, the finding counts as new. 
 note: no-console crashed on the old text of src/a.ts, so its findings there count as new
 ```
 
-| Case | What counts as new |
+| When | What counts as new |
 |---|---|
 | The rule can read files itself. It imports `node:fs` or another module of Node that reaches files, or a file outside `.lawcheck/rules/` and `node_modules/`. A helper or a package that does so counts too | the findings of that rule in every changed file. Such a rule sees the files of today beside the old text. The note names the rule only when one of these findings fails the run |
 | The rule crashes on the old text, or takes more than 30 seconds for it | the findings of that rule in that file |

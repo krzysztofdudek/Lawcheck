@@ -24,6 +24,8 @@ import { readWaivers } from './waivers-read.js';
 export interface OldRun extends StateAsked {
   // For each file of the change, what found something in it: a script rule, a code, or null for the text alone.
   wanted: Map<string, Set<string | null>>;
+  // The script rules that can read files of their own, as the texts of today showed. The old texts add those that did it there alone.
+  reading: ReadonlySet<string>;
   reviewers: Map<string, ReviewerRule>;
   modules: string;
   copy?: CopyOfRules;
@@ -37,10 +39,10 @@ interface OldTask extends Judged {
   now: string;
 }
 
-type Collected = Pick<FoundInRun, 'raw' | 'waiversOf'> & Pick<FoundInRun['uses'], 'forbidden'> & Pick<OldFound, 'newLines' | 'reading' | 'uncompared'>;
+type Collected = Pick<FoundInRun, 'raw' | 'waiversOf'> & Pick<FoundInRun['uses'], 'forbidden'> & Pick<OldFound, 'newLines' | 'uncompared'> & { reading: Set<string> };
 
 // The files whose old text is judged, each at the place and with the type it had, by the rules that found something and bind it there.
-function tasksOf(state: OldState, { wanted }: OldRun, uncompared: Uncompared[]): OldTask[] {
+function tasksOf(state: OldState, { wanted, reading }: OldRun, uncompared: Uncompared[]): OldTask[] {
   const tasks: OldTask[] = [];
   for (const [now, asked] of wanted) {
     const path = state.pathOf(now);
@@ -48,7 +50,7 @@ function tasksOf(state: OldState, { wanted }: OldRun, uncompared: Uncompared[]):
     const why = state.texts.whyNot(path);
     if (why !== null) uncompared.push({ rule: null, file: now, why });
     const typed = why === null ? state.typed.get(path) : undefined;
-    if (typed !== undefined) tasks.push({ ...typed, rules: typed.rules.filter((rule) => asked.has(rule)), now });
+    if (typed !== undefined) tasks.push({ ...typed, rules: typed.rules.filter((rule) => asked.has(rule) && !reading.has(rule)), now });
   }
   return tasks.sort((a, b) => comparePaths(a.path, b.path));
 }
@@ -113,7 +115,8 @@ async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: 
 // Judges the texts of the base by the rules that found something in the texts of today. It starts when every portion of the run is judged, so what fails here takes nothing from the run, and the answer does not depend on which other files the run had.
 export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run: OldRun): Promise<OldFound> {
   const state = oldState(tools, run, run.wanted);
-  const collected: Collected = { raw: [], forbidden: [], waiversOf: new Map(), newLines: new Map(), reading: new Set(), uncompared: [] };
+  const reading = new Set(run.reading);
+  const collected: Collected = { raw: [], forbidden: [], waiversOf: new Map(), newLines: new Map(), reading, uncompared: [] };
   const tasks = tasksOf(state, run, collected.uncompared);
   const nowOf = new Map(tasks.map(({ path, now }) => [path, now]));
   const budget = new FindingBudget();
@@ -139,6 +142,11 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
 // The old texts go through the same judgement as those of today, so a waiver drops the same findings in both.
 function foundIn(state: OldState, run: OldRun, tasks: OldTask[], collected: Collected): OldFound {
   const { raw, forbidden, waiversOf, newLines, reading, uncompared } = collected;
+  // What such a rule says of an old text it says beside the files of today, so none of its answers is one about the base.
+  for (const [file, asked] of run.wanted) {
+    if (state.pathOf(file) === null) continue;
+    for (const rule of reading) if (asked.has(rule)) uncompared.push({ rule, file, why: 'reads' });
+  }
   const untyped = untypedOf(state, run);
   const changed = new Set([...tasks.map(({ path }) => path), ...untyped.map(({ file }) => file)]);
   const { findings } = judge(
@@ -146,5 +154,5 @@ function foundIn(state: OldState, run: OldRun, tasks: OldTask[], collected: Coll
     { raw, builtIn: [], uses: { forbidden, notRead: [], unresolved: [], tooLarge: [] }, untyped, waiversOf, added: null },
   );
   const nowOf = new Map([...run.wanted.keys()].map((now) => [state.pathOf(now), now]));
-  return { findings: findings.map((found) => ({ ...found, file: nowOf.get(found.file) ?? found.file })), newLines, reading, uncompared };
+  return { findings: findings.map((found) => ({ ...found, file: nowOf.get(found.file) ?? found.file })), newLines, uncompared };
 }

@@ -23,13 +23,13 @@ export async function settleOldFindings(tools: RunningTools, report: Report, set
   if (fork === null) return [];
   const { root, law, files, read, typed, untyped, modules, copy, kinds: { scripts, reviewers } } = front;
   const asked = whoFound(report, new Set(scripts));
-  const wanted = toAsk(report, asked, reading);
+  const wanted = toAsk(report, asked);
   const old = wanted.size === 0
-    ? { findings: [], newLines: new Map<string, Set<number>>(), uncompared: [], reading: new Set<string>() }
+    ? { findings: [], newLines: new Map<string, Set<number>>(), uncompared: [] }
     : await judgeOldTexts(tools, {
-        root, law, files, read, typed, untyped, changed, fork, wanted, reviewers, modules, time,
+        root, law, files, read, typed, untyped, changed, fork, wanted, reading, reviewers, modules, time,
         untypedAt: (paths) => untypedFindings(law, paths),
         ...(copy === undefined ? {} : { copy }),
       });
-  return settleChange(report, { ...old, reading: new Set([...old.reading, ...reading]) }, { asked, strict });
+  return settleChange(report, old, { asked, strict });
 }
