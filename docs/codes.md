@@ -796,7 +796,9 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 **Fix**
 
-Edit the rules the error names so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
+Start with the rules whose message says "had not finished". Edit them so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
+
+Leave a rule that "had not started" as it is. It ran on no file, so its speed is unknown. On a machine that runs one rule at a time, one slow rule keeps every later rule waiting, and the error names them all. To see which rule is slow, run [`lawcheck try`](slow-check.md#_3-run-each-script-rule-alone) with each rule alone.
 
 **Example**
 
@@ -1111,7 +1113,7 @@ Lawcheck has a fault, such as an exception it does not catch.
 
 **Fix**
 
-Run the command again. If the error stays, report it at https://github.com/krzysztofdudek/Lawcheck/issues with the command and its output.
+Run the command again. If the error stays, report it at https://github.com/krzysztofdudek/Lawcheck/issues with the command and its output. Look for an API key in the output first, because the text of such an error can hold one ([Reviewers and keys](providers.md#text-that-leaves-the-machine)).
 
 **Example**
 

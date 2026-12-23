@@ -125,9 +125,11 @@ export class TreeReads {
     const view = this.parsable(file);
     if ('absent' in view) return Promise.resolve(view);
     const parsed = this.withFound(file, view, (wanted) => pool.parse(jobOf(view, { tree: true, wanted })));
-    const answer = parsed.then((given): TreeAnswer | Promise<TreeAnswer> => {
+    // A file the pool gave up counts as on its way until it is parsed alone, or the next ask would send it to the pool again.
+    const answer = parsed.then(async (given): Promise<TreeAnswer> => {
+      const tree = given === ALONE ? await this.inTurn(file, asker, true) : this.answered(kept, file, view.language, given.tree);
       if (parsing.get(file.path)?.answer === answer) parsing.delete(file.path);
-      return given === ALONE ? this.inTurn(file, asker, true) : this.answered(kept, file, view.language, given.tree);
+      return tree;
     });
     // A failed parse reaches every rule that asks for the tree; a file no rule asks for again must not end the run as a rejection nobody handled.
     answer.catch(() => undefined);

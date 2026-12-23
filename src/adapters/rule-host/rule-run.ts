@@ -135,6 +135,8 @@ export class RuleInRunner {
 
   private readonly onMessage = (data: unknown, handle: unknown): void => {
     closeHandle(handle);
+    // What was on its way when the rule ended is for nobody. A runner told to end while it starts still says that it is ready, and a rule loaded then would start a clock that nothing stops.
+    if (this.settled) return;
     const message = readFromRunner(data);
     if (message?.kind === 'ready' && !this.started) {
       this.started = true;

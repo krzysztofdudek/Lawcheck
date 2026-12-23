@@ -7,7 +7,7 @@ facts:
   - { label: When it checks, text: "In a git hook, in CI, and when you or your agent run `lawcheck check`." }
   - { label: Where, text: "One law reads imports and other uses in twelve languages, from TypeScript and Python to Go and Java. Limits names the forms it misses." }
   - { label: Price, text: "Free and open source under the MIT license. It runs on your machine." }
-  - { label: AI model, text: "Only for rules written in prose, when you run `--review`, through a provider you pick and pay for, or a local Ollama." }
+  - { label: AI model, text: "Only for rules written in prose, when you ask for it, as with `--review`, through a provider you pick and pay for, or a local Ollama." }
 why:
   heading: "Three places can state a rule. One checks it in twelve languages."
   head: ["`CLAUDE.md` or `AGENTS.md`", "Your linter", "The law of Lawcheck"]
@@ -51,7 +51,7 @@ holds:
   heading: Uses, rules, debt and waivers.
   cards:
     - { title: Uses, text: "Imports and other uses in twelve languages. A use `may_use` forbids is a finding.", page: languages }
-    - { title: Script rules, text: "A JavaScript file that gets one file and returns findings. It can read the syntax tree.", page: script-rules }
+    - { title: Script rules, text: "A JavaScript file that gets one file, or the whole project, and returns findings. It can read the syntax tree.", page: script-rules }
     - { title: Rules in prose, text: "A model you pick judges them on `--review`. A recorded verdict saves the next call.", page: reviewer-rules }
     - { title: Debt, text: "A check fails on what the change brings. `--full` lists older breaches as debt, which does not fail the run.", page: adopt-in-an-existing-repository }
     - { title: Waivers, text: "One rule off on one line, with the reason in the code. A check notes those a change adds.", page: waivers }

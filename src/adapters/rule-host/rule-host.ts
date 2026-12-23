@@ -40,7 +40,7 @@ export class RuleHost {
         const most = runnerLimit(limit, room, chars);
         const fewer = chars > HEAVY_BYTES || most < runnerLimit(limit, room);
         if (fewer) await closeIdle();
-        const outcomes = await new Lanes(this, this.shared, { tasks, limit: most, held }).outcomes();
+        const outcomes = await new Lanes(this.shared, { tasks, limit: most, held }).outcomes();
         if (fewer || held.frugal) await closeIdle();
         return outcomes;
       },
@@ -53,6 +53,11 @@ export class RuleHost {
 interface Held {
   idle: RunnerProcess[];
   frugal: boolean;
+}
+
+// How a rule ended, and what it found, which counts toward the run only then.
+interface Tried extends Driven {
+  own: FindingBudget;
 }
 
 function longest(tasks: RuleTask[]): number {
@@ -86,7 +91,6 @@ class Lanes {
   private failure: unknown = null;
 
   constructor(
-    private readonly host: RuleHost,
     private readonly shared: Shared,
     private readonly work: { tasks: RuleTask[]; limit: number; held: Held },
   ) {
@@ -157,10 +161,7 @@ class Lanes {
           this.results[index] = early;
           continue;
         }
-        const own = new FindingBudget();
-        const fresh = runner === null;
-        const sharing = { ...run, budget: own, shared: true, giveUp: stop.signal, alone: () => this.alone(id) };
-        const tried: Driven = await new RuleInRunner(this.shared, sharing, runner).drive();
+        const tried: Tried = await this.tried({ ...run, giveUp: stop.signal, alone: () => this.alone(id) }, runner);
         runner = tried.runner;
         if (tried.gaveUp === true) {
           this.again.unshift(index);
@@ -170,7 +171,8 @@ class Lanes {
           await this.shared.runners.close(runner);
           runner = null;
         }
-        this.results[index] = await this.outcomeOf(run, tried, { own, fresh });
+        const { outcome, own } = tried;
+        this.results[index] = 'findings' in outcome ? { ...outcome, findings: kept(run, own, outcome.findings) } : outcome;
       }
     } finally {
       this.working.delete(id);
@@ -178,9 +180,19 @@ class Lanes {
     }
   }
 
-  private async outcomeOf(run: RuleRun, tried: Driven, { own, fresh }: { own: FindingBudget; fresh: boolean }): Promise<RuleOutcome> {
-    if ('findings' in tried.outcome) return { ...tried.outcome, findings: kept(run, own, tried.outcome.findings) };
-    if ('crash' in tried.outcome && !fresh && tried.timed !== true && !run.signal?.aborted) return this.host.runRule({ ...run, quiet: true });
-    return tried.outcome;
+  // A rule that runs again gives up its runner like any other, or one that asks for a long file would wait for it while it waits for its turn to read.
+  private async tried(run: RuleRun, held: RunnerProcess | null): Promise<Tried> {
+    const drive = async (how: Partial<RuleRun>, runner: RunnerProcess | null): Promise<Tried> => {
+      const own = new FindingBudget();
+      return { ...(await new RuleInRunner(this.shared, { ...run, ...how, budget: own }, runner).drive()), own };
+    };
+    const first = await drive({ shared: true }, held);
+    const isAgain = held !== null && 'crash' in first.outcome && first.timed !== true && !run.signal?.aborted;
+    if (!isAgain) return first;
+    const second = await drive({ quiet: true }, null);
+    // What it found before it failed counts too, but not what it found before it gave up, since it runs once more.
+    const { total: count, chars } = second.own;
+    if (!('findings' in second.outcome) && second.gaveUp !== true) run.budget?.take(run.rule, [], { count, chars });
+    return second;
   }
 }
