@@ -297,3 +297,18 @@ test('test 2122: a tree asked for after the uses of its file are resolved does n
     reader.letGo();
   });
 });
+
+test('test 2128: what the parses of a portion found is let go with the portion, so the next one reads its files itself', async () => {
+  const files: Files = { ...numbered(20, "import x from './b';\n"), 'b.ts': 'export default 1;\n' };
+  await withRoot(async (root) => {
+    const { paths, reader } = opened(root, files, 3);
+    const judged = paths.map((path) => ({ path, text: files[path]! }));
+    const siblings = siblingsOf(paths);
+    const toRead = judged.map(({ path, text }) => ({ path, view: (readerOf(path, text, siblings) as { view: null }).view }));
+    reader.expectUses(paths);
+    const trees = reader.serve(judged, 'the script rule trees');
+    for (const file of judged) await trees('tree', file);
+    reader.letGo();
+    assert.equal((await sent(() => reader.uses(toRead))).length, paths.length);
+  });
+});
