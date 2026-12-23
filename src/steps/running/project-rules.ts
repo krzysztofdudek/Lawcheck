@@ -83,12 +83,14 @@ const ofBinary = (what: FileAsked['what']): ProjectAnswer => {
 };
 
 // A long file is parsed and sent only once the rule is alone.
-async function answerAbout(view: RuleView, { path, what, rule }: FileAsked, { reading, alone, deliver }: ServingProject): Promise<void> {
+async function answerAbout(view: RuleView, { path, what, rule }: FileAsked, { reading, alone, isOver, deliver }: ServingProject): Promise<void> {
   const text = await reading(async () => textFor(view, path, rule));
   if (text === null) return deliver(ofBinary(what), { path, chars: 0 });
   const file = { path, text };
   const of: Sized = { path, chars: text.length };
   if (of.chars > HEAVY_BYTES) await alone();
+  // The rule may have ended while it waited for the others, and a long parse for nobody would hold up the rest.
+  if (isOver()) return;
   await deliver(what === 'read' ? { text, absent: null } : await reading(() => view.reader.serve([file], askingRule(rule))(what, file)), of);
 }
 

@@ -1,11 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
+import { git, GIT_ENV, inTemp, write } from '../acceptance/helpers.ts';
 import { ROOT } from '../harness/sets.ts';
 import { problems, vercelConfig } from '../../site/docs-vercel.mjs';
+import { changedOn, sitemapProblems } from '../../site/theme/dates.mjs';
+import { lostPage, lostPageProblems } from '../../site/theme/lost.mjs';
+import { jsonLdOf, jsonLdText } from '../../site/theme/seo.mjs';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
@@ -72,4 +78,58 @@ test('test 1516: the documentation host serves the hashed files of /assets for a
   assert.ok(config.headers.filter((rule) => rule.source !== '/assets/(.*)').every((rule) => rule.headers.every((header) => header.key !== 'Cache-Control')));
   const landing = JSON.parse(read('site/landing/public/vercel.json')) as typeof config;
   assert.deepEqual(config.headers.find((rule) => rule.source === '/assets/(.*)'), landing.headers.find((rule) => rule.source === '/assets/(.*)'), 'the two hosts cache the assets alike');
+});
+
+test('test 2300: 404.html of the documentation holds its heading, its text and its links before any script runs, and the check names the empty page that VitePress builds (control)', () => {
+  const built = '<head><link rel="modulepreload" href="/assets/theme.js">\n<script type="module" src="/assets/app.js"></script></head><body><div id="app"></div>\n<script>window.__VP_HASH_MAP__=JSON.parse("{}");</script></body>';
+  const texts = { brand: 'lawcheck 1.2.3', heading: 'No page', text: 'It <moved>.', links: [{ href: '/', text: 'Home' }, { href: 'https://example.com/', text: 'Example' }] };
+  const page = lostPage(built, texts);
+  assert.equal(page, '<head></head><body><div class="lost"><header><a href="/">lawcheck 1.2.3</a></header><main><h1>No page</h1><p>It &lt;moved&gt;.</p><p class="links"><a href="/">Home</a><a href="https://example.com/">Example</a></p></main></div></body>');
+  assert.deepEqual(lostPageProblems(page), []);
+  assert.deepEqual(lostPageProblems(built), ['404.html has no single h1', '404.html has no link to /', '404.html loads the app, which would replace its text']);
+  assert.deepEqual(lostPageProblems(null), ['404.html is missing']);
+  assert.throws(() => lostPage('<body></body>', texts), /the built 404\.html has no/);
+});
+
+test('test 2301: the sitemap of the documentation gives each page the day its file last changed in git, and no date where the clone does not hold the history (control)', async () => {
+  await inTemp(async (dir) => {
+    const repo = join(dir, 'repo');
+    const commitOn = (day: string, files: string[]): void => {
+      for (const file of files) write(repo, file, `${day}\n`);
+      git(repo, 'add', '-A');
+      execFileSync('git', ['commit', '-q', '-m', day], { cwd: repo, env: { ...GIT_ENV, GIT_COMMITTER_DATE: `${day}T12:00:00Z` } });
+    };
+    mkdirSync(repo);
+    git(repo, 'init', '-q', '-b', 'main');
+    commitOn('2026-01-02', ['docs/index.md', 'docs/install.md']);
+    commitOn('2026-03-04', ['docs/install.md', 'README.md']);
+    assert.deepEqual([...changedOn(repo, 'docs')].sort(), [['docs/index.md', '2026-01-02'], ['docs/install.md', '2026-03-04']]);
+    git(dir, 'clone', '-q', '--depth', '1', pathToFileURL(repo).href, 'shallow');
+    assert.deepEqual([...changedOn(join(dir, 'shallow'), 'docs')], []);
+    assert.deepEqual([...changedOn(dir, 'docs')], []);
+  });
+  const pages = [{ url: 'https://x/', source: 'docs/index.md' }, { url: 'https://x/install.html', source: 'docs/install.md' }];
+  const dates = new Map([['docs/index.md', '2026-01-02'], ['docs/install.md', '2026-03-04']]);
+  const map = (first: string, second: string): string => `<urlset><url><loc>https://x/</loc>${first}</url><url><loc>https://x/install.html</loc>${second}</url></urlset>`;
+  const whole = map('<lastmod>2026-01-02</lastmod>', '<lastmod>2026-03-04</lastmod>');
+  assert.deepEqual(sitemapProblems(whole, pages, dates), []);
+  assert.deepEqual(sitemapProblems(map('', ''), pages, new Map()), []);
+  assert.deepEqual(sitemapProblems(map('', '<lastmod>2026-01-02</lastmod>'), pages, dates), ['sitemap.xml dates https://x/ not at all, and docs/index.md changed on 2026-01-02', 'sitemap.xml dates https://x/install.html 2026-01-02, and docs/install.md changed on 2026-03-04']);
+  assert.deepEqual(sitemapProblems(whole, pages, new Map()), ['sitemap.xml dates https://x/ 2026-01-02, and docs/index.md has no date in git', 'sitemap.xml dates https://x/install.html 2026-03-04, and docs/install.md has no date in git']);
+  assert.deepEqual(sitemapProblems('<urlset></urlset>', pages.slice(0, 1), dates), ['sitemap.xml does not hold https://x/']);
+  assert.deepEqual(sitemapProblems(null, pages, dates), ['sitemap.xml is missing']);
+});
+
+test('test 2302: no font of the two sites takes the place of another after the first paint, which would move the text of the page', () => {
+  const faces = [...read('site/theme/fonts.css').matchAll(/@font-face \{([^}]*)\}/g)].map((match) => match[1]!);
+  assert.equal(faces.length, 2);
+  for (const face of faces) assert.match(face, /\bfont-display: optional;/);
+});
+
+test('test 2260: a description that holds </script> stays whole inside the structured data of a page, and cuts the block short when it is written as it is (control)', () => {
+  const graph = { '@graph': [{ '@type': 'TechArticle', description: 'A page about </script> and <b>.' }] };
+  const page = (text: string): string => `<head><script type="application/ld+json">${text}</script></head>`;
+  assert.deepEqual(jsonLdOf(page(jsonLdText(graph)), 'a.html'), { nodes: graph['@graph'], problems: [] });
+  assert.match(jsonLdOf(page(JSON.stringify(graph)), 'a.html').problems[0]!, /^a\.html: the JSON-LD does not parse/);
+  for (const config of ['site/.vitepress/config.ts', 'site/landing/.vitepress/config.ts']) assert.match(read(config), /jsonLdText\(/, `${config} writes its structured data through jsonLdText`);
 });

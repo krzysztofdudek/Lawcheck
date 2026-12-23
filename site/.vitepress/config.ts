@@ -18,15 +18,24 @@ import {
   viteShared,
 } from '../theme/brand.ts';
 import { cardHead, twitterHead } from '../theme/card.mjs';
+import { changedOn } from '../theme/dates.mjs';
 import { describe } from '../theme/describe.ts';
 import { chapterOf } from '../theme/film.ts';
-import { AUTHOR, copyIcons, iconHead, SOFTWARE_ID } from '../theme/seo.mjs';
+import { lostPage } from '../theme/lost.mjs';
+import { AUTHOR, copyIcons, iconHead, jsonLdText, SOFTWARE_ID } from '../theme/seo.mjs';
 
 const HOME_TITLE = 'Lawcheck documentation';
 const HOME_DESCRIPTION = 'The documentation of Lawcheck: install, quick start, guides for Claude Code, other agents and CI, every command, and what each code in the output means.';
 
 // The landing page's description; a page of the docs may not repeat it.
 const PROMISE = manifest.description.slice(manifest.description.indexOf('. ') + 2).split(/(?<=[.!?])\s+/);
+
+const LOST = 'This page is not in the documentation';
+const LOST_HOME = 'Documentation home';
+const BRAND = `lawcheck ${manifest.version}`;
+
+const dates: Map<string, string> = changedOn(REPOSITORY, 'docs');
+const dateOf = (url: string): string | undefined => dates.get(`docs/${url === '' ? 'index' : url.replace(/\.html$/, '')}.md`);
 
 const pageId = (relativePath: string): string => relativePath.replace(/\.md$/, '');
 const canonicalOf = (id: string): string => (id === 'index' ? CANONICAL.docs : `${CANONICAL.docs}${id}.html`);
@@ -80,7 +89,7 @@ const WEBSITE_ID = `${CANONICAL.docs}#website`;
 
 function structured(head: { name: string; description: string }, url: string): string {
   const site = { isPartOf: { '@id': WEBSITE_ID }, about: { '@id': SOFTWARE_ID }, author: AUTHOR };
-  return JSON.stringify({
+  return jsonLdText({
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', '@id': WEBSITE_ID, name: HOME_TITLE, url: CANONICAL.docs, description: HOME_DESCRIPTION },
@@ -108,7 +117,11 @@ export default defineConfig({
   titleTemplate: ':title | Lawcheck docs',
   description: manifest.description,
   appearance: 'dark',
-  sitemap: { hostname: CANONICAL.docs },
+  sitemap: {
+    hostname: CANONICAL.docs,
+    lastmodDateOnly: true,
+    transformItems: (items) => items.map((item) => ({ ...item, lastmod: dateOf(item.url) })),
+  },
   markdown: { theme: codeThemeOfBrand, config: collectOutline },
   head: [
     ...iconHead(),
@@ -176,13 +189,16 @@ export default defineConfig({
       for (const tag of ['main', 'footer']) if ((html.match(new RegExp(`<${tag}[\\s>]`, 'g')) ?? []).length !== 1) problems.push(`${name}: the page has not exactly one ${tag}`);
     }
     if (problems.length > 0) throw new Error(`docs site: the head of a page is wrong\n${problems.join('\n')}`);
+    const lost = join(site.outDir, '404.html');
+    const links = [{ href: '/', text: LOST_HOME }, { href: LINK.landing, text: 'lawcheck.dev' }, { href: GITHUB, text: 'GitHub' }];
+    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: BRAND, heading: LOST, text: 'Its address may have changed. The menu of the home page lists every page.', links }));
     copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
     writeFileSync(join(site.outDir, 'llms.txt'), llms());
     writeFileSync(join(site.outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.docs}sitemap.xml\n`);
   },
   themeConfig: {
-    siteTitle: `lawcheck ${manifest.version}`,
+    siteTitle: BRAND,
     nav: [
       { text: 'lawcheck.dev', link: LINK.landing, target: '_self', rel: '' },
       { text: 'GitHub', link: GITHUB },
@@ -190,7 +206,7 @@ export default defineConfig({
     search: { provider: 'local' },
     footer: { message: 'Lawcheck is released under the MIT license.', copyright: `Copyright © 2026 <a href="${AUTHOR.url}">${AUTHOR.name}</a>` },
     docFooter: { prev: false, next: false },
-    notFound: { title: 'This page is not in the documentation', quote: '', linkLabel: 'Documentation home', linkText: 'Documentation home' },
+    notFound: { title: LOST, quote: '', linkLabel: LOST_HOME, linkText: LOST_HOME },
     sidebar: [...new Set(topics.map((t) => t.section))].map((section) => ({
       text: section,
       items: topics.filter((t) => t.section === section).map((t) => ({ text: t.title, link: t.id === 'index' ? '/' : `/${t.id}` })),

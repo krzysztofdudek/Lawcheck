@@ -96,9 +96,74 @@ A non-empty `required` needs at least one pattern without `!`. A pattern that br
 
 ## ignored
 
-`ignored` lists the patterns of the files that the law leaves out. A file that a pattern of `ignored` matches has no type, even when the paths of a type match it. No rule judges an ignored file. Lawcheck reads no [waiver](concepts.md#waiver) in it. An ignored file is never `untyped-file`. A use of an ignored file is a use of a file with no type. A `may_use` list in force forbids that use (section "may_use" below).
+`ignored` lists the patterns of the files that the law leaves out. A file that a pattern of `ignored` matches has no type, even when the paths of a type match it. No rule judges an ignored file. Lawcheck reads no [waiver](concepts.md#waiver) in it. An ignored file is never `untyped-file`. A `may_use` list in force forbids each use of an ignored file (section "A use of an ignored file" below).
 
-`ignored` suits generated code inside a folder under `required`. An example is `ignored: ["src/gen/**"]`. A non-empty `ignored` needs at least one pattern without `!`.
+`ignored` suits generated code inside a folder under `required`, when no code with a list uses it. An example is `ignored: ["src/gen/**"]`. A non-empty `ignored` needs at least one pattern without `!`.
+
+### A use of an ignored file
+
+A `may_use` list names types, and an ignored file has none. So no list can allow a use of it, and Lawcheck reports the use as [`forbidden-use`](codes.md#forbidden-use). Use this to keep code away from a folder. When code may import the files, give them a type instead.
+
+In this repository, `.repos/` holds copies of other repositories that the agent reads. The build writes `src/generated/`, which `.gitignore` names. `src/web/button.ts` imports from both and from a stylesheet:
+
+```ts
+import { kit } from '../../.repos/kit/button';
+import './button.css';
+import { icons } from '../generated/icons';
+
+export const button = kit + icons.save;
+```
+
+The law ignores the copies and the stylesheets:
+
+```yaml
+lawcheck: 0.1.0
+
+ignored: [".repos/**", "src/**/*.css"]
+
+types:
+  web:
+    about: The pages and their parts.
+    paths: ["src/web/**"]
+    may_use: [web]
+```
+
+```text
+$ lawcheck check src/web/button.ts
+```
+
+```output
+lawcheck: FAIL  2 errors in 1 named file, 1 unresolved use
+
+src/web/button.ts:1  error[forbidden-use]  web may not use .repos/kit/button.ts, which has no type; its may_use is [web]
+  why:  a type's may_use names every type its files may use
+src/web/button.ts:2  error[forbidden-use]  web may not use src/web/button.css, which has no type; its may_use is [web]
+
+next: fix src/web/button.ts:1
+```
+
+- Line 1 is a ban this team wants. `ignored` and the list hold it together, so "never import from `.repos`" needs no [script rule](concepts.md#script-rule).
+- Line 2 is an import the team wants to keep, so the stylesheets need a type.
+- Line 3 names a file that git does not list. Lawcheck cannot tell its type, so it counts the use as unresolved and fails nothing ([Unresolved uses](languages.md#unresolved-uses)).
+
+This law gives the stylesheets a type, takes them out of `web` and names the new type in the list of `web`:
+
+```yaml
+lawcheck: 0.1.0
+
+ignored: [".repos/**"]
+
+types:
+  web:
+    about: The pages and their parts.
+    paths: ["src/web/**", "!src/**/*.css"]
+    may_use: [web, style]
+  style:
+    about: The stylesheets, which the pages import.
+    paths: ["src/**/*.css"]
+```
+
+The check now reports line 1 alone. Text files such as `.svg` and `.json` work the same way. A binary file, such as a `.png`, needs no type, because Lawcheck judges no use of it.
 
 ## rules
 
@@ -173,6 +238,59 @@ The target of a use is the file it points to. A list in force works this way:
 - each id of the list must be a type of the law.
 
 Lawcheck does not judge a use of a binary file. It does not judge a file's use of itself either. Lawcheck reports each use that the list in force does not allow as the finding `forbidden-use`. `lawcheck docs languages` lists, for each language, the forms of a use that Lawcheck reads.
+
+### Layers inside one application
+
+A list that names a type allows its subtypes too. So a layer whose list names its own application may use every layer of it.
+
+Take a shop in `apps/shop/`. Its settings, `shop.config.ts`, and its `schema/` lie outside `src/`. The database code needs both, and it may not use the services. With `may_use: [shop-db, shop]` it could use the services as well. Give the files outside `src/` a subtype of their own, here `shop-base`, and name that one:
+
+```yaml
+lawcheck: 0.1.0
+
+types:
+  shop:
+    about: The shop, one application.
+    paths: ["apps/shop/**"]
+    types:
+      shop-base:
+        about: The settings and the schema, which lie outside src.
+        paths: ["apps/shop/*", "apps/shop/schema/**"]
+        may_use: [shop-base]
+      shop-db:
+        about: The database access.
+        paths: ["apps/shop/src/db/**"]
+        may_use: [shop-db, shop-base]
+      shop-services:
+        about: The business logic.
+        paths: ["apps/shop/src/services/**"]
+        may_use: [shop-services, shop-db, shop-base]
+```
+
+`apps/shop/src/db/orders.ts` imports the settings, the schema and a service:
+
+```ts
+import { url } from '../../shop.config';
+import { orders } from '../../schema/orders';
+import { total } from '../services/total';
+
+export const find = [url, orders, total];
+```
+
+```text
+$ lawcheck check apps/shop
+```
+
+```output
+lawcheck: FAIL  1 error in 5 named files
+
+apps/shop/src/db/orders.ts:3  error[forbidden-use]  shop-db may not use shop-services (apps/shop/src/services/total.ts); its may_use is [shop-db, shop-base]
+  why:  a type's may_use names every type its files may use
+
+next: fix apps/shop/src/db/orders.ts:3
+```
+
+`apps/shop/src/main.ts`, which starts the shop, matches no subtype, so its type is `shop`. `shop` has no list, and `main.ts` may use every layer. No layer names `shop`, so none may use `main.ts`.
 
 ### types
 

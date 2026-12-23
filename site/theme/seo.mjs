@@ -199,6 +199,9 @@ export function authorProblems(html, page) {
   return link.test(footer) ? [] : [`${page}: the name ${AUTHOR.name} in the footer is not a link to ${AUTHOR.url}`];
 }
 
+// A browser ends a script block at the first </script>, also inside a string of its JSON, so each < is written as the escape that JSON reads back.
+export const jsonLdText = (graph) => JSON.stringify(graph).replace(/</g, '\\u003c');
+
 export function jsonLdOf(html, page) {
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => match[1]);
   if (blocks.length !== 1) return { nodes: [], problems: [`${page} has ${blocks.length} JSON-LD blocks, not one`] };

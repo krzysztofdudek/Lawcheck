@@ -72,7 +72,7 @@ function hookDocument(stdout: string): { problem: string | null; document: unkno
 function documentOf(ended: Ended): { problems: Problem[]; document: unknown } {
   const { start, code, signal, stdout, overran } = ended;
   let found: { problem: string | null; document: unknown } = { problem: null, document: undefined };
-  if (start.kind === 'cli' && start.args.includes('--json') && !overran && signal === null && !ended.caught) found = jsonProblem(stdout, code);
+  if (start.kind === 'cli' && start.args.includes('--json') && !overran && signal === null && !ended.caught) found = jsonProblem(stdout, code, ended.expect.schemas);
   if (start.kind === 'hook' && stdout !== '') found = hookDocument(stdout);
   return { problems: found.problem === null ? [] : [['harness-3', found.problem]], document: found.document };
 }

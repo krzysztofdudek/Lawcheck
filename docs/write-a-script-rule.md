@@ -8,7 +8,7 @@ The outputs below come from a repository with three files under `src/`:
 - the second line of `src/core/price.ts` calls `fetch()` too;
 - `src/core/tax.ts` makes no such call.
 
-Step 13 adds a fourth file.
+Three more files come in steps 13, 15 and 16.
 
 The law gives `src/**/*.ts` the type `source`. Its subtypes are `api` for `src/api/` and `core` for `src/core/` ([Types for an existing project](types-for-a-project.md)).
 
@@ -319,11 +319,135 @@ A check of named files does not run such a rule, and a note says so. A [waiver](
 
 `lawcheck try key-files` runs the rule alone. Before it is in the law, run `lawcheck try --rule-file drafts/key-files.mjs --project`.
 
+## 15. List the outside modules a file may use
+
+This step goes on in the repository of step 13. A [`may_use`](law.md#may-use) list names types of the repository. It says nothing about a package, or about a module of Node such as `node:fs`. A script rule can hold a list of those. `file.uses()` tells the rule that a use leaves the repository, but not which module it names, so the rule reads the imports from the tree.
+
+Put the reading into a helper, `.lawcheck/rules/lib/imports.mjs`, because the next step needs it too. For each `import`, `export ... from`, `import()` and `require()` of a TypeScript or JavaScript file, it gives the line, the module and the names taken from it:
+
+```js
+const field = (node, name) => node.children.find((child) => child.field === name);
+
+export async function importsOf(file) {
+  const { root } = await file.tree();
+  if (root === null) return [];
+  const textOf = (node) => file.text.slice(node.start, node.end);
+  const found = [];
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    const loads = node.type === 'call_expression' && ['import', 'require'].includes(textOf(field(node, 'function')));
+    const source = loads ? field(node, 'arguments').children.find((child) => child.type === 'string') : field(node, 'source');
+    if (source?.type === 'string') found.push({ line: node.line, from: textOf(source).slice(1, -1), names: namesIn(node, textOf) });
+    stack.push(...node.children);
+  }
+  return found;
+}
+
+function namesIn(node, textOf) {
+  if (node.type === 'import_specifier' || node.type === 'export_specifier') return [{ line: node.line, name: textOf(field(node, 'name')) }];
+  return node.children.flatMap((child) => namesIn(child, textOf));
+}
+```
+
+The rule `outside-modules` holds the list. Write `.lawcheck/rules/outside-modules.mjs`:
+
+```js
+import { importsOf } from './lib/imports.mjs';
+
+const ALLOWED = ['zod'];
+
+const packageOf = (from) => from.split('/').slice(0, from.startsWith('@') ? 2 : 1).join('/');
+
+export async function check({ files: [file] }) {
+  const outside = (await importsOf(file)).filter(({ from }) => !from.startsWith('.'));
+  return outside
+    .filter(({ from }) => !ALLOWED.includes(packageOf(from)))
+    .map(({ line, from }) => ({ line, message: `imports ${from}, and from outside only ${ALLOWED.join(', ')} may be used here` }));
+}
+```
+
+`packageOf` turns `zod/mini` into `zod`, and `@shop/money/round` into `@shop/money`. The rule takes a module that starts with `.` for a file of the repository. When your project has an alias for its own files, such as `@/`, leave that out in the same line.
+
+Give the rule its entry under `rules`, and add `outside-modules` to the `rules` of `core`:
+
+```yaml
+  outside-modules:
+    why: The business logic runs in the browser too, so it needs nothing of Node.
+```
+
+Add `src/core/receipt.ts`:
+
+```ts
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { rate } from './price';
+
+export const receipt = [readFileSync, z, rate];
+```
+
+```text
+$ lawcheck try outside-modules
+```
+
+```output
+lawcheck: try outside-modules (script rule, enforced)  1 finding in 1 of 4 files
+
+src/core/receipt.ts:1  error[outside-modules]  imports node:fs, and from outside only zod may be used here
+  why:  The business logic runs in the browser too, so it needs nothing of Node.
+```
+
+A type whose files need another list gets a rule of its own, with the same helper.
+
+## 16. Read the names a file imports
+
+`may_use` allows a whole file. A rule can forbid one name of it. Say that `src/core/price.ts` also exports `resetForTests`, which its tests call and no other code may. The helper of step 15 gives the names, so `.lawcheck/rules/no-test-names.mjs` is short:
+
+```js
+import { importsOf } from './lib/imports.mjs';
+
+export async function check({ files: [file] }) {
+  const taken = (await importsOf(file)).flatMap(({ from, names }) => names.map((entry) => ({ ...entry, from })));
+  return taken.filter(({ name }) => name.endsWith('ForTests')).map(({ line, name, from }) => ({ line, message: `takes ${name} from ${from}, which only a test may do` }));
+}
+```
+
+Add its entry, and list it on `source`, whose rules also bind the files of `api` and `core`:
+
+```yaml
+  no-test-names:
+    why: A name that ends with ForTests changes the state of a module while it runs.
+```
+
+`src/api/refunds.ts` takes the name under another one:
+
+```ts
+import {
+  rate,
+  resetForTests as reset,
+} from '../core/price';
+
+export const refund = [rate, reset];
+```
+
+```text
+$ lawcheck try no-test-names
+```
+
+```output
+lawcheck: try no-test-names (script rule, enforced)  1 finding in 1 of 6 files
+
+src/api/refunds.ts:3  error[no-test-names]  takes resetForTests from ../core/price, which only a test may do
+  why:  A name that ends with ForTests changes the state of a module while it runs.
+```
+
+The finding gives the name as `price.ts` exports it. The helper gives no name for a default import or for `import * as price`, so the rule does not see `price.resetForTests`. The node types come from the grammar of TypeScript, and a rule for another language needs those of its own.
+
 ## If it goes wrong
 
 - Lawcheck prints `rule-crashed`, and the message says the rule cannot find a package: the rule imports a package that no `node_modules` below the [root of the law](concepts.md#law) holds. A rule may read files only below the root and in Lawcheck's own folder, the folder where the `lawcheck` package is installed. A monorepo can keep its packages in a `node_modules` above the root, and a rule cannot load them from there. Install the package below the root, or write the code in `.lawcheck/rules/lib/`.
 - Lawcheck prints `rule-crashed`, and the message holds `passes 30 seconds`: one call of `check` on one file took longer than 30 seconds. Loading the rule module has its own limit of 30 seconds. Make the rule do less work per file.
-- Lawcheck prints `rules-too-slow`: the script rules of one run took over 600 seconds together. List the rule on fewer types, or narrow their paths.
+- Lawcheck prints `rules-too-slow`: the script rules of one run took over 600 seconds together. Make the rules that "had not finished" faster, or list them on fewer types. A rule that "had not started" was waiting for its turn, so leave it as it is ([rules-too-slow](codes.md#rules-too-slow)).
 - Lawcheck prints `rule-crashed` with `writes` or `reads` and a path: the rule wrote a file, or read outside the root. Lawcheck stopped it. A rule may write no file. It may read no file outside the root and Lawcheck's own folder.
 - The rule finds nothing in a file where you expected a finding: the file has no type that lists the rule. `lawcheck explain <path>` shows its rules.
 - `lawcheck try no-fetch` stops with [`usage`](codes.md#usage): no file has a type that lists the rule. Name the files, or list the rule on a type as in [Add the rule to the law](#_1-add-the-rule-to-the-law).
