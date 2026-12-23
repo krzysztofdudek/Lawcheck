@@ -1011,3 +1011,14 @@ The job `papers` of the gate counts the hashes again. An entry whose hash differ
 - **Nothing private is kept.** The file holds counts, hashes and verdicts. The repositories and their findings are printed and never written. The repository is public, so the file takes no free text, and a page is named only when git holds it.
 
 What it gives up: the hash of `projects` covers `dist/` and not the packages Lawcheck depends on, so a new version of one of them leaves the entry fresh. The hash of `reviewers` covers what is sent and not how the answer is read. The hash of `texts` covers the pages that were named, so a page nobody named is not missed.
+
+## 258. The setup skill leaves to a linter what the linter stops
+
+Every rule has one guard. The setup skill writes no script for a written rule that a linter of the repository already stops. Two conditions hold:
+
+- The linter really stops a breach. Its rule is switched on, it gives an error and no warning, and the linter runs in the project's own checks: CI, a git hook, or the script the project names for its checks. A mention in a settings file is not enough. A rule that misses one of these is treated like any other written rule.
+- The user knows it and can choose otherwise. The final message names each such rule under **Not checked**, with the file that enforces it, and says that Lawcheck can hold it too. When the user asks for that, the skill writes the rule as it writes any other.
+
+Why: a second guard of the same rule finds nothing new. Each breach shows twice, and a change of the rule has to be made in two places.
+
+What it gives up: `lawcheck check` alone does not show a breach of such a rule. When the project later switches the linter's rule off, or takes the linter out of its checks, nothing stops the breach, and Lawcheck does not say so.

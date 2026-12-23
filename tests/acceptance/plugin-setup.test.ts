@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { ROOT } from './helpers.ts';
+import { inTemp, lawcheck, newRepository, ROOT, write } from './helpers.ts';
+import { blocksOf } from '../contract/docs-blocks.ts';
 import { SKILL, SKILL_TEXT } from './plugin-shared.ts';
 
 function skillFiles(dir = SKILL): string[] {
@@ -126,6 +128,79 @@ test('test 2311: the setup skill writes the first law and nothing else: it holds
   ]) assert.ok(skill.includes(sentence), `SKILL.md lacks "${sentence}"`);
   assert.equal(skill.split('Drawing Board').length, 2, 'one sentence names Drawing Board');
   for (const page of ['agent-setup', 'plugin', 'claude-code', 'codex-cli', 'copilot-cli', 'files']) assert.doesNotMatch(readFileSync(join(ROOT, 'docs', `${page}.md`), 'utf8'), /advice\.md|target\.md|asks? for advice/, `docs/${page}.md speaks of a mode the skill does not have`);
+});
+
+const AFTER_TRIALS: [string, string, string][] = [
+  ['2430', '1. Before anything', 'Give this way only when the project has a `package.json`.'],
+  ['2430', '2. Read what is written down', 'Read each of these files to its last line, never only its start or the lines a search finds'],
+  ['2430', '3. Choose the root', 'Ask the user before `lawcheck init` when they lie in more than one folder. Otherwise put the law at the top and ask nothing, also when all the code sits below one folder, such as `src/`.'],
+  ['2430', '4. Describe the files as types', 'In a repository of several packages, projects or apps, each is a unit. In a repository of one, and in a package that holds most of the code, each folder directly below the source folder is a unit'],
+  ['2430', '4. Describe the files as types', 'It is one unit only when it has no folders.'],
+  ['2430', '4. Describe the files as types', 'Split a unit further only where a written rule of step 2 names folders inside it'],
+  ['2430', '4. Describe the files as types', 'never split it into its models, its database scripts and its data'],
+  ['2430', '4. Describe the files as types', 'Write `paths` by folder, such as `tools/**`, never by the ending of one language, such as `tools/**/*.rb`.'],
+  ['2430', '7. Find the written rules the code breaks', 'Never tell the user that the law cannot hold a written rule before you did this.'],
+  ['2430', '7. Find the written rules the code breaks', "A use that the rule's own exception allows breaks nothing: ask only about the other uses."],
+  ['2430', '8. Write the rules', 'A rule that a linter stops gets no script either, unless the user asks for it.'],
+  ['2430', '8. Write the rules', "gives an error and no warning, and the project's own checks run the linter"],
+  ['2430', '8. Write the rules', 'A mention in a settings file is not enough.'],
+  ['2430', '10. Explain, and ask', 'take the option you recommended, and list it under **I decided**, never under **You decided**.'],
+  ['2430', '10. Explain, and ask', "keep to the user's words, and say under **You decided** what that changes for the one."],
+  ['2430', '11. Finish', 'copied from the `law` line of `lawcheck doctor`'],
+  ['2430', '11. Finish', 'each name and each count of the last lines `untyped:`'],
+  ['2430', '11. Finish', 'each written rule left to a linter, with the file that enforces it and the words that Lawcheck can hold it too when the user says so.'],
+];
+
+test('test 2430: the setup page reads each file to its end, asks about the root only when manifests lie in several folders, says where a unit starts and that only a written rule splits it, writes paths by folder, leaves to a linter only a rule that the linter stops, and says what an answer decides', () => {
+  const page = readFileSync(join(ROOT, 'docs', 'agent-setup.md'), 'utf8');
+  assert.deepEqual(missingSentences(page, AFTER_TRIALS), []);
+  assert.ok(SKILL_TEXT('SKILL.md').includes('give this way only when the project has a `package.json`'), 'the skill gives the install into the project under the same condition');
+});
+
+// The measurement of the page: its script reads the JSON of a full check by a candidate from a folder.
+async function measuredBy(dir: string, repo: string, candidate: string): Promise<string[]> {
+  const script = blocksOf(readFileSync(join(ROOT, 'docs', 'agent-setup.md'), 'utf8')).find(({ key }) => key === 'block 1 under "Measure a law that is not in force"');
+  assert.ok(script, 'the page holds the script of the measurement');
+  write(dir, 'keep/uses.mjs', `${script.text}\n`);
+  write(dir, 'keep/candidate/law.yaml', candidate);
+  const run = await lawcheck(repo, ['check', '--full', '--base', 'HEAD', '--law', join(dir, 'keep', 'candidate'), '--json']);
+  return execFileSync(process.execPath, [join(dir, 'keep', 'uses.mjs')], { input: run.stdout, encoding: 'utf8' }).trimEnd().split('\n');
+}
+
+// One file name for each language and each ending that differs in the script of the page.
+const CODE = ['a.ts', 'a.tsx', 'a.mts', 'a.js', 'a.cjs', 'a.jsx', 'a.vue', 'a.svelte', 'a.py', 'a.go', 'a.rs', 'a.java', 'a.kt', 'a.kts', 'a.cs', 'a.c', 'a.h', 'a.cpp', 'a.cc', 'a.hpp', 'a.php', 'a.rb', 'a.rake', 'a.css', 'a.scss', 'a.html', 'a.swift', 'a.sh', 'a.bash', 'a.zsh', 'a.bats'];
+const untypedLines = (table: string[]): string[] => table.filter((line) => line.startsWith('untyped: ')).sort();
+
+test('test 2431: the measurement of the setup page names each code file without a type in every language Lawcheck reads, counts the other files by folder, counts the code files by folder past 40 of them, and shows no binary and no ignored file', async () => {
+  const required = /^required: .*$/m.exec(sectionOf(readFileSync(join(ROOT, 'docs', 'agent-setup.md'), 'utf8'), '5. Measure the uses between types'))?.[0];
+  assert.ok(required, 'the candidate of step 5 has a required');
+  await inTemp(async (dir) => {
+    const named = CODE.map((name) => `tools/gen/${name}`);
+    const notes = Array.from({ length: 60 }, (_, i) => `notes/${i % 2}/${i}.txt`);
+    const files = [...named, ...notes, 'vendor/v.js'];
+    const repo = newRepository(dir, { ...Object.fromEntries(files.map((path) => [path, '\n'])), 'src/a.ts': 'export const a = 1;\n', 'images/a.png': '\0\0' });
+    const law = 'lawcheck: 0.1.0\n\nignored: ["vendor/**"]\n\ntypes:\n  src:\n    paths: ["src/**"]\n';
+    write(repo, '.lawcheck/law.yaml', law);
+    const candidate = law.replace('\nignored', `\n${required}\nignored`);
+    const others = ['untyped: other files in ./  1 file', 'untyped: other files in notes/  60 files'];
+    assert.deepEqual(untypedLines(await measuredBy(dir, repo, candidate)), [...named.map((path) => `untyped: ${path}  1 file`), ...others].sort());
+    assert.match((await lawcheck(repo, ['doctor'])).stdout, new RegExp(`^ok  types  1 of ${CODE.length + 1} code files has a type;`, 'm'), 'doctor takes the same files for code');
+    for (let i = 0; i < 10; i++) write(repo, `tools/more/deep/${i}.py`, '\n');
+    assert.deepEqual(untypedLines(await measuredBy(dir, repo, candidate)), [`untyped: code files in tools/gen/  ${CODE.length} files`, 'untyped: code files in tools/more/  10 files', ...others].sort());
+  });
+});
+
+test('test 2432: a written rule between two folders of one package shows in the measurement of the setup page only once each folder is a type of its own', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { 'shop/pricing/sum.ts': "import { view } from '../screens/view';\n\nexport const sum = view;\n", 'shop/screens/view.ts': 'export const view = 1;\n', 'shop/index.ts': 'export {};\n' });
+    const law = (types: string): string => `lawcheck: 0.1.0\n\ntypes:\n${types}`;
+    const type = (id: string, paths: string): string => `  ${id}:\n    paths: [${paths}]\n    may_use: [${id}]\n`;
+    const whole = law(type('shop', '"shop/**"'));
+    write(repo, '.lawcheck/law.yaml', whole);
+    assert.deepEqual(await measuredBy(dir, repo, whole), ['unresolved uses: none']);
+    const split = law(type('shop', '"shop/**", "!shop/pricing/**", "!shop/screens/**"') + type('shop-pricing', '"shop/pricing/**"') + type('shop-screens', '"shop/screens/**"'));
+    assert.deepEqual(await measuredBy(dir, repo, split), ['shop-pricing -> shop-screens  1 file  1 use', '  shop/pricing/sum.ts:1', 'unresolved uses: none']);
+  });
 });
 
 test('test 1352: package.json, the marketplace, its plugin entry and the three plugin manifests open with the same promise, and every plugin manifest names https://lawcheck.dev as its homepage', () => {

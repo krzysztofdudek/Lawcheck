@@ -1616,22 +1616,6 @@
     "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
   },
   {
-    "id": "parser-prints-its-end",
-    "promise": "test 2350",
-    "file": "src/parser/tree.ts",
-    "find": "return super.init({ printErr: () => undefined });",
-    "replace": "return super.init();",
-    "killedBy": "test 2350: a parser that reaches the end of its memory in the command says so in the result alone, and prints nothing beside it"
-  },
-  {
-    "id": "runner-waits-for-nothing",
-    "promise": "S2-6",
-    "file": "src/runner/runner.ts",
-    "find": "while (!reported && Date.now() < until && leftBehind())",
-    "replace": "while (!reported && Date.now() < until)",
-    "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
-  },
-  {
     "id": "idle-thread-holds",
     "promise": "test 2284",
     "file": "src/adapters/readers/parse-pool.ts",
@@ -1798,6 +1782,22 @@
     "find": "if (left.length === 0) return { uses, inPart: this.inPartOf(uses.keys()), unreadable: [] };",
     "replace": "if (left.length === 0) return { uses, inPart: new Map(), unreadable: [] };",
     "killedBy": "test 2342: the files a type has read in part are one warning in portions of one file and of all, also when a rule asks for their uses before may_use does"
+  },
+  {
+    "id": "parser-prints-its-end",
+    "promise": "test 2350",
+    "file": "src/parser/tree.ts",
+    "find": "return super.init({ printErr: () => undefined });",
+    "replace": "return super.init();",
+    "killedBy": "test 2350: a parser that reaches the end of its memory in the command says so in the result alone, and prints nothing beside it"
+  },
+  {
+    "id": "runner-waits-for-nothing",
+    "promise": "S2-6",
+    "file": "src/runner/runner.ts",
+    "find": "while (!reported && Date.now() < until && leftBehind())",
+    "replace": "while (!reported && Date.now() < until)",
+    "killedBy": "S2-6: a rule that leaves nothing running adds no wait: one file judged by it takes the time of a run that starts no rule, plus starting the runner"
   },
   {
     "id": "session-passes-without-prime",
