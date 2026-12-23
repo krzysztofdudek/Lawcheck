@@ -11,6 +11,7 @@ import type { Forbidden } from '../uses/judge-uses.js';
 import type { NotRead } from '../uses/not-read.js';
 import { waive } from '../waivers/waivers.js';
 import type { Waiver, WaiversRead } from '../waivers/waivers.js';
+import { withAmount } from '../text/numbers.js';
 import { present } from '../text/present.js';
 
 export interface BuiltIn {
@@ -34,6 +35,8 @@ export interface JudgedRun {
   base: string | null;
   mode: Report['mode'];
   strict: boolean;
+  // A run by a law that is not in force records nothing, so a missing review is a warning, as for named files.
+  unrecorded?: boolean;
 }
 
 export interface FoundInRun {
@@ -50,6 +53,9 @@ interface PlacedAt {
   file: string;
   line?: number;
   message: string;
+  // The message to compare with the base, where it is not the one to show.
+  said?: string;
+  amount?: number;
   stops: boolean;
   type?: string;
   debt?: boolean;
@@ -89,21 +95,26 @@ class Places {
   }
 
   place(placed: Placed): void {
-    const { code, rule, file, line, message, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
+    const { code, rule, file, line, message, amount, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
     const why = placed.why === undefined ? WHY[placed.code] : placed.why;
     const severity = stops && (!debt || this.run.strict) ? 'error' : 'warning';
     const at = line === undefined ? { file } : { file, line };
-    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, why });
+    const said = placed.said === undefined ? {} : { said: placed.said };
+    const number = amount === undefined ? {} : { amount };
+    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, ...said, why });
   }
 }
 
-function placeRules(places: Places, { law, mode }: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+function placeRules(places: Places, judged: JudgedRun, { raw, builtIn, waiversOf }: FoundInRun): void {
+  const { law, mode, unrecorded = false } = judged;
   const enforced = (rule: string) => present(law.rules.get(rule)).status === 'enforced';
-  for (const { rule, file, line, message } of raw) {
+  for (const { rule, file, line, message: written, amount } of raw) {
     if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
-    places.place({ code: rule, rule, file, line, message, stops: enforced(rule), why: present(law.rules.get(rule)).why });
+    const said = { message: withAmount(written, amount), said: written };
+    places.place({ code: rule, rule, file, line, ...said, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
-  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: enforced(rule) && mode !== 'paths' });
+  const blocks = mode !== 'paths' && !unrecorded;
+  for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: blocks && enforced(rule) });
 }
 
 function placeUses(places: Places, { mode }: JudgedRun, { uses, untyped, waiversOf }: FoundInRun): void {
@@ -132,10 +143,11 @@ function usedWaivers(waivers: Waiver[]): Map<string, Waiver> {
   return used;
 }
 
-function unusedMessage(waiver: Waiver, used: Map<string, Waiver>): string {
+function unusedMessage(waiver: Waiver, used: Map<string, Waiver>): { message: string; said: string } {
   const taken = used.get(coverOf(waiver));
   const because = taken === undefined ? '' : `; the waiver on line ${taken.line} already drops the findings of that line`;
-  return `the waiver of '${waiver.rule}' drops no finding${because}`;
+  const said = `the waiver of '${waiver.rule}' drops no finding`;
+  return { message: `${said}${because}`, said };
 }
 
 function placeWaivers(places: Places, { reviewers }: JudgedRun, { file, read, added }: WaiversOfFile): WaiverEntry[] {
@@ -144,8 +156,7 @@ function placeWaivers(places: Places, { reviewers }: JudgedRun, { file, read, ad
   return read.waivers.map((waiver) => {
     const { line, rule, waived, reason } = waiver;
     if (waived === 0 && !reviewers.has(rule)) {
-      const message = unusedMessage(waiver, used);
-      places.place({ code: 'waiver-unused', rule: null, file, line, message, stops: false });
+      places.place({ code: 'waiver-unused', rule: null, file, line, ...unusedMessage(waiver, used), stops: false });
     }
     return { file, line, rule, debt: places.isDebt(file), waived, reason, added: added === null ? null : added.has(waiver) };
   });

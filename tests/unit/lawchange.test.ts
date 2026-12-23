@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lawChangeLine } from '../../dist/core/law/difference.js';
+import { lawChangeLine, lawDifference } from '../../dist/core/law/difference.js';
+import { parseLaw } from '../../dist/core/law/parse-law.js';
 import { named } from '../../dist/core/text/escapes.js';
 
 test('S7-3: a path is shown with control, format and separator characters as escapes, except the joiners', () => {
@@ -83,4 +84,43 @@ test('test 1370: S7-3, past five items, each item that loosens the law or may lo
 test('test 1370: S7-3, what the words say loosens the law goes before what may loosen it, and an added type comes after both', () => {
   const [certain, other] = ['takes the rule no-console off the type library', 'adds src/gen/** to ignored'];
   assert.deepEqual(shownItems(['adds the type special', 'changes the paths of the type a', certain!, 'changes the content of the type b', other!, 'adds the rule extra']), [certain, other, 'changes the paths of the type a', 'changes the content of the type b', 'adds the type special']);
+});
+
+function lawWith(source: string[], library: string[], deep: string[]): NonNullable<ReturnType<typeof parseLaw>['law']> {
+  const rules = (ids: string[]) => `[${ids.join(', ')}]`;
+  return parseLaw(`lawcheck: 0.1.0
+rules:
+  one:
+    why: x
+  two:
+    why: x
+types:
+  source:
+    paths: ["src/**"]
+    rules: ${rules(source)}
+    types:
+      library:
+        paths: ["src/core/**"]
+        rules: ${rules(library)}
+        types:
+          deep:
+            paths: ["src/core/deep/**"]
+            rules: ${rules(deep)}
+      command:
+        paths: ["src/cli/**"]
+`).law!;
+}
+
+test('test 1744: a rule moved to the parent type is told once, at the parent, and nothing is said to be taken off', () => {
+  assert.deepEqual(lawDifference(lawWith([], ['one'], []), lawWith(['one'], [], [])), ['puts the rule one on the type source']);
+});
+
+test('test 1745: a rule moved down from the parent is told as taken off the parent alone', () => {
+  assert.deepEqual(lawDifference(lawWith(['one'], [], []), lawWith([], ['one'], [])), ['takes the rule one off the type source']);
+});
+
+test('test 1746: a gain or a loss is told at the highest type that has it, and a rule listed twice binds once', () => {
+  assert.deepEqual(lawDifference(lawWith(['one'], ['one'], []), lawWith(['one'], [], [])), []);
+  assert.deepEqual(lawDifference(lawWith([], ['two'], ['two']), lawWith([], [], [])), ['takes the rule two off the type library']);
+  assert.deepEqual(lawDifference(lawWith([], [], []), lawWith([], ['two'], ['two'])), ['puts the rule two on the type library']);
 });

@@ -22,7 +22,7 @@ test('test 300: S7-3, a rule taken off a type while the change breaks it is said
     assert.deepEqual(secondLines(run.stdout), [GENERIC, `${PREFIX}takes the rule no-console off the type library`]);
     assert.equal(run.code, 0);
     const json = await check(s, '--base', 'main', '--json');
-    assert.deepEqual(JSON.parse(json.stdout).scope, { mode: 'change', base: 'main', files: 2, law_changed: true, law_changes: ['takes the rule no-console off the type library'] });
+    assert.deepEqual(JSON.parse(json.stdout).scope, { mode: 'change', base: 'main', files: 2, law_changed: true, law: null, law_changes: ['takes the rule no-console off the type library'] });
     assert.equal(json.code, 0);
   });
   await withSample(async (s) => {
@@ -205,7 +205,7 @@ test('test 1372: S7-3, a may_use or waivers change that lets a type use or waive
       async (s) => {
         write(s, '.lawcheck/law.yaml', listed(list, true));
         const json = await check(s, '--base', 'main', '--json');
-        assert.deepEqual(JSON.parse(json.stdout).scope.law_changes, ['moves the type command from source to the top of types', 'changes may_use of the type library', 'changes the paths of the type source'], name);
+        assert.deepEqual(JSON.parse(json.stdout).scope.law_changes, ['moves the type command from source to the top of types', 'takes the rule no-todo off the type command', 'changes may_use of the type library', 'changes the paths of the type source'], name);
       },
       { onMain: (s) => write(s, '.lawcheck/law.yaml', listed('[source]', false)) },
     );

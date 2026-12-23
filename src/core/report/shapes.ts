@@ -20,6 +20,12 @@ export interface Finding {
   line?: number;
   type: string;
   message: string;
+  // Set on a finding of a script rule that gave one.
+  amount?: number;
+  // For a finding with an amount that the base held too, with a smaller one: that smaller amount.
+  before?: number;
+  // The message as the text of the base would give it: with {amount} in the place of the number, and without the numbers of lines.
+  said?: string;
   why: string;
 }
 
@@ -67,4 +73,6 @@ export interface Report {
   lawChanged?: boolean;
   lawChanges?: string[];
   note?: string | null;
+  // The folder of --law or the ref of --law-from, or null.
+  law?: string | null;
 }

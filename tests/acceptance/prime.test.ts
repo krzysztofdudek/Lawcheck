@@ -2,29 +2,33 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { git, inTemp, lawcheck, newRepository, read, setRule, withR, withSample, withU, write } from './helpers.ts';
-import { example, exampleText } from '../harness/examples.ts';
-
-const block = (id: string): string[] => example(id).split('\n');
+import { exampleText } from '../harness/examples.ts';
 
 const PRIME_S = exampleText('prime-s');
-const FIRST_PART = PRIME_S.split('\n').slice(0, 19).join('\n') + '\n';
 
-function firstPart(reviewers: boolean, mayUse: boolean): string {
-  const lines = FIRST_PART.split('\n');
-  if (mayUse) lines[0] = lines[0]!.replace('the file types and the rules each type keeps', 'the file types, the rules each type keeps, and which types may use which');
-  if (reviewers) lines.splice(lines.indexOf('- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.'), 0, '- not-reviewed: fix every other finding first, then run lawcheck check --review');
-  const at = lines.indexOf('- deleting a rule, or changing its status or its why') + 1;
-  const extra = [...(mayUse ? ['- widening may_use', '- adding a pattern to ignored'] : []), ...(reviewers ? ['- lawcheck check --review --again, or --max-calls above reviewer.max_calls'] : [])];
-  lines.splice(at, 0, ...extra);
-  if (reviewers) lines[lines.length - 2] += '; a reviewer rule pays one call per file, so add --dry-run first';
+const REVIEW = '- not-reviewed: fix every other finding first, then run lawcheck check --review';
+const WIDEN = ['- widening may_use', '- adding a pattern to ignored, or taking one from required'];
+const AGAIN = '- lawcheck check --review --again, or --max-calls above reviewer.max_calls';
+const TRY_REVIEWER = '- try a reviewer rule on one file: lawcheck try <rule> <file>, with --dry-run first, since each file pays one call';
+
+// The text of prime for the sample, with the lines a law with reviewer rules or may_use adds to it.
+function said(reviewers: boolean, mayUse: boolean, counts = '4 types, 2 rules'): string {
+  const lines = PRIME_S.replace('4 types, 2 rules', counts).split('\n');
+  const before = (line: string, ...added: string[]) => lines.splice(lines.findIndex((l) => l.startsWith(line)), 0, ...added);
+  if (reviewers) before('- A check blocks on what your change brings', REVIEW);
+  if (mayUse) before('- any edit of', ...WIDEN);
+  if (reviewers) {
+    before('- any edit of', AGAIN);
+    before('More: lawcheck docs', TRY_REVIEWER);
+    const at = lines.indexOf(TRY_REVIEWER);
+    [lines[at - 1], lines[at]] = [TRY_REVIEWER, ''];
+  }
   return lines.join('\n');
 }
 
-const FULL = firstPart(true, true);
-const R_PART = block('prime-r-part');
-const U_TYPES = block('prime-u-types');
+// With a law that cannot be read there is nothing to count, so every line stands.
+const UNREAD = said(true, true).replace(' The law here: 4 types, 2 rules.', '');
 const NO_LAW = 'Lawcheck is installed, and this directory has no law (.lawcheck/law.yaml here or above).\nStart one only when the user asks for a law here, and then follow lawcheck docs agent-setup.\n';
-const SHORTENED = 'shortened to fit; lawcheck explain --type <id> shows a type in full, lawcheck explain --rule <id> a rule';
 const TEST_17 = [
   'lawcheck: ERROR  1 error',
   '',
@@ -38,15 +42,12 @@ const TEST_17 = [
 const points = (text: string) => [...text].length;
 
 test('test 100: prime in S, its JSON, and from a subdirectory', async () => {
-  assert.equal(points(FIRST_PART), 1695);
-  assert.equal(points(FULL), 1991);
-  assert.equal(FULL.split('\n').length, 24);
   await withSample(async (s) => {
     const run = await lawcheck(s, ['prime']);
     assert.equal(run.stdout, PRIME_S);
     assert.equal(run.code, 0);
     const json = await lawcheck(s, ['prime', '--json']);
-    assert.deepEqual(JSON.parse(json.stdout), { schema: 'lawcheck-prime/0', text: PRIME_S, step: 1, characters: 2160 });
+    assert.deepEqual(JSON.parse(json.stdout), { schema: 'lawcheck-prime/0', text: PRIME_S, characters: points(PRIME_S) });
     assert.equal(json.code, 0);
     const below = await lawcheck(join(s, 'src/core'), ['prime']);
     assert.equal(below.stdout, PRIME_S);
@@ -57,14 +58,12 @@ test('test 100: prime in S, its JSON, and from a subdirectory', async () => {
 test('test 101: prime in R and in U', async () => {
   await withR(async (r) => {
     const run = await lawcheck(r, ['prime']);
-    assert.equal(run.stdout, firstPart(true, false) + '\n' + R_PART.join('\n') + '\n\nMore: lawcheck docs\n');
+    assert.equal(run.stdout, said(true, false, '4 types, 3 rules'));
     assert.equal(run.code, 0);
   });
   await withU(async (u) => {
     const run = await lawcheck(u, ['prime']);
-    const lines = (firstPart(false, true) + PRIME_S.slice(FIRST_PART.length)).split('\n');
-    lines.splice(lines.indexOf('The law here: 4 types, 2 rules') + 1, 4, ...U_TYPES);
-    assert.equal(run.stdout, lines.join('\n'));
+    assert.equal(run.stdout, said(false, true));
     assert.equal(run.code, 0);
   });
 });
@@ -72,21 +71,22 @@ test('test 101: prime in R and in U', async () => {
 test('test 1021: prime names lawcheck explain <path> --tree where it speaks of script rules', async () => {
   await withSample(async (s) => {
     const run = await lawcheck(s, ['prime']);
-    assert.ok(run.stdout.includes('lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language'));
+    assert.ok(run.stdout.includes('lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language'));
   });
 });
 
 test('R-151: prime says that git ignores .lawcheck/law.yaml when no commit can carry the law, and says nothing of a law git tracks or does not ignore', async () => {
-  const said = 'Git ignores .lawcheck/law.yaml, so no commit carries the law and no other checkout has it; tell the user once, and git check-ignore -v .lawcheck/law.yaml shows the line that ignores it';
+  const ignored = 'Git ignores .lawcheck/law.yaml, so no commit carries the law and no other checkout has it; tell the user once, and git check-ignore -v .lawcheck/law.yaml shows the line that ignores it';
   await inTemp(async (dir) => {
     const repo = newRepository(dir, { '.gitignore': '.lawcheck\n' });
     assert.equal((await lawcheck(repo, ['init'])).code, 0);
     const run = await lawcheck(repo, ['prime']);
     const lines = run.stdout.split('\n');
-    assert.equal(lines[lines.indexOf('The law here: 0 types, 0 rules') + 1], said, run.stdout);
+    assert.ok(lines[0]!.endsWith(' The law here: 0 types, 0 rules.'), run.stdout);
+    assert.equal(lines[1], ignored, run.stdout);
     assert.equal(run.code, 0);
     const json = await lawcheck(repo, ['prime', '--json']);
-    assert.ok((JSON.parse(json.stdout) as { text: string }).text.includes(`\n${said}\n`), json.stdout);
+    assert.ok((JSON.parse(json.stdout) as { text: string }).text.includes(`\n${ignored}\n`), json.stdout);
     write(repo, '.gitignore', '');
     const seen = await lawcheck(repo, ['prime']);
     assert.ok(!seen.stdout.includes('Git ignores'), seen.stdout);
@@ -116,7 +116,7 @@ test('test 103: a law that cannot be read', async () => {
   await withSample(
     async (s) => {
       const run = await lawcheck(s, ['prime']);
-      assert.equal(run.stdout, FULL + '\n' + TEST_17);
+      assert.equal(run.stdout, UNREAD + '\n' + TEST_17);
       assert.equal(run.code, 2);
       const json = await lawcheck(s, ['prime', '--json']);
       assert.equal(JSON.parse(json.stdout).schema, 'lawcheck-error/1');
@@ -127,8 +127,8 @@ test('test 103: a law that cannot be read', async () => {
   await withSample(
     async (s) => {
       const run = await lawcheck(s, ['prime']);
-      const after = run.stdout.slice(FULL.length + 1).split('\n');
-      assert.ok(run.stdout.startsWith(FULL + '\n'));
+      const after = run.stdout.slice(UNREAD.length + 1).split('\n');
+      assert.ok(run.stdout.startsWith(UNREAD + '\n'));
       assert.deepEqual(after.slice(0, 2), ['lawcheck: ERROR  25 errors', '']);
       assert.equal(after.filter((line) => /^\.lawcheck\/law\.yaml:\d+ {2}error\[law-invalid\]/.test(line)).length, 20);
       assert.equal(after.filter((line) => line.startsWith('  why:  ')).length, 1);
@@ -155,80 +155,32 @@ test('test 103: a law that cannot be read', async () => {
   );
 });
 
-const pad = (n: number, width: number) => String(n).padStart(width, '0');
-const A = 'a'.repeat(200);
-const W = 'w'.repeat(200);
-
-function lawFor(dir: string, types: string, rules: string[]): string {
-  const repo = newRepository(dir);
-  const law = ['lawcheck: 0.1.0', '', 'rules:', ...rules.map((id) => `  ${id}:\n    why: ${W}`), '', 'types:', types].join('\n') + '\n';
-  write(repo, '.lawcheck/law.yaml', law);
-  for (const id of rules) setRule(repo, id, 'export function check() { return []; }\n');
-  return repo;
+function lawOf(types: number, rules: number): string {
+  const ids = Array.from({ length: rules }, (_, i) => `rule-of-the-law-${i + 1}`);
+  return [
+    'lawcheck: 0.1.0',
+    'required: ["src/**"]',
+    'ignored: ["generated/**"]',
+    'rules:',
+    ...ids.map((id) => `  ${id}:\n    why: A reason of ${id}.`),
+    'types:',
+    ...Array.from({ length: types }, (_, i) => `  kind-${i + 1}:\n    about: What kind ${i + 1} holds.\n    paths: ["src/kind-${i + 1}/**"]\n    may_use: [kind-1]\n    rules: [${ids.join(', ')}]`),
+    '',
+  ].join('\n');
 }
 
-async function primed(repo: string): Promise<{ text: string; step: number; characters: number }> {
-  const run = await lawcheck(repo, ['prime', '--json']);
-  assert.equal(run.code, 0, run.stdout);
-  return JSON.parse(run.stdout);
-}
-
-function lawPart(text: string): string[] {
-  return text.slice(FIRST_PART.length + 1).split('\n');
-}
-
-function common(document: { text: string; step: number; characters: number }, step: number): string[] {
-  assert.equal(document.step, step);
-  assert.ok(document.characters <= 8000);
-  assert.equal(document.characters, points(document.text));
-  assert.ok(document.text.startsWith(FIRST_PART));
-  const lines = document.text.split('\n');
-  assert.equal(lines[lines.length - 2], SHORTENED);
-  return lawPart(document.text);
-}
-
-function ruleLines(part: string[]): string[] {
-  const at = part.indexOf('Rules');
-  return part.slice(at + 1, part.indexOf('', at));
-}
-
-function typeLines(part: string[]): string[] {
-  return part.slice(1, part.indexOf(''));
-}
-
-test('test 104: the budget takes the first step that fits', async () => {
-  await inTemp(async (dir) => {
-    const ids = Array.from({ length: 20 }, (_, i) => pad(i + 1, 2));
-    const types = ids.map((n) => `  t${n}:\n    paths: ["src/t${n}/**"]\n    about: ${A}\n    rules: [r${n}]`).join('\n');
-    const part = common(await primed(lawFor(dir, types, ids.map((n) => `r${n}`))), 2);
-    assert.ok(ruleLines(part).every((line) => line.endsWith('…')));
-    assert.ok(typeLines(part).every((line) => line.includes('…  rules: r')));
-  });
-  await inTemp(async (dir) => {
-    const subs = Array.from({ length: 39 }, (_, i) => `      t${pad(i + 1, 2)}:\n        paths: ["src/t${pad(i + 1, 2)}/**"]\n        about: ${A}`).join('\n');
-    const types = `  root:\n    paths: ["src/**"]\n    about: Root.\n    types:\n${subs}`;
-    const part = common(await primed(lawFor(dir, types, Array.from({ length: 73 }, (_, i) => `r${pad(i + 1, 2)}`))), 3);
-    assert.ok(ruleLines(part).every((line) => !line.includes('w')));
-  });
-  await inTemp(async (dir) => {
-    const types = Array.from({ length: 40 }, (_, i) => {
-      const n = pad(i + 1, 2);
-      const sub = (x: string) => `      t${n}${x}:\n        paths: ["src/t${n}/${x}/**"]\n        about: ${A}`;
-      return `  t${n}:\n    paths: ["src/t${n}/**"]\n    about: ${A}\n    types:\n${['a', 'b', 'c'].map(sub).join('\n')}`;
-    }).join('\n');
-    const part = common(await primed(lawFor(dir, types, Array.from({ length: 150 }, (_, i) => `r${pad(i + 1, 3)}`))), 4);
-    const lines = typeLines(part).filter((line) => !line.startsWith('... '));
-    assert.ok(lines.length > 0);
-    assert.ok(lines.every((line) => line.includes('subtypes: 3') && !line.includes('rules:')));
-  });
-  await inTemp(async (dir) => {
-    const ids = Array.from({ length: 300 }, (_, i) => pad(i + 1, 3));
-    const types = ids.map((n) => `  t${n}:\n    paths: ["src/t${n}/**"]\n    about: ${A}`).join('\n');
-    const part = common(await primed(lawFor(dir, types, ids.map((n) => `r${n}`))), 4);
-    assert.equal(part[0], 'The law here: 300 types, 300 rules');
-    assert.deepEqual(ruleLines(part), [ids.map((n) => `r${n}`).join(', ')]);
-    assert.ok(part.every((line) => !line.includes('subtypes:') && !line.includes('rules:')));
-    const more = part.findIndex((line) => /^\.\.\. and (1 more root type|\d+ more root types)$/.test(line));
-    assert.ok(more > 0 && more < part.length - 3);
-  });
+test('test 1747: prime says the same for 2 types and for 139 but for the counts, and names no id, path or list of the law', async () => {
+  const texts: string[] = [];
+  for (const [types, rules] of [[2, 1], [139, 18]] as const) {
+    await inTemp(async (dir) => {
+      const repo = newRepository(dir);
+      for (let i = 1; i <= rules; i++) setRule(repo, `rule-of-the-law-${i}`, 'export function check() { return []; }\n');
+      write(repo, '.lawcheck/law.yaml', lawOf(types, rules));
+      const run = await lawcheck(repo, ['prime']);
+      assert.equal(run.code, 0, run.stdout);
+      assert.doesNotMatch(run.stdout, /kind-|rule-of-the-law|A reason of|src\/|generated/);
+      texts.push(run.stdout);
+    });
+  }
+  assert.equal(texts[1], texts[0]!.replace('The law here: 2 types, 1 rule.', 'The law here: 139 types, 18 rules.'));
 });

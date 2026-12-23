@@ -16,6 +16,8 @@ import { throughLink } from './work-law.js';
 export interface Configured {
   config: ReviewerConfig;
   from: Sources;
+  // base of config.yaml, which stands after --base, LAWCHECK_BASE and the CI service.
+  baseSetting: string | null;
 }
 
 // The text of config.yaml in another commit, for a law judged by --law-from; said ends each message about that text.
@@ -35,9 +37,9 @@ function configTooLarge({ file, bytes }: ConfigTooLarge): ErrorItem {
   return errorItem('file-too-large', message, { file, next: thenCheck(`ask the user to make ${file} smaller than ${mib(CONFIG_BYTES)}`) });
 }
 
-function problemError({ file, line, message }: SettingProblem, committed?: Committed): ErrorItem {
+function problemError({ file, line, message, next: own }: SettingProblem, committed?: Committed): ErrorItem {
   const said = file === CONFIG && committed !== undefined ? committed.said : '';
-  const next = file === LOCAL_CONFIG ? `ask the user to fix ${LOCAL_CONFIG}` : file === null ? 'ask the user to set the variable as the message says or to unset it' : null;
+  const next = own !== undefined ? own : file === LOCAL_CONFIG ? `ask the user to fix ${LOCAL_CONFIG}` : file === null ? 'ask the user to set the variable as the message says or to unset it' : null;
   return errorItem('config-invalid', `${message}${said}`, { file, line, next: next === null ? null : thenCheck(next) });
 }
 
@@ -61,8 +63,10 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
     return { errors: [configTooLarge(error)] };
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
-  if (configured.config.provider !== null) hideKeysOf(configured.config);
-  return configured;
+  const { from, base } = configured;
+  const config = { ...configured.config, from };
+  if (config.provider !== null) hideKeysOf(config);
+  return { config, from, baseSetting: base };
 }
 
 export function configText(disk: DiskDoor, root: string): string | null {
@@ -85,7 +89,7 @@ export function loadConfigured(tools: RunTools, root: string, committed?: Commit
   return read;
 }
 
-export function reviewerInForce({ config, from }: Configured): string | null {
+export function reviewerInForce({ config, from }: Pick<Configured, 'config' | 'from'>): string | null {
   if (config.provider === null) return null;
   const overridden = Object.values(from).some((source) => source !== CONFIG);
   const of = (key: keyof Sources): string => (overridden ? ` (${from[key]})` : '');

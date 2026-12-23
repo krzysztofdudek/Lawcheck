@@ -110,7 +110,7 @@ Why: a file left out of the list is never judged and nothing says so, so a pull 
 
 ## 87. No base in CI
 
-In CI, a check of the change, which is a `check` that names no path and does not use `--full`, with or without `--review`, and finds no base ends as `base-unreachable`, exit 2. Its `next:` line names `--base origin/<the branch the change goes into>`, `LAWCHECK_BASE` with the history fetched, or `lawcheck check --full`. A job is in CI when `CI` is set and is not empty, `0`, `false`, `no` or `off`; without `CI`, when the variable of a known CI service is set. Outside CI, a check with no base judges every file as changed.
+In CI, a check of the change, which is a `check` that names no path and does not use `--full`, with or without `--review`, and finds no base ends as `base-unreachable`, exit 2. Its `next:` line names `--base origin/<the branch the change goes into>` with the history fetched, and `lawcheck check --full` only for a job that is to judge the whole code. A job is in CI when `CI` is set and is not empty, `0`, `false`, `no` or `off`; without `CI`, when the variable of a known CI service is set. Outside CI, a check with no base judges every file as changed.
 
 Why: in CI a missing base is a forgotten setting, and failing the whole repository would read as bad code.
 
@@ -178,7 +178,7 @@ Decision [245](#245-a-run-judges-its-files-in-portions) reads the uses of one po
 
 ## 163. The base from the variables of the CI service
 
-A plain `check` in a CI job takes its base from `--base`, then from `LAWCHECK_BASE`, then from the variables below, then from `origin/HEAD`. The order puts the owner's explicit words first and the guess last. Each service has its variables, and Lawcheck reads them only when the service's own variable is set (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`) and `CI` is not off, so a stray variable on a developer's machine changes nothing.
+A plain `check` in a CI job takes its base from `--base`, then from `LAWCHECK_BASE`, then from the variables below, then from `base` in the settings (decision [249](#249-the-settings-name-the-base-of-the-repository)), then from `origin/HEAD`. The order puts the owner's explicit words first and the guess last. Each service has its variables, and Lawcheck reads them only when the service's own variable is set (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`) and `CI` is not off, so a stray variable on a developer's machine changes nothing.
 
 - GitHub Actions: `GITHUB_BASE_REF`, "the name of the base ref or target branch of the pull request in a workflow run" (docs.github.com, Actions, Variables reference). The page lists no variable for the commit before a push, so a push has no base from the variables.
 - GitLab CI: `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, "the target branch name of the merge request", then `CI_COMMIT_BEFORE_SHA`, "the previous latest commit present on a branch or tag", which GitLab sets to zeros for a merge request pipeline, a new branch and a manual run (docs.gitlab.com, CI/CD, Predefined variables). A value of zeros counts as not set.
@@ -674,6 +674,8 @@ Why: `process.exit` joins the worker from native code, where the main thread no 
 
 Not taken: Node's flag `--no-concurrent-sparkplug`. It removes the one background compile seen here, but other background work of V8 waits for the main thread in the same way, and a flag of V8 set at run time changes the Node of the user's process for what a run does not need. The 1 second is for a worker that does not end: the run then exits as it did before.
 
+Decision [254](#254-a-run-ends-by-itself-and-does-not-call-processexit) replaces the call of `process.exit` and the 1 second. The worker still ends first.
+
 ## 233. One whole green Nightly before a tag, and a Nightly of chosen parts counts for nothing
 
 The release workflow asks for one green whole run of nightly.yml, started by hand, on the tagged commit. This replaces the two runs of the decision "The Nightly runs on demand, twice by hand before a release" and of "Windows blocks a release"; the rest of both stands. In that run the commit set runs once on each system.
@@ -732,7 +734,7 @@ Why: Windows gives no process the id of another while a handle to that one is op
 
 What it gives up: a process that a program started after the tool was last known to run, and before the tool's end, stays running when the program has ended with the tool. That is a window of about 25 milliseconds, and longer when a busy machine keeps the guard from looking. It is also longer in the first call of a run in which nothing started the guard before, such as a rule runner. The guard starts just before the program there. Its first look comes only once Node has started it, and the start of its first list then holds the next look back. Until the first look the guard knows only the time the tool gave when it registered the program, so a tool killed by then leaves running what the program started after that time. Before, such a process was ended. The two clocks still differ by the few milliseconds of decision 207. A process left alive stays the smaller harm.
 
-What stays open: a run that a signal or a limit of the run stops. The main thread ends the command's worker first, and Node then closes the worker's handles to its programs and runners and runs no listener of their exit. The main thread lives on until the worker has ended, for up to 1 second (`WORKER_END_MS` in `src/run-ending.ts`). A program that still runs keeps its id through that time. The id of one that has ended is free, and the guard hears of no end and still sees the tool run. A stranger that takes the id in that time counts as the program, so once the tool is gone the guard ends the stranger and what it made. The same holds for a rule runner.
+What stays open: a run that a signal or a limit of the run stops. The main thread ends the command's worker first, and Node then closes the worker's handles to its programs and runners and runs no listener of their exit. The main thread lives on until the worker has ended. A program that still runs keeps its id through that time. The id of one that has ended is free, and the guard hears of no end and still sees the tool run. A stranger that takes the id in that time counts as the program, so once the tool is gone the guard ends the stranger and what it made. The same holds for a rule runner.
 
 ## 240. Windows and macOS run before a release, not before a merge
 
@@ -843,15 +845,39 @@ What it gives up: a rule that keeps something from one file for the next, which 
 
 ## 246. A finding the change did not bring does not block
 
-(not built yet: today every finding in a changed file blocks, on a line the change left alone too)
-
 Where a rule finds something in a changed file, the same rule judges the text that file had at the merge base, and Lawcheck compares the two lists. A finding is old when the base held the same file, the same rule or code and the same message; the line does not count, and equal findings are counted. An old finding is debt: a warning, and an error only under `--strict`. This holds for script rules, `forbidden-use`, `untyped-file` and the codes of waivers. Reviewer rules stay as they are.
 
 - **Today's law judges both texts**, so a new or stricter rule can be enforced from its first day, and what it finds in old text is debt. Under `--law-from` and `--law`, the law they name judges both.
 - **A number may only fall.** A finding may hold `amount`, where larger is worse, and its message holds `{amount}` in the place of the number. It is old when the base held the same message with the same or a larger amount.
 - **A moved file keeps its old findings.** An added file and a deleted one are the same file when at least half of the lines of the longer one are in both. Lawcheck compares the texts itself, because git's own answer differs before and after `git add`, and a check gives one answer in both states (I-git-3). The old text is judged at its old place, with the type it has there, so a move under more rules is no way around them. Where the law of the base gave the old place a type and today's law gives none, the type of the new place stands in.
-- **A rule that loads `node:fs` is not compared.** It reads the work tree whichever text it judges, so a catalogue changed with the code would make a new finding look old. Its findings block as before, and a note names it.
+- **A rule that can read files itself is not compared.** It reads the work tree whichever text it judges, so a catalogue changed with the code would make a new finding look old. Its findings block as before, and a note names it. The next section says how it is known.
 - **A rule that fails on the old text alone does not end the run.** What it finds in that file counts as new, and a note says so.
+
+What counts as equal, moved and new:
+
+- **Pairs.** Findings are equal when they have the same file, rule or code and message, and both or neither give an `amount`. An old one covers one new one, whose amount is the same or smaller. As many new ones are covered as any pairing can cover. Where one of several must stay new, it is one on a line the base did not have; among those the smaller amount, then the later line. A new finding names as the number before the largest old amount no new one took, and each old amount is named once, so a new finding may have none.
+- **Lines of a moved file.** Counted are the lines that hold a letter or a digit, without the comment and blank lines the file starts with, and equal lines as often as they stand. A licence header and closing braces so make no two files alike. At least three such lines must be shared. A copy that keeps every line also counts with fewer when it keeps its name. A file with no text moves nowhere. A file that a sparse checkout leaves out was not deleted, so a copy of it is a new file.
+- **Ties.** An exact copy goes first. Then the larger share, the same folder and name, the same name, the more shared lines, and the first path. Each file takes part in one move.
+- **A bound.** A line that more than 50 deleted files hold names no candidate, and an added file is compared line by line with 8 deleted files at most, chosen by their rarest shared lines, folder and name. A moved and edited file past that bound counts as new, which is the stricter answer. Exact copies are always found.
+- **What is kept of a text.** A hash of the whole and one number for each counted line. Whoever reads the texts lets each go before the next, so the comparison adds no text to what a portion holds.
+
+How the old texts are judged:
+
+- **In portions, as the texts of today.** They are cut at 8 MiB, one parse gives the tree and the uses, the longer a file, the fewer runners judge it, and one over 8 MiB is read by a thread that ends with it (decision 245). A text that a reader or a rule cannot take, for its time or its nodes, ends no run: the texts beside it are judged again one by one, and only its own findings count as new. The watch on the memory is the exception. It cannot tell an old text from one of today, so a run that passes its memory on an old text ends, and the error names the file.
+- **After the whole run.** The rules judge every portion of today's texts first. The old texts then go through portions of their own. So a fault on an old text takes nothing from the run, and the answer does not depend on which other files the run had: a check of the change and `--full` ask for the same pairs in the same order.
+- **In runners of their own.** A rule's module stays loaded in its runner. A rule that remembers what it said of a path would give the old text the answer of today, and a new finding would look old. No runner that saw a text of today judges an old one. What a rule prints there is dropped.
+- **On the one clock, with a budget of their own.** The 600 seconds of the script rules hold for both texts together. The old findings are counted apart. Past that count none is compared.
+- **How a rule that reads files is known.** The runner sees each module that a rule loads, by a static or dynamic import, by `require` in a package or through `createRequire`, and by `process.getBuiltinModule`. A short list names the modules of Node that give no way to a file. Any other one counts as a read, and so does `node:module`. A module outside `.lawcheck/rules/` and `node_modules/` counts too, because a list of names under `src/` is a catalogue like one read through `node:fs`. So do an import that finds no file, a loader of Node that a CommonJS module calls by itself, `process.loadEnvFile`, `process.chdir` and a hook for the loading of modules. Standard input is an empty stream that opens no file. One read on an old text is enough for the whole run. A read on a text of today alone is not one: the answer for the old text then still came from that text alone.
+
+Where the old text cannot be known, its findings count as new and a note says why: a rule that crashes or runs out of time, a text over 16 MiB, one that a filter, `ident` or an encoding keeps in another form, one that the clone does not hold, and one that does not parse where the new text does, when the rule asked for the tree or the uses. A rule that finds nothing in a broken tree would else hand its finding to the base. Line endings are compared as the commit holds them, since a checkout changes no more than that.
+
+A `forbidden-use` names the file it reaches. When that file moved, the old finding is read with the new path, so moving a folder leaves its old uses debt. Lawcheck does not rewrite the message of a script rule.
+
+An `untyped-file` is new when the law of the base gave the file a type, at its old place for a moved file. Today's law alone would call it old: judged by a law that no longer takes the file, the old text had no type either. A change could then take a file out of the reach of its rules, edit it and pass. A law of the base that cannot be read leaves the finding new, and a note says so. Under `--law` and `--law-from`, the law they name is the one measure for both texts.
+
+Where a new finding says what an old one did but for digits, and nothing says the old message any more, a note names the rule once: it can give its number as `amount`. The finding stays new, because only the rule knows which way of its number is worse.
+
+The note on a rule that reads files names what it reached and the module that did, a package by its name, so that its author knows where to look.
 
 Why: a rule with many old findings could only be advisory, and an advisory rule stops nothing, so its debt grew. A list of old findings in the repository would do the same and needs upkeep at every merge; the merge base holds the old text already. The old text is read only for a pair of a rule and a file with a finding, so a change with no finding pays nothing.
 
@@ -867,15 +893,11 @@ Why the law and not the rule's file: a reader of the law sees what a rule judges
 
 ## 248. A law from a folder, and a rule from a file
 
-(not built yet)
-
-`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names, on paths, or with `--project`. All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
+`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names or on paths. `--project`, for a rule about the whole project, comes with the piece of decision 247. All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
 
 Why: a candidate law was measured by copying it over `.lawcheck/law.yaml`, and a run stopped half-way left it there. Agents that write rules side by side each needed a clone, because `try` wanted an entry in the one law. A reviewer rule needs its `why` and its context from a law, so it is tried with `--law` and not from a file alone.
 
 ## 249. The settings name the base of the repository
-
-(not built yet)
 
 `base` in `.lawcheck/config.yaml` names the branch, tag or commit a check compares with. It comes after `--base`, `LAWCHECK_BASE` and the variable of the CI service, and before `origin/HEAD`. `doctor` says which of the five gave the base. The settings of one machine do not take it, since that machine has the variable. `doctor` does not warn about `origin/HEAD`, which is right for most repositories.
 
@@ -891,9 +913,7 @@ Why a name with no ending and not every unread file: the README and the settings
 
 ## 251. A brace may hold a slash
 
-(not built yet: today such a pattern is `law-invalid`)
-
-A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused.
+A pattern with a slash inside a brace means the patterns it writes out, so `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. A `**` as a whole part of an alternative is written out the same way. It holds wherever a pattern stands. One pattern may write out 256, because a few braces in a row multiply; past that it is `law-invalid`, so matching stays linear in the path (I-glob-1). An empty alternative and a nested brace are still refused. So is a `**` that two `*` make at the edge of a brace, because nobody wrote it and it would match any depth.
 
 ## 252. `check --tap` gives every rule a result
 
@@ -905,8 +925,32 @@ Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does 
 
 ## 253. The session start holds instructions and no law
 
-(not built yet: today `prime` prints the law in short and shortens it to 8,000 characters)
-
 `lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
 
+The text says that a check blocks on what a change brings ([decision 246](#246-a-finding-the-change-did-not-bring-does-not-block)). The line on deleting a rule gains `scope` with decision 247.
+
 Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.
+
+## 254. A run ends by itself and does not call process.exit
+
+A run that has written its result ends the command's worker, sets the exit code and calls nothing more. Nothing of Lawcheck holds the process then, so Node ends it.
+
+A run that a signal or a limit ends says so, and then does not wait for the reader to take the rest of its output. It closes standard output and standard error, and what the reader has not taken is lost, as `process.exit` would lose it. Node has no public call for this, so the run closes the handle of the stream.
+
+What a signal makes the run say, its result as stopped or the line on standard error, waits at most 1 second for a reader. Before, a run whose caller read neither stream waited for one forever, and only SIGKILL ended it. A limit of the run still waits for the reader of standard output, because nobody has asked the run to go and the error says what to do.
+
+One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
+
+The second is not shorter on purpose. A run that nothing holds never reaches it, but on a busy machine the end of a killed git can take more than 100 milliseconds, and the run would then call `process.exit`, which this decision avoids. A module of the user that sends or writes something once the work is done also gets that time.
+
+Why: decision [232](#232-a-run-ends-the-commands-worker-before-it-exits) ended the worker first, and runs of 0.1.0 still wrote their whole result and never ended. The thread that waits needs no worker. V8 compiles functions of the main thread on background threads. When such a thread needs memory while a collection runs and the heap is far past its limit, it asks the main thread to collect and waits. `process.exit` ends the background threads before it lets go of the heap, so the main thread waits for the thread that waits for it. A large result makes this likely, because its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, and that frees the thread.
+
+A native stack shows both sides: the main thread in `WorkerThreadsTaskRunner::Shutdown` under `process.exit`, and a V8 thread in `CollectionBarrier::AwaitCollectionBackground` under `ConcurrentBaselineCompiler`. Test 1900 brings a run into that state. There the code before never ended in 10 of 69 runs, 0.1.0 in 13 of 50, and this code in none of 279, on Node 24.0.0 and 24.24.0. The fault is Node's (nodejs/node#54918, open). From 24.1.0 on, Node compiles more in the background than 24.0.0 does, so it meets the fault more easily.
+
+The 1 second for a worker that does not end is gone. `process.exit` waits for the same worker, so the call could end nothing sooner, and it could start the wait described here.
+
+What stays open:
+
+- A process that something else holds can still meet the fault.
+- In that second the module still runs. When it fails with an error nobody catches, Node ends the process with exit 1, also after a check that passed.
+- Node drops the listeners of signals while it lets go of the heap. A signal in those milliseconds ends the process as that signal does, with no exit code of Lawcheck. The result is whole by then.

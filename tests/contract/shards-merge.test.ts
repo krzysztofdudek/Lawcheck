@@ -71,7 +71,16 @@ test('question 95: a test that skipped or is todo turns the merged run of Window
   const excused = 'check-slice §6: a law that cannot be read is law-invalid';
   const event = (name: string, extra: Record<string, unknown>): Event => ({ type: 'test:pass', data: { file: join(ROOT, file), name, nesting: 0, details: { duration_ms: 1 }, ...extra } });
   const skipped = event(excused, { skip: 'chmod on Windows sets only the read-only flag' });
-  const red = async (system: 'win32' | 'darwin', ...events: Event[]) => (await judgeRun(replay([event('test 3: c', {}), ...events]), { system, started: null, target: 0 })).red;
+  // A run of the whole set sets the tie of question 79 for every test file, and the tie would turn these few events red for another reason.
+  const red = async (system: 'win32' | 'darwin', ...events: Event[]) => {
+    const tie = process.env.LAWCHECK_TIE;
+    delete process.env.LAWCHECK_TIE;
+    try {
+      return (await judgeRun(replay([event('test 3: c', {}), ...events]), { system, started: null, target: 0 })).red;
+    } finally {
+      if (tie !== undefined) process.env.LAWCHECK_TIE = tie;
+    }
+  };
   assert.deepEqual([await red('win32'), await red('win32', skipped), await red('darwin', skipped)], [false, false, true]);
   for (const extra of [{ skip: true }, { todo: true }]) assert.equal(await red('win32', event('test 1: a', extra)), true, JSON.stringify(extra));
 });

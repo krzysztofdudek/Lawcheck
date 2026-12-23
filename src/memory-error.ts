@@ -1,6 +1,6 @@
 import { memoryTotal } from './adapters/machine/capacity.js';
 import { errorItem } from './core/report/errors.js';
-import { thenAgain, typesOf, withoutFile } from './core/report/next-steps.js';
+import { thenAgain, typesRead, withoutFile } from './core/report/next-steps.js';
 import { MEMORY_BYTES, MEMORY_RESERVE_BYTES, runBound } from './core/report/limits.js';
 import type { MemoryCase } from './core/report/limits.js';
 import type { ErrorItem } from './core/report/shapes.js';
@@ -20,5 +20,5 @@ export function memoryError(found: Exclude<MemoryCase, null>, what: string, file
   if (found === 'file' && file !== null) return error(file, passed, withoutFile(file, what));
   // Past this cap a machine with more memory gives a run no more of it.
   const elsewhere = bound < MEMORY_BYTES ? ', or run Lawcheck where it may hold more memory' : '';
-  return error(null, passed, `narrow ${typesOf(what)} in .lawcheck/law.yaml${elsewhere}`);
+  return error(null, passed, `narrow ${typesRead(what)} in .lawcheck/law.yaml${elsewhere}`);
 }

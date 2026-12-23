@@ -1,6 +1,7 @@
-import { count } from '../text/numbers.js';
+import { count, mib } from '../text/numbers.js';
 import { FILE_TEXT_BYTES } from './limits.js';
-import { andThen, thenAgain, thenCheck, withoutFile } from './next-steps.js';
+import { andThen, raiseStep, thenAgain, thenCheck, withoutFile } from './next-steps.js';
+import type { SettingPlaces } from './next-steps.js';
 
 // What a next step may name: the place and the message of what was found, and the command that ran, or null when the program was started without one.
 export interface Found {
@@ -8,6 +9,7 @@ export interface Found {
   line?: number | null;
   message: string;
   command: string | null;
+  from?: SettingPlaces;
 }
 
 // The kinds of the table in docs/codes.md: a code ends the run with exit 2, or names a finding of its report.
@@ -45,12 +47,21 @@ function reviewerNext({ message }: Found): string {
   return andThen('check the reviewer key in the environment', ASK_THE_REST);
 }
 
-// The message of step-too-slow ends with the step, after the first colon.
+function tooLargeNext({ file, message, from }: Found): string {
+  const held = /holds (\d+) characters/.exec(message);
+  const enough = held === null ? '' : ` to ${held[1]} or more`;
+  const askTheUserToRaise = `${raiseStep('max_chars', from)}${enough}`;
+  return `split ${file}, or ${askTheUserToRaise}`;
+}
+
+// The message of step-too-slow ends with the step, which stands after the first colon.
 function slowStepNext(found: Found): string {
   const step = found.message.slice(found.message.indexOf(': ') + 2);
   const command = nameOfCommand(found);
   if (found.file !== null) return thenAgain(withoutFile(found.file, step), command);
-  return thenAgain(`make the step named faster, such as a type's content pattern that backtracks`, command);
+  if (step.startsWith('typing ')) return thenAgain(`simplify the content pattern that backtracks on ${step.slice('typing '.length)}`, command);
+  if (step.startsWith('running git ')) return thenAgain(`run ${step.slice('running '.length)} by hand to see what it waits for`, command);
+  return `run lawcheck ${command} again with fewer programs beside it, and report it if it stays`;
 }
 
 export function placeOf(file: string | null, line: number | null | undefined): string | null {
@@ -81,8 +92,8 @@ const CODE_TABLE = {
   'path-unsupported': { kind: 'exit 2', why: 'a script rule reads nothing outside the root and Lawcheck\'s folder, and the runner can keep that only on such a path', next: () => `${thenCheck('move the repository, or Lawcheck itself, to a path with no * or backslash')}; Lawcheck grants a rule read access to its own folder for the readers it ships, so that path must be as plain as the root` },
   internal: { kind: 'exit 2', why: 'a fault of Lawcheck says nothing about the code', next: report },
   'not-reviewed': { kind: 'finding', why: 'a reviewer rule says nothing about content it has not judged', next: fixPlace },
-  'too-large-to-review': { kind: 'finding', why: 'the reviewer is never sent more than reviewer.max_chars characters', next: fixPlace },
-  'config-invalid': { kind: 'exit 2', why: 'a misspelled setting changes the reviewer without a word', next: () => thenCheck('ask the user to fix .lawcheck/config.yaml') },
+  'too-large-to-review': { kind: 'finding', why: 'the reviewer is never sent more than reviewer.max_chars characters', next: tooLargeNext },
+  'config-invalid': { kind: 'exit 2', why: 'a misspelled setting changes what a run does without a word', next: () => thenCheck('ask the user to fix .lawcheck/config.yaml') },
   'reviewer-not-configured': { kind: 'exit 2', why: 'reviewer rules need a reviewer to judge them', next: report },
   'too-many-reviews': { kind: 'exit 2', why: 'reviewer.max_calls bounds what one run spends', next: report },
   'reviewer-unreachable': { kind: 'exit 2', why: "without the reviewer's answer a reviewer rule says nothing", next: reviewerNext },

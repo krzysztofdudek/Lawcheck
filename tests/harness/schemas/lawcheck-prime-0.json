@@ -3,11 +3,10 @@
   "title": "lawcheck-prime/0, from docs/json.md",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "text", "step", "characters"],
+  "required": ["schema", "text", "characters"],
   "properties": {
     "schema": { "const": "lawcheck-prime/0" },
     "text": { "type": "string" },
-    "step": { "enum": [1, 2, 3, 4, null] },
     "characters": { "type": "integer", "minimum": 0 }
   }
 }

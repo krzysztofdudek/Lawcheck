@@ -16,7 +16,7 @@ export interface Given {
 
 export type Found = Omit<Given, 'tree'>;
 
-export function foundIn({ tree: _, ...found }: Given): Found {
+export function foundOf({ tree: _, ...found }: Given): Found {
   return found;
 }
 
@@ -58,7 +58,7 @@ export class Founds {
 
   hold({ file, uses, declarations }: Wanted, content: string, given: Promise<Given | typeof ALONE>): Held['answer'] {
     // A parse that ends the run ends it for the one who waits for the parse itself.
-    const answer = given.then((one) => (one === ALONE ? null : foundIn(one)), () => null);
+    const answer = given.then((one) => (one === ALONE ? null : foundOf(one)), () => null);
     this.held.set(file, { content, asked: { uses, declarations }, answer });
     return answer;
   }

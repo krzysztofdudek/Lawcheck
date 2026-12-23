@@ -26,7 +26,7 @@ const printed = (document: object) => `process.stdout.write(JSON.stringify(${JSO
 const PASS_DOC = {
   schema: 'lawcheck-check/0',
   result: 'pass',
-  scope: { mode: 'change', base: 'main', files: 0, law_changed: false },
+  scope: { mode: 'change', base: 'main', files: 0, law_changed: false, law: null },
   summary: { errors: 0, warnings: 0, debt: 0, waivers: 0, unresolved: 0 },
   findings: [],
   waivers: [],
@@ -35,7 +35,7 @@ const PASS_DOC = {
   next: null,
 };
 
-const ERROR_DOC = { schema: 'lawcheck-error/1', errors: [{ code: 'usage', file: null, line: null, message: 'm', why: 'w' }], next: { command: null, text: 't' } };
+const ERROR_DOC = { schema: 'lawcheck-error/1', result: 'error', errors: [{ code: 'usage', file: null, line: null, message: 'm', why: 'w' }], findings: [], next: { command: null, text: 't' } };
 
 test('question 95: harness: a run that keeps every invariant passes, and its outputs reach the test', async () => {
   await inTemp(async (dir) => {
@@ -170,6 +170,19 @@ test('harness-6: a run past its budget fails, and a budget names a time of tests
     assert.match(slow.message, /within its budget of 2000 ms/);
     assert.throws(() => start(dir, 'process.exit(0);', ['check'], { expect: { budget: '500' } }), /a budget names a time of tests\/numbers\.ts/);
     assert.throws(() => start(dir, 'process.exit(0);', ['check'], { expect: { budget: 'CASES_PURE' } }), /a budget names a time of tests\/numbers\.ts/);
+  });
+});
+
+test('test 1906: a run that gives its whole answer and does not end is told apart from one that has not finished, with what its threads wait for on Linux', async () => {
+  await inTemp(async (dir) => {
+    const over = (body: string) => expectBroken('harness-6', () => tool(dir, `${body} setTimeout(() => {}, 60000);`, ['check', '--json'], { expect: { budget: 'LEFTOVER_GRACE_MS' } }));
+    const hung = (await over(printed(PASS_DOC))).message;
+    assert.match(hung, /did not end within its budget of 2000 ms; it last printed \d+ ms after its start, and standard output holds a whole JSON document: it gave its answer and hung/);
+    if (process.platform === 'linux') assert.match(hung, /; its threads waited in: \S/);
+    const cut = (await over("process.stdout.write('{\\n  \"schema\"');")).message;
+    assert.match(cut, /; it last printed \d+ ms after its start/);
+    assert.doesNotMatch(cut, /whole JSON document/);
+    assert.match((await over('')).message, /; it had printed nothing/);
   });
 });
 

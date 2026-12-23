@@ -48,29 +48,32 @@ export interface Owned {
   fix: string;
   keyName: string;
   base: string;
+  fromVariable: boolean;
   keyed: Keyed | null;
 }
 
 export function ownKey(env: Env, provider: string, ownUrl: string, ownVariable: string): Owned {
   const endpoint = endpointOf(env);
   const base = endpoint !== null && 'url' in endpoint ? endpoint.url : ownUrl;
+  const fromVariable = endpoint !== null;
   const keyName = endpoint === null && variable(env, ownVariable) !== null ? ownVariable : 'LAWCHECK_REVIEWER_KEY';
   if (endpoint !== null && 'problem' in endpoint) {
-    return { key: variable(env, keyName), problem: endpoint.problem, fix: ENDPOINT_FIX, keyName, base, keyed: null };
+    return { key: variable(env, keyName), problem: endpoint.problem, fix: ENDPOINT_FIX, keyName, base, fromVariable, keyed: null };
   }
   const key = variable(env, keyName);
   if (key === null) {
     return endpoint === null
-      ? { key: null, problem: `${provider} needs a key in ${ownVariable} or LAWCHECK_REVIEWER_KEY`, fix: `set ${ownVariable} to your ${provider} key`, keyName, base, keyed: null }
+      ? { key: null, problem: `${provider} needs a key in ${ownVariable} or LAWCHECK_REVIEWER_KEY`, fix: `set ${ownVariable} to your ${provider} key`, keyName, base, fromVariable, keyed: null }
       : {
           key: null,
           problem: `with LAWCHECK_REVIEWER_ENDPOINT set, ${provider} sends LAWCHECK_REVIEWER_KEY alone, and it is not set`,
           fix: `set LAWCHECK_REVIEWER_KEY to the key for ${base}, or unset LAWCHECK_REVIEWER_ENDPOINT to call ${ownUrl} with ${ownVariable}`,
           keyName,
           base,
+          fromVariable,
           keyed: null,
         };
   }
   const problem = headerProblem(keyName, key);
-  return { key, problem, fix: keyFix(keyName), keyName, base, keyed: problem === null ? { url: base, key } : null };
+  return { key, problem, fix: keyFix(keyName), keyName, base, fromVariable, keyed: problem === null ? { url: base, key } : null };
 }

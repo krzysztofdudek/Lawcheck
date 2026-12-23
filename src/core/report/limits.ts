@@ -7,6 +7,8 @@ export const FILE_TEXT_BYTES = 536_870_888;
 export const OWN_FILE_BYTES = 16 * MiB;
 // How much code a run judges at a time, as decision 245 measured it. A file past it is judged alone and parsed by a thread of its own, which ends with it.
 export const PORTION_BYTES = 8 * MiB;
+// The text of the base is read beside a run that has its answer already, so a larger one is left out and never ends the run.
+export const OLD_TEXT_BYTES = 16 * MiB;
 export const RUN_FINDINGS = 200_000;
 export const RUN_MESSAGE_CHARS = 16 * MiB;
 export const MESSAGE_CHARS = 4096;

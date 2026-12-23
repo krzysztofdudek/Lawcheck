@@ -28,9 +28,9 @@ try:
   plugin: Add the plugin to your agent, then start a new agent session
   agents: { claude: Claude Code, codex: Codex, copilot: Copilot CLI, other: Another agent }
   notes:
-    claude: The plugin gives the agent the law when a session starts.
+    claude: When a session starts, the plugin tells the agent how to work with the law.
     codex: "Codex runs the hooks of a plugin after you trust them in /hooks."
-    copilot: The plugin gives the agent the law when a session starts.
+    copilot: When a session starts, the plugin tells the agent how to work with the law.
     other: Any other agent gets one line in its instructions file.
   law: "Create the law: your agent describes your folders as types"
   lawCommands: ["lawcheck init", "/lawcheck:setup"]
@@ -38,7 +38,7 @@ try:
   check: Check
   checkCommand: lawcheck check --base main
   hooks: "The plugin's hook is a plain script in [plugin/hooks](https://github.com/krzysztofdudek/Lawcheck/tree/main/plugin/hooks)."
-  checkNote: "It judges the files your branch changed; `lawcheck check --full` lists older breaches as debt that does not fail the run. If your code already keeps the law, the check passes: to see a finding, import a file the law forbids, such as an HTTP handler into the business logic."
+  checkNote: "It fails on the breaches your branch brings; `lawcheck check --full` lists the older ones as debt, which does not fail the run, also in the files you changed. If your code already keeps the law, the check passes: to see a finding, import a file the law forbids, such as an HTTP handler into the business logic."
 ci:
   heading: The same law stops the pull request.
   command: lawcheck check --base origin/main
@@ -53,7 +53,7 @@ holds:
     - { title: Uses, text: "Imports and other uses in twelve languages. A use `may_use` forbids is a finding.", page: languages }
     - { title: Script rules, text: "A JavaScript file that gets one file and returns findings. It can read the syntax tree.", page: script-rules }
     - { title: Rules in prose, text: "A model you pick judges them on `--review`. A recorded verdict saves the next call.", page: reviewer-rules }
-    - { title: Debt, text: "A check judges the change. `--full` lists older breaches as debt, which does not fail the run.", page: adopt-in-an-existing-repository }
+    - { title: Debt, text: "A check fails on what the change brings. `--full` lists older breaches as debt, which does not fail the run.", page: adopt-in-an-existing-repository }
     - { title: Waivers, text: "One rule off on one line, with the reason in the code. A check notes those a change adds.", page: waivers }
 measured:
   before: "In a small pilot, with no rule written down, Claude Code made the business logic import the HTTP handlers in"

@@ -7,10 +7,11 @@ import { errorText } from './error-text.js';
 import { hookImports, missingOf } from './imports.js';
 import { closeNetwork } from './network.js';
 import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBehind } from './pending.js';
+import { countReadsOfLoaders, countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
 import { oversized, withoutExtras } from './returned.js';
 import { clean, record, watchBuiltins } from './trace.js';
 
-type RuleFile = CallFile & ReturnType<typeof readersOf>;
+type RuleFile = CallFile & ReturnType<typeof readersOf> & { is(typeId: string): boolean };
 
 type Repo = { filesOf(typeId: string): string[] };
 
@@ -40,12 +41,16 @@ for (const stream of [process.stdout, process.stderr]) Reflect.get(stream, '_han
 closeNetwork();
 keepTimersReferenced();
 countAsyncWaits();
+countReadsOfLoaders();
 watchBuiltins();
+countReadsOfProcess();
 hookImports();
 
 let check: Check | null = null;
 let companion: Companion | null = null;
 let filesOf = new Map<string, string[]>();
+// A rule asks is() of every file it gets, so each type's paths become a set at the first ask.
+const pathSets = new WeakMap<string[], Set<string>>();
 let repo: Repo | null = null;
 let limits: AnswerLimits | null = null;
 let loaded = false;
@@ -63,6 +68,19 @@ process.on('uncaughtException', failed);
 
 countRequests();
 
+function pathsOf(typeId: string): string[] {
+  const list = filesOf.get(typeId);
+  if (list === undefined) throw new Error(`unknown type '${typeId}'`);
+  return list;
+}
+
+function hasType(path: string, typeId: string): boolean {
+  const list = pathsOf(typeId);
+  let paths = pathSets.get(list);
+  if (paths === undefined) pathSets.set(list, (paths = new Set(list)));
+  return paths.has(path);
+}
+
 function turn(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
@@ -74,7 +92,7 @@ async function finish(): Promise<void> {
   const until = Date.now() + SETTLE_MS;
   await turn();
   while (!reported && Date.now() < until && leftBehind()) await new Promise((resolve) => setTimeout(resolve, 5));
-  if (!reported) send({ kind: 'finished', clean: !leftBehind() && clean() });
+  if (!reported) send({ kind: 'finished', reads: readsOf(), clean: !leftBehind() && clean() });
 }
 
 function send(message: FromRunner): void {
@@ -92,12 +110,11 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
   reported = false;
   forgetAsks();
   record();
+  startLoad(rule);
   limits = given;
   repo = {
     filesOf(typeId: string): string[] {
-      const list = filesOf.get(typeId);
-      if (list === undefined) throw new Error(`unknown type '${typeId}'`);
-      return [...list];
+      return [...pathsOf(typeId)];
     },
   };
   let module: object;
@@ -109,6 +126,7 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
     return;
   }
   await turn();
+  endLoad();
   loaded = true;
   if (reported) return;
   const exported: unknown = Reflect.get(module, entry);
@@ -124,8 +142,8 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
 async function call(file: CallFile): Promise<void> {
   let value: unknown;
   let over: ReturnType<typeof oversized>;
-  const state: Call = { ended: false, asks: [] };
-  const argument: RuleFile = { ...file, ...readersOf(state, send) };
+  const state: Call = { of: companion === null ? 'check' : 'companion', ended: false, asks: [] };
+  const argument: RuleFile = { ...file, ...readersOf(state, send), is: (typeId: string) => hasType(file.path, typeId) };
   try {
     if (repo === null || limits === null) throw new Error('no rule is loaded');
     if (companion !== null) value = await companion({ file: argument, repo });

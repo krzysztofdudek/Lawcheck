@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEFT_RUNNING_EXTRA_MS, NOTHING_LEFT_EXTRA_MS, TEST_RULE_MS } from '../numbers.ts';
-import { append, check, git, setRule, startLawcheck, withSample, write } from './helpers.ts';
+import { append, check, git, LAW, lawcheck, setRule, startLawcheck, withSample, write } from './helpers.ts';
+import { replaceOnce } from './reviewer-law-shared.ts';
 
 const BREACH = 'console.log(1)\n';
 const finding = (place: string) => `${place}  error[no-console]  writes to the terminal with console.log`;
@@ -267,3 +268,81 @@ for (const [what, source, message] of wordCases) {
     });
   });
 }
+
+const crashLine = (stdout: string) => stdout.split('\n')[2];
+
+const SUBTYPE = replaceOnce(LAW, '        rules: [no-console]\n', '        rules: [no-console]\n        types:\n          money:\n            about: Prices.\n            paths: ["src/core/price.ts"]\n');
+
+test('test 1853: a rule that asks file.is keeps its finding when a subtype is added, where file.type does not, and under try a file of no type is none', async () => {
+  await withSample(async (s) => {
+    write(s, '.lawcheck/law.yaml', SUBTYPE);
+    write(s, 'src/core/price.ts', 'export const price = 1;\n');
+    write(s, 'notes.txt', 'x\n');
+    setRule(s, 'no-console', "export function check({ files: [file] }) {\n  return [{ message: `is ${file.is('library')}, type ${file.type === 'library'}` }];\n}\n");
+    const run = await check(s, 'src/core/price.ts');
+    assert.equal(run.code, 1, run.stdout);
+    assert.ok(run.stdout.split('\n').includes('src/core/price.ts  error[no-console]  is true, type false'), run.stdout);
+    const tried = await lawcheck(s, ['try', 'no-console', 'notes.txt']);
+    assert.ok(tried.stdout.split('\n').includes('notes.txt  error[no-console]  is false, type false'), tried.stdout);
+  });
+});
+
+test('test 1854: the number a finding gives as amount stands where its message holds {amount}, in check and try, and in their JSON', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/core/x.ts', 'a\n');
+    setRule(s, 'no-console', "export function check() {\n  return [{ line: 1, message: 'holds {amount} lines, {amount} too many', amount: 85 }];\n}\n");
+    const shown = 'src/core/x.ts:1  error[no-console]  holds 85 lines, 85 too many';
+    const run = await check(s);
+    assert.ok(run.stdout.split('\n').includes(shown), run.stdout);
+    const json = JSON.parse((await check(s, '--base', 'main', '--json')).stdout);
+    assert.deepEqual([json.findings[0].message, json.findings[0].amount], ['holds 85 lines, 85 too many', 85]);
+    const tried = await lawcheck(s, ['try', 'no-console', 'src/core/x.ts']);
+    assert.ok(tried.stdout.split('\n').includes(shown), tried.stdout);
+    const triedJson = JSON.parse((await lawcheck(s, ['try', 'no-console', 'src/core/x.ts', '--json'])).stdout);
+    assert.deepEqual(triedJson.runs[0].findings, [{ line: 1, message: 'holds 85 lines, 85 too many', amount: 85, severity: 'error' }]);
+  });
+});
+
+const written: [string, string, string, number | null][] = [
+  ['0.1 + 0.2', "[{ message: 'at {amount}', amount: 0.1 + 0.2 }]", 'at 0.3', 0.30000000000000004],
+  ['1e21', "[{ message: 'at {amount}', amount: 1e21 }]", 'at 1000000000000000000000', 1e21],
+  ['1e-7', "[{ message: 'at {amount}', amount: 1e-7 }]", 'at 0.0000001', 1e-7],
+  ['-0', "[{ message: 'at {amount}', amount: -0 }]", 'at 0', 0],
+  ['-1234567.5', "[{ message: 'at {amount}', amount: -1234567.5 }]", 'at -1234567.5', -1234567.5],
+  ['absent', "[{ message: 'at {amount}' }]", 'at {amount}', null],
+  ['given to a message with no place for it', "[{ message: 'long', amount: 3 }]", 'long', 3],
+];
+
+test('test 1855: an amount is written in digits alone, and a message with no amount or no {amount} stays as written', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/core/x.ts', 'a\n');
+    for (const [what, value, message, amount] of written) {
+      setRule(s, 'no-console', `export function check() { return ${value}; }\n`);
+      const found = JSON.parse((await check(s, '--base', 'main', '--json')).stdout).findings[0];
+      assert.deepEqual([found.message, found.amount], [message, amount], what);
+    }
+  });
+});
+
+const notFinite: [string, string, string][] = [
+  ['NaN', 'NaN', 'a finding whose amount is the number NaN, not a finite number'],
+  ['Infinity', '1 / 0', 'a finding whose amount is the number Infinity, not a finite number'],
+  ['a string', "'80'", 'a finding whose amount is no finite number'],
+  ['null', 'null', 'a finding whose amount is no finite number'],
+  ['an object that holds a function', '{ get: () => 1 }', 'a finding whose amount is no finite number'],
+];
+
+test('test 1856: an amount that is no finite number is rule-crashed, and so is a message the number makes too long', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/core/x.ts', 'a\n');
+    const crashed = '.lawcheck/rules/no-console.mjs  error[rule-crashed]  returns';
+    for (const [what, value, problem] of notFinite) {
+      setRule(s, 'no-console', `export function check() { return [{ message: 'x', amount: ${value} }]; }\n`);
+      const run = await check(s);
+      assert.deepEqual([run.code, crashLine(run.stdout)], [2, `${crashed} ${problem} for src/core/x.ts`], what);
+    }
+    setRule(s, 'no-console', "export function check() { return [{ message: '{amount}'.repeat(20), amount: 1e300 }]; }\n");
+    const long = await check(s);
+    assert.equal(crashLine(long.stdout), `${crashed} a message of 6,020 characters with its amount, and a message holds at most 4,096, for src/core/x.ts`);
+  });
+});

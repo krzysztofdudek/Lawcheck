@@ -26,7 +26,7 @@ The reviewer sees one file per call and nothing else of the repository. To give 
 
 ## Old code that breaks the law
 
-A plain `lawcheck check` judges the files that differ from the [base](concepts.md#base). Old code fails nothing until a change touches it. `lawcheck check --full` lists the findings in the rest of the code as [debt](concepts.md#debt). A finding of debt is a warning. It changes the exit code only when you pass `--strict`. [What a check judges](change.md#full-and-debt) shows the output.
+A plain `lawcheck check` judges the files that differ from the [base](concepts.md#base). In those files it fails on what the change brings. A breach that a file already held at the base stays a warning, also when you edit that file ([Old findings and new ones](change.md#old-findings-and-new-ones)). `lawcheck check --full` lists all old breaches as [debt](concepts.md#debt). A finding of debt is a warning. It changes the exit code only when you pass `--strict`. [What a check judges](change.md#full-and-debt) shows the output.
 
 ## A new model for the reviewer
 

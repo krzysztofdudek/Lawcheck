@@ -7,12 +7,12 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
 ## One run, from the command line to the result
 
 1. `src/bin.cts` is the installed entry. It looks at Node's permission model before it imports anything of Lawcheck, because under that model every import of the tool's own modules fails. It is CommonJS, since Node 24.2 to 24.6 under the permission model cannot read `package.json`. Then it imports `src/cli.ts`.
-2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things (`src/watches.ts`). A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output and exits with its code (`src/run-ending.ts`).
+2. `src/cli.ts` runs on the main thread. It makes `PATH` absolute, answers `SIGTERM`, `SIGINT` and `SIGHUP`, and starts the command in a worker thread (`src/work.ts`). Every git command of the worker runs here, so a signal can end it while the worker waits for its answer. Every line the worker has for the guard is written here too, and the worker goes on only once it is written, because on Windows a thread's write to a pipe can still be waiting in the thread when the tool is killed. The main thread also watches two things (`src/watches.ts`). A step of the run that takes more than 30 seconds ends the run as `step-too-slow`. Memory that grows past its limit ends it as `memory-too-large`. The main thread writes the result to standard output, ends the worker, and then ends by itself with the result's code, without `process.exit` (`src/run-ending.ts`).
 3. `src/main.ts` runs in the worker. It hands the real doors, the keys, the Node of the run and the version to `src/app/run.ts`, which is the whole run without its process: it returns the exit code and the output, writes neither, and keeps nothing for the next call. It answers `--version` and `--help`, reads the arguments (`src/steps/opening/args.ts`), refuses an unsupported Node, Bun, Plug'n'Play or git (`src/steps/opening/environment.ts`), and calls the command. Any failure it did not expect becomes `internal`, exit 2.
 4. `src/commands/check/check.ts` is the command `check`. Its steps:
    - `src/steps/opening/open-law.ts` finds the root (the folder that holds `.lawcheck/law.yaml`), reads the law (`src/core/law/parse-law.ts`) and `.lawcheck/config.yaml` (`src/adapters/disk/settings-files.ts`, with the settings of `src/core/settings/`), and lists the files with git (`src/adapters/git/`);
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`). Its first bytes tell a binary file, and it is read whole only where a type on its way has a `content` pattern;
-   - `src/steps/opening/change.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service or `origin/HEAD`, and the files that differ from the merge base;
+   - `src/steps/opening/change.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service, `base` in the settings or `origin/HEAD`, and the files that differ from the merge base;
    - the script rules run (`src/steps/running/portion/script-rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
    - the readers find each file's uses of other files (`src/steps/running/portion/uses.ts`, through `src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
    - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/steps/running/review-ask.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
@@ -51,6 +51,7 @@ Two runs in one process share nothing when each has its own `Keys` and its own c
 |---|---|
 | `src/commands/check/check.ts` | the command `check`: the order of its steps, and the findings each of them gives |
 | `src/commands/check/options.ts`, `src/commands/check/front.ts` | its options with the commands its next steps name, and the law and the files it opens |
+| `src/commands/check/old.ts` | the old findings of the changed files, moved to the debt |
 | `src/commands/check/notes.ts`, `src/commands/check/answer.ts` | the notes of the report, and the report as text, as JSON and as the SARIF file |
 | `src/commands/explain/explain.ts` | the command `explain`, and its answer for a file that is there |
 | `src/commands/explain/typed.ts`, `src/commands/explain/untyped.ts`, `src/commands/explain/absent.ts` | what it says of the type of a file, of a file with no type, and of a path with no file |
@@ -100,6 +101,8 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/review/masking.ts` | a text with each given key written as `[key]` |
 | `src/core/judgement/judge.ts` | the report, made from what a run judged and what it found |
 | `src/core/judgement/next.ts` | the findings that block, and the next step of the report |
+| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts`, `src/core/judgement/new-lines.ts` | which findings of a file its old text had, which added file is a deleted one that moved, and which lines the old text did not have ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
+| `src/core/judgement/settle.ts` | which findings need the old text, and the report with the old ones in the debt |
 
 `src/core/doors/` declares each door to the outside that a thread hands to the steps: what it offers, the shapes that pass through it, and the errors it throws. It does nothing itself:
 
@@ -120,7 +123,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/output/errors.ts`, `src/output/next.ts` | the errors that end a run, and their next step for the command that ran |
 | `src/output/explain-file.ts`, `src/output/explain-law.ts`, `src/output/explain-tree.ts` | what `explain` says of a file, of a folder, a type or a rule, and of a syntax tree |
 | `src/output/try.ts`, `src/output/doctor.ts`, `src/output/init.ts`, `src/output/docs.ts` | what each of these commands prints |
-| `src/output/prime.ts` | the primer, shortened until it fits its budget |
+| `src/output/prime.ts` | the primer: how to work, what is the user's, and the count of types and rules |
 | `src/output/usage.ts` | the usage of every command |
 
 The runner, the guard and the thread that parses are programs of their own, and what crosses between them and the tool is a message of `src/protocol/`:
@@ -129,6 +132,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 |---|---|
 | `src/runner/runner.ts` | the runner process: loads one rule after another and answers the tool's calls |
 | `src/runner/trace.ts` | the runner's record of what a rule leaves for the next rule of that runner, and the ending of module URLs that keeps each rule's modules apart |
+| `src/runner/reads.ts` | whether a rule had a way to read files of its own, what it reached and by which module |
 | `src/runner/network.ts`, `src/runner/imports.ts` | the functions of Node that the runner closes, and the import that led to a module Node cannot find |
 | `src/runner/pending.ts` | the timers, requests and waits that a call leaves behind |
 | `src/runner/asks.ts`, `src/runner/returned.ts`, `src/runner/error-text.ts` | what a rule asks the tool for, the size of what it returned, and its error as text |
@@ -151,7 +155,8 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/disk/settings-files.ts` | reads the files of the settings |
 | `src/adapters/disk/places.ts` | what lies at a path |
 | `src/adapters/disk/new-file.ts` | makes a folder, and writes a file that may or may not be there yet |
-| `src/adapters/disk/rule-copy.ts` | writes the copy of a commit's rules that `--law-from` loads, and removes it |
+| `src/adapters/disk/rule-copy.ts` | writes the copy of the rules that `--law-from`, `--law` and `--rule-file` load, and removes it |
+| `src/adapters/disk/folder-files.ts` | what a folder the user names holds, with nothing read through a symbolic link |
 | `src/adapters/processes/find-program.ts`, `src/adapters/processes/start-program.ts`, `src/adapters/processes/run-program.ts` | finds a program on `PATH`, starts it, and runs a git command to its end |
 | `src/adapters/processes/runner-program.ts`, `src/adapters/processes/guard-process.ts` | starts the runner and the guard |
 | `src/adapters/processes/marked-processes.ts` | finds the processes that inherited the mark of a program call |
@@ -159,7 +164,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/processes/end-program.ts`, `src/adapters/processes/process-table.ts`, `src/adapters/processes/process-lists.ts` | ends a process tree, and finds one in the process list of Windows |
 | `src/adapters/git/git.ts`, `src/adapters/git/channel.ts` | one git command, and both ends of its channel between the threads |
 | `src/adapters/git/questions.ts`, `src/adapters/git/change.ts`, `src/adapters/git/nested.ts`, `src/adapters/git/links.ts` | the file list and the base, the change, the repositories inside the work tree, and the tracked links |
-| `src/adapters/git/blobs.ts` | the files of a commit and their text |
+| `src/adapters/git/blobs.ts`, `src/adapters/git/converted.ts` | the files of a commit and their text, and which of them git keeps in another form |
 | `src/adapters/git/next-steps.ts` | the git commands a next step gives the user |
 | `src/adapters/rule-host/rule-host.ts`, `src/adapters/rule-host/rule-run.ts`, `src/adapters/rule-host/runners.ts` | shares the runners between the rules, drives one rule in a runner, and starts and ends the runners |
 | `src/adapters/rule-host/clock.ts` | the time of each call |
@@ -183,7 +188,9 @@ The runner, the guard and the thread that parses are programs of their own, and 
 
 | File | What it holds |
 |---|---|
-| `src/steps/opening/open-law.ts` | the root, the law, the settings and the rule files of a run, from the work tree or from the commit `--law-from` names |
+| `src/steps/opening/open-law.ts` | the root, the law, the settings and the rule files of a run, from the work tree, the commit `--law-from` names, or what `--law` and `--rule-file` name |
+| `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit, and the names its errors have |
+| `src/steps/opening/file-rule.ts` | the rule that `--rule-file` names, beside the `lib/` of the law that judges |
 | `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
 | `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
 | `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
@@ -219,6 +226,9 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/running/portion/uses.ts`, `src/steps/running/portion/waivers-read.ts` | the uses of the files judged, and the waivers with those the change adds |
 | `src/steps/running/portion/review-state.ts` | the state of each review, and the prompt, which is built when it is sent, from the files read again |
 | `src/steps/running/portion/spending.ts` | the budget of findings that the steps share |
+| `src/steps/running/portion/old-judged.ts` | the old texts of the files in which something was found, judged after the last portion in portions of their own ([decision 246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block)) |
+| `src/steps/running/portion/old-texts.ts`, `src/steps/running/portion/old-state.ts` | the files as the base had them: their texts, their types, the moved ones, and what a rule sees of them |
+| `src/steps/running/portion/old-rules.ts` | the script rules on the old texts, in runners of their own, and what cannot be compared |
 
 A check judges its files in portions of 8 MiB, so what it holds of their texts, trees and uses does not grow with the repository ([decision 245](decisions.md#245-a-run-judges-its-files-in-portions)). `try`, `explain --rule` and `doctor` go through the same portions. This table says what each module does for it, and what is still to come:
 
@@ -244,10 +254,7 @@ Version 0.2.0 still brings the modules below. Each has its folder and its type a
 
 | File | What it will hold (not built yet) | Decision |
 |---|---|---|
-| `src/core/judgement/old-findings.ts`, `src/core/judgement/moved-files.ts` | which findings of a file its old text had, and which added file is a deleted one that moved | [246](decisions.md#246-a-finding-the-change-did-not-bring-does-not-block) |
 | `src/steps/running/project-rules.ts` | the one run of each rule about the whole project | [247](decisions.md#247-a-rule-about-the-whole-project-says-so-in-the-law) |
-| `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
-| `src/commands/try/rule-file.ts` | the rule that `--rule-file` names, as one more rule of the law that judges | [248](decisions.md#248-a-law-from-a-folder-and-a-rule-from-a-file) |
 | `src/core/law/languages.ts` | the ids that `language` takes, held equal to those of the readers by a test | [250](decisions.md#250-a-type-may-name-the-language-of-files-whose-name-does-not-show-it) |
 | `src/output/tap.ts` | the report as TAP | [252](decisions.md#252-check---tap-gives-every-rule-a-result) |
 

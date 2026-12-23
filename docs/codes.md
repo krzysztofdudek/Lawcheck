@@ -23,7 +23,7 @@ Five terms recur below. The root is the folder that holds `.lawcheck/`. A rule b
 | `already-initialized` | exit 2 | `init` finds a law here, above or below | a second law would split one repository's rules between two files |
 | `no-git` | exit 2 | git cannot give the files and the change here | the files and the change come from git |
 | `law-invalid` | exit 2 | Lawcheck cannot read or parse the law, or the law breaks its rules | a misspelled key changes the law without a word |
-| `config-invalid` | exit 2 | `.lawcheck/config.yaml` or `.lawcheck/config.local.yaml` holds an unknown key or a wrong value, or the variable of a `reviewer` key holds a wrong value | a misspelled setting changes the reviewer without a word |
+| `config-invalid` | exit 2 | `.lawcheck/config.yaml` or `.lawcheck/config.local.yaml` holds an unknown key or a wrong value, or the variable of a `reviewer` key holds a wrong value | a misspelled setting changes what a run does without a word |
 | `rule-missing-file` | exit 2 | a rule has neither its `.mjs` nor its `.md` file | a rule without its file would never be checked |
 | `rule-file-without-entry` | exit 2 | a file in `.lawcheck/rules/` outside `lib/` is no rule of the law, or a rule has both files | a rule file that the law does not name never runs |
 | `file-unreadable` | exit 2 | Lawcheck cannot read a file it must read | a file that cannot be read cannot be typed or judged |
@@ -206,12 +206,13 @@ The cause is one of these:
 
 - the folder is outside any git work tree;
 - git is not on the `PATH`;
+- the system refuses to start git, as with `E2BIG` when an argument such as `--base`, or the environment, is too long;
 - the repository is damaged;
 - git refuses the repository because another user owns it.
 
 **Fix**
 
-Run Lawcheck inside a git work tree, with git on the `PATH`. For a repository another user owns, run the `git config --global --add safe.directory` command of the `next:` line. For a repository that git cannot read, such as one with a corrupt `.git/index`, repair it until `git status` works there.
+Run Lawcheck inside a git work tree, with git on the `PATH`. For a repository another user owns, run the `git config --global --add safe.directory` command of the `next:` line. For a repository that git cannot read, such as one with a corrupt `.git/index`, repair it until `git status` works there. When the message says that git cannot be started, run `git --version` there to see whether the system starts it.
 
 **Example**
 
@@ -284,7 +285,7 @@ $ lawcheck check --base main
 lawcheck: ERROR  1 error
 
 .lawcheck/config.yaml:1  error[config-invalid]  unknown key 'bogus' at the top of the config
-  why:  a misspelled setting changes the reviewer without a word
+  why:  a misspelled setting changes what a run does without a word
 
 next: ask the user to fix .lawcheck/config.yaml, then run lawcheck check
 ```
@@ -534,7 +535,7 @@ Lawcheck cannot reach the [base](concepts.md#base) that it compares the change w
 
 The cause is one of these:
 
-- a `--base` or `LAWCHECK_BASE` that names no commit here;
+- a `--base`, a `LAWCHECK_BASE` or a `base` in `.lawcheck/config.yaml` that names no commit here;
 - a base that shares no history with `HEAD`;
 - a repository with no commit yet;
 - a shallow clone whose history stops before the base;
@@ -552,6 +553,9 @@ The step depends on the cause:
 - in GitHub Actions, set `fetch-depth: 0` in `actions/checkout` to fetch the whole history;
 - for the push of a new branch, pass `--base` with the branch that the new one came from;
 - in a CI job with no base, pass `--base` with the branch the change goes into, or set `LAWCHECK_BASE`. On a pull request, GitHub Actions, GitLab CI and Azure Pipelines set a variable that Lawcheck reads. A job on a pull request there needs neither ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service));
+- for a `base` in `.lawcheck/config.yaml` that names no commit here, ask the user to correct it, and pass `--base` for this run;
+- for a base that shares no history with `HEAD`, pass `--base` with a branch that does;
+- for an `origin/HEAD` that names no commit here, run `git remote set-head origin --auto`;
 - in a repository with no commit, make the first commit, or name the files to check, as in `lawcheck check src/`.
 
 **Example**
@@ -718,6 +722,7 @@ The rule does one of these:
 - it throws;
 - it returns something other than a list of findings;
 - it returns a message over 4,096 characters;
+- it returns a finding whose `amount` is no finite number;
 - it takes more than 30 seconds on one file.
 
 A rule that imports a package installed above the root does not load.
@@ -820,7 +825,7 @@ A reader is the part of Lawcheck that parses one language and reports the uses o
 
 **Fix**
 
-For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file's language.
+For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file. Until it is fixed, the user can leave the file out of the types whose `may_use` is in force or whose rules read its tree or uses.
 
 **Example**
 
@@ -876,7 +881,7 @@ Each of these steps clears the error:
 
 - give `reviewer.max_calls` a higher value in `.lawcheck/config.yaml`;
 - pass `--max-calls` with a number at least as high as the calls the run needs;
-- name fewer paths to `check`.
+- review the change in parts: run `lawcheck check --review --base <a commit inside the change>` first, then the same command with your usual base, which asks only the rest.
 
 A run with a higher limit can send more calls, so the first two steps are the user's decision, as the `next:` line says.
 
@@ -1046,7 +1051,7 @@ Lawcheck gives this code in three cases:
 
 **Fix**
 
-For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For a file that is slow to read, leave it out of the types whose files Lawcheck reads for that step, as the `next:` line says. For git, the error names the git command that hung. Run that command by hand to see what it waits for.
+For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For a file that is slow to read, leave it out of the types whose files Lawcheck reads for that step, as the `next:` line says. For git, the error names the git command that hung. Run that command by hand to see what it waits for. For any other step, run the command again with fewer programs beside it, and report the error if it stays.
 
 **Example**
 
@@ -1057,7 +1062,7 @@ lawcheck: ERROR  1 error
 error[step-too-slow]  one step of the run took more than 30 seconds without an end: typing slow/a.ts
   why:  a step that never ends gives no answer, so one step of a run has a limit of time
 
-next: make the step named faster, such as a type's content pattern that backtracks, then run lawcheck check again
+next: simplify the content pattern that backtracks on slow/a.ts, then run lawcheck check again
 ```
 
 ## stopped
@@ -1177,7 +1182,7 @@ note: this change adds 1 waiver: clear-errors at src/core/refund.ts:3
 src/core/refund.ts  error[too-large-to-review]  the prompt for clear-errors holds 2127 characters; reviewer.max_chars is 2126
   why:  the reviewer is never sent more than reviewer.max_chars characters
 
-next: fix src/core/refund.ts
+next: split src/core/refund.ts, or ask the user to raise reviewer.max_chars in .lawcheck/config.yaml to 2127 or more
 ```
 
 ## forbidden-use
@@ -1353,6 +1358,7 @@ A note is a line that starts with `note:`, under the first line of `check` or `i
 |---|---|---|
 | `note: the law changed in this change; lawcheck check --full ...` | a `check` with no path and no `--full`, against a base, judges a change that edits `.lawcheck/law.yaml`, `.lawcheck/config.yaml` or a file of `.lawcheck/rules/` | run the `check --full` command of the note to see what the new law finds in the rest of the code |
 | `note: this change edits the law that judges it: ...` | a `check` against a base, with or without `--full`, judges a change that edits the law; the note lists what it changes in the law, such as types, rules, `may_use` and the patterns of `required` and `ignored` | read the list before you accept the change |
+| `note: the law in <folder> judged this run, not .lawcheck/law.yaml, and nothing was recorded` | a `check --law <folder>`; it stands in place of the two law-change notes | copy the folder over the law once you accept its findings |
 | `note: this change edits its own law, and the law of <ref> judged it: ...` | a `check --law-from <ref>` against a base judges a change that edits the law; it stands in place of the two notes above | read the list before you accept the change, since the law of the change did not judge it |
 | `note: this change adds <n> waivers: ...` | a `check` against a base, where a changed file holds a waiver that it did not hold at the base | read each waiver and its reason before you accept the change |
 | `note: the paths of a type reach into ...` | the paths of a type reach into a submodule or a repository of its own, and Lawcheck judges no file there | run Lawcheck in that repository with its own law |

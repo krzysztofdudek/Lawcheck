@@ -54,6 +54,7 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
   const read = configErrors(tools, root);
   if ('errors' in read) return failOf(read.errors, tools.hide);
   found.config = read.config;
+  found.baseSetting = read.baseSetting;
   const overridden = Object.values(read.from).some((source) => source !== CONFIG);
   const reviewer = reviewerInForce(read) ?? 'no reviewer set';
   const text = configText(tools.disk, root);

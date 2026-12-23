@@ -91,7 +91,7 @@ runner: pnpm
 The agent and the Claude Code plugin then start Lawcheck in that package with `pnpm exec lawcheck`. The first line of `lawcheck prime` in `packages/web` names that command:
 
 ```output
-Lawcheck checks this repository's code against its law: the file types and the rules each type keeps. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/. Start it here as: pnpm exec lawcheck
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 0 types, 0 rules. Start it here as: pnpm exec lawcheck
 ```
 
 Each package can set its own `reviewer` in the same file ([Settings](config.md)).
@@ -108,7 +108,7 @@ $ lawcheck check --full
 lawcheck: PASS  5 files (no base: every file counts as changed)
 note: the paths of a type reach into src/vendor (a repository of its own); Lawcheck does not look into another repository, so no file there is judged
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 To judge the files of `src/vendor`, start a law in that repository.

@@ -55,7 +55,7 @@ test('test 132: doctor in S without a base', async () => {
   await withSample(async (s) => {
     const result = await doctor(s);
     assert.equal(result.stdout.split('\n')[0], 'lawcheck: PASS  9 checks, 1 note');
-    assert.equal(line(result.stdout, 'base'), 'note  base  no base: no --base, LAWCHECK_BASE or origin/HEAD, so a plain check counts every file as changed');
+    assert.equal(line(result.stdout, 'base'), 'note  base  no base: no --base, LAWCHECK_BASE, CI variable, base in .lawcheck/config.yaml or origin/HEAD, so a plain check counts every file as changed');
     assert.equal(nextAfter(result.stdout, 'base'), '  next: pass --base <branch>, or set LAWCHECK_BASE');
     assert.equal(line(result.stdout, 'law-change'), 'ok  law-change  no base, so a plain check judges every file');
     assert.equal(result.code, 0);
@@ -77,9 +77,9 @@ test('test 133: a change of the law, in doctor and in check', async () => {
     assert.equal(checked.stdout, block('check-changed-file').join('\n') + '\n');
     assert.equal(checked.code, 0);
     const json = await lawcheck(s, ['check', '--base', 'main', '--json']);
-    assert.deepEqual(JSON.parse(json.stdout).scope, { mode: 'change', base: 'main', files: 1, law_changed: true, law_changes: [`edits .lawcheck/law.yaml without changing a rule or a type`] });
+    assert.deepEqual(JSON.parse(json.stdout).scope, { mode: 'change', base: 'main', files: 1, law_changed: true, law: null, law_changes: [`edits .lawcheck/law.yaml without changing a rule or a type`] });
     const fullJson = await lawcheck(s, ['check', '--full', '--base', 'main', '--json']);
-    assert.deepEqual(JSON.parse(fullJson.stdout).scope, { mode: 'full', base: 'main', files: 1, law_changed: true, law_changes: [`edits .lawcheck/law.yaml without changing a rule or a type`] });
+    assert.deepEqual(JSON.parse(fullJson.stdout).scope, { mode: 'full', base: 'main', files: 1, law_changed: true, law: null, law_changes: [`edits .lawcheck/law.yaml without changing a rule or a type`] });
     const full = await lawcheck(s, ['check', '--full', '--base', 'main']);
     assert.ok(!full.stdout.includes('the law changed in this change'));
     assert.equal(full.code, 0);

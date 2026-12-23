@@ -195,3 +195,14 @@ export function killAll(pids: number[]): void {
     }
   }
 }
+
+// What each thread of a process waits for, as Linux tells it; empty on another system, or once the process is gone.
+export function waitsOf(pid: number): string[] {
+  const read = (path: string) => readFileSync(path, 'utf8').trim();
+  try {
+    return readdirSync(`/proc/${pid}/task`).map((id) => `${read(`/proc/${pid}/task/${id}/comm`)} ${read(`/proc/${pid}/task/${id}/wchan`)}`);
+  } catch {
+    // No /proc on this system, or a thread that ended between the list and the read.
+    return [];
+  }
+}

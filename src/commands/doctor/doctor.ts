@@ -1,4 +1,5 @@
-import { usage } from '../../core/report/errors.js';
+import { NoGit } from '../../core/doors/git.js';
+import { errorItem, usage } from '../../core/report/errors.js';
 import { doctorJson, doctorText } from '../../output/doctor.js';
 import type { Check } from '../../output/doctor.js';
 import { noWords, textFlag } from '../../steps/opening/args.js';
@@ -38,9 +39,9 @@ async function rowOf(step: CheckStep, inputs: Inputs, found: Found): Promise<Row
   try {
     return await step(inputs, found);
   } catch (error) {
-    const damaged = damagedRepository(error);
-    if (damaged === null) throw error;
-    return failOf([damaged], inputs.tools.hide);
+    const fault = error instanceof NoGit ? errorItem('no-git', error.message, { next: error.next }) : damagedRepository(error);
+    if (fault === null) throw error;
+    return failOf([fault], inputs.tools.hide);
   }
 }
 

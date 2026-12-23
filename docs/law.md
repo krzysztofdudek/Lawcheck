@@ -89,7 +89,7 @@ With `required: ["src/**"]`, a file that an agent adds in a new folder `src/gen/
 
 Take `required: ["src/**"]` and a type whose `paths` take only `src/**/*.ts`. A stylesheet in `src/` is then `untyped-file`, and so is an empty placeholder file there. A `!` pattern leaves those files out of `required`, as in `required: ["src/**", "!src/**/*.css"]`.
 
-`untyped-file` is an error in the [change](concepts.md#change), like `forbidden-use`. In [debt](concepts.md#debt), it is a warning. A binary file, a symbolic link and a file under `ignored` are never `untyped-file`. Without `required`, a file that no type takes is no finding.
+`untyped-file` is an error in the [change](concepts.md#change), like `forbidden-use`. In [debt](concepts.md#debt), it is a warning. A file that loses its type in the change is no debt once the change edits or moves it ([Files that moved or are new](change.md#files-that-moved-or-are-new)). A binary file, a symbolic link and a file under `ignored` are never `untyped-file`. Without `required`, a file that no type takes is no finding.
 
 A non-empty `required` needs at least one pattern without `!`. A pattern that breaks the syntax of the section "Patterns" is `law-invalid`.
 
@@ -183,7 +183,8 @@ A pattern matches the whole path from the root. A segment is the part of a path 
 
 - `*` matches any run of characters without `/`, the empty run included. `?` matches one such character. A leading dot in a name is a character like any other: `*` matches `.env`.
 - `**` is a whole segment. Before the last segment, it matches any number of directories, none included. As the last segment, it matches every file below its directory at any depth. It does not match the path of the directory itself.
-- `{a,b}` matches one of its alternatives. An alternative is not empty. It holds no `/`, `{`, `}` or `,`, and it may hold `*` and `?`.
+- `{a,b}` matches one of its alternatives. An alternative is not empty. It holds no `{`, `}` or `,`, and it may hold `*`, `?` and `/`.
+- A pattern with a `/` or a `**` inside a brace means the patterns it writes out: `{apps/web,packages}/**` is `apps/web/**` and `packages/**`. Each written pattern keeps the rules of this list. One pattern writes out at most 256.
 - Every other character matches itself. A pattern has no escape character.
 - A leading `!` makes the pattern an exclusion. A file matches a list when it matches one plain pattern and no exclusion. The order of the list does not matter.
 
@@ -193,7 +194,9 @@ Lawcheck refuses these patterns with `law-invalid`:
 - a segment `.` or `..`;
 - `**` beside other characters in one segment;
 - `!` alone;
-- a brace that is nested, unclosed or unopened, or that holds a `/` or an empty alternative.
+- a brace that is nested, unclosed or unopened, or that holds an empty alternative;
+- a pattern with a `/` or a `**` inside a brace that makes a `**` of two `*` at the edge of a brace, such as `src/{a/*,b}*`;
+- a pattern that writes out more than 256 patterns.
 
 ## The type of a file
 

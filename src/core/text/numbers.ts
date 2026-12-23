@@ -24,3 +24,20 @@ export function count(value: number): string {
 export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
+
+// Fifteen significant digits, so 0.1 + 0.2 prints as 0.3, in digits alone, with no exponent and no grouping.
+const AMOUNT = new Intl.NumberFormat('en-US', { useGrouping: false, maximumSignificantDigits: 15 });
+
+export function digits(amount: number): string {
+  // Adding zero turns -0 into 0.
+  return AMOUNT.format(amount + 0);
+}
+
+export function withAmount(message: string, amount: number | undefined): string {
+  return amount === undefined ? message : message.replaceAll('{amount}', digits(amount));
+}
+
+// The number as digits writes it. Two amounts that print alike are one amount.
+export function writtenAmount(amount: number): number {
+  return Number(digits(amount));
+}

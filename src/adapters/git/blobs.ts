@@ -49,6 +49,27 @@ export function blobsAt(git: Git, root: string, commit: string, paths: string[])
   return out;
 }
 
+// Takes objects by their id, which has no name to quote. An object the clone does not hold has no size and no text.
+export function sizesOf(git: Git, root: string, ids: string[]): Map<string, number> {
+  const sizes = new Map<string, number>();
+  for (const line of batchOf(git, root, '--batch-check', ids).toString('latin1').split('\n')) {
+    const header = HEADER.exec(line);
+    if (header !== null && header[1] === 'blob') sizes.set(line.slice(0, line.indexOf(' ')), Number(header[2]));
+  }
+  return sizes;
+}
+
+export function blobsById(git: Git, root: string, ids: string[]): Map<string, Buffer | null> {
+  const replies = new BatchReplies(batchOf(git, root, '--batch', ids));
+  return new Map(ids.map((id) => [id, replies.next() ?? null]));
+}
+
+function batchOf(git: Git, root: string, how: string, ids: string[]): Buffer {
+  if (ids.length === 0) return Buffer.alloc(0);
+  const result = git.run(root, ['cat-file', how], {}, Buffer.from(ids.map((id) => `${id}\n`).join('')));
+  return result.status === 0 ? result.stdout : Buffer.alloc(0);
+}
+
 class BatchReplies {
   private at = 0;
 

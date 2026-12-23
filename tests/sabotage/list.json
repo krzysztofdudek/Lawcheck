@@ -363,9 +363,9 @@
     "id": "prime-cut-60",
     "promise": "commands-slice §4",
     "file": "src/output/prime.ts",
-    "find": "points.length > 60 ? points.slice(0, 59)",
-    "replace": "points.length > 61 ? points.slice(0, 59)",
-    "killedBy": "commands-slice §4: a text longer than 60 characters is cut to 59 and an ellipsis, counted in code points"
+    "find": "...(mayUse ? ['- widening may_use'] : []),",
+    "replace": "...(mayUse ? [] : []),",
+    "killedBy": "commands-slice §4: a line that depends on the law stands only with its cause"
   },
   {
     "id": "key-shortest",
@@ -819,8 +819,8 @@
     "id": "prime-no-law-exit",
     "promise": "test 102",
     "file": "src/commands/prime/prime.ts",
-    "find": "  if (root === null) return answer(NO_LAW, null);",
-    "replace": "  if (root === null) return { ...answer(NO_LAW, null), code: 2 };",
+    "find": "  if (root === null) return answer(NO_LAW);",
+    "replace": "  if (root === null) return { ...answer(NO_LAW), code: 2 };",
     "killedBy": "test 102: prime without a law"
   },
   {
@@ -854,5 +854,405 @@
     "find": ": safeText(stdout) };",
     "replace": ": stdout };",
     "killedBy": "S1-5: file names cannot forge a line of check, explain or try, and each finding stays one line"
+  },
+  {
+    "id": "gen-name-on-disk",
+    "promise": "I-files-1",
+    "file": "src/core/text/names.ts",
+    "find": "!name.includes('\\\\')) return join(root, name);",
+    "replace": "!name.includes('\\\\x')) return join(root, name);",
+    "killedBy": "I-files-1: every file a type matches is judged, whatever bytes its name holds, and its JSON path maps back to the file on disk"
+  },
+  {
+    "id": "gen-waivers-off-still-read",
+    "promise": "I-lines-1",
+    "file": "src/core/law/law.ts",
+    "find": "if (at.waivers !== null) return at.waivers;",
+    "replace": "if (at.waivers === true) return true;",
+    "killedBy": "I-lines-1: for any text of a judged file, every finding lies inside it, and the text and JSON forms agree"
+  },
+  {
+    "id": "gen-assume-unchanged-unseen",
+    "promise": "I-git-3",
+    "file": "src/adapters/git/change.ts",
+    "find": "(tag >= 0x61 && tag <= 0x7a) || tag === 0x53",
+    "replace": "tag === 0x53",
+    "killedBy": "I-git-3: in any state a sequence of git commands leaves, a check changes nothing in git, its change gives what --full gives for those files, and it prints the same from below the root and twice"
+  },
+  {
+    "id": "gen-tree-without-a-path",
+    "promise": "I-args-1",
+    "file": "src/commands/explain/explain.ts",
+    "find": "if (tree && (args.words.length !== 1 || given !== 1))",
+    "replace": "if (tree && given !== 1)",
+    "killedBy": "I-args-1: tokens of the tool and junk give usage or a run, never internal, and change nothing in git"
+  },
+  {
+    "id": "gen-answer-that-is-no-list",
+    "promise": "I-rules-1",
+    "file": "src/core/rule-answers/validate.ts",
+    "find": "if (!Array.isArray(value)) return { problem: 'no list' };\n  const findings: RawFinding[] = [];\n  const lineCount = file.lines.length;\n  const items: unknown[] = value;",
+    "replace": "if (!Array.isArray(value) && typeof value === 'string') return { problem: 'no list' };\n  const findings: RawFinding[] = [];\n  const lineCount = file.lines.length;\n  const items: unknown[] = value as unknown[];",
+    "killedBy": "I-rules-1: S2-4, S2-6, any value a rule returns, throws or rejects with gives findings or a rule-crashed naming its cause, and file A is judged the same alone or with B"
+  },
+  {
+    "id": "ci-off-with-a-service",
+    "promise": "S7-6",
+    "file": "src/steps/opening/ci.ts",
+    "find": "if (env.CI !== undefined) return !isOff(env.CI);",
+    "replace": "if (!isOff(env.CI)) return true;",
+    "killedBy": "S7-6: the variables of CI services count as CI, and CI set to an off word does not"
+  },
+  {
+    "id": "ci-base-keeps-refs-heads",
+    "promise": "test 778",
+    "file": "src/steps/opening/ci.ts",
+    "find": "value.replace(/^refs\\/heads\\//, '')",
+    "replace": "value",
+    "killedBy": "test 778: a plain check in GitHub Actions, GitLab CI and Azure Pipelines takes its base from the variables of the pull request or push, after --base and LAWCHECK_BASE"
+  },
+  {
+    "id": "fetch-remote-unquoted",
+    "promise": "test 890",
+    "file": "src/adapters/git/next-steps.ts",
+    "find": "return /^[\\w@%+=:,./\\\\-]+$/.test(path)",
+    "replace": "return /^[\\w@%+=:,;./\\\\-]+$/.test(path)",
+    "killedBy": "test 890: a base with a line break or another character the output escapes, a name git refuses as a branch, or a remote that starts with a dash gives the fetch of the history alone, with no ref in it"
+  },
+  {
+    "id": "fetch-without-unshallow",
+    "promise": "S7-5",
+    "file": "src/adapters/git/next-steps.ts",
+    "find": "shallow ? ' --unshallow' : ''",
+    "replace": "''",
+    "killedBy": "S7-5: a depth-1 clone given its base names the shallow clone and the fetch that fixes it; that fetch gives the right result"
+  },
+  {
+    "id": "law-below-not-named",
+    "promise": "S5-5",
+    "file": "src/steps/opening/root.ts",
+    "find": "return `; the laws below it are in ${shown}`;",
+    "replace": "return '';",
+    "killedBy": "S5-5: at the top of a monorepo whose law lives in pkg/, not-initialized names that law and the step that gets further, and doctor says the same"
+  },
+  {
+    "id": "sarif-line-lost",
+    "promise": "S7-13",
+    "file": "src/output/sarif.ts",
+    "find": "startLine: finding.line ?? 1",
+    "replace": "startLine: 1",
+    "killedBy": "test 1030: check --sarif writes SARIF 2.1.0 that both schemas and GitHub accept, one result per finding with its file, line and rule, and prints what it prints without it"
+  },
+  {
+    "id": "untyped-target-permitted",
+    "promise": "test 85",
+    "file": "src/core/uses/judge-uses.ts",
+    "find": "return target.kind === 'binary' || (target.kind",
+    "replace": "return target.kind !== 'typed' || (target.kind",
+    "killedBy": "test 85: untyped, binary, ignored and outside targets, and what is not read"
+  },
+  {
+    "id": "one-permitted-candidate-passed-over",
+    "promise": "S4-4",
+    "file": "src/core/uses/judge-uses.ts",
+    "find": "if (permitted(judging, target)) return null;\n    out.push",
+    "replace": "if (permitted(judging, target)) continue;\n    out.push",
+    "killedBy": "S4-4: a use that names one of two files, of two types the list forbids, is a forbidden-use and stays an unresolved use; with one allowed type among them it is no finding"
+  },
+  {
+    "id": "waivers-false-read",
+    "promise": "T6",
+    "file": "src/core/law/read-types.ts",
+    "find": "type.waivers = value.value;",
+    "replace": "type.waivers = value.value || null;",
+    "killedBy": "T6: a type with waivers: false reads a waiver marker in its files as text"
+  },
+  {
+    "id": "flag-number-past-safe",
+    "promise": "S5-10",
+    "file": "src/steps/opening/args.ts",
+    "find": "!Number.isSafeInteger(Number(value))",
+    "replace": "!Number.isInteger(Number(value))",
+    "killedBy": "S5-10: a number past 9007199254740991 is usage, and an empty path names no file"
+  },
+  {
+    "id": "too-large-said-no-reader",
+    "promise": "test 775",
+    "file": "src/adapters/readers/uses-reads.ts",
+    "find": "return { uses: null, absent: 'no-reader' };",
+    "replace": "return { uses: null, absent: 'reader-failed' };",
+    "killedBy": "test 775: a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run, and a large file has its tree"
+  },
+  {
+    "id": "law-from-rules-of-the-change",
+    "promise": "T7",
+    "file": "src/steps/opening/commit-rules.ts",
+    "find": "SAFE_PART.test(part))) files.push",
+    "replace": "SAFE_PART.test(part)) && !path.includes('/lib/')) files.push",
+    "killedBy": "test 1072: T7, under --law-from the script rules and their helpers are those of the commit, and a rule the change adds neither runs nor stops the run"
+  },
+  {
+    "id": "old-finding-worse-passes",
+    "promise": "test 1783",
+    "file": "src/core/judgement/old-findings.ts",
+    "find": "if (present(sorted[middle]) < value)",
+    "replace": "if (present(sorted[middle]) > value)",
+    "killedBy": "test 1783: of several amounts each old one covers one new one, as many as can be, and a worse one never passes"
+  },
+  {
+    "id": "old-finding-any-line",
+    "promise": "test 1781",
+    "file": "src/core/judgement/old-findings.ts",
+    "find": "Number(a.onNewLine) - Number(b.onNewLine)",
+    "replace": "0",
+    "killedBy": "test 1781: of equal findings as many are old as the old text held, and the new one stands on a line it did not have"
+  },
+  {
+    "id": "moved-under-half",
+    "promise": "test 1788",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "shared * 2 < longer",
+    "replace": "shared * 3 < longer",
+    "killedBy": "test 1788: an added file moved from a deleted one when half of the lines of the longer one are in both"
+  },
+  {
+    "id": "moved-header-counts",
+    "promise": "test 1789",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "while (at < lines.length)",
+    "replace": "while (at < 0)",
+    "killedBy": "test 1789: empty files, braces, a licence header and fewer than three lines that say something move nothing"
+  },
+  {
+    "id": "moved-header-block",
+    "promise": "test 1789",
+    "file": "src/core/judgement/moved-files.ts",
+    "find": "for (const [opens, closes] of HEADER_BLOCKS)",
+    "replace": "for (const [opens, closes] of HEADER_BLOCKS.slice(0, 1))",
+    "killedBy": "test 1789: a licence header is no shared text in any form of a comment"
+  },
+  {
+    "id": "law-folder-cache",
+    "promise": "T7",
+    "file": "src/steps/opening/open-law.ts",
+    "find": "return { root, at, law, config, from, baseSetting, cacheWrites: false, ...work, kinds };",
+    "replace": "return { root, at, law, config, from, baseSetting, cacheWrites: true, ...work, kinds };",
+    "killedBy": "test 1968: T7, a run under --law writes no reader cache for the files it reads, so .lawcheck/ holds what it held"
+  },
+  {
+    "id": "law-folder-link",
+    "promise": "T7",
+    "file": "src/adapters/disk/folder-files.ts",
+    "find": "if (stat.isSymbolicLink()) return [{ path, bytes: null }];",
+    "replace": "if (stat.isSymbolicLink()) return [];",
+    "killedBy": "test 1955: under --law a rule file that is a symbolic link is not read, and a law.yaml that is one shows none of its text"
+  },
+  {
+    "id": "rule-file-link",
+    "promise": "I-runner-1",
+    "file": "src/steps/opening/file-rule.ts",
+    "find": "if (disk.isLink(dirname(full), basename(full))) {",
+    "replace": "if (disk.isLink(dirname(full), '')) {",
+    "killedBy": "test 1967: a rule file that is a symbolic link is not read"
+  },
+  {
+    "id": "law-folder-emptied",
+    "promise": "T7",
+    "file": "src/adapters/disk/rule-copy.ts",
+    "find": "return lstatSync(join(top, 'law.yaml'), { throwIfNoEntry: false }) === undefined ? [local, top] : made;",
+    "replace": "return made;",
+    "killedBy": "test 1953: runs at once with other folders, in a repository with no law, each judge by their own folder and leave no .lawcheck behind"
+  },
+  {
+    "id": "law-folder-rules",
+    "promise": "T7",
+    "file": "src/steps/opening/folder-law.ts",
+    "find": "return path === LAW || path.startsWith(RULES_DIR);",
+    "replace": "return path === LAW;",
+    "killedBy": "test 1951: T7, after check and try under --law .lawcheck/ holds the same files with the same bytes, a missing review is a warning, and no pass is recorded"
+  },
+  {
+    "id": "old-own-runners",
+    "promise": "test 2053",
+    "file": "src/steps/running/portion/old-rules.ts",
+    "find": "  const first = await judge(bound);",
+    "replace": "  await judge(bound.map(({ rule, files }) => ({ rule, files: files.map((file) => ({ ...file, text: file.now.text(), lines: file.now.text().split('\\n') })) })));\n  answers.uncompared.length = 0;\n  const first = await judge(bound);",
+    "killedBy": "test 2053: a rule that remembers its answers by path gives the text of the base an answer of its own, so a new finding blocks"
+  },
+  {
+    "id": "old-prints",
+    "promise": "test 2054",
+    "file": "src/steps/running/portion/old-rules.ts",
+    "find": "signal, serve, quiet: true }",
+    "replace": "signal, serve, quiet: false }",
+    "killedBy": "test 2054: what a rule prints comes once, from the text of today"
+  },
+  {
+    "id": "old-crash-unsaid",
+    "promise": "test 2051",
+    "file": "src/steps/running/portion/old-rules.ts",
+    "find": "answers.uncompared.push({ rule: one.rule, file: now.path, why: whyOf(failure) });",
+    "replace": "whyOf(failure).concat(now.path);",
+    "killedBy": "test 2051: a rule that crashes on the old text of one file ends no run: its findings there block, a note says why, and in the other files it is compared"
+  },
+  {
+    "id": "old-broken-text",
+    "promise": "test 2066",
+    "file": "src/steps/running/portion/old-rules.ts",
+    "find": "answer.tree.types.includes('ERROR') ? 'broken' : 'whole'",
+    "replace": "answer.tree.types.includes('ERROR') ? 'whole' : 'whole'",
+    "killedBy": "test 2066: a finding that the old text gave only because it did not parse is not taken for the base's"
+  },
+  {
+    "id": "old-reads-list",
+    "promise": "test 2055",
+    "file": "src/runner/reads.ts",
+    "find": "if (!NO_FILES.has(name)) sawRead(",
+    "replace": "if (name === 'fs') sawRead(",
+    "killedBy": "test 2055: a rule that imports fs/promises in the call is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-reads-module",
+    "promise": "test 2055",
+    "file": "src/runner/reads.ts",
+    "find": "if (!isOfRules(url)) sawRead(shownModule(url), by);",
+    "replace": "if (url === '') sawRead(shownModule(url), by);",
+    "killedBy": "test 2055: a rule that imports a JSON file of the work tree is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-reads-missing",
+    "promise": "test 2055",
+    "file": "src/runner/imports.ts",
+    "find": "        sawMissing(specifier, context.parentURL, error);\n",
+    "replace": "        void sawMissing;\n",
+    "killedBy": "test 2055: a rule that asks for the file by an import that may fail is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-reads-builtin",
+    "promise": "test 2055",
+    "file": "src/runner/trace.ts",
+    "find": "        sawBuiltin(id);\n",
+    "replace": "        void sawBuiltin;\n",
+    "killedBy": "test 2055: a rule that takes fs from process.getBuiltinModule is not compared, so what a change of the catalogue brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-unknown-is-new",
+    "promise": "test 2075",
+    "file": "src/core/judgement/settle.ts",
+    "find": "if (by !== undefined && reason === undefined) {",
+    "replace": "if (by !== undefined) {",
+    "killedBy": "test 2075: what is not known to be old stays new, for a rule in one file, for a file, and for a rule that reads"
+  },
+  {
+    "id": "old-converted",
+    "promise": "test 2061",
+    "file": "src/adapters/git/converted.ts",
+    "find": "      if (isOne) converted.add(path);",
+    "replace": "      if (isOne) converted.delete(path);",
+    "killedBy": "test 2061: the old text of a file that a filter keeps in another form is not compared, whether today or the base names the filter"
+  },
+  {
+    "id": "old-link",
+    "promise": "test 2063",
+    "file": "src/steps/running/portion/old-texts.ts",
+    "find": "regularFiles(this.entries)",
+    "replace": "[...this.entries.keys()]",
+    "killedBy": "test 2063: a link and a submodule at the base have no old text, so what stands in the file that took their place is new"
+  },
+  {
+    "id": "old-budget",
+    "promise": "test 2074",
+    "file": "src/steps/running/portion/old-judged.ts",
+    "find": "  if (budget.passed()) for (const now",
+    "replace": "  if (!budget.passed()) for (const now",
+    "killedBy": "test 2074: old texts with more findings than a run may hold end no run, and nothing in them counts as old"
+  },
+  {
+    "id": "old-amount-digits",
+    "promise": "test 2070",
+    "file": "src/core/judgement/settle.ts",
+    "find": "{ amount: writtenAmount(amount) }",
+    "replace": "{ amount }",
+    "killedBy": "test 2070: two amounts that print alike are one amount, so no error says that 80 lines were 80 before"
+  },
+  {
+    "id": "old-sparse",
+    "promise": "test 2090",
+    "file": "src/steps/running/portion/old-texts.ts",
+    "find": "here.has(path) || !marked.has(path)",
+    "replace": "here.has(path) || marked.size >= 0",
+    "killedBy": "test 2090: a copy of a file that a sparse checkout leaves out is a new file and no move, and filesOf() on the old text names no file left out"
+  },
+  {
+    "id": "old-looks",
+    "promise": "test 2091",
+    "file": "src/runner/reads.ts",
+    "find": "countGetter(loader, name);",
+    "replace": "void countGetter;",
+    "killedBy": "test 2091: a rule that asks Node's loader whether a file is there is not compared, so what the change of that file brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-pointer",
+    "promise": "test 2092",
+    "file": "src/adapters/git/converted.ts",
+    "find": "value === 'lfs' || ",
+    "replace": "value === '' || ",
+    "killedBy": "test 2092: a pointer of Git LFS at the base is not taken for the old text in a clone without Git LFS"
+  },
+  {
+    "id": "old-broken-uses",
+    "promise": "test 2100",
+    "file": "src/steps/running/portion/old-rules.ts",
+    "find": "what === 'uses' && answer.absent === null",
+    "replace": "what === 'uses' && answer.absent === 'too-large'",
+    "killedBy": "test 2100: a finding from the uses of an old text that did not parse is not taken for the base's either"
+  },
+  {
+    "id": "old-unused-waiver",
+    "promise": "test 2101",
+    "file": "src/core/judgement/settle.ts",
+    "find": "return known(waived.get(`${line} ${file}`));",
+    "replace": "return null;",
+    "killedBy": "test 2101: a waiver that dropped a finding at the base and drops none today is new"
+  },
+  {
+    "id": "old-lost-type",
+    "promise": "test 2102",
+    "file": "src/steps/running/portion/old-judged.ts",
+    "find": "    if (had === false) old.push(path);",
+    "replace": "    if (had !== null) old.push(path);",
+    "killedBy": "test 2102: a file that a change takes out of the reach of its type and edits or moves blocks as untyped, and one that had no type is debt"
+  },
+  {
+    "id": "old-lost-type-unread",
+    "promise": "test 2102",
+    "file": "src/steps/running/portion/old-judged.ts",
+    "find": "    if (had === null) uncompared.push(",
+    "replace": "    if (had === undefined) uncompared.push(",
+    "killedBy": "test 2102: where the law of the base cannot be read, an untyped file is not called old, and a note says why"
+  },
+  {
+    "id": "old-number-hint",
+    "promise": "test 2103",
+    "file": "src/core/judgement/settle.ts",
+    "find": "    if (left > 0) held.set(",
+    "replace": "    if (left < 0) held.set(",
+    "killedBy": "test 2103: a rule is named for its number once, only where the old message is gone and differs in digits alone, and the finding stays new"
+  },
+  {
+    "id": "old-reads-search",
+    "promise": "test 2091",
+    "file": "src/runner/reads.ts",
+    "find": "    else if (!isImporting) {",
+    "replace": "    else if (isImporting) {",
+    "killedBy": "test 2091: a rule that searches for a file with Node's own search is not compared, so what the change of that file brings blocks, and a note names the rule"
+  },
+  {
+    "id": "old-reads-own-name",
+    "promise": "test 2091",
+    "file": "src/runner/reads.ts",
+    "find": "  if (typeof path === 'string') seesPath(path, by);",
+    "replace": "  if (typeof path === 'number') seesPath(path, by);",
+    "killedBy": "test 2091: a rule that asks for a file by the name of its own package in a helper is not compared, so what the change of that file brings blocks, and a note names the rule"
   }
 ]

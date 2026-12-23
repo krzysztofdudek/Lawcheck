@@ -10,9 +10,9 @@ import { decode } from '../../core/text/lines.js';
 import { count, mib } from '../../core/text/numbers.js';
 import type { RunTools } from './run-tools.js';
 
-function lawTooLarge(line: number, message: string): ErrorItem {
-  const next = thenCheck(`make ${LAW} hold less than its limits (1 MiB, 10,000 rules and 1,000 types)`);
-  return errorItem('file-too-large', message, { file: LAW, line, next });
+export function lawTooLarge(line: number, message: string, file = LAW): ErrorItem {
+  const next = thenCheck(`make ${file} hold less than its limits (1 MiB, 10,000 rules and 1,000 types)`);
+  return errorItem('file-too-large', message, { file, line, next });
 }
 
 export function throughLink(file: string): string {

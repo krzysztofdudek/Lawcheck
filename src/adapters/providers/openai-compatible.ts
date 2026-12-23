@@ -19,7 +19,7 @@ export async function chatCompletion({ url, key }: Server, config: ReviewerConfi
     temperature: config.temperature,
     response_format: { type: 'json_object' },
   };
-  const posted = await post({ url: `${url}/chat/completions`, headers, body }, { ...call, timeoutSeconds: config.timeout });
+  const posted = await post({ url: `${url}/chat/completions`, headers, body }, { ...call, timeoutSeconds: config.timeout, from: config.from });
   if ('failure' in posted) return posted;
   const content = (posted.body as { choices?: { message?: { content?: unknown } }[] } | null)?.choices?.[0]?.message?.content;
   return { answer: typeof content === 'string' ? content : '' };
@@ -34,17 +34,20 @@ export function openaiCompatible(config: ReviewerConfig, env: Env, hide: Hide): 
       : 'problem' in endpoint
         ? ENDPOINT_FIX
         : keyFix('LAWCHECK_REVIEWER_KEY');
+  const noAddress = 'openai-compatible needs the address of its endpoint in LAWCHECK_REVIEWER_ENDPOINT';
   return {
     keys: key === null ? [] : [key],
     ready() {
-      if (endpoint === null) return 'openai-compatible needs the address of its endpoint in LAWCHECK_REVIEWER_ENDPOINT';
+      if (endpoint === null) return noAddress;
       if ('problem' in endpoint) return endpoint.problem;
       return headerProblem('LAWCHECK_REVIEWER_KEY', key);
     },
     fix: () => fix,
     async ask(prompt, seconds) {
-      if (endpoint === null || 'problem' in endpoint) return { failure: 'LAWCHECK_REVIEWER_ENDPOINT holds no valid address', resend: false, fix };
-      return chatCompletion({ url: endpoint.url, key }, config, prompt, { hide, base: endpoint.url, keyName: 'LAWCHECK_REVIEWER_KEY', seconds });
+      if (endpoint === null) return { failure: noAddress, resend: false, fix };
+      if ('problem' in endpoint) return { failure: endpoint.problem, resend: false, fix };
+      const call = { hide, base: endpoint.url, fromVariable: true, keyName: 'LAWCHECK_REVIEWER_KEY', seconds };
+      return chatCompletion({ url: endpoint.url, key }, config, prompt, call);
     },
   };
 }

@@ -15,8 +15,9 @@ export function openai(config: ReviewerConfig, env: Env, hide: Hide): Provider {
     ready: () => problem,
     fix: () => owned.fix,
     async ask(prompt, seconds) {
-      if (keyed === null) return { failure: 'openai has no valid endpoint and key', resend: false, fix: owned.fix };
-      return chatCompletion(keyed, config, prompt, { hide, base: owned.base, keyName: owned.keyName, seconds });
+      if (keyed === null) return { failure: String(owned.problem), resend: false, fix: owned.fix };
+      const { base, fromVariable, keyName } = owned;
+      return chatCompletion(keyed, config, prompt, { hide, base, fromVariable, keyName, seconds });
     },
   };
 }

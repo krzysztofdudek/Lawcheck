@@ -2,7 +2,7 @@
 
 A job that passes prints its warnings in its log, and nowhere else. A warning leaves the exit code at 0, so GitHub and GitLab show nothing on the pull request.
 
-A plain check prints no debt either. Its text names no finding of a file outside the change, and `summary.debt` of its JSON is 0. With `--full` or `--strict`, `findings` holds the debt with `debt: true`.
+A plain check does not list its debt either. The first line of its text counts the findings that the changed files already held at the base, as `3 findings in debt`. Its JSON lists them in `findings` with `debt: true` and counts them in `summary.debt`. With `--full` or `--strict`, both also hold the findings of the files outside the change.
 
 A short script turns the `--json` document ([JSON documents](json.md)) into what the service shows on the changed lines.
 
@@ -20,7 +20,7 @@ const property = (text) => data(text).replace(/:/g, '%3A').replace(/,/g, '%2C');
 const folder = execFileSync('git', ['rev-parse', '--show-prefix'], { encoding: 'utf8' }).replace(/\n$/, '');
 
 const document = JSON.parse(readFileSync(0, 'utf8'));
-for (const item of document.findings ?? document.errors ?? []) {
+for (const item of document.errors ?? document.findings ?? []) {
   const level = item.blocking === false ? (item.debt ? 'notice' : 'warning') : 'error';
   const properties = [`title=${property(item.code)}`];
   if (item.file) properties.push(`file=${property(folder + item.file)}`);

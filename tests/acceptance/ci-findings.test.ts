@@ -58,6 +58,11 @@ async function annotations(work: string, shell: Shell): Promise<void> {
   assert.equal(escaped.stdout, '::error title=x%2Cy%3Az,file=a%2Cb%3Ac%25d%0Ae.ts,line=3::50%25 of line1%0D%0Aline2\n::error title=y,file=whole.ts::whole file\n', 'the characters of a workflow command are escaped, and a finding of a whole file has no line');
 }
 
+function olderError(work: string): void {
+  const run = spawnSync(process.execPath, ['.github/lawcheck-annotations.mjs'], { cwd: work, encoding: 'utf8', input: JSON.stringify({ schema: 'lawcheck-error/1', errors: [{ code: 'no-git', message: 'git cannot be started' }] }) });
+  assert.equal(run.stdout, '::error title=no-git::git cannot be started\n', 'an error of Lawcheck 0.1.0, which has no result, is annotated too');
+}
+
 async function codeQuality(work: string, shell: Shell): Promise<void> {
   const job = (parse(example('gitlab-code-quality-job')) as { 'lawcheck-quality': { script: string[]; artifacts: { when: string; reports: { codequality: string } } } })['lawcheck-quality'];
   assert.equal(job.artifacts.when, 'always');
@@ -84,6 +89,7 @@ function recipes(): Promise<void> {
   return inTemp(async (dir) => {
     const { work, shell } = recipeRepository(dir);
     await annotations(work, shell);
+    olderError(work);
     await codeQuality(work, shell);
   });
 }
@@ -128,7 +134,7 @@ test('S7-13: the recipes of docs/ci-findings.md turn --json into GitHub annotati
   assert.equal(sections(findings)[0], '# Findings in the pull request');
   assert.ok(sections(findings).includes('## 1. Annotate on GitHub'));
   assert.ok(sections(findings).includes('## 2. Report code quality on GitLab'));
-  for (const what of ['A job that passes prints its warnings in its log, and nowhere else', 'A plain check prints no debt either', '`summary.debt` of its JSON is 0', 'With `--full` or `--strict`, `findings` holds the debt with `debt: true`']) assert.ok(findings.includes(what), what);
+  for (const what of ['A job that passes prints its warnings in its log, and nowhere else', 'A plain check does not list its debt either', 'Its JSON lists them in `findings` with `debt: true` and counts them in `summary.debt`', 'With `--full` or `--strict`, both also hold the findings of the files outside the change']) assert.ok(findings.includes(what), what);
   // The recipes run in three repositories, each in a folder of its own, so the three run at once.
   const repositories: [what: string, run: () => Promise<void>][] = [['the recipes', recipes], ['a law below the top', lawBelowTop], ['a warning and debt', warningAndDebt]];
   await atOnce(repositories, repositories.length, ([what]) => what, ([, run]) => run());

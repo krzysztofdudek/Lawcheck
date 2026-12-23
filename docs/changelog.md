@@ -6,8 +6,12 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Before you upgrade
 
+- `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`). The second gives only a warning for a missing review, so run it beside the plain check.
+- A plain `lawcheck check` with `--json` or `--sarif` now also lists the old findings of the changed files. In the JSON `findings.debt` is true for them and `findings.blocking` false. A script that counts the items of `findings` counts them too. Read `summary.errors` or `findings.blocking`.
 - `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
 - `file-changed` is now a code of Lawcheck, so a law with a rule of that id stops with `law-invalid`. Give the rule another id, and rename its file in `.lawcheck/rules/`.
+- The JSON of a run that exits with code 2 (`lawcheck-error/1`) now holds `"result": "error"` and an empty `findings` list. A script that tells such a run by a missing `findings` takes it for a pass. Read `result` first. If you copied the script for GitHub annotations from `lawcheck docs ci-findings`, copy it again, or it shows no errors of such a run.
+- `lawcheck prime --json` has no `step` field, because the text is no longer shortened. A program that reads `step` has to stop reading it.
 - A script rule that collects something over several files, such as one that looks for a name exported twice, can miss findings when the files to judge hold more than 8 MiB of code. Lawcheck now judges them in portions of 8 MiB, and what the rule keeps in a variable may be gone for the next portion. `lawcheck docs script-rules` already asked rules to keep nothing between files. A rule that judges each file by itself finds the same as before.
 - Lawcheck now reads the uses and the syntax tree of files over 512 KiB, which it left out before. A repository with such files can get new findings of `may_use`, and of the script rules that read the tree or the uses. If you do not want a generated file checked, leave it out of the types with a pattern that starts with `!`.
 - A run can now stop on such a file. If a file needs more memory than a run may hold, such as 24 MB of generated code, the check ends with `memory-too-large` and exit 2. If reading it takes more than 30 seconds, the check ends with `step-too-slow`. Both name the file, and the `next:` line says what to leave out.
@@ -16,16 +20,40 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The plugins for Claude Code, Codex and GitHub Copilot CLI no longer check your code. In 0.1.0 they ran `lawcheck check` after an edit and before the agent finished, and sent the agent back while its files broke the law. If you have the plugin and no git hook or CI job that runs `lawcheck check`, nothing checks the code after the update unless you or the agent run that command. Set up one of the two before you update the plugin: `lawcheck docs ci` has both.
 - The plugin settings `check_after_edit` and `check_before_stop` are gone, and so are the variables `LAWCHECK_PLUGIN_CHECK_AFTER_EDIT` and `LAWCHECK_PLUGIN_CHECK_BEFORE_STOP`. No setting brings the checks back. You can delete the values you set.
 - In Codex, open `/hooks` after the update and trust the hook of Lawcheck again. Codex does not run a changed hook until you do.
+- A finding of a script rule now has a field `amount`, which takes a finite number. 0.1.0 ignored the field, so a rule that already returns an `amount` of another kind, such as a string or `null`, now stops the run with `rule-crashed`. Give the field another name, or leave it out where there is no number.
+
+### Added
+
+- A check with a base tells the findings a change brings from the old ones. Three breaches of a rule in a file that had two are one new finding, and a file that moved keeps its old ones. A new rule can be enforced from its first day, because what it finds in old text is debt. `--full` and `--json` list the old findings, and `--strict` makes errors of them. A rule that reads files itself, such as one that imports `node:fs`, is not compared: it blocks on old findings as in 0.1.0, and a note names it and the module that reads.
+- A script rule and a companion can ask `file.is('library')`. It is true for a file of that type or of a type below it, where `type === 'library'` misses the subtypes (`lawcheck docs script-rules`).
+- A finding can give a number as `amount`, such as the lines of a function. Lawcheck writes it where the message holds `{amount}`, and `check --json` and `try --json` give it as `amount`, which is null for a finding with no number.
+- With `amount`, the number of a finding may only fall. A function of 80 lines, where the rule allows 60, passes at 75 lines and fails at 85 with `; 80 before this change` after the message. `check --json` gives the old number in the new field `before`. A rule that writes the number into its message without `amount` fails when the number falls too, and a note names the rule.
+- `.lawcheck/config.yaml` takes `base`, such as `base: origin/develop`. A check compares with it when `--base`, `LAWCHECK_BASE` and your CI service give no base, and before `origin/HEAD`. `lawcheck doctor` says which of these gave the base. Update Lawcheck on every machine and in CI before you write the key, because 0.1.0 stops on it.
+- `lawcheck check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck`, so you can try a law without copying it over the one in force. The run records nothing. The JSON of `check` holds the folder, or the ref of `--law-from`, in `scope.law`, and the JSON of `try` holds the folder in `law` (`lawcheck docs commands`).
+- `lawcheck try --rule-file <file>` runs a script rule from a file that the law does not hold yet, and `--types <ids>` runs a script rule on the files of those types. The JSON of `try` holds them in `rule_file` and `types`.
+- `lawcheck prime` now tells the agent to try a new script rule with `try --rule-file` before it goes into the law.
 
 ### Changed
 
+- The heading of the debt list in `check --full` is now `debt (not from this change)`, because the list also holds the old findings of the changed files. It was `debt (outside this change)`. Change a script that looks for the old words.
 - The agent plugins now come from the last release of Lawcheck. Until now, Claude Code, Codex and GitHub Copilot CLI took the plugin from the newest code on GitHub, so your plugin could be newer than your `lawcheck`. You do not have to install the plugin again.
 - `lawcheck check` of a change needs less memory, because it no longer keeps the text of the files that did not change. For one changed file in a large TypeScript repository, 0.1.0 took 430 MB and this version takes 225 MB.
 - `lawcheck check --full` needs less memory in a large repository, because it reads and judges the files in portions of 8 MiB and lets each portion go before the next. With a law of 18 rules in a large TypeScript repository, 0.1.0 stopped with `memory-too-large`, and this version finishes with 1,100 to 1,350 MB, more on a computer with more processors. For every file of a large Java repository, 0.1.0 took about 1,400 MB, and this version takes 1,100 to 1,300 MB.
 - `lawcheck check` of many files gives its answer sooner, because it reads files on several threads and parses each one once for its syntax tree and its uses. On a computer with 4 processors, a check of every file of a large TypeScript repository took 54 seconds with 0.1.0 and takes 23 seconds now. In a large Java repository it took 26 seconds and takes 14.
 - A file can now be of any size up to 536,870,888 bytes, while the check stays within its memory and time. The limits of 16 MiB and 1,048,576 lines for a file, 128 MiB for all files of a run, and 384 MiB of memory for reading one file are gone.
 - In a container with less than 1,792 MiB of memory a check may hold less than before: 768 MiB in a container of 1 GiB, where 0.1.0 allowed 870 MiB. The rest is room to stop with `memory-too-large` before the system kills the check without a message. If a check stops there now, give the container more memory.
-- The text of `lawcheck prime`, which the plugin gives the agent when a session starts, now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI judges the code by the same check.
+- The text of `lawcheck prime`, which the plugin gives the agent when a session starts, no longer lists your types and rules. It holds how to work with Lawcheck, which steps are yours, and how many types and rules the law has. The agent asks `lawcheck explain <path>` what holds for a file.
+- The same text now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI, where the repository has one, judges the code by the same check.
+- A brace in a pattern of the law, or in a pattern you give `check` or `try`, can now hold a `/`, such as `{apps/web,packages}/**`. One pattern stands for at most 256 patterns this way.
+- When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise the reviewer `timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand. A certificate that your machine refuses and a connection that was lost are named as such.
+- For `too-large-to-review`, the `next:` line says to split the file or to raise `reviewer.max_chars`, and gives the number of characters it takes.
+- For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
+- When a reader of a language fails on a file, the `next:` line gives the address for the report and the way to leave the file out.
+- The `config-invalid` messages about a key in the config, about `provider` and about `temperature` name the setting and say what to do with it.
+- The `next:` lines for a missing base changed. In a CI job with no base, it now asks for `--base` and keeps `check --full` for a job that judges the whole code. When `origin/HEAD` names a branch that is not there, it gives the one command that repairs it.
+- When the same key stands twice in the law or in the config, the message names the key and the line of the first one.
+- For a law over its limits at the commit of `--law-from`, the `next:` line asks for another commit, and no longer for a smaller file.
+- A finding whose `file` is not a path now says what it is, such as an object.
 
 ### Removed
 
@@ -34,8 +62,21 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent. When you move a type, the note now also names each rule the type gets or loses from its new and old parents.
+- After a companion returned, `tree()` or `uses()` on a file it had kept said that its call of `check` had ended. It now names `companion`.
+- A script rule that wrote a message with a missing part to the channel of its process could end the run with `internal`. It now stops with `rule-crashed`.
+- `lawcheck` could write its whole result and then never end, so a script or a CI job waited until its own time limit. It happened now and then, mostly after a check of every file or a large `--json` result. The run now ends once the result is written. A signal now also ends a run whose caller has stopped reading its output.
 - On Windows, a hook of the agent plugins could end a process that Lawcheck did not start: one that Windows had given the id of an ended `lawcheck` run. The hook now ends a run by its id only while it is still running.
 - On Windows, a `lawcheck` run killed during a call of a program reviewer such as `claude-code` could end a process that Lawcheck did not start. That happened when Windows had given the id of an ended reviewer program to another program. Lawcheck now ends only a process that it can tell the killed run started. A process that the reviewer program started just before the kill can now stay running.
+- On Linux and macOS, the agent plugins said that Lawcheck was not installed when the environment held a variable named `path` before `PATH`.
+- When `.lawcheck/law.yaml` was a folder, the agent plugins said that the repository had no law, while `lawcheck check` stopped on it. The plugins now hand the agent the error.
+- A `too-many-reviews` error could be answered only by a higher limit: `docs codes` told you to name fewer paths to `check`, which `--review` refuses. It now says to review the change in parts.
+- `lawcheck doctor --help` did not say that `doctor` takes the base from a CI service.
+- A git that the system could not start, for example with a `--base` of 131,000 characters, ended the run with a stack trace and exit code 1. It now ends with `no-git` and exit code 2.
+- `lawcheck explain` of a binary file under `required` said that `check` reports it as `untyped-file`. No rule judges a binary file.
+- `lawcheck try` and `lawcheck explain` wrote the reader cache in `.lawcheck/.local/`. They now only read it. In Java, Kotlin, C#, Ruby and Rust, a `try` of a rule that reads uses stays slow until a `lawcheck check` has read the uses of such a file.
+- On a path with `*` or `\`, `lawcheck try` and `lawcheck explain` cut off the end of the `next:` line.
+- `lawcheck init --json` did not name the command that shows which line makes git ignore the law.
 
 ## [0.1.0] - 2026-11-27
 

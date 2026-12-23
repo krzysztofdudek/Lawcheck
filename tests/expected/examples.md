@@ -24,7 +24,7 @@ src/core/discount.ts:2  error[no-console]  writes to the terminal with console.l
 src/core/discount.ts:3  warning[no-todo]  TODO without an issue number
   why:  A TODO without an issue number gets forgotten.
 
-debt (outside this change): 3 findings in 3 files
+debt (not from this change): 3 findings in 3 files
 src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log
 src/core/tax.ts:1  warning[no-todo]  TODO without an issue number
 tools/release.mjs:2  warning[no-todo]  TODO without an issue number
@@ -130,7 +130,7 @@ note: this change adds 1 waiver: clear-errors at src/core/refund.ts:3
 src/core/refund.ts  error[not-reviewed]  clear-errors has no verdict for this content
   why:  a reviewer rule says nothing about content it has not judged
 
-debt (outside this change): 5 findings in 3 files
+debt (not from this change): 5 findings in 3 files
 src/core/price.ts  warning[not-reviewed]  clear-errors has no verdict for this content
 src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.
@@ -366,68 +366,36 @@ note: this change edits the law that judges it: edits .lawcheck/law.yaml without
 ```
 usage: lawcheck init [--json]
 usage: lawcheck prime [--json]
-usage: lawcheck check [--full] [--strict] [--base <ref>] [--law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
+usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
 usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
-usage: lawcheck try <rule> [<path or pattern>...] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
 usage: lawcheck docs [<topic>] [--json]
 usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 ```
 
 <!-- example: prime-s -->
 ```
-Lawcheck checks this repository's code against its law: the file types and the rules each type keeps. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/.
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 4 types, 2 rules.
 
 How to work here
-- Before you create a file, or first edit a file of a type new to you: lawcheck explain <path>
-- After you change code, run lawcheck check yourself: no plugin of Lawcheck runs it for you, and the gate of the repository, a git hook or CI, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
-- Exit 0: nothing blocks; warnings are advisory. Exit 1: the code breaks the law; fix the code. Exit 2: Lawcheck or the law is broken; fix what the error names, not the code.
+- Before you create or change a file, run lawcheck explain <path>, once for each file. It prints the type of the file, what that type may use and the rules it keeps. This text leaves them out.
+- After you change code, run lawcheck check. No plugin runs it for you, and a git hook or CI, where the repository has one, judges by the same check. If it says "no base", run lawcheck check --base <the branch you started from>.
+- Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
 - Never report work as done while lawcheck check exits 1.
-- A failing run ends with a next line; do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
-- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.
-- Findings outside your change are debt. Leave them unless the user asks.
+- A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
+- A check blocks on what your change brings. Older findings are debt, also in a file you changed. Leave debt unless the user asks.
+- After you change the law or a rule file, run lawcheck check --full and tell the user how many findings of debt it lists.
 
 Only on the user's word
 - a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
 - deleting a rule, or changing its status or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
 
-You may, unasked
+You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
-
-The law here: 4 types, 2 rules
-source  src/**/*.ts, !src/**/*.d.ts  Everything that ships.  rules: no-todo
-  library  src/core/**  Code the commands call.  rules: no-console
-  command  src/cli/**  The command layer.
-script  tools/**/*.{mjs,js}  content: ^#!  Executable helpers.  rules: no-todo
-
-Rules
-no-console  script  Only the command layer writes to the terminal.
-no-todo  script  advisory  A TODO without an issue number gets forgotten.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
 
 More: lawcheck docs
-```
-
-<!-- example: prime-r-part -->
-```
-The law here: 4 types, 3 rules
-source  src/**/*.ts, !src/**/*.d.ts  Everything that ships.  rules: no-todo
-  library  src/core/**  Code the commands call.  rules: no-console, clear-errors
-  command  src/cli/**  The command layer.
-script  tools/**/*.{mjs,js}  content: ^#!  Executable helpers.  rules: no-todo
-
-Rules
-no-console  script  Only the command layer writes to the terminal.
-no-todo  script  advisory  A TODO without an issue number gets forgotten.
-clear-errors  reviewer  An error a caller sees says what happened and what to do next.
-```
-
-<!-- example: prime-u-types -->
-```
-source  src/**/*.ts, !src/**/*.d.ts  Everything that ships.  rules: no-todo  may use: library
-  library  src/core/**  Code the commands call.  rules: no-console  may use: library (from source)
-  command  src/cli/**  The command layer.  may use: command, library
-script  tools/**/*.{mjs,js}  content: ^#!  Executable helpers.  rules: no-todo  may use: source
 ```
 
 <!-- example: change-paragraph -->
@@ -438,9 +406,9 @@ A [plain check](concepts.md#plain-check) calls no reviewer. It judges only the f
 - a file whose new text gives it another type: the judgment of each file that uses it can change;
 - a file that the language readers consult, such as `tsconfig.json`, `package.json`, `go.mod`, `Cargo.toml`, `composer.json` or a C# project file.
 
-Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [memory-too-large](codes.md#memory-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
+Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [memory-too-large](codes.md#memory-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
 
-To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds outside the change as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
+To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds in old code as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
 ```
 
 ## plugin-slice, blocks without an id there
@@ -460,7 +428,7 @@ next: fix src/core/price.ts:2
 {
   "name": "lawcheck",
   "version": "0.1.0",
-  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. The plugin gives the agent the law of the repository at the start of every session and tells it to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill, /lawcheck:setup, writes the first law of a repository from its code and asks you before it forbids a use that the code already makes.",
+  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. At the start of every session the plugin tells the agent how to work with the law of the repository, to ask lawcheck explain what holds for a file, and to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill, /lawcheck:setup, writes the first law of a repository from its code and asks you before it forbids a use that the code already makes.",
   "author": { "name": "Krzysztof Dudek", "url": "https://github.com/krzysztofdudek" },
   "homepage": "https://lawcheck.dev",
   "repository": "https://github.com/krzysztofdudek/Lawcheck.git",
@@ -484,8 +452,8 @@ next: fix src/core/price.ts:2
 {
   "name": "lawcheck-marketplace",
   "owner": { "name": "Krzysztof Dudek" },
-  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. The Lawcheck plugin gives your agent the law when a session starts, in Claude Code, Codex and GitHub Copilot CLI.",
-  "plugins": [ { "name": "lawcheck", "source": { "source": "git-subdir", "url": "https://github.com/krzysztofdudek/Lawcheck.git", "path": "plugin", "ref": "the tag of the version of package.json" }, "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. The plugin gives the agent the law of the repository at the start of every session and tells it to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill writes the first law of a repository from its code and asks you before it forbids a use that the code already makes; you start it with /lawcheck:setup in Claude Code and in Copilot CLI, and with $lawcheck:setup in Codex." } ]
+  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. When a session starts, the Lawcheck plugin tells your agent how to work with the law, in Claude Code, Codex and GitHub Copilot CLI.",
+  "plugins": [ { "name": "lawcheck", "source": { "source": "git-subdir", "url": "https://github.com/krzysztofdudek/Lawcheck.git", "path": "plugin", "ref": "the tag of the version of package.json" }, "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks the code when you or your agent run lawcheck check, in a git hook and in CI. At the start of every session the plugin tells the agent how to work with the law of the repository, to ask lawcheck explain what holds for a file, and to run that check itself. The plugin checks no file: the git hook or the CI job that judges the code is yours to set up, and lawcheck docs ci has both. Its hook runs Lawcheck, so use it where you would run the programs of the repository. Its skill writes the first law of a repository from its code and asks you before it forbids a use that the code already makes; you start it with /lawcheck:setup in Claude Code and in Copilot CLI, and with $lawcheck:setup in Codex." } ]
 }
 ```
 
@@ -502,5 +470,5 @@ next: fix src/core/price.ts:2
 
 <!-- example: prime-runner-pnpm -->
 ```
-Lawcheck checks this repository's code against its law: the file types and the rules each type keeps. The law is .lawcheck/law.yaml; rule files are in .lawcheck/rules/. Start it here as: pnpm exec lawcheck
+Lawcheck checks this repository's code against its law: the types of its files, the rules each type keeps, and which types may use which. The law is .lawcheck/law.yaml, with one file for each rule in .lawcheck/rules/. The law here: 4 types, 2 rules. Start it here as: pnpm exec lawcheck
 ```

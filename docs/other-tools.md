@@ -4,7 +4,7 @@ Lawcheck fits beside `AGENTS.md`, ArchUnit, eslint-plugin-boundaries, import-lin
 
 Lawcheck checks your code against a [law](concepts.md#law) you write in `.lawcheck/law.yaml`. The law names the [types](concepts.md#type) of your files, which types each type may [use](concepts.md#use), and the [rules](concepts.md#rule) each type keeps.
 
-In Claude Code, a turn is the work of the agent on one prompt, from your message to its answer. The Lawcheck plugin gives the agent the law when a session starts. It checks no file.
+In Claude Code, a turn is the work of the agent on one prompt, from your message to its answer. The Lawcheck plugin tells the agent how to work with the law when a session starts. It checks no file.
 
 A git hook or a CI job checks the law before the merge. It needs no key and no network.
 
@@ -16,7 +16,7 @@ A rules file holds rules about how the agent works, such as "run the tests befor
 
 The agent reads the rules file. Claude Code does not check the code against it. On 2026-11-24, the issues page of Claude Code showed 204 issues for [the query "ignores CLAUDE.md" is:issue created:<=2026-11-24](https://github.com/anthropics/claude-code/issues?q=%22ignores+CLAUDE.md%22+is%3Aissue+created%3A%3C%3D2026-11-24). [47 of them](https://github.com/anthropics/claude-code/issues?q=%22ignores+CLAUDE.md%22+is%3Aissue+created%3A2026-06-01..2026-11-24) were opened in June 2026 or later. Remove the date from the query to see the count today.
 
-You write the rules about files as a law. `lawcheck check` judges the code against the law. It prints each [finding](concepts.md#finding) with its file, its line and the rule it breaks. It exits 1 while the code breaks the law. `lawcheck prime` prints the law for the agent. Its text says which changes to the law the agent may make alone, and which need your word.
+You write the rules about files as a law. `lawcheck check` judges the code against the law. It prints each [finding](concepts.md#finding) with its file, its line and the rule it breaks. It exits 1 while the code breaks the law. `lawcheck prime` tells the agent how to work with the law, and `lawcheck explain <path>` prints what holds for one file. The text of `prime` says which changes to the law the agent may make alone, and which need your word.
 
 The rules file can bring Lawcheck to an agent other than Claude Code. One line in its instructions file tells the agent to run `lawcheck prime` at the start of every session. Lawcheck ships no hook for that agent ([Other coding agents](other-agents.md)). In Claude Code, the plugin hands the agent the output of `lawcheck prime` on four events: the start of a session, a resume, a `/clear` and a compaction. `CLAUDE.md` then needs no line for Lawcheck.
 
@@ -50,7 +50,7 @@ Lawcheck reads no uses in any other language, such as Swift. When a type has a `
 
 - A reader is the part of Lawcheck that reads the uses of one language. Lawcheck counts a use that its readers cannot resolve to one file. Such a use is a finding only when it could name several files and `may_use` forbids every one of them ([Languages and uses](languages.md)).
 - The same law holds reviewer rules, for a requirement a person would judge by reading.
-- A [plain check](concepts.md#plain-check) judges the [change](concepts.md#change). With `--full`, `lawcheck check` lists the findings outside the change as [debt](concepts.md#debt). Debt changes the exit code only with `--strict`, so you can start a law in a repository that already breaks it.
+- A [plain check](concepts.md#plain-check) judges the [change](concepts.md#change). It fails on what the change brings, and older findings are [debt](concepts.md#debt), which `lawcheck check --full` lists. Debt changes the exit code only with `--strict`, so you can start a law in a repository that already breaks it.
 
 Lawcheck reads the forms of use that [Languages and uses](languages.md#the-languages-whose-uses-are-read) lists for each language. It does not read an `import()` of a variable, `importlib.import_module`, or a class that the code finds by its name at run time. It misses other forms too, such as a Java call written by its full name with no import, and it neither judges nor counts a use that it does not read ([Forms the readers miss](languages.md#forms-the-readers-miss)). In Java, Kotlin, C#, Ruby and Rust, a check of one file reads the names, such as class names, that every file of its language declares in the repository. Such a run reads more files than the check names.
 
@@ -63,7 +63,7 @@ Lawcheck runs on Node 24 or later. A Java or Python build needs Node in its CI i
 | A cycle rule, a naming rule or another rule the tool checks in its language, in a repository that Lawcheck checks | both: the tool keeps that rule, and the law keeps `may_use` and the rules of the other languages |
 | Your code is in a language Lawcheck does not read, such as Swift | a tool of that language, such as Harmonize for Swift, or Semgrep and `ast-grep` for patterns of syntax |
 | Each rule is about the text of one file, such as no `console.log` in one layer | your linter |
-| Many findings already in the old code | either: Lawcheck judges the change and lists the rest as debt, and ArchUnit and `packwerk` keep a file of the older findings |
+| Many findings already in the old code | either: Lawcheck compares the change with the base in git and counts the older findings as debt, and ArchUnit and `packwerk` keep a file of them |
 
 ## A review bot at the pull request
 

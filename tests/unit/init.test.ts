@@ -54,7 +54,9 @@ test('R-41: init where a law already governs names the law in the words of its o
     const json = await lawcheck(repo, ['init', '--json']);
     assert.deepEqual(JSON.parse(json.stdout), {
       schema: 'lawcheck-error/1',
+      result: 'error',
       errors: [{ code: 'already-initialized', file: '.lawcheck/law.yaml', line: null, message: 'a law already governs this directory', why: "a second law would split one repository's rules between two files" }],
+      findings: [],
       next: { command: 'lawcheck doctor', text: 'lawcheck doctor  (shows how the law here stands)' },
     });
     const extra = await lawcheck(repo, ['init', 'x']);

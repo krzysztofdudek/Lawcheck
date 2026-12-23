@@ -169,3 +169,12 @@ test('test 2126: a command that Node ends because its JavaScript is out of memor
     assert.deepEqual([code, errorLines(stdout)], [2, ['error[memory-too-large]  the run passed the memory Node gives its JavaScript while starting the command']]);
   });
 });
+
+test('test 2158: a run that passes its memory on the old text of a file ends with the name of the file, though its text of today is short', async () => {
+  await withSample(async (s, dir) => {
+    setRule(s, 'no-console', TREE);
+    write(s, A, 'export const a = 2;\n');
+    const result = await run(s, CHECK, { node: inContainer(dir), budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([result.code, errorLines(result.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 256 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+  }, { onMain: (s) => large(s, A, ['a;'.repeat(4.3e6)]) });
+});

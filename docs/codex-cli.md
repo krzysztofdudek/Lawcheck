@@ -1,6 +1,6 @@
 # Lawcheck in Codex
 
-The Lawcheck plugin for Codex CLI gives the agent your [law](concepts.md#law) at the start of every session. The agent then knows the boundaries of the repository before it writes code, and the command that checks them.
+The Lawcheck plugin for Codex CLI tells the agent how to work with your [law](concepts.md#law) at the start of every session. The agent then asks `lawcheck explain <path>` what holds for a file before it changes the file, and checks its code with `lawcheck check`.
 
 ## 1. Install Lawcheck
 
@@ -25,7 +25,7 @@ The hook needs `node` on the `PATH`. The hook runs the `lawcheck` program on you
 
 ## 3. Start a session
 
-The plugin gives the agent the text that `lawcheck prime` prints. It does so at four moments: when a session starts, when you resume one, after `/clear`, and after Codex compacts the conversation into a summary. The text says how to work in this repository, which steps need your word, and what the law holds, in short. You read the same text with:
+The plugin gives the agent the text that `lawcheck prime` prints. It does so at four moments: when a session starts, when you resume one, after `/clear`, and after Codex compacts the conversation into a summary. The text says how to work in this repository, which steps need your word, and how to ask what holds for a file. You read the same text with:
 
 ```text
 $ lawcheck prime

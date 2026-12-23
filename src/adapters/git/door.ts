@@ -1,6 +1,7 @@
 import type { GitDoor } from '../../core/doors/git.js';
-import { blobAt, blobById, blobsAt, treeAt } from './blobs.js';
-import { changedPaths } from './change.js';
+import { blobAt, blobById, blobsAt, blobsById, sizesOf, treeAt } from './blobs.js';
+import { changedPaths, markedPaths } from './change.js';
+import { convertedPaths } from './converted.js';
 import type { Git } from './git.js';
 import { trackedLinks } from './links.js';
 import { nestedReason, nestedRepositories, repositoryHolding } from './nested.js';
@@ -24,11 +25,15 @@ export function gitDoor(git: Git): GitDoor {
     remoteNames: (root) => ask.remoteNames(git, root),
     fetchesEveryBranch: (root, remote) => ask.fetchesEveryBranch(git, root, remote),
     isShallow: (root) => ask.isShallow(git, root),
+    markedPaths: (root) => markedPaths(git, root),
     changedPaths: (root, base) => changedPaths(git, root, base),
     treeAt: (root, commit, paths) => treeAt(git, root, commit, paths),
     blobAt: (root, commit, path) => blobAt(git, root, commit, path),
     blobById: (root, id) => blobById(git, root, id),
     blobsAt: (root, commit, paths) => blobsAt(git, root, commit, paths),
+    sizesOf: (root, ids) => sizesOf(git, root, ids),
+    blobsById: (root, ids) => blobsById(git, root, ids),
+    convertedPaths: (root, commit, paths) => convertedPaths(git, root, commit, paths),
     trackedLinks: (root) => trackedLinks(git, root),
     nestedRepositories,
     repositoryHolding,

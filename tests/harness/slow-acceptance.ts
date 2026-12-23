@@ -107,7 +107,6 @@ export const SLOW_TESTS: Record<string, Slow> = {
   'tests/acceptance/prime.test.ts > test 103: a law that cannot be read': { fixed: 0, measured: { win32: 9_818 } },
   'tests/acceptance/law-change.test.ts > test 317: S7-3, a waiver the change adds is named in the line, and one the base already had is not': { fixed: 0, measured: { win32: 9_726 } },
   'tests/acceptance/uses.test.ts > test 85: untyped, binary, ignored and outside targets, and what is not read': { fixed: 0, measured: { win32: 8_927 } },
-  'tests/acceptance/prime.test.ts > test 104: the budget takes the first step that fits': { fixed: 0, measured: { win32: 8_704 } },
   'tests/acceptance/providers.test.ts > test 59: the first error starts no new review, and what was answered is kept': { fixed: 0, measured: { win32: 8_575 } },
   'tests/acceptance/ci-docs.test.ts > S7-4: the page names the managers, the floors and the refusal of a plain check with no base in CI, and the code does what it says (report S8)': { fixed: 0, measured: { win32: 8_495 } },
   'tests/acceptance/reviewer.test.ts > test 49: a clone with no reviewer reads the committed verdict; CRLF keeps it, an edit loses it': { fixed: 0, measured: { win32: 8_290 } },

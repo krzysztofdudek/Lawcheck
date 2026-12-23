@@ -6,7 +6,7 @@ import type { Wanted } from '../../protocol/parse-thread.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { jobOf } from './choose-reader.js';
 import type { DeclaredCache, Entry } from './declared-cache.js';
-import { foundIn } from './founds.js';
+import { foundOf } from './founds.js';
 import type { Found, Founds, Given } from './founds.js';
 import { loadGrammar } from './grammars.js';
 import type { Parse } from './parse-plan.js';
@@ -122,7 +122,7 @@ export class Extraction {
   // Only the uses are asked for again, by the next rule or by may_use, so no more than the text of the portion is held.
   private hold({ view, wanted }: Opened, given: Promise<Given | typeof ALONE>): Promise<Found | null> {
     if (wanted.uses) return this.by.founds.hold(wanted, view.content, given);
-    return given.then((one) => (one === ALONE ? null : foundIn(one)));
+    return given.then((one) => (one === ALONE ? null : foundOf(one)));
   }
 
   private async wait(going: Going): Promise<void> {
@@ -152,7 +152,7 @@ export class Extraction {
     const asked = { tree: false, wanted };
     const parsed = isOwn ? threads.own.read({ what, file: wanted.file, view, ...asked }) : partsIn(host, runes, jobOf(view, asked));
     void this.hold(file, parsed);
-    return foundIn(await parsed);
+    return foundOf(await parsed);
   }
 
   private async load(language: string): Promise<void> {

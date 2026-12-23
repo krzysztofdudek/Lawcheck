@@ -1,5 +1,6 @@
 import { registerHooks } from 'node:module';
 import type { MissingImport } from '../protocol/runner-messages.js';
+import { sawBuiltin, sawMissing, sawModule, whileImporting } from './reads.js';
 import { reach, tagged, untagged } from './trace.js';
 
 // Node's error for a module it cannot find names the file it looked for, not the import that led there, so the runner keeps the import and the module that wrote it.
@@ -14,12 +15,16 @@ export function hookImports(): void {
   registerHooks({
     resolve(specifier, context, next) {
       try {
-        const found = next(specifier, context);
-        if (found.url.startsWith('node:')) reach(found.url);
+        const found = whileImporting(() => next(specifier, context));
+        if (found.url.startsWith('node:')) {
+          reach(found.url);
+          sawBuiltin(found.url, context.parentURL);
+        } else sawModule(found.url, context.parentURL);
         const url = tagged(found.url, context.parentURL);
         return url === found.url ? found : { ...found, url };
       } catch (error) {
         keepMissing(error, specifier, context.parentURL);
+        sawMissing(specifier, context.parentURL, error);
         throw error;
       }
     },

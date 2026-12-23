@@ -61,9 +61,9 @@ src/core/receipt.ts:1  error[forbidden-use]  core may not use src/cli/print.ts, 
 
 ## Debt
 
-Debt is what `lawcheck check --full` finds in the files outside the change. A finding of debt is a warning, whatever the status of its rule. Debt never changes the exit code, unless you pass `--strict`. `--full` is a deliberate audit of the whole code, which you run on purpose.
+Debt is every finding that the change did not bring: all findings in the files outside the change, and those that a changed file already held at the [base](#base) ([Old findings and new ones](change.md#old-findings-and-new-ones)). `lawcheck check --full` lists it. A finding of debt is a warning, whatever the status of its rule. Debt never changes the exit code, unless you pass `--strict`. `--full` is a deliberate audit of the whole code, which you run on purpose.
 
-Example: `debt (outside this change): 1 finding in 1 file`, after the findings of the change.
+Example: `debt (not from this change): 1 finding in 1 file`, after the findings of the change.
 
 ## Waiver
 
@@ -93,7 +93,8 @@ The base is the commit that a check compares your work with. Lawcheck takes it f
 1. the flag `--base`, with a branch, a tag or a commit;
 2. the variable `LAWCHECK_BASE`;
 3. in a CI job, the variable of the service that names the target branch of a pull request or the commit before a push;
-4. `origin/HEAD`.
+4. `base` in `.lawcheck/config.yaml`;
+5. `origin/HEAD`.
 
 With no base, a check on your machine counts every file as changed. In a CI job with no base, `lawcheck check` stops with `base-unreachable`. A run that names a path or passes `--full` does not stop.
 
@@ -132,7 +133,7 @@ Example: `lawcheck check --base main` is a plain check. `lawcheck check --full -
 
 ### The law and the code
 
-The law sits in the repository beside the code. You change the law with the same commits and reviews as any other file. A check of a change that edits the law prints a note, such as `note: this change edits the law that judges it: takes the rule no-console off the type library`. `lawcheck prime` prints the law in short for a coding agent.
+The law sits in the repository beside the code. You change the law with the same commits and reviews as any other file. A check of a change that edits the law prints a note, such as `note: this change edits the law that judges it: takes the rule no-console off the type library`. `lawcheck prime` tells a coding agent how to work with the law, and `lawcheck explain <path>` prints what the law says of one file.
 
 ### A file and its type
 
@@ -140,7 +141,7 @@ Lawcheck gives a type to each file git lists, except symbolic links and binary f
 
 ### Debt and the exit code
 
-A plain check judges the change. Each error it finds there fails the run with exit 1. With `--full`, `lawcheck check` judges every other file too. It lists what it finds outside the change as debt, below the findings of the change. Debt does not change the exit code, unless you pass `--strict`: with it, a finding of an `enforced` rule in an old file fails the run. Without it, a new law passes in a repository whose old code already breaks it. A rule can stay `advisory` until you fix its debt. [What a check judges](change.md) has the details.
+A plain check judges the change. Each error that the change brings fails the run with exit 1. What a changed file already held at the base is debt, and the first line of the check counts it. With `--full`, `lawcheck check` judges every other file too. It lists all debt below the findings of the change. Debt does not change the exit code, unless you pass `--strict`: with it, an old finding of an `enforced` rule fails the run. Without it, a new law passes in a repository whose old code already breaks it. A rule can stay `advisory` until you fix its debt. [What a check judges](change.md) has the details.
 
 ### A script rule or a reviewer rule
 

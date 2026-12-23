@@ -133,6 +133,16 @@ test('test 1398: the findings of a rule count toward the run once, whether it ra
   });
 });
 
+test('test 1858: a message counts toward the characters of the run once, with its number in it', async () => {
+  await withRules({ 'long.mjs': "export function check() { return [{ message: 'at {amount}', amount: 1e21 }]; }\n" }, async (root, task) => {
+    const { FindingBudget } = await import('../../dist/core/rule-answers/budget.js');
+    const budget = new FindingBudget();
+    await runRules([{ run: { ...(task('long').run as object), budget } as never }], 1);
+    assert.deepEqual([budget.total, budget.chars], [1, 'at 1000000000000000000000'.length]);
+    void root;
+  });
+});
+
 test('test 1402: a rule that replaces a method of console or the write of an output stream, or sets a callback for uncaught exceptions, is the last rule of its runner, and the next rule meets none of it', async () => {
   const sees = "export function check() { return [{ message: [process.pid, console.log.name, console.error.name, process.stdout.write.name, process.stderr.write.name, process.hasUncaughtExceptionCaptureCallback()].join(' ') }]; }\n";
   const leaves: [string, string][] = [

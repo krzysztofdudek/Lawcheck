@@ -137,7 +137,7 @@ test('test 126: JSON of a reviewer rule asked twice', async () => {
         file: F_PATH,
         attempt,
         verdict: 'fail',
-        findings: [{ line: 2, message: FAILED_MESSAGE, severity: 'error' }],
+        findings: [{ line: 2, message: FAILED_MESSAGE, amount: null, severity: 'error' }],
         waived: 1,
         answer,
         prompt_chars: 2127,
@@ -145,8 +145,11 @@ test('test 126: JSON of a reviewer rule asked twice', async () => {
       assert.deepEqual(document, {
         schema: 'lawcheck-try/0',
         rule: 'clear-errors',
+        rule_file: null,
+        law: null,
         files: 1,
         summary: { findings: 2, files_with_findings: 1, waived: 2, calls_made: 2 },
+        types: null,
         runs: [item(1), item(2)],
         next: null,
       });

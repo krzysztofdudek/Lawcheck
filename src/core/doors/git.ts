@@ -1,4 +1,8 @@
-export class NoGit extends Error {}
+export class NoGit extends Error {
+  constructor(message: string, readonly next?: string) {
+    super(message);
+  }
+}
 
 export class GitFailed extends Error {
   constructor(message: string, readonly status: number | null = null, readonly printed = '') {
@@ -52,10 +56,17 @@ export interface GitDoor {
   fetchesEveryBranch(root: string, remote: string): boolean;
   isShallow(root: string): boolean;
   changedPaths(root: string, base: string): string[];
+  // The paths a sparse checkout leaves out, and those marked assume-unchanged.
+  markedPaths(root: string): Set<string>;
   treeAt(root: string, commit: string, paths: string[]): Map<string, TreeEntry>;
   blobAt(root: string, commit: string, path: string): Buffer | null;
   blobById(root: string, id: string): Buffer | null;
   blobsAt(root: string, commit: string, paths: string[]): Map<string, Buffer | null>;
+  // Both take the ids of objects; one the clone does not hold has no size, and its bytes are null.
+  sizesOf(root: string, ids: string[]): Map<string, number>;
+  blobsById(root: string, ids: string[]): Map<string, Buffer | null>;
+  // Those of the paths whose bytes in the commit are not the text a checkout of it gives.
+  convertedPaths(root: string, commit: string, paths: string[]): Set<string>;
   trackedLinks(root: string): TrackedLink[];
   nestedRepositories(root: string, listed: Set<string>): Nested[];
   repositoryHolding(root: string, path: string, listed: Set<string>): Nested | null;

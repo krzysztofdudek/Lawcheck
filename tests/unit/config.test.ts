@@ -47,10 +47,10 @@ test('reviewer-slice §6: each config-invalid message', () => {
     [BASE.replace('openai-compatible', 'codx'), 2, /^the provider 'codx' is unknown \(did you mean 'codex'\?\)/],
     [BASE.replace('openai-compatible', 'claude-cod'), 2, /^the provider 'claude-cod' is unknown \(did you mean 'claude-code'\?\)/],
     [BASE.replace('openai-compatible', 'mistral'), 2, /^the provider 'mistral' is unknown; this version has/],
-    [BASE.replace('openai-compatible', '12'), 2, /provider takes a string, not 12/],
+    [BASE.replace('openai-compatible', '12'), 2, /^reviewer\.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, not 12$/],
     [BASE.replace('reviewer:', 'reviewr:'), 1, /^unknown key 'reviewr' at the top of the config \(did you mean 'reviewer'\?\)$/],
-    [BASE + 'keys: { anthropic: x }\n', 4, /^a key never goes into a committed file; set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment$/],
-    [BASE + '  keys: x\n', 4, /^a key never goes into a committed file/],
+    [BASE + 'keys: { anthropic: x }\n', 4, /^keys holds a key, and a key never goes into a committed file; set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment$/],
+    [BASE + '  keys: x\n', 4, /^reviewer\.keys holds a key, and a key never goes into a committed file/],
     [BASE + '  endpoint: http://localhost\n', 4, /^reviewer\.endpoint is not read: the address comes from the variable LAWCHECK_REVIEWER_ENDPOINT$/],
     [BASE + '  modle: x\n', 4, /^unknown key 'modle' in 'reviewer' \(did you mean 'model'\?\)$/],
     [BASE + '  runner: x\n', 4, /^unknown key 'runner' in 'reviewer'$/],
@@ -63,16 +63,16 @@ test('reviewer-slice §6: each config-invalid message', () => {
     [BASE + '  max_chars: 1.5\n', 4, /^reviewer\.max_chars takes an integer of at least 1, not 1\.5$/],
     [BASE + '  temperature: -1\n', 4, /^reviewer\.temperature takes a number of at least 0, not -1$/],
     [BASE + '  temperature: hot\n', 4, /^reviewer\.temperature takes a number of at least 0, not the string "hot"$/],
-    ['reviewer:\n  provider: claude-code\n  temperature: 0.5\n', 3, /^the provider claude-code takes no temperature: the claude program runs at its own$/],
-    ['reviewer:\n  provider: claude-code\n  temperature: 0\n', 3, /takes no temperature/],
+    ['reviewer:\n  provider: claude-code\n  temperature: 0.5\n', 3, /^reviewer\.temperature does not go with the provider claude-code, which runs at its own; take it out$/],
+    ['reviewer:\n  provider: claude-code\n  temperature: 0\n', 3, /does not go with the provider claude-code/],
     ['reviewer:\n  provider: openai-compatible\n', 1, /^the provider 'openai-compatible' needs reviewer\.model$/],
     ['reviewer:\n  provider: anthropic\n', 1, /^the provider 'anthropic' needs reviewer\.model$/],
     ['reviewer:\n  provider: openai\n', 1, /^the provider 'openai' needs reviewer\.model$/],
     ['reviewer:\n  provider: google\n', 1, /^the provider 'google' needs reviewer\.model$/],
     ['reviewer:\n  provider: ollama\n', 1, /^the provider 'ollama' needs reviewer\.model$/],
-    ['reviewer:\n  provider: codex\n  temperature: 0\n', 3, /^the provider codex takes no temperature: the codex program runs at its own$/],
-    ['reviewer:\n  provider: gemini-cli\n  temperature: 0\n', 3, /^the provider gemini-cli takes no temperature: the gemini program runs at its own$/],
-    ['reviewer:\n  provider: copilot-cli\n  temperature: 0\n', 3, /^the provider copilot-cli takes no temperature: the copilot program runs at its own$/],
+    ['reviewer:\n  provider: codex\n  temperature: 0\n', 3, /^reviewer\.temperature does not go with the provider codex, which runs at its own; take it out$/],
+    ['reviewer:\n  provider: gemini-cli\n  temperature: 0\n', 3, /^reviewer\.temperature does not go with the provider gemini-cli, which runs at its own; take it out$/],
+    ['reviewer:\n  provider: copilot-cli\n  temperature: 0\n', 3, /^reviewer\.temperature does not go with the provider copilot-cli, which runs at its own; take it out$/],
     [BASE.replace('test-model', '""'), 3, /^reviewer\.model takes a non-empty string of at most 256 characters with no control character, not the string ""$/],
     [BASE.replace('test-model', '"a\\nb"'), 3, /with no control character, not the string "a\\nb"$/],
     [BASE.replace('test-model', '"a\\u0000b"'), 3, /^reviewer\.model takes a non-empty string of at most 256 characters with no control character, not the string "a\\u0000b"$/],
@@ -82,7 +82,7 @@ test('reviewer-slice §6: each config-invalid message', () => {
     ['- reviewer\n', 1, /^the config takes a mapping, not a sequence$/],
     ['reviewer:\n  ~: x\n', 2, /^the key '~' is no string; write it in quotes$/],
     ['reviewer:\n  provider: [\n', 3, /^the config does not parse/],
-    [BASE + '  model: twice\n', 4, /does not parse/],
+    [BASE + '  model: twice\n', 4, /^the key 'model' stands twice, first on line 3; keep one of the two$/],
   ];
   for (const [text, line, message] of cases) {
     const found = problems(text);
@@ -116,25 +116,28 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
     assert.deepEqual(readSettings(root, {}), {
       config: { ...DEFAULT_CONFIG, provider: 'openai', model: 'm', temperature: 0.5, timeout: 10, maxCalls: 3 },
       from: { provider: '.lawcheck/config.yaml', model: '.lawcheck/config.yaml', temperature: '.lawcheck/config.yaml', timeout: '.lawcheck/config.yaml', max_calls: '.lawcheck/config.yaml' },
+      base: null,
     });
     writeFileSync(join(root, LOCAL), 'reviewer:\n  provider: copilot-cli\n  max_calls: 7\n');
     assert.deepEqual(readSettings(root, { LAWCHECK_REVIEWER_PARALLEL: '2', LAWCHECK_REVIEWER_MAX_CHARS: '' }), {
       config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', model: null, temperature: null, timeout: 10, parallel: 2, maxCalls: 7 },
       from: { provider: LOCAL, timeout: '.lawcheck/config.yaml', max_calls: LOCAL, parallel: 'LAWCHECK_REVIEWER_PARALLEL' },
+      base: null,
     });
     const env = { LAWCHECK_REVIEWER_PROVIDER: 'ollama', LAWCHECK_REVIEWER_MODEL: 'e', LAWCHECK_REVIEWER_TEMPERATURE: '0.25', LAWCHECK_REVIEWER_TIMEOUT: '5', LAWCHECK_REVIEWER_MAX_CHARS: '9', LAWCHECK_REVIEWER_MAX_CALLS: '0' };
     assert.deepEqual(readSettings(root, env), {
       config: { provider: 'ollama', model: 'e', temperature: 0.25, timeout: 5, maxChars: 9, parallel: 4, maxCalls: 0 },
       from: { provider: 'LAWCHECK_REVIEWER_PROVIDER', model: 'LAWCHECK_REVIEWER_MODEL', temperature: 'LAWCHECK_REVIEWER_TEMPERATURE', timeout: 'LAWCHECK_REVIEWER_TIMEOUT', max_chars: 'LAWCHECK_REVIEWER_MAX_CHARS', max_calls: 'LAWCHECK_REVIEWER_MAX_CALLS' },
+      base: null,
     });
     // The text of another commit stands in for the config.yaml on disk.
-    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, temperature: null, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL } });
+    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, temperature: null, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL }, base: null });
     for (const [variable, value, message] of [
       ['LAWCHECK_REVIEWER_PROVIDER', 'copilot', /^the provider 'copilot' is unknown/],
       ['LAWCHECK_REVIEWER_MODEL', ' ', /^LAWCHECK_REVIEWER_MODEL takes a non-empty string/],
       ['LAWCHECK_REVIEWER_PARALLEL', '1.5', /^LAWCHECK_REVIEWER_PARALLEL takes an integer of at least 1, not 1\.5$/],
       ['LAWCHECK_REVIEWER_MAX_CALLS', '1e3', /^LAWCHECK_REVIEWER_MAX_CALLS takes an integer of at least 0, not the string "1e3"$/],
-      ['LAWCHECK_REVIEWER_TEMPERATURE', '0.5', /^the provider copilot-cli takes no temperature/],
+      ['LAWCHECK_REVIEWER_TEMPERATURE', '0.5', /^LAWCHECK_REVIEWER_TEMPERATURE does not go with the provider copilot-cli/],
     ] as [string, string, RegExp][]) {
       const read = readSettings(root, { [variable]: value });
       assert.ok('problems' in read, variable);

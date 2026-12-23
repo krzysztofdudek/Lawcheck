@@ -12,8 +12,13 @@ reviewer:
 |---|---|---|
 | `reviewer` | a mapping of the keys below | none: no reviewer |
 | `runner` | `global`, `npx`, `pnpm`, `yarn` or `bun` | `global` |
+| `base` | a branch, a tag or a commit: the [base](concepts.md#base) of a check | none |
 
 An empty file, or a file that holds only comments, sets nothing.
+
+## base
+
+Write it as one line, such as `base: origin/develop`, in a repository whose changes go into another branch than the one `origin/HEAD` names. Lawcheck takes the base from it when `--base`, `LAWCHECK_BASE` and the CI service give none (`lawcheck docs change`). With `--law-from`, Lawcheck reads it from the file of that commit, as it reads every setting. Lawcheck does not read it from `config.local.yaml`. On one machine, set `LAWCHECK_BASE`. In CI, pass `--base` or set the variable, because a change can edit this setting ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service)). On the base's own branch, a check against it finds nothing changed and passes. An empty text, and a text that starts with `-`, are `config-invalid`. Write a name of digits alone in quotes, such as `base: "2024"`.
 
 ## reviewer
 
@@ -203,6 +208,7 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 | What | Value | Code |
 |---|---|---|
 | One file | 536,870,888 bytes, the longest text Node can hold | `file-too-large` |
+| The text a changed file had at the base | 16 MiB | none; [its findings count as new](change.md#when-the-old-text-cannot-be-compared) |
 | The law | 1 MiB, 10,000 rules and 1,000 types | `file-too-large` |
 | The settings | 1 MiB | `file-too-large` |
 | The findings of one run | 200,000, with 16 MiB of messages | `too-many-findings` |

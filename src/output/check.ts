@@ -1,7 +1,7 @@
 import { blocking, fixNext } from '../core/judgement/next.js';
 import type { Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
 import { plain } from '../core/text/escapes.js';
-import { plural } from '../core/text/numbers.js';
+import { digits, plural } from '../core/text/numbers.js';
 import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Printing, Shown } from './safe.js';
 
@@ -43,6 +43,8 @@ function findingDocument(f: Finding): Record<string, unknown> {
     ...(f.line === undefined ? {} : { line: f.line }),
     type: f.type,
     message: f.message,
+    amount: f.amount ?? null,
+    before: f.before ?? null,
     why: f.why,
   };
 }
@@ -61,6 +63,7 @@ function reportDocument(report: Report, { errors, warnings, waivers, unresolved 
       base: report.base,
       files: report.changed,
       law_changed: report.lawChanged ?? false,
+      law: report.law ?? null,
       ...(lawChanges.length > 0 ? { law_changes: lawChanges } : {}),
     },
     summary: { errors, warnings, debt: report.debt.length, waivers, unresolved },
@@ -88,7 +91,8 @@ function scopeText({ mode, base, changed }: Report, shown: Shown): string {
 
 function headline(report: Report, counts: Counts, shown: Shown): string {
   const verdict = blocking(report).length > 0 ? 'FAIL' : 'PASS';
-  const debt = counts.inDebt === 0 ? '' : `, ${plural(counts.inDebt, 'error')} in debt`;
+  const inDebt = report.mode === 'change' ? part(report.debt.length, 'finding') : part(counts.inDebt, 'error');
+  const debt = inDebt === '' ? '' : `${inDebt} in debt`;
   const calls = part(report.reviews?.calls_made ?? 0, 'reviewer call');
   if (report.mode !== 'paths' && report.base !== null && report.changed === 0) {
     return `lawcheck: ${verdict}  nothing changed against ${shown(report.base)}${debt}${calls}`;
@@ -103,13 +107,14 @@ function headline(report: Report, counts: Counts, shown: Shown): string {
 function debtHeading({ debt }: Report, { debtWaivers, debtUnresolved }: Counts): string {
   const files = new Set(debt.map((f) => f.file)).size;
   const heading = debt.length === 0 ? 'none' : `${plural(debt.length, 'finding')} in ${plural(files, 'file')}`;
-  return `debt (outside this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}`;
+  return `debt (not from this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}`;
 }
 
 // The why of a code follows its first finding alone, in the change or in the debt, so seen goes through both lists.
 function findingLines(findings: Finding[], seen: Set<string>, shown: Shown): string[] {
-  return findings.flatMap(({ file, line, severity, code, message, why }) => {
-    const found = `${shownPlace(file, line, shown)}  ${severity}[${code}]  ${shown(message)}`;
+  return findings.flatMap(({ file, line, severity, code, message, before, why }) => {
+    const rose = before === undefined ? '' : `; ${digits(before)} before this change`;
+    const found = `${shownPlace(file, line, shown)}  ${severity}[${code}]  ${shown(message)}${rose}`;
     if (seen.has(code)) return [found];
     seen.add(code);
     return [found, `  why:  ${why}`];
