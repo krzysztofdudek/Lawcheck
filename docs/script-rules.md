@@ -203,7 +203,7 @@ Lawcheck compares each finding in a changed file with those the rule finds in th
 
 Lawcheck compares the numbers as it prints them. A rule that puts the number into the message itself fails also when the number fell, and a note then names the rule and `amount`.
 
-Keep the number of a line out of the message. A message that names line 12 changes when a line above it is added, and the old finding then counts as new.
+Keep the number of a line out of the message: it changes when a line above is added, and the old finding then counts as new.
 
 Give one finding for each breach. A rule that gives one finding for the whole file says the same of one breach and of ten, so a file that had one may gain more and pass. When the rule can give only one, give the count of the breaches as `amount`.
 
