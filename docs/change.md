@@ -109,7 +109,7 @@ A file that was binary, a symbolic link or a submodule at the base has no old te
 Two checks judge old and new findings alike:
 
 - `lawcheck check --strict` fails on debt too, in every file of the repository;
-- `lawcheck check <path>...` judges the files you name with no base, so each finding in them counts.
+- `lawcheck check <path>...` judges the files you name with no base, so each finding in them counts. A missing review is only a warning [in this form](#files-you-name), so run it beside the plain check.
 
 The git settings of a repository can name programs that git starts while it reads the files. Lawcheck runs git with these programs turned off:
 
