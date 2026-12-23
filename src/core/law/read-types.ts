@@ -1,8 +1,10 @@
 import { isScalar } from 'yaml';
 import type { YAMLMap } from 'yaml';
 import { firstLine } from '../text/lines.js';
+import { nearPart } from '../text/near.js';
 import { compileList } from './glob.js';
 import { ID, TYPE_KEYS } from './keys.js';
+import { LANGUAGES } from './languages.js';
 import type { Field, LawNodes } from './law-nodes.js';
 import type { TypeDef } from './law.js';
 import { kindOf } from './nodes.js';
@@ -35,7 +37,7 @@ export class TypeReader {
       }
       const type: TypeDef = {
         id, about: null, paths: [], matches: () => false, content: null, expression: null,
-        rules: [], types: [], parent, line, mayUse: null, waivers: null,
+        rules: [], types: [], parent, line, mayUse: null, waivers: null, language: null,
       };
       if (!this.byId.has(id)) this.byId.set(id, type);
       this.readFields(value, type);
@@ -74,6 +76,7 @@ export class TypeReader {
     else if (key === 'content') this.readContent(field, type);
     else if (key === 'rules') type.rules.push(...(this.names(field, type.id, this.rules) ?? []));
     else if (key === 'may_use') type.mayUse = this.names(field, type.id, this.used);
+    else if (key === 'language') this.readLanguage(field, type);
     else if (key !== 'waivers') this.nodes.unknown(field, TYPE_KEYS, `in type '${type.id}'`);
     else if (isScalar(value) && typeof value.value === 'boolean') type.waivers = value.value;
     else this.problem(line, `${what} takes true or false, not ${kindOf(value)}`);
@@ -96,6 +99,14 @@ export class TypeReader {
     } catch (error) {
       this.problem(line, `'content' of type '${type.id}' is no valid expression: ${firstLine(error)}`);
     }
+  }
+
+  private readLanguage({ line, value }: Field, type: TypeDef): void {
+    const what = `'language' of type '${type.id}'`;
+    const text = this.nodes.string(value, line, what);
+    if (text === null) return;
+    if (LANGUAGES.includes(text)) type.language = text;
+    else this.problem(line, `${what} is '${text}'${nearPart(text, LANGUAGES)}; it takes ${LANGUAGES.join(', ')}`);
   }
 
   // Each id once, in the order given; every mention is noted, so each one that names nothing is told at its own line.

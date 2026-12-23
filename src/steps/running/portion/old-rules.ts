@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { ReadersDoor } from '../../../core/doors/readers.js';
 import type { OpenRunners, RuleTask, Serve } from '../../../core/doors/rules.js';
 import type { Uncompared, Why } from '../../../core/judgement/settle.js';
-import type { Read } from '../../../core/law/typing.js';
+import type { Read, TypedFile } from '../../../core/law/typing.js';
 import type { FindingBudget } from '../../../core/rule-answers/budget.js';
 import { findingAsGiven } from '../../../core/rule-answers/outcome-error.js';
 import type { CopyOfRules } from '../../../core/rule-answers/outcome-error.js';
@@ -22,7 +22,7 @@ export interface OldRules {
   root: string;
   view: RuleView;
   readers: ReadersDoor;
-  today: { files: string[]; read: Read };
+  today: { files: string[]; read: Read; typed: TypedFile[] };
   // Runners of their own: a rule's module stays loaded in its runner, and one that remembers what it said of a path would give the old text the answer of today.
   runners: OpenRunners;
   modules: string;
@@ -46,7 +46,7 @@ function treeState(answer: Answered): string {
 
 async function stateNow({ root, readers, today }: OldRules, { now }: OldFile): Promise<string> {
   const file = { path: now.path, text: now.text() };
-  const serve = readers.open({ root, ...today, typed: [], cacheWrites: false, threads: 1 }).serve([file]);
+  const serve = readers.open({ root, ...today, cacheWrites: false, threads: 1 }).serve([file]);
   return treeState(await serve('tree', file));
 }
 

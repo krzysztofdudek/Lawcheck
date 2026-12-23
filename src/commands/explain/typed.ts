@@ -33,5 +33,5 @@ export function ruleItems({ law, kinds }: Opened, chain: TypeDef[], review: ((ru
 }
 
 export function usesOfType(readers: ReadersDoor, { files }: Opened, type: TypeDef, { path, text }: RuleFileText): FileAnswer['uses'] {
-  return listInForce(type) === null ? null : languageRead(readers, files, path, text);
+  return listInForce(type) === null ? null : languageRead(readers, files, type, { path, text });
 }

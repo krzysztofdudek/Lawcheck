@@ -1,6 +1,7 @@
 import { extname, posix } from 'node:path';
 import { getLanguageForExtension, relationLanguageForPath } from '@chrisdudek/runes/grammars';
 import { sfcScriptView } from '@chrisdudek/runes/relations';
+import { hasNoEnding } from '../../core/law/law.js';
 import { RUNES } from './runes.js';
 import type { Runes } from './runes.js';
 import type { ScriptView, Reader, Siblings } from '../../core/doors/readers.js';
@@ -30,16 +31,22 @@ export function isComponent(path: string): boolean {
   return SFC.has(extname(path).toLowerCase());
 }
 
-export function languageOfPath(path: string, siblings: Siblings): string | null {
-  return relationLanguageForPath(path, () => siblings(path));
+// declared is the language the type of the file names, which counts only where the name shows none.
+export function languageOfPath(path: string, siblings: Siblings, declared: string | null = null): string | null {
+  return relationLanguageForPath(path, () => siblings(path)) ?? (hasNoEnding(path) ? declared : null);
 }
 
-export function readerOf(path: string, text: string, siblings: Siblings, runes: Runes = RUNES): Reader {
+interface ReadBy {
+  declared?: string | null | undefined;
+  runes?: Runes;
+}
+
+export function readerOf(path: string, text: string, siblings: Siblings, { declared = null, runes = RUNES }: ReadBy = {}): Reader {
   if (isComponent(path)) {
     const view = sfcScriptView(path, text);
     return { reader: true, view: view === null ? null : { language: view.language, parsePath: view.parsePath, content: view.content } };
   }
-  const language = languageOfPath(path, siblings);
+  const language = languageOfPath(path, siblings, declared);
   if (language === null || runes.extractorForLanguage(language) === undefined) return { reader: false };
   return { reader: true, view: { language, parsePath: path, content: text } };
 }

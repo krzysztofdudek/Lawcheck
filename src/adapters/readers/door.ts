@@ -1,7 +1,8 @@
+import { LANGUAGES } from '../../core/law/languages.js';
 import type { FilesRead, ReadersDoor, ToOpen } from '../../core/doors/readers.js';
 import type { StepRecord } from '../machine/step-record.js';
 import { readerOf, siblingsOf } from './choose-reader.js';
-import { LANGUAGES, loadGrammars } from './grammars.js';
+import { loadGrammars } from './grammars.js';
 import { ownersOf } from './owners.js';
 import { openReader } from './rule-reads.js';
 import type { OpenInput } from './rule-reads.js';
@@ -16,7 +17,7 @@ export function readersDoor(record: StepRecord): ReadersDoor {
     languages: LANGUAGES,
     loadGrammars: (grammarDir) => loadGrammars(grammarDir),
     siblingsOf,
-    readerOf: (path, text, siblings) => readerOf(path, text, siblings),
+    readerOf: (path, text, siblings, declared) => readerOf(path, text, siblings, { declared }),
     open: (files) => openReader(openInput(record, files)),
     wholeTree: (files, file) => wholeTree(openInput(record, files), file),
   };

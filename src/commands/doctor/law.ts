@@ -1,4 +1,4 @@
-import { walk } from '../../core/law/law.js';
+import { languageOf, walk } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
 import type { Kinds } from '../../core/law/rule-files.js';
 import { thenAgain } from '../../core/report/next-steps.js';
@@ -86,7 +86,8 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
 // Ignored files stand apart, and so do files no reader takes by their names, so the first number says how much of the code has a type.
 function typedPart({ readers }: Inputs['tools'], { files, typed, law }: Found): string {
   const siblings = readers.siblingsOf(files);
-  const isCode = (path: string) => readers.readerOf(path, '', siblings).reader;
+  const declared = new Map(typed.map(({ path, type }) => [path, languageOf(type)?.language]));
+  const isCode = (path: string) => readers.readerOf(path, '', siblings, declared.get(path)).reader;
   const { ignored } = present(law);
   const judged = files.filter((path) => !ignored.matches(path));
   const code = judged.filter(isCode).length;

@@ -1,4 +1,4 @@
-import { takesWaivers } from '../core/law/law.js';
+import { languageOf, takesWaivers } from '../core/law/law.js';
 import type { Rule, TypeDef } from '../core/law/law.js';
 import { RULES_DIR } from '../core/report/paths.js';
 import type { Hide } from '../core/review/masking.js';
@@ -49,6 +49,7 @@ export function typeJson({ type, chain, rules, files }: TypeAnswer): string {
     paths: type.paths,
     content: type.expression,
     may_use: mayUseJson(type),
+    language: languageOf(type)?.language ?? null,
     rules: rules.map(({ review: _review, ...rest }) => rest),
     subtypes: type.types.map((t) => t.id),
     waivers: takesWaivers(type),
@@ -60,7 +61,10 @@ export function typeText({ type, chain, rules, files }: TypeAnswer, hide: Hide):
   const shown = shownWith(hide);
   const lines = [`type ${typeTitle(type, chain, shown)}`, `  paths:  ${shown(type.paths.join(', '))}`];
   if (type.expression !== null) lines.push(`  content:  ${shown(type.expression)}`);
-  lines.push(mayUseLine(type), ...ruleLines(rules));
+  lines.push(mayUseLine(type));
+  const declared = languageOf(type);
+  if (declared !== null) lines.push(`  language:  ${declared.language}${declared.from === type ? '' : `, from ${declared.from.id}`}`);
+  lines.push(...ruleLines(rules));
   if (!takesWaivers(type)) lines.push('  waivers:  not read; a waiver marker in its files is text');
   lines.push(`  subtypes:  ${type.types.length === 0 ? 'none' : type.types.map((t) => t.id).join(', ')}`);
   lines.push(`  files:  ${files.length}`, ...fileLines(files));

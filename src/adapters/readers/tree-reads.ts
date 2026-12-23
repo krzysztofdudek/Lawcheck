@@ -71,7 +71,8 @@ export class TreeReads {
   }
 
   private parsable(file: RuleFileText): TreeAnswer | ScriptView {
-    const reader = readerOf(file.path, file.text, this.reading.siblings, this.reading.runes);
+    const { siblings, runes, input } = this.reading;
+    const reader = readerOf(file.path, file.text, siblings, { declared: input.languageOf(file.path), runes });
     if (!reader.reader || reader.view === null) return { language: null, tree: null, absent: 'no-reader' };
     return reader.view;
   }
