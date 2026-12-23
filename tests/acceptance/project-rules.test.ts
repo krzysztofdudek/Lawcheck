@@ -145,6 +145,24 @@ test('test 2175: a waiver covers a finding of such a rule in a file of the chang
   });
 });
 
+test('test 2213: a waiver of such a rule that covers nothing any more is no old finding, though it covered nothing at the base either', async () => {
+  const unused = `bar // ${['lawcheck', 'waive'].join('-')} whole -- kept\n`;
+  await onBranch(one(EACH_FOO, { 'src/a.ts': unused }), async (repo) => {
+    write(repo, 'src/a.ts', `more\n${unused}`);
+    const { findings, summary } = JSON.parse((await check(repo, '--base', 'main', '--json')).stdout);
+    assert.deepEqual([findings.map((f: { code: string; line: number; debt: boolean }) => [f.code, f.line, f.debt]), summary.warnings, summary.debt], [[['waiver-unused', 2, false]], 1, 0]);
+  });
+});
+
+test('test 2214: what such a rule finds counts in the number of findings a run may hold', async () => {
+  const law = lawOf({ whole: PROJECT }, typeOf('code', 'src/**', [])).replace('types:', 'required: ["loose/**"]\ntypes:');
+  await onBranch({ [LAW_PATH]: law, [rulePath('whole')]: "export const check = () => Array.from({ length: 200_000 }, () => ({ message: 'x' }));\n", 'src/a.ts': 'a\n' }, async (repo) => {
+    put(repo, { 'loose/b.ts': 'b\n', 'src/a.ts': 'b\n' });
+    const run = await check(repo);
+    assert.deepEqual([errorsOf(run).map((line) => line.split('  ').slice(0, 2)), run.code], [[['loose/b.ts', 'error[too-many-findings]']], 2]);
+  });
+});
+
 const bad: [string, string, string][] = [
   ['a file git does not list', "[{ file: 'src/none.ts', message: 'x' }]", "returns a finding about 'src/none.ts', which is no file git lists here for the whole project"],
   ['a file that is no path', "[{ file: 7, message: 'x' }]", 'returns a finding whose file is the number 7, not a path, for the whole project'],
