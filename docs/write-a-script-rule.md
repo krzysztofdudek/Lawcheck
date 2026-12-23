@@ -314,7 +314,7 @@ Lawcheck reads one file at a time, sends it to the rule and lets it go, also whe
 
 An enforced rule about the whole project blocks every check until the project keeps it, whoever broke it. Its findings are never [debt](concepts.md#debt). When none of them is in a file of the change, a note says that what breaks the rule may be older than the change. Start with `status: advisory` where the project does not keep the rule yet.
 
-A check of named files does not run such a rule, and a note says so. A [waiver](waivers.md) covers a finding with a file and a line, also in a file outside the change.
+A check of named files does not run such a rule, and a note says so. A [waiver](waivers.md) covers a finding with a file and a line, also in a file outside the change. The file needs a type: Lawcheck reads no waiver in a file that no type takes.
 
 `lawcheck try key-files` runs the rule alone. Before it is in the law, run `lawcheck try --rule-file drafts/key-files.mjs --project`.
 
