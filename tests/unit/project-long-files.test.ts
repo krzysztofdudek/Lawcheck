@@ -173,7 +173,8 @@ test('test 2167: a rule that gives way while its runner starts sends it nothing 
     const giveUp = new AbortController();
     const sent: unknown[] = [];
     let child: ChildProcess | null = null;
-    const onStart = (message: unknown) => void ({ process: child } = message as { process: ChildProcess });
+    // The runner starts first, and the guard of the processes after it.
+    const onStart = (message: unknown) => void (child ??= (message as { process: ChildProcess }).process);
     channel('child_process').subscribe(onStart);
     try {
       const ended = runRule({ root, rule: 'r', ruleFile, files: [], filesOf, giveUp: giveUp.signal });
