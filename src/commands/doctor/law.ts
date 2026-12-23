@@ -6,7 +6,7 @@ import type { MachineDoor } from '../../core/doors/machine.js';
 import { MEMORY_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LAW } from '../../core/report/paths.js';
 import { runnerLine } from '../../core/settings/runners.js';
-import { mib, MiB, plural } from '../../core/text/numbers.js';
+import { count, mib, MiB, plural } from '../../core/text/numbers.js';
 import { configErrors, configText, reviewerInForce } from '../../steps/opening/configured.js';
 import { belowPart, lawsBelow, notInitialized, WRITE_BY_HAND } from '../../steps/opening/root.js';
 import { isLawIgnored, ruleFileErrors, typingErrors } from '../../steps/opening/work-files.js';
@@ -82,11 +82,30 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
   return ok(`${overridden ? '' : '.lawcheck/config.yaml: '}${reviewer}${runner}${memory}`);
 }
 
-export function typesRow({ tools }: Inputs, found: Found): Row {
+// Ignored files stand apart, and so do files no reader takes by their names, so the first number says how much of the code has a type.
+function typedPart({ readers }: Inputs['tools'], { files, typed, law }: Found): string {
+  const siblings = readers.siblingsOf(files);
+  const isCode = (path: string) => readers.readerOf(path, '', siblings).reader;
+  const { ignored } = present(law);
+  const judged = files.filter((path) => !ignored.matches(path));
+  const code = judged.filter(isCode).length;
+  const typedCode = typed.filter(({ path }) => isCode(path)).length;
+  const other = typed.length - typedCode;
+  const left = files.length - judged.length;
+  const have = (files: number) => (files === 1 ? 'has' : 'have');
+  const parts = [`${count(typedCode)} of ${count(code)} code file${code === 1 ? '' : 's'} ${have(typedCode)} a type`];
+  if (code === 0) parts[0] = other === 0 ? 'no file has a type' : `${count(other)} file${other === 1 ? '' : 's'} ${have(other)} a type, and none is code`;
+  else if (other > 0) parts.push(`${count(other)} other file${other === 1 ? '' : 's'} ${have(other)} one`);
+  if (left > 0) parts.push(left === 1 ? '1 file is ignored' : `${count(left)} files are ignored`);
+  return parts.join('; ');
+}
+
+export function typesRow(inputs: Inputs, found: Found): Row {
+  const { tools } = inputs;
   const { files } = found;
   const { hide } = tools;
   const { typed, errors } = typingErrors(tools, { root: present(found.root), law: present(found.law), files, read: present(found.read) });
   if (errors.length > 0) return failOf(errors, hide);
   found.typed = typed;
-  return ok(`${typed.length} of ${plural(files.length, 'file')} ${typed.length === 1 ? 'has' : 'have'} a type`);
+  return ok(typedPart(tools, found));
 }

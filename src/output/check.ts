@@ -16,6 +16,8 @@ interface Counts {
   debtUnresolved: number;
 }
 
+const NONE_LEFT: NonNullable<Report['notRead']> = { files: 0, findings: [] };
+
 function countsOf(report: Report): Counts {
   const errors = report.findings.filter((f) => f.severity === 'error').length;
   const waivers = report.waivers.filter((w) => !w.debt).length;
@@ -52,7 +54,7 @@ function unresolvedDocument(u: Unresolved): Unresolved {
 }
 
 function reportDocument(report: Report, { errors, warnings, waivers, unresolved }: Counts, next: Next | null): string {
-  const { lawChanges = [], reviews = { missing: 0, calls_made: 0, passes_recorded: 0 } } = report;
+  const { lawChanges = [], notRead = NONE_LEFT, reviews = { missing: 0, calls_made: 0, passes_recorded: 0 } } = report;
   return documentOf({
     schema: 'lawcheck-check/0',
     result: blocking(report).length > 0 ? 'fail' : 'pass',
@@ -63,8 +65,8 @@ function reportDocument(report: Report, { errors, warnings, waivers, unresolved 
       law_changed: report.lawChanged ?? false,
       ...(lawChanges.length > 0 ? { law_changes: lawChanges } : {}),
     },
-    summary: { errors, warnings, debt: report.debt.length, waivers, unresolved },
-    findings: [...report.findings, ...report.debt].map(findingDocument),
+    summary: { errors, warnings, debt: report.debt.length, not_read: notRead.files, waivers, unresolved },
+    findings: [...report.findings, ...report.debt, ...notRead.findings].map(findingDocument),
     waivers: report.waivers.map(waiverDocument),
     unresolved: (report.unresolved ?? []).map(unresolvedDocument),
     reviews: { missing: reviews.missing, calls_made: reviews.calls_made, passes_recorded: reviews.passes_recorded },
@@ -100,10 +102,10 @@ function headline(report: Report, counts: Counts, shown: Shown): string {
   return `lawcheck: ${verdict}  ${scope}${debt}${part(counts.waivers, 'waiver')}${part(counts.unresolved, 'unresolved use')}${calls}`;
 }
 
-function debtHeading({ debt }: Report, { debtWaivers, debtUnresolved }: Counts): string {
+function debtHeading({ debt, notRead = NONE_LEFT }: Report, { debtWaivers, debtUnresolved }: Counts): string {
   const files = new Set(debt.map((f) => f.file)).size;
   const heading = debt.length === 0 ? 'none' : `${plural(debt.length, 'finding')} in ${plural(files, 'file')}`;
-  return `debt (outside this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}`;
+  return `debt (outside this change): ${heading}${part(debtWaivers, 'waiver')}${part(debtUnresolved, 'unresolved use')}${notRead.files === 0 ? '' : `${part(notRead.files, 'file')} not read for uses`}`;
 }
 
 // The why of a code follows its first finding alone, in the change or in the debt, so seen goes through both lists.
@@ -117,7 +119,8 @@ function findingLines(findings: Finding[], seen: Set<string>, shown: Shown): str
 }
 
 function reportText(report: Report, counts: Counts, next: Next | null, shown: Shown): string {
-  const { findings, debt } = report;
+  const { findings, notRead = NONE_LEFT } = report;
+  const debt = [...report.debt, ...notRead.findings];
   const lines = [headline(report, counts, shown)];
   if (report.note) lines.push(report.note);
   const limit = 50;

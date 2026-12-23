@@ -60,6 +60,8 @@ export interface Report {
   changed: number;
   findings: Finding[];
   debt: Finding[];
+  // The files outside the change whose uses nobody read, and the one warning for each of their types. They break nothing, so they are no debt.
+  notRead?: { files: number; findings: Finding[] };
   waivers: WaiverEntry[];
   unresolved?: Unresolved[];
   reviews?: Reviews;

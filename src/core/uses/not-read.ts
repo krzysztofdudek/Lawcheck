@@ -7,6 +7,15 @@ export function extensionOf(path: string): string {
   return dot > 0 ? name.slice(dot) : 'no extension';
 }
 
+// Documents and data. A may_use list restricts what code uses, so such a file is not named as one whose uses nobody read. An ending that is not here keeps the warning, so a language no reader takes is never passed over in silence; .css, .html, .mdx and .proto are left out because such files name other files.
+const DATA = new Set(
+  '.json .json5 .jsonc .jsonl .ndjson .yaml .yml .toml .ini .cfg .conf .properties .csv .tsv .xml .plist .svg .md .markdown .txt .rst .adoc .sql .graphql .gql .lock .snap .map .po'.split(' '),
+);
+
+export function isData(path: string): boolean {
+  return DATA.has(extensionOf(path).toLowerCase());
+}
+
 export function notReadMessage(type: string, paths: string[]): string {
   const counts = new Map<string, number>();
   for (const path of paths) {
@@ -21,6 +30,7 @@ export function notReadMessage(type: string, paths: string[]): string {
 export interface NotRead {
   type: TypeDef;
   debt: boolean;
+  files: number;
   message: string;
 }
 
@@ -32,5 +42,7 @@ export function notRead(unread: { path: string; type: TypeDef; debt: boolean }[]
     if (group === undefined) groups.set(key, (group = { type, debt, paths: [] }));
     group.paths.push(path);
   }
-  return [...groups.values()].map(({ type, debt, paths }) => ({ type, debt, message: notReadMessage(type.id, paths) }));
+  return [...groups.values()].map(({ type, debt, paths }) => {
+    return { type, debt, files: paths.length, message: notReadMessage(type.id, paths) };
+  });
 }

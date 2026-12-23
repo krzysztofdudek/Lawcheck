@@ -14,7 +14,7 @@ import type { CommandContext, Result } from '../../steps/running/command.js';
 function sarifOf(report: Report, { cwd, tools, version }: CommandContext): string {
   const { hide } = tools;
   const prefix = Buffer.from(belowTop(tools.git, locate(tools, cwd)), 'utf8');
-  const all = [...report.findings, ...report.debt];
+  const all = [...report.findings, ...report.debt, ...(report.notRead?.findings ?? [])];
   const findings = all.map((finding) => ({ ...finding, message: hide(finding.message), why: hide(finding.why) }));
   const pathBytes = (file: string) => Buffer.concat([prefix, bytesOfName(hide(file))]);
   return safeJson(sarifLog(findings, CODES, { version: version(), pathBytes }));
