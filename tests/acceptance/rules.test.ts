@@ -159,9 +159,9 @@ test('test 28: a rule reads files under the root', async () => {
 
 test('test 29: repo.filesOf', async () => {
   await withRules({ 'no-todo': "export function check({ repo }) { return [{ message: repo.filesOf('source').join(' ') }]; }\n" }, async (s) => {
-    append(s, 'src/cli/main.ts', '// end\n');
+    write(s, 'src/cli/more.ts', '// end\n');
     const run = await check(s);
-    assert.deepEqual(findingLines(run.stdout), ['src/cli/main.ts  warning[no-todo]  src/cli/main.ts src/core/price.ts src/core/tax.ts']);
+    assert.deepEqual(findingLines(run.stdout), ['src/cli/more.ts  warning[no-todo]  src/cli/main.ts src/cli/more.ts src/core/price.ts src/core/tax.ts']);
   });
   await withRules({ 'no-todo': "export function check({ repo }) { return [{ message: repo.filesOf('nope').join(' ') }]; }\n" }, async (s) => {
     append(s, 'src/cli/main.ts', '// end\n');

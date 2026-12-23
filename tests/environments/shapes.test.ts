@@ -36,14 +36,14 @@ function errors(line: string, why: string, next: string): string {
 }
 
 const finding = (f: { code: string; severity: string; debt: boolean; file: string; line: number; type: string; message: string; why: string }) => ({
-  code: f.code, rule: f.code, severity: f.severity, blocking: f.severity === 'error', debt: f.debt, file: f.file, line: f.line, type: f.type, message: f.message, amount: null, why: f.why,
+  code: f.code, rule: f.code, severity: f.severity, blocking: f.severity === 'error', debt: f.debt, file: f.file, line: f.line, type: f.type, message: f.message, amount: null, before: null, why: f.why,
 });
 
 // The document of docs/json.md, with its three debt findings and the keys law_changed, unresolved and reviews.
 const TEST41 = {
   schema: 'lawcheck-check/0',
   result: 'fail',
-  scope: { mode: 'full', base: 'main', files: 1, law_changed: false },
+  scope: { mode: 'full', base: 'main', files: 1, law_changed: false, law: null },
   summary: { errors: 1, warnings: 1, debt: 3, waivers: 1, unresolved: 0 },
   findings: [
     finding({ code: 'no-console', severity: 'error', debt: false, file: 'src/core/discount.ts', line: 2, type: 'library', message: 'writes to the terminal with console.log', why: NO_CONSOLE_WHY }),
@@ -69,6 +69,8 @@ const BASE_NOPE = [
 ].join('\n');
 
 
+const ONE_OLD = 'lawcheck: PASS  1 changed file (against main), 1 finding in debt\n';
+
 // The acceptance tests of check that a shape could change: the change against the base, the files git lists, the rules' runner and its root, waivers, the exit codes and the JSON.
 const CORE: Scenario[] = [
   { name: 'test 1', args: BASE, expect: exactly(0, NOTHING_CHANGED) },
@@ -84,9 +86,9 @@ const CORE: Scenario[] = [
     },
     expect: exactly(1, TEST4),
   },
-  { name: 'test 6', args: BASE, arrange: (p) => append(p.root, 'src/core/price.ts', '// end\n'), expect: exactly(1, failing('src/core/price.ts:2', 'error[no-console]  writes to the terminal with console.log', NO_CONSOLE_WHY)) },
+  { name: 'test 2042', args: BASE, arrange: (p) => append(p.root, 'src/core/price.ts', '// end\n'), expect: exactly(0, ONE_OLD) },
   { name: 'test 12', args: BASE, arrange: (p) => write(p.root, 'src/core/żółw.ts', 'console.log(1);\n'), expect: exactly(1, failing('src/core/żółw.ts:1', 'error[no-console]  writes to the terminal with console.log', NO_CONSOLE_WHY)) },
-  { name: 'test 13', args: BASE, arrange: (p) => git(p.repo, 'mv', 'src/core/price.ts', 'src/core/cost.ts'), expect: exactly(1, failing('src/core/cost.ts:2', 'error[no-console]  writes to the terminal with console.log', NO_CONSOLE_WHY)) },
+  { name: 'test 13', args: BASE, arrange: (p) => git(p.repo, 'mv', 'src/core/price.ts', 'src/core/cost.ts'), expect: exactly(0, ONE_OLD) },
   {
     name: 'test 20',
     args: BASE,
@@ -134,8 +136,8 @@ const CORE: Scenario[] = [
     name: 'test 29',
     args: BASE,
     options: { onMain: (s) => setRule(s, 'no-todo', "export function check({ repo }) { return [{ message: repo.filesOf('source').join(' ') }]; }\n") },
-    arrange: (p) => append(p.root, 'src/cli/main.ts', '// end\n'),
-    expect: exactly(0, ['lawcheck: PASS  1 warning in 1 changed file (against main)', '', 'src/cli/main.ts  warning[no-todo]  src/cli/main.ts src/core/price.ts src/core/tax.ts', `  why:  ${NO_TODO_WHY}`, ''].join('\n')),
+    arrange: (p) => write(p.root, 'src/cli/more.ts', '// end\n'),
+    expect: exactly(0, ['lawcheck: PASS  1 warning in 1 changed file (against main)', '', 'src/cli/more.ts  warning[no-todo]  src/cli/main.ts src/cli/more.ts src/core/price.ts src/core/tax.ts', `  why:  ${NO_TODO_WHY}`, ''].join('\n')),
   },
   {
     name: 'test 31',

@@ -29,7 +29,8 @@ This page names a field of a list's items by its path. `findings.code` is the `c
     "mode": "change",
     "base": "main",
     "files": 1,
-    "law_changed": false
+    "law_changed": false,
+    "law": null
   },
   "summary": {
     "errors": 1,
@@ -50,6 +51,7 @@ This page names a field of a list's items by its path. `findings.code` is the `c
       "type": "library",
       "message": "writes to the terminal with console.log",
       "amount": null,
+      "before": null,
       "why": "Only the command layer writes to the terminal."
     }
   ],
@@ -75,11 +77,12 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `scope.base` | the base as given, or null without one |
 | `scope.files` | the count of changed files, or under `paths` of the named files |
 | `scope.law_changed` | true when the change touches `.lawcheck/law.yaml`, `.lawcheck/config.yaml` or a rule file |
+| `scope.law` | the folder of `--law` or the ref of `--law-from` as given, else null |
 | `scope.law_changes` | present only when a base was compared and the law differs: a list of what the change does to the law, in words ([What a check judges](change.md)) |
 | `summary` | counts over the change |
 | `summary.errors` | findings of the change with severity error; under `--strict`, an error of the debt counts in `summary.debt` and in `findings.blocking` alone |
 | `summary.warnings` | findings of the change with severity warning |
-| `summary.debt` | findings outside the change, under `--full` |
+| `summary.debt` | findings that the change did not bring: the old ones in the changed files, and with `--full` all those outside the change |
 | `summary.waivers` | waivers in the files of the change |
 | `summary.unresolved` | unresolved uses in the files of the change |
 | `findings` | every finding, those of the change first, then the debt |
@@ -87,12 +90,13 @@ This page names a field of a list's items by its path. `findings.code` is the `c
 | `findings.rule` | the id of the rule the finding concerns, or null for a code that concerns none |
 | `findings.severity` | `error` or `warning` |
 | `findings.blocking` | true for severity error |
-| `findings.debt` | true for a file outside the change |
+| `findings.debt` | true for a finding that the change did not bring ([Old findings and new ones](change.md#old-findings-and-new-ones)) |
 | `findings.file` | the path from the root |
 | `findings.line` | the line, from 1; absent for a finding about the whole file |
 | `findings.type` | the id of the file's type, or an empty string for a file with no type, as in `untyped-file` |
 | `findings.message` | what is wrong |
 | `findings.amount` | the number a script rule gave with the finding, else null ([Script rules](script-rules.md#the-return-value)) |
+| `findings.before` | for a new finding with an `amount`, the smaller number the file had at the base under the same message, else null |
 | `findings.why` | the rule's `why`, or the line that explains the code |
 | `waivers` | every waiver, in the change and in the debt |
 | `waivers.file` | the file of the waiver |
@@ -268,6 +272,9 @@ A script rule can walk `await file.tree()` from the root, each node before its c
 | Field | Value |
 |---|---|
 | `rule` | the rule's id |
+| `law` | the folder of `--law` as given, else null |
+| `rule_file` | the file of `--rule-file` as given, else null |
+| `types` | the ids of `--types`, else null |
 | `files` | the count of chosen files |
 | `summary` | counts over every answer |
 | `summary.findings` | the findings left after waivers |
@@ -328,7 +335,7 @@ SARIF 2.1.0 is the format of findings that GitHub code scanning reads. With `--s
 
 Code scanning takes each upload of a branch as the whole analysis. It closes as fixed every alert that the upload lacks. A [check of the change](concepts.md#check-of-the-change) holds no finding of a file outside the change. The optional recipe of [Findings in the pull request](ci-findings.md#_3-show-the-findings-in-github-code-scanning) therefore writes the file from `check --full`, which holds the findings of every file, and so adds an audit of the whole code to the job. Without `--strict`, [debt](concepts.md#debt) fails nothing, so the exit code stays that of the change. The job also runs a second check with the law of the base. The second check writes no file, since its findings would replace those of the first.
 
-The file validates against the SARIF 2.1.0 schema of OASIS. It holds one run. The run holds one result for each item of `findings` in `lawcheck-check/0`, in the same order. The results include the debt of `--full`.
+The file validates against the SARIF 2.1.0 schema of OASIS. It holds one run. The run holds one result for each item of `findings` in `lawcheck-check/0`, in the same order. The results include the debt.
 
 | Field | Value |
 |---|---|

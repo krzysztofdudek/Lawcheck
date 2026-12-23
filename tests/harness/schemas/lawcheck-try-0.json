@@ -6,6 +6,9 @@
   "required": [
     "schema",
     "rule",
+    "law",
+    "rule_file",
+    "types",
     "files",
     "summary",
     "runs",
@@ -18,6 +21,30 @@
     "rule": {
       "type": "string",
       "minLength": 1
+    },
+    "law": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "rule_file": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "types": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "files": {
       "type": "integer",

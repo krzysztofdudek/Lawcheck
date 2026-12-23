@@ -36,5 +36,5 @@ export async function check({ files: [file] }) {
   const lines = file.text.split('\n');
   return [...widthsOf(root, lines)]
     .filter(([, width]) => width > MOST)
-    .map(([line, width]) => ({ line, message: `has ${width} characters of code, its strings and comments left out, and the most is ${MOST}; break the line, or give a part of it a name` }));
+    .map(([line, width]) => ({ line, amount: width, message: `has {amount} characters of code, its strings and comments left out, and the most is ${MOST}; break the line, or give a part of it a name` }));
 }

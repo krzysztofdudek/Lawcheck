@@ -76,6 +76,8 @@ export interface FilesRead {
 // The files are one state of the repository, such as the work tree, and read gives their texts in that state.
 export interface ToOpen extends FilesRead {
   grammarDir?: string;
+  // The most threads that parse; the reader takes what the machine has room for when nothing is said.
+  threads?: number;
 }
 
 // The reader of one state of the repository, opened once for a run. It keeps the names the files declare, and what it read of the settings the uses go through.

@@ -43,7 +43,7 @@ export const D_PATH = 'src/core/discount.ts';
 
 export const TEST3 = exampleText('check-failing-run');
 
-export const TEST4 = TEST3.replace(/\ndebt \(outside this change\):[^]*?\n\n/, '\n');
+export const TEST4 = TEST3.replace(/\ndebt \(not from this change\):[^]*?\n\n/, '\n');
 
 export const NOTHING_CHANGED = 'lawcheck: PASS  nothing changed against main\n';
 

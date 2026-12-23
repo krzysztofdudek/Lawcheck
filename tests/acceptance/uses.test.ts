@@ -6,7 +6,7 @@ import { REPORT_LINE, TEST81, WHY } from './uses-bench.ts';
 const TEST82 = {
   schema: 'lawcheck-check/0',
   result: 'fail',
-  scope: { mode: 'change', base: 'main', files: 1, law_changed: false },
+  scope: { mode: 'change', base: 'main', files: 1, law_changed: false, law: null },
   summary: { errors: 1, warnings: 0, debt: 0, waivers: 0, unresolved: 0 },
   findings: [
     {
@@ -14,6 +14,7 @@ const TEST82 = {
       file: 'src/core/report.ts', line: 2, type: 'library',
       message: 'library may not use command (src/cli/main.ts); it takes may_use [library] from source',
       amount: null,
+      before: null,
       why: "a type's may_use names every type its files may use",
     },
   ],
@@ -46,7 +47,7 @@ test('test 80: U with nothing changed, then --full', async () => {
     const full = await check(u, '--full', '--base', 'main');
     const lines = full.stdout.split('\n');
     assert.equal(lines[0], 'lawcheck: PASS  nothing changed against main');
-    assert.ok(lines.includes('debt (outside this change): 3 findings in 3 files'), full.stdout);
+    assert.ok(lines.includes('debt (not from this change): 3 findings in 3 files'), full.stdout);
     assert.deepEqual(findingLines(full.stdout), SLICE_ONE_DEBT);
     assert.doesNotMatch(full.stdout, /forbidden-use/);
     assert.equal(full.code, 0);
@@ -75,11 +76,11 @@ test('test 82: the same with --json', async () => {
 test('test 83: a forbidden use outside the change is debt', async () => {
   await withU(
     async (u) => {
-      append(u, 'src/core/tax.ts', '// end\n');
+      write(u, 'src/core/more.ts', '// TODO later\n');
       const test7 = [
         'lawcheck: PASS  1 warning in 1 changed file (against main)',
         '',
-        'src/core/tax.ts:1  warning[no-todo]  TODO without an issue number',
+        'src/core/more.ts:1  warning[no-todo]  TODO without an issue number',
         '  why:  A TODO without an issue number gets forgotten.',
         '',
       ].join('\n');
@@ -92,11 +93,12 @@ test('test 83: a forbidden use outside the change is debt', async () => {
         test7 +
           [
             '',
-            'debt (outside this change): 3 findings in 3 files',
+            'debt (not from this change): 4 findings in 4 files',
             'src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log',
             '  why:  Only the command layer writes to the terminal.',
             'src/core/report.ts:2  warning[forbidden-use]  library may not use command (src/cli/main.ts); it takes may_use [library] from source',
             WHY,
+            'src/core/tax.ts:1  warning[no-todo]  TODO without an issue number',
             'tools/release.mjs:2  warning[no-todo]  TODO without an issue number',
             '',
           ].join('\n'),

@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { CopyOfRules } from '../../core/rule-answers/outcome-error.js';
+import type { CopyOfRules, NameOf } from '../../core/rule-answers/outcome-error.js';
 
 // Node names a module by its real path, which differs from the copy's path when the root lies below a link, as the temporary folders of macOS do.
 function copyTops(folder: string): string[] {
@@ -48,10 +48,11 @@ function outsideCopy(text: string, tops: string[]): string {
   return out;
 }
 
-export function copyOfRules(folder: string, ref: string, again: string): CopyOfRules {
+export function copyOfRules(folder: string, ref: string, again: string, nameOf?: NameOf): CopyOfRules {
   return {
     ref,
     again,
+    ...(nameOf === undefined ? {} : { nameOf }),
     fileAt: (url) => inCopy(copyTops(folder), url),
     asInCommit: (text) => outsideCopy(text, copyTops(folder)),
   };

@@ -1,7 +1,8 @@
 import { realpathSync as realMain } from 'node:fs';
 import { readFileSync, writeFileSync, globSync } from 'node:fs';
-import { join, resolve as resolvePath } from 'node:path';
+import { join, relative, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { changedSince, said as saidChosen } from './changed.ts';
 import { build, copyWorkingTree, linkShared, runTests, tempDir } from '../gate/copy.ts';
 import { readTap, verdictOf, type Verdict } from '../gate/tap.ts';
 import { namePattern, readSource } from '../guard/source.ts';
@@ -175,6 +176,7 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
   let list = join(ROOT, 'tests', 'sabotage', 'list.json');
   let root = ROOT;
   const only: string[] = [];
+  let base: string | null = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if ((arg === '--list' || arg === '--root') && argv[i + 1]) {
@@ -182,12 +184,16 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
       else root = resolvePath(argv[++i]!);
       continue;
     }
+    if (arg === '--changed' && argv[i + 1]) {
+      base = argv[++i]!;
+      continue;
+    }
     if (arg === '--started') {
       process.env[STARTED_VARIABLE] = '1';
       continue;
     }
     if (arg.startsWith('--')) {
-      process.stderr.write(`sabotage: unknown argument '${arg}'\nusage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [<entry id>...]\n`);
+      process.stderr.write(`sabotage: unknown argument '${arg}'\nusage: node tests/sabotage/run.ts [--list <file>] [--root <dir>] [--started] [--changed <base>] [<entry id>...]\n`);
       process.exit(2);
     }
     only.push(arg);
@@ -196,7 +202,17 @@ if (process.argv[1] !== undefined && realMain(process.argv[1]) === import.meta.f
     const all = readEntries(readFileSync(list, 'utf8'));
     const unknown = only.filter((id) => !all.some((e) => e.id === id));
     if (unknown.length) throw new Error(`no entry has the id ${unknown.map((id) => `'${id}'`).join(', ')}`);
-    const outcomes = sabotage(root, only.length ? all.filter((e) => only.includes(e.id)) : all, (line) => process.stderr.write(`${line}\n`));
+    let entries = only.length ? all.filter((e) => only.includes(e.id)) : all;
+    if (base !== null) {
+      const chosen = changedSince({ root, base, list: relative(root, list).replace(/\\/g, '/'), findTest }, entries);
+      process.stdout.write(`${saidChosen(chosen, base)}\n`);
+      entries = chosen.run;
+      if (entries.length === 0) {
+        process.stdout.write('sabotage: PASS  nothing to run\n');
+        process.exit(0);
+      }
+    }
+    const outcomes = sabotage(root, entries, (line) => process.stderr.write(`${line}\n`));
     const text = renderSabotage(outcomes);
     process.stdout.write(text);
     process.exit(outcomes.every((o) => o.result === 'killed') ? 0 : 1);

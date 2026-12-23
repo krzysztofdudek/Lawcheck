@@ -10,12 +10,13 @@
     "scope": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode", "base", "files", "law_changed"],
+      "required": ["mode", "base", "files", "law_changed", "law"],
       "properties": {
         "mode": { "enum": ["change", "full", "paths"] },
         "base": { "type": ["string", "null"] },
         "files": { "$ref": "#/definitions/count" },
         "law_changed": { "type": "boolean" },
+        "law": { "type": ["string", "null"], "minLength": 1 },
         "law_changes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 }
       }
     },
@@ -36,7 +37,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "rule", "severity", "blocking", "debt", "file", "type", "message", "amount", "why"],
+        "required": ["code", "rule", "severity", "blocking", "debt", "file", "type", "message", "amount", "before", "why"],
         "properties": {
           "code": { "$ref": "#/definitions/id" },
           "rule": { "anyOf": [{ "$ref": "#/definitions/id" }, { "type": "null" }] },
@@ -48,6 +49,7 @@
           "type": { "type": "string" },
           "message": { "type": "string" },
           "amount": { "type": ["number", "null"] },
+          "before": { "type": ["number", "null"] },
           "why": { "type": "string" }
         }
       }

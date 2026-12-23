@@ -12,6 +12,8 @@ export type BaseSource = '--base' | 'LAWCHECK_BASE' | typeof SETTING | 'origin/H
 export interface Change {
   base: string | null;
   from: BaseSource | null;
+  // The merge base of HEAD and the base, or null with no base.
+  fork: string | null;
   changed: Set<string>;
 }
 
@@ -120,10 +122,10 @@ export function theChange(git: GitDoor, asked: ChangeAsked): Change {
         { next: `pass --base origin/<the branch the change goes into>, with the history fetched (${FETCH_ALL}); only a job that is to judge the whole code runs lawcheck check --full` },
       );
     }
-    return { base: null, from: null, changed: new Set(files) };
+    return { base: null, from: null, fork: null, changed: new Set(files) };
   }
   if (!head) throw unreachable(`the repository has no commit yet, so the base '${named.base}' cannot be reached`);
   const fork = forkWith(git, root, named);
   const known = new Set(files);
-  return { ...named, changed: new Set(git.changedPaths(root, fork).filter((path) => known.has(path))) };
+  return { ...named, fork, changed: new Set(git.changedPaths(root, fork).filter((path) => known.has(path))) };
 }

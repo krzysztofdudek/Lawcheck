@@ -24,7 +24,7 @@ src/core/discount.ts:2  error[no-console]  writes to the terminal with console.l
 src/core/discount.ts:3  warning[no-todo]  TODO without an issue number
   why:  A TODO without an issue number gets forgotten.
 
-debt (outside this change): 3 findings in 3 files
+debt (not from this change): 3 findings in 3 files
 src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log
 src/core/tax.ts:1  warning[no-todo]  TODO without an issue number
 tools/release.mjs:2  warning[no-todo]  TODO without an issue number
@@ -130,7 +130,7 @@ note: this change adds 1 waiver: clear-errors at src/core/refund.ts:3
 src/core/refund.ts  error[not-reviewed]  clear-errors has no verdict for this content
   why:  a reviewer rule says nothing about content it has not judged
 
-debt (outside this change): 5 findings in 3 files
+debt (not from this change): 5 findings in 3 files
 src/core/price.ts  warning[not-reviewed]  clear-errors has no verdict for this content
 src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.
@@ -366,9 +366,9 @@ note: this change edits the law that judges it: edits .lawcheck/law.yaml without
 ```
 usage: lawcheck init [--json]
 usage: lawcheck prime [--json]
-usage: lawcheck check [--full] [--strict] [--base <ref>] [--law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
+usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
 usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
-usage: lawcheck try <rule> [<path or pattern>...] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
+usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
 usage: lawcheck docs [<topic>] [--json]
 usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 ```
@@ -383,8 +383,8 @@ How to work here
 - Exit 0: nothing blocks, and warnings are advice. Exit 1: the code breaks the law, so fix the code. Exit 2: Lawcheck or the law is broken, so fix what the error names and not the code.
 - Never report work as done while lawcheck check exits 1.
 - A failing run ends with a next line. Do what it says. When it asks for something listed below as the user's, or a finding cannot be fixed in the code, ask the user.
-- A plain check judges only changed files. After you change the law or a rule file, run lawcheck check --full and tell the user how many findings it lists outside your change.
-- Findings outside your change are debt. Leave them unless the user asks.
+- A check blocks on what your change brings. Older findings are debt, also in a file you changed. Leave debt unless the user asks.
+- After you change the law or a rule file, run lawcheck check --full and tell the user how many findings of debt it lists.
 
 Only on the user's word
 - a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
@@ -393,7 +393,7 @@ Only on the user's word
 
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for, and try it first: lawcheck try <rule> <files>; before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
 
 More: lawcheck docs
 ```
@@ -406,9 +406,9 @@ A [plain check](concepts.md#plain-check) calls no reviewer. It judges only the f
 - a file whose new text gives it another type: the judgment of each file that uses it can change;
 - a file that the language readers consult, such as `tsconfig.json`, `package.json`, `go.mod`, `Cargo.toml`, `composer.json` or a C# project file.
 
-Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
+Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
 
-To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds outside the change as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
+To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds in old code as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
 ```
 
 ## plugin-slice, blocks without an id there

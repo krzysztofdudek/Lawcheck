@@ -1,15 +1,15 @@
 # Bring a law into an existing repository
 
-Your code already breaks the [rule](concepts.md#rule) you are about to write. The [change](concepts.md#change) that adds the [law](concepts.md#law) touches no file outside `.lawcheck/`. So `lawcheck check` without `--full` passes that change. The next change that edits an old file fails, on a line its author did not touch.
+Your code already breaks the [rule](concepts.md#rule) you are about to write. The [change](concepts.md#change) that adds the [law](concepts.md#law) touches no file outside `.lawcheck/`. So `lawcheck check` without `--full` passes that change. A later change that edits an old file passes too, as long as it brings no new finding. What the file held before is [debt](concepts.md#debt).
 
 ## Start the rule enforced or advisory
 
-A rule is enforced unless its entry says `status: advisory`. An enforced rule fits when the old code holds few findings of the rule. The change that adds the law holds only the files of `.lawcheck/`. So `lawcheck check --base main` passes it. Lawcheck fails no run on the old code until a change edits an old file. Lawcheck then fails that change on every finding in the file, on old lines as much as on new ones. The author of the change fixes them in the same change.
+A rule is enforced unless its entry says `status: advisory`. An enforced rule fits however many findings of it the old code holds. Lawcheck compares each changed file with its text at the [base](concepts.md#base) and fails only on what the change brings ([Old findings and new ones](change.md#old-findings-and-new-ones)). A rule that can read files itself, such as one that imports `node:fs`, is the exception: it fails a change on every finding in a changed file, on old lines too. Start such a rule as advisory when old code breaks it.
 
-An advisory rule fits when the old code holds many findings of the rule. It also fits when other people edit the old files before you can fix them. The findings of an advisory rule are warnings. A warning never fails a change. The steps below take this path, from the advisory rule to the enforced one:
+An advisory rule fits while you are not sure that the rule finds what you mean. Its findings are warnings, new ones too, and a warning never fails a change. The steps below take this path, from the advisory rule to the enforced one:
 
 - the rule starts as advisory;
-- `lawcheck check --full` lists the old [findings](concepts.md#finding) as [debt](concepts.md#debt);
+- `lawcheck check --full` lists the old [findings](concepts.md#finding) as debt;
 - you fix the debt;
 - you make the rule enforced.
 
@@ -99,7 +99,7 @@ $ lawcheck check --full --base main
 lawcheck: PASS  3 changed files (against main)
 note: this change edits the law that judges it: adds .lawcheck/law.yaml; adds .lawcheck/rules/no-console.mjs
 
-debt (outside this change): 2 findings in 2 files
+debt (not from this change): 2 findings in 2 files
 src/core/report.ts:2  warning[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.
 src/core/tax.ts:2  warning[no-console]  writes to the terminal with console.warn
@@ -135,13 +135,10 @@ $ lawcheck check --base main
 ```
 
 ```output
-lawcheck: PASS  1 warning in 1 changed file (against main)
-
-src/core/report.ts:2  warning[no-console]  writes to the terminal with console.log
-  why:  Only the command layer writes to the terminal.
+lawcheck: PASS  1 changed file (against main), 1 finding in debt
 ```
 
-Lawcheck judges a changed file whole. So the old line 2 is part of the change. The rule is advisory, so the finding on line 2 is a warning. The run passes.
+Lawcheck judges a changed file whole, and finds the call on line 2. The file held the same call at the base, so the finding is debt. The run would pass with an enforced rule too.
 
 ## 8. Pay the debt
 
@@ -170,7 +167,7 @@ $ lawcheck check --full --base main
 ```output
 lawcheck: PASS  2 changed files (against main)
 
-debt (outside this change): none
+debt (not from this change): none
 ```
 
 ## 9. Make the rule enforced
@@ -204,25 +201,25 @@ note: the law changed in this change; lawcheck check --full --base main shows wh
 note: this change edits the law that judges it: makes the rule no-console enforced
 ```
 
-From the merge of this change on, a `console` call in a changed file of `src/core/` fails the run with exit 1.
+From the merge of this change on, a `console` call that a change adds in `src/core/` fails the run with exit 1.
 
 ## Bring in a may_use list
 
-A `may_use` list has no `status`. A use that the list forbids is a [`forbidden-use`](codes.md#forbidden-use). In a changed file, a `forbidden-use` is an error. The old files of a type can already break a list you put on it. The next change of each of those files then fails. Bring the list in with these steps:
+A `may_use` list has no `status`. A use that the list forbids is a [`forbidden-use`](codes.md#forbidden-use). A use that a change adds against the list is an error. The uses that the old files already make are debt, and they stay debt when a change edits those files. Bring the list in with these steps:
 
 1. On a branch, add the list to the law and run `lawcheck check --full`. Each `forbidden-use` in the debt is an old use that the list forbids.
-2. Put the list first on the types whose files hold none of those findings. From the merge on, a new use that breaks the list fails its change.
-3. On a type with old uses that the list forbids, put a waiver with its reason on each of those lines, such as `import '../cli/main.js'; // lawcheck-waive forbidden-use -- the report prints the banner until 2.0`. Then put the list on that type. Lawcheck judges every use that a change adds. The old uses pass.
-4. Pay the waivers back one at a time. Remove the use, then its waiver. A waiver left on a line whose use is gone is [`waiver-unused`](codes.md#waiver-unused).
+2. Merge the law. From then on, a new use that breaks the list fails its change.
+3. Put a waiver with its reason on an old use that is to stay, such as `import '../cli/main.js'; // lawcheck-waive forbidden-use -- the report prints the banner until 2.0`. The use then leaves the debt.
+4. Remove the other old uses one at a time. `lawcheck check --full` lists those that are left. A waiver left on a line whose use is gone is [`waiver-unused`](codes.md#waiver-unused).
 
-In `lawcheck check --full --json`, the list `waivers` holds every waiver of the repository. The waivers of `forbidden-use` in it are the old uses you still have to pay back. [Waivers](waivers.md#forbidden-use) gives the form of a waiver.
+In `lawcheck check --full --json`, the list `waivers` holds every waiver of the repository. The waivers of `forbidden-use` in it are the uses you decided to keep. [Waivers](waivers.md#forbidden-use) gives the form of a waiver.
 
 ## If it goes wrong
 
-A rule enforced from the start fails the first change that edits `src/core/report.ts`. The run fails on line 2, though the change left that line as it was:
+You want a change to pay the debt of each file it edits. Check the files by name. `lawcheck check src/core/report.ts` compares them with no base, so the old call on line 2 fails the run:
 
 ```output
-lawcheck: FAIL  1 error in 1 changed file (against main)
+lawcheck: FAIL  1 error in 1 named file
 
 src/core/report.ts:2  error[no-console]  writes to the terminal with console.log
   why:  Only the command layer writes to the terminal.

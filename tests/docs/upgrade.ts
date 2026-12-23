@@ -10,7 +10,7 @@ const PLUGIN = '3. Update the Claude Code plugin';
 const LIST = '4. List what the new version finds';
 const TYPE = '5. Give the tests a type of their own';
 const AGAIN = '6. Check the whole code again';
-const FAILS = 'A law that passed now fails';
+const DEBT = 'A file that passed now holds debt';
 
 export const claims: Claims = Object.fromEntries(
   [
@@ -22,8 +22,8 @@ export const claims: Claims = Object.fromEntries(
     `block 1 under "${TYPE}"`,
     `block 1 under "${AGAIN}"`,
     `block 2 under "${AGAIN}"`,
-    `block 1 under "${FAILS}"`,
-    `block 2 under "${FAILS}"`,
+    `block 1 under "${DEBT}"`,
+    `block 2 under "${DEBT}"`,
   ].map((key) => [key, SCENARIO]),
 );
 
@@ -72,7 +72,7 @@ export async function scenario(page: Page): Promise<void> {
   await inTemp(async (dir) => {
     const repo = upgradeBranch(dir, test);
     append(repo, 'src/core/price.test.ts', ANOTHER_TEST);
-    const fails = await lawcheck(repo, argv(page.text(`block 1 under "${FAILS}"`)));
-    assert.deepEqual([fails.code, fails.stdout], [1, page.text(`block 2 under "${FAILS}"`) + '\n']);
+    const passes = await lawcheck(repo, argv(page.text(`block 1 under "${DEBT}"`)));
+    assert.deepEqual([passes.code, passes.stdout], [0, page.text(`block 2 under "${DEBT}"`) + '\n']);
   });
 }

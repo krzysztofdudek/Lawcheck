@@ -50,7 +50,8 @@ function reviewerNext({ message }: Found): string {
 function tooLargeNext({ file, message, from }: Found): string {
   const held = /holds (\d+) characters/.exec(message);
   const enough = held === null ? '' : ` to ${held[1]} or more`;
-  return `split ${file}, or ${raiseStep('max_chars', from)}${enough}`;
+  const askTheUserToRaise = `${raiseStep('max_chars', from)}${enough}`;
+  return `split ${file}, or ${askTheUserToRaise}`;
 }
 
 // The message of step-too-slow ends with the step, which src/watches.ts writes after the first colon.

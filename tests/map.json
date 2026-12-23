@@ -311,7 +311,9 @@
     "tests/acceptance/law-change.test.ts",
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
-    "tests/environments/shapes.test.ts"
+    "tests/environments/shapes.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/adapters/disk/settings-files.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -1442,7 +1444,9 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
-    "tests/unit/check.test.ts"
+    "tests/unit/check.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/check/notes.ts": [
     "tests/acceptance/changes.test.ts",
@@ -1493,7 +1497,9 @@
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/unit/check.test.ts",
-    "tests/unit/cli.test.ts"
+    "tests/unit/cli.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/docs/docs.ts": [
     "tests/acceptance/ci-docs.test.ts",
@@ -1699,7 +1705,9 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/try/reviewer.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -1726,7 +1734,9 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/commands/try/try.ts": [
     "tests/acceptance/misleading-errors.test.ts",
@@ -1736,7 +1746,9 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/core/doors/disk.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -2802,7 +2814,9 @@
     "tests/acceptance/try.test.ts",
     "tests/acceptance/try-reviewer.test.ts",
     "tests/acceptance/try-faults.test.ts",
-    "tests/unit/check.test.ts"
+    "tests/unit/check.test.ts",
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
   ],
   "src/steps/opening/other-repositories.ts": [
     "tests/acceptance/targets.test.ts",
@@ -3071,9 +3085,80 @@
     "tests/environments/hook-shapes.test.ts"
   ],
   "src/core/judgement/moved-files.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/properties/old-findings.test.ts",
     "tests/unit/moved-files.test.ts"
   ],
   "src/core/judgement/old-findings.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/properties/old-findings.test.ts",
     "tests/unit/old-findings.test.ts"
+  ],
+  "src/adapters/disk/folder-files.ts": [
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
+  ],
+  "src/steps/opening/folder-law.ts": [
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
+  ],
+  "src/steps/opening/file-rule.ts": [
+    "tests/acceptance/law-from-a-folder.test.ts",
+    "tests/acceptance/rule-from-a-file.test.ts"
+  ],
+  "src/commands/check/old.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/core/judgement/settle.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-judged.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-rules.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-state.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/steps/running/portion/old-texts.ts": [
+    "tests/acceptance/old-findings.test.ts",
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/unit/old-texts.test.ts",
+    "tests/properties/old-findings.test.ts"
+  ],
+  "src/core/judgement/new-lines.ts": [
+    "tests/unit/old-texts.test.ts",
+    "tests/acceptance/old-findings.test.ts"
+  ],
+  "src/runner/reads.ts": [
+    "tests/acceptance/old-findings-traps.test.ts",
+    "tests/unit/runner.test.ts",
+    "tests/unit/runner-shared.test.ts"
+  ],
+  "src/adapters/git/converted.ts": [
+    "tests/acceptance/old-findings-git.test.ts",
+    "tests/acceptance/changes.test.ts"
   ]
 }

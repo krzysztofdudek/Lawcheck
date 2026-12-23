@@ -1,6 +1,6 @@
 # What a check judges
 
-`lawcheck check` judges the files of the [change](concepts.md#change). Old code fails nothing until someone changes it. A law that old code breaks therefore fails no build on the day you add it.
+`lawcheck check` judges the files of the [change](concepts.md#change) and fails on what the change brings. A breach that a file already held at the [base](concepts.md#base) is [debt](concepts.md#debt), which fails nothing. You can therefore add a law that your old code breaks, and no build fails for the old code.
 
 ## The base
 
@@ -39,7 +39,79 @@ The merge base of two commits is the newest commit that both histories hold. Law
 - a change of mode alone counts;
 - an edit of a file that you marked `assume-unchanged` or `skip-worktree` in git counts. `git diff` does not show such an edit.
 
-Lawcheck judges each changed file against the rules that bind it. A rule binds a file when the file's type lists the rule, or when a type that the file's type sits under lists it. Lawcheck judges the whole file. An error on a line you did not touch fails the run too.
+Lawcheck judges each changed file against the rules that bind it. A rule binds a file when the file's type lists the rule, or when a type that the file's type sits under lists it. Lawcheck judges the whole file, and [compares what it finds](#old-findings-and-new-ones) with the text the file had at the merge base.
+
+## Old findings and new ones
+
+Where a rule finds something in a changed file, the same rule then judges the text that file had at the merge base. A finding that the old text held too is old. An old finding is debt. A finding that the old text did not hold is new, and a new finding of an `enforced` rule fails the run.
+
+At the base, `src/orders/parse.ts` holds a function of 80 lines, where the rule allows 60, and three numbers without a name. The change makes the function longer and adds a fourth number:
+
+```text
+$ lawcheck check --base main
+```
+
+```output
+lawcheck: FAIL  2 errors in 1 changed file (against main), 3 findings in debt
+
+src/orders/parse.ts:10  error[functions-stay-small]  the function parse holds 85 lines, and 60 may stand; 80 before this change
+  why:  A function read whole is changed safely.
+src/orders/parse.ts:41  error[named-numbers]  uses a number without a name
+  why:  A number without a name hides what it counts.
+
+next: fix src/orders/parse.ts:10
+```
+
+With 75 lines and no fourth number the check passes. Its first line counts the four old findings:
+
+```output
+lawcheck: PASS  1 changed file (against main), 4 findings in debt
+```
+
+Two findings are equal when they have the same file, the same rule or [code](codes.md) and the same message. The line does not count, so an old finding stays old when it moves down the file. Lawcheck counts equal findings: with three at the base and four now, one is new. The one it shows as new stands on a line that the base did not have, if there is one. A change that takes one breach away and adds an equal one passes. [Waivers](waivers.md) apply first in each text, so a finding whose waiver the change removes is new.
+
+A finding with an [`amount`](script-rules.md#the-return-value) is old when the base held the same message with the same or a larger amount. When the number grew, the finding is new, and `; 80 before this change` after its message gives the old number. A rule that writes the number into its message without `amount` gives another message each time the number changes, so its finding is new then, also when the number fell. A note then names the rule once and says that it can give the number as `amount`. The finding still blocks.
+
+Lawcheck compares the findings of [script rules](script-rules.md), `forbidden-use`, `untyped-file` and the three codes of waivers. It does not compare what a [reviewer rule](reviewer-rules.md) finds, nor `not-reviewed`.
+
+The law of today judges both texts. A rule that comes with the change can therefore be `enforced` from its first day: what it finds in old text is debt. The same holds for a stricter rule, and for a `may_use` list that the change narrows. With `--law` or `--law-from`, the law they name judges both texts. For the old text, `repo.filesOf()`, `is()` and `uses()` answer from the files of the base.
+
+### Files that moved or are new
+
+- Everything in a new file is new. That includes code that the change copied there from a file that stays. A file that a sparse checkout leaves out stays.
+- A moved file keeps its old findings. Lawcheck takes a new file and a deleted one for the same file when at least half of the lines of the longer one are in both. Lines without a letter or a digit and the comment at the top of the file do not count. Lawcheck compares the texts itself, so its answer is the same before and after `git add`.
+- Lawcheck judges the old text of a moved file at its old place, with the type it had there. A rule that did not bind the file there finds everything new.
+- When the change moves the `paths` of a type together with its files, no type takes the old place any more. Lawcheck then judges the old text as the type of the new place, if the law of the base gave the old place a type.
+- An `untyped-file` is new when the law of the base gave the file a type, at its old place for a moved file. A change that takes a file out of the reach of the law and edits it therefore fails. Under `--law` and `--law-from`, the law they name says whether the file had a type before. A file that had no type before stays debt when the change edits it.
+- A script rule that writes the path of a moved file into its message gives another message for the new path, so that finding is new. A `forbidden-use` that names a moved file stays old.
+
+### When the old text cannot be compared
+
+Where Lawcheck cannot tell whether a finding is old, the finding counts as new. A note under the first line says why:
+
+```text
+note: no-console crashed on the old text of src/a.ts, so its findings there count as new
+```
+
+| When | What counts as new |
+|---|---|
+| The rule can read files itself. It imports `node:fs` or another module of Node that reaches files, or a file outside `.lawcheck/rules/` and `node_modules/`. A helper or a package that does so counts too | the findings of that rule in every changed file. Such a rule sees the files of today beside the old text. The note names the rule, the module or the package that reads, and what it reaches, as in `(the package typescript uses node:fs)`. It comes only when one of these findings fails the run |
+| The rule crashes on the old text, or takes more than 30 seconds for it | the findings of that rule in that file |
+| The rule asks for the tree or the uses, and the old text does not parse where the new text does | the findings of that rule in that file |
+| The old text holds more than 16 MiB | every finding in that file |
+| git keeps the old text in another form, by a filter such as Git LFS, by `ident` or by `working-tree-encoding` | every finding in that file |
+| The clone does not hold the old text | every finding in that file |
+| The change edits a file with no type, and the law of the base cannot be read | the `untyped-file` of that file |
+| The old texts together hold more findings than [one run may](config.md) | every finding in the changed files |
+
+A file that was binary, a symbolic link or a submodule at the base has no old text to judge, so everything found in it is new. What a rule prints while it judges an old text is dropped, because you read what it printed about the text of today.
+
+### To block on every finding
+
+Two checks judge old and new findings alike:
+
+- `lawcheck check --strict` fails on debt too, in every file of the repository;
+- `lawcheck check <path>...` judges the files you name with no base, so each finding in them counts. A missing review is only a warning [in this form](#files-you-name), so run it beside the plain check.
 
 The git settings of a repository can name programs that git starts while it reads the files. Lawcheck runs git with these programs turned off:
 
@@ -61,9 +133,9 @@ $ lawcheck check --full --base main
 
 `--full` is a deliberate audit of the whole code, which you run on purpose. [The CI job](ci.md#_2-add-the-workflow) judges only the change on purpose, so that people see findings only about what they change.
 
-With `--full`, Lawcheck judges every file outside the change as well. The findings in those files are debt. Each finding of debt is a warning, whatever the status of its rule. So without `--strict`, debt never changes the exit code.
+With `--full`, Lawcheck judges every file outside the change as well. The findings in those files are debt, like the [old findings](#old-findings-and-new-ones) of the changed files. A plain check only counts the old findings in its first line, and `--full` lists them. Each finding of debt is a warning, whatever the status of its rule. So without `--strict`, debt never changes the exit code.
 
-Lawcheck prints the debt block after the findings of the change. The block has its own count of findings, files, waivers and unresolved uses. In `--json` each finding of debt has `debt: true`.
+Lawcheck prints the debt block, `debt (not from this change)`, after the findings of the change. The block has its own count of findings, files, waivers and unresolved uses. In `--json` each finding of debt has `debt: true`.
 
 With `--strict`, Lawcheck judges every file as `--full` does. A finding of debt is then an error when the same finding inside the change would be one. A finding of an `enforced` rule in an old file is an error. The run then exits 1. A finding of an `advisory` rule stays a warning. So does a finding that is a warning in the change, such as `waiver-unused`. A run can fail only on debt. Its first line then counts the errors in debt apart from the change: `lawcheck: FAIL  3 changed files (against main), 2 errors in debt`. Use `--strict` where a team has paid its debt. Each new breach then turns the branch red until someone fixes it.
 
@@ -75,9 +147,9 @@ A [plain check](concepts.md#plain-check) calls no reviewer. It judges only the f
 - a file whose new text gives it another type: the judgment of each file that uses it can change;
 - a file that the language readers consult, such as `tsconfig.json`, `package.json`, `go.mod`, `Cargo.toml`, `composer.json` or a C# project file.
 
-Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
+Each of these passes a plain check. Lawcheck judges the files they affect the next time those files change. What the changed law finds in their old text is then debt. Only a file in the change fails a plain check with exit 1. A file outside the change can still stop one with exit 2, for example with [type-overlap](codes.md#type-overlap), [file-unreadable](codes.md#file-unreadable), [file-too-large](codes.md#file-too-large), [text-too-large](codes.md#text-too-large), [parser-failed](codes.md#parser-failed) or [link-outside-root](codes.md#link-outside-root).
 
-To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds outside the change as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
+To judge every file after such a change, run `lawcheck check --full`. Lawcheck lists what it finds in old code as debt. Debt blocks nothing. `check` and `doctor` say when the change touches the law.
 
 `check` prints two notes when the change touches the law: `.lawcheck/law.yaml`, `.lawcheck/config.yaml` or a file in `.lawcheck/rules/`. This page calls them the law-change notes. `check` prints the first one only without `--full`:
 
@@ -127,6 +199,27 @@ note: this change edits its own law, and the law of main judged it: takes the ru
 
 `lawcheck doctor` reports the change of the law in its `law-change` check. No line of `check` or `doctor` reports the other two kinds of change of [The limits of a plain check](#the-limits-of-a-plain-check): a file that gets another type, and a file that the readers consult.
 
+A rule of that commit judges the commit's text of `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/`, and the work tree's text of every other file. Lawcheck loads the script rules from a copy of the commit's `.lawcheck/rules/` in `.lawcheck/.local/`. It removes the copy when the run ends. A rule imports the helpers of that copy by a relative path.
+
+The copy also holds the commit's `package.json` and `.lawcheck/package.json`. The commit therefore decides what a rule gets for two kinds of import:
+
+- an import of the project's own `name`, which the `exports` of those two files resolve;
+- an import of a name that starts with `#`, which their `imports` resolve.
+
+A file that those fields point to outside `.lawcheck/rules/` is not in the copy. An import of such a file stops the rule with `rule-crashed`. The message names the import and the file it leads to.
+
+Any other package that a rule imports by name comes from the work tree's `node_modules`. A file that a rule reads by its path is the work tree's, `.lawcheck/` included. When git lists a file in `.lawcheck/node_modules` or `.lawcheck/.local`, a package that a rule imports could come from the change. The run then stops with `law-from-packages`.
+
+## A law from a folder
+
+`lawcheck check --law <folder>` judges by the law of a folder shaped as `.lawcheck` is: `law.yaml`, and `rules/` with `lib/`. Try a law there before it goes into `.lawcheck/`. The folder lies inside the repository or outside, tracked by git or not. Lawcheck reads nothing else in it, a `config.yaml` neither. Paths in that law are written as they will stand once it is in force, such as `.lawcheck/rules/lib/spec.mjs` for `rules/lib/spec.mjs` of the folder. A symbolic link in the folder is no rule file.
+
+The files it judges are those of the work tree. The settings and the recorded passes are the repository's. The rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than a rule in force may. Runs with different folders do not disturb one another. In a repository with no law, the current folder is the root.
+
+The run records nothing and leaves `.lawcheck/` as it found it. A run that is killed may leave the folder `.lawcheck/.local/` behind, empty. A file with no verdict is a `not-reviewed` warning. A note names the folder, and the JSON holds it in `scope.law`. Every error names the file of the folder, and its `next:` line runs the check with `--law` again.
+
+`--law` does not go with `--law-from` or with `--review`. To ask the reviewer about a file under the folder's law, run `lawcheck try <rule> <file> --law <folder>`. A folder with no `law.yaml` ends the run with `usage`.
+
 ## Waivers a change adds
 
 A change can also pass its own check by adding a [waiver](concepts.md#waiver) on the line it breaks. `check` prints a note about the waivers that the change adds, under the first line:
@@ -155,6 +248,6 @@ This form prints no debt, no law-change note and no note of added waivers. It ta
 | 1 | an error: the code breaks the law |
 | 2 | no conclusion: Lawcheck, the law or the setup is broken, and the output names what to fix |
 
-Lawcheck reports a finding of an `enforced` rule in the change as an error. An error makes the run exit 1. Two kinds of finding are warnings: a finding of an `advisory` rule, and each finding of debt, unless you pass `--strict`. A failing run ends with one `next:` line that says what to do next.
+Lawcheck reports a new finding of an `enforced` rule in the change as an error. An error makes the run exit 1. Two kinds of finding are warnings: a finding of an `advisory` rule, and each finding of debt, unless you pass `--strict`. A failing run ends with one `next:` line that says what to do next.
 
 Next: [JSON documents](json.md)
