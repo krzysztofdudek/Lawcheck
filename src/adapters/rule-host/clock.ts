@@ -52,8 +52,8 @@ export class CallClock {
     private readonly passed: () => void,
   ) {}
 
-  start(): void {
-    this.left = this.limitMs;
+  start(limitMs = this.limitMs): void {
+    this.left = limitMs;
     this.goOn();
   }
 

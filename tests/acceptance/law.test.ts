@@ -198,7 +198,7 @@ test('test 830: a file an agent adds under required that no type takes fails che
       const json = await check(s, '--base', 'main', '--json');
       const document = JSON.parse(json.stdout);
       assert.deepEqual(document.findings, [
-        { code: 'untyped-file', rule: null, severity: 'error', blocking: true, debt: false, file: 'src/gen/helpers.js', type: '', message: 'the file lies under required (src/**) and no type of the law takes it', why: UNTYPED_WHY.slice('  why:  '.length), amount: null, before: null },
+        { code: 'untyped-file', rule: null, severity: 'error', blocking: true, debt: false, scope: 'file', file: 'src/gen/helpers.js', type: '', message: 'the file lies under required (src/**) and no type of the law takes it', why: UNTYPED_WHY.slice('  why:  '.length), amount: null, before: null },
       ]);
       assert.equal(json.code, 1);
       const named = await lawcheck(s, ['check', 'src/gen/helpers.js']);

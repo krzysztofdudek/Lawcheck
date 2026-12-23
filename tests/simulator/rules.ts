@@ -12,13 +12,13 @@ import { oversized, withoutExtras } from '../../dist/runner/returned.js';
 
 // The rules door with the rule file loaded in the test's process. The answer is read by the code the runner and the tool read it with.
 // It holds nothing of a rule's isolation: no limit of time or memory, no closed network, no limit on reading, no process of its own.
-// So a rule that can reach another module, the process, the network or the console runs on the real side, as does every run whose prints are dropped.
+// So a rule that can reach another module, the process, the network or the console runs on the real side, as do every run whose prints are dropped and every rule about the whole project.
 
 const LIMITS = { messageChars: MESSAGE_CHARS, findings: RUN_FINDINGS, chars: RUN_MESSAGE_CHARS };
 
 const BEYOND = /\b(import|require|module|process|getBuiltinModule|globalThis|global|eval|Function|constructor|console|fetch|WebSocket)\b|\bfrom\s*['"`]/;
 
-const needsRunner = (run: RuleRun): boolean => run.quiet === true || (existsSync(run.ruleFile) && BEYOND.test(readFileSync(run.ruleFile, 'utf8')));
+const needsRunner = (run: RuleRun): boolean => run.quiet === true || run.project !== undefined || (existsSync(run.ruleFile) && BEYOND.test(readFileSync(run.ruleFile, 'utf8')));
 
 let loads = 0;
 

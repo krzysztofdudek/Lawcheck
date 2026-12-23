@@ -899,8 +899,8 @@
     "id": "gen-answer-that-is-no-list",
     "promise": "I-rules-1",
     "file": "src/core/rule-answers/validate.ts",
-    "find": "if (!Array.isArray(value)) return { problem: 'no list' };\n  const findings: RawFinding[] = [];\n  const lineCount = file.lines.length;\n  const items: unknown[] = value;",
-    "replace": "if (!Array.isArray(value) && typeof value === 'string') return { problem: 'no list' };\n  const findings: RawFinding[] = [];\n  const lineCount = file.lines.length;\n  const items: unknown[] = value as unknown[];",
+    "find": "if (!Array.isArray(value)) return { problem: 'no list' };\n  const findings: RawFinding[] = [];\n  const items: unknown[] = value;",
+    "replace": "if (!Array.isArray(value) && typeof value === 'string') return { problem: 'no list' };\n  const findings: RawFinding[] = [];\n  const items: unknown[] = value as unknown[];",
     "killedBy": "I-rules-1: S2-4, S2-6, any value a rule returns, throws or rejects with gives findings or a rule-crashed naming its cause, and file A is judged the same alone or with B"
   },
   {
@@ -1366,6 +1366,174 @@
     "find": "cap === config.maxCalls ?",
     "replace": "cap !== config.maxCalls ?",
     "killedBy": "test 1778: calls over a limit that LAWCHECK_REVIEWER_MAX_CALLS set ask the user for a higher value of the variable"
+  },
+  {
+    "id": "project-empty-change",
+    "promise": "test 2171",
+    "file": "src/commands/check/check.ts",
+    "find": "const ofProject = front.chosen === null ?",
+    "replace": "const ofProject = front.chosen === null && changed.size > 0 ?",
+    "killedBy": "test 2171: what the base broke blocks a change that is not to blame, and one with no file in it, and a note says that it may be older"
+  },
+  {
+    "id": "project-never-debt",
+    "promise": "test 2171",
+    "file": "src/core/judgement/judge.ts",
+    "find": "stops: status === 'enforced', debt: false, why",
+    "replace": "stops: status === 'enforced', debt: true, why",
+    "killedBy": "test 2171: what the base broke blocks a change that is not to blame, and one with no file in it, and a note says that it may be older"
+  },
+  {
+    "id": "project-one-at-a-time",
+    "promise": "test 2187",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "const done = last.then(async () => {",
+    "replace": "const done = Promise.resolve().then(async () => {",
+    "killedBy": "test 2187: rules about the whole project ask at once and are answered one file at a time, and what they let go takes nothing from the portions"
+  },
+  {
+    "id": "project-lets-go",
+    "promise": "test 2187",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "        view.reader.letGo();\n",
+    "replace": "        view.reader.ownerOf(path);\n",
+    "killedBy": "test 2187: rules about the whole project ask at once and are answered one file at a time, and what they let go takes nothing from the portions"
+  },
+  {
+    "id": "project-listed-file",
+    "promise": "test 2177",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "const isListed = (path: string) => view.listed.has(path);",
+    "replace": "const isListed = (path: string) => path !== '' || view.listed.has(path);",
+    "killedBy": "test 2177: a file git does not list makes such a rule rule-crashed"
+  },
+  {
+    "id": "project-line",
+    "promise": "test 2177",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "    if (problem !== null) faults.ofRule(",
+    "replace": "    if (problem === '') faults.ofRule(",
+    "killedBy": "test 2177: a line past the end makes such a rule rule-crashed"
+  },
+  {
+    "id": "project-waiver-outside",
+    "promise": "test 2175",
+    "file": "src/core/judgement/judge.ts",
+    "find": "?? project.waiversOf.get(file) ?? [];",
+    "replace": "?? [];",
+    "killedBy": "test 2175: a waiver covers a finding of such a rule in a file of the change and outside it, and one that covers nothing is unused"
+  },
+  {
+    "id": "project-waiver-named",
+    "promise": "test 2173",
+    "file": "src/core/judgement/judge.ts",
+    "find": "&& (mode !== 'paths' || law",
+    "replace": "&& (mode !== 'change' || law",
+    "killedBy": "test 2173: a check of named files runs no rule about the whole project and says so, and calls no waiver of one unused"
+  },
+  {
+    "id": "project-next-last",
+    "promise": "test 2182",
+    "file": "src/core/judgement/next.ts",
+    "find": "f.code !== 'not-reviewed' && f.project === undefined)",
+    "replace": "f.code !== 'not-reviewed')",
+    "killedBy": "test 2182: a rule about the whole project that crashes and one about files are both named, and the next step of a run names an error of the change before one about the project"
+  },
+  {
+    "id": "project-limit",
+    "promise": "test 2211",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "}, this.run.timeoutMs ?? LIMITS.projectMs);",
+    "replace": "}, this.run.timeoutMs ?? LIMITS.ruleMs);",
+    "killedBy": "test 2211: such a rule that hangs is stopped at the limit of its one call, not at the limit of a call for one file"
+  },
+  {
+    "id": "project-hang",
+    "promise": "test 2212",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "      this.judging();\n      this.clock.goOn();\n",
+    "replace": "      this.judging();\n",
+    "killedBy": "test 2212: such a rule that asks for every text at once and hangs on the first is stopped at its limit and named alone"
+  },
+  {
+    "id": "project-turn",
+    "promise": "test 2218",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "at >= project.list.paths.length) return this.endedByRule();\n    if (call.serving++ === 0) this.clock.pause();",
+    "replace": "at >= project.list.paths.length) return this.endedByRule();\n    call.serving++;",
+    "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
+  },
+  {
+    "id": "project-place",
+    "promise": "test 2218",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": " || at >= project.list.paths.length",
+    "replace": " || at < 0",
+    "killedBy": "test 2218: the time such a rule waits for its turn does not count, and a place past the end of the list is a write of the rule itself"
+  },
+  {
+    "id": "project-older-in-change",
+    "promise": "test 2171",
+    "file": "src/commands/check/notes.ts",
+    "find": "project !== undefined && severity === 'error');",
+    "replace": "project === 'whole' && severity === 'error');",
+    "killedBy": "test 2171: what the base broke blocks a change that is not to blame, and one with no file in it, and a note says that it may be older"
+  },
+  {
+    "id": "project-old-text",
+    "promise": "test 2222",
+    "file": "src/commands/check/old.ts",
+    "find": "new Set(rulesOfScope(law, scripts, 'files'))",
+    "replace": "new Set(scripts)",
+    "killedBy": "test 2222: a finding of such a rule in a file whose old text cannot be compared gets no note about it, since it is never compared"
+  },
+  {
+    "id": "project-most-findings",
+    "promise": "test 2220",
+    "file": "src/core/rule-answers/budget.ts",
+    "find": "size, 0) * 2 <= all) return {};",
+    "replace": "size, 0) * 2 <= 0) return {};",
+    "killedBy": "test 2220: too many findings, most of them of the rule about files, end with the step that lowers them"
+  },
+  {
+    "id": "project-slow-cause",
+    "promise": "test 2216",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "withOneCause(this.errorsAt(STEP.rules))",
+    "replace": "this.errorsAt(STEP.rules)",
+    "killedBy": "test 2216: the time the rules of a run share holds for such a rule too"
+  },
+  {
+    "id": "project-too-large",
+    "promise": "test 2221",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (code === 'file-too-large') return",
+    "replace": "if (code === 'usage') return",
+    "killedBy": "test 2221: a file too large that such a rule reads, or names a line of, is one for the rule to leave alone, since no type may take it"
+  },
+  {
+    "id": "project-text-too-large",
+    "promise": "test 2223",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "if (code === 'text-too-large') return",
+    "replace": "if (code === 'usage') return",
+    "killedBy": "test 2223: text past what one run may read, where such a rule asks for it, is one for the rule to read less of"
+  },
+  {
+    "id": "project-scope-json",
+    "promise": "test 2170",
+    "file": "src/output/check.ts",
+    "find": "scope: scopeOf(f),",
+    "replace": "scope: 'file',",
+    "killedBy": "test 2170: a rule about the whole project finds a missing file and two lists that disagree, and passes once the project keeps it"
+  },
+  {
+    "id": "project-scope-sarif",
+    "promise": "test 2184",
+    "file": "src/output/sarif.ts",
+    "find": "scope: scopeOf(finding)",
+    "replace": "scope: 'file'",
+    "killedBy": "test 2184: the SARIF file holds what such a rule finds, at the rule in the law or in a file outside the change"
   },
   {
     "id": "crash-text-shows-the-key",

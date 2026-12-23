@@ -1,4 +1,7 @@
+import { scopeOf } from '../core/report/shapes.js';
+import type { Finding } from '../core/report/shapes.js';
 import { present } from '../core/text/present.js';
+
 export interface SarifFinding {
   code: string;
   severity: 'error' | 'warning';
@@ -6,6 +9,7 @@ export interface SarifFinding {
   line?: number;
   message: string;
   why: string;
+  project?: Finding['project'];
 }
 
 export interface SarifTool {
@@ -50,6 +54,7 @@ export function sarifLog(findings: readonly SarifFinding[], codes: ReadonlySet<s
     ruleIndex: present(index.get(finding.code)),
     level: finding.severity,
     message: { text: finding.message },
+    properties: { scope: scopeOf(finding) },
     locations: [
       {
         physicalLocation: {

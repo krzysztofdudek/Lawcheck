@@ -105,4 +105,39 @@ In [the workflow](ci.md#_2-add-the-workflow), add `security-events: write` to `p
 
 The upload step runs after exit 1 too. After exit 2, Lawcheck writes no file and the step fails. A private repository needs GitHub Code Security and `actions: read`.
 
+## 4. Keep a result for each rule
+
+`lawcheck check --tap` prints [TAP 14](commands.md#tap) with one line for each rule, so the log of the job shows which rules hold. It judges every file, and debt does not fail it.
+
+Each rule of the law has one line, in the order of the law. After them stand six [codes](codes.md) of Lawcheck, always the same: `forbidden-use`, `untyped-file`, `uses-not-read` and the three codes of [waivers](waivers.md). A `not-reviewed` or a `too-large-to-review` stands on the line of its reviewer rule.
+
+| Line | What it says |
+|---|---|
+| `ok` | no finding |
+| `not ok` | a finding that makes the run exit 1. The block under it lists up to 50 such findings, and `more:` counts the rest |
+| `not ok` with `# TODO` | findings that do not fail the run: an `advisory` rule, debt, or other warnings. The reason counts them |
+| `ok` with `# SKIP` | the line judged no file: no type lists the rule, no file has such a type, or the law has no `may_use` or `required` |
+
+A line is a `not ok` with no `# TODO` exactly when it makes the run exit 1, and the exit code is that of `check --full` with the same flags. A missing review is such a finding when `check --full` fails on it: in a changed file, under an `enforced` rule. In a file outside the change it is debt, and its line has `# TODO`. With `--strict` debt is an error, so its line is a plain `not ok`. A reader that counts `# TODO` as skipped shows a rule with debt as skipped.
+
+A run that ends with exit 2 prints no result for any rule. It prints `Bail out!` with the first error, such as `Bail out! .lawcheck/law.yaml:3 law-invalid: unknown key 'rulez' at the top of the law`. A signal that comes while the results are being written cuts them short, with exit 2: fewer lines stand than the plan says. TAP prints no note and no `next:` line. `--tap` does not go with `--json` or with paths.
+
+Add this step to [the workflow](ci.md#_2-add-the-workflow) after the check. It runs after a failed check too, and keeps the output as an artifact:
+
+<!-- example: tap-steps -->
+```yaml
+- name: One result for each rule
+  if: ${{ !cancelled() }}
+  shell: bash
+  run: npx --no-install lawcheck check --tap | tee "$RUNNER_TEMP/lawcheck.tap"
+- name: Keep the results
+  if: ${{ !cancelled() }}
+  uses: actions/upload-artifact@v4
+  with:
+    name: lawcheck-tap
+    path: ${{ runner.temp }}/lawcheck.tap
+```
+
+`shell: bash` keeps the exit code of the check behind the pipe. GitHub sets the base of a pull request itself; on a push, pass `--base "$BEFORE"` as the check step does.
+
 Next: [A law shared by a team](team.md)

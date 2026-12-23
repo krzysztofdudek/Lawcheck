@@ -25,7 +25,7 @@ test('check-slice §6: a command that throws ends in exit 2 with internal', asyn
 });
 
 test('check-slice §4: arguments', () => {
-  const plain = { full: false, strict: false, base: null, lawFrom: null, law: null, review: false, again: false, maxCalls: null, paths: [] };
+  const plain = { full: false, strict: false, base: null, lawFrom: null, law: null, tap: false, review: false, again: false, maxCalls: null, paths: [] };
   assert.deepEqual(parseArguments(['check']), { options: plain });
   assert.deepEqual(parseArguments(['check', '--json', '--base', 'main', '--full']), { options: { ...plain, full: true, base: 'main' } });
   assert.deepEqual(parseArguments(['check', '--strict']), { options: { ...plain, full: true, strict: true } });
@@ -38,7 +38,7 @@ test('check-slice §4: arguments', () => {
 
 test('commands-slice §2: version and help exit 0', async () => {
   assert.deepEqual(await main(['--version'], context), { code: 0, stdout: '0.1.0\n' });
-  for (const [argv, first] of [[['--help'], 'usage: lawcheck <command> [<arguments>] [--json]'], [['check', '--help'], 'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]']] as const) {
+  for (const [argv, first] of [[['--help'], 'usage: lawcheck <command> [<arguments>] [--json]'], [['check', '--help'], 'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json | --tap]']] as const) {
     const result = await main([...argv], context);
     assert.equal(result.code, 0);
     assert.equal(result.stdout.split('\n')[0], first);
@@ -61,6 +61,9 @@ test('R-121: memory-too-large names a step that fits what the run was reading: a
   assert.equal(next('file', 'reading the uses of a.ts for the companion of the reviewer rule spec-of-test', 'a.ts'), `leave a.ts out of the types whose files the reviewer rule spec-of-test judges, or keep its companion from calling uses() on it, ${again}`);
   assert.equal(next('file', 'reading what A.cs declares for the script rule no-todo', 'A.cs'), `keep A.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, ${again}`);
   assert.equal(next('run', 'resolving the uses for the script rule no-todo', null), `narrow the types whose files the script rule no-todo judges in .lawcheck/law.yaml, or run Lawcheck where it may hold more memory, ${again}`);
+  assert.equal(next('file', 'reading a.ts for the project-wide rule key-files', 'a.ts'), `keep the rule key-files from calling read() on a.ts, ${again}`);
+  assert.equal(next('file', 'reading the tree of a.ts for the project-wide rule key-files', 'a.ts'), `keep the rule key-files from calling tree() on a.ts, ${again}`);
+  assert.equal(next('run', 'judging the whole project for the project-wide rule key-files', null), `keep the rule key-files from reading so much, or run Lawcheck where it may hold more memory, ${again}`);
   assert.equal(next('run', 'resolving the uses', null), `narrow the types whose may_use is in force in .lawcheck/law.yaml, or run Lawcheck where it may hold more memory, ${again}`);
 });
 

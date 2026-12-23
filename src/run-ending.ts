@@ -2,7 +2,7 @@ import { codeOf, fileUnwritable, stoppedBy } from './core/report/errors.js';
 import type { ErrorItem } from './core/report/shapes.js';
 import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
-import { renderErrors } from './output/errors.js';
+import { renderBailOut, renderErrors } from './output/errors.js';
 
 // How long a process whose run is over may take to end by itself, when something Lawcheck did not start holds it, such as a module of NODE_OPTIONS with a timer; and how long a run that a signal ends waits for the readers of its last words. A shorter time would call process.exit, which can wait forever, on a busy machine where the end of a killed git takes longer, and would cut what such a module sends or writes at the end.
 const LEAVE_MS = 1_000;
@@ -22,6 +22,7 @@ function letGo(stream: NodeJS.WriteStream): void {
 
 export interface Started {
   json: boolean;
+  tap: boolean;
   command: string | null;
   endWorker: () => Promise<unknown>;
 }
@@ -70,8 +71,8 @@ export class RunEnding {
       process.stderr.write(safeText(`error[${item.code}]  ${hide(item.message)}\n`), () => this.exit(2));
       return;
     }
-    const { json, command } = this.started;
-    const text = renderErrors([item], { json, hide, command });
+    const { json, tap, command } = this.started;
+    const text = tap ? renderBailOut([item], hide) : renderErrors([item], { json, hide, command });
     this.writeOut(json ? safeJson(hiddenJson(text)) : safeText(text), 2);
   }
 

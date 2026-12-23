@@ -42,6 +42,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [write a script rule](write-a-script-rule.md#_1-add-the-rule-to-the-law)
 - [share code between rules](write-a-script-rule.md#_2-write-a-helper-the-rules-share)
 - [make a rule advisory](write-a-script-rule.md#_7-make-the-rule-advisory)
+- [demand that a file exists, or that two lists agree](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project)
 - [fix a rule that crashes or runs too long](write-a-script-rule.md#_9-put-a-typo-in-the-helper)
 - [use a package in a script rule](script-rules.md#the-runner)
 
