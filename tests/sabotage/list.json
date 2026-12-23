@@ -1616,6 +1616,14 @@
     "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
   },
   {
+    "id": "idle-thread-holds",
+    "promise": "test 2284",
+    "file": "src/adapters/readers/parse-pool.ts",
+    "find": "    worker.stderr.destroy();\n",
+    "replace": "    worker.stderr.resume();\n",
+    "killedBy": "test 2284: a process ends by itself while the threads of its pool wait, also when each of them wrote to its standard error, of which nothing is shown"
+  },
+  {
     "id": "tap-files-not-read",
     "promise": "test 2163",
     "file": "src/output/tap.ts",
