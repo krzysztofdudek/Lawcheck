@@ -1,12 +1,11 @@
 import { Stop, tooManyLines } from '../../core/report/errors.js';
-import { HEAVY_BYTES, LINE_BYTES, MESSAGE_CHARS, runBound, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
+import { HEAVY_BYTES, LINE_BYTES, MESSAGE_CHARS, RUN_FINDINGS, RUN_MESSAGE_CHARS } from '../../core/report/limits.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { slowMessage } from '../../core/rule-answers/outcome-error.js';
 import type { RawFinding, RuleFile, RuleOutcome } from '../../core/rule-answers/shapes.js';
 import { pathsIn, validate } from '../../core/rule-answers/validate.js';
 import { countLineEnds } from '../../core/text/lines.js';
 import { count } from '../../core/text/numbers.js';
-import { memoryTotal } from '../machine/capacity.js';
 import { readFromRunner } from '../../protocol/runner-messages.js';
 import type { Asked, FromRunner, ToRunner } from '../../protocol/runner-messages.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -218,9 +217,9 @@ export class RuleInRunner {
 
   private linesPastMemory({ path, text }: RuleFile): Stop | null {
     if (text.length <= HEAVY_BYTES) return null;
-    const bound = runBound(memoryTotal());
+    const room = this.shared.record.memory();
     const lines = countLineEnds(text);
-    return lines * LINE_BYTES > bound ? new Stop([tooManyLines(this.step(), path, { lines, bound })]) : null;
+    return lines * LINE_BYTES > room.bound ? new Stop([tooManyLines(this.step(), path, { lines, room })]) : null;
   }
 
   private callNext(index: number): void {

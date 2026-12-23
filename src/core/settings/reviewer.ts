@@ -1,6 +1,6 @@
 import { nearPart } from '../text/near.js';
 import { DEFAULT_CONFIG, PROGRAM_PROVIDERS, PROVIDERS, REVIEWER_VARIABLES } from './settings.js';
-import type { ProviderName, ReviewerConfig, ReviewerKey, SettingProblem, Settings, Sources } from './settings.js';
+import type { ProviderName, ReviewerConfig, ReviewerKey, ReviewerSettled, SettingProblem, Sources } from './settings.js';
 import { describe, numberOf, stringOf } from './values.js';
 import type { Entries, Entry } from './values.js';
 
@@ -98,7 +98,7 @@ class ReviewerSettings {
   }
 }
 
-export function reviewerSettings(seen: Entries, problems: SettingProblem[]): Settings {
+export function reviewerSettings(seen: Entries, problems: SettingProblem[]): ReviewerSettled {
   const config = new ReviewerSettings(seen, problems).read();
   if (problems.length > 0) return { problems };
   const from: Sources = {};

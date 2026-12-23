@@ -16,6 +16,7 @@ import { throughLink } from './work-law.js';
 export interface Configured {
   config: ReviewerConfig;
   from: Sources;
+  memory: number | null;
 }
 
 // The text of config.yaml in another commit, for a law judged by --law-from; said ends each message about that text.
@@ -61,6 +62,7 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
     return { errors: [configTooLarge(error)] };
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
+  tools.record.mayHold(configured.memory);
   if (configured.config.provider !== null) hideKeysOf(configured.config);
   return configured;
 }

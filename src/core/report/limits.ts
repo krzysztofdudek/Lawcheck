@@ -17,6 +17,9 @@ export const LAW_RULES = 10_000;
 export const LAW_TYPES = 1_000;
 export const STEP_MS = 30_000;
 export const MEMORY_BYTES = 1536 * MiB;
+// The least the setting memory takes, in MiB: a run holds about 100 before it reads a file, and one portion of dense code takes a few hundred.
+export const LEAST_MEMORY = 512;
+const MACHINE_SHARE = 0.85;
 // What a run leaves of a small machine or container, for the first process of Lawcheck and a runner beside it.
 export const MEMORY_BESIDE_BYTES = 256 * MiB;
 export const MEMORY_RESERVE_BYTES = 128 * MiB;
@@ -32,13 +35,19 @@ export const LINE_BYTES = 24;
 export const HEAVY_BYTES = 1 * MiB;
 export const PARSE_THREAD_BYTES = 96 * MiB;
 
-export function runBound(total: number): number {
-  return Math.min(MEMORY_BYTES, Math.floor(Math.max(total - MEMORY_BESIDE_BYTES, total / 2) / MiB) * MiB);
+// The most a run may hold on a machine with this much memory, whatever the settings ask for.
+export function machineBound(total: number): number {
+  const small = Math.max(total - MEMORY_BESIDE_BYTES, total / 2);
+  return Math.floor((small <= MEMORY_BYTES ? small : Math.max(MEMORY_BYTES, total * MACHINE_SHARE)) / MiB) * MiB;
+}
+
+export function runBound(total: number, asked: number = MEMORY_BYTES): number {
+  return Math.min(asked, machineBound(total));
 }
 
 // The most memory the syntax trees kept for the rules of one run may take: a third of what the run may hold. A tree past it is parsed again for each rule that asks.
-export function treeMemoryBound(total: number): number {
-  return Math.floor(runBound(total) / 3);
+export function treeMemoryBound(bound: number): number {
+  return Math.floor(bound / 3);
 }
 
 export function isLarge(text: string): boolean {
@@ -52,6 +61,8 @@ export interface MemoryRead {
   systemLoss?: number | null;
   available: number | null;
   total: number;
+  // What the setting memory asks for, in bytes.
+  asked?: number;
 }
 
 // A run that ends for memory names the file it was reading when that file took more than this share of the bound. A smaller one only came last, and leaving it out would not help.
@@ -59,13 +70,13 @@ const FILE_SHARE = 1 / 4;
 
 export type MemoryCase = 'file' | 'run' | 'system-file' | 'system' | null;
 
-export function tookMuch(grown: number | null, total: number): boolean {
-  return grown !== null && grown > runBound(total) * FILE_SHARE;
+export function tookMuch(grown: number | null, bound: number): boolean {
+  return grown !== null && grown > bound * FILE_SHARE;
 }
 
 export function memoryCase(read: MemoryRead): MemoryCase {
-  const bound = runBound(read.total);
-  const ofFile = (grown: number | null) => tookMuch(grown, read.total);
+  const bound = runBound(read.total, read.asked);
+  const ofFile = (grown: number | null) => tookMuch(grown, bound);
   if (read.rss > bound) return ofFile(read.stepGrowth) ? 'file' : 'run';
   const lost = Math.max(read.stepGrowth ?? 0, read.systemLoss ?? 0);
   if (read.available !== null && read.available < MEMORY_RESERVE_BYTES) return ofFile(lost) ? 'system-file' : 'system';

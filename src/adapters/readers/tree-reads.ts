@@ -37,7 +37,7 @@ export class TreeReads {
     private readonly reading: Reading,
     onKept: () => void,
   ) {
-    const bound = reading.input.treeBytes ?? Math.min(treeMemoryBound(memoryTotal()), Math.floor(spare() / 4));
+    const bound = reading.input.treeBytes ?? Math.min(treeMemoryBound(reading.input.record.memory().bound), Math.floor(spare() / 4));
     this.newKept = () => new KeptTrees(this.gaveBack ? 0 : bound, onKept);
     this.kept = this.newKept();
   }

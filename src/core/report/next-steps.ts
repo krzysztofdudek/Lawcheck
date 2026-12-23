@@ -1,3 +1,6 @@
+import { mib } from '../text/numbers.js';
+import { CONFIG } from './paths.js';
+
 // Every next step that ends in another command is written here, so the text an agent acts on has one form.
 const CHECK = 'lawcheck check';
 
@@ -38,9 +41,16 @@ function askerOf(what: string): Asker | null {
   };
 }
 
-// The types a step reads files for, as its name says it.
-export function typesOf(what: string): string {
-  return askerOf(what)?.types ?? 'the types whose may_use is in force';
+// What a run may hold, and the most it could hold on this machine, in bytes.
+export interface MemoryRoom {
+  bound: number;
+  allowed: number;
+}
+
+// The settings are the user's, so an agent asks for the number and never writes it.
+export function moreMemory({ bound, allowed }: MemoryRoom): string {
+  if (bound >= allowed) return 'run Lawcheck on a machine with more memory';
+  return `ask the user to raise memory in ${CONFIG} (this machine allows ${mib(allowed)})`;
 }
 
 // The next step where one file is too much for the step that reads it.

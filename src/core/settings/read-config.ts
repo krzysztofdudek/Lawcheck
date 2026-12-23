@@ -2,11 +2,12 @@ import { isMap, isScalar } from 'yaml';
 import type { Node as YamlNode, Pair, YAMLMap } from 'yaml';
 import { unknownKey } from '../law/nodes.js';
 import type { YamlNodes } from '../law/nodes.js';
+import { LEAST_MEMORY } from '../report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../report/paths.js';
 import { RUNNER_ONE_LINE, RUNNERS, runnerOf, unknownRunner } from './runners.js';
 import { REVIEWER_KEYS, TOP_KEYS } from './settings.js';
 import type { ReviewerKey, SettingProblem } from './settings.js';
-import { describe } from './values.js';
+import { describe, numberOf } from './values.js';
 import type { Entries } from './values.js';
 
 const KEY_PLACES = "set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment";
@@ -15,6 +16,7 @@ const NO_KEYS_LOCAL = `a key never goes into ${LOCAL_CONFIG}; ${KEY_PLACES}`;
 
 export class ConfigReader {
   readonly problems: SettingProblem[] = [];
+  memory: number | null = null;
   private readonly local: boolean;
 
   constructor(
@@ -40,6 +42,7 @@ export class ConfigReader {
     const line = this.nodes.lineOf(pair.key);
     if (key === 'reviewer') this.readReviewer(this.nodes.resolve(pair.value), line, entries);
     else if (key === 'runner') this.readRunner(this.nodes.resolve(pair.value), line);
+    else if (key === 'memory') this.readMemory(this.nodes.resolve(pair.value), line);
     else if (key === 'keys') this.noKeys(line);
     else this.problem(line, unknownKey(key, this.local ? ['reviewer'] : TOP_KEYS, 'at the top of the config'));
   }
@@ -52,6 +55,16 @@ export class ConfigReader {
     const name = isScalar(value) && value.value !== null ? String(value.value) : '';
     if (!(RUNNERS as readonly string[]).includes(name)) this.problem(line, unknownRunner(isScalar(value) ? (value.source ?? name) : name));
     else if (runnerOf(this.text) !== name) this.problem(line, RUNNER_ONE_LINE);
+  }
+
+  private readMemory(value: YamlNode | null, line: number): void {
+    if (this.local) {
+      this.problem(line, `memory is not read from ${LOCAL_CONFIG}; each machine takes what it has of the value in ${CONFIG}`);
+      return;
+    }
+    const given = numberOf(value);
+    if (Number.isSafeInteger(given) && given! >= LEAST_MEMORY) this.memory = given;
+    else this.problem(line, `memory takes a whole number of MiB of at least ${LEAST_MEMORY}, not ${describe(value)}`);
   }
 
   private readReviewer(value: YamlNode | null, section: number, entries: Entries): void {

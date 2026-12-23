@@ -37,7 +37,7 @@ function ofCommit(tools: RunTools, root: string, ref: string): Opened {
   const work = workFiles(tools, root);
   localConfigOfChange(tools, root, work.listed);
   packagesOfChange(work.listed, ref);
-  return { root, at, law: at.law, config: at.config, from: at.from, ...work, kinds: kindsAt(at, work.files, work.read) };
+  return { root, at, law: at.law, config: at.config, from: at.from, memory: at.memory, ...work, kinds: kindsAt(at, work.files, work.read) };
 }
 
 export function openLaw(tools: RunTools, { cwd, lawFrom = null, withContext = true, named }: LawAsked): Opened {
