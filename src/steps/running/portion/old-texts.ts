@@ -21,7 +21,7 @@ class NoOldText extends Error {}
 
 // The files as the base had them. A file the change left alone is read from the disk, and the others from git, many in one call.
 export class OldTexts {
-  // Every file of the base, in the order of their paths.
+  // Every file of the base, in the order of their paths, without those a sparse checkout leaves out, which the run of today does not see either.
   readonly files: string[];
   // Those of them whose text today is another one, or gone.
   readonly gone: string[];
@@ -40,8 +40,8 @@ export class OldTexts {
   ) {
     const { root, fork, changed, read } = asked;
     this.entries = git.treeAt(root, fork, []);
-    this.files = regularFiles(this.entries).sort(comparePaths);
     const here = new Set(asked.files);
+    this.files = this.known(regularFiles(this.entries), here).sort(comparePaths);
     this.deleted = this.files.filter((path) => !here.has(path));
     this.gone = this.files.filter((path) => !here.has(path) || changed.has(path));
     this.places = new Map(this.gone.map((path, at) => [path, at]));
@@ -50,6 +50,13 @@ export class OldTexts {
     const readOld = (path: string) => (this.places.has(path) ? this.bytesOf(path) : read(path));
     const startsBinary = (path: string) => (this.places.has(path) ? this.isBinary(path) : read.startsBinary(path));
     this.read = Object.assign(readOld, { startsBinary });
+  }
+
+  // A file that is left out was not deleted, so a copy of it is no move.
+  private known(files: string[], here: Set<string>): string[] {
+    if (files.every((path) => here.has(path))) return files;
+    const marked = this.git.markedPaths(this.asked.root);
+    return files.filter((path) => here.has(path) || !marked.has(path));
   }
 
   // Why the text of a file of the base cannot be had, or null.

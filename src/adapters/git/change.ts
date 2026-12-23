@@ -69,6 +69,12 @@ function isMarked(entry: Buffer): boolean {
   return entry.length > 2 && ((tag >= 0x61 && tag <= 0x7a) || tag === 0x53);
 }
 
+// The paths of the index that git does not look for on the disk. One that is not there was left out, as by a sparse checkout, and not deleted.
+export function markedPaths(git: Git, root: string): Set<string> {
+  const listed = entriesZ(git.output(root, ['ls-files', '-v', '-z']));
+  return new Set(listed.filter(isMarked).map((entry) => nameOf(entry.subarray(2))));
+}
+
 function isFile(root: string, name: Buffer): boolean {
   try {
     return lstatSync(onDisk(root, nameOf(name))).isFile();

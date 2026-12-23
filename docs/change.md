@@ -68,7 +68,7 @@ With 75 lines and no fourth number the check passes. Its first line counts the f
 lawcheck: PASS  1 changed file (against main), 4 findings in debt
 ```
 
-Two findings are equal when they have the same file, the same rule or [code](codes.md) and the same message. The line does not count, so an old finding stays old when it moves down the file. Lawcheck counts equal findings: with three at the base and four now, one is new. The one it shows as new stands on a line that the base did not have, if there is one. [Waivers](waivers.md) apply first in each text, so a finding whose waiver the change removes is new.
+Two findings are equal when they have the same file, the same rule or [code](codes.md) and the same message. The line does not count, so an old finding stays old when it moves down the file. Lawcheck counts equal findings: with three at the base and four now, one is new. The one it shows as new stands on a line that the base did not have, if there is one. A change that takes one breach away and adds an equal one passes. [Waivers](waivers.md) apply first in each text, so a finding whose waiver the change removes is new.
 
 A finding with an [`amount`](script-rules.md#the-return-value) is old when the base held the same message with the same or a larger amount. When the number grew, the finding is new, and `; 80 before this change` after its message gives the old number. A rule that writes the number into its message without `amount` gives another message each time the number changes, so its finding is new then.
 
@@ -78,7 +78,7 @@ The law of today judges both texts. A rule that comes with the change can theref
 
 ### Files that moved or are new
 
-- Everything in a new file is new. That includes code that the change copied there from a file that stays.
+- Everything in a new file is new. That includes code that the change copied there from a file that stays. A file that a sparse checkout leaves out stays.
 - A moved file keeps its old findings. Lawcheck takes a new file and a deleted one for the same file when at least half of the lines of the longer one are in both. Lines without a letter or a digit and the comment at the top of the file do not count. Lawcheck compares the texts itself, so its answer is the same before and after `git add`.
 - Lawcheck judges the old text of a moved file at its old place, with the type it had there. A rule that did not bind the file there finds everything new.
 - When the change moves the `paths` of a type together with its files, no type takes the old place any more. Lawcheck then judges the old text as the type of the new place, if the law of the base gave the old place a type.

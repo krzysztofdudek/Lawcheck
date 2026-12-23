@@ -12,7 +12,8 @@ export function driversOf(keys: string[]): Set<string> {
 
 function isConverting(attribute: string, value: string, drivers: Set<string>): boolean {
   if (NOT_GIVEN.has(value)) return false;
-  return attribute !== 'filter' || drivers.has(value);
+  // A clone without Git LFS, as CI often is, still holds pointers in place of the texts.
+  return attribute !== 'filter' || value === 'lfs' || drivers.has(value);
 }
 
 // git holds the text of such a file in another form than a checkout gives it: a filter such as Git LFS keeps a pointer, ident an unexpanded $Id$, and an encoding other bytes. Lawcheck starts no filter, so it cannot make the text. Line endings are left out: a commit holds them as they are, and both texts are judged by their own.

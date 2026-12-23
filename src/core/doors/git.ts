@@ -56,6 +56,8 @@ export interface GitDoor {
   fetchesEveryBranch(root: string, remote: string): boolean;
   isShallow(root: string): boolean;
   changedPaths(root: string, base: string): string[];
+  // The paths a sparse checkout leaves out, and those marked assume-unchanged.
+  markedPaths(root: string): Set<string>;
   treeAt(root: string, commit: string, paths: string[]): Map<string, TreeEntry>;
   blobAt(root: string, commit: string, path: string): Buffer | null;
   blobById(root: string, id: string): Buffer | null;

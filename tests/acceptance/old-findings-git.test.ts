@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEST_RULE_MS } from '../numbers.ts';
-import { check, git, startLawcheck, write } from './helpers.ts';
+import { check, git, lawcheck, startLawcheck, write } from './helpers.ts';
 import { bothWays, errorsOf, FOO, headOf, lines, notesOf, onBranch, put, rulePath, word } from './old-findings-shared.ts';
 
 const RULE = rulePath('no-foo');
+const BODY = lines('foo', 'const one = 1;', 'const two = 2;', 'const three = 3;', 'const four = 4;', 'const five = 5;');
 const NO_HEADER = "export function check({ files: [file] }) {\n  return file.text.includes('header') ? [] : [{ message: 'has no header' }];\n}\n";
 
 test('test 2061: the old text of a file that a filter keeps in another form is not compared, whether today or the base names the filter', async () => {
@@ -119,5 +120,60 @@ test('test 2078: a rule file that the change loosens or tightens judges both tex
   await onBranch({ ...FOO, 'src/a.ts': 'foo\nbar\n' }, async (repo) => {
     put(repo, { [RULE]: word('bar'), 'src/a.ts': 'foo\nbar\nfoo\n' });
     assert.deepEqual([(await check(repo)).code, headOf(await check(repo)).endsWith('1 finding in debt')], [0, true]);
+  });
+});
+
+test('test 2090: a copy of a file that a sparse checkout leaves out is a new file and no move, and filesOf() on the old text names no file left out', async () => {
+  await onBranch({ ...FOO, 'src/far/b.ts': BODY, 'src/a.ts': 'x\n' }, async (repo) => {
+    git(repo, 'sparse-checkout', 'set', '--no-cone', '/*', '!/src/far/');
+    write(repo, 'src/c.ts', BODY);
+    assert.deepEqual(errorsOf(await check(repo)), ['src/c.ts:1  error[no-foo]  holds foo']);
+    rmSync(join(repo, 'src/c.ts'));
+    write(repo, RULE, "export function check({ repo }) {\n  return [{ message: repo.filesOf('code').join() }];\n}\n");
+    write(repo, 'src/a.ts', 'y\n');
+    assert.equal((await check(repo)).code, 0);
+  });
+});
+
+test('test 2092: a pointer of Git LFS at the base is not taken for the old text in a clone without Git LFS', async () => {
+  const rule = "export function check({ files: [file] }) {\n  return file.text.includes('header') ? [] : [{ message: 'has no header' }];\n}\n";
+  const pointer = lines('version https://git-lfs.github.com/spec/v1', `oid sha256:${'4d'.repeat(32)}`, 'size 12345');
+  await onBranch({ ...FOO, [RULE]: rule, '.gitattributes': '*.ts filter=lfs\n', 'src/a.ts': pointer }, async (repo) => {
+    put(repo, { '.gitattributes': '', 'src/a.ts': 'one\ntwo\n' });
+    const run = await check(repo);
+    assert.deepEqual([errorsOf(run), notesOf(run).length], [['src/a.ts  error[no-foo]  has no header'], 1]);
+  });
+});
+
+test('test 2094: a breach that main has mended is new when a branch that merged main brings it back', async () => {
+  await onBranch({ ...FOO, 'src/a.ts': 'foo\n', 'src/b.ts': 'x\n' }, async (repo) => {
+    git(repo, 'checkout', '-q', 'main');
+    write(repo, 'src/a.ts', 'mended\n');
+    git(repo, 'commit', '-q', '-a', '-m', 'mend');
+    git(repo, 'checkout', '-q', 'work');
+    write(repo, 'src/b.ts', 'y\n');
+    git(repo, 'commit', '-q', '-a', '-m', 'other');
+    git(repo, 'merge', '-q', '--no-edit', 'main');
+    write(repo, 'src/a.ts', 'foo\n');
+    assert.deepEqual(errorsOf(await check(repo)), ['src/a.ts:1  error[no-foo]  holds foo']);
+  });
+});
+
+test('test 2099: a base with no common history and a shallow clone end with exit 2, and a clone without blobs fetches the old text', async () => {
+  await onBranch({ ...FOO, 'src/a.ts': 'foo\n' }, async (repo) => {
+    write(repo, 'src/a.ts', 'foo\nend\n');
+    git(repo, 'commit', '-q', '-a', '-m', 'one');
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'two');
+    git(repo, 'config', 'uploadpack.allowFilter', 'true');
+    const clone = (name: string, ...how: string[]) => {
+      git(join(repo, '..'), 'clone', '-q', '-b', 'work', '--no-single-branch', ...how, `file://${repo}`, name);
+      return join(repo, '..', name);
+    };
+    const [shallow, blobless] = [clone('shallow', '--depth', '1'), clone('blobless', '--filter=blob:none')];
+    assert.match((await lawcheck(shallow, ['check', '--base', 'origin/main'])).stdout, /error\[base-unreachable\].*which is shallow/);
+    assert.equal((await lawcheck(blobless, ['check', '--base', 'origin/main'])).stdout, 'lawcheck: PASS  1 changed file (against origin/main), 1 finding in debt\n');
+    git(repo, 'checkout', '-q', '--orphan', 'alone');
+    git(repo, 'commit', '-q', '-m', 'alone');
+    assert.equal((await check(repo)).code, 2);
   });
 });
