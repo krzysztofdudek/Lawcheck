@@ -462,6 +462,7 @@
     "tests/limits/reviews-locks.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/file-memory.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts"
@@ -474,6 +475,7 @@
     "tests/acceptance/reviewer-config.test.ts",
     "tests/acceptance/rules.test.ts",
     "tests/limits/rules-time.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts",
     "tests/limits/signals.test.ts",
@@ -488,6 +490,7 @@
   "src/adapters/machine/step-record.ts": [
     "tests/limits/signals.test.ts",
     "tests/limits/sizes.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
@@ -1595,7 +1598,8 @@
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
     "tests/environments/refusal.test.ts",
-    "tests/unit/doctor.test.ts"
+    "tests/unit/doctor.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/commands/doctor/readers.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -1693,7 +1697,8 @@
     "tests/limits/internals.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/explain.test.ts"
+    "tests/unit/explain.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/commands/explain/typed.ts": [
     "tests/acceptance/explain.test.ts",
@@ -1823,6 +1828,7 @@
   "src/core/doors/machine.ts": [
     "tests/limits/signals.test.ts",
     "tests/limits/sizes.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
     "tests/unit/readers-rules.test.ts",
@@ -1889,7 +1895,8 @@
     "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/waivers.test.ts",
-    "tests/unit/check.test.ts"
+    "tests/unit/check.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/judgement/next.ts": [
     "tests/acceptance/cli.test.ts",
@@ -2065,6 +2072,7 @@
     "tests/limits/internals.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/file-memory.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/setup.test.ts",
     "tests/unit/setup-files.test.ts",
     "tests/unit/setup-rules.test.ts",
@@ -2081,7 +2089,8 @@
     "tests/limits/reviews.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/unit/any-size.test.ts",
-    "tests/unit/file-memory.test.ts"
+    "tests/unit/file-memory.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/report/next-steps.ts": [
     "tests/acceptance/cli.test.ts",
@@ -2093,6 +2102,7 @@
     "tests/unit/any-size.test.ts",
     "tests/unit/cli.test.ts",
     "tests/unit/doctor.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/output.test.ts"
   ],
   "src/core/report/paths.ts": [
@@ -2211,7 +2221,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/config.test.ts"
+    "tests/unit/config.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/settings/read-config.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -2225,7 +2236,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/config.test.ts"
+    "tests/unit/config.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/settings/reviewer.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -2260,7 +2272,8 @@
     "tests/contract/docs-inventory.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/config.test.ts"
+    "tests/unit/config.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/core/settings/values.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -2343,6 +2356,7 @@
     "tests/acceptance/runes-limits.test.ts",
     "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/uses.test.ts"
   ],
   "src/core/uses/use.ts": [
@@ -2410,6 +2424,7 @@
     "tests/limits/memory.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/cli.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts",
     "tests/unit/runner.test.ts"
@@ -2428,6 +2443,7 @@
     "tests/environments/ci-shapes.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/limits/writes.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/output.test.ts"
   ],
   "src/output/docs.ts": [
@@ -2624,6 +2640,7 @@
   "src/protocol/progress-layout.ts": [
     "tests/limits/signals.test.ts",
     "tests/limits/sizes.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/protocol.test.ts",
     "tests/unit/readers.test.ts",
     "tests/unit/readers-cache.test.ts",
@@ -2807,6 +2824,7 @@
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/sizes.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/setup.test.ts",
     "tests/unit/setup-files.test.ts",
     "tests/unit/setup-rules.test.ts",
@@ -2996,6 +3014,7 @@
     "tests/acceptance/uses-grammars.test.ts",
     "tests/acceptance/uses.test.ts",
     "tests/limits/sizes.test.ts",
+    "tests/unit/limit-and-counts.test.ts",
     "tests/unit/run-portions.test.ts"
   ],
   "src/steps/running/portion/waivers-read.ts": [
@@ -3114,7 +3133,8 @@
     "tests/limits/memory.test.ts",
     "tests/limits/signals.test.ts",
     "tests/unit/any-size.test.ts",
-    "tests/unit/file-memory.test.ts"
+    "tests/unit/file-memory.test.ts",
+    "tests/unit/limit-and-counts.test.ts"
   ],
   "src/work.ts": [
     "tests/limits/signals.test.ts"

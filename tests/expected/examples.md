@@ -339,7 +339,7 @@ lawcheck: PASS  9 checks
 ok  node  Node 24.22.1; Lawcheck needs 24 or later
 ok  git  a git work tree, and the law's root is its top
 ok  law  .lawcheck/law.yaml: 4 types, 2 rules (2 script, 0 reviewer)
-ok  config  no .lawcheck/config.yaml; every setting has its default
+ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536 MiB (the default)
 ok  types  4 of 8 files have a type
 ok  base  main, from --base; the change holds 0 files
 ok  law-change  the change does not touch the law

@@ -69,21 +69,21 @@ test('test 1390: config.local.yaml sets the reviewer over config.yaml, a variabl
 test('test 1391: doctor and explain name the reviewer in force and the place of each value', async () => {
   await withR(async (r, dir) => {
     const plain = await lawcheck(r, ['doctor', '--base', 'main'], twoPrograms(dir));
-    assert.equal(doctorLine(plain.stdout, 'config'), 'ok  config  .lawcheck/config.yaml: reviewer claude-code, model test-model');
+    assert.equal(doctorLine(plain.stdout, 'config'), 'ok  config  .lawcheck/config.yaml: reviewer claude-code, model test-model; memory 1536 MiB (the default)');
     const rule = await lawcheck(r, ['explain', '--rule', 'clear-errors'], twoPrograms(dir));
     assert.ok(rule.stdout.split('\n').includes('  judged by:  reviewer claude-code, model test-model'), rule.stdout);
 
     // The file and the config line below are the two examples of docs/config.md, On one machine.
     write(r, LOCAL, 'reviewer:\n  provider: copilot-cli\n  model: local-model\n  max_calls: 7\n');
     const local = await lawcheck(r, ['doctor', '--base', 'main'], twoPrograms(dir));
-    assert.equal(doctorLine(local.stdout, 'config'), `ok  config  reviewer copilot-cli (${LOCAL}), model local-model (${LOCAL}), max_calls 7 (${LOCAL})`);
+    assert.equal(doctorLine(local.stdout, 'config'), `ok  config  reviewer copilot-cli (${LOCAL}), model local-model (${LOCAL}), max_calls 7 (${LOCAL}); memory 1536 MiB (the default)`);
     assert.match(doctorLine(local.stdout, 'reviewer'), /^ok {2}reviewer {2}1 reviewer rule; copilot-cli can be called/);
     assert.equal(local.code, 0);
 
     const env = twoPrograms(dir, { LAWCHECK_REVIEWER_MODEL: 'env-model', LAWCHECK_REVIEWER_TIMEOUT: '90' });
     const both = await lawcheck(r, ['doctor', '--base', 'main'], env);
     const inForce = `reviewer copilot-cli (${LOCAL}), model env-model (LAWCHECK_REVIEWER_MODEL), timeout 90 (LAWCHECK_REVIEWER_TIMEOUT), max_calls 7 (${LOCAL})`;
-    assert.equal(doctorLine(both.stdout, 'config'), `ok  config  ${inForce}`);
+    assert.equal(doctorLine(both.stdout, 'config'), `ok  config  ${inForce}; memory 1536 MiB (the default)`);
     const explained = await lawcheck(r, ['explain', '--rule', 'clear-errors'], env);
     assert.ok(explained.stdout.split('\n').includes(`  judged by:  ${inForce}`), explained.stdout);
     const document = JSON.parse((await lawcheck(r, ['explain', '--rule', 'clear-errors', '--json'], env)).stdout);
@@ -93,7 +93,7 @@ test('test 1391: doctor and explain name the reviewer in force and the place of 
   await withR(async (r, dir) => {
     const env = twoPrograms(dir, { LAWCHECK_REVIEWER_PROVIDER: 'copilot-cli' });
     const result = await lawcheck(r, ['doctor', '--base', 'main'], env);
-    assert.equal(doctorLine(result.stdout, 'config'), 'ok  config  no .lawcheck/config.yaml; reviewer copilot-cli (LAWCHECK_REVIEWER_PROVIDER)');
+    assert.equal(doctorLine(result.stdout, 'config'), 'ok  config  no .lawcheck/config.yaml; reviewer copilot-cli (LAWCHECK_REVIEWER_PROVIDER); memory 1536 MiB (the default)');
     const primed = await lawcheck(r, ['prime'], env);
     assert.ok(!primed.stdout.includes('no reviewer is set'), primed.stdout);
     const unset = await lawcheck(r, ['prime'], twoPrograms(dir));

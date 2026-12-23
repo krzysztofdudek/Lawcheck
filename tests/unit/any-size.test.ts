@@ -206,9 +206,10 @@ test('test 1914: the next line of a step that is too slow or takes too much memo
 
 test('test 1917: a run that leaves the system no memory names the file that took it, and says to leave it out or to free memory', () => {
   const what = 'reading the uses of a.ts';
-  const { file, message, next } = memoryError('system-file', what, 'a.ts', 'check');
+  const at = { what, file: 'a.ts', command: 'check', room: { bound: 1, allowed: 1 } };
+  const { file, message, next } = memoryError('system-file', at);
   assert.deepEqual([file, message, next], ['a.ts', `the system had less than 128 MiB of memory left while ${what}`, 'leave a.ts out of the types whose may_use is in force, or free memory on this machine, then run lawcheck check again']);
-  assert.deepEqual([memoryError('system', what, 'a.ts', 'check').file, memoryError('system', what, 'a.ts', 'check').next], [null, 'free memory on this machine, or run Lawcheck where it has more, then run lawcheck check again']);
+  assert.deepEqual([memoryError('system', at).file, memoryError('system', at).next], [null, 'free memory on this machine, or run Lawcheck where it has more, then run lawcheck check again']);
 });
 
 test('test 1915: a file of 180,000 waivers is read, matched with its findings and compared with its base in one pass each', () => {

@@ -192,13 +192,13 @@ test('R-39: the config check names a config that is wrong, and the program of ea
         message: `.lawcheck/config.yaml: runner ${runner}, and ${program} is not on the PATH`,
         next: { command: null, text: `install ${program}, or ask the user to set runner to the way this repository starts Lawcheck, then run lawcheck doctor again` },
       });
-      assert.deepEqual(check(await plain(repo, { env: { PATH: bin } }), 'config'), { id: 'config', state: 'ok', message: `.lawcheck/config.yaml: no reviewer set; runner ${runner}, ${program} at ${shim(program!)}`, next: null });
+      assert.deepEqual(check(await plain(repo, { env: { PATH: bin } }), 'config'), { id: 'config', state: 'ok', message: `.lawcheck/config.yaml: no reviewer set; runner ${runner}, ${program} at ${shim(program!)}; memory 1536 MiB (the default)`, next: null });
     }
     const named = newRepository(join(dir, 'named'), { ...files, '.lawcheck/config.yaml': 'runner: npx\nreviewer:\n  provider: ollama\n  model: llama\n' });
-    assert.equal(check(await plain(named, { env: { PATH: bin } }), 'config')!.message, `.lawcheck/config.yaml: reviewer ollama, model llama; runner npx, npx at ${shim('npx')}`);
+    assert.equal(check(await plain(named, { env: { PATH: bin } }), 'config')!.message, `.lawcheck/config.yaml: reviewer ollama, model llama; runner npx, npx at ${shim('npx')}; memory 1536 MiB (the default)`);
     const unnamed = newRepository(join(dir, 'unnamed'), { ...files, '.lawcheck/config.yaml': 'reviewer:\n  provider: ollama\n  model: llama\n' });
-    assert.equal(check(await plain(unnamed), 'config')!.message, '.lawcheck/config.yaml: reviewer ollama, model llama');
-    assert.equal(check(await plain(newRepository(join(dir, 'absent'), files)), 'config')!.message, 'no .lawcheck/config.yaml; every setting has its default');
+    assert.equal(check(await plain(unnamed), 'config')!.message, '.lawcheck/config.yaml: reviewer ollama, model llama; memory 1536 MiB (the default)');
+    assert.equal(check(await plain(newRepository(join(dir, 'absent'), files)), 'config')!.message, 'no .lawcheck/config.yaml; every setting has its default; memory 1536 MiB (the default)');
   });
 });
 

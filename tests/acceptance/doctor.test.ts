@@ -180,7 +180,7 @@ test('test 136: the reviewer check', async () => {
       assert.equal(unset.code, 2);
       const set = await doctor(r, ['--base', 'main'], env);
       assert.equal(line(set.stdout, 'law'), 'ok  law  .lawcheck/law.yaml: 4 types, 3 rules (2 script, 1 reviewer)');
-      assert.equal(line(set.stdout, 'config'), 'ok  config  .lawcheck/config.yaml: reviewer openai-compatible, model test-model');
+      assert.equal(line(set.stdout, 'config'), 'ok  config  .lawcheck/config.yaml: reviewer openai-compatible, model test-model; memory 1536 MiB (the default)');
       assert.equal(line(set.stdout, 'reviewer'), 'ok  reviewer  1 reviewer rule; openai-compatible can be called (lawcheck doctor --reviewer makes one call)');
       assert.equal(set.code, 0);
       assert.equal(fake.requests.length, 0);
