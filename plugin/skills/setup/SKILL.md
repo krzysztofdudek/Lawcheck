@@ -14,7 +14,7 @@ Read what the user asked for, the words typed with the command and before it or 
 Run `lawcheck docs agent-setup`. That page is the procedure. It comes with the Lawcheck that runs here, so it matches the commands.
 
 - The shell finds no `lawcheck`: give the user the two ways to install it, and let the user choose and run one. `npm install --global lawcheck` puts one program on this machine, for every repository. `npm install --save-dev lawcheck` pins the version in this project's `package.json`, for the whole team and CI; then run each `lawcheck` as `npx --no-install lawcheck`, and write `runner: npx` into `.lawcheck/config.yaml` after `lawcheck init`. End the turn. When the user says it is installed, go on with what the user first asked for. Never ask the user to type the command or the request again.
-- Lawcheck answers that it has no topic `agent-setup`: the installed Lawcheck is older than this plugin. Tell the user to update it with the command of the way it was installed, and stop.
+- Lawcheck answers that it has no topic `agent-setup`: the installed Lawcheck is older than this plugin. Tell the user to update it, with `npm install --global lawcheck@latest` for this machine or `npm install --save-dev lawcheck@latest` for this project, and stop.
 
 Every message to the user follows the page's part "The words for the user". The page's steps 3 and 10 may ask the user questions. Such a message stops after the last question, with no next step. The final message carries the next step. Every reply after the user's last answer is the final message, whole, with all its labels: also after "no", "not now", "thanks" or "I'll think about it".
 

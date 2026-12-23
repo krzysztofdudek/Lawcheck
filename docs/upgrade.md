@@ -35,7 +35,7 @@ A second call of `console.log` in this file would still fail the check ([Old fin
 
 A team that made people clean each file they touch loses that push. No setting brings it back. Two commands stay strict, and you can add one to your CI job or hook:
 
-- `lawcheck check --strict` fails on every old finding of the repository. Use it once the debt is paid.
+- `lawcheck check --strict` fails on every old finding of the repository that would fail a change if it were new. Use it once the debt is paid.
 - `lawcheck check` with the changed files named fails on every error in them, as the plain check of 0.1.0 did:
 
 ```text
@@ -70,7 +70,7 @@ A law of 0.1.0 and its rules seldom need an edit. Look for these:
 | a rule whose id is `file-changed` | stops with [`law-invalid`](codes.md#law-invalid), because the id is now a code of Lawcheck | give the rule and its file another name |
 | a script rule whose findings have a field `amount` that is no finite number | stops with [`rule-crashed`](codes.md#rule-crashed) | give the field another name, or leave it out |
 | a script rule that collects something over several files | judges more than 8 MiB of code in portions, and what the rule keeps in a variable can be gone in the next portion | see [Calls](script-rules.md#calls) |
-| a script that counts the items of `findings` in `check --json` or in the SARIF file | also lists the old findings of the changed files | read `summary.errors`, or count by `findings.blocking` |
+| a script that counts the items of `findings` in `check --json` or in the SARIF file | also lists the old findings of the changed files | read `summary.errors`, or count by `findings.blocking`; in SARIF, count the results whose `level` is `error` |
 | a script that tells exit 2 by a missing `findings` | prints an empty `findings` and `"result": "error"` | read `result` first |
 | the script for GitHub annotations of `lawcheck docs ci-findings` | shows no errors of a run that ends with exit 2 | copy the script again ([Findings in the pull request](ci-findings.md)) |
 | a script that looks for `debt (outside this change)` | prints `debt (not from this change)` | look for the new words |
@@ -82,15 +82,17 @@ The [Changelog](changelog.md) lists every change.
 
 ## 4. Install 0.2.0
 
-Run the install line again:
+Run the install line with `@latest`:
 
 | Installed | Upgrade with |
 |---|---|
-| globally | `npm install --global lawcheck` |
-| with npm | `npm install --save-dev lawcheck` |
-| with pnpm | `pnpm add --save-dev lawcheck` |
-| with Yarn | `yarn add --dev lawcheck` |
-| with Bun | `bun add --dev lawcheck` |
+| globally | `npm install --global lawcheck@latest` |
+| with npm | `npm install --save-dev lawcheck@latest` |
+| with pnpm | `pnpm add --save-dev lawcheck@latest` |
+| with Yarn | `yarn add --dev lawcheck@latest` |
+| with Bun | `bun add --dev lawcheck@latest` |
+
+Without `@latest`, npm and pnpm keep to the range in `package.json`. The range `^0.1.0` leaves out 0.2.0, so 0.1.0 stays.
 
 In a project, commit `package.json` and the lockfile. The CI job, the hooks and each machine then run the same version.
 
@@ -140,7 +142,7 @@ Three new forms are for later, once every machine, CI job and hook runs 0.2.0:
 
 ## From an alpha version
 
-0.1.0 judges the code as 0.1.0-alpha.6 does, so from alpha.6 the steps above are the whole upgrade. An install line that names `lawcheck@alpha` can lose the `@alpha`.
+0.1.0 judges the code as 0.1.0-alpha.6 does, so from alpha.6 the steps above are the whole upgrade. In an install line that names `lawcheck@alpha`, write `@latest` in place of `@alpha`.
 
 From an older alpha, first read the [Changelog](changelog.md) from the section above your version up to 0.1.0. Each section starts with "Before you upgrade" where a change needs something of you. Some of these changes stop a run:
 
@@ -154,6 +156,7 @@ From alpha.4 or older, Lawcheck also reports [uses](concepts.md#use) that your v
 ## If it goes wrong
 
 - `lawcheck --version` still prints `0.1.0`: the command started the other copy. Upgrade the copy that the `runner` setting names, or start Lawcheck with the command of that setting, as in `npx --no-install lawcheck --version`.
+- On the first day after the release, Yarn 4.15.0 and later refuse the install, and pnpm 11 and later install the version before it ([Settings](config.md#runner)).
 - CI finds something else than your machine: the job runs the version of the committed lockfile. Commit `package.json` and the lockfile.
 - A check stops with `config-invalid` on the key `base`, or with `law-invalid` on `scope` or on a `/` inside a brace: a machine still runs 0.1.0. Upgrade it.
 - A change passes and you expected an error on an old line: that is [step 1](#_1-decide-how-strict-the-gate-stays).
