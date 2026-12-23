@@ -119,6 +119,9 @@ function differ(pairs: [string, number, number][]): string | null {
   return wrong.length === 0 ? null : wrong.join('; ');
 }
 
+// A rule about the whole project gets every file at once, and only those it finds something in have a run. Its findings say so, and where waivers dropped them all, nothing says it.
+const isOfProject = (d: any): boolean => d.types === null && d.runs.length < d.files && d.runs.every((r: any) => r.verdict === null && r.findings.length + r.waived > 0 && r.findings.every((f: any) => f.scope === 'project'));
+
 // docs/json.md says what each count counts.
 const COUNTS: Record<string, (document: any) => string | null> = {
   'lawcheck-check/0': (d) =>
@@ -132,9 +135,9 @@ const COUNTS: Record<string, (document: any) => string | null> = {
   'lawcheck-try/0': (d) =>
     differ([
       ['summary.findings', d.summary.findings, d.runs.reduce((n: number, r: any) => n + r.findings.length, 0)],
-      ['summary.files_with_findings', d.summary.files_with_findings, new Set(d.runs.filter((r: any) => r.findings.length > 0).map((r: any) => r.file)).size],
+      ['summary.files_with_findings', d.summary.files_with_findings, new Set(d.runs.filter((r: any) => r.findings.length > 0 && r.file !== null).map((r: any) => r.file)).size],
       ['summary.waived', d.summary.waived, d.runs.reduce((n: number, r: any) => n + r.waived, 0)],
-      ['files', d.files, new Set(d.runs.map((r: any) => r.file)).size],
+      ['files', d.files, isOfProject(d) ? d.files : new Set(d.runs.map((r: any) => r.file)).size],
     ]),
   'lawcheck-explain/0': (d) => (d.subject === 'directory' ? differ([['files', d.files, d.types.reduce((n: number, t: any) => n + t.files, 0)]]) : null),
 };

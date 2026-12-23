@@ -91,6 +91,7 @@ export function ruleJson(answer: RuleAnswer): string {
     id: rule.id,
     kind,
     status: rule.status,
+    scope: rule.scope,
     why: rule.why,
     file: ruleFile(answer),
     context: rule.context === null ? null : rule.context.map((item) => item.path),
@@ -108,6 +109,7 @@ export function ruleText(answer: RuleAnswer): string {
   if (rule.context !== null) lines.push(`  context:  ${rule.context.map((item) => item.path).join(', ')}`);
   if (rule.companion !== null) lines.push(`  companion:  ${rule.companion.path}`);
   if (kind === 'reviewer') lines.push(`  judged by:  ${judge ?? 'no reviewer set'}`);
+  if (rule.scope === 'project') return [...lines, '  scope:  the whole project, in one call for each check; no type lists it'].join('\n') + '\n';
   if (onTypes.length === 0) {
     lines.push('  on types:  none; it judges no file until a type lists it', '  binds:  0 files');
     return lines.join('\n') + '\n';

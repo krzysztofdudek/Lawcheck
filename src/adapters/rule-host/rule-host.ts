@@ -81,6 +81,7 @@ class Lanes {
   private next = 0;
   private opened = 0;
   private done = false;
+  private isAlone = false;
   private more: NodeJS.Timeout | undefined;
   private failure: unknown = null;
 
@@ -116,10 +117,19 @@ class Lanes {
     for (const id of others) this.working.get(id)!.abort();
   }
 
+  // Only as it goes does a rule about the whole project say which files it asks for. At its first long one the rules beside it give up, and run again once it has ended.
+  private async alone(id: number): Promise<void> {
+    this.isAlone = true;
+    clearTimeout(this.more);
+    const others = [...this.working].filter(([other]) => other !== id);
+    for (const [, stop] of others) stop.abort();
+    await Promise.all(others.map(([other]) => this.all[other]));
+  }
+
   private readonly open = (): void => {
     const { tasks, limit, held } = this.work;
     for (let add = Math.max(this.opened, held.idle.length, 1); add > 0; add--) {
-      const most = held.frugal ? 1 : Math.min(limit, tasks.length);
+      const most = held.frugal || this.isAlone ? 1 : Math.min(limit, tasks.length);
       if (this.done || this.next >= tasks.length || this.opened >= most) return;
       this.all.push(
         this.lane(this.opened++).catch((error: unknown) => {
@@ -149,7 +159,7 @@ class Lanes {
         }
         const own = new FindingBudget();
         const fresh = runner === null;
-        const sharing = { ...run, budget: own, shared: true, giveUp: stop.signal };
+        const sharing = { ...run, budget: own, shared: true, giveUp: stop.signal, alone: () => this.alone(id) };
         const tried: Driven = await new RuleInRunner(this.shared, sharing, runner).drive();
         runner = tried.runner;
         if (tried.gaveUp === true) {

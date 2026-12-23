@@ -26,7 +26,14 @@ export interface Finding {
   before?: number;
   // The message as the text of the base would give it: with {amount} in the place of the number, and without the numbers of lines.
   said?: string;
+  // Set for a finding of a rule about the whole project: whether it names a file, or stands at the rule's line of the law.
+  project?: 'file' | 'whole';
   why: string;
+}
+
+// What a finding is about, as the documents for programs say it.
+export function scopeOf({ project }: Pick<Finding, 'project'>): 'project' | 'file' {
+  return project === undefined ? 'file' : 'project';
 }
 
 export interface WaiverEntry {
@@ -60,6 +67,14 @@ export interface Next {
   text: string;
 }
 
+// One result line of check --tap: a rule of the law, or a code Lawcheck reports itself.
+export interface ResultLine {
+  name: string;
+  advisory: boolean;
+  // Why it judged no file, or null when it did.
+  skip: string | null;
+}
+
 export interface Report {
   mode: 'change' | 'full' | 'paths';
   base: string | null;
@@ -77,4 +92,6 @@ export interface Report {
   note?: string | null;
   // The folder of --law or the ref of --law-from, or null.
   law?: string | null;
+  // Set for check --tap alone, in the order of its lines.
+  results?: ResultLine[];
 }

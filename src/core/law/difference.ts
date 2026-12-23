@@ -25,6 +25,7 @@ function ofStatus(old: Rule | undefined, now: Rule): string[] {
 function ofRule(old: Rule | undefined, now: Rule): string[] {
   if (old === undefined) return [];
   const items: string[] = [];
+  if (old.scope !== now.scope) items.push(`makes the rule ${now.id} judge ${now.scope === 'project' ? 'the whole project' : 'the files of its types'}`);
   if (old.why !== now.why) items.push(`changes the why of the rule ${now.id}`);
   if (!same(old.context?.map((c) => c.path), now.context?.map((c) => c.path))) items.push(`changes the context of the rule ${now.id}`);
   if (old.companion?.path !== now.companion?.path) items.push(`changes the companion of the rule ${now.id}`);
@@ -122,6 +123,7 @@ function ofFolders(key: string, before: string[], after: string[]): string[] {
 const SAYS_LOOSENS = [
   /^(?:removes the (?:rule|type|signer) |widens may_use of the type |reads waivers in the type )/,
   /^(?:adds the signer |changes the key of the signer |makes the rule \S+ advisory$|takes the rule \S+ off the type )/,
+  /^makes the rule \S+ judge the files of its types$/,
   /^(?:adds (?!!).* to ignored$|adds !.* to required$|takes (?!!).* off required$|takes !.* off ignored$)/,
 ];
 const MAY_LOOSEN = /^(?:changes the (?:paths|content) of the type |moves the type |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/;

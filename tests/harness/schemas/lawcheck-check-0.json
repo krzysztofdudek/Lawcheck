@@ -38,13 +38,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "rule", "severity", "blocking", "debt", "file", "type", "message", "amount", "before", "why"],
+        "required": ["code", "rule", "severity", "blocking", "debt", "scope", "file", "type", "message", "amount", "before", "why"],
         "properties": {
           "code": { "$ref": "#/definitions/id" },
           "rule": { "anyOf": [{ "$ref": "#/definitions/id" }, { "type": "null" }] },
           "severity": { "enum": ["error", "warning"] },
           "blocking": { "type": "boolean" },
           "debt": { "type": "boolean" },
+          "scope": { "enum": ["project", "file"] },
           "file": { "$ref": "#/definitions/path" },
           "line": { "$ref": "#/definitions/line" },
           "type": { "type": "string" },

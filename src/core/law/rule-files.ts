@@ -83,6 +83,7 @@ class KindsReader {
   }
 
   private reviewer(rule: Rule, prose: string): void {
+    if (rule.scope === 'project') this.invalid(present(rule.scopeLine), `the reviewer rule '${rule.id}' takes no 'scope: project'; only a script rule does`);
     const text = this.textOf(prose, () => this.invalid(rule.line, `the file ${prose} of the rule '${rule.id}' is binary`));
     if (text !== null && text.trim() === '') {
       this.kinds.errors.push(ruleMissingFile(rule.line, `the file ${prose} of the rule '${rule.id}' holds only whitespace`));

@@ -1,11 +1,20 @@
 import { WHY, placeOf } from '../core/report/codes.js';
+import { Internal } from '../core/report/errors.js';
 import type { ErrorItem } from '../core/report/shapes.js';
+import type { Hide } from '../core/review/masking.js';
 import { sortErrors } from '../core/report/sorting.js';
 import { plain } from '../core/text/escapes.js';
 import { plural } from '../core/text/numbers.js';
 import { commandIn, nextOfErrors } from './next.js';
 import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Printing, Shown } from './safe.js';
+
+export const TAP_VERSION = 'TAP version 14';
+
+// TAP 14 reads # as the start of a directive and \ as its escape.
+export function tapEscaped(text: string): string {
+  return text.replace(/[\\#]/g, '\\$&');
+}
 
 export interface PrintingErrors extends Printing {
   // The command that ran, or null when the program was started without one.
@@ -50,4 +59,13 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
   const counted = `${plural(errors.length, 'error')}${calls === 0 ? '' : `, ${plural(calls, 'reviewer call')}`}`;
   const first = `lawcheck: ERROR  ${refused === undefined ? counted : shown(refused.message)}`;
   return [first, '', ...errorLines(errors, limit, shown), '', `next: ${plain(next)}`].join('\n') + '\n';
+}
+
+// No rule has a result when the run gives no conclusion, so the first error stands alone.
+export function renderBailOut(errors: ErrorItem[], hide: Hide): string {
+  const [first] = sortErrors(errors);
+  if (first === undefined) throw new Internal('no error to bail out with');
+  const shown = shownWith(hide);
+  const place = first.file === null ? '' : `${placeOf(shown(first.file), first.line)} `;
+  return `${TAP_VERSION}\nBail out! ${tapEscaped(`${place}${first.code}: ${shown(first.message)}`)}\n`;
 }

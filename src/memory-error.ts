@@ -1,5 +1,5 @@
 import { errorItem } from './core/report/errors.js';
-import { moreMemory, thenAgain, withoutFile } from './core/report/next-steps.js';
+import { moreMemory, readingLess, thenAgain, withoutFile } from './core/report/next-steps.js';
 import type { MemoryRoom } from './core/report/next-steps.js';
 import { MEMORY_RESERVE_BYTES } from './core/report/limits.js';
 import type { MemoryCase } from './core/report/limits.js';
@@ -24,6 +24,7 @@ export function memoryError(found: Exclude<MemoryCase, null>, { what, file, comm
   }
   const passed = `the run passed the ${mib(room.bound)} of memory it may hold`;
   const more = moreMemory(room);
-  // The number of files does not count, since a run lets each portion go, so narrower types would not help a whole run.
-  return found === 'file' && file !== null ? error(file, passed, `${withoutFile(file, what)}, or ${more}`) : error(null, passed, more);
+  const less = found === 'file' && file !== null ? withoutFile(file, what) : readingLess(what);
+  // A run lets each portion go, so narrower types would not help one that passed its memory at no one file.
+  return error(found === 'file' ? file : null, passed, less === null ? more : `${less}, or ${more}`);
 }

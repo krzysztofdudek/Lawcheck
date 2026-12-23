@@ -92,3 +92,16 @@ function numberLines(rules: string[]): string[] {
 export function settledLines({ uncompared, numbers }: Settled, shown: Shown): string[] {
   return [...readingLines(uncompared, shown), ...reasonLines(uncompared, shown), ...numberLines(numbers)];
 }
+
+export function projectNotRunLine(rules: number): string | null {
+  if (rules === 0) return null;
+  return `note: ${plural(rules, 'rule')} about the whole project did not run; lawcheck check runs ${rules === 1 ? 'it' : 'them'}`;
+}
+
+export function olderLine(rules: string[]): string | null {
+  if (rules.length === 0) return null;
+  const more = rules.length - RULES_SHOWN;
+  const named = more > 0 ? `${rules.slice(0, RULES_SHOWN).join(', ')} and ${plural(more, 'more rule')}` : rules.join(', ');
+  const [judges, it] = rules.length === 1 ? ['judges', 'it'] : ['judge', 'them'];
+  return `note: ${named} ${judges} the whole project, so what breaks ${it} may be older than this change`;
+}

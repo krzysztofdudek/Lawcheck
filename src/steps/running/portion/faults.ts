@@ -8,6 +8,12 @@ export const STEP = { rules: 0, companions: 1, uses: 2, waivers: 3, reviews: 4, 
 
 type Step = (typeof STEP)[keyof typeof STEP];
 
+// A rule about the whole project that used up the time the rules share leaves none for the others, so each of them ends with its step.
+function withOneCause(errors: ErrorItem[]): ErrorItem[] {
+  const next = errors.find(({ code, next: own }) => code === 'rules-too-slow' && own !== undefined)?.next;
+  return next === undefined ? errors : errors.map((error) => (error.code === 'rules-too-slow' ? { ...error, next } : error));
+}
+
 export class Faults {
   // The last step that can still bring an error that comes before the ones known.
   private last = Infinity;
@@ -46,7 +52,7 @@ export class Faults {
 
   // Called after the last portion, when every rule has had each file it could judge. The budget is the one of the script rules alone.
   end(rules?: FindingBudget): void {
-    const crashes = this.errorsAt(STEP.rules);
+    const crashes = withOneCause(this.errorsAt(STEP.rules));
     if (crashes.length > 0) throw new Stop(crashes);
     if (rules?.passed() === true) throw new Stop(tooManyFindings(rules));
     const { thrown } = this;

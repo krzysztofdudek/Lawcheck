@@ -10,7 +10,7 @@ const TEST82 = {
   summary: { errors: 1, warnings: 0, debt: 0, not_read: 0, waivers: 0, unresolved: 0 },
   findings: [
     {
-      code: 'forbidden-use', rule: null, severity: 'error', blocking: true, debt: false,
+      code: 'forbidden-use', rule: null, severity: 'error', blocking: true, debt: false, scope: 'file',
       file: 'src/core/report.ts', line: 2, type: 'library',
       message: 'library may not use command (src/cli/main.ts); it takes may_use [library] from source',
       amount: null,

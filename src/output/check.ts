@@ -1,4 +1,5 @@
 import { blocking, fixNext } from '../core/judgement/next.js';
+import { scopeOf } from '../core/report/shapes.js';
 import type { Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
 import { plain } from '../core/text/escapes.js';
 import { digits, plural } from '../core/text/numbers.js';
@@ -6,7 +7,7 @@ import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Printing, Shown } from './safe.js';
 
 interface Counts {
-  // The errors of the change, and those outside it, which block only under --strict.
+  // The errors of the change, and those outside it, which block only under --strict. Those about the whole project count here too.
   errors: number;
   inDebt: number;
   warnings: number;
@@ -41,6 +42,7 @@ function findingDocument(f: Finding): Record<string, unknown> {
     severity: f.severity,
     blocking: f.severity === 'error',
     debt: f.debt,
+    scope: scopeOf(f),
     file: f.file,
     ...(f.line === undefined ? {} : { line: f.line }),
     type: f.type,
@@ -91,19 +93,29 @@ function scopeText({ mode, base, changed }: Report, shown: Shown): string {
   return `${plural(changed, 'changed file')} (against ${shown(base)})`;
 }
 
+// Said apart, because the change may have nothing to do with it.
+function projectPart({ findings }: Report): string {
+  const ofProject = findings.filter(({ project }) => project !== undefined);
+  if (ofProject.length === 0) return '';
+  const errors = ofProject.filter(({ severity }) => severity === 'error').length;
+  const said = [part(errors, 'error'), part(ofProject.length - errors, 'warning')].join('').slice(2);
+  return `, ${said} about the whole project`;
+}
+
 function headline(report: Report, counts: Counts, shown: Shown): string {
   const verdict = blocking(report).length > 0 ? 'FAIL' : 'PASS';
   const inDebt = report.mode === 'change' ? part(report.debt.length, 'finding') : part(counts.inDebt, 'error');
   const debt = inDebt === '' ? '' : `${inDebt} in debt`;
   const calls = part(report.reviews?.calls_made ?? 0, 'reviewer call');
+  const ofProject = projectPart(report);
+  const own = report.findings.filter(({ project }) => project === undefined);
+  const errors = own.filter(({ severity }) => severity === 'error').length;
   if (report.mode !== 'paths' && report.base !== null && report.changed === 0) {
-    return `lawcheck: ${verdict}  nothing changed against ${shown(report.base)}${debt}${calls}`;
+    return `lawcheck: ${verdict}  nothing changed against ${shown(report.base)}${ofProject}${debt}${calls}`;
   }
-  const found = [counts.errors > 0 ? plural(counts.errors, 'error') : '', counts.warnings > 0 ? plural(counts.warnings, 'warning') : '']
-    .filter(Boolean)
-    .join(', ');
+  const found = `${part(errors, 'error')}${part(own.length - errors, 'warning')}`.slice(2);
   const scope = `${found === '' ? '' : `${found} in `}${scopeText(report, shown)}`;
-  return `lawcheck: ${verdict}  ${scope}${debt}${part(counts.waivers, 'waiver')}${part(counts.unresolved, 'unresolved use')}${calls}`;
+  return `lawcheck: ${verdict}  ${scope}${ofProject}${debt}${part(counts.waivers, 'waiver')}${part(counts.unresolved, 'unresolved use')}${calls}`;
 }
 
 function debtHeading({ debt, notRead = NONE_LEFT }: Report, { debtWaivers, debtUnresolved }: Counts): string {

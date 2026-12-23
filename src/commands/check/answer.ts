@@ -6,6 +6,7 @@ import { safeJson } from '../../core/text/escapes.js';
 import { bytesOfName } from '../../core/text/names.js';
 import { renderReport } from '../../output/check.js';
 import { sarifLog } from '../../output/sarif.js';
+import { renderTap } from '../../output/tap.js';
 import { writeGiven } from '../../steps/opening/given-file.js';
 import { belowTop, locate } from '../../steps/opening/root.js';
 import type { CommandContext, Result } from '../../steps/running/command.js';
@@ -30,5 +31,6 @@ export function printedReport(report: Report, sarif: string | null, context: Com
     }
   }
   record.step('writing the report');
-  return { code: blocking(report).length > 0 ? 1 : 0, stdout: renderReport(report, { json, hide }) };
+  const stdout = report.results === undefined ? renderReport(report, { json, hide }) : renderTap(report, report.results, hide);
+  return { code: blocking(report).length > 0 ? 1 : 0, stdout };
 }

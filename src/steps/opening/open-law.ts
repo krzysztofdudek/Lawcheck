@@ -59,7 +59,7 @@ function ofFolder(tools: RunTools, cwd: string, folder: string, named: LawAsked[
   const work = workFiles(tools, root);
   const { law, config, from, baseSetting, memory, nameOf = (path) => path } = at;
   const kinds = kindsInFolder(at, nameOf, work.files, work.read);
-  return { root, at, law, config, from, baseSetting, memory, cacheWrites: false, ...work, kinds };
+  return { root, at, law, config, from, memory, baseSetting, cacheWrites: false, ...work, kinds };
 }
 
 function ofRuleFile(tools: RunTools, cwd: string, rule: FileRule, folder: string | null): Opened {
@@ -69,7 +69,7 @@ function ofRuleFile(tools: RunTools, cwd: string, rule: FileRule, folder: string
   const at = lawWithRule(tools, { root, cwd }, base, { ...rule, law: folder });
   const work = workFiles(tools, root);
   const { law, config, from, baseSetting, memory } = at;
-  return { root, at, law, config, from, baseSetting, memory, cacheWrites: false, ...work, kinds: kindsOfRule(rule) };
+  return { root, at, law, config, from, memory, baseSetting, cacheWrites: false, ...work, kinds: kindsOfRule(rule) };
 }
 
 export function openLaw(tools: RunTools, asked: LawAsked): Opened {

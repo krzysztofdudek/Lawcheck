@@ -171,3 +171,14 @@ test('test 2159: a check by the law of a folder takes the memory the settings of
     assert.deepEqual(await found(), [['uses-not-read', 'next/law.yaml', false], ['uses-not-read', 'next/law.yaml', true]]);
   });
 });
+
+test('test 2163: check --tap counts the files not read for uses in their own words, and no debt for them', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, 'app/a.ts': 'export const a = 1;\n', 'app/A.swift': 'let a = 1\n', 'app/B.swift': 'let b = 1\n' });
+    const line = async () => (await inside(repo, ['check', '--tap', '--base', 'main'], GIT_ENV)).stdout.split('\n').find((one) => one.includes(' - uses-not-read'));
+    assert.match((await line())!, /^not ok \d+ - uses-not-read # TODO 2 files not read for uses$/);
+    git(repo, 'checkout', '-q', '-b', 'work');
+    write(repo, 'app/C.swift', 'let c = 1\n');
+    assert.match((await line())!, /^not ok \d+ - uses-not-read # TODO 1 warning, 2 files not read for uses$/);
+  });
+});

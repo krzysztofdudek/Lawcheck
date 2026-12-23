@@ -169,7 +169,7 @@ More: lawcheck docs
 ## check
 
 ```text
-usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]
+usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json | --tap]
        lawcheck check <path or pattern>... [--law <folder>] [--json]
 ```
 
@@ -210,8 +210,6 @@ With paths or patterns, `check` judges only the files you name, changed or not. 
 
 With `--full`, `check` judges every file, the files outside the change included. It lists their findings as [debt](concepts.md#debt), with the [old findings](change.md#old-findings-and-new-ones) of the changed files, which a plain check only counts. Every finding of debt is a warning, so debt does not fail the check. `--strict` changes that.
 
-`--full` is a deliberate audit of the whole code. CI judges only the change on purpose, so that people see findings only about what they change ([CI and git hooks](ci.md#_2-add-the-workflow)).
-
 ### --strict
 
 With `--strict`, `check` judges every file as `--full` does. It holds the debt to the standard of the change, in the changed files too. A finding of debt is an error when the same finding, new in the change, would be one: a finding of an `enforced` rule, a `forbidden-use`, or a waiver with no reason. A finding of an `advisory` rule stays a warning.
@@ -220,21 +218,44 @@ The run exits 1 on an error in debt. The first line counts those errors apart, a
 
 `--strict` needs a verdict for every file that an `enforced` [reviewer rule](concepts.md#reviewer-rule) binds, old files included. A file with no verdict is a `not-reviewed` error. The `next:` line then names `lawcheck check --strict --review`, which asks the reviewer about the old files too. Its first run can ask about every file of the repository. A check with `--review` and without `--strict` leaves the old files out.
 
+### --tap
+
+`--tap` judges every file as `--full` does and prints TAP 14 with one result for each rule.
+
+```text
+$ lawcheck check --tap --base main
+```
+
+```output
+TAP version 14
+1..7
+not ok 1 - no-console
+  ---
+  message: 1 error in 1 file
+  findings:
+    - "src/core/report.ts:2  writes to the terminal with console.log"
+  ...
+ok 2 - forbidden-use # SKIP no type has may_use
+ok 3 - untyped-file # SKIP the law has no required
+ok 4 - uses-not-read # SKIP no type has may_use
+ok 5 - waiver-unknown-rule
+ok 6 - waiver-without-reason
+ok 7 - waiver-unused
+```
+
+[A result for each rule](ci-findings.md#_4-keep-a-result-for-each-rule) says how to read the lines.
+
 ### --base `<ref>`
 
 `--base` chooses which files are the change, and [`--law-from`](#law-from-ref) chooses which law judges them. `--base` takes a branch, a tag or a commit, the [base](concepts.md#base). It has a default: without the flag, Lawcheck takes `LAWCHECK_BASE`, then the variable that a CI service sets for the target branch of a pull request or for the commit before a push, then `base` in `.lawcheck/config.yaml`, then `origin/HEAD`. `--law-from` has no default: without it, the law in the checkout judges. [CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service) lists the variables. With none of these, a plain check on a machine counts every file as changed. In a CI job, a plain check with none of them stops with `base-unreachable`, unless you pass `--full`.
 
 ### --law `<folder>`
 
-`--law` judges the files of the work tree by the law of a folder shaped as `.lawcheck` is, to try it before it goes into `.lawcheck/`. It records nothing. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
+`--law` judges the work tree by the law of a folder shaped as `.lawcheck` is, and records nothing. [A law from a folder](change.md#a-law-from-a-folder) says what the folder holds.
 
 ### --law-from `<ref>`
 
 `--law-from` judges the change by the law of another commit, such as the base. Lawcheck reads `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/` of that commit from git, and changes nothing in the checkout. The files it judges are those of the work tree. A change that takes a rule off a type and breaks that rule then fails ([A change to the law](ci.md#a-change-to-the-law)). In CI, using this flag is [your team's choice](ci.md#the-law-that-judges-a-change).
-
-The script rules of that commit load from a copy, and a package they import comes from the work tree ([The law of the base](change.md#the-law-of-the-base)).
-
-The verdicts come from `.lawcheck/verdicts` of the work tree. A pass counts only for the text of the reviewer rule it was recorded under. When the commit's law names [signers](reviewer-rules.md#signed-passes), a pass also needs the signature of one of them. With `--review`, Lawcheck records passes under the commit's text.
 
 A ref that names no commit, or a commit with no `.lawcheck/law.yaml` at the place of the root, stops the run with `law-from-unreachable`. A law of that commit that is not valid stops it with `law-invalid`, and the message names the ref. A check of named files does not take `--law-from`.
 
@@ -362,12 +383,10 @@ For an id that the law does not have, the command ends with `usage`. When a rule
 
 ```text
 usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
-       lawcheck try --rule-file <file> (<path or pattern>... | --types <ids>) [--law <folder>] [--json]
+       lawcheck try --rule-file <file> (<path or pattern>... | --types <ids> | --project) [--law <folder>] [--json]
 ```
 
 `try` runs one rule on the files you choose, with no base. It records nothing, so the verdicts, the cached failures and the files of the repository stay as they were. Without `--rule-file`, the rule needs an entry in the law, but no type has to list it yet. Each finding carries the severity of the rule's `status`. The waivers of the file apply.
-
-Run `try` while you write a rule, before a type lists it ([Script rules](script-rules.md)).
 
 ```text
 $ lawcheck try no-console src/cli/main.ts
@@ -394,7 +413,11 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --rule-file `<file>`
 
-`--rule-file` runs a script rule that no law has to hold, on paths or on `--types` ([Script rules](script-rules.md#trying-a-rule)).
+`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Script rules](script-rules.md#trying-a-rule)).
+
+### --project
+
+`--project` tells `--rule-file` that the rule is [about the whole project](law.md#scope).
 
 ### --law `<folder>`
 
