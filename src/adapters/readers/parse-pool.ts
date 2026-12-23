@@ -97,7 +97,7 @@ export class ParsePool {
       workerData: { grammarDir } satisfies ParseStart,
       resourceLimits: { maxOldGenerationSizeMb: heap / MiB, maxYoungGenerationSizeMb: YOUNG_MB },
       stdout: false,
-      stderr: false,
+      stderr: true,
     });
     this.all.add(worker);
     this.loaded.set(worker, new Set());

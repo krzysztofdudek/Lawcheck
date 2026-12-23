@@ -984,6 +984,14 @@
     "killedBy": "test 775: a language with no reader and a reader that fails give the rule a stated absence, never a crash of the run, and a large file has its tree"
   },
   {
+    "id": "thread-prints-beside",
+    "promise": "test 2168",
+    "file": "src/adapters/readers/own-thread.ts",
+    "find": "      stderr: true,",
+    "replace": "      stderr: false,",
+    "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
+  },
+  {
     "id": "law-from-rules-of-the-change",
     "promise": "T7",
     "file": "src/steps/opening/commit-rules.ts",

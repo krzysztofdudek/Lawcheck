@@ -204,3 +204,15 @@ test('test 2164: a rule about the whole project that asks for the tree of a file
     assert.match(ends.stdout, /^TAP version 14\nBail out! src\/core\/a\.ts memory-too-large: [^\n]* for the project-wide rule whole\n$/);
   });
 });
+
+test('test 2168: what the runtime of the parser prints in a thread does not stand beside the result', async () => {
+  await withSample(async (s, dir) => {
+    setRule(s, 'no-console', TREE);
+    // Over 8 MiB, so a thread of its own reads it.
+    large(s, A, ['/*', 'x'.repeat(9 * MiB), '*/\nexport const a = 1;\n']);
+    const hook = join(dir, 'prints.mjs');
+    writeFileSync(hook, "import { workerData } from 'node:worker_threads';\nif (workerData?.grammarDir !== undefined) process.stderr.write('Aborted()\\n');\n");
+    const { code, stderr } = await run(s, CHECK, { node: ['--import', pathToFileURL(hook).href], budget: 'LIMITS_RUN_MS' });
+    assert.deepEqual([code, stderr], [1, '']);
+  });
+});

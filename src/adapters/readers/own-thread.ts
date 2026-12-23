@@ -35,7 +35,8 @@ export class OwnThread {
       workerData: { grammarDir } satisfies ParseStart,
       resourceLimits: { maxYoungGenerationSizeMb: OWN_YOUNG_MB },
       stdout: false,
-      stderr: false,
+      // The runtime of the parser prints `Aborted()` when it is full, beside the result of a run that may go on, and the answer of the thread says it already.
+      stderr: true,
     });
     // The command waits here and shows that it is alive, so the watch on its steps does not see how long the thread takes.
     const slow = Promise.withResolvers<never>();
