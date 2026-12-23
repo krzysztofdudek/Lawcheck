@@ -128,7 +128,7 @@ An absent tree stops nothing. The rule decides what to report for that file.
 
 ### The grammars
 
-The node types and fields come from the grammar of each language. Lawcheck ships the grammars of Runes 1.3.0:
+The node types and fields come from the grammar of each language. Lawcheck ships the grammars of Runes 1.3.1:
 
 | `language` | Version of the grammar |
 |---|---|
@@ -138,7 +138,7 @@ The node types and fields come from the grammar of each language. Lawcheck ships
 | `go` | 0.25.0 |
 | `rust` | 0.24.2 |
 | `java` | 0.23.5 |
-| `kotlin` | 1.1.0 |
+| `kotlin` | 1.1.0, with a fix for a file that ends in an annotation |
 | `csharp` | a commit after 0.23.5, not released, that reads C# 14 |
 | `c` | 0.24.2 |
 | `cpp` | a commit after 0.23.4, not released |
