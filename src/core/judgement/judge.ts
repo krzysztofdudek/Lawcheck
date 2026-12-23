@@ -49,7 +49,7 @@ export interface ProjectFound {
 }
 
 export interface FoundInRun {
-  project?: ProjectFound;
+  project?: ProjectFound | undefined;
   raw: RawFinding[];
   builtIn: BuiltIn[];
   uses: UsesRead;
@@ -136,7 +136,8 @@ function placeProject(places: Places, { law }: JudgedRun, { waiversOf }: FoundIn
     const waivers = waiversOf.get(file)?.waivers ?? project.waiversOf.get(file) ?? [];
     if (line !== undefined && waive(waivers, rule, line)) continue;
     const { status, why, line: ruleLine } = present(law.rules.get(rule));
-    const at = file === NO_FILE ? { file: LAW, line: ruleLine, type: '', project: 'whole' as const } : { file, line, type: project.typeOf.get(file) ?? '', project: 'file' as const };
+    const ofFile = { file, line, type: project.typeOf.get(file) ?? '', project: 'file' as const };
+    const at = file === NO_FILE ? { file: LAW, line: ruleLine, type: '', project: 'whole' as const } : ofFile;
     places.place({ code: rule, rule, ...at, message: withAmount(written, amount), amount, stops: status === 'enforced', debt: false, why });
   }
 }

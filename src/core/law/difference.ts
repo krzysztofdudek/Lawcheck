@@ -122,7 +122,8 @@ function ofFolders(key: string, before: string[], after: string[]): string[] {
 
 const SAYS_LOOSENS = [
   /^(?:removes the (?:rule|type|signer) |widens may_use of the type |reads waivers in the type )/,
-  /^(?:adds the signer |changes the key of the signer |makes the rule \S+ (?:advisory|judge the files of its types)$|takes the rule \S+ off the type )/,
+  /^(?:adds the signer |changes the key of the signer |makes the rule \S+ advisory$|takes the rule \S+ off the type )/,
+  /^makes the rule \S+ judge the files of its types$/,
   /^(?:adds (?!!).* to ignored$|adds !.* to required$|takes (?!!).* off required$|takes !.* off ignored$)/,
 ];
 const MAY_LOOSEN = /^(?:changes the (?:paths|content) of the type |moves the type |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/;

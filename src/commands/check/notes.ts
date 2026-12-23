@@ -39,6 +39,12 @@ function olderThanChange({ findings }: Report, base: string | null, changed: Set
   return olderLine([...new Set(blocks.map(({ code }) => code))].filter((rule) => !inChange.has(rule)));
 }
 
+function projectLines(report: Report, { chosen, law, kinds }: Front, { base, changed }: Pick<Change, 'base' | 'changed'>): string[] {
+  const ofProject = rulesOfScope(law, kinds.scripts, 'project');
+  const line = chosen === null ? olderThanChange(report, base, changed) : projectNotRunLine(ofProject.length);
+  return line === null ? [] : [line];
+}
+
 export function addNotes(tools: RunTools, report: Report, { options, front, change: { base, changed }, settled }: Noted): void {
   const { root, law, files, listed, chosen, elsewhere } = front;
   const { full, lawFrom, law: folder } = options;
@@ -56,9 +62,7 @@ export function addNotes(tools: RunTools, report: Report, { options, front, chan
   const addedLine = addedWaiversLine(report.waivers, shownWith(tools.hide));
   if (addedLine !== null) notes.push(addedLine);
   notes.push(...settledLines(settled, shownWith(tools.hide)).map((line) => (folder === null ? line : namedAs(line, namesIn(folder)))));
-  const ofProject = rulesOfScope(law, front.kinds.scripts, 'project');
-  const projectLine = chosen === null ? olderThanChange(report, base, changed) : projectNotRunLine(ofProject.length);
-  if (projectLine !== null) notes.push(projectLine);
+  notes.push(...projectLines(report, front, { base, changed }));
   const unseen = chosen === null ? unseenRepositories(tools.git, root, listed, law) : null;
   if (unseen !== null) notes.push(unseen);
   notes.push(...elsewhere);

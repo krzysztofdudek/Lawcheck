@@ -40,7 +40,13 @@ function listOf({ files }: RuleView, typeOf: Map<string, TypeDef>): ProjectList 
   return { paths: files, ids: [...places.keys()], typeAt };
 }
 
-async function answerOf({ read, reader }: RuleView, path: string, what: Parameters<ServeProject>[0], asker: string): Promise<ProjectAnswer> {
+interface FileAsked {
+  path: string;
+  what: Parameters<ServeProject>[0];
+  asker: string;
+}
+
+async function answerAbout({ read, reader }: RuleView, { path, what, asker }: FileAsked): Promise<ProjectAnswer> {
   const bytes = bytesOf(read, path);
   const binary = isBinary(bytes);
   if (what === 'read') return binary ? { text: null, absent: 'binary' } : { text: decode(bytes), absent: null };
@@ -59,7 +65,7 @@ function serving(view: RuleView, record: StepRecordDoor): (rule: string) => Serv
         const path = present(view.files[at]);
         record.step(`reading ${path} for ${asker}`, path);
         try {
-          await deliver(await answerOf(view, path, what, asker));
+          await deliver(await answerAbout(view, { path, what, asker }));
         } finally {
           view.reader.letGo();
         }
@@ -85,8 +91,9 @@ function linesNamed({ run: { view }, law, record }: ProjectAsked, typeOf: Map<st
     const bytes = bytesOf(view.read, path);
     const lines = isBinary(bytes) ? [] : splitLines(decode(bytes));
     const type = typeOf.get(path);
+    const waivers = type === undefined ? [] : waiversIn({ type, lines }, known).waivers;
     // A string cut from the text would keep all of it.
-    return [path, { lineCount: lines.length, waivers: type === undefined ? [] : structuredClone(waiversIn({ type, lines }, known).waivers) }];
+    return [path, { lineCount: lines.length, waivers: structuredClone(waivers) }];
   }));
 }
 

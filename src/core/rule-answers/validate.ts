@@ -61,8 +61,10 @@ interface Given {
   amount?: unknown;
 }
 
-// place gives the file of the finding, or what is wrong with the place it names.
-function findingsIn(rule: string, value: unknown, place: (given: Given) => { file: string } | Problem): { findings: RawFinding[] } | Problem {
+// Gives the file of a finding, or what is wrong with the place it names.
+type PlaceOf = (given: Given) => { file: string } | Problem;
+
+function findingsIn(rule: string, value: unknown, place: PlaceOf): { findings: RawFinding[] } | Problem {
   if (!Array.isArray(value)) return { problem: 'no list' };
   const findings: RawFinding[] = [];
   const items: unknown[] = value;

@@ -102,7 +102,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const { uses, waiversOf, added, project } = found;
   const report = judge(
     { law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null },
-    { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added, ...(project === undefined ? {} : { project }) },
+    { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added, project },
   );
   const settling = { front, change, strict: options.strict, time, reading };
   const settled = await counting(reviewed.sent, () => settleOldFindings(tools, report, settling));
@@ -139,7 +139,7 @@ interface ToJudge {
 }
 
 interface Found extends ReviewStates {
-  project?: ProjectFound;
+  project: ProjectFound;
   uses: UsesRead;
   waiversOf: WaiversOf;
   added: Set<Waiver> | null;
@@ -147,7 +147,8 @@ interface Found extends ReviewStates {
 
 function nothingFound({ base }: Change): Found {
   const uses = { forbidden: [], notRead: [], unresolved: [], tooLarge: [] };
-  return { raw: [], builtIn: [], asks: [], uses, waiversOf: new Map(), added: base === null ? null : new Set() };
+  const project = { raw: [], waiversOf: new Map(), typeOf: new Map() };
+  return { raw: [], builtIn: [], asks: [], project, uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
 
 interface FilesJudged {
@@ -228,7 +229,7 @@ async function judgePortion({ law, read, kinds }: Front, judging: Judging, porti
 }
 
 // A string cut from a text keeps the whole text in memory, so what a portion found is copied before its texts go. One copy of both keeps a waiver the change added the same object as in the list of its file.
-function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Found): void {
+function keep(found: Found, { raw, builtIn, asks, uses, waiversOf, added }: Omit<Found, 'project'>): void {
   const own = structuredClone({ waiversOf, added, forbidden: uses.forbidden, unresolved: uses.unresolved });
   for (const [file, read] of own.waiversOf) found.waiversOf.set(file, read);
   for (const waiver of own.added ?? []) found.added?.add(waiver);
