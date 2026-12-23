@@ -193,7 +193,7 @@ function takeOutput(tally: Tally, data: any): void {
   const message = String(data.message ?? '');
   const seen = /^seed (-?\d+)$/m.exec(message);
   if (seen !== null && data.file) tally.seeds.set(data.file, seen[1]!);
-  const stayed = /^stays [^:]+: (.*)$/m.exec(message);
+  const stayed = /^stays .+?: (.*)$/m.exec(message);
   if (stayed !== null && data.file) tally.stays.set(data.file, stayed[1]!);
   for (const m of message.matchAll(/^skip (.*)$/gm)) tally.skips.push(`${m[1]}  ${where(data.file)}`);
 }
