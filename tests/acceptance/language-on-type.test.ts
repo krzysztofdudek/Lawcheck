@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { Stop } from '../../dist/core/report/errors.js';
 import { slowMessage } from '../../dist/core/rule-answers/outcome-error.js';
 import { Faults, STEP } from '../../dist/steps/running/portion/faults.js';
+import { lawChangeLine } from '../../dist/core/law/difference.js';
 import { LANGUAGES } from '../../dist/core/law/languages.js';
-import { check, findingLines, lawcheck } from './helpers.ts';
+import { check, findingLines, git, lawcheck } from './helpers.ts';
 import { lines, onBranch, put, rulePath } from './old-findings-shared.ts';
 import type { Files } from './old-findings-shared.ts';
 
@@ -82,16 +83,12 @@ test('test 2312: explain says how such a file is read, for a file that exists an
   });
 });
 
-test('test 2313: a language that no reader has is law-invalid with a hint and the list, and the law takes each id that a reader has', async () => {
+test('test 2313: a language that no reader has is law-invalid with a hint and the list, which is the one of the page', async () => {
   await onBranch(TOOLS, async (repo) => {
     put(repo, { [LAW_PATH]: lawWith(toolType('pyton') + LIB) });
     const run = await check(repo);
     assert.equal(run.code, 2);
     assert.ok(run.stdout.includes(`.lawcheck/law.yaml:7  error[law-invalid]  'language' of type 'tool' is 'pyton' (did you mean 'python'?); it takes ${LANGUAGES.join(', ')}\n`), run.stdout);
-    for (const id of LANGUAGES) {
-      put(repo, { [LAW_PATH]: lawWith(toolType(id) + LIB) });
-      assert.match((await lawcheck(repo, ['explain', '--type', 'tool'])).stdout, new RegExp(`^  language:  ${id}$`, 'm'));
-    }
     const listed = [...(await lawcheck(repo, ['docs', 'languages'])).stdout.split('## The languages whose uses are read')[1]!.split('\n## ')[0]!.matchAll(/^\| `([a-z]+)` \| /gm)].map((m) => m[1]!);
     assert.deepEqual(listed, LANGUAGES);
   });
@@ -212,9 +209,9 @@ test('test 2319: doctor counts such a file among those whose uses are read', asy
   });
 });
 
-const nextsOf = (messages: string[]): (string | undefined)[] => {
+const nextsOf = (messages: string[], step: typeof STEP.rules | typeof STEP.companions = STEP.rules): (string | undefined)[] => {
   const faults = new Faults();
-  messages.forEach((message, at) => faults.ofRule(STEP.rules, `rule-${at}`, { code: 'rules-too-slow', message }));
+  messages.forEach((message, at) => faults.ofRule(step, `rule-${at}`, { code: 'rules-too-slow', message }));
   try {
     faults.end();
   } catch (error) {
@@ -227,4 +224,79 @@ test('test 2320: rules that never started are not called slow, and a run with on
   const before = 'make the rules that ran before these take less time, or ask the user to narrow the types that list them, then run lawcheck check';
   assert.deepEqual(nextsOf([slowMessage('not started'), slowMessage('not started')]), [before, before]);
   assert.deepEqual(nextsOf([slowMessage('not finished on src/a.ts'), slowMessage('not started')]), [undefined, undefined]);
+  assert.deepEqual(nextsOf([slowMessage('not started')], STEP.companions), [before]);
+});
+
+test('test 2321: the law takes each id of the list, and a file of such a type has a tree of that language', async () => {
+  const types = LANGUAGES.map((id) => `  ${id}:\n    paths: ["${id}/**"]\n    language: ${id}\n    rules: [trees]\n`).join('');
+  await onBranch({ [LAW_PATH]: lawWith(types, 'rules:\n  trees:\n    why: a\n'), [rulePath('trees')]: TREE_RULE }, async (repo) => {
+    put(repo, Object.fromEntries(LANGUAGES.map((id) => [`${id}/run`, '\n'])));
+    const { findings } = JSON.parse((await check(repo, '--base', 'main', '--json')).stdout);
+    const read = findings.map((f: { file: string; message: string }) => `${f.file} ${f.message}`);
+    assert.deepEqual(read.sort(), LANGUAGES.map((id) => `${id}/run read as ${id}, 0 uses`).sort());
+  });
+});
+
+test('test 2322: a word of up to three letters gets the list and no hint, because the nearest id means another language', async () => {
+  await onBranch(TOOLS, async (repo) => {
+    for (const word of ['py', 'js', 'c++']) {
+      put(repo, { [LAW_PATH]: lawWith(toolType(word) + LIB) });
+      const run = await check(repo);
+      assert.ok(run.stdout.includes(`'language' of type 'tool' is '${word}'; it takes ${LANGUAGES.join(', ')}\n`), run.stdout);
+    }
+  });
+});
+
+test('test 2323: a dot in a folder or at the start of a name is no ending, a name with any other ending is not read, and a name a reader knows keeps its language', async () => {
+  const paths = { read: ['tools.d/deploy', 'tools.d/.deploy', 'tools.d/DEPLOY'], not: ['tools.d/deploy.1', 'tools.d/deploy.command', 'tools.d/deploy.'] };
+  const law = lawWith('  tool:\n    paths: ["tools.d/**"]\n    language: python\n    may_use: [tool]\n' + LIB);
+  await onBranch({ [LAW_PATH]: law, 'lib/db.py': 'x = 1\n' }, async (repo) => {
+    put(repo, Object.fromEntries([...paths.read, ...paths.not, 'tools.d/Rakefile'].map((path) => [path, 'from lib import db\n'])));
+    const { findings } = JSON.parse((await check(repo, '--base', 'main', '--json')).stdout);
+    const by = (code: string) => findings.filter((f: { code: string }) => f.code === code);
+    assert.deepEqual(by('forbidden-use').map((f: { file: string }) => f.file).sort(), [...paths.read].sort());
+    assert.deepEqual(by('uses-not-read').map((f: { message: string }) => f.message), ['3 files of type tool are not read for uses: 1 ., 1 .1, 1 .command']);
+    assert.match((await lawcheck(repo, ['explain', 'tools.d/Rakefile'])).stdout, /^  uses:  read as ruby$/m);
+  });
+});
+
+test('test 2324: a rule reads a file of a subtype in the language of the type above, and a file the law ignores has no tree', async () => {
+  const below = '    types:\n      plain:\n        paths: ["tools/plain/**"]\n        rules: [trees]\n';
+  const law = lawWith(toolType('python', below).replace(`    content: "^#!.*python"\n`, ''), 'ignored: ["tools/old/**"]\nrules:\n  trees:\n    why: a\n');
+  await onBranch({ [LAW_PATH]: law, [rulePath('trees')]: TREE_RULE }, async (repo) => {
+    put(repo, { 'tools/plain/run': 'x = 1\n', 'tools/old/run': 'x = 1\n' });
+    assert.deepEqual(findingLines((await check(repo)).stdout), ['tools/plain/run  error[trees]  read as python, 0 uses']);
+    assert.match((await lawcheck(repo, ['explain', '--tree', 'tools/plain/run'])).stdout, /^tools\/plain\/run  python  /);
+    assert.match((await lawcheck(repo, ['explain', '--tree', 'tools/old/run'])).stdout, /^tools\/old\/run  no tree: no-reader, /);
+  });
+});
+
+test('test 2325: what a rule finds in a script that parsed neither at the base nor now is old, since both texts are read in the language of the type', async () => {
+  const broken = `${SHEBANG}def (:\n`;
+  const law = lawWith(toolType('python').replace('    may_use: [tool]\n', '    rules: [trees]\n'), 'rules:\n  trees:\n    why: a\n');
+  await onBranch({ [LAW_PATH]: law, [rulePath('trees')]: TREE_RULE, 'tools/deploy': broken }, async (repo) => {
+    put(repo, { 'tools/deploy': `${broken}x = 1\n` });
+    const run = await check(repo);
+    assert.equal(run.stdout, 'lawcheck: PASS  1 changed file (against main), 1 finding in debt\n');
+  });
+});
+
+test('test 2326: a script that moves to a type of another language, and one read under the law of another commit, get the reading of the law that judges', async () => {
+  const types = (first: string) => `  tool:\n    paths: ["tools/**"]\n    language: ${first}\n    rules: [trees]\n  gem:\n    paths: ["gems/**"]\n    language: ruby\n    rules: [trees]\n`;
+  const lawOf = (first: string) => lawWith(types(first), 'rules:\n  trees:\n    why: a\n');
+  const text = 'x = 1\ny = 2\nz = 3\n';
+  await onBranch({ [LAW_PATH]: lawOf('python'), [rulePath('trees')]: TREE_RULE, 'tools/deploy': text }, async (repo) => {
+    put(repo, { [LAW_PATH]: lawOf('javascript'), 'tools/deploy': `${text}w = 4\n` });
+    assert.match((await check(repo, '--base', 'main', '--full')).stdout, /tools\/deploy  warning\[trees\]  read as javascript, 0 uses/);
+    assert.match((await check(repo, '--base', 'main', '--full', '--law-from', 'main')).stdout, /tools\/deploy  warning\[trees\]  read as python, 0 uses/);
+    git(repo, 'checkout', '-q', '--', '.');
+    git(repo, 'rm', '-q', 'tools/deploy');
+    put(repo, { 'gems/deploy': text });
+    assert.deepEqual(findingLines((await check(repo)).stdout), ['gems/deploy  error[trees]  read as ruby, 0 uses']);
+  });
+});
+
+test('test 2327: a changed language may loosen the law, so among more than five items the note shows it before the ones that do not', () => {
+  const others = ['adds the rule a', 'adds the rule b', 'adds the rule c', 'adds the type d', 'adds the rule e'];
+  assert.match(lawChangeLine([...others, 'changes the language of the type tool']), /: changes the language of the type tool; adds the type d; /);
 });

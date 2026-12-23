@@ -101,12 +101,13 @@ export class TypeReader {
     }
   }
 
+  // A word as short as py, js or c++ lies within two edits of an id that means another language, so it gets the list alone.
   private readLanguage({ line, value }: Field, type: TypeDef): void {
     const what = `'language' of type '${type.id}'`;
     const text = this.nodes.string(value, line, what);
     if (text === null) return;
     if (LANGUAGES.includes(text)) type.language = text;
-    else this.problem(line, `${what} is '${text}'${nearPart(text, LANGUAGES)}; it takes ${LANGUAGES.join(', ')}`);
+    else this.problem(line, `${what} is '${text}'${text.length < 4 ? '' : nearPart(text, LANGUAGES)}; it takes ${LANGUAGES.join(', ')}`);
   }
 
   // Each id once, in the order given; every mention is noted, so each one that names nothing is told at its own line.
