@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { git, inTemp, lawcheck, newRepository, read, write } from '../acceptance/helpers.ts';
 import { SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
@@ -16,8 +18,11 @@ const STEPS = [...EDITS, ...Object.keys(RUNS)].sort((a, b) => parseInt(a) - pars
 
 const TREE = '13. Read the syntax tree';
 const WHOLE = '14. Write a rule about the whole project';
+const MODULES = '15. List the outside modules a file may use';
+const NAMES = '16. Read the names a file imports';
+const BLOCKS: Record<string, number> = { [TREE]: 4, [WHOLE]: 4, [MODULES]: 6, [NAMES]: 5 };
 
-export const claims: Claims = Object.fromEntries([...STEPS.flatMap((step) => (step in RUNS ? [`block 1 under "${step}"`, `block 2 under "${step}"`] : [`block 1 under "${step}"`])), ...[1, 2, 3, 4].flatMap((n) => [`block ${n} under "${TREE}"`, `block ${n} under "${WHOLE}"`])].map((key) => [key, SCENARIO]));
+export const claims: Claims = Object.fromEntries([...STEPS.flatMap((step) => (step in RUNS ? [`block 1 under "${step}"`, `block 2 under "${step}"`] : [`block 1 under "${step}"`])), ...Object.entries(BLOCKS).flatMap(([step, count]) => Array.from({ length: count }, (_, at) => `block ${at + 1} under "${step}"`))].map((key) => [key, SCENARIO]));
 
 const FILES: Record<string, string> = {
   '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  source:\n    about: Everything that ships.\n    paths: ["src/**/*.ts"]\n    types:\n      api:\n        about: The HTTP handlers.\n        paths: ["src/api/**"]\n      core:\n        about: The business logic.\n        paths: ["src/core/**"]\n',
@@ -46,6 +51,41 @@ async function aboutTheProject(page: Page): Promise<void> {
     const run = await lawcheck(repo, block(3).replace(/^\$ lawcheck /, '').split(' '));
     assert.deepEqual([run.code, run.stdout], [1, block(4) + '\n']);
   });
+}
+
+const stepBlocks = (page: Page, step: string): string[] => Array.from({ length: BLOCKS[step]! }, (_, at) => page.text(`block ${at + 1} under "${step}"`));
+
+async function tried(repo: string, command: string, shown: string): Promise<void> {
+  const run = await lawcheck(repo, command.replace(/^\$ lawcheck /, '').split(' '));
+  assert.deepEqual([run.code, run.stdout], [1, `${shown}\n`]);
+}
+
+function addRule(repo: string, entry: string): void {
+  swap(repo, LAW, '\n\ntypes:\n', `\n${entry}\n\ntypes:\n`);
+}
+
+async function importsStep(repo: string, page: Page): Promise<void> {
+  const [helper, rule, entry, receipt, command, shown] = stepBlocks(page, MODULES) as [string, string, string, string, string, string];
+  write(repo, '.lawcheck/rules/lib/imports.mjs', `${helper}\n`);
+  write(repo, '.lawcheck/rules/outside-modules.mjs', `${rule}\n`);
+  addRule(repo, entry);
+  swap(repo, LAW, 'rules: [no-fetch]', 'rules: [no-fetch, outside-modules]');
+  write(repo, 'src/core/receipt.ts', `${receipt}\n`);
+  await tried(repo, command, shown);
+  write(repo, 'src/core/forms.ts', "export { round } from '@shop/money/round';\nexport * from 'zod/mini';\nimport lazy = require('left-pad');\nconst os = import('node:os');\nconst old = require('node:path');\n");
+  const forms = await lawcheck(repo, ['try', 'outside-modules', 'src/core/forms.ts']);
+  const found = [...forms.stdout.matchAll(/forms\.ts:(\d+) .* imports (\S+),/g)].map((match) => `${match[1]} ${match[2]}`);
+  assert.deepEqual(found, ['1 @shop/money/round', '3 left-pad', '4 node:os', '5 node:path'], 'the helper reads each form the page names');
+  rmSync(join(repo, 'src/core/forms.ts'));
+}
+
+async function namesStep(repo: string, page: Page): Promise<void> {
+  const [rule, entry, refunds, command, shown] = stepBlocks(page, NAMES) as [string, string, string, string, string];
+  write(repo, '.lawcheck/rules/no-test-names.mjs', `${rule}\n`);
+  addRule(repo, entry);
+  swap(repo, LAW, '    paths: ["src/**/*.ts"]\n', '    paths: ["src/**/*.ts"]\n    rules: [no-test-names]\n');
+  write(repo, 'src/api/refunds.ts', `${refunds}\n`);
+  await tried(repo, command, shown);
 }
 
 export async function scenario(page: Page): Promise<void> {
@@ -83,5 +123,7 @@ export async function scenario(page: Page): Promise<void> {
     assert.equal(run.stdout, page.text(`block 4 under "${TREE}"`) + '\n', TREE);
     assert.ok(run.stdout.includes('src/core/cart.ts:3  warning[no-fetch]') && !run.stdout.includes('src/core/cart.ts:1 '), run.stdout);
     assert.equal(run.code, 1, TREE);
+    await importsStep(repo, page);
+    await namesStep(repo, page);
   });
 }
