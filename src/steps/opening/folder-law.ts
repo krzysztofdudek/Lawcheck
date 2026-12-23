@@ -8,7 +8,7 @@ import type { Read } from '../../core/law/typing.js';
 import { entryOf } from '../../core/report/codes.js';
 import { thenCheck, thenRun } from '../../core/report/next-steps.js';
 import { lawInvalid, readError, Stop, usage } from '../../core/report/errors.js';
-import { FILE_TEXT_BYTES, LAW_BYTES } from '../../core/report/limits.js';
+import { LAW_BYTES, OWN_FILE_BYTES } from '../../core/report/limits.js';
 import { LAW, RULES_DIR } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { namedAs } from '../../core/rule-answers/outcome-error.js';
@@ -73,7 +73,7 @@ export function manifestsNow(tools: RunTools, root: string): Map<string, Buffer>
 
 function unreadRule(file: string, error: unknown): ErrorItem {
   const item = readError(file, error);
-  return item.code === 'file-too-large' ? { ...item, file, next: thenCheck(`make ${file} smaller than ${mib(FILE_TEXT_BYTES)}`) } : item;
+  return item.code === 'file-too-large' ? { ...item, file, next: thenCheck(`make ${file} smaller than ${mib(OWN_FILE_BYTES)}`) } : item;
 }
 
 // The files below a folder shaped as .lawcheck is, by the paths they will have once in force; null is a symbolic link.

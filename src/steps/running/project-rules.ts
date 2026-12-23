@@ -14,7 +14,7 @@ import { NO_FILE } from '../../core/rule-answers/shapes.js';
 import type { RawFinding, RuleFailure } from '../../core/rule-answers/shapes.js';
 import { lineProblem } from '../../core/rule-answers/validate.js';
 import { decode, isBinary, splitLines } from '../../core/text/lines.js';
-import { mib } from '../../core/text/numbers.js';
+import { count } from '../../core/text/numbers.js';
 import { present } from '../../core/text/present.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
 import type { Waiver } from '../../core/waivers/waivers.js';
@@ -47,7 +47,7 @@ function listOf({ files }: RuleView, typeOf: Map<string, TypeDef>): ProjectList 
 
 // A text past a limit is one that a rule asked for, or whose line it named.
 function stepOf({ code, next }: ErrorItem, path: string, rule: string): string | undefined {
-  if (code === 'file-too-large') return thenCheck(`make the rule ${rule} leave ${path} alone, or make ${path} smaller than ${mib(FILE_TEXT_BYTES)}`);
+  if (code === 'file-too-large') return thenCheck(`make the rule ${rule} leave ${path} alone, or make ${path} hold at most ${count(FILE_TEXT_BYTES)} bytes`);
   return next;
 }
 
