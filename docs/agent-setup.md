@@ -17,13 +17,13 @@ The outputs below come from a repository with five files:
 Run `lawcheck --version` and `lawcheck prime`. When the shell finds no `lawcheck`, give the user the two ways to install it, and let the user choose and run one:
 
 - `npm install --global lawcheck` puts one `lawcheck` program on this machine, for every repository.
-- `npm install --save-dev lawcheck` pins the version in this project's `package.json`, for the whole team and CI. Then run each `lawcheck` of this page as `npx --no-install lawcheck`, and write the line `runner: npx` into `.lawcheck/config.yaml` after `lawcheck init` ([Settings](config.md#runner)).
+- `npm install --save-dev lawcheck` pins the version in this project's `package.json`, for the whole team and CI. Offer it only when the project has a `package.json`. Then run each `lawcheck` of this page as `npx --no-install lawcheck`, and write the line `runner: npx` into `.lawcheck/config.yaml` after `lawcheck init` ([Settings](config.md#runner)).
 
 Once the user says it is installed, go on with what the user asked for. Never ask the user to send the request again.
 
 When `prime` prints how to work here, a law already governs this folder: do not start a second one. Tell the user that the law stands and that `lawcheck prime` says how to change it, and stop.
 
-Change no file outside `.lawcheck/`, except for [a CI job the user asks for](#a-ci-job-the-user-asks-for). Commit nothing unless the user asks.
+Change no file outside `.lawcheck/`, except for [a CI job the user asks for](#a-ci-job-the-user-asks-for). Commit and push nothing unless the user asks.
 
 The shell commands of this page are for a POSIX shell, such as bash. On Windows, run them in Git Bash or WSL, not in PowerShell: PowerShell has no `mktemp`, and its `cp` is another command.
 
@@ -33,24 +33,23 @@ Try to ask in two messages: the one of step 3 and the one of step 10. One messag
 
 ## 2. Read what is written down
 
-Read the README, the instruction files for agents (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, `.github/copilot-instructions.md`), architecture documents and decision records. Look for a tool that the repository already runs to check which code may use which: `eslint-plugin-boundaries` or `no-restricted-imports` in an ESLint config, `dependency-cruiser`, the tags of `nx.json`, `import-linter`, ArchUnit tests, `deptrac`, `packwerk`, `go-arch-lint`. One search over `git ls-files` finds most of them.
+Read the README, the instruction files for agents (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, `.github/copilot-instructions.md`), architecture documents and decision records.
+
+Then read the settings of each linter, formatter and boundary tool the repository runs, such as `eslint.config.js`, `ruff.toml`, `.rubocop.yml`, `.editorconfig`, `dependency-cruiser`, the tags of `nx.json`, `import-linter`, ArchUnit tests, `deptrac`, `packwerk` or `go-arch-lint`. One search over `git ls-files` finds most of these files. Read each from the first line to the last. A search for a few words misses a rule about a call, a header or a name.
 
 List each rule someone already wrote about which code may use which, or about what files must or must not do, with its file and line and its words quoted. These written rules are the only source of the questions of step 7 and the rules of step 8.
 
 ## 3. Choose the root
 
-The root is the folder that holds `.lawcheck/`. The law judges only the files below it. Count the package manifests that git lists outside vendored folders: `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, and the project files of C#, Java and Kotlin. Ask the user before `lawcheck init` when either holds:
+The root is the folder that holds `.lawcheck/`. The law judges only the files below it. Count the package manifests that git lists outside vendored folders: `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `composer.json`, `Gemfile`, and the project files of C#, Java and Kotlin. Ask the user before `lawcheck init` when they lie in more than one folder. Otherwise put the law at the top and ask nothing, also when all the code sits below one folder, such as `src/`.
 
-- there is more than one manifest;
-- every code file sits below one folder, such as `src/` or `backend/`.
-
-Otherwise put the law at the top and ask nothing. The question gives the options that fit, with what each changes:
+The question gives the options that fit, with what each changes:
 
 - **One law at the top.** One check covers every package. A `may_use` list can forbid a use between two packages.
 - **One law in each package.** Each package has its own law and its own check, for packages with separate owners. No restriction crosses between packages. A check at the top of the repository stops with `not-initialized` ([A monorepo](monorepo.md)).
 - **One law in one folder**, such as `backend/`. Lawcheck judges no file outside that folder.
 
-After the answer, run `lawcheck init` in each folder the user chose, and do steps 4 to 11 for each law. When the user said that no one will answer, put one law at the top, and say so in the final message.
+After the answer, run `lawcheck init` in each folder the user chose, and do steps 4 to 11 for each law. When the user said that no one will answer, put one law at the top.
 
 ## 4. Describe the files as types
 
@@ -58,25 +57,27 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 
 - A type is a unit of the code: a package, a project, an app or a layer, such as `src/api/`, with every file below its folder. Take the names from the folders, the README and the instruction files, never from a textbook. A pattern's name, such as "hexagonal" or "clean architecture", is no reason for a type.
 - The units are the types at the top of `types`. Write no parent type: no type over most of the code, such as one named backend, app, server or after the main package, and no type that only groups other types.
-- Never split a unit into smaller types by its subfolders, such as its models, its database scripts and its data. Each part would get its own copy of today's uses, and correct new code would fail.
+- Split a unit by its subfolders only where a written rule of step 2 names them: a rule between two of them, such as "`pricing` never uses `screens`", or a rule with an exception, such as "only `import/` may use the old client". Then each folder the rule names is a type of its own, in each package that has it, and the rest of the package is one more type. Without such a rule, never split: each part would get its own copy of today's uses, and correct new code would fail.
 - A folder of tests is a unit of its own: each folder named `tests/`, `test/`, `__tests__/` or `spec/`, at the top or inside a package. All of them go into one type, named tests, with `paths` such as `["tests/**", "**/tests/**"]`. Each other type leaves them out with a pattern such as `"!**/tests/**"`.
 - A test file beside the code, such as `src/db/orders_test.go` or `src/db/orders.spec.ts` in the folder `src/db/`, stays in the type of that folder.
 - Never make a type of files from several folders, other than the tests, such as every `__init__.py` or every helper. Never put folders of different jobs into one type, such as the controllers with the database code.
-- Stylesheets, pages and shell scripts go into the type of their folder.
-- Files in no language Lawcheck reads, such as images, data or notes, get no type. When code imports some of them, one type, named assets, takes those files, with no list. Say why in the final message.
-- Give a type of scripts with no ending in their names a [`language`](law.md#language), such as `language: python`.
+- Write `paths` by folder, such as `tools/**`, never by the ending of one language, such as `tools/**/*.rb`. Lawcheck reads stylesheets, pages and shell scripts too, so a folder of shell scripts alone, such as `deploy/`, is a unit like any other.
+- A folder of files in no language Lawcheck reads, such as images, data or notes, gets no type. When code imports some of them, one type, named assets, takes those files, with no list.
+- Give a type of scripts with no ending in their names a [`language`](law.md#language), such as `language: python`. A file that ends in `.sh` needs none.
 - Give each type one `about` sentence that says what its files do. Read two or three of its files first, so the sentence is true of them.
-- Decide yourself for generated code, vendored code and build scripts, and say each decision in the final message.
+- Decide yourself for generated code, vendored code and build scripts.
 - Generated or vendored code inside a code folder, that no typed code uses, goes under `ignored`, so no type takes it. Name each pattern of `ignored` to the user ([The law file](law.md#ignored)). `ignored` holds nothing else.
 - Generated or vendored code that typed code uses gets a type of its own, with no `may_use` list, and never a place under `ignored`. Search the typed code for imports of each generated or vendored folder before you decide.
-- Write the type `law-code` at once, as in the example of step 5, also when the law has no rule yet. It takes the rule files of the law. `required` asks for a type for them too when a pattern such as `**/*.mjs` matches them. It gets no list.
+- Write the type `law-code` at once, as in the example of step 5, also when the law has no rule yet. It takes the rule files of the law, and gets no list.
 - Put the code files under `required`, by folder and extension, such as `src/**/*.ts`. A code file there that no type takes is then `untyped-file` ([The law file](law.md#required)). The law starts with no `untyped-file` finding. So leave out of `required` an image or a JSON file that no type takes, and a folder whose type names single files.
 
-Check how many files have a type with `lawcheck explain .`, in every run. Try to give a type to nine in ten files of the languages Lawcheck reads ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Use units to get there, never a parent or a type that takes everything. Name each file left without a type in the final message.
+The `types` line of `lawcheck doctor` counts the code files that have a type. Read it in every run, and try to reach nine in ten ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Use units to get there, never a parent or a type that takes everything.
+
+To name the files without a type, measure the law with `required: ["**", "!.lawcheck/**"]` in the candidate, as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says. Never run `lawcheck explain` on one file after another. The list leaves out `.lawcheck/`, binary files and files under `ignored`, which `lawcheck explain .` counts as files with no type.
 
 ## 5. Measure the uses between types
 
-Do this step in every run, even where you think you know the uses: the table is the evidence for steps 6 and 7. The candidate is the law of step 4, with a `may_use` list on every type but `law-code` that names only the type itself. Measure it as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says.
+Do this step in every run: the table is the evidence for steps 6 and 7. The candidate is the law of step 4, with a `may_use` list on every type but `law-code` that names only the type itself. Measure it as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says.
 
 The candidate for the example repository:
 
@@ -120,10 +121,10 @@ unresolved uses: none
 
 ## 6. Write the lists that hold today
 
-Give each type but `law-code` a `may_use` list that names the type itself and every type that its rows of the table reach, and no other type. This law has no `forbidden-use` finding. It forbids every use between types that the code does not make today. Keep a row that a written rule forbids: its question of step 7 decides it. Write the law into `.lawcheck/law.yaml`. Then `lawcheck check --full --base HEAD` lists no `forbidden-use`.
+Give each type but `law-code` a `may_use` list that names the type itself and every type that its rows of the table reach, and no other type. This law forbids every use between types that the code does not make today. Keep a row that a written rule forbids: its question of step 7 decides it. Write the law into `.lawcheck/law.yaml`. Then `lawcheck check --full --base HEAD` lists no `forbidden-use`.
 
 - A row to `no type:` names a file that a type of this law uses and that no type takes. Give that file a type in step 4. A list can never allow a file without a type.
-- A type whose list would name every other type, such as the entry point that wires the program, keeps no list. Say so in the final message.
+- A type whose list would name every other type, such as the entry point that wires the program, keeps no list.
 - A parent type with no list restricts no file that only the parent takes: a new file in its folder, outside the folders of its subtypes, passes unchecked, even when the subtypes have lists.
 - A type in a language with no reader keeps no list: Lawcheck cannot read its uses (`uses-not-read`).
 
@@ -154,13 +155,15 @@ types:
 
 ## 7. Find the written rules the code breaks
 
-A row of the table that a rule of step 2 forbids is a written rule that the code breaks. Every such row is a question of step 10, with no exception and no limit: they all go into that one message, as numbered questions. The user decides whether the code keeps that use, not you. For each, take the rule's file, line and words, the row's files and lines, and the three ways of [A boundary the code already breaks](#a-boundary-the-code-already-breaks).
+A row of the table that a rule of step 2 forbids shows a written rule that the code breaks. Each broken rule is one question of step 10, with all its rows, and you leave none out. The user decides whether the code keeps that use, not you. Take the rule's file, line and words, and the files and lines of its rows.
 
-Ask nothing about a use that no written rule forbids, such as a cycle, or a use that few files make. Such a use stays in its list.
+When both sides of a written rule lie in one type, the table cannot show a breach. Split that type as step 4 says, and measure again. Never tell the user that the law cannot hold a written rule before you did this.
+
+A use that the rule's own exception allows breaks nothing: ask only about the other uses. Ask nothing about a use that no written rule forbids, such as a cycle, or a use that few files make. Such a use stays in its list.
 
 ## 8. Write the rules
 
-Write a [script rule](script-rules.md) only for a rule of step 2 that a script can judge, such as "no `console.log` in the core". Before you write one, copy the file and line of the project's own text that states it, with its words. No quote, no rule. A habit that every file keeps, a folder layout or a test layout is no written rule, and a correct new change breaks a rule made from it, such as a new command that prints. A written rule counts whether or not the code keeps it today, and its findings go to the question of step 10.
+Write a [script rule](script-rules.md) only for a rule of step 2 that a script can judge, such as "no `console.log` in the core". No quote, no rule. A habit that every file keeps, a folder layout or a test layout is no written rule, and a correct new change breaks a rule made from it. A written rule counts whether or not the code keeps it today, and its findings go to the question of step 10.
 
 Before that, look whether the law holds the written rule already. A script that repeats a list takes time in each check and finds nothing more. Two kinds need no script:
 
@@ -169,13 +172,15 @@ Before that, look whether the law holds the written rule already. A script that 
 
 To be sure, break the written rule in a probe, as [Prove each restriction bites](#prove-each-restriction-bites) says. When a finding appears, write no script.
 
+A rule that a linter of the repository already enforces gets no script either.
+
 Write the rule as `<id>.mjs` in the folder of the measurement, and try it there:
 
 - A rule about code, such as a call, an import or a construct, reads the file's syntax tree with `await file.tree()` ([Script rules](script-rules.md#the-syntax-tree)). Before you write a rule that reads the syntax tree, run `lawcheck explain <path> --tree` on a real file of that language, and write the rule from the node types and fields it prints, since they differ between languages.
 - A rule about packages or modules from outside reads the imports ([an example](write-a-script-rule.md#_15-list-the-outside-modules-a-file-may-use)). `may_use` cannot name them.
 - A rule such as "the file `LICENSE` must exist" or "these two lists agree" is about the whole project ([an example](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project)). Try it with `--project` in place of `--types`. Its entry in the law holds `scope: project`, and no type lists it.
 - A rule about text, such as a header or a licence line, may read `file.lines`.
-- A file in a language with no reader has no tree, so a rule about code reports nothing there. Say so in the final message.
+- A file in a language with no reader has no tree, so a rule about code reports nothing there.
 
 This rule finds a call of `console` in the files it judges, and not the word in a comment:
 
@@ -196,7 +201,7 @@ export async function check({ files: [file] }) {
 }
 ```
 
-Count its findings with `--rule-file`, on every type the written rule names. Nothing in the repository changes. When the rule imports a helper, put that into `$KEEP/candidate/rules/lib/` and add `--law "$KEEP/candidate"`. In the example repository, `src/core/price.ts` names `console.log` in a comment, and `src/core/report.ts` calls it on line 4:
+Count its findings with `--rule-file`, on every type the written rule names. When the rule imports a helper, put that into `$KEEP/candidate/rules/lib/` and add `--law "$KEEP/candidate"`. In the example repository, `src/core/price.ts` names `console.log` in a comment, and `src/core/report.ts` calls it on line 4:
 
 ```text
 $ lawcheck try --rule-file "$KEEP/no-console.mjs" --types core
@@ -209,7 +214,7 @@ src/core/report.ts:4  error[no-console]  writes to the terminal with console.log
 Then decide by the count:
 
 - zero findings: write the rule into the law, enforced;
-- findings: the rule waits for the user. Every rule with findings goes into one question of step 10. That question lists each rule with its count of findings. For each rule, the user picks one answer: enforce it, so what it finds in old code is [debt](concepts.md#debt) and a new finding fails the change; make it `status: advisory`, so a new finding is a warning too; or leave it out. You can recommend the first. Only a rule that reads files itself, such as one that imports `node:fs`, also fails a change on old findings. A rule about the whole project has no debt: enforced, it fails every check until the project keeps it. When it has a finding, offer advisory, or leaving it out.
+- findings: the rule waits for the user. Every rule with findings goes into one question of step 10. For each rule, given with its count of findings, the user picks one answer: enforce it, so what it finds in old code is [debt](concepts.md#debt) and a new finding fails the change; make it `status: advisory`, so a new finding is a warning too; or leave it out. You can recommend the first. Only a rule that reads files itself, such as one that imports `node:fs`, also fails a change on old findings. A rule about the whole project has no debt: enforced, it fails every check until the project keeps it. When it has a finding, offer advisory, or leaving it out.
 
 In the law, a rule has its file in `.lawcheck/rules/<id>.mjs` and an entry with a `why` under `rules`. The `why` gives the reason that the text gives: what the rule protects, or what breaks without it. Put the rule's id in the `rules` of every type whose files it judges.
 
@@ -221,9 +226,11 @@ Do what [Prove each restriction bites](#prove-each-restriction-bites) says, for 
 
 ## 10. Explain, and ask
 
-Write one message, as [The words for the user](#the-words-for-the-user) says. Give the parts **The law** and **Debt** of the final message of step 11. Then give the open decisions of steps 7 and 8, numbered, as the last part. Each broken written rule gets a question of its own, and all the rules with findings share one question. Each question gives its options and what each option changes. A boundary question offers the three ways of [A boundary the code already breaks](#a-boundary-the-code-already-breaks), never only yes or no.
+Write one message, as [The words for the user](#the-words-for-the-user) says. Give the parts **The law** and **Debt** of the final message of step 11. Then give the open decisions of steps 7 and 8, numbered, as the last part. Each question gives its options, what each option changes, and the one you recommend. A boundary question offers the three ways of [A boundary the code already breaks](#a-boundary-the-code-already-breaks), never only yes or no.
 
-Put no next step and no offer after the questions. End your turn, and wait for the answers. A session started with a prompt, such as `claude -p`, has a person too, who answers in the next prompt. Apply each answer as [A boundary the code already breaks](#a-boundary-the-code-already-breaks) says. Prove each new restriction as in step 9. With no question from steps 7 and 8, go to step 11. When the user said that no one will answer, add only what holds with zero findings, and list each question in the final message.
+Put no next step and no offer after the questions. End your turn, and wait for the answers. A session started with a prompt, such as `claude -p`, has a person too, who answers in the next prompt.
+
+An answer decides the questions it speaks about. When the user leaves a question out, or says "I don't mind", take the option you recommended, and list it under **I decided**, never under **You decided**. When one sentence answers several questions, and you recommended another option for one of them, keep to the user's words, and say under **You decided** what that changes for the one. Apply each answer as [A boundary the code already breaks](#a-boundary-the-code-already-breaks) says. Prove each new restriction as in step 9. With no question from steps 7 and 8, go to step 11. When the user said that no one will answer, add only what holds with zero findings, and list each question in the final message.
 
 ## 11. Finish
 
@@ -236,14 +243,14 @@ Check that all four hold:
 
 End with one final message that stands on its own. Start it with the label **The law**, with no sentence before it. It has the parts below, under these labels. Write each part out, even when an earlier message said it.
 
-1. **The law**: open with "The law is the file `.lawcheck/law.yaml`. It says which folders of the code may use which." Then the count of types and rules, each type with what its files do and their count, who may use whom in sentences, such as "the database code may use the core and nothing else", and each rule with its reason and the file and line it comes from.
+1. **The law**: open with "The law is the file `.lawcheck/law.yaml`. It says which folders of the code may use which." Then the count of types and rules, copied from the `law` line of `lawcheck doctor`, each type with what its files do and their count, who may use whom in sentences, such as "the database code may use the core and nothing else", and each rule with its reason and the file and line it comes from.
 2. **Debt**: open with "Debt is old code that breaks the law. It fails no check. A new breach does, also in the same file." Then copy the counts of the line `debt (not from this change):` that the last `lawcheck check --full --base HEAD` printed. That line counts every finding of the law, never those of one boundary.
 3. **You decided**: each answer of the user, or "nothing".
 4. **I decided**: each choice you took alone, such as the root, generated code or a type with no list.
-5. **Not checked**: the unresolved uses per language, the languages with no reader, the files with no type, the types with no list, and the types that no test file proved.
+5. **Not checked**: the unresolved uses per language, the languages with no reader, each code file with no type by name, the other files with no type as a count for each folder, the types with no list, the types that no test file proved, and each written rule that a linter of the repository enforces, with the file that enforces it.
 6. **Next step**: commit `.lawcheck/` in a change of its own.
 
-Every reply after the user's last answer is this final message, whole, from **The law** on. That holds after an answer to a question, and after "no", "not now", "thanks" or "I'll think about it". Never reply with a sentence of acknowledgment.
+Every reply after the user's last answer is this final message, whole, from **The law** on. That holds after an answer to a question, and after "no", "not now", "thanks" or "I'll think about it".
 
 Do not call the code or the law good or safe. Say what the check holds.
 
@@ -267,7 +274,7 @@ A candidate is a law whose findings you count without keeping it. It lies in a f
 
 1. Make a folder in the system's temporary directory with `mktemp -d`, and note the path it prints. Each shell command may start a new shell, so write that path into each command that needs it, as `KEEP=<path>`. Do the same with `ROOT`, the full path of the folder that holds `.lawcheck/`.
 2. Save the script below in that folder as `uses.mjs`, once.
-3. Write the candidate into that folder as `candidate/law.yaml`, never into the repository. When it has rules, put their files into `candidate/rules/`.
+3. Write the candidate into that folder as `candidate/law.yaml`. When it has rules, put their files into `candidate/rules/`.
 4. Run the command below. It counts the uses that the candidate forbids.
 
 ```js
@@ -281,6 +288,7 @@ if (report.schema !== 'lawcheck-check/0') {
 const rows = new Map();
 for (const finding of report.findings) {
   if (finding.code === 'uses-not-read') console.log(`not read: ${finding.message}`);
+  if (finding.code === 'untyped-file') console.log(`without a type: ${finding.file}`);
   if (finding.code !== 'forbidden-use') continue;
   const untyped = /may not use (.+), which has no type;/.exec(finding.message);
   const typed = /may not use (\S+) \(/.exec(finding.message);
@@ -309,16 +317,16 @@ console.log(`unresolved uses: ${kinds === '' ? 'none' : kinds}`);
 $ cd "$ROOT" && lawcheck check --full --base HEAD --law "$KEEP/candidate" --json | node "$KEEP/uses.mjs"
 ```
 
-Each row names the type of the file, the type it uses, and the count of files and uses. A row with three files or fewer lists each use by file and line. A use of a file with no type shows as `no type:` and the file. A line `not read:` names a type whose files Lawcheck cannot read for uses.
+Each row names the type of the file, the type it uses, and the count of files and uses. A row with three files or fewer lists each use by file and line. A use of a file with no type shows as `no type:` and the file. A line `not read:` names a type whose files Lawcheck cannot read for uses. A line `without a type:` names a file that `required` matches and no type takes.
 
-Lines that start with an error code mean the candidate is no valid law: fix the candidate. Keep the folder for later measurements, and delete it in step 11.
+Lines that start with an error code mean the candidate is no valid law: fix the candidate. Keep the folder until step 11.
 
 ## A boundary the code already breaks
 
 A `may_use` list has no advisory status. A new use that a list forbids is an error in the change that brings it. The uses the code already makes are debt, and they fail no check. So for each use the user may want to forbid, give three ways, and let the user choose:
 
 - **Keep it allowed.** The list keeps the type it uses, as the code does today. Nothing fails. Nothing stops a new use of the same kind, either.
-- **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them. The old uses stay until someone removes them, also when a change edits those files. Each new use fails the change that adds it. Give the count of those files. This way fits a written rule, however many files break it: it stops new uses from the first day and fails no old one.
+- **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them. The old uses stay until someone removes them, also when a change edits those files. Give the count of those files. This way fits a written rule, however many files break it: it stops new uses from the first day and fails no old one.
 - **Make the exception visible.** Give the files that break the boundary a subtype of their own, with their paths written out. The subtype's `may_use` list still allows the use, so these files may also add new ones, and none shows as debt. Its `about` says that files leave this type and none join it. The rest of the type gets the boundary right away. `lawcheck explain --type <id>` shows how many files are still in the exception. This way fits files that are meant to keep the use.
 
 ## Prove each restriction bites
@@ -338,7 +346,7 @@ src/db/lawcheck-probe.ts:1  error[forbidden-use]  db may not use api (src/api/or
 next: fix src/db/lawcheck-probe.ts:1
 ```
 
-A probe proves its restriction when its finding appears, with the code or the rule you expect. For a list and for an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. A probe with no finding shows a list or a rule that does not hold what you meant. Fix the law, then try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. Never write a probe into the repository, not even for a moment. Two kinds of type get no probe: a type whose paths take no new file, such as a type of one named file, and a type whose list names every type it could use.
+A probe proves its restriction when its finding appears, with the code or the rule you expect. For a list and for an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. A probe with no finding shows a list or a rule that does not hold what you meant. Fix the law, then try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. Two kinds of type get no probe: a type whose paths take no new file, such as a type of one named file, and a type whose list names every type it could use.
 
 ## A CI job the user asks for
 
@@ -347,19 +355,15 @@ Write no CI job unless the user asks for one. When they do, write it after step 
 ## Never
 
 - Edit the code, or add a waiver.
-- Move a file into `ignored`, or out of its type, to avoid a finding. `ignored` is only for generated or vendored code that no typed code uses. The exception subtype that the user chose in step 10 is not "out of its type": it is a subtype, and the rules of its parent still bind its files.
+- Move a file into `ignored`, or out of its type, to avoid a finding. The exception subtype that the user chose in step 10 is not "out of its type": it is a subtype, and the rules of its parent still bind its files.
 - Bind a rule to fewer types than the written rule names, to avoid a finding. That hides debt the user should see.
 - Write `.lawcheck/config.yaml` unasked, except for the line `runner: npx` when the user installs Lawcheck into the project ([Before anything](#_1-before-anything)).
 - Invent a type, a boundary or a rule that the folders, the documents or the user do not give.
-- Write a reviewer rule unasked, or a script rule without its quote.
-- Copy a candidate or a rule you are trying over the law in force.
-- Commit or push unasked.
-- Write into `law.yaml` or `.lawcheck/rules/` anything the user has not said yes to, apart from what holds today with zero findings.
+- Write into `law.yaml` or `.lawcheck/rules/` anything the user has not said yes to, apart from what holds today with zero findings and what the user left to you in step 10.
 
 ## If it goes wrong
 
 - The measurement prints `type-overlap`: two types of one level take the same file. Narrow one of them with a `!` pattern ([Types for an existing project](types-for-a-project.md)).
-- Every row is `no type:`: the types take too few files. Run `lawcheck explain .` and give the files a type.
 - The table lacks a row you expected: the uses are unresolved, or the files are in a language with no reader. The last line of the table and the `not read:` lines say which.
 - `lawcheck doctor` notes no base: the repository has no `origin/HEAD`. Use `--base HEAD` as this page does, and tell the user that CI needs a base ([CI and git hooks](ci.md)).
 
