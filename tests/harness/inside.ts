@@ -8,10 +8,33 @@ import { Streams } from './streams.ts';
 
 // The test files whose runs of the tool stay in the process of the test file: src/app/run.ts gets real doors there, and no program of the tool starts but the runner of script rules and the guard. The list may only grow.
 export const INSIDE_FILES = [
+  'tests/acceptance/changes.test.ts',
+  'tests/acceptance/ci-docs.test.ts',
+  'tests/acceptance/ci-findings.test.ts',
   'tests/acceptance/explain-tree.test.ts',
   'tests/acceptance/explain.test.ts',
+  'tests/acceptance/first-law-docs.test.ts',
+  'tests/acceptance/hostile.test.ts',
   'tests/acceptance/init.test.ts',
+  'tests/acceptance/languages-rules.test.ts',
+  'tests/acceptance/languages.test.ts',
+  'tests/acceptance/law-change.test.ts',
+  'tests/acceptance/law-from-imports.test.ts',
+  'tests/acceptance/law-from.test.ts',
+  'tests/acceptance/law.test.ts',
+  'tests/acceptance/paths.test.ts',
   'tests/acceptance/prime.test.ts',
+  'tests/acceptance/runes-limits.test.ts',
+  'tests/acceptance/sarif.test.ts',
+  'tests/acceptance/self-law-outside.test.ts',
+  'tests/acceptance/self-law-process.test.ts',
+  'tests/acceptance/self-law-rules.test.ts',
+  'tests/acceptance/self-law.test.ts',
+  'tests/acceptance/targets.test.ts',
+  'tests/acceptance/uses-grammars.test.ts',
+  'tests/acceptance/uses.test.ts',
+  'tests/acceptance/waiver-key.test.ts',
+  'tests/acceptance/waivers.test.ts',
   'tests/environments/ci-shapes.test.ts',
   'tests/environments/shapes.test.ts',
   'tests/properties/answer.test.ts',
@@ -33,9 +56,15 @@ export function runsInside(file: string, { node = [], cli, limits, stdin, env = 
   return node.length === 0 && cli === undefined && limits === undefined && stdin === undefined && !Object.keys(env).some((name) => name.startsWith('NODE_'));
 }
 
+function lifetimeOf(Made: typeof Lifetime): Lifetime {
+  const lifetime = new Made(process.env);
+  process.on('exit', () => lifetime.endAll());
+  return lifetime;
+}
+
 // Loaded by the first run, so a test file that runs nothing inside does not pay for it, and a missing build fails only the tests that need one.
 async function load() {
-  const [{ StepRecord }, { openDoors }, { version }, { absolutePath, findProgram }, { Lifetime }, { NO_CURRENT_FOLDER }, { Keys }, { run }, { safeText }, { runtimeNow }] = await Promise.all([
+  const [{ StepRecord }, { openDoors }, { version }, { absolutePath, findProgram }, { Lifetime }, { NO_CURRENT_FOLDER }, { Keys }, { run }, { safeJson, safeText }, { runtimeNow }, { internalError }, { renderErrors }, { commandNamed }] = await Promise.all([
     import('../../dist/adapters/machine/step-record.js'),
     import('../../dist/adapters/open-doors.js'),
     import('../../dist/adapters/own-files/package.js'),
@@ -46,13 +75,14 @@ async function load() {
     import('../../dist/app/run.js'),
     import('../../dist/core/text/escapes.js'),
     import('../../dist/runtime.js'),
+    import('../../dist/core/report/errors.js'),
+    import('../../dist/output/errors.js'),
+    import('../../dist/steps/opening/args.js'),
   ]);
-  // One for the whole test file, so its runs share one guard.
-  const lifetime = new Lifetime(process.env);
-  process.on('exit', () => lifetime.endAll());
-  return { StepRecord, openDoors, version, absolutePath, findProgram, lifetime, NO_CURRENT_FOLDER, Keys, run, safeText, runtimeNow };
+  return { StepRecord, openDoors, version, absolutePath, findProgram, Lifetime, lifetime: lifetimeOf(Lifetime), NO_CURRENT_FOLDER, Keys, run, safeJson, safeText, runtimeNow, internalError, renderErrors, commandNamed };
 }
 
+// The runs of a test file share one lifetime, and so one guard, until one of them is given up.
 type Tool = Awaited<ReturnType<typeof load>>;
 
 let tool: Promise<Tool> | null = null;
@@ -108,13 +138,37 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return mine;
 }
 
-// Nothing can end code of this process that never yields; the time limit of the test file does that. Any other run past its budget is given up here.
-async function inTime<T>(work: Promise<T>, budget: number): Promise<T | null> {
+// An error thrown in a callback ends the command of a program, and so does a promise nobody waits for, which Node turns into such an error when nothing listens for the promise. The test runner listens for both, so its listeners stand aside while a run goes on.
+const CRASHES = ['uncaughtException', 'unhandledRejection'] as const;
+
+type Ending<T> = { done: T } | { crash: unknown } | null;
+
+// An error the run throws in the turn of its result ends a program too, so the result stands only once that turn is over.
+async function settled<T>(done: T): Promise<{ done: T }> {
+  await new Promise((next) => setImmediate(next));
+  return { done };
+}
+
+// Nothing can end code of this process that never yields; the time limit of the test file does that. A run past its budget is given up here, with null.
+async function ending<T>(work: () => Promise<T>, budget: number): Promise<Ending<T>> {
+  const crashed = Promise.withResolvers<{ crash: unknown }>();
+  const crash = (error: unknown) => crashed.resolve({ crash: error });
+  const theirs = CRASHES.map((event) => ({ event, listeners: process.rawListeners(event) as ((...args: unknown[]) => void)[] }));
+  for (const { event } of theirs) process.removeAllListeners(event);
+  process.on('uncaughtException', crash);
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((done) => {
     timer = setTimeout(done, budget, null);
   });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+  try {
+    return await Promise.race([work().then(settled), crashed.promise, late]);
+  } finally {
+    clearTimeout(timer);
+    for (const { event, listeners } of theirs) {
+      process.removeAllListeners(event);
+      for (const listener of listeners) process.on(event, listener);
+    }
+  }
 }
 
 // The lifetime lists what the run started or made and has not let go of, on every system.
@@ -123,12 +177,33 @@ function heldBy(lifetime: Lifetime): string[] {
   return [...[...runners].map(({ pid }) => `the runner ${pid}`), ...groups.map(({ pid }) => `the program ${pid}`), ...folders];
 }
 
-function answer(loaded: Tool, { args, cwd }: Start, env: NodeJS.ProcessEnv, streams: Streams) {
-  const { StepRecord, openDoors, lifetime, version, findProgram, Keys, run, safeText, runtimeNow } = loaded;
-  const keys = new Keys(env);
+type Keys = InstanceType<Tool['Keys']>;
+
+function answer(loaded: Tool, { args, cwd }: Start, { env, keys }: { env: NodeJS.ProcessEnv; keys: Keys }, streams: Streams) {
+  const { StepRecord, openDoors, lifetime, version, findProgram, run, safeText, runtimeNow } = loaded;
   const toStderr = (text: string) => streams.take('stderr', Buffer.from(`${safeText(text)}\n`));
   const { doors } = openDoors({ env, record: new StepRecord(), lifetime, print: (lines) => toStderr(keys.hide(lines)) });
   return run(args, { cwd: real(cwd), doors, keys, runtime: runtimeNow(), version, programAt: (name) => findProgram(name, env), warn: toStderr });
+}
+
+// What src/cli.ts writes for a command that ends by an error nothing caught. Its thread knows the keys of the environment alone, not those the command took from its provider.
+function crashed({ Keys, internalError, renderErrors, commandNamed, safeJson, safeText }: Tool, args: string[], env: NodeJS.ProcessEnv, error: unknown) {
+  const keys = new Keys(env);
+  const json = args.includes('--json');
+  const text = renderErrors([internalError(error)], { json, hide: keys.hide, command: commandNamed(args) });
+  return { stdout: json ? safeJson(keys.hiddenJson(text)) : safeText(text), code: 2 };
+}
+
+// Ends what a run holds. What still goes on of a run given up keeps the lifetime it began with, so the next run holds nothing of it.
+function giveUp(loaded: Tool): void {
+  loaded.lifetime.endAll();
+  loaded.lifetime = lifetimeOf(loaded.Lifetime);
+}
+
+// The error may be the test's own, such as one its fake reviewer throws, and its stack says whose it is.
+function withStack(broken: Error, crash: unknown): Error {
+  broken.message += `\nnothing caught: ${crash instanceof Error ? crash.stack : String(crash)}`;
+  return broken;
 }
 
 async function ranInside(start: Start, expect: Expect): Promise<Run> {
@@ -137,13 +212,19 @@ async function ranInside(start: Start, expect: Expect): Promise<Run> {
   const env = programEnv(loaded, made.env);
   const tracker = trackerOf(made, null);
   const streams = new Streams();
+  const keys = new loaded.Keys(env);
   const began = Date.now();
-  const result = await withProcessEnv(env, () => withWarnings(streams, () => inTime(answer(loaded, start, env, streams), made.budget)));
-  const overran = result === null || Date.now() - began > made.budget;
+  const ended = await withProcessEnv(env, () => withWarnings(streams, () => ending(() => answer(loaded, start, { env, keys }, streams), made.budget)));
+  const overran = ended === null || Date.now() - began > made.budget;
+  const crash = ended !== null && 'crash' in ended ? ended : null;
+  // A program that ends by an error takes its runners with it.
+  if (crash !== null) giveUp(loaded);
+  const result = ended === null ? null : 'crash' in ended ? crashed(loaded, start.args, env, ended.crash) : ended.done;
   if (result !== null) streams.take('stdout', Buffer.from(result.stdout));
   const holds = heldBy(loaded.lifetime);
-  if (overran || holds.length > 0) loaded.lifetime.endAll();
-  return checked({ ...made, tracker, streams, state: { sent: null, overran, closed: true }, began, holds }, result?.code ?? null, null);
+  if (overran || holds.length > 0) giveUp(loaded);
+  const run = checked({ ...made, tracker, streams, state: { sent: null, overran, closed: true }, began, holds }, result?.code ?? null, null);
+  return crash === null ? run : run.catch((broken: Error) => Promise.reject(withStack(broken, crash.crash)));
 }
 
 // One run of the tool as startTool gives it, with the same checks after it, in the process of the test.

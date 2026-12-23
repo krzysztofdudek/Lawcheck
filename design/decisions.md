@@ -674,6 +674,8 @@ Why: `process.exit` joins the worker from native code, where the main thread no 
 
 Not taken: Node's flag `--no-concurrent-sparkplug`. It removes the one background compile seen here, but other background work of V8 waits for the main thread in the same way, and a flag of V8 set at run time changes the Node of the user's process for what a run does not need. The 1 second is for a worker that does not end: the run then exits as it did before.
 
+Decision [254](#254-a-run-ends-by-itself-and-does-not-call-processexit) replaces the call of `process.exit` and the 1 second. The worker still ends first.
+
 ## 233. One whole green Nightly before a tag, and a Nightly of chosen parts counts for nothing
 
 The release workflow asks for one green whole run of nightly.yml, started by hand, on the tagged commit. This replaces the two runs of the decision "The Nightly runs on demand, twice by hand before a release" and of "Windows blocks a release"; the rest of both stands. In that run the commit set runs once on each system.
@@ -732,7 +734,7 @@ Why: Windows gives no process the id of another while a handle to that one is op
 
 What it gives up: a process that a program started after the tool was last known to run, and before the tool's end, stays running when the program has ended with the tool. That is a window of about 25 milliseconds, and longer when a busy machine keeps the guard from looking. It is also longer in the first call of a run in which nothing started the guard before, such as a rule runner. The guard starts just before the program there. Its first look comes only once Node has started it, and the start of its first list then holds the next look back. Until the first look the guard knows only the time the tool gave when it registered the program, so a tool killed by then leaves running what the program started after that time. Before, such a process was ended. The two clocks still differ by the few milliseconds of decision 207. A process left alive stays the smaller harm.
 
-What stays open: a run that a signal or a limit of the run stops. The main thread ends the command's worker first, and Node then closes the worker's handles to its programs and runners and runs no listener of their exit. The main thread lives on until the worker has ended, for up to 1 second (`WORKER_END_MS` in `src/run-ending.ts`). A program that still runs keeps its id through that time. The id of one that has ended is free, and the guard hears of no end and still sees the tool run. A stranger that takes the id in that time counts as the program, so once the tool is gone the guard ends the stranger and what it made. The same holds for a rule runner.
+What stays open: a run that a signal or a limit of the run stops. The main thread ends the command's worker first, and Node then closes the worker's handles to its programs and runners and runs no listener of their exit. The main thread lives on until the worker has ended. A program that still runs keeps its id through that time. The id of one that has ended is free, and the guard hears of no end and still sees the tool run. A stranger that takes the id in that time counts as the program, so once the tool is gone the guard ends the stranger and what it made. The same holds for a rule runner.
 
 ## 240. Windows and macOS run before a release, not before a merge
 
@@ -910,3 +912,27 @@ Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does 
 Three lines of the text describe what stands today and change with the piece that changes it. The line on writing a rule names `lawcheck try <rule> <files>`; the piece of decision 248 writes `--rule-file` there. The lines on changed files and debt say that a check judges the changed files; the piece of decision 246 says instead that it blocks on what a change brings. The line on deleting a rule gains `scope` with decision 247.
 
 Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.
+
+## 254. A run ends by itself and does not call process.exit
+
+A run that has written its result ends the command's worker, sets the exit code and calls nothing more. Nothing of Lawcheck holds the process then, so Node ends it.
+
+A run that a signal or a limit ends says so, and then does not wait for the reader to take the rest of its output. It closes standard output and standard error, and what the reader has not taken is lost, as `process.exit` would lose it. Node has no public call for this, so the run closes the handle of the stream.
+
+What a signal makes the run say, its result as stopped or the line on standard error, waits at most 1 second for a reader. Before, a run whose caller read neither stream waited for one forever, and only SIGKILL ended it. A limit of the run still waits for the reader of standard output, because nobody has asked the run to go and the error says what to do.
+
+One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
+
+The second is not shorter on purpose. A run that nothing holds never reaches it, but on a busy machine the end of a killed git can take more than 100 milliseconds, and the run would then call `process.exit`, which this decision avoids. A module of the user that sends or writes something once the work is done also gets that time.
+
+Why: decision [232](#232-a-run-ends-the-commands-worker-before-it-exits) ended the worker first, and runs of 0.1.0 still wrote their whole result and never ended. The thread that waits needs no worker. V8 compiles functions of the main thread on background threads. When such a thread needs memory while a collection runs and the heap is far past its limit, it asks the main thread to collect and waits. `process.exit` ends the background threads before it lets go of the heap, so the main thread waits for the thread that waits for it. A large result makes this likely, because its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, and that frees the thread.
+
+A native stack shows both sides: the main thread in `WorkerThreadsTaskRunner::Shutdown` under `process.exit`, and a V8 thread in `CollectionBarrier::AwaitCollectionBackground` under `ConcurrentBaselineCompiler`. Test 1900 brings a run into that state. There the code before never ended in 10 of 69 runs, 0.1.0 in 13 of 50, and this code in none of 279, on Node 24.0.0 and 24.24.0. The fault is Node's (nodejs/node#54918, open). From 24.1.0 on, Node compiles more in the background than 24.0.0 does, so it meets the fault more easily.
+
+The 1 second for a worker that does not end is gone. `process.exit` waits for the same worker, so the call could end nothing sooner, and it could start the wait described here.
+
+What stays open:
+
+- A process that something else holds can still meet the fault.
+- In that second the module still runs. When it fails with an error nobody catches, Node ends the process with exit 1, also after a check that passed.
+- Node drops the listeners of signals while it lets go of the heap. A signal in those milliseconds ends the process as that signal does, with no exit code of Lawcheck. The result is whole by then.

@@ -1,4 +1,4 @@
-// Starts Lawcheck as a caller that is late to take its standard error, and passes on both streams and the exit code. `result` takes standard error one second after standard output holds the whole JSON result, `exit` once Lawcheck has ended, and `line` takes it up to the first line break, then no more until Lawcheck has ended. A signal it gets goes on to Lawcheck.
+// Starts Lawcheck as a caller that is late to take its standard error, and passes on both streams and the exit code. `result` takes standard error one second after standard output holds the whole JSON result, `exit` once Lawcheck has ended, `line` takes it up to the first line break, then no more until Lawcheck has ended, and `signal` takes neither stream until Lawcheck has ended, and sends it a SIGTERM once a part of the result waits to be taken. A signal it gets goes on to Lawcheck.
 import { spawn } from 'node:child_process';
 import { writeSync } from 'node:fs';
 
@@ -26,8 +26,14 @@ child.stderr.on('data', (chunk) => {
 });
 child.once('exit', take);
 
+if (takes === 'signal') {
+  child.stdout.pause();
+  child.stdout.once('readable', () => child.kill('SIGTERM'));
+  child.once('exit', () => child.stdout.on('data', (chunk) => pass(1, chunk)));
+}
+
 let result = '';
-child.stdout.on('data', (chunk) => {
+if (takes !== 'signal') child.stdout.on('data', (chunk) => {
   pass(1, chunk);
   if (takes !== 'result') return;
   result += chunk;

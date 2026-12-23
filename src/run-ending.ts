@@ -4,12 +4,20 @@ import { safeJson, safeText } from './core/text/escapes.js';
 import { hiddenJson, hide } from './keys.js';
 import { renderErrors } from './output/errors.js';
 
-const WORKER_END_MS = 1_000;
+// How long a process whose run is over may take to end by itself, when something Lawcheck did not start holds it, such as a module of NODE_OPTIONS with a timer; and how long a run that a signal ends waits for the readers of its last words. A shorter time would call process.exit, which can wait forever, on a busy machine where the end of a killed git takes longer, and would cut what such a module sends or writes at the end.
+const LEAVE_MS = 1_000;
 
 // macOS reports a write to a pipe whose reader closed as ENOTCONN, as well as EPIPE.
 export function readerGone(error: unknown): boolean {
   const code = codeOf(error);
   return code === 'EPIPE' || code === 'ENOTCONN';
+}
+
+// Bytes that a reader has not taken hold the process for as long as that reader likes, and Node has no public call that gives up on them: destroy() of a standard stream leaves its handle open. A run that leaves waits for no reader, so it closes the handle, and what was not taken is lost, as it is when process.exit ends the process.
+function letGo(stream: NodeJS.WriteStream): void {
+  if (stream.writableLength === 0) return;
+  stream.on('error', () => undefined);
+  Reflect.get(stream, '_handle')?.close?.();
 }
 
 export interface Started {
@@ -48,6 +56,7 @@ export class RunEnding {
     this.isWriting = true;
     process.stdout.on('error', () => undefined);
     process.stdout.write(bytes, (error) => {
+      if (this.isLeaving) return;
       if (!error || readerGone(error)) return this.end(code);
       const cause = codeOf(error) ?? 'an error';
       const { code: lost, message } = fileUnwritable(null, { message: `standard output cannot be written (${cause}), so the result is lost` });
@@ -67,9 +76,13 @@ export class RunEnding {
   }
 
   signalled(signal: string): void {
+    // The code of a run that leaves is settled, so a line that says a signal stopped it would be false.
+    if (this.isLeaving) return;
     // The result is written whole, so its code stands; only lines that rules printed are left behind.
     if (this.ended !== null) return this.exit(this.ended);
     this.fail(stoppedBy(signal));
+    // A caller that reads neither stream never takes the message, and whoever sent the signal wants the run gone.
+    setTimeout(() => this.exit(2), LEAVE_MS).unref();
   }
 
   private end(code: number): void {
@@ -77,11 +90,17 @@ export class RunEnding {
     this.ended = code;
   }
 
-  // process.exit joins the command's worker from inside native code, and a worker with a large heap takes that long to end; a compile of V8 in the background that waits meanwhile for the main thread to collect its heap then waits forever, and the process never exits (seen on Node 24.22 after a result of 8 MB). So the worker ends first, while the main thread still answers V8, and process.exit has nothing left to join.
+  // process.exit ends the background threads of V8 before it lets go of the heap. A thread that is compiling code of the main thread and needs memory waits for the main thread to collect its heap, the main thread waits for the thread, and the process never ends; a large result makes it likely, since its bytes count as memory of the main thread. A process that runs out of work lets go of the heap first, which frees such a thread. So the run ends its worker, which is the last thing that holds the process, and leaves the end to Node.
   private exit(code: number): void {
     if (this.isLeaving) return;
     this.isLeaving = true;
-    setTimeout(() => process.exit(code), WORKER_END_MS);
-    void this.started.endWorker().then(() => process.exit(code));
+    process.exitCode = code;
+    void this.started.endWorker().then(() => this.leave(code));
+  }
+
+  private leave(code: number): void {
+    letGo(process.stdout);
+    letGo(process.stderr);
+    setTimeout(() => process.exit(code), LEAVE_MS).unref();
   }
 }
