@@ -10,6 +10,8 @@ const PASSED = 'lawcheck: PASS  1 changed file (against main), 1 waiver, 1 revie
 
 interface Case {
   name: string;
+  // The case proves that the tool waits.
+  realClock?: true;
   respond: (http: Http) => (request: Recorded) => Reply;
   extra?: string;
   expect: (result: { stdout: string; stderr: string; code: number | null; ms: number }, fake: Fake, http: Http) => void;
@@ -70,6 +72,7 @@ const CASES: Case[] = [
   },
   {
     name: 'HTTP 429 once',
+    realClock: true,
     respond: (http) => (request) => (request.index === 0 ? { status: 429, body: '{}' } : http.reply(defaultAnswer(request.prompt))),
     expect: (result, fake) => {
       assert.equal(result.stdout, SECOND.replace('1 reviewer call', '2 reviewer calls'));
@@ -137,7 +140,7 @@ async function answers(http: Http): Promise<void> {
           async (fake) => {
             await withR(async (r) => {
               write(r, F_PATH, F);
-              const result = await run(r, fake, ['--review', '--base', 'main'], { env: http.env(fake) });
+              const result = await run(r, fake, ['--review', '--base', 'main'], { env: http.env(fake), expect: { realClock: one.realClock === true } });
               try {
                 one.expect(result, fake, http);
                 assert.equal(result.stderr, `lawcheck: 1 reviewer call to ${http.provider}\n`);

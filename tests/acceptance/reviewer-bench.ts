@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeFakeClaude } from './fake-reviewer.ts';
 import { pathWith, write } from './helpers.ts';
+import { looked } from '../harness/time.ts';
 
 export const UNREACHABLE = 'src/core/refund.ts  error[reviewer-unreachable]  ';
 
@@ -29,14 +30,7 @@ export function claudeEnv(dir: string, mode: string, extra: NodeJS.ProcessEnv = 
 
 export const CLAUDE_CONFIG = 'reviewer:\n  provider: claude-code\n  model: test-model\n';
 
-export async function waitFor(condition: () => boolean, ms: number): Promise<boolean> {
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    if (condition()) return true;
-    await new Promise((done) => setTimeout(done, 50));
-  }
-  return condition();
-}
+export const waitFor = (condition: () => boolean, ms: number): Promise<boolean> => looked(condition, ms);
 
 // Each script prints the id of the program it starts. holder.mjs stays running with its child below it; leave.mjs ends and leaves its child running, detached, as cmd.exe leaves what it started on Windows.
 export const HOLDER = "import { spawn } from 'node:child_process';\nconst c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });\nprocess.stdout.write(String(c.pid) + '\\n');\nsetInterval(() => {}, 1000);\n";

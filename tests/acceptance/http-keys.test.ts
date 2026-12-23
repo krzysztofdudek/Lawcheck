@@ -9,6 +9,7 @@ import { F, F_PATH, lawcheck, pathWith, run, SECOND, withR, write } from './help
 import { fakeWrites, testFolder } from '../harness/tool.ts';
 import { RESEND_LEFT_BOUND_MS, RESEND_REPLY_DELAY_MS } from '../numbers.ts';
 import { after, configOf, failedWith } from './http-bench.ts';
+import { lateBy } from '../harness/time.ts';
 
 function placeless(stdout: string, message: string, next: string): string {
   return `lawcheck: ERROR  1 error\n\nerror[reviewer-unreachable]  ${message}\n  why:  ${whyOf('reviewer-unreachable')}\n\nnext: ${next}\n`;
@@ -198,7 +199,7 @@ test('test 411: the timeout bounds a request and its resend', async () => {
       },
       name === '429' ? () => reply : async (request) => {
         if (request.index === 0) {
-          await new Promise((done) => setTimeout(done, RESEND_REPLY_DELAY_MS));
+          await lateBy(RESEND_REPLY_DELAY_MS);
           return { close: true };
         }
         return { hang: true };

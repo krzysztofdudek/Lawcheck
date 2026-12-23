@@ -11,6 +11,7 @@ import { CLI, platformSkip, startProgram } from '../harness/tool.ts';
 import type { Expect, Running } from '../harness/tool.ts';
 import { LIMITS_STOPPED_MS } from '../numbers.ts';
 import { run } from './support.ts';
+import { looked } from '../harness/time.ts';
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
@@ -23,11 +24,7 @@ function start(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}, expect:
 }
 
 async function until(condition: () => boolean, what: string, ms = 30_000): Promise<void> {
-  const deadline = Date.now() + ms;
-  while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((done) => setTimeout(done, 20));
-  }
+  if (!(await looked(condition, ms))) throw new Error(`timed out waiting for ${what}`);
 }
 
 async function stop(running: Running, signal: (typeof SIGNALS)[number]): Promise<void> {

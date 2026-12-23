@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { availableParallelism } from 'node:os';
 import { LIMITS_VARIABLE, platformSkip, waitUntil } from '../harness/tool.ts';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -276,7 +277,8 @@ function manyRules(dir: string, rules: Record<string, string>): string {
 
 test('test 1400: the script rules of a check run in fewer runners than there are rules, and each rule gives the findings it gives when it is the only rule', async () => {
   await inTemp(async (dir) => {
-    const ids = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8'];
+    // More rules than a run may ever have runners, so they share runners however slowly the runners start.
+    const ids = Array.from({ length: Math.max(8, availableParallelism() + 1) }, (_, at) => `r${at + 1}`);
     const rule = (id: string) => `let calls = 0;\nexport function check({ files: [file] }) { return [{ message: \`${id} call \${++calls} on \${file.path} in \${process.pid}\` }]; }\n`;
     const repo = manyRules(dir, Object.fromEntries(ids.map((id) => [id, rule(id)])));
     const run = await lawcheck(repo, ['check', '--full', '--json']);
@@ -287,7 +289,7 @@ test('test 1400: the script rules of a check run in fewer runners than there are
       ids.flatMap((id) => [`${id} src/a.ts ${id} call 1 on src/a.ts`, `${id} src/b.ts ${id} call 2 on src/b.ts`]).sort(),
     );
     const runners = new Set(findings.map((finding) => / in (\d+)$/.exec(finding.message)![1]));
-    assert.ok(runners.size < ids.length, `the 8 rules ran in ${runners.size} runners`);
+    assert.ok(runners.size < ids.length, `the ${ids.length} rules ran in ${runners.size} runners`);
     for (const id of ids) assert.equal(new Set(findings.filter((finding) => finding.rule === id).map((finding) => / in (\d+)$/.exec(finding.message)![1])).size, 1, `${id} judged both files in one runner`);
   });
 });

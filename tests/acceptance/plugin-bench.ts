@@ -7,6 +7,7 @@ import type { Run, Running } from './helpers.ts';
 import { fakeWrites, startHook } from '../harness/tool.ts';
 import type { HookOptions } from '../harness/tool.ts';
 import { installedLawcheck, packageRunner } from '../harness/fakes.ts';
+import { looked } from '../harness/time.ts';
 
 export const PLUGIN = join(ROOT, 'plugin');
 export const HOOK = join(PLUGIN, 'hooks', 'lawcheck-hook.mjs');
@@ -134,10 +135,6 @@ export function json(run: HookRun, expected: unknown, what = ''): void {
   assert.deepEqual(run.json, expected, what);
 }
 
-export async function ended(...pids: number[]): Promise<boolean> {
-  for (let i = 0; i < 30; i++) {
-    if (!pids.some(alive)) return true;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return false;
+export function ended(...pids: number[]): Promise<boolean> {
+  return looked(() => !pids.some(alive), 3_000);
 }
