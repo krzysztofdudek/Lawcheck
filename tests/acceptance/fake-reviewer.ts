@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileS
 import { join } from 'node:path';
 import { programDir } from './helpers.ts';
 import { lateBy } from '../harness/time.ts';
+import { CODEX_LINES, refusedByService } from '../release/refusals.ts';
 
 export const FAILED_MESSAGE = 'the message says neither what happened nor what to do next';
 
@@ -150,7 +151,7 @@ export async function startFake(respond: Responder = defaultResponder): Promise<
         inFlight--;
         recorded.end = Date.now();
       };
-      await send(await fake.respond(recorded, fake), { req, res, recorded, ended });
+      await send(refusedByService(recorded.path, recorded.body) ?? (await fake.respond(recorded, fake)), { req, res, recorded, ended });
     });
   });
   server.on('connection', (socket) => {
@@ -188,6 +189,8 @@ const { spawn } = require('node:child_process');
 const envelope = ${JSON.stringify(name === 'claude')};
 const mode = process.env.FAKE_${upper}_MODE || 'answer';
 const args = process.argv.slice(2);
+const configured = process.env.FAKE_${upper}_MCP ?? ${JSON.stringify(name === 'copilot' ? '{"mcpServers":{}}' : '[]')};
+${name === 'codex' ? CODEX_LINES : 'const listed = configured;'}
 if (args[0] === 'mcp' && args[1] === 'list' && args[2] === '--json') {
   if (process.env.FAKE_${upper}_LISTED) require('node:fs').appendFileSync(process.env.FAKE_${upper}_LISTED, 'listed\\n');
   if (process.env.FAKE_${upper}_LIST_DELAY) require('node:child_process').execFileSync(process.execPath, ['-e', 'setTimeout(() => {}, ' + Number(process.env.FAKE_${upper}_LIST_DELAY) + ')']);
@@ -195,7 +198,7 @@ if (args[0] === 'mcp' && args[1] === 'list' && args[2] === '--json') {
     process.stderr.write('no config\\n');
     process.exit(2);
   }
-  process.stdout.write(process.env.FAKE_${upper}_MCP ?? ${JSON.stringify(name === 'copilot' ? '{"mcpServers":{}}' : '[]')});
+  process.stdout.write(listed);
   process.exit(0);
 }
 const at = Date.now();

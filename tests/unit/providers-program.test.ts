@@ -46,7 +46,7 @@ test('test 406: the working folder and the folder aside are gone when the call e
     const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
     env.PATH = `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`;
     env.FAKE_GEMINI_RECORD = record;
-    const asked = await geminiCli({ ...DEFAULT_CONFIG, provider: 'gemini-cli', timeout: 300, parallel: 1, temperature: null }, env, { hide, lifetime }).ask('a prompt');
+    const asked = await geminiCli({ ...DEFAULT_CONFIG, provider: 'gemini-cli', timeout: 300, parallel: 1 }, env, { hide, lifetime }).ask('a prompt');
     assert.ok('answer' in asked, JSON.stringify(asked));
     const seen = JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; cwd: string; stdin: string };
     assert.equal(seen.stdin, 'a prompt');

@@ -36,7 +36,7 @@ Lawcheck sends `POST <address>/api/chat` with no API key. The default `<address>
 
 - `stream: false`;
 - `format: json`;
-- `options`, which holds the temperature.
+- `options`, which holds the temperature: the setting `temperature`, or 0 without it.
 
 Lawcheck reads the answer from `message.content`. The setting `model` names a model that the server has downloaded. Lawcheck cuts off a call to `ollama` after 300 seconds, unless the setting `timeout` gives another limit.
 
@@ -69,7 +69,7 @@ The program uses its own sign-in, or one of the variables `ANTHROPIC_API_KEY`, `
 
 Lawcheck runs `codex exec` in a read-only sandbox, with no saved session and no rules files. For the call, Lawcheck switches off the shell, image, sub-agent, goal, hook, plugin, app and web search tools of codex. Codex calls the model provider that your `~/.codex/config.toml` sets.
 
-Lawcheck runs `codex mcp list --json` once a run. For the call, it switches off each MCP server that this list names. Lawcheck cannot switch off a server whose name holds a character other than a letter, a digit, `_` or `-`. While such a server is on, Lawcheck refuses to call codex.
+Lawcheck runs `codex mcp list --json --disable plugins` once a run. For the call, it switches off each MCP server that this list names. The MCP servers that a plugin of codex brings are off with the plugin. Lawcheck cannot switch off a server whose name holds a character other than a letter, a digit, `_` or `-`. While such a server is on, Lawcheck refuses to call codex.
 
 The program uses its own sign-in, or one of the variables `OPENAI_API_KEY` and `CODEX_API_KEY`.
 
@@ -112,7 +112,7 @@ With `LAWCHECK_REVIEWER_ENDPOINT` set, Lawcheck sends the requests of all five H
 - `google` adds `/models/<model>:generateContent`;
 - `ollama` adds `/api/chat`. Its address is the server alone: an `http:` or `https:` address with no path.
 
-Each request carries two things: the prompt as one user message, and the temperature.
+Each request carries the prompt as one user message. It carries a temperature when the setting `temperature` gives one. Without the setting, a request to `ollama` carries 0, and a request to the other four carries none ([Settings](config.md#reviewer)).
 
 Lawcheck follows no redirect. It counts a reply over 4 MiB as a failed request.
 

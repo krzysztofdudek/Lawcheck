@@ -29,7 +29,8 @@ export interface ReviewerConfig {
   provider: ProviderName | null;
   model: string | null;
   timeout: number;
-  temperature: number | null;
+  // Absent unless it is set, and then a request carries none: many models refuse any temperature but their own.
+  temperature?: number;
   maxChars: number;
   parallel: number;
   maxCalls: number;
@@ -41,7 +42,6 @@ export const DEFAULT_CONFIG: ReviewerConfig = {
   provider: null,
   model: null,
   timeout: 60,
-  temperature: 0,
   maxChars: 50000,
   parallel: 4,
   maxCalls: 100,

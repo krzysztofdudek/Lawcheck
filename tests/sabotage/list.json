@@ -1918,5 +1918,37 @@
     "find": "    if (this.stopped) return;\n    this.stopWith(item);",
     "replace": "    this.stopWith(item);",
     "killedBy": "test 2444: a run that a limit ends gives that one result, though its command finishes or crashes while the caller has not taken it"
+  },
+  {
+    "id": "temperature-default-sent",
+    "promise": "test 2480",
+    "file": "src/core/settings/settings.ts",
+    "find": "  timeout: 60,\n",
+    "replace": "  timeout: 60,\n  temperature: 0,\n",
+    "killedBy": "test 2480: a request carries a temperature only when one is set, and ollama gets 0 without the setting"
+  },
+  {
+    "id": "ollama-temperature-left-out",
+    "promise": "test 2480",
+    "file": "src/core/settings/reviewer.ts",
+    "find": "config.temperature = 0;",
+    "replace": "config.temperature = undefined;",
+    "killedBy": "test 2480: a request carries a temperature only when one is set, and ollama gets 0 without the setting"
+  },
+  {
+    "id": "temperature-refusal-unnamed",
+    "promise": "test 2481",
+    "file": "src/adapters/providers/http.ts",
+    "find": "/temperature/i.test(message ?? '')",
+    "replace": "message === ''",
+    "killedBy": "test 2481: a service that refuses the temperature the user set is answered with the setting to take out, and another refusal is not"
+  },
+  {
+    "id": "codex-plugin-servers-listed",
+    "promise": "test 2483",
+    "file": "src/adapters/providers/codex.ts",
+    "find": "'--json', '--disable', 'plugins']",
+    "replace": "'--json']",
+    "killedBy": "test 2483: codex starts no MCP server of the user: the plugins are off, and a server of the configuration is switched off by name"
   }
 ]

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { F, F_PATH, pathWith, run, SECOND, withR, write } from './helpers.ts';
-import { configOf, fakeEnv, named, PROGRAMS, type Program } from './program-bench.ts';
+import { configOf, fakeEnv, named, PROGRAMS, record, type Program } from './program-bench.ts';
+import { PLUGIN_SERVER } from '../release/refusals.ts';
 import { benchOf, casesOf, heldOutput, pastTimeout } from './program-cases.ts';
 
 async function programCases(program: Program): Promise<void> {
@@ -32,4 +33,20 @@ test('test 409: a copilot inside the folder of the VS Code extension is passed o
     assert.equal(result.code, 1);
     assert.ok(!existsSync(join(dir, 'stub.txt')));
   }, configOf('copilot-cli'));
+});
+
+test('test 2483: codex starts no MCP server of the user: the plugins are off, and a server of the configuration is switched off by name', async () => {
+  const program = PROGRAMS[0]!;
+  for (const servers of [[], ['configured']]) {
+    await withR(async (r, dir) => {
+      write(r, F_PATH, F);
+      const env = fakeEnv(program, dir, 'answer', { FAKE_CODEX_MCP: JSON.stringify(servers.map((name) => ({ name, enabled: true }))) });
+      const result = await run(r, null, ['--review', '--base', 'main'], { env });
+      assert.equal(result.stdout, SECOND);
+      const { args } = record(dir);
+      assert.deepEqual(args, program.args(null, args, servers));
+      assert.equal(args[args.indexOf('plugins') - 1], '--disable');
+      assert.ok(!args.join(' ').includes(PLUGIN_SERVER), args.join(' '));
+    }, configOf('codex'));
+  }
 });

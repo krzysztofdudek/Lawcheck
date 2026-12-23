@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { CODEX_LINES, refusedByService } from './refusals.ts';
 import { startTool, started, type Env, type StartTool } from './start.ts';
 
 // The reviewers that can be asked for real, and the way to each: a program on PATH that is signed in, or an address given in a variable. The other three are held by the stand-ins of the daily tests.
@@ -114,11 +115,12 @@ export function askReal({ root, reviewer, env, start }: Omit<Question, 'model'>)
 
 const PASS = '{"verdict":"pass","findings":[]}';
 
-// A program that writes down how it was called and what it was given, and answers pass. codex first asks it for its MCP servers.
+// A program that writes down how it was called and what it was given, and answers pass. codex is first asked for its MCP servers, and refuses what the real one refuses.
 function standInProgram(folder: string, name: string, log: string): void {
   const script = join(folder, `${name}.cjs`);
-  const record = `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args: process.argv.slice(2), text }) + '\\n');`;
-  writeFileSync(script, `let text = '';\nprocess.stdin.on('data', (chunk) => (text += chunk)).on('end', () => {\n  ${record}\n  process.stdout.write(process.argv[2] === 'mcp' ? '[]' : ${JSON.stringify(PASS)});\n});\n`);
+  const record = `require('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, text }) + '\\n');`;
+  const start = `const args = process.argv.slice(2);\nconst configured = '[]';\n${name === 'codex' ? CODEX_LINES : 'const listed = configured;\n'}`;
+  writeFileSync(script, `${start}let text = '';\nprocess.stdin.on('data', (chunk) => (text += chunk)).on('end', () => {\n  ${record}\n  process.stdout.write(args[0] === 'mcp' ? listed : ${JSON.stringify(PASS)});\n});\n`);
   writeFileSync(join(folder, name), `#!/usr/bin/env node\nrequire(${JSON.stringify(script)});\n`);
   chmodSync(join(folder, name), 0o755);
   if (process.platform === 'win32') writeFileSync(join(folder, `${name}.cmd`), `@"${process.execPath}" "${script}" %*\r\n`);
@@ -127,7 +129,7 @@ function standInProgram(folder: string, name: string, log: string): void {
 // The headers Lawcheck sets itself. The others are of Node and differ between its versions.
 const OWN_HEADERS = ['content-type', 'authorization', 'x-api-key', 'anthropic-version'];
 
-// A service that writes down each request and answers pass in every form at once.
+// A service that writes down each request, refuses what the real ones refuse, and answers pass in every form at once.
 async function standInService(seen: string[]): Promise<{ url: string; close: () => void }> {
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -136,6 +138,8 @@ async function standInService(seen: string[]): Promise<{ url: string; close: () 
       const body = Buffer.concat(chunks).toString('utf8');
       seen.push(JSON.stringify({ path: request.url, headers: OWN_HEADERS.map((name) => request.headers[name] ?? null), body }));
       response.setHeader('content-type', 'application/json');
+      const refused = refusedByService(request.url ?? '', body);
+      if (refused !== null) return void response.writeHead(refused.status).end(refused.body);
       response.end(JSON.stringify({ content: [{ type: 'text', text: PASS }], choices: [{ message: { content: PASS } }], message: { content: PASS } }));
     });
   });

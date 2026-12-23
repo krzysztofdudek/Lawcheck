@@ -73,7 +73,8 @@ export function codex(config: ReviewerConfig, env: Env, run: OfRun): Provider {
       args: (_aside, servers) => codexArguments(config.model, servers),
       read: plainOutput('codex', run.hide, config.from),
       prepare: async (list) => {
-        const listed = await list(['mcp', 'list', '--json']);
+        // Without the plugins, as in the call itself: codex refuses the call when it switches off a server that only a plugin brings.
+        const listed = await list(['mcp', 'list', '--json', '--disable', 'plugins']);
         if ('failure' in listed) return { failure: `codex could not list its MCP servers: ${listed.failure}`, resend: false, fix: listed.fix };
         return codexServers(listed.answer);
       },

@@ -1030,3 +1030,27 @@ Every rule has one guard. The setup skill writes no script for a written rule th
 Why: a second guard of the same rule finds nothing new. Each breach shows twice, and a change of the rule has to be made in two places.
 
 What it gives up: `lawcheck check` alone does not show a breach of such a rule. When the project later switches the linter's rule off, or takes the linter out of its checks, nothing stops the breach, and Lawcheck does not say so.
+
+## 259. A request carries a temperature only when the user sets one
+
+Without the setting `temperature`, Lawcheck sends none to `anthropic`, `openai`, `google` and `openai-compatible`. Only `ollama` keeps 0 as the default. A service that refuses the temperature of the user is answered with a next step that names the place of the setting.
+
+Before, every request carried 0. What the services say of it, read on 2026-12-23:
+
+| Service | A temperature of 0 |
+|---|---|
+| Anthropic | HTTP 400 on Claude 4.7 and later. The API version `2026-10-21` refuses the parameter on every model, at any value |
+| OpenAI | an error on the GPT-5 and GPT-6 models with any reasoning effort but `none`; some of them have no `none` |
+| Google | ignored by Gemini 3.5 and later and by Gemini 4, which may refuse it in a later generation. For Gemini 3, Google strongly recommends the default of 1 |
+| `openai-compatible` | whatever the server and the model behind it do |
+| Ollama | taken by every model, and advised for answers in JSON. Without it, a model runs at the value of its own file, or at 0.8 |
+
+Not taken: a list of the models that refuse it. Each new model would make the list wrong, and `openai-compatible` can hold any model. Nor does Lawcheck send the request again without the temperature, because it would then ignore a setting of the user without a word, and spend a second call.
+
+What it gives up: a model that takes 0 answers with more variation when the user sets nothing. The review hash covers no setting, so a recorded pass stays valid.
+
+## 260. The MCP servers of codex are listed as the call sees them
+
+`codex mcp list --json` also names the servers that plugins bring. The call switches the plugins off, and codex then refuses `-c mcp_servers.<name>.enabled=false` for a server that no configuration holds. So Lawcheck lists with `--disable plugins`, as it calls. Only the servers of the configuration are left, and each is switched off by name.
+
+Tried on 2026-12-23 with a server in the configuration and one in a plugin, each of which leaves a file when it starts: with codex-cli 0.147.0, 0.171.0 and 0.180.0 neither starts, and without the switches both do. Versions up to 0.139.0 already stop at the flag `--disable view_image`.

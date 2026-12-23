@@ -228,10 +228,9 @@ function anthropicRequest(request: Recorded): void {
   assert.equal(request.headers['x-api-key'], 'k1');
   assert.equal(request.headers['anthropic-version'], '2023-06-01');
   assert.equal(request.headers['content-type'], 'application/json');
-  assert.deepEqual(Object.keys(request.json), ['model', 'max_tokens', 'temperature', 'messages']);
+  assert.deepEqual(Object.keys(request.json), ['model', 'max_tokens', 'messages']);
   assert.equal(request.json.model, 'test-model');
   assert.equal(request.json.max_tokens, 8192);
-  assert.equal(request.json.temperature, 0);
   assert.deepEqual(request.json.messages, [{ role: 'user', content: PROMPT_F }]);
   assert.ok(!JSON.stringify(request.headers).includes('k3'));
 }
