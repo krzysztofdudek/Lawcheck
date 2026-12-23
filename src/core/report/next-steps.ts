@@ -15,6 +15,11 @@ export function thenCheck(step: string): string {
   return thenRun(step, CHECK);
 }
 
+// No type lists a rule about the whole project, so where such a rule spends too much, the step names the rule and never the types. What a rule is about is the user's to change.
+export function thriftyRule(rule: string, step: string): string {
+  return thenCheck(`make the rule ${rule} ${step}, or ask the user to change its scope`);
+}
+
 export function thenAgain(step: string, command: string): string {
   return thenRun(step, `lawcheck ${command} again`);
 }
@@ -57,13 +62,15 @@ export function checkStep(key: string, from: SettingPlaces | undefined): string 
 }
 
 interface Asker {
-  types: string;
+  // Null for a rule about the whole project, which no type lists.
+  types: string | null;
   keep: string;
 }
 
 function askerOf(what: string): Asker | null {
-  const asker = / for the (script rule|companion of the reviewer rule) ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(what);
+  const asker = / for the (script rule|companion of the reviewer rule|project-wide rule) ([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(what);
   if (asker === null) return null;
+  if (asker[1] === 'project-wide rule') return { types: null, keep: `keep the rule ${asker[2]}` };
   const script = asker[1] === 'script rule';
   return {
     types: `the types whose files the ${script ? 'script' : 'reviewer'} rule ${asker[2]} judges`,
@@ -71,9 +78,10 @@ function askerOf(what: string): Asker | null {
   };
 }
 
-// The types a step reads files for, as its name says it.
-export function typesRead(what: string): string {
-  return askerOf(what)?.types ?? 'the types whose may_use is in force';
+// The next step where no one file is too much for the step, and all of them are.
+export function lessOfAll(what: string): string {
+  const { types, keep } = askerOf(what) ?? { types: 'the types whose may_use is in force', keep: '' };
+  return types === null ? `${keep} from reading so much` : `narrow ${types} in .lawcheck/law.yaml`;
 }
 
 // The next step where one file is too much for the step that reads it.
@@ -83,6 +91,10 @@ export function withoutFile(file: string, what: string): string {
   }
   const asker = askerOf(what);
   const call = /^(?:reading|resolving) the (tree|uses)\b/.exec(what)?.[1];
+  if (asker?.types === null) {
+    const asked = call ?? (what.startsWith(`reading ${file} `) ? 'read' : null);
+    return `${asker.keep} from ${asked === null ? 'reading' : `calling ${asked}() on`} ${file}`;
+  }
   // Only explain --tree reads a tree no rule asked for, and it reads any file, whatever its type.
   if (what.startsWith('printing the tree') || (call === 'tree' && asker === null)) return 'take a smaller file of the same language';
   if (call === undefined) {

@@ -885,15 +885,23 @@ What it gives up: a change may touch a file and leave its old breaches. There is
 
 ## 247. A rule about the whole project says so in the law
 
-(not built yet)
-
 A rule with `scope: project` runs once in each check of the change, `--full` and `--strict`, and in no check of named files. Its `check` gets every regular file git lists below the root in `files`, and asks for a text with `read()`, as every rule asks for `tree()` and `uses()`. No type lists it. Its findings are never debt: an enforced one blocks every check until the project keeps the rule. A finding that names no file stands at the rule's line of the law, as `uses-not-read` stands at the line of its type.
 
 Why the law and not the rule's file: a reader of the law sees what a rule judges, a change of it is named in the note, and Lawcheck knows it before it loads the module. Why `read()` and no `text`: a rule that checks whether a file is there would otherwise pay for every text of the repository.
 
+- **An empty change runs it too.** "Every check of the change" is the promise, and a check on the main branch, where nothing differs from the base, is where a project that a merge broke would else pass in silence.
+- **The change may not be to blame.** The first line counts these findings apart. The `next:` line says to make the project keep the rule, names no place of the law to edit, and comes after every error of the change itself. A note names each such rule that blocks, also when its finding is in a file of the change: the change may have touched another line of that file, and nothing compares these findings with the base. So the note says "may be older" and no more. For a program, `scope` of each finding is `project` or `file`, in the JSON of `check` and `try` and in the properties of a SARIF result, because `debt: false` alone reads as "the change brought it".
+- **One file at a time.** The rule gets a list of paths and types, sent once to each runner. The tool reads one file, answers, waits until the answer has left its process, and lets the text, the tree and the uses go before the next, whatever one rule asks for at once and however many rules ask. So the run holds one text of the project at a time. What a rule keeps is in its own process, which the limit of the run does not count (decision 245), and the guard of the system's free memory watches it.
+- **What counts as the rule's time.** Its 120 seconds stand still while its asks wait for their turn or are read, and run while an answer is on its way to it. A rule that computes without end takes no answer, so a clock that stood still until then would never stop it.
+- **A limit names the rule.** No type lists such a rule, so where it reads too much, takes too long, or finds more than all the others, the `next:` line names it and never the types. Its code is the agent's to edit. Its `scope` is the user's to change, and the line says so.
+- **Before the portions.** Letting a file go lets go of all that the reader holds, so these rules run before the first portion and never during one. Every rule that crashes, of both kinds, is still named.
+- **No answer is kept.** Two asks for one file at once share an answer. A later ask reads the file again, because keeping it would hold every text a rule once looked at.
+- **Named files.** A check of named files does not run them, and a note counts them. It calls no waiver of such a rule unused there.
+- **Under `try`** a rule of the law says by its `scope` what it is about, and paths are refused for it. A file given with `--rule-file` has no entry to say it, so `--project` does. Only files with a finding have a run in the JSON, since a run for each of a hundred thousand files would say nothing.
+
 ## 248. A law from a folder, and a rule from a file
 
-`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names or on paths. `--project`, for a rule about the whole project, comes with the piece of decision 247. All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
+`check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck` is. `try --rule-file <file>` runs a script rule that no law holds, on the types `--types` names or on paths. `--project` says that the rule is about the whole project ([decision 247](#247-a-rule-about-the-whole-project-says-so-in-the-law)). All of them go the way of `--law-from`: the rules load from a copy in `.lawcheck/.local/` that the run removes, so a rule reads no more than before (I-runner-1), and an error names the file the user gave. Settings and passes stay the repository's. Nothing is recorded, so `--law` does not go with `--review`, and a missing review is a warning.
 
 Why: a candidate law was measured by copying it over `.lawcheck/law.yaml`, and a run stopped half-way left it there. Agents that write rules side by side each needed a clone, because `try` wanted an entry in the one law. A reviewer rule needs its `why` and its context from a law, so it is tried with `--law` and not from a file alone.
 
@@ -917,9 +925,7 @@ A pattern with a slash inside a brace means the patterns it writes out, so `{app
 
 ## 252. `check --tap` gives every rule a result
 
-(not built yet)
-
-`check --tap` judges every file and prints TAP 14: one line for each rule of the law, then one for each code Lawcheck reports itself, always the same ones. A plain `not ok` is exactly what makes the run exit 1. A rule that has only debt, or is advisory, is `not ok` with `# TODO` and the reason; a rule that judged no file is `# SKIP`. With exit 2 there is a `Bail out!` and no line for any rule.
+`check --tap` judges every file and prints TAP 14: one line for each rule of the law, then one for each code Lawcheck reports itself, always the same ones. A plain `not ok` is exactly what makes the run exit 1. A rule that has only debt, or is advisory, is `not ok` with `# TODO` and the reason; a rule that judged no file is `# SKIP`. With exit 2 there is a `Bail out!` and no line for any rule. A missing review counts for its rule and fails its line exactly where `check --full` fails on it.
 
 Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does not fail the run, and none for a run with no result.
 
@@ -927,7 +933,7 @@ Why TAP and not JUnit: JUnit has no word for a rule that does not hold and does 
 
 `lawcheck prime` prints how to work with Lawcheck, what is the user's to decide and what an agent may do unasked, with one count of types and rules. It names no type, path, list or rule. The agent learns what holds for a file from `lawcheck explain <path>`, which the text asks for before each file it creates or changes. What a project's own instructions say about who may change the law comes first.
 
-The text says that a check blocks on what a change brings ([decision 246](#246-a-finding-the-change-did-not-bring-does-not-block)). The line on deleting a rule gains `scope` with decision 247.
+The text says that a check blocks on what a change brings ([decision 246](#246-a-finding-the-change-did-not-bring-does-not-block)). The line on deleting a rule names its `scope` too.
 
 Why: this is the owner's decision. On a law of 139 types the shortened text kept no list at all, so the largest repositories lost the boundaries first, and the whole text would take 52,102 characters. The instructions alone cost the same in every repository.
 

@@ -103,7 +103,7 @@ const DEBT = [
   ['src/core/tax.ts', 1, 'library', 'no-todo', 'TODO without an issue number', 'A TODO without an issue number gets forgotten.'],
   ['tools/release.mjs', 2, 'script', 'no-todo', 'TODO without an issue number', 'A TODO without an issue number gets forgotten.'],
 ].map(([file, line, type, rule, message, why]) => ({
-  code: rule, rule, severity: 'warning', blocking: false, debt: true, file, line, type, message, amount: null, before: null, why,
+  code: rule, rule, severity: 'warning', blocking: false, debt: true, scope: 'file', file, line, type, message, amount: null, before: null, why,
 }));
 
 test('test 41: JSON', async () => {
@@ -117,7 +117,7 @@ test('test 41: JSON', async () => {
       summary: { errors: 1, warnings: 1, debt: 3, waivers: 1, unresolved: 0 },
       findings: [
         {
-          code: 'no-console', rule: 'no-console', severity: 'error', blocking: true, debt: false,
+          code: 'no-console', rule: 'no-console', severity: 'error', blocking: true, debt: false, scope: 'file',
           file: 'src/core/discount.ts', line: 2, type: 'library',
           message: 'writes to the terminal with console.log',
           amount: null,
@@ -125,7 +125,7 @@ test('test 41: JSON', async () => {
           why: 'Only the command layer writes to the terminal.',
         },
         {
-          code: 'no-todo', rule: 'no-todo', severity: 'warning', blocking: false, debt: false,
+          code: 'no-todo', rule: 'no-todo', severity: 'warning', blocking: false, debt: false, scope: 'file',
           file: 'src/core/discount.ts', line: 3, type: 'library',
           message: 'TODO without an issue number',
           amount: null,
@@ -206,7 +206,7 @@ test('test 44: version and help', async () => {
     const version = await lawcheck(dir, ['--version']);
     assert.equal(version.stdout, '0.1.0\n');
     assert.equal(version.code, 0);
-    for (const [args, first] of [[['--help'], 'usage: lawcheck <command> [<arguments>] [--json]'], [['check', '--help'], 'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json]']] as const) {
+    for (const [args, first] of [[['--help'], 'usage: lawcheck <command> [<arguments>] [--json]'], [['check', '--help'], 'usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json | --tap]']] as const) {
       const run = await lawcheck(dir, [...args]);
       assert.equal(run.stdout.split('\n')[0], first);
       assert.equal(run.code, 0);

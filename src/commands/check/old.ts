@@ -2,6 +2,7 @@ import type { Reads } from '../../core/rule-answers/shapes.js';
 import type { RulesTime } from '../../core/doors/rules.js';
 import { settleChange, toAsk, whoFound } from '../../core/judgement/settle.js';
 import type { Settled } from '../../core/judgement/settle.js';
+import { rulesOfScope } from '../../core/law/law.js';
 import type { Report } from '../../core/report/shapes.js';
 import type { Change } from '../../steps/opening/change.js';
 import { judgeOldTexts } from '../../steps/running/portion/old-judged.js';
@@ -23,7 +24,7 @@ export async function settleOldFindings(tools: RunningTools, report: Report, set
   const { front, change: { fork, changed }, strict, time, reading } = settling;
   if (fork === null) return { uncompared: [], numbers: [] };
   const { root, law, files, read, typed, untyped, modules, copy, kinds: { scripts, reviewers } } = front;
-  const asked = whoFound(report, new Set(scripts));
+  const asked = whoFound(report, new Set(rulesOfScope(law, scripts, 'files')), new Set(rulesOfScope(law, scripts, 'project')));
   const wanted = toAsk(report, asked);
   const old = wanted.size === 0
     ? { findings: [], newLines: new Map<string, Set<number>>(), uncompared: [] }

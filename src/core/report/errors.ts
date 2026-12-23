@@ -2,7 +2,7 @@ import { firstLine } from '../text/lines.js';
 import { count, mib } from '../text/numbers.js';
 import type { ErrorCode } from './codes.js';
 import { STEP_MS } from './limits.js';
-import { thenAgain, typesRead, withoutFile } from './next-steps.js';
+import { lessOfAll, thenAgain, withoutFile } from './next-steps.js';
 import { LAW } from './paths.js';
 import type { ErrorItem } from './shapes.js';
 
@@ -66,7 +66,7 @@ export function stepTooSlow(what: string, file: string | null): ErrorItem {
 
 // Node gives the JavaScript of each of its threads a part of the memory, small in a small container or where NODE_OPTIONS says so, and ends the thread that needs more.
 export function heapFull(what: string, file: string | null): ErrorItem {
-  const step = file === null ? `narrow ${typesRead(what)} in .lawcheck/law.yaml` : withoutFile(file, what);
+  const step = file === null ? lessOfAll(what) : withoutFile(file, what);
   const next = thenAgain(`${step}, or give Node more memory (NODE_OPTIONS=--max-old-space-size)`, 'check');
   return errorItem('memory-too-large', `the run passed the memory Node gives its JavaScript while ${what}`, { file, next });
 }

@@ -436,7 +436,7 @@ A type's `paths` match a dump of data or a log.
 
 **Fix**
 
-Make the file smaller. For a law or a config over 1 MiB, shorten that file. A file that has to stay this large can be left out of the type: add a pattern that starts with `!` to the type's `paths`, such as `"!src/core/edge.ts"`. The user decides whether to leave a file out.
+Make the file smaller. For a law or a config over 1 MiB, shorten that file. When a [rule about the whole project](law.md#scope) reads the file, or names a line of it, the `next:` line names that rule. Edit the rule so it leaves the file alone, since no type decides what it reads. A file that has to stay this large can be left out of the type: add a pattern that starts with `!` to the type's `paths`, such as `"!src/core/edge.ts"`. The user decides whether to leave a file out.
 
 **Example**
 
@@ -723,7 +723,8 @@ The rule does one of these:
 - it returns something other than a list of findings;
 - it returns a message over 4,096 characters;
 - it returns a finding whose `amount` is no finite number;
-- it takes more than 30 seconds on one file.
+- it takes more than 30 seconds on one file;
+- as a [rule about the whole project](law.md#scope), it takes more than 120 seconds, or it names a file that git does not list or a line that the file does not have.
 
 A rule that imports a package installed above the root does not load.
 
@@ -766,7 +767,7 @@ A rule reports every line of a file, or a type that matches generated code lists
 
 **Fix**
 
-Edit the rule so it returns one finding for each line that breaks it. You can narrow the `paths` of the types that list it instead. The user decides whether to narrow a type.
+Edit the rule so it returns one finding for each line that breaks it. You can narrow the `paths` of the types that list it instead. The user decides whether to narrow a type. No type lists a [rule about the whole project](law.md#scope), so when most findings come from such rules, the `next:` line names the one with the most.
 
 **Example**
 
@@ -794,7 +795,7 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 **Fix**
 
-Edit the rules the error names so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type.
+Edit the rules the error names so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
 
 **Example**
 
@@ -1017,6 +1018,7 @@ The `next:` line names the step for the case. A type with a `may_use` list on it
 - For one file that a rule judges, leave the file out of the types that list the rule.
 - For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
 - For a whole run over its memory, narrow the `paths` of the types the `next:` line names. A machine with more memory helps only where this one has less than 1,792 MiB.
+- For a file that a rule about the whole project reads, edit the rule so it does not read that file.
 - For a system short of memory, free memory on the machine, or leave out the file that the error names.
 
 Lawcheck also reads a file for its uses when a script rule calls `uses()` on that file ([The uses](script-rules.md#the-uses)). The companion of a reviewer rule can call `uses()` too. The error then names that rule. Its `next:` line names the types whose files the rule judges, or says to keep the rule from calling `uses()` on the file. A rule that calls `tree()` makes Lawcheck read the [syntax tree](script-rules.md#the-syntax-tree) of the file. The error then names the rule and `tree()`. A law with no `may_use` list can end with this error too.

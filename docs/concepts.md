@@ -26,7 +26,7 @@ Example: under the law above, `src/core/receipt.ts` has the type `core`. `lawche
 
 ## Rule
 
-A rule is one requirement. It has an id, and its `why` gives the reason for it. A type lists the rules its files keep. A rule binds the files of each type that lists it, and the files of that type's subtypes. Lawcheck judges those files against the rule. Lawcheck prints the `why` beside each [finding](#finding). A rule is `enforced` unless its entry in the law says `status: advisory`. The findings of an advisory rule are warnings.
+A rule is one requirement. It has an id, and its `why` gives the reason for it. A type lists the rules its files keep. A rule binds the files of each type that lists it, and the files of that type's subtypes. Lawcheck judges those files against the rule. A rule with `scope: project` is about the whole project, and no type lists it. Lawcheck prints the `why` beside each [finding](#finding). A rule is `enforced` unless its entry in the law says `status: advisory`. The findings of an advisory rule are warnings.
 
 Example: the rule `no-console`, with `why: Only the command layer writes to the terminal.`
 

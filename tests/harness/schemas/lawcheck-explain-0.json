@@ -106,7 +106,7 @@
     {
       "properties": { "subject": { "const": "rule" } },
       "additionalProperties": false,
-      "required": ["schema", "subject", "id", "kind", "status", "why", "file", "context", "companion", "types", "files", "reviewed", "reviewer"],
+      "required": ["schema", "subject", "id", "kind", "status", "scope", "why", "file", "context", "companion", "types", "files", "reviewed", "reviewer"],
       "properties": {
         "schema": true,
         "subject": true,
@@ -115,6 +115,7 @@
         "status": { "enum": ["enforced", "advisory"] },
         "why": { "type": "string" },
         "file": { "type": ["string", "null"] },
+        "scope": { "enum": ["files", "project"] },
         "context": { "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }] },
         "companion": { "type": ["string", "null"] },
         "types": { "$ref": "#/definitions/ids" },

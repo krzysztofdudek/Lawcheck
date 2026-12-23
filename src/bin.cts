@@ -12,7 +12,9 @@ function refuse(): void {
   const error = { code: 'unsupported-environment', file: null, line: null, message, why };
   const document = { schema: 'lawcheck-error/1', result: 'error', errors: [error], findings: [], next: { command: null, text: next } };
   const lines = [`lawcheck: ERROR  ${message}`, '', `error[unsupported-environment]  ${message}`, `  why:  ${why}`, '', `next: ${next}`, ''];
-  const text = args.includes('--json') ? JSON.stringify(document, null, 2) + '\n' : lines.join('\n');
+  const bail = `TAP version 14\nBail out! unsupported-environment: ${message}\n`;
+  const plainText = command === 'check' && args.includes('--tap') ? bail : lines.join('\n');
+  const text = args.includes('--json') ? JSON.stringify(document, null, 2) + '\n' : plainText;
   process.stdout.write(text, () => process.exit(2));
 }
 

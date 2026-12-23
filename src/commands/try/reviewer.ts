@@ -57,7 +57,7 @@ function triedRun({ attempt, characters }: Attempt, { ask, findings, answer }: A
     attempt,
     verdict: left.length === 0 ? 'pass' : 'fail',
     findings: left.map(({ line, message }) => {
-      const shown = { message: cleanMessage(message), amount: null, severity };
+      const shown = { message: cleanMessage(message), amount: null, severity, scope: 'file' as const };
       return line === null ? shown : { line, ...shown };
     }),
     waived: findings.length - left.length,

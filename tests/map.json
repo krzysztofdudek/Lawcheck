@@ -2503,6 +2503,10 @@
   "src/output/sarif.ts": [
     "tests/acceptance/sarif.test.ts"
   ],
+  "src/output/tap.ts": [
+    "tests/unit/tap.test.ts",
+    "tests/acceptance/tap.test.ts"
+  ],
   "src/output/try.ts": [
     "tests/acceptance/try.test.ts",
     "tests/acceptance/try-reviewer.test.ts",
@@ -3213,6 +3217,13 @@
   "src/adapters/git/converted.ts": [
     "tests/acceptance/old-findings-git.test.ts",
     "tests/acceptance/changes.test.ts"
+  ],
+  "src/commands/check/results.ts": [
+    "tests/acceptance/tap.test.ts"
+  ],
+  "src/steps/running/project-rules.ts": [
+    "tests/acceptance/project-rules.test.ts",
+    "tests/unit/project-rules.test.ts"
   ],
   "src/adapters/readers/founds.ts": [
     "tests/acceptance/languages-rules.test.ts",

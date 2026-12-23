@@ -24,6 +24,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A script rule can be about the whole project, such as "this file must exist" or "these two lists agree". Give it `scope: project` in the law. Every check of the change runs it once and gives it all files, and it reads only the texts it asks for. An enforced one blocks until the project keeps it, whoever broke it. The first line counts its findings apart, and a note says that what breaks it may be older than the change. `lawcheck try --rule-file <file> --project` tries one before it goes into the law (`lawcheck docs write-a-script-rule`). Update Lawcheck on every machine and in CI before you write the key, because 0.1.0 stops on it.
+- Each finding in `check --json` and `try --json` has a new field `scope`, and so has each result in the `--sarif` file. It is `project` for a rule about the whole project, which can fail a change that broke nothing, and `file` for every other finding (`lawcheck docs json`).
 - A check with a base tells the findings a change brings from the old ones. Three breaches of a rule in a file that had two are one new finding, and a file that moved keeps its old ones. A new rule can be enforced from its first day, because what it finds in old text is debt. `--full` and `--json` list the old findings, and `--strict` makes errors of them. A rule that reads files itself, such as one that imports `node:fs`, is not compared: it blocks on old findings as in 0.1.0, and a note names it and the module that reads.
 - A script rule and a companion can ask `file.is('library')`. It is true for a file of that type or of a type below it, where `type === 'library'` misses the subtypes (`lawcheck docs script-rules`).
 - A finding can give a number as `amount`, such as the lines of a function. Lawcheck writes it where the message holds `{amount}`, and `check --json` and `try --json` give it as `amount`, which is null for a finding with no number.
@@ -32,6 +34,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - `lawcheck check --law <folder>` and `try --law <folder>` judge by the `law.yaml` and `rules/` of a folder shaped as `.lawcheck`, so you can try a law without copying it over the one in force. The run records nothing. The JSON of `check` holds the folder, or the ref of `--law-from`, in `scope.law`, and the JSON of `try` holds the folder in `law` (`lawcheck docs commands`).
 - `lawcheck try --rule-file <file>` runs a script rule from a file that the law does not hold yet, and `--types <ids>` runs a script rule on the files of those types. The JSON of `try` holds them in `rule_file` and `types`.
 - `lawcheck prime` now tells the agent to try a new script rule with `try --rule-file` before it goes into the law.
+- `lawcheck check --tap` judges every file and prints TAP 14 with one result for each rule of the law and for six codes of Lawcheck, so a tool that reads test results can show which rules hold. A line is a plain `not ok` only when it makes the run exit 1; debt and advisory findings are `# TODO`, and a run with exit 2 prints `Bail out!` (`lawcheck docs commands`).
 
 ### Changed
 
@@ -62,6 +65,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The `next:` line that names `lawcheck check --review` counted only the reviews that block, so the run it named could need more reviewer calls than it said, and stop at `reviewer.max_calls`. It now counts every call, those of advisory rules included.
 - The note on a changed law no longer says that a rule was taken off a type when you moved the rule to the parent type. It now says only that the rule was put on the parent. When you move a type, the note now also names each rule the type gets or loses from its new and old parents.
 - After a companion returned, `tree()` or `uses()` on a file it had kept said that its call of `check` had ended. It now names `companion`.
 - A script rule that wrote a message with a missing part to the channel of its process could end the run with `internal`. It now stops with `rule-crashed`.

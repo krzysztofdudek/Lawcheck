@@ -18,6 +18,7 @@ The law file holds at most 1 MiB, 10,000 rules and 1,000 types, subtypes include
 | `signers` | top | signer name to public key |
 | `why` | rule | one line, required |
 | `status` | rule | `enforced` or `advisory` |
+| `scope` | rule | `files` or `project` |
 | `context` | rule | paths |
 | `companion` | rule | a path |
 | `about` | type | one line |
@@ -41,7 +42,7 @@ In YAML, an anchor such as `&base` marks a value. An alias such as `*base` stand
 
 Lawcheck stops with `law-invalid` when a type holds itself through an alias. For example, a subtype `again: *source` under `source: &source` makes `source` hold itself.
 
-The law below uses every key of the table except `required`, `ignored`, `signers`, `context`, `companion`, `may_use` and `waivers`:
+The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `may_use` and `waivers`:
 
 ```yaml
 lawcheck: 0.1.0
@@ -101,7 +102,7 @@ A non-empty `required` needs at least one pattern without `!`. A pattern that br
 
 ## rules
 
-`rules` maps each rule id to its rule. Each rule has one file in `.lawcheck/rules/` (section "Rule files" below). Lawcheck judges no file against a rule that no type lists. `lawcheck explain --rule <id>` says when no type lists the rule.
+`rules` maps each rule id to its rule. Each rule has one file in `.lawcheck/rules/` (section "Rule files" below). Lawcheck judges no file against a rule that no type lists, unless the rule is about the whole project. `lawcheck explain --rule <id>` says when no type lists the rule.
 
 ### why
 
@@ -110,6 +111,20 @@ A non-empty `required` needs at least one pattern without `!`. A pattern that br
 ### status
 
 `status` is `enforced`, the default, or `advisory`. A finding of an enforced rule in the [change](concepts.md#change) is an error. An error makes the run exit 1. A finding of an advisory rule is a warning. A warning leaves the exit code at 0.
+
+### scope
+
+`scope` is `files`, the default, or `project`. A rule with `scope: project` is about the whole project: Lawcheck calls it once in each check of the change, with `--full` and `--strict` too, and gives it every file git lists. Use it for a requirement such as "this file must exist" or "these two lists agree" ([Write a rule about the whole project](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project)).
+
+An enforced one blocks every check until the project keeps the rule, whoever broke it. Its findings are never [debt](concepts.md#debt).
+
+These are `law-invalid`:
+
+- another value of `scope`;
+- a type that lists a rule about the whole project, which needs no type;
+- `scope: project` on a reviewer rule.
+
+Lawcheck 0.1.0 stops on the key, so update it on each machine and in CI before you write `scope`.
 
 ### context
 

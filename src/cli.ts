@@ -46,7 +46,8 @@ export function start(): void {
     gits.end();
     return worker.terminate();
   };
-  const ending = new RunEnding({ json: argv.includes('--json'), command, endWorker });
+  const json = argv.includes('--json');
+  const ending = new RunEnding({ json, tap: !json && command === 'check' && argv.includes('--tap'), command, endWorker });
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(signal, () => ending.signalled(signal));
   const progress = progressBuffer();
   const toGuard = new MessageChannel();

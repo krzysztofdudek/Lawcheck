@@ -64,7 +64,7 @@ test('test 1965: what try refuses about --rule-file and --types, each in its own
     write(s, 'drafts/forbidden-use.mjs', RAW);
     const refusals: [string[], string][] = [
       [['--rule-file', 'drafts/words.md', 'src'], '--rule-file takes a script rule (.mjs); a reviewer rule needs its why from a law, so try it with --law <folder>'],
-      [['--rule-file', 'drafts/no-log.mjs'], 'say what to try it on: paths, or --types <ids>'],
+      [['--rule-file', 'drafts/no-log.mjs'], 'say what to try it on: paths, --types <ids>, or --project for a rule about the whole project'],
       [['--rule-file', 'drafts/no-log.mjs', 'src', '--types', 'library'], 'name the files by --types or by paths, not both'],
       [['--rule-file', 'drafts/Bad_Name.mjs', 'src'], "the id of a rule is the name of its file, and 'Bad_Name' is not kebab-case"],
       [['--rule-file', 'drafts/forbidden-use.mjs', 'src'], "'forbidden-use' is a code of Lawcheck and can be the id of no rule; rename the file"],

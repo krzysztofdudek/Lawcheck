@@ -4,6 +4,18 @@ export type Entry = 'check' | 'companion';
 
 export type Asked = 'tree' | 'uses';
 
+// What a rule about the whole project asks of one of its files. It gets no text with the list.
+export type AskedOfProject = Asked | 'read';
+
+export type TextAnswer = { text: string; absent: null } | { text: null; absent: 'binary' };
+
+// Every file of the repository, each with the place of its type in ids, or -1 for one without a type.
+export interface ProjectList {
+  paths: string[];
+  ids: string[];
+  typeAt: Int32Array<ArrayBuffer>;
+}
+
 // The first way a rule had to read files of its own.
 export interface Reads {
   // Once it was loaded, whatever it judges, or only from a call on.
@@ -35,8 +47,10 @@ export interface MissingImport {
 export type ToRunner =
   | { kind: 'types'; filesOf: Map<string, string[]> }
   | { kind: 'load'; file: string; rule: string; entry: Entry; limits: AnswerLimits }
+  | { kind: 'listed'; list: ProjectList }
   | { kind: 'call'; file: CallFile }
-  | { kind: 'answer'; id: number; value: TreeAnswer | UsesAnswer<unknown> }
+  | { kind: 'project' }
+  | { kind: 'answer'; id: number; value: TreeAnswer | UsesAnswer<unknown> | TextAnswer }
   | { kind: 'finish' };
 
 export type FromRunner =
@@ -49,10 +63,11 @@ export type FromRunner =
   | { kind: 'too-long'; count: number; left: boolean }
   | { kind: 'too-many'; count: number; chars: number; left: boolean }
   | { kind: 'result'; value: unknown; left: boolean }
-  | { kind: 'ask'; id: number; what: Asked }
+  // at is the place of the file in the list, where the rule is about the whole project.
+  | { kind: 'ask'; id: number; what: AskedOfProject; at?: number }
   | { kind: 'finished'; clean: boolean; reads: Reads | null };
 
-const TO_RUNNER: string[] = ['types', 'load', 'call', 'answer', 'finish'] satisfies ToRunner['kind'][];
+const TO_RUNNER: string[] = ['types', 'listed', 'load', 'call', 'project', 'answer', 'finish'] satisfies ToRunner['kind'][];
 
 const FROM_RUNNER: string[] = [
   'ready',
@@ -84,7 +99,7 @@ function isCount(value: unknown): boolean {
 
 // Whether a message holds what the tool reads of its kind.
 function isWhole(read: FromRunner): boolean {
-  if (read.kind === 'ask') return read.what === 'tree' || read.what === 'uses';
+  if (read.kind === 'ask') return ['tree', 'uses', 'read'].includes(read.what) && (read.at === undefined || isCount(read.at));
   if (read.kind === 'too-long') return isCount(read.count);
   if (read.kind === 'too-many') return isCount(read.count) && read.count > 0 && (read.chars === undefined || isCount(read.chars));
   if (read.kind === 'background' || read.kind === 'threw' || read.kind === 'uncloneable' || read.kind === 'load-failed') return typeof read.message === 'string';

@@ -92,7 +92,9 @@ test('check-slice §3: the tool allows a rule 30 seconds for its load and 30 for
   const sentence = /A rule has (\d+) seconds to load and (\d+) seconds for each call\./.exec(readFileSync(join(ROOT, 'docs', 'script-rules.md'), 'utf8'));
   assert.ok(sentence, 'docs/script-rules.md names the time a rule may take');
   assert.equal(sentence[1], sentence[2]);
-  assert.deepEqual(LIMITS, { ruleMs: Number(sentence[1]) * 1000 });
+  const ofProject = /The one call has (\d+) seconds/.exec(readFileSync(join(ROOT, 'docs', 'write-a-script-rule.md'), 'utf8'));
+  assert.ok(ofProject, 'docs/write-a-script-rule.md names the time of a rule about the whole project');
+  assert.deepEqual(LIMITS, { ruleMs: Number(sentence[1]) * 1000, projectMs: Number(ofProject[1]) * 1000 });
 });
 
 test('R-87: the tool a user starts keeps its 30 seconds for a rule when the variable of the test entry is set', async () => {
