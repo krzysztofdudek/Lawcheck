@@ -953,6 +953,8 @@ What a signal makes the run say, its result as stopped or the line on standard e
 
 The command can meet a limit before the watch of the run does: a parser is full at 2,048 MiB, and on macOS that came first. Such a run ends in the same way, so a caller that reads standard error only after the end does not hold it.
 
+The first ending of a run is its only one. While the error of a limit or a signal waits for its reader, the command goes on, and what comes of it is dropped, a result as well as a crash. Before, a caller of `--json` that read slowly could get two documents, the second one a pass. A signal still ends a run that waits.
+
 One case still calls `process.exit`: something else holds the process, such as a module of `NODE_OPTIONS` with a timer. The run calls it 1 second after the worker has ended.
 
 A thread inside a call of the system that does not return, such as a read from a network drive that is gone, cannot be ended by Node, and `process.exit` waits for it as well. When the command's worker has not ended after the same second, the run puts a shell in its own place that only exits with the code, as a run that ends for its memory does. The guard then ends the runners and removes the folders. Windows has no such call, so there the run still waits for the thread.
