@@ -176,6 +176,7 @@ export const stronger: Record<string, 'higher' | 'lower' | 'fixed'> = {
   TEST_BUDGET_MS: 'lower',
   WINDOWS_TEST_BUDGET_MS: 'lower',
   RUN_BUDGET_MS: 'lower',
+  FILE_STAYS_MS: 'lower',
   LOOP_TARGET_MS: 'lower',
   COMMIT_TARGET_MS: 'lower',
   LEFTOVER_GRACE_MS: 'lower',
