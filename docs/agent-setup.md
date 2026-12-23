@@ -74,7 +74,7 @@ Check how many files have a type with `lawcheck explain .`, in every run. Try to
 
 ## 5. Measure the uses between types
 
-Do this step in every run, even where you think you know the uses: the table is the evidence for steps 6 and 7. The candidate is the law of step 4, with a `may_use` list on every type but `law-code` that names only the type itself. Measure it as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says. Its table is the architecture the code has today.
+Do this step in every run, even where you think you know the uses: the table is the evidence for steps 6 and 7. The candidate is the law of step 4, with a `may_use` list on every type but `law-code` that names only the type itself. Measure it as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says.
 
 The candidate for the example repository:
 
@@ -231,7 +231,7 @@ Check that all four hold:
 - `git status --short` lists files under `.lawcheck/` and nothing else, apart from the files that the user's install of Lawcheck changed;
 - the temporary folder of the measurement is deleted, with `rm -r` and its path.
 
-End with one final message that stands on its own. Start it with the label **The law**, with no sentence before it. It has the parts below, under these labels, every time. Write each part out again, even when an earlier message said it. Never point back to an earlier message.
+End with one final message that stands on its own. Start it with the label **The law**, with no sentence before it. It has the parts below, under these labels. Write each part out, even when an earlier message said it.
 
 1. **The law**: open with "The law is the file `.lawcheck/law.yaml`. It says which folders of the code may use which." Then the count of types and rules, each type with what its files do and their count, who may use whom in sentences, such as "the database code may use the core and nothing else", and each rule with its reason and the file and line it comes from.
 2. **Debt**: open with "Debt is old code that breaks the law. It fails no check. A new breach does, also in the same file." Then copy the counts of the line `debt (not from this change):` that the last `lawcheck check --full --base HEAD` printed. That line counts every finding of the law, never those of one boundary.
@@ -256,7 +256,7 @@ Each message is read alone. When a message uses one of these words, explain it i
 - debt: old code that breaks the law, which fails no check, while a new breach does;
 - a script rule: a small program in `.lawcheck/rules/` that checks each file for one thing.
 
-Never write "probe", "candidate" or `lawcheck doctor` to the user, and write "CI" only when the user asked for a CI job. Write "a test file that breaks the rule" and "a draft of the law". Each sentence holds one idea and names one concrete thing: a number, a file, a command or a type. Never join two facts in one sentence, as "It passes the check, and there is one question." does. Write no sentence that only acknowledges, only says what comes next, or only reassures, such as a lone "ok" or "you can commit it yourself".
+Never write "probe", "candidate" or `lawcheck doctor` to the user, and write "CI" only when the user asked for a CI job. Write "a test file that breaks the rule" and "a draft of the law". Each sentence holds one idea and names one concrete thing: a number, a file, a command or a type. Write no sentence that only acknowledges, only says what comes next, or only reassures, such as a lone "ok" or "you can commit it yourself".
 
 ## Measure a law that is not in force
 
@@ -357,7 +357,7 @@ Write no CI job unless the user asks for one. When they do, write it after step 
 
 - The measurement prints `type-overlap`: two types of one level take the same file. Narrow one of them with a `!` pattern ([Types for an existing project](types-for-a-project.md)).
 - Every row is `no type:`: the types take too few files. Run `lawcheck explain .` and give the files a type.
-- The table shows no row, but you expected some: the uses are unresolved, or the files are in a language with no reader. The last line of the table and the `not read:` lines say which.
+- The table lacks a row you expected: the uses are unresolved, or the files are in a language with no reader. The last line of the table and the `not read:` lines say which.
 - `lawcheck doctor` notes no base: the repository has no `origin/HEAD`. Use `--base HEAD` as this page does, and tell the user that CI needs a base ([CI and git hooks](ci.md)).
 
 Next: [Lawcheck in Claude Code](claude-code.md)
