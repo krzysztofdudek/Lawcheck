@@ -50,7 +50,7 @@ In a repository with no law, type this in a session:
 
 The command starts the setup skill of the plugin. A skill is a set of instructions that the agent follows for one task. The agent can also start this skill when you ask it for a law in your own words. It writes no law you did not ask for. The skill follows [Let a coding agent write the first law](agent-setup.md). It describes the folders as [types](concepts.md#type). It writes down which type uses which today. It asks you before it forbids a [use](concepts.md#use) that the code already makes. It changes nothing outside `.lawcheck/`, except a CI job you ask for. It commits nothing unless you ask.
 
-You can ask for more in the words you type with the command. `/lawcheck:setup what could be better here?` asks for advice as well. The agent then writes at most three boundaries or rules that the code does not hold today. Each one comes with its evidence: the files and uses that break it, as Lawcheck counts them. You can also name a target in your words, such as `/lawcheck:setup the domain should not use the database`. The agent then writes the law the code should reach, and the steps to get there. Both go to files beside the law, `.lawcheck/advice.md` and `.lawcheck/target.md`, and nothing in them is law until you say yes to one item or one step ([The setup skill](plugin.md#the-setup-skill)).
+The skill writes down the code as it is. To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard), a skill that takes a change through design and architecture into the law.
 
 ## If it goes wrong
 

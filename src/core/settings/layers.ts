@@ -14,7 +14,7 @@ export interface ConfigText {
   text: string | null;
 }
 
-// What one file of settings gives: the entries of its reviewer, and the two settings that stand beside them.
+// What one file of settings gives. A base or a memory of null is one the file leaves out, so the default holds or another place gives it.
 interface Layer {
   entries: Entries;
   base: string | null;

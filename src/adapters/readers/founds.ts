@@ -42,7 +42,7 @@ export class Founds {
     this.expected = new Set(paths);
   }
 
-  // What the parse of a tree takes beside it.
+  // Undefined where the run reads no uses of the file, or holds them for this text already, so the parse of the tree takes nothing else along.
   wantedBeside(file: string, { language, content }: ScriptView): Wanted | undefined {
     if (!this.expected.has(file)) return undefined;
     const group = groupOf(language);

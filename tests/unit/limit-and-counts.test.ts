@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { StepRecord } from '../../dist/adapters/machine/step-record.js';
+import { openReader } from '../../dist/adapters/readers/rule-reads.js';
+import { RUNES } from '../../dist/adapters/readers/runes.js';
 import type { Doors } from '../../dist/app/run.js';
 import { heapFull, tooManyLines } from '../../dist/core/report/errors.js';
 import { machineBound, memoryCase, runBound } from '../../dist/core/report/limits.js';
@@ -72,15 +74,15 @@ test('test 2143: the next line of memory-too-large leaves the setting to the use
   const below = { bound: 1536 * MiB, allowed: 13926 * MiB };
   const full = { bound: 768 * MiB, allowed: 768 * MiB };
   const what = 'judging the files for the script rule no-todo';
-  const raise = 'ask the user to raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB)';
+  const raise = 'raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB)';
   const other = 'run Lawcheck on a machine with more memory';
-  const leave = 'leave a.ts out of the types whose files the script rule no-todo judges';
+  const leave = 'ask the user to leave a.ts out of the types that list the rule no-todo';
   const next = (found: 'file' | 'run', room: typeof below) => memoryError(found, { what, file: 'a.ts', command: 'check', room }).next;
-  assert.equal(next('file', below), `${leave}, or ${raise}, then run lawcheck check again`);
-  assert.equal(next('file', full), `${leave}, or ${other}, then run lawcheck check again`);
-  assert.equal(next('run', below), `${raise}, then run lawcheck check again`);
+  assert.equal(next('file', below), `${leave}, or to ${raise}, then run lawcheck check again`);
+  assert.equal(next('file', full), `${other}, or ${leave}, then run lawcheck check again`);
+  assert.equal(next('run', below), `ask the user to ${raise}, then run lawcheck check again`);
   assert.equal(next('run', full), `${other}, then run lawcheck check again`);
-  assert.equal(tooManyLines(what, 'a.ts', { lines: 9, room: below }).next, `${leave}, or ${raise}, then run lawcheck check again`);
+  assert.equal(tooManyLines(what, 'a.ts', { lines: 9, room: below }).next, `${leave}, or to ${raise}, then run lawcheck check again`);
   assert.equal(heapFull(what, null).next, 'give Node more memory (NODE_OPTIONS=--max-old-space-size), then run lawcheck check again');
 });
 
@@ -101,6 +103,24 @@ test('test 2144: a check, one by the law of a commit and explain --tree take the
     write(repo, CONFIG, 'memory: much\n');
     assert.equal(await heldBy('explain', 'app/a.ts', '--tree'), new StepRecord().memory().bound / MiB);
   });
+});
+
+test('test 2283: the trees kept for the rules of a run follow the memory it may hold, so a second rule has a file parsed again where no tree may be kept', async () => {
+  const file = { path: 'app/a.ts', text: 'export const a = 1;\n' };
+  const parsesWith = async (bound: number) => {
+    let parses = 0;
+    const createHost: typeof RUNES.createHost = (...given) => {
+      const host = RUNES.createHost(...given);
+      const parse = host.withParsedFile.bind(host);
+      return Object.assign(host, { withParsedFile: (...asked: Parameters<typeof parse>) => (parses++, parse(...asked)) });
+    };
+    const record = Object.assign(new StepRecord(), { memory: () => ({ bound, allowed: bound }) });
+    const bytes = Object.assign(() => Buffer.from(file.text), { startsBinary: () => false });
+    const reader = openReader({ root: '/nowhere', files: [file.path], bytes, ownerOf: () => 'app', typeOf: () => 'app', record, threads: 1 }, { ...RUNES, createHost });
+    for (const rule of ['one', 'two']) assert.equal((await reader.serve([file], `the script rule ${rule}`)('tree', file)).absent, null);
+    return parses;
+  };
+  assert.deepEqual([await parsesWith(1536 * MiB), await parsesWith(0)], [1, 2]);
 });
 
 const LAW = 'lawcheck: 0.1.0\nignored: ["vendor/**"]\ntypes:\n  app:\n    paths: ["app/**"]\n    may_use: [app]\n';

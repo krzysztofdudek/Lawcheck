@@ -328,6 +328,22 @@
     "killedBy": "R-79: the readings of a cgroup that charges slab, as the CI runner gives them, leave 450 MiB where only its page cache counted 127, and a kernel that charges no slab gives what the page cache alone gave"
   },
   {
+    "id": "large-file-counts-on",
+    "promise": "test 2169",
+    "file": "src/watches.ts",
+    "find": "this.fileRss = rss - Math.max(0, back?.grown ?? 0);",
+    "replace": "this.fileRss = rss;",
+    "killedBy": "test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took"
+  },
+  {
+    "id": "large-file-gives-back",
+    "promise": "test 2169",
+    "file": "src/watches.ts",
+    "find": "largest.grown -= Math.max(0, lastRss - rss);",
+    "replace": "largest.grown -= 0;",
+    "killedBy": "test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took"
+  },
+  {
     "id": "limit-file-bytes",
     "promise": "test 1911",
     "file": "src/adapters/disk/read-file.ts",
@@ -571,8 +587,8 @@
     "id": "rules-again-alone",
     "promise": "test 1398",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "!fresh && tried.timed !== true",
-    "replace": "!fresh && tried.timed === true",
+    "find": "in first.outcome && first.timed !== true",
+    "replace": "in first.outcome && first.timed === true",
     "killedBy": "test 1398: the findings of a rule count toward the run once, whether it ran in a shared runner or again alone"
   },
   {
@@ -611,8 +627,8 @@
     "id": "rules-fresh-once",
     "promise": "test 1403",
     "file": "src/adapters/rule-host/rule-host.ts",
-    "find": "'crash' in tried.outcome && !fresh && tried.timed",
-    "replace": "'crash' in tried.outcome && tried.timed",
+    "find": "held !== null && 'crash' in first.outcome",
+    "replace": "'crash' in first.outcome",
     "killedBy": "test 1403: a rule that crashes as the first rule of a fresh runner runs once, and a rule that crashes after another rule of its runner runs again alone"
   },
   {
@@ -1544,6 +1560,30 @@
     "killedBy": "test 2160: a long file such a rule asks for comes once the rules beside it have ended, and they run again after it"
   },
   {
+    "id": "project-again-gives-way",
+    "promise": "test 2280",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const second = await drive({ quiet: true }, null);",
+    "replace": "const second = await drive({ quiet: true, giveUp: new AbortController().signal }, null);",
+    "killedBy": "test 2280: such a rule that crashes in a runner another rule used, and runs again when a third one asks for a long file, gives way to it and is named"
+  },
+  {
+    "id": "project-ended-while-waiting",
+    "promise": "test 2166",
+    "file": "src/steps/running/project-rules.ts",
+    "find": "  if (isOver()) return;\n  const answer",
+    "replace": "  const answer",
+    "killedBy": "test 2166: a rule that ends while its ask for a long file waits for the others has that file parsed for nobody"
+  },
+  {
+    "id": "ended-rule-hears-nothing",
+    "promise": "test 2167",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "    if (this.settled) return;\n    const message",
+    "replace": "    const message",
+    "killedBy": "test 2167: a rule that gives way while its runner starts sends it nothing when the runner is ready after all"
+  },
+  {
     "id": "project-long-named",
     "promise": "test 2161",
     "file": "src/adapters/rule-host/rule-run.ts",
@@ -1566,6 +1606,14 @@
     "find": "const own = most < FILE_TEXT_BYTES ?",
     "replace": "const own = most < 0 ?",
     "killedBy": "test 2165: the step for a file too large names the limit that file has, which is lower for a file of Lawcheck itself"
+  },
+  {
+    "id": "thread-prints-beside",
+    "promise": "test 2168",
+    "file": "src/adapters/readers/own-thread.ts",
+    "find": "      stderr: true,",
+    "replace": "      stderr: false,",
+    "killedBy": "test 2168: what the runtime of the parser prints in a thread does not stand beside the result"
   },
   {
     "id": "tap-files-not-read",

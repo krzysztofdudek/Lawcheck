@@ -93,7 +93,16 @@ test('test 1935: a large file whose thread runs out of memory ends the run with 
   assert.deepEqual(uses, [heapFull(`reading the uses of ${SRC}`, SRC)]);
   const { code, file, message, next } = heapFull(`reading the uses of ${SRC}`, SRC);
   assert.deepEqual([code, file, message], ['memory-too-large', SRC, `the run passed the memory Node gives its JavaScript while reading the uses of ${SRC}`]);
-  assert.equal(next, `leave ${SRC} out of the types whose may_use is in force, or give Node more memory (NODE_OPTIONS=--max-old-space-size), then run lawcheck check again`);
+  assert.equal(next, `give Node more memory (NODE_OPTIONS=--max-old-space-size), or ask the user to leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
+});
+
+test('test 2282: the thread of a large file has at most 24 MiB for young objects, since one collection that moves more than the 16 MiB Node adds at the end of its heap ends the whole run by a signal', async () => {
+  const given: (number | undefined)[] = [];
+  await endedBy((worker) => {
+    given.push(worker.resourceLimits?.maxYoungGenerationSizeMb);
+    void worker.terminate();
+  });
+  assert.deepEqual(given, [24, 24, 24]);
 });
 
 test('test 1936: a large file whose thread fails, or ends without an answer, has no tree and no uses, and never an empty list of uses', async () => {
@@ -131,7 +140,7 @@ test('test 2146: a parser that ran out of its own memory ends the run with the n
   assert.deepEqual(await errorsOf(reader().serve([small], ASKER)('uses', small)), [parserFull(`reading the uses of ${SRC} for ${ASKER}`, SRC)]);
   const { message, next } = parserFull(`reading the uses of ${SRC}`, SRC);
   assert.equal(message, `the parser reached the 2048 MiB of memory it can use while reading the uses of ${SRC}`);
-  assert.equal(next, `leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
+  assert.equal(next, `ask the user to leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
 });
 
 test('test 1937: the step that resolves the uses of a large file has its name', async () => {
@@ -247,7 +256,7 @@ test('test 2147: a tree whose nodes would take more memory than the system has l
   assert.deepEqual(refused, { errors: [tooManyNodes(what, 'a.ts', 500_000)] });
   const { code, message, next } = tooManyNodes(what, 'a.ts', 500_000);
   assert.deepEqual([code, message], ['memory-too-large', `the 500,000 nodes of its syntax tree would take more memory than the system has left while ${what}`]);
-  assert.equal(next, 'leave a.ts out of the types whose files the script rule one judges, or keep the rule from calling tree() on it, or free memory on this machine, then run lawcheck check again');
+  assert.equal(next, 'keep the rule one from calling tree() on a.ts, free memory on this machine, or ask the user to leave a.ts out of the types that list the rule one, then run lawcheck check again');
   assert.ok('pids' in (await judgedWith(400_000, 100 * MiB)), 'a tree smaller than the reserve of the memory guard is left to the guard');
 });
 
@@ -288,4 +297,32 @@ test('test 2154: while uses are resolved the step has the name of the longest fi
   const comment = (chars: number) => `/*${'x'.repeat(chars)}*/\n`;
   assert.deepEqual(await stepsOf({ 'a.ts': comment(MiB), 'b.ts': comment(2 * MiB), 'c.ts': comment(MiB) }), ['resolving the uses|b.ts']);
   assert.deepEqual(await stepsOf({ 'a.ts': comment(10), 'b.ts': comment(1000) }), ['resolving the uses|']);
+});
+
+test('test 2169: a large file the run comes back to after a short step about another still counts with what it took, and not with what it gave back or what another took', () => {
+  const quarter = runBound(memoryTotal()) / 4;
+  const start = 100 * MiB;
+  const past = 5 * quarter;
+  // What each step has taken by its end; the last one passes the bound.
+  const namedBy = (...taken: [string, number][]) => {
+    const progress = progressBuffer();
+    const steps = new StepRecord();
+    steps.attach(progress);
+    const reading = { rss: start, available: null };
+    const reads = new MemoryReads(progress, 'check', () => reading);
+    let error = null;
+    for (const [file, rss] of taken) {
+      steps.step(`reading ${file}`, file);
+      reads.next();
+      reading.rss = rss;
+      error = reads.next();
+    }
+    assert.equal(error?.code, 'memory-too-large');
+    return error?.file;
+  };
+  const near = 4 * quarter - 50 * MiB;
+  assert.equal(namedBy([SRC, near], ['src/b.ts', near], [SRC, past - quarter + MiB]), SRC);
+  assert.equal(namedBy([SRC, start + MiB], ['src/b.ts', near], [SRC, past - quarter + MiB]), null, 'another file took it');
+  assert.equal(namedBy([SRC, near], ['src/b.ts', start], ['src/c.ts', near - MiB], [SRC, past - quarter + MiB]), null, 'the file gave its memory back, and another took it');
+  assert.equal(namedBy([SRC, near], ['src/b.ts', start], ['src/c.ts', near], ['src/b.ts', past - quarter + MiB]), null, 'the file that comes last took little');
 });

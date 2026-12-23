@@ -1207,11 +1207,12 @@
     "tests/security/runner.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
+    "tests/unit/project-long-files.test.ts",
     "tests/unit/rules.test.ts",
-    "tests/unit/runner.test.ts",
+    "tests/unit/run-portions.test.ts",
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts",
-    "tests/unit/run-portions.test.ts"
+    "tests/unit/runner.test.ts"
   ],
   "src/adapters/rule-host/rule-run.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -1226,10 +1227,11 @@
     "tests/security/runner.test.ts",
     "tests/unit/any-size.test.ts",
     "tests/unit/file-memory.test.ts",
+    "tests/unit/project-long-files.test.ts",
     "tests/unit/rules.test.ts",
-    "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts"
+    "tests/unit/runner-shared.test.ts",
+    "tests/unit/runner.test.ts"
   ],
   "src/adapters/rule-host/runners.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -3252,6 +3254,7 @@
   ],
   "src/steps/running/project-rules.ts": [
     "tests/acceptance/project-rules.test.ts",
+    "tests/unit/project-long-files.test.ts",
     "tests/unit/project-rules.test.ts"
   ],
   "src/adapters/readers/founds.ts": [

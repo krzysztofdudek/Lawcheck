@@ -100,7 +100,7 @@ export const UNREACHABLE = (message: string) => `src/core/refund.ts  error[revie
 export function fakeEnv(program: Program, dir: string, mode: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const bin = writeFakeProgram(join(dir, 'bin'), program.name);
   const upper = program.name.toUpperCase();
-  fakeWrites(dir, ['record.json', 'asked.txt', 'listed.txt']);
+  fakeWrites(dir, ['record.json', 'record.json.part', 'asked.txt', 'listed.txt']);
   return {
     PATH: pathWith(bin),
     [`FAKE_${upper}_MODE`]: mode,

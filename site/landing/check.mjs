@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
+import { lostPageProblems } from '../theme/lost.mjs';
 import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems, jsonLdOf, personProblems, SOFTWARE_ID } from '../theme/seo.mjs';
 
 const CANONICAL = 'https://lawcheck.dev/';
@@ -102,15 +103,6 @@ function versionProblems(index, version) {
   const blocks = [...index.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => match[1]);
   if (blocks.length !== 1) out.push(`index.html has ${blocks.length} JSON-LD blocks, not one`);
   else out.push(...structuredProblems(blocks[0], version));
-  return out;
-}
-
-function lostPageProblems(missing) {
-  if (missing === null) return ['404.html is missing'];
-  const out = [];
-  if (count(missing, /<h1[\s>]/g) !== 1) out.push('404.html has no single h1');
-  if (!missing.includes('href="/"')) out.push('404.html has no link to /');
-  if (/<script type="module"/.test(missing)) out.push('404.html loads the app, which would replace its text');
   return out;
 }
 

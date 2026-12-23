@@ -6,6 +6,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Before you upgrade
 
+- `lawcheck docs upgrade` leads you from 0.1.0 to this version in seven steps. The first three come before the install.
 - `lawcheck check` no longer fails on a finding that the changed file already held at the base. Such a finding is now debt, and the check only counts it. A check that failed on an old breach in a file you edited passes now. If your team relies on that failure to clean up old files, no setting brings it back. There are two ways to stay strict: `lawcheck check --strict` fails on every old breach of the repository, and `lawcheck check <files>` with the changed files named judges them with no base (`lawcheck docs change`). The second gives only a warning for a missing review, so run it beside the plain check.
 - A plain `lawcheck check` with `--json` or `--sarif` now also lists the old findings of the changed files. In the JSON `findings.debt` is true for them and `findings.blocking` false. A script that counts the items of `findings` counts them too. Read `summary.errors` or `findings.blocking`.
 - `lawcheck check`, `try`, `explain` and `doctor` stop with the new code `file-changed` and exit 2 when a file changes while they read it. An editor, a formatter or a build that writes files during the check can cause it. Run the command again once nothing writes to the file that the error names.
@@ -54,6 +55,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The same text now tells the agent to run `lawcheck check` itself. It says that no plugin does, and that a git hook or CI, where the repository has one, judges the code by the same check.
 - A brace in a pattern of the law, or in a pattern you give `check` or `try`, can now hold a `/`, such as `{apps/web,packages}/**`. One pattern stands for at most 256 patterns this way.
 - When a call to the reviewer fails, the `next:` line now fits the failure. A wrong address names `LAWCHECK_REVIEWER_ENDPOINT` only when you set it. A timeout asks you to run the check once more before you raise the reviewer `timeout`, and names the limit in force. A reviewer program that printed nothing is to be started by hand. A certificate that your machine refuses and a connection that was lost are named as such.
+- When one file takes too much memory or time, the `next:` line of `memory-too-large` and `step-too-slow` tells an agent to ask you before it leaves the file out of the types. When a rule asked for the file, the line first says to keep the rule from asking for it.
 - For `too-large-to-review`, the `next:` line says to split the file or to raise `reviewer.max_chars`, and gives the number of characters it takes.
 - For `step-too-slow`, the `next:` line names the file whose `content` pattern to simplify, or the git command to run by hand.
 - When every rule that `rules-too-slow` names had not started, the `next:` line no longer tells you to edit those rules. It asks for the rules that ran before them to take less time.
@@ -63,9 +65,12 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - When the same key stands twice in the law or in the config, the message names the key and the line of the first one.
 - For a law over its limits at the commit of `--law-from`, the `next:` line asks for another commit, and no longer for a smaller file.
 - A finding whose `file` is not a path now says what it is, such as an object.
+- The setup skill counts what a draft of the law finds from a folder outside your repository. It no longer puts the draft in the place of `.lawcheck/law.yaml` for the time of a check, so a setup you interrupt leaves your law as it was.
+- The setup skill gives the rule files of the law a type at once. Before it writes a script rule, it looks whether a `may_use` list already holds what your project wrote down. A written rule such as "this file must exist" becomes a rule about the whole project.
 
 ### Removed
 
+- The setup skill no longer writes advice on the architecture or a target architecture. The files `.lawcheck/advice.md` and `.lawcheck/target.md` that it wrote stay where they are. To redesign your code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard).
 - The plugin no longer tells you at the end of a turn that the agent added a waiver or changed the law. `lawcheck check` against a base still names both in its notes.
 - The plugin keeps no file for a session. The files of an older plugin stay in its data folder, and nothing reads them, so you can delete them.
 

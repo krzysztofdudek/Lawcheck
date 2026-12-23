@@ -35,12 +35,18 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [understand and fix a forbidden-use finding](forbid-a-use.md#_4-check-it)
 - [understand an unresolved use](forbid-a-use.md#_8-check-it-with-the-new-import)
 - [handle a file in a language Lawcheck does not read](forbid-a-use.md#_10-check-the-whole-folder)
+- [check scripts whose names have no ending, such as `tools/deploy`](law.md#language)
+- [keep code away from a folder, such as copies of other repositories](law.md#a-use-of-an-ignored-file)
+- [let code import stylesheets and other files that are not code](law.md#a-use-of-an-ignored-file)
+- [guard the layers inside one application](law.md#layers-inside-one-application)
 - [guard the layers of a project in several languages](languages.md#the-languages-whose-uses-are-read)
 
 ## Script rules
 
 - [write a script rule](write-a-script-rule.md#_1-add-the-rule-to-the-law)
 - [share code between rules](write-a-script-rule.md#_2-write-a-helper-the-rules-share)
+- [limit the packages and Node modules a layer may import](write-a-script-rule.md#_15-list-the-outside-modules-a-file-may-use)
+- [forbid one name that another file exports](write-a-script-rule.md#_16-read-the-names-a-file-imports)
 - [make a rule advisory](write-a-script-rule.md#_7-make-the-rule-advisory)
 - [demand that a file exists, or that two lists agree](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project)
 - [fix a rule that crashes or runs too long](write-a-script-rule.md#_9-put-a-typo-in-the-helper)
@@ -93,7 +99,11 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [review a pull request that changes the law](ci.md#a-change-to-the-law)
 - [add a git hook](ci.md#git-hooks)
 - [decide where a check may run on a stranger's change](ci.md#where-a-check-may-run)
-- [read the result as JSON, in a script or in annotations of a pull request](json.md#lawcheck-check-0)
+- [show the findings on the changed lines of a GitHub pull request, with a ready script](ci-findings.md#_1-annotate-on-github)
+- [show them as a GitLab code quality report, with a ready script](ci-findings.md#_2-report-code-quality-on-gitlab)
+- [show them in GitHub code scanning](ci-findings.md#_3-show-the-findings-in-github-code-scanning)
+- [keep a result for each rule, also for the rules that hold](ci-findings.md#_4-keep-a-result-for-each-rule)
+- [read the result as JSON in a script of my own](json.md#lawcheck-check-0)
 - [share one law in a team](team.md#_1-give-everyone-one-reviewer)
 - [merge two branches that both recorded reviews](team.md#_5-merge-two-branches-that-both-recorded-reviews)
 - [resolve a conflict in the verdicts file](team.md#a-conflict-in-the-verdicts-file)
@@ -126,8 +136,10 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 
 ## Upgrade
 
-- [upgrade to a new version](upgrade.md#_1-install-the-new-version)
-- [understand why a law that passed now fails](upgrade.md#a-law-that-passed-now-fails)
+- [upgrade from 0.1.0](upgrade.md#_1-decide-how-strict-the-gate-stays)
+- [keep a check that fails on old findings in the files I edit](upgrade.md#_1-decide-how-strict-the-gate-stays)
+- [find the rules and scripts that an upgrade breaks](upgrade.md#_3-look-through-your-rules-and-scripts)
+- [upgrade from an alpha version](upgrade.md#from-an-alpha-version)
 - [see what each version changed](changelog.md)
 
 Next: [The first type and the first rule](first-law.md)

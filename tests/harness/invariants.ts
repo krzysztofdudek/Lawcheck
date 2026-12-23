@@ -78,27 +78,29 @@ export function hasInternal(stdout: string, document: unknown): boolean {
 type Validator = ((data: unknown) => boolean) & { errors?: { instancePath: string; message?: string }[] | null };
 
 const SCHEMAS_DIR = join(import.meta.dirname, 'schemas');
-let validators: Map<string, Validator> | null = null;
+const validators = new Map<string, Map<string, Validator>>();
 
-export function schemaNames(): string[] {
-  return readdirSync(SCHEMAS_DIR)
+export function schemaNames(dir = SCHEMAS_DIR): string[] {
+  return readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
     .map((name) => name.slice(0, -'.json'.length).replace(/-(\d+)$/, '/$1'))
     .sort();
 }
 
-function validatorOf(schema: string): Validator | null {
-  if (validators === null) {
+function validatorOf(schema: string, dir: string): Validator | null {
+  let held = validators.get(dir);
+  if (held === undefined) {
     const require = createRequire(import.meta.url);
     const Ajv = require('ajv') as new (options: object) => { compile(schema: object): Validator };
     const ajv = new Ajv({ allErrors: true, strict: true, strictTypes: false, allowUnionTypes: true });
-    validators = new Map();
-    for (const name of schemaNames()) {
-      const file = join(SCHEMAS_DIR, name.replace('/', '-') + '.json');
-      validators.set(name, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))));
+    held = new Map();
+    for (const name of schemaNames(dir)) {
+      const file = join(dir, name.replace('/', '-') + '.json');
+      held.set(name, ajv.compile(JSON.parse(readFileSync(file, 'utf8'))));
     }
+    validators.set(dir, held);
   }
-  return validators.get(schema) ?? null;
+  return held.get(schema) ?? null;
 }
 
 const EXIT: Record<string, (document: any) => number[]> = {
@@ -151,14 +153,14 @@ function parsed(stdout: string): { problem: string | null; document: unknown } {
   }
 }
 
-function shapeProblem(document: unknown): string | null {
+function shapeProblem(document: unknown, dir: string): string | null {
   if (document === null || typeof document !== 'object' || Array.isArray(document)) return 'the document is not an object';
   const keys = Object.keys(document);
   if (keys[0] !== 'schema') return `the first key is ${JSON.stringify(keys[0])}, not schema`;
   const schema = (document as { schema: unknown }).schema;
   if (typeof schema !== 'string') return 'schema is not a string';
-  const validate = validatorOf(schema);
-  if (validate === null) return `no schema file for ${schema} in tests/harness/schemas`;
+  const validate = validatorOf(schema, dir);
+  if (validate === null) return `no schema file for ${schema} in ${dir === SCHEMAS_DIR ? 'tests/harness/schemas' : dir}`;
   if (!validate(document)) {
     const errors = (validate.errors ?? []).slice(0, 5).map((e) => `${e.instancePath || '/'} ${e.message ?? ''}`.trim());
     return `the document breaks ${schema}: ${errors.join('; ')}`;
@@ -178,10 +180,10 @@ function meaningProblem(schema: string, document: unknown, code: number | null, 
   return null;
 }
 
-export function jsonProblem(stdout: string, code: number | null): { problem: string | null; document: unknown } {
+export function jsonProblem(stdout: string, code: number | null, schemas = SCHEMAS_DIR): { problem: string | null; document: unknown } {
   const read = parsed(stdout);
   if (read.problem !== null) return read;
   const { document } = read;
-  const problem = shapeProblem(document) ?? meaningProblem((document as { schema: string }).schema, document, code, stdout);
+  const problem = shapeProblem(document, schemas) ?? meaningProblem((document as { schema: string }).schema, document, code, stdout);
   return { problem, document };
 }

@@ -54,7 +54,7 @@ export function errorLines(stdout: string): string[] {
   return stdout.split('\n').filter((line) => /(^|  )error\[[a-z0-9-]+\]  /.test(line));
 }
 
-export const RAISE = 'ask the user to raise memory in .lawcheck/config.yaml (this machine allows N MiB)';
+export const RAISED = 'raise memory in .lawcheck/config.yaml (this machine allows N MiB)';
 export const LARGER = 'run Lawcheck on a machine with more memory';
 
 // What a machine allows is a number of its own.

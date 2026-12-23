@@ -83,13 +83,17 @@ const ofBinary = (what: FileAsked['what']): ProjectAnswer => {
 };
 
 // A long file is parsed and sent only once the rule is alone.
-async function answerAbout(view: RuleView, { path, what, rule }: FileAsked, { reading, alone, deliver }: ServingProject): Promise<void> {
+async function answerAbout(view: RuleView, { path, what, rule }: FileAsked, asker: ServingProject): Promise<void> {
+  const { reading, alone, isOver, deliver } = asker;
   const text = await reading(async () => textFor(view, path, rule));
   if (text === null) return deliver(ofBinary(what), { path, chars: 0 });
   const file = { path, text };
   const of: Sized = { path, chars: text.length };
   if (of.chars > HEAVY_BYTES) await alone();
-  await deliver(what === 'read' ? { text, absent: null } : await reading(() => view.reader.serve([file], askingRule(rule))(what, file)), of);
+  // The rule may have ended while it waited for the others, and a long parse for nobody would hold up the rest.
+  if (isOver()) return;
+  const answer = async () => (what === 'read' ? { text, absent: null } : view.reader.serve([file], askingRule(rule))(what, file));
+  await deliver(await reading(answer), of);
 }
 
 // Whatever a rule asks for at once, and however many rules ask, one file is read, answered and let go before the next. So the run holds one text or one tree of the whole project at a time, and what a rule keeps of them is in its own process.

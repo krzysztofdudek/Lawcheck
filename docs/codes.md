@@ -796,7 +796,9 @@ A rule takes seconds on each file, such as a rule that starts a program for ever
 
 **Fix**
 
-Edit the rules that had not finished, so each file takes less time. A rule that had not started waited while others used the time. When every rule the error names had not started, the `next:` line asks for the rules that ran before them to take less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
+Start with the rules whose message says "had not finished". Edit them so each file takes less time. You can narrow the `paths` of the types that list them instead. The user decides whether to narrow a type. When a [rule about the whole project](law.md#scope) had not finished, the `next:` line names it. Edit it so it takes less time, such as by reading fewer files.
+
+Leave a rule that "had not started" as it is. It ran on no file, so its speed is unknown. On a machine that runs one rule at a time, one slow rule keeps every later rule waiting, and the error names them all. To see which rule is slow, run [`lawcheck try`](slow-check.md#_3-run-each-script-rule-alone) with each rule alone. When every rule the error names had not started, the `next:` line asks for the rules that ran before them to take less time.
 
 **Example**
 
@@ -1016,14 +1018,17 @@ The limit counts the memory of Lawcheck's own process. In a container, the conta
 
 The `next:` line names the step for the case. A type with a `may_use` list on it, or on a type above it, is a type whose files Lawcheck reads for their uses ([`may_use`](law.md#may-use)).
 
+- For one file whose tree or uses a rule asks for, change the rule so it does not ask for that file, or leave the file out of the types that list the rule.
 - For one file that Lawcheck reads for its uses, leave the file out of every such type with a `!` pattern.
-- For one file that a rule judges, leave the file out of the types that list the rule.
+- For any other file that a rule judges, leave the file out of the types that list the rule.
 - For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
 - For a file that has to be judged, and for a whole run over its memory, raise `memory` in `.lawcheck/config.yaml`. The settings are the user's, so an agent asks for it. The `next:` line says how much the machine allows. When the run already holds that much, the line names a machine with more memory instead.
 - For a file that a rule about the whole project reads, edit the rule so it does not read that file.
 - For a system short of memory, free memory on the machine, or leave out the file that the error names.
 
-Lawcheck also reads a file for its uses when a script rule calls `uses()` on that file ([The uses](script-rules.md#the-uses)). The companion of a reviewer rule can call `uses()` too. The error then names that rule. Its `next:` line names the types whose files the rule judges, or says to keep the rule from calling `uses()` on the file. A rule that calls `tree()` makes Lawcheck read the [syntax tree](script-rules.md#the-syntax-tree) of the file. The error then names the rule and `tree()`. A law with no `may_use` list can end with this error too.
+The user decides which files a type takes, and which files git lists. So the `next:` line tells a coding agent to ask the user for those steps.
+
+Lawcheck also reads a file for its uses when a script rule calls `uses()` on that file ([The uses](script-rules.md#the-uses)). The companion of a reviewer rule can call `uses()` too. The error then names that rule. Its `next:` line says to keep the rule from calling `uses()` on the file, or to ask the user to leave the file out of the types that list the rule. A rule that calls `tree()` makes Lawcheck read the [syntax tree](script-rules.md#the-syntax-tree) of the file. The error then names the rule and `tree()`. A law with no `may_use` list can end with this error too.
 
 Lawcheck reads the uses of a file once per run, for the rule that asks first. When two rules call `uses()` on the same file, the error names the one whose request came first. Two runs of the same check can then name different rules. After you keep one rule from that file, the next run names the other.
 
@@ -1036,7 +1041,7 @@ lawcheck: ERROR  1 error
 cs/gen/Big.cs  error[memory-too-large]  the run passed the 1536 MiB of memory it may hold while reading what cs/gen/Big.cs declares
   why:  a run past its memory would be ended by the system
 
-next: keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, or ask the user to raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB), then run lawcheck check again
+next: ask the user to keep cs/gen/Big.cs out of the files git lists here (git rm --cached, and a line in .gitignore), since Lawcheck reads it for what it declares, or to raise memory in .lawcheck/config.yaml (this machine allows 13926 MiB), then run lawcheck check again
 ```
 
 ## step-too-slow
@@ -1055,7 +1060,7 @@ Lawcheck gives this code in three cases:
 
 **Fix**
 
-For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For a file that is slow to read, leave it out of the types whose files Lawcheck reads for that step, as the `next:` line says. For git, the error names the git command that hung. Run that command by hand to see what it waits for. For any other step, run the command again with fewer programs beside it, and report the error if it stays.
+For a pattern, rewrite the `content` pattern that backtracks on the file that the error names. For a file that is slow to read, keep the rule that the `next:` line names from asking for it, or leave it out of the types that line names. The user decides which files a type takes. For git, the error names the git command that hung. Run that command by hand to see what it waits for. For any other step, run the command again with fewer programs beside it, and report the error if it stays.
 
 **Example**
 
@@ -1111,7 +1116,7 @@ Lawcheck has a fault, such as an exception it does not catch.
 
 **Fix**
 
-Run the command again. If the error stays, report it at https://github.com/krzysztofdudek/Lawcheck/issues with the command and its output.
+Run the command again. If the error stays, report it at https://github.com/krzysztofdudek/Lawcheck/issues with the command and its output. Look for an API key in the output first, because the text of such an error can hold one ([Reviewers and keys](providers.md#text-that-leaves-the-machine)).
 
 **Example**
 
