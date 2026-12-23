@@ -48,7 +48,8 @@ export class OldTexts {
     this.sizes = git.sizesOf(root, this.gone.map((path) => this.idOf(path)));
     this.converted = git.convertedPaths(root, fork, this.gone);
     const readOld = (path: string) => (this.places.has(path) ? this.bytesOf(path) : read(path));
-    this.read = Object.assign(readOld, { startsBinary: (path: string) => (this.places.has(path) ? this.isBinary(path) : read.startsBinary(path)) });
+    const startsBinary = (path: string) => (this.places.has(path) ? this.isBinary(path) : read.startsBinary(path));
+    this.read = Object.assign(readOld, { startsBinary });
   }
 
   // Why the text of a file of the base cannot be had, or null.

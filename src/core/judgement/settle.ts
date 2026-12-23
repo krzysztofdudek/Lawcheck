@@ -29,9 +29,9 @@ export const UNTYPED = 'untyped-file';
 const OF_TEXT = ['waiver-unknown-rule', 'waiver-without-reason'];
 
 // What must judge the old text before a finding can be called old: a script rule, forbidden-use, untyped-file, or null where the text alone tells. Undefined is a finding that is never compared.
-export type AskedOf = (finding: Finding) => string | null | undefined;
+export type WhoFound = (finding: Finding) => string | null | undefined;
 
-export function askedOf(report: Report, scripts: ReadonlySet<string>): AskedOf {
+export function whoFound(report: Report, scripts: ReadonlySet<string>): WhoFound {
   const waived = new Map(report.waivers.map(({ file, line, rule }) => [`${line} ${file}`, rule]));
   const known = (rule: string | undefined) => (rule !== undefined && (scripts.has(rule) || rule === FORBIDDEN) ? rule : null);
   return ({ code, rule, file, line }) => {
@@ -43,7 +43,7 @@ export function askedOf(report: Report, scripts: ReadonlySet<string>): AskedOf {
 }
 
 // For each file of the change, what found something in it.
-export function toAsk(report: Report, asked: AskedOf, reading: ReadonlySet<string>): Map<string, Set<string | null>> {
+export function toAsk(report: Report, asked: WhoFound, reading: ReadonlySet<string>): Map<string, Set<string | null>> {
   const files = new Map<string, Set<string | null>>();
   for (const finding of report.findings) {
     const by = asked(finding);
@@ -58,23 +58,26 @@ function comparableOf({ file, code, line, message, said, amount }: Finding): Com
   return { file, rule: code, message: said ?? message, ...at, ...(amount === undefined ? {} : { amount: writtenAmount(amount) }) };
 }
 
-const pairOf = (rule: string | null, file: string): string => JSON.stringify([rule, file]);
+const placeKey = (rule: string | null, file: string): string => JSON.stringify([rule, file]);
 
 interface Settling {
-  asked: AskedOf;
+  asked: WhoFound;
   strict: boolean;
 }
 
 // Moves each finding of the change that the base held already to the debt, and gives back why the others that could not be compared count as new.
-export function settle(report: Report, old: OldFound, { asked, strict }: Settling): Uncompared[] {
-  const reasons = new Map(old.uncompared.map((one) => [pairOf(one.rule, one.file), one]));
+export function settleChange(report: Report, old: OldFound, { asked, strict }: Settling): Uncompared[] {
+  const reasons = new Map(old.uncompared.map((one) => [placeKey(one.rule, one.file), one]));
+  const reasonFor = (by: string | null, file: string): Uncompared | undefined => {
+    if (by !== null && old.reading.has(by)) return { rule: by, file, why: 'reads' };
+    return reasons.get(placeKey(null, file)) ?? reasons.get(placeKey(by, file));
+  };
   const uncompared = new Set<Uncompared>();
   const now: { finding: Finding; comparable: Comparable }[] = [];
   const left: Finding[] = [];
   for (const finding of report.findings) {
     const by = asked(finding);
-    const reads = by != null && old.reading.has(by) ? { rule: by, file: finding.file, why: 'reads' as const } : undefined;
-    const reason = by === undefined ? undefined : (reads ?? reasons.get(pairOf(null, finding.file)) ?? reasons.get(pairOf(by, finding.file)));
+    const reason = by === undefined ? undefined : reasonFor(by, finding.file);
     if (by !== undefined && reason === undefined) {
       now.push({ finding, comparable: comparableOf(finding) });
       continue;

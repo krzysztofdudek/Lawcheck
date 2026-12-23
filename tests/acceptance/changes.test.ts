@@ -52,12 +52,15 @@ test('test 5: add D and commit it', async () => {
   });
 });
 
-test('test 6: an error on a line the change left alone fails the run', async () => {
+test('test 2042: an error on a line the change left alone is debt and passes, and the same error on a new line fails the run', async () => {
   await withSample(async (s) => {
     append(s, 'src/core/price.ts', '// end\n');
     const run = await check(s);
-    assert.deepEqual(findingLines(run.stdout), ['src/core/price.ts:2  error[no-console]  writes to the terminal with console.log']);
-    assert.equal(run.code, 1);
+    assert.deepEqual([run.stdout, run.code], ['lawcheck: PASS  1 changed file (against main), 1 finding in debt\n', 0]);
+    append(s, 'src/core/price.ts', "console.log('x');\n");
+    const worse = await check(s);
+    assert.deepEqual(findingLines(worse.stdout), ['src/core/price.ts:6  error[no-console]  writes to the terminal with console.log']);
+    assert.equal(worse.code, 1);
   });
 });
 

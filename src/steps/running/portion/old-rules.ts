@@ -64,7 +64,7 @@ function watched(run: OldRules, { rule, files }: BoundRule<OldFile>, uncompared:
   };
 }
 
-function taskOf(run: OldRules, bound: BoundRule<OldFile>, uncompared: Uncompared[]): RuleTask {
+function oldTaskOf(run: OldRules, bound: BoundRule<OldFile>, uncompared: Uncompared[]): RuleTask {
   const { root, view: { filesOf }, modules, signal, budget } = run;
   const { rule, files } = bound;
   const serve = watched(run, bound, uncompared);
@@ -80,7 +80,7 @@ function whyOf(failure: RuleFailure): Why {
 // A rule that fails on one text says nothing of the others it had, so it judges each of them once more by itself.
 export async function runOnOldTexts(run: OldRules, portion: OldFile[]): Promise<OldAnswers> {
   const answers: OldAnswers = { raw: [], uncompared: [], reading: new Set() };
-  const judge = (bound: BoundRule<OldFile>[]) => run.runners.judge(bound.map((one) => taskOf(run, one, answers.uncompared)));
+  const judge = (bound: BoundRule<OldFile>[]) => run.runners.judge(bound.map((one) => oldTaskOf(run, one, answers.uncompared)));
   const take = ({ rule }: BoundRule<OldFile>, outcome: RuleOutcome): RuleFailure | null => {
     if (!('findings' in outcome)) return outcome;
     if (outcome.reads !== 'none') answers.reading.add(rule);

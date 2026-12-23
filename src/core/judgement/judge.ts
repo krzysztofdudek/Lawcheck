@@ -96,12 +96,13 @@ class Places {
   }
 
   place(placed: Placed): void {
-    const { code, rule, file, line, message, said, amount, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
+    const { code, rule, file, line, message, amount, stops, type = present(this.typeOf.get(file)), debt = this.isDebt(file) } = placed;
     const why = placed.why === undefined ? WHY[placed.code] : placed.why;
     const severity = stops && (!debt || this.run.strict) ? 'error' : 'warning';
     const at = line === undefined ? { file } : { file, line };
-    const number = { ...(amount === undefined ? {} : { amount }), ...(said === undefined ? {} : { said }) };
-    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, why });
+    const said = placed.said === undefined ? {} : { said: placed.said };
+    const number = amount === undefined ? {} : { amount };
+    (debt ? this.debts : this.change).push({ code, rule, severity, debt, ...at, type, message, ...number, ...said, why });
   }
 }
 
@@ -110,8 +111,8 @@ function placeRules(places: Places, judged: JudgedRun, { raw, builtIn, waiversOf
   const enforced = (rule: string) => present(law.rules.get(rule)).status === 'enforced';
   for (const { rule, file, line, message: written, amount } of raw) {
     if (line !== undefined && waive(present(waiversOf.get(file)).waivers, rule, line)) continue;
-    const message = withAmount(written, amount);
-    places.place({ code: rule, rule, file, line, message, said: written, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
+    const said = { message: withAmount(written, amount), said: written };
+    places.place({ code: rule, rule, file, line, ...said, amount, stops: enforced(rule), why: present(law.rules.get(rule)).why });
   }
   const blocks = mode !== 'paths' && !unrecorded;
   for (const { code, rule, file, message } of builtIn) places.place({ code, rule, file, message, stops: blocks && enforced(rule) });

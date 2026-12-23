@@ -147,8 +147,15 @@ function nothingFound({ base }: Change): Found {
   return { raw: [], builtIn: [], asks: [], uses, waiversOf: new Map(), added: base === null ? null : new Set() };
 }
 
+interface FilesJudged {
+  found: Found;
+  time: RulesTime;
+  // The script rules that can read files of their own, whatever they judge.
+  reading: Set<string>;
+}
+
 // Judges the files one portion after another and keeps what was found.
-async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): Promise<{ found: Found; time: RulesTime; reading: Set<string> }> {
+async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): Promise<FilesJudged> {
   const { root, kinds: { scripts, reviewers }, typed, modules, copy } = front;
   const { change: { base, changed }, run } = judging;
   if (boundTo(scripts, run).length > 0 || pairedWith(reviewers, run).length > 0) guardRunner(tools, root);

@@ -1,5 +1,5 @@
 import type { RulesTime } from '../../core/doors/rules.js';
-import { askedOf, settle, toAsk } from '../../core/judgement/settle.js';
+import { settleChange, toAsk, whoFound } from '../../core/judgement/settle.js';
 import type { Uncompared } from '../../core/judgement/settle.js';
 import type { Report } from '../../core/report/shapes.js';
 import { forkOf } from '../../steps/opening/law-changes.js';
@@ -23,7 +23,7 @@ export async function settleOldFindings(tools: RunningTools, report: Report, set
   const { front, change: { base, changed }, strict, time, reading } = settling;
   if (base === null) return [];
   const { root, law, files, read, typed, untyped, modules, copy, kinds: { scripts, reviewers } } = front;
-  const asked = askedOf(report, new Set(scripts));
+  const asked = whoFound(report, new Set(scripts));
   const wanted = toAsk(report, asked, reading);
   const fork = wanted.size === 0 ? null : forkOf(tools.git, root, base);
   const old = fork === null
@@ -33,5 +33,5 @@ export async function settleOldFindings(tools: RunningTools, report: Report, set
         untypedAt: (paths) => untypedFindings(law, paths),
         ...(copy === undefined ? {} : { copy }),
       });
-  return settle(report, { ...old, reading: new Set([...old.reading, ...reading]) }, { asked, strict });
+  return settleChange(report, { ...old, reading: new Set([...old.reading, ...reading]) }, { asked, strict });
 }

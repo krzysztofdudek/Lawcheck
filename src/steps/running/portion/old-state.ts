@@ -65,8 +65,15 @@ function movesOf({ record }: OldTools, { typed, untyped, changed, read }: StateA
   return new Map(moves.map(({ from, to }) => [to, from]));
 }
 
+interface ToTypeByMove {
+  moves: Map<string, string>;
+  // The files of the base that the law of today gives a type.
+  known: Set<string>;
+  read: Read;
+}
+
 // A moved file whose old place no type takes any more, because the law moved its paths with it, is judged as the type of its new place.
-function typedByMove({ git }: OldTools, { root, fork, typed }: StateAsked, moves: Map<string, string>, known: Set<string>, read: Read): TypedFile[] {
+function typedByMove({ git }: OldTools, { root, fork, typed }: StateAsked, { moves, known, read }: ToTypeByMove): TypedFile[] {
   const today = new Map(typed.map((file) => [file.path, file]));
   const open = [...moves].flatMap(([to, from]) => {
     const file = today.get(to);
@@ -101,7 +108,8 @@ function viewOfUses(view: RuleView, typed: TypedFile[], moves: Map<string, strin
       return { ...read, uses };
     },
   };
-  return { view: { ...view, reader: renaming }, typed: typed.map((file) => ({ ...file, path: nowOf.get(file.path) ?? file.path })) };
+  const renamed = typed.map((file) => ({ ...file, path: nowOf.get(file.path) ?? file.path }));
+  return { view: { ...view, reader: renaming }, typed: renamed };
 }
 
 // wanted names for each file what found something in it. The texts of the added and the deleted files are read only when that takes them: for a finding in an added file, or for a use, whose message names a file that may have moved.
@@ -110,12 +118,13 @@ export function oldState(tools: OldTools, asked: StateAsked, wanted: Map<string,
   const texts = new OldTexts(tools.git, asked);
   const { read } = texts;
   const known = new Set(texts.files);
-  const moves = [...wanted].some(([path, by]) => !known.has(path) || by.has(FORBIDDEN)) ? movesOf(tools, asked, texts) : new Map<string, string>();
+  const isAsked = [...wanted].some(([path, by]) => !known.has(path) || by.has(FORBIDDEN));
+  const moves = isAsked ? movesOf(tools, asked, texts) : new Map<string, string>();
   const step = (path: string) => tools.record.step(`typing ${path}`);
   const typing = typeFiles(texts.gone.filter((path) => !WRITTEN.has(path)), law, { read, binaryAt: read.startsBinary, step });
   const kept = asked.typed.filter(({ path }) => !changed.has(path));
   const own = new Set(typing.typed.map(({ path }) => path));
-  const typed = [...kept, ...typing.typed, ...typedByMove(tools, asked, moves, own, read)];
+  const typed = [...kept, ...typing.typed, ...typedByMove(tools, asked, { moves, known: own, read })];
   const view = ruleView(tools.readers, { root, law, files: texts.files, read, cacheWrites: false, threads: 1 }, typed);
   const letGo = () => {
     view.letGo();

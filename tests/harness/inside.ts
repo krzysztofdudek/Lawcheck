@@ -44,6 +44,7 @@ export const INSIDE_FILES = [
   'tests/properties/glob.test.ts',
   'tests/properties/law.test.ts',
   'tests/properties/names.test.ts',
+  'tests/properties/old-findings.test.ts',
   'tests/properties/rules.test.ts',
 ];
 

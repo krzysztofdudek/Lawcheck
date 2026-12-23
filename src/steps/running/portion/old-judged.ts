@@ -78,7 +78,8 @@ interface Judging {
   collected: Collected;
 }
 
-async function judgePortion({ run, state, rules, uses, budget, collected }: Judging, portion: PortionFile[], nowOf: Map<string, string>): Promise<void> {
+async function judgeOldPortion(judging: Judging, portion: PortionFile[], nowOf: Map<string, string>): Promise<void> {
+  const { run, state, rules, uses, budget, collected } = judging;
   const files: OldFile[] = portion.map(({ path, type, rules: bound, text, lines }) => {
     const now = present(nowOf.get(path));
     return { path, type, rules: bound, text, lines, now: { path: now, text: decode(bytesOf(run.read, now)) } };
@@ -94,7 +95,8 @@ async function judgePortion({ run, state, rules, uses, budget, collected }: Judg
   const used = using.length === 0 ? null : await orUncompared(() => uses.judge(using), failed(FORBIDDEN));
   for (const one of used?.forbidden ?? []) collected.forbidden.push(structuredClone(one));
   const waivers = await orUncompared(async () => readWaivers(run.law, portion, budget), failed(null));
-  for (const [path, read] of structuredClone(waivers ?? new Map())) collected.waiversOf.set(path, read);
+  // A file whose waivers were not read is not compared, and the judgement still asks for its waivers.
+  for (const { path } of files) collected.waiversOf.set(path, structuredClone(waivers?.get(path) ?? { waivers: [], problems: [] }));
   for (const { lines, now } of files) collected.newLines.set(now.path, linesAdded(splitLines(now.text), lines));
   state.view.letGo();
 }
@@ -115,7 +117,7 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
   const uses = new UsesOfRun(tools.readers, { ...state.viewOfUses, run: tasks, changed: new Set() });
   try {
     await inPortions({ record: tools.record, source: state.view }, tasks, (portion) => {
-      return judgePortion({ run, state, rules, uses, budget, collected }, portion, nowOf);
+      return judgeOldPortion({ run, state, rules, uses, budget, collected }, portion, nowOf);
     });
   } finally {
     await runners.close();
@@ -129,8 +131,9 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
 function foundIn(state: OldState, run: OldRun, tasks: OldTask[], collected: Collected): OldFound {
   const { raw, forbidden, waiversOf, newLines, reading, uncompared } = collected;
   const untyped = untypedOf(state, run);
+  const changed = new Set([...tasks.map(({ path }) => path), ...untyped.map(({ file }) => file)]);
   const { findings } = judge(
-    { law: run.law, files: tasks, reviewers: run.reviewers, changed: new Set([...tasks, ...untyped.map(({ file }) => ({ path: file }))].map(({ path }) => path)), base: null, mode: 'change', strict: false },
+    { law: run.law, files: tasks, reviewers: run.reviewers, changed, base: null, mode: 'change', strict: false },
     { raw, builtIn: [], uses: { forbidden, notRead: [], unresolved: [], tooLarge: [] }, untyped, waiversOf, added: null },
   );
   const nowOf = new Map([...run.wanted.keys()].map((now) => [state.pathOf(now), now]));
