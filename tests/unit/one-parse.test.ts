@@ -199,10 +199,10 @@ test('test 1995: a check of a few files starts no thread, and one of more than 1
   assert.equal(await jobsFor(filesOf(60, 20_000)), 60);
 });
 
-test('test 1996: a file over 256 KiB goes to no thread of the pool, whether a rule reads trees ahead or the run reads uses, and has the same answers', async () => {
+test('test 1996: a file over 192 KiB goes to no thread of the pool, whether a rule reads trees ahead or the run reads uses, and has the same answers', async () => {
   const line = "import x from './b';\n";
   const filesOf = (pad: number): Files => ({ ...Object.fromEntries(Array.from({ length: 20 }, (_, at) => [`f${String(at).padStart(2, '0')}.ts`, line])), 'f05.ts': `${line}// ${'x'.repeat(pad)}\n`, 'b.ts': 'export default 1;\n' });
-  assert.equal(POOL_CHARS, 256 * 1024);
+  assert.equal(POOL_CHARS, 192 * 1024);
   for (const treeRule of [true, false]) {
     const answers: unknown[] = [];
     for (const pad of [10, POOL_CHARS]) {
