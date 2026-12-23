@@ -19,6 +19,7 @@ import { lastStep } from '../../dist/protocol/progress-layout.js';
 import { memoryError } from '../../dist/memory-error.js';
 import { record } from '../../dist/thread.js';
 import { append, GIT_ENV, inTemp, newRepository } from '../acceptance/helpers.ts';
+import { later, turn } from '../harness/time.ts';
 import { inside } from './run-inside.ts';
 
 const why = (...ids: string[]) => ids.map((id) => `  ${id}:\n    why: ${id} holds.\n`).join('');
@@ -109,7 +110,7 @@ async function counted(body: () => Promise<void>): Promise<{ runners: number; th
   };
   const watch = (message: unknown) => {
     const { process: child } = message as { process: ChildProcess };
-    setImmediate(() => {
+    later(() => {
       if (!child.spawnargs.some((word) => word.endsWith('runner.js'))) return;
       runners = Math.max(runners, ++alive);
       child.once('close', () => alive--);
@@ -165,7 +166,7 @@ test('test 1913: the read of a large file by a thread of its own ends after 30 s
     assert.deepEqual(error.errors, [stepTooSlow(what, 'src/a.ts')]);
     return true;
   });
-  await new Promise(setImmediate);
+  await turn();
   assert.deepEqual([room, lastStep(progress).what, lastStep(progress).file], [1, what, 'src/a.ts']);
   t.mock.timers.tick(30_000);
   await ended;
@@ -188,8 +189,8 @@ test('test 1918: a large file whose read passes 30 seconds ends the run, whether
     const reader = openReader({ root: '/nowhere', files: [file.path], bytes, ownerOf: () => 'app', typeOf: () => 'app', record });
     const ended = read(reader).then(() => null, (error: unknown) => error);
     // The step names the file from the moment its thread starts, and the time of the thread starts with it.
-    while (lastStep(progress).file !== file.path || lastStep(progress).what !== what) await new Promise(setImmediate);
-    await new Promise(setImmediate);
+    while (lastStep(progress).file !== file.path || lastStep(progress).what !== what) await turn();
+    await turn();
     t.mock.timers.tick(30_000);
     const error = await ended;
     assert.ok(error instanceof Stop, what);

@@ -15,6 +15,7 @@ import { FileTooLarge, heapFull, Stop, tooManyNodes } from '../../dist/core/repo
 import { memoryCase, OWN_FILE_BYTES, PORTION_BYTES, runBound } from '../../dist/core/report/limits.js';
 import { mayWait, MemoryReads, watchMemory } from '../../dist/watches.js';
 import { inTemp, newRepository } from '../acceptance/helpers.ts';
+import { later } from '../harness/time.ts';
 import { file, filesOf, record, rules } from './runner-bench.ts';
 
 const MiB = 1024 * 1024;
@@ -69,7 +70,7 @@ function largeReader(steps: StepRecord): ReturnType<typeof openReader> {
 
 // What the three reads of a large file give when its thread ends so.
 async function endedBy(end: (worker: Worker) => void): Promise<{ tree: unknown; ruleUses: unknown; uses: unknown }> {
-  const onWorker = (worker: Worker) => void setImmediate(() => end(worker));
+  const onWorker = (worker: Worker) => later(() => end(worker));
   process.on('worker', onWorker);
   record.attach(progressBuffer());
   const of = (read: Promise<unknown>) => read.catch((error: unknown) => (error instanceof Stop ? error.errors : error));
