@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import plainAssert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { skipReason } from '../harness/skips.ts';
@@ -172,4 +172,25 @@ test('question 95: harness-N, each harness invariant has its promise text for th
     const promised = promiseOf(id);
     assert.ok(promised !== null && promised.text.length > 20, id);
   }
+});
+
+test('test 1711: a test that changes the checkout fails the run after the tests of its file, and the report names that file in its head and its rerun line', async () => {
+  await inTemp(async (dir) => {
+    // A checkout of its own, with the harness alone, so the change is in no file another test compares.
+    cpSync(join(ROOT, 'tests', 'harness'), join(dir, 'tests', 'harness'), { recursive: true });
+    cpSync(join(ROOT, 'tests', 'numbers.ts'), join(dir, 'tests', 'numbers.ts'));
+    cpSync(join(ROOT, 'tests', 'guard'), join(dir, 'tests', 'guard'), { recursive: true });
+    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), WINDOWS ? 'junction' : 'dir');
+    writeFileSync(join(dir, 'package.json'), '{"type":"module"}\n');
+    writeFileSync(join(dir, 'tests', 'a.test.ts'), "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { writeFileSync } from 'node:fs';\ntest('test 7: a', () => assert.equal(writeFileSync(new URL('../left.txt', import.meta.url), 'x'), undefined));\n");
+    const env: NodeJS.ProcessEnv = { ...process.env, LAWCHECK_TIE: '' };
+    delete env.NODE_TEST_CONTEXT;
+    const reporter = pathToFileURL(join(ROOT, 'tests', 'harness', 'reporter.ts')).href;
+    const harness = pathToFileURL(join(dir, 'tests', 'harness', 'tool.ts')).href;
+    const run = spawnSync(process.execPath, ['--test', `--import=${harness}`, `--test-reporter=${reporter}`, '--test-reporter-destination=stdout', join('tests', 'a.test.ts')], { cwd: dir, env, encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /^RED {6}tests\/a\.test\.ts/m);
+    assert.match(run.stdout, /harness-8: the tests of tests\/a\.test\.ts changed the Lawcheck checkout: left\.txt/);
+    assert.match(run.stdout, /^rerun {4}npm run t -- tests\/a\.test\.ts$/m);
+  });
 });

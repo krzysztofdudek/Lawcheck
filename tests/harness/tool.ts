@@ -202,7 +202,10 @@ if (!registry[REGISTERED]) {
 }
 
 // The test's own temporary folder: the harness puts each run's home and temporary directory in it and checks it whole after the run.
-export function testFolder(prefix = 'lawcheck-test-', within: string = tmpdir()): { dir: string; remove(): void } {
+// Taken once: while a run inside goes on, the temporary folder of the process is the run's own, and a folder a test makes beside the run must not lie in it.
+const TEMP = tmpdir();
+
+export function testFolder(prefix = 'lawcheck-test-', within: string = TEMP): { dir: string; remove(): void } {
   const dir = real(mkdtempSync(join(within, prefix)));
   current?.folders.push(dir);
   return {
