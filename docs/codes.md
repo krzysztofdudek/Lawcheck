@@ -1021,7 +1021,7 @@ The `next:` line names the step for the case. A type with a `may_use` list on it
 - For one file whose tree or uses a rule asks for, change the rule so it does not ask for that file, or leave the file out of the types that list the rule.
 - For one file that Lawcheck reads for its uses, leave the file out of every such type with a `!` pattern.
 - For any other file that a rule judges, leave the file out of the types that list the rule.
-- For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby and Rust, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
+- For one file that Lawcheck reads only for the names it declares, as in the Example, keep the file out of the files that git lists. Run `git rm --cached` on the file and add a line for it to `.gitignore`. In Java, Kotlin, C#, Ruby, Rust and Swift, Lawcheck reads the declared names from every file that git lists, with a type or without one ([Languages and uses](languages.md)).
 - For a file that has to be judged, and for a whole run over its memory, raise `memory` in `.lawcheck/config.yaml`. The settings are the user's, so an agent asks for it. The `next:` line says how much the machine allows. When the run already holds that much, the line names a machine with more memory instead.
 - For a file that a rule about the whole project reads, edit the rule so it does not read that file.
 - For a system short of memory, free memory on the machine, or leave out the file that the error names.
@@ -1230,11 +1230,11 @@ A file falls under the `may_use` list of its own type, or of the nearest type ab
 
 **Typical cause**
 
-A type's `paths` take files in a language that Lawcheck has no reader for, such as `.swift` files. Lawcheck never gives this warning for documents and data files, such as `.md` and `.json` ([Languages and uses](languages.md#uses-not-read)).
+A type's `paths` take files in a language that Lawcheck has no reader for, such as `.dart` files. Lawcheck never gives this warning for documents and data files, such as `.md` and `.json` ([Languages and uses](languages.md#uses-not-read)).
 
 **Fix**
 
-For files whose name has no ending, such as `tools/deploy`, name their language with [`language`](law.md#language) on the type. Otherwise leave the files out of the type with a `!` pattern, such as `"!src/**/*.swift"`. `lawcheck docs languages` lists what Lawcheck reads.
+For files whose name has no ending, such as `tools/deploy`, name their language with [`language`](law.md#language) on the type. Otherwise leave the files out of the type with a `!` pattern, such as `"!src/**/*.dart"`. `lawcheck docs languages` lists what Lawcheck reads.
 
 **Example**
 
@@ -1242,7 +1242,7 @@ For files whose name has no ending, such as `tools/deploy`, name their language 
 $ lawcheck check --base main
 lawcheck: PASS  1 warning in 1 changed file (against main)
 
-.lawcheck/law.yaml:17  warning[uses-not-read]  1 file of type library is not read for uses: 1 .swift
+.lawcheck/law.yaml:17  warning[uses-not-read]  1 file of type library is not read for uses: 1 .dart
   why:  a restriction that cannot be checked is not shown as kept
 ```
 

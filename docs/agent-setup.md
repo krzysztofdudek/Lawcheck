@@ -62,14 +62,15 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 - A folder of tests is a unit of its own: each folder named `tests/`, `test/`, `__tests__/` or `spec/`, at the top or inside a package. All of them go into one type, named tests, with `paths` such as `["tests/**", "**/tests/**"]`. Each other type leaves them out with a pattern such as `"!**/tests/**"`.
 - A test file beside the code, such as `src/db/orders_test.go` or `src/db/orders.spec.ts` in the folder `src/db/`, stays in the type of that folder.
 - Never make a type of files from several folders, other than the tests, such as every `__init__.py` or every helper. Never put folders of different jobs into one type, such as the controllers with the database code.
-- Files that are not code in a language Lawcheck reads, such as images, styles, data, notes or shell scripts, get no type. When code imports some of them, one type, named assets, takes those files, with no list. Say why in the final message.
+- Stylesheets, pages and shell scripts go into the type of their folder.
+- Files in no language Lawcheck reads, such as images, data or notes, get no type. When code imports some of them, one type, named assets, takes those files, with no list. Say why in the final message.
 - Give a type of scripts with no ending in their names a [`language`](law.md#language), such as `language: python`.
 - Give each type one `about` sentence that says what its files do. Read two or three of its files first, so the sentence is true of them.
 - Decide yourself for generated code, vendored code and build scripts, and say each decision in the final message.
 - Generated or vendored code inside a code folder, that no typed code uses, goes under `ignored`, so no type takes it. Name each pattern of `ignored` to the user ([The law file](law.md#ignored)). `ignored` holds nothing else.
 - Generated or vendored code that typed code uses gets a type of its own, with no `may_use` list, and never a place under `ignored`. Search the typed code for imports of each generated or vendored folder before you decide.
 - Write the type `law-code` at once, as in the example of step 5, also when the law has no rule yet. It takes the rule files of the law. `required` asks for a type for them too when a pattern such as `**/*.mjs` matches them. It gets no list.
-- Put the code files under `required`, by folder and extension, such as `src/**/*.ts`. A code file there that no type takes is then `untyped-file` ([The law file](law.md#required)). The law starts with no `untyped-file` finding. So leave out of `required` a stylesheet or a JSON file that no type takes, and a folder whose type names single files.
+- Put the code files under `required`, by folder and extension, such as `src/**/*.ts`. A code file there that no type takes is then `untyped-file` ([The law file](law.md#required)). The law starts with no `untyped-file` finding. So leave out of `required` an image or a JSON file that no type takes, and a folder whose type names single files.
 
 Check how many files have a type with `lawcheck explain .`, in every run. Try to give a type to nine in ten files of the languages Lawcheck reads ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Use units to get there, never a parent or a type that takes everything. Name each file left without a type in the final message.
 

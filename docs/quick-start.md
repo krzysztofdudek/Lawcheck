@@ -1,6 +1,6 @@
 # Quick start
 
-Lawcheck checks code against your written architecture and names the file and line that break it, so you catch drift in a git hook and in CI. It reads the uses of 12 languages. In five steps you write a [law](concepts.md#law) with one type and one `may_use` line. Then you break the law with one import, and `lawcheck check` names the line. You need no model and no key.
+Lawcheck checks code against your written architecture and names the file and line that break it, so you catch drift in a git hook and in CI. It reads the uses of 17 languages. In five steps you write a [law](concepts.md#law) with one type and one `may_use` line. Then you break the law with one import, and `lawcheck check` names the line. You need no model and no key.
 
 Install Lawcheck from npm. It needs Node 24 or later and git 2.34 or later:
 

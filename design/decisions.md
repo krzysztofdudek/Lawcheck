@@ -977,3 +977,15 @@ Its limits are advice. In a law of many types and rules, a user who wants to dis
 Why: this is the owner's decision. The plan for a large repository came to 4,551 lines, which nobody reads, and the skill writes down what the code does today, while a redesign starts from what it should do.
 
 What it gives up: nobody proposes a boundary that no file of the repository asks for.
+
+## 256. Stylesheets, pages, Swift and shell scripts are read, and data is not
+
+Lawcheck reads the uses of CSS, SCSS, HTML, Swift and shell scripts with the readers of Runes 1.3.0. Swift joins the languages whose files are read for their names first ([decision 165](#165-the-reader-cache)). `language` on a type takes the ids of Runes, `bash` and `zsh` among them, and no short name such as `sh`: one spelling keeps two laws comparable.
+
+- A page gives what its elements load. The scripts and styles written in it are not read, because a file has one view and one language today.
+- JSON, YAML and TOML get no tree and no uses, though Runes can parse them.
+- An address of `new URL(…, import.meta.url)` or of a component that names a folder is dropped: it is no file, so it is neither a finding nor an unresolved use. A missing file stays unresolved.
+- `doctor` prints what Runes says of a Swift project whose modules no `Package.swift` names. `check` prints nothing of it, as with a configuration file it cannot read.
+- `doctor` counts grammars and not languages, since `zsh` is read with the grammar of `bash`.
+
+Lawcheck names its own programs by their sources, as `builtFrom(new URL('../../runner/runner.ts', import.meta.url))`. The address of the built `runner.js` names no file of the repository, so the law of this repository would no longer judge that use.

@@ -513,7 +513,7 @@ ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536
 ok  types  3 of 4 code files have a type
 ok  base  main, from --base; the change holds 1 file
 ok  law-change  the change does not touch the law
-ok  readers  no type has may_use, so no use is read; the 13 grammars load
+ok  readers  no type has may_use, so no use is read; the 18 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 
@@ -528,7 +528,7 @@ The `node` line names the version of Node that runs Lawcheck. A code file is one
 | `types` | how many code files and how many others have a type, how many are ignored, and a type overlap |
 | `base` | the base, where it came from, and how many files the change holds |
 | `law-change` | whether the change touches the law |
-| `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 13 grammars, which it loads |
+| `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 18 grammars, which it loads |
 | `reviewer` | the reviewer rules, and whether the reviewer can be called |
 
 The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It takes about as long, and it writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)). The lines are the same with `--base` and without it.

@@ -128,7 +128,7 @@ An absent tree stops nothing. The rule decides what to report for that file.
 
 ### The grammars
 
-The node types and fields come from the grammar of each language. Lawcheck takes its grammars from the package Runes. Lawcheck ships the grammars of Runes 1.2.0:
+The node types and fields come from the grammar of each language. Lawcheck ships the grammars of Runes 1.3.0:
 
 | `language` | Version of the grammar |
 |---|---|
@@ -144,8 +144,11 @@ The node types and fields come from the grammar of each language. Lawcheck takes
 | `cpp` | a commit after 0.23.4, not released |
 | `php` | a commit after 0.24.2, not released |
 | `ruby` | a commit after 0.23.1, not released |
+| `css`, `scss` | 1.1.0 |
+| `html`, `swift` | a commit, not released |
+| `bash`, `zsh` | 2.1.9 |
 
-Lawcheck sets the keys of the object that `tree()` gives and the keys of each node. A version of Lawcheck that changes them says so in the changelog, under "Before you upgrade". The grammar sets the node types, the fields and the nesting. A new version of Lawcheck can take a new Runes with new grammars. Your rule can then see other node types, other fields or other nesting for the same code. The changelog names each version of Lawcheck that changes a grammar. This table shows the grammar versions.
+Lawcheck sets the keys of the object that `tree()` gives and the keys of each node. A version of Lawcheck that changes them says so in the changelog, under "Before you upgrade". The grammar sets the node types, the fields and the nesting. A new version of Lawcheck can bring new grammars. Your rule can then see other node types, other fields or other nesting for the same code. The changelog names each version of Lawcheck that changes a grammar.
 
 ## The uses
 
@@ -171,14 +174,14 @@ The list also holds two kinds of use that `may_use` skips: a use of the file its
 
 The first call of `uses()` by a rule makes Lawcheck read the uses of every file that the rule judges in the current [portion](#calls), in one pass. Lawcheck reads the uses of each file once in a run. If another rule already asked for the uses of a file, Lawcheck does not read that file again. Every rule gets the same uses for a file. The uses of a file do not depend on the other files of the run. A plain check and `--full` therefore give a rule the same uses.
 
-To read the uses of a file of Java, Kotlin, C#, Ruby or Rust, Lawcheck reads what every file of that language declares. The first call of `uses()` therefore takes longer the more files of that language the repository holds.
+To read the uses of a file of Java, Kotlin, C#, Ruby, Rust or Swift, Lawcheck reads what every file of that language declares. The first call of `uses()` therefore takes longer the more files of that language the repository holds.
 
 When the reader fails, these files get `reader-failed`:
 
 - When the reader fails on a file the rule judges, that file gets `reader-failed`. Lawcheck reads the other files again without it.
 - When the reader fails on anything else, such as a file the rule does not judge, every file whose uses depend on that thing gets `reader-failed`.
 - When a grammar does not load, every file of its language gets `reader-failed`.
-- When the reader fails on a file of Java, Kotlin, C#, Ruby or Rust that Lawcheck reads only for what it declares, every file of that language gets `reader-failed`. Java and Kotlin count as one language here.
+- When the reader fails on a file of Java, Kotlin, C#, Ruby, Rust or Swift that Lawcheck reads only for what it declares, every file of that language gets `reader-failed`. Java and Kotlin count as one language here.
 
 ## The return value
 

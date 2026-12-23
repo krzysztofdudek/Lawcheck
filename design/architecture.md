@@ -2,7 +2,7 @@
 
 This page is for someone who changes Lawcheck's code. What the tool does for a user is in [docs/](../docs). The promises that hold for every input are in [promises.md](promises.md), and the choices not to undo are in [decisions.md](decisions.md).
 
-Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime dependencies are `yaml`, `web-tree-sitter` and `@chrisdudek/runes`, which brings the readers of the twelve languages and their grammars. `npm run build` compiles the code and copies the grammars from the installed Runes package into `dist/grammars/`.
+Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime dependencies are `yaml`, `web-tree-sitter` and `@chrisdudek/runes`, which brings the readers of the seventeen languages and their grammars. `npm run build` compiles the code and copies the grammars from the installed Runes package into `dist/grammars/`.
 
 ## One run, from the command line to the result
 
@@ -14,7 +14,7 @@ Lawcheck is TypeScript on Node 24, compiled from `src/` to `dist/`. Its runtime 
    - each listed file gets its type (`src/core/law/typing.ts`, with the patterns of `src/core/law/glob.ts`). Its first bytes tell a binary file, and it is read whole only where a type on its way has a `content` pattern;
    - `src/steps/opening/change.ts` takes the change: the base from `--base`, `LAWCHECK_BASE`, the variables of a CI service, `base` in the settings or `origin/HEAD`, and the files that differ from the merge base;
    - the script rules run (`src/steps/running/portion/script-rules.ts`, through `src/adapters/rule-host/`). Each rule has its own Node process, `src/runner/runner.ts`, started with `--permission` and read access to the root and to Lawcheck's folder only. `src/core/rule-answers/` checks and counts what a rule returns;
-   - the readers find each file's uses of other files (`src/steps/running/portion/uses.ts`, through `src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby or Rust declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
+   - the readers find each file's uses of other files (`src/steps/running/portion/uses.ts`, through `src/adapters/readers/`), taking what an unchanged file of Java, Kotlin, C#, Ruby, Rust or Swift declares from the reader cache in `.lawcheck/.local/readers/`, and `src/core/uses/`, with the `may_use` lists of `src/core/law/may-use.ts`, turns them into `forbidden-use` findings and unresolved uses;
    - each reviewer rule gets its state from `.lawcheck/verdicts` (`src/adapters/verdicts/`). With `--review`, `src/steps/running/review-ask.ts` asks the provider for what is missing, through `src/adapters/providers/`, and records each pass. The prompt, the review key and the reading of an answer are in `src/core/review/`;
    - the waivers drop the findings they cover (`src/core/waivers/waivers.ts`), and `src/core/judgement/` splits the findings into the change and the debt and picks the next step;
    - `src/steps/opening/law-changes.ts` notes a change that edits the law that judges it, and `src/core/law/difference.ts` says in words what differs between the two laws.
