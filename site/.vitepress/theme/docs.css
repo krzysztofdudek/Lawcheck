@@ -250,3 +250,35 @@
 .chapter-transcript p {
   margin: 8px 0 0;
 }
+
+.lost {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 24px 64px;
+  line-height: 1.6;
+}
+
+.lost header {
+  margin-bottom: 72px;
+  font-family: var(--lc-font-mono);
+}
+
+.lost h1 {
+  margin-bottom: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.lost .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 20px;
+}
+
+.lost .links a {
+  padding: 4px 0;
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+}
