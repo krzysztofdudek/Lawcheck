@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { type Fake, withFake } from '../acceptance/fake-reviewer.ts';
+import { startHook } from '../harness/tool.ts';
 import { CLI, F, F_PATH, F_PRIME, git, GIT_ENV, inTemp, LANGUAGES_SAMPLE, lawcheckAt, makeR, read, REVIEWER_LAW, ROOT, write } from '../acceptance/helpers.ts';
 
 const FAILING_PATH = 'src/core/charge.ts';
@@ -203,15 +204,16 @@ interface Hook {
   args?: string[];
 }
 
-// The session start of the plugin as the agent starts it: a command and its arguments, or one line for a shell, with the plugin's folder put where the agent puts it.
-function startSession(plugin: string, { manifest, input }: (typeof AGENTS)[number], cwd: string, env: NodeJS.ProcessEnv): string {
+// The session start as the plugin declares it for this agent: its hook, run by Node with the words the declaration gives.
+async function startSession(plugin: string, { manifest, input }: (typeof AGENTS)[number], cwd: string, env: NodeJS.ProcessEnv): Promise<string> {
   const json = (path: string) => JSON.parse(readFileSync(join(plugin, path), 'utf8')) as Record<string, any>;
   const hooks = json(json(manifest).hooks ?? 'hooks/hooks.json').hooks;
-  const hook = (hooks.sessionStart?.[0] ?? hooks.SessionStart[0].hooks[0]) as Hook;
-  const filled = (text: string) => text.replace(/\$\{(CLAUDE_)?PLUGIN_ROOT\}/g, plugin);
-  const program = hook.exec ?? hook.command!;
-  const done = spawnSync(filled(program), (hook.args ?? []).map(filled), { cwd, env, shell: hook.args === undefined, input: JSON.stringify({ ...input, cwd }), encoding: 'utf8' });
-  assert.equal(done.status, 0, done.stderr);
+  const declared = (hooks.sessionStart?.[0] ?? hooks.SessionStart[0].hooks[0]) as Hook;
+  const [program, ...words] = declared.args === undefined ? declared.command!.split(' ') : [declared.exec ?? declared.command!, ...declared.args];
+  assert.equal(program, 'node');
+  const [script, event, ...rest] = words.map((word) => word.replace(/"/g, '').replace(/\$\{(CLAUDE_)?PLUGIN_ROOT\}/g, plugin));
+  const done = await startHook(event!, JSON.stringify({ ...input, cwd }), env, { hook: script!, host: rest[1], cwd }).ended;
+  assert.equal(done.code, 0, done.stderr);
   const output = JSON.parse(done.stdout) as { additionalContext?: string; hookSpecificOutput?: { additionalContext: string } };
   return output.hookSpecificOutput?.additionalContext ?? output.additionalContext ?? '';
 }
@@ -226,7 +228,7 @@ async function crossing(dir: string, plugin: Release, program: Release): Promise
   const env = { ...GIT_ENV, PATH: `${bin}:${process.env.PATH}` };
   const primed = (await runOf(program, repo, ['prime'])).stdout.trim();
   for (const agent of AGENTS) {
-    const told = startSession(plugin.plugin!, agent, repo, env);
+    const told = await startSession(plugin.plugin!, agent, repo, env);
     assert.ok(told.includes(primed), `the plugin of ${plugin.version} in ${agent.agent} with the program of ${program.version} told the agent:\n${told}`);
   }
   assert.equal(read(dir, 'ran'), 'prime\n'.repeat(AGENTS.length), `the hook ran the program of ${program.version}`);
