@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { append, git, inTemp, lawcheck, makeSample } from '../acceptance/helpers.ts';
+import { refusedStarts } from '../acceptance/spawn-refused.ts';
 
 const CHANGE_PAGE = readFileSync(new URL('../../docs/change.md', import.meta.url), 'utf8');
 
@@ -51,6 +52,19 @@ function clear(markers: string): void {
   rmSync(markers, { recursive: true, force: true });
   mkdirSync(markers);
 }
+
+test('S5-14: a git that fails to start while the filters are listed leaves no later git to run them (I-git-1)', async () => {
+  await inTemp(async (dir) => {
+    const s = makeSample(dir);
+    append(s, 'src/core/price.ts', '// edited\n');
+    const markers = arm(s, dir);
+    for (const args of [['check', '--base', 'main'], ['doctor', '--base', 'main']]) {
+      stale(s, markers);
+      const run = await lawcheck(s, args, refusedStarts('EMFILE', 1));
+      assert.deepEqual(readdirSync(markers), [], `${args.join(' ')} started: ${readdirSync(markers).join(', ')}\n${run.stdout}${run.stderr}`);
+    }
+  });
+});
 
 const COMMANDS = [['prime'], ['explain', 'src/core/price.ts'], ['explain', 'src'], ['doctor'], ['doctor', '--json'], ['docs', 'law'], ['docs']];
 

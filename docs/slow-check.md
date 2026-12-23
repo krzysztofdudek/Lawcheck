@@ -135,7 +135,7 @@ The run stops with [`too-many-reviews`](codes.md#too-many-reviews) and sends not
 
 ## 6. Give the check its base
 
-A [check of the change](concepts.md#check-of-the-change) takes its base from the first of these that names one: `--base`, `LAWCHECK_BASE`, the variables of a CI service ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service)), `origin/HEAD`. With none of them, a check on your machine counts every file as changed. It then runs every rule on every file that has a type.
+A [check of the change](concepts.md#check-of-the-change) takes its base from the first of these that names one: `--base`, `LAWCHECK_BASE`, the variables of a CI service ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service)), `base` in `.lawcheck/config.yaml`, `origin/HEAD`. With none of them, a check on your machine counts every file as changed. It then runs every rule on every file that has a type.
 
 A review is one file judged against one reviewer rule. With `--review`, a check with no base asks the reviewer about each review that has no pass and no cached failure. With `--again`, it also asks about each review that has a cached failure.
 
@@ -162,7 +162,7 @@ $ lawcheck doctor
 ```
 
 ```output
-note  base  no base: no --base, LAWCHECK_BASE or origin/HEAD, so a plain check counts every file as changed
+note  base  no base: no --base, LAWCHECK_BASE, CI variable, base in .lawcheck/config.yaml or origin/HEAD, so a plain check counts every file as changed
   next: pass --base <branch>, or set LAWCHECK_BASE
 ```
 

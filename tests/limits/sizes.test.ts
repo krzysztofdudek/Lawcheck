@@ -41,7 +41,9 @@ test('test 231: S1-4, S5-2, a text file of 600 MB is file-too-large with its pat
     const json = await run(s, ['check', '--base', 'main', '--json']);
     assert.deepEqual(JSON.parse(json.stdout), {
       schema: 'lawcheck-error/1',
+      result: 'error',
       errors: [{ code: 'file-too-large', file: HUGE, line: null, message: 'the file holds 600,000,000 bytes, more than the 16 MiB a file read as text may hold', why: WHY_FILE.slice('  why:  '.length) }],
+      findings: [],
       next: { command: null, text: nextFile(HUGE, 'check').slice('next: '.length) },
     });
     assert.equal(json.code, 2);

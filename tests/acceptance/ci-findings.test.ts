@@ -58,6 +58,11 @@ async function annotations(work: string, shell: Shell): Promise<void> {
   assert.equal(escaped.stdout, '::error title=x%2Cy%3Az,file=a%2Cb%3Ac%25d%0Ae.ts,line=3::50%25 of line1%0D%0Aline2\n::error title=y,file=whole.ts::whole file\n', 'the characters of a workflow command are escaped, and a finding of a whole file has no line');
 }
 
+function olderError(work: string): void {
+  const run = spawnSync(process.execPath, ['.github/lawcheck-annotations.mjs'], { cwd: work, encoding: 'utf8', input: JSON.stringify({ schema: 'lawcheck-error/1', errors: [{ code: 'no-git', message: 'git cannot be started' }] }) });
+  assert.equal(run.stdout, '::error title=no-git::git cannot be started\n', 'an error of Lawcheck 0.1.0, which has no result, is annotated too');
+}
+
 async function codeQuality(work: string, shell: Shell): Promise<void> {
   const job = (parse(example('gitlab-code-quality-job')) as { 'lawcheck-quality': { script: string[]; artifacts: { when: string; reports: { codequality: string } } } })['lawcheck-quality'];
   assert.equal(job.artifacts.when, 'always');
@@ -84,6 +89,7 @@ function recipes(): Promise<void> {
   return inTemp(async (dir) => {
     const { work, shell } = recipeRepository(dir);
     await annotations(work, shell);
+    olderError(work);
     await codeQuality(work, shell);
   });
 }

@@ -50,7 +50,8 @@ function reviewerNext({ message }: Found): string {
 function tooLargeNext({ file, message, from }: Found): string {
   const held = /holds (\d+) characters/.exec(message);
   const enough = held === null ? '' : ` to ${held[1]} or more`;
-  return `split ${file}, or ${raiseStep('max_chars', from)}${enough}`;
+  const askTheUserToRaise = `${raiseStep('max_chars', from)}${enough}`;
+  return `split ${file}, or ${askTheUserToRaise}`;
 }
 
 // The message of step-too-slow ends with the step, which src/watches.ts writes after the first colon.
@@ -91,7 +92,7 @@ const CODE_TABLE = {
   internal: { kind: 'exit 2', why: 'a fault of Lawcheck says nothing about the code', next: report },
   'not-reviewed': { kind: 'finding', why: 'a reviewer rule says nothing about content it has not judged', next: fixPlace },
   'too-large-to-review': { kind: 'finding', why: 'the reviewer is never sent more than reviewer.max_chars characters', next: tooLargeNext },
-  'config-invalid': { kind: 'exit 2', why: 'a misspelled setting changes the reviewer without a word', next: () => thenCheck('ask the user to fix .lawcheck/config.yaml') },
+  'config-invalid': { kind: 'exit 2', why: 'a misspelled setting changes what a run does without a word', next: () => thenCheck('ask the user to fix .lawcheck/config.yaml') },
   'reviewer-not-configured': { kind: 'exit 2', why: 'reviewer rules need a reviewer to judge them', next: report },
   'too-many-reviews': { kind: 'exit 2', why: 'reviewer.max_calls bounds what one run spends', next: report },
   'reviewer-unreachable': { kind: 'exit 2', why: "without the reviewer's answer a reviewer rule says nothing", next: reviewerNext },

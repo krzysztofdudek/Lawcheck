@@ -110,7 +110,7 @@ Why: a file left out of the list is never judged and nothing says so, so a pull 
 
 ## 87. No base in CI
 
-In CI, a check of the change, which is a `check` that names no path and does not use `--full`, with or without `--review`, and finds no base ends as `base-unreachable`, exit 2. Its `next:` line names `--base origin/<the branch the change goes into>`, `LAWCHECK_BASE` with the history fetched, or `lawcheck check --full`. A job is in CI when `CI` is set and is not empty, `0`, `false`, `no` or `off`; without `CI`, when the variable of a known CI service is set. Outside CI, a check with no base judges every file as changed.
+In CI, a check of the change, which is a `check` that names no path and does not use `--full`, with or without `--review`, and finds no base ends as `base-unreachable`, exit 2. Its `next:` line names `--base origin/<the branch the change goes into>` with the history fetched, and `lawcheck check --full` only for a job that is to judge the whole code. A job is in CI when `CI` is set and is not empty, `0`, `false`, `no` or `off`; without `CI`, when the variable of a known CI service is set. Outside CI, a check with no base judges every file as changed.
 
 Why: in CI a missing base is a forgotten setting, and failing the whole repository would read as bad code.
 
@@ -178,7 +178,7 @@ Decision [245](#245-a-run-judges-its-files-in-portions) reads the uses of one po
 
 ## 163. The base from the variables of the CI service
 
-A plain `check` in a CI job takes its base from `--base`, then from `LAWCHECK_BASE`, then from the variables below, then from `origin/HEAD`. The order puts the owner's explicit words first and the guess last. Each service has its variables, and Lawcheck reads them only when the service's own variable is set (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`) and `CI` is not off, so a stray variable on a developer's machine changes nothing.
+A plain `check` in a CI job takes its base from `--base`, then from `LAWCHECK_BASE`, then from the variables below, then from `base` in the settings (decision [249](#249-the-settings-name-the-base-of-the-repository)), then from `origin/HEAD`. The order puts the owner's explicit words first and the guess last. Each service has its variables, and Lawcheck reads them only when the service's own variable is set (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`) and `CI` is not off, so a stray variable on a developer's machine changes nothing.
 
 - GitHub Actions: `GITHUB_BASE_REF`, "the name of the base ref or target branch of the pull request in a workflow run" (docs.github.com, Actions, Variables reference). The page lists no variable for the commit before a push, so a push has no base from the variables.
 - GitLab CI: `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`, "the target branch name of the merge request", then `CI_COMMIT_BEFORE_SHA`, "the previous latest commit present on a branch or tag", which GitLab sets to zeros for a merge request pipeline, a new branch and a manual run (docs.gitlab.com, CI/CD, Predefined variables). A value of zeros counts as not set.
@@ -822,12 +822,12 @@ It is built in pieces: the law and the documents; the whole run as one portion; 
 What it changes in earlier decisions:
 
 - 74: the limits of 512 KiB, 16 MiB, 1,048,576 lines, 128 MiB and 384 MiB go. The memory of the run is the limit, and an error names the file that is too much for it.
-- 162 and 180: one read gives the uses to the rules and to `may_use`, for one portion at a time. The declared names are read once, before the first portion.
+- 162 and 180: one read gives the uses to the rules and to `may_use`, for one portion at a time. The declared names are read once, before the first portion that needs them.
 - 186: a document or a data file, by a list of endings, gives no `uses-not-read`.
 - 229 and 231: a tree lives as long as its portion, so the kept trees need no bound.
 - 230: a rule judges its files of one portion after another, in path order and one at a time. It may get them in more than one runner.
 
-A typed file has no text, so no list of files can hold their texts, and the steps of a portion have a type of their own in the law. The run reads a file more than once this way: its first bytes for the type, its text in its portion, its names for five languages, its text again for the prompt of a review. So it remembers the size of each file and the times its content and its entry changed. When a later look finds others, or no file, the run ends with `file-changed`. It compares numbers and no hash, because a hash would read every file whole at the start. Before a review is sent, the run also works out the key of its verdict again from the texts just read, and ends when it differs, because a pass outlives the run and a pass for a text the reviewer never saw would hide a breach for good. Anywhere else, a change of the same size within one tick of the file system's clock is not seen: the findings of that one run can then mix two versions, and nothing of them is kept. Not seen either is a file that changes after its portion was judged; the answer is then true of the version that was read.
+A typed file has no text, so no list of files can hold their texts, and the steps of a portion have a type of their own in the law. It has no size either: the cut is made while the texts are read. The first file that no longer fits is read once more, with its own portion. The run reads a file more than once this way: its first bytes for the type, its text in its portion, its names for five languages, its text again for the prompt of a review. So it remembers the size of each file and the times its content and its entry changed. When a later look finds others, or no file, the run ends with `file-changed`. It compares numbers and no hash, because a hash would read every file whole at the start. Before a review is sent, the run also works out the key of its verdict again from the texts just read, and ends when it differs, because a pass outlives the run and a pass for a text the reviewer never saw would hide a breach for good. Anywhere else, a change of the same size within one tick of the file system's clock is not seen: the findings of that one run can then mix two versions, and nothing of them is kept. Not seen either is a file that changes after its portion was judged; the answer is then true of the version that was read.
 
 Why: a run held every text, most trees and notes on every use until its end, so its memory grew with the repository. On t3code (8,041 typed files, 94.4 million characters) a law of 139 types and 18 rules ended with `memory-too-large`. In a trial without limits it took 1,832 MiB and 45.9 s. In portions of 8 MiB, under the limit of 1,536 MiB, it took 1,214 MiB and 33.9 s, with the same 27,793 findings. With one parse of each file it took 12.7 to 16.2 s. Portions of 2 MiB peaked at 1,119 MiB, of 4 MiB at 1,081, of 8 MiB at 1,072 and of 32 MiB at 1,489, so smaller ones save nothing and larger ones cost memory. Each number is one run on a computer that did other work beside some of them.
 
@@ -878,8 +878,6 @@ Why the law and not the rule's file: a reader of the law sees what a rule judges
 Why: a candidate law was measured by copying it over `.lawcheck/law.yaml`, and a run stopped half-way left it there. Agents that write rules side by side each needed a clone, because `try` wanted an entry in the one law. A reviewer rule needs its `why` and its context from a law, so it is tried with `--law` and not from a file alone.
 
 ## 249. The settings name the base of the repository
-
-(not built yet)
 
 `base` in `.lawcheck/config.yaml` names the branch, tag or commit a check compares with. It comes after `--base`, `LAWCHECK_BASE` and the variable of the CI service, and before `origin/HEAD`. `doctor` says which of the five gave the base. The settings of one machine do not take it, since that machine has the variable. `doctor` does not warn about `origin/HEAD`, which is right for most repositories.
 

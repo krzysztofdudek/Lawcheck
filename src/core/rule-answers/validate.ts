@@ -23,7 +23,10 @@ function messageProblem(message: unknown): string | null {
 }
 
 function placeProblem(path: unknown, file: RuleFile): string | null {
-  return path === undefined || path === file.path ? null : `a finding about '${String(path)}'`;
+  if (path === undefined || path === file.path) return null;
+  if (typeof path === 'string') return `a finding about '${path}'`;
+  const kind = path === null ? 'null' : typeof path === 'object' && !Array.isArray(path) ? 'an object' : valueName(path);
+  return `a finding whose file is ${kind}, not a path,`;
 }
 
 function lineProblem(line: unknown, lineCount: number): string | null {
@@ -61,7 +64,6 @@ export function validate(rule: string, value: unknown, file: RuleFile): { findin
   return { findings };
 }
 
-// What the module of a companion returned for one file.
 export function pathsIn(value: unknown): string[] | { problem: string } {
   if (!Array.isArray(value)) return { problem: 'no list of paths' };
   const paths: string[] = [];

@@ -8,7 +8,7 @@ export const PROGRAM_PROVIDERS: Partial<Record<ProviderName, string>> = {
   'copilot-cli': 'copilot',
 };
 
-export const TOP_KEYS = ['reviewer', 'runner'];
+export const TOP_KEYS = ['reviewer', 'runner', 'base'];
 export const REVIEWER_KEYS = ['provider', 'model', 'timeout', 'temperature', 'max_chars', 'parallel', 'max_calls'] as const;
 export type ReviewerKey = (typeof REVIEWER_KEYS)[number];
 
@@ -61,4 +61,4 @@ export interface SettingProblem {
   next?: string;
 }
 
-export type Settings = { config: ReviewerConfig; from: Sources } | { problems: SettingProblem[] };
+export type Settings = { config: ReviewerConfig; from: Sources; base: string | null } | { problems: SettingProblem[] };

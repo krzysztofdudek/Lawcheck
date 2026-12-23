@@ -1,4 +1,8 @@
-export class NoGit extends Error {}
+export class NoGit extends Error {
+  constructor(message: string, readonly next?: string) {
+    super(message);
+  }
+}
 
 export class GitFailed extends Error {
   constructor(message: string, readonly status: number | null = null, readonly printed = '') {

@@ -93,7 +93,8 @@ The base is the commit that a check compares your work with. Lawcheck takes it f
 1. the flag `--base`, with a branch, a tag or a commit;
 2. the variable `LAWCHECK_BASE`;
 3. in a CI job, the variable of the service that names the target branch of a pull request or the commit before a push;
-4. `origin/HEAD`.
+4. `base` in `.lawcheck/config.yaml`;
+5. `origin/HEAD`.
 
 With no base, a check on your machine counts every file as changed. In a CI job with no base, `lawcheck check` stops with `base-unreachable`. A run that names a path or passes `--full` does not stop.
 

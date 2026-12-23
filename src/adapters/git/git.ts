@@ -1,5 +1,6 @@
 import { devNull } from 'node:os';
 import type { MessagePort } from 'node:worker_threads';
+import { thenCheck } from '../../core/report/next-steps.js';
 import { nameOf } from '../../core/text/names.js';
 import type { GitReply, GitRequest } from '../../protocol/git-requests.js';
 import type { StepRecord } from '../machine/step-record.js';
@@ -55,6 +56,22 @@ function findGit(env: Env): string | null {
   return findProgram('git', { ...Object.fromEntries(others), PATHEXT: '.EXE' });
 }
 
+// Codes by which the system refuses to start a program at all, so git never ran.
+const NOT_STARTED = ['E2BIG', 'ENAMETOOLONG', 'EAGAIN', 'EMFILE', 'ENFILE', 'ENOMEM', 'ENOEXEC', 'ETXTBSY'];
+
+function notStarted(code: string): NoGit {
+  // Windows names the refusal of a command line that is too long ENAMETOOLONG.
+  const why = code === 'E2BIG' || code === 'ENAMETOOLONG' ? `; ${code} means that an argument such as --base, or the environment, is too long` : '';
+  const step = thenCheck('run git --version here to see whether the system starts it');
+  return new NoGit(`git cannot be started (${code})`, `${step} again${why}`);
+}
+
+function refusalOf(args: string[], { code, message }: NonNullable<GitReply['error']>): Error {
+  if (code === 'ENOENT' || code === 'EACCES') return new NoGit(`git cannot be started: ${message}`);
+  if (code !== null && NOT_STARTED.includes(code)) return notStarted(code);
+  return new GitFailed(`git ${args[0]} failed: ${message}`);
+}
+
 export class Git {
   private program: string | null | undefined;
   private readonly filters = new Map<string, string[]>();
@@ -76,11 +93,7 @@ export class Git {
     const program = this.located();
     this.record.step(`running git ${args.join(' ')}`);
     const result = this.start({ program, root, args, env: { ...this.startsNothing(root), ...extra }, input });
-    if (result.error) {
-      const { code, message } = result.error;
-      if (code === 'ENOENT' || code === 'EACCES') throw new NoGit(`git cannot be started: ${message}`);
-      throw new GitFailed(`git ${args[0]} failed: ${message}`);
-    }
+    if (result.error) throw refusalOf(args, result.error);
     if (result.status === null) throw new GitFailed(`git ${args[0]} ended by the signal ${result.signal}`);
     return { status: result.status, stdout: bufferOver(result.stdout), stderr: bufferOver(result.stderr) };
   }
@@ -96,6 +109,7 @@ export class Git {
     if (keys === undefined) {
       const args = ['config', '-z', '--name-only', '--get-regexp', '^filter\\.'];
       const listed = this.start({ program: this.located(), root: cwd, args, env: { ...this.env, GIT_OPTIONAL_LOCKS: '0' } });
+      if (listed.error) throw refusalOf(args, listed.error);
       const names = listed.status === 0 ? new TextDecoder().decode(listed.stdout).split('\0') : [];
       keys = names.filter((key) => /^filter\..+\.(clean|smudge|process)$/.test(key));
       this.filters.set(cwd, keys);

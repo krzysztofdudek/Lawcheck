@@ -98,10 +98,10 @@ class ReviewerSettings {
   }
 }
 
-export function reviewerSettings(seen: Entries, problems: SettingProblem[]): Settings {
+export function reviewerSettings(seen: Entries, problems: SettingProblem[], base: string | null = null): Settings {
   const config = new ReviewerSettings(seen, problems).read();
   if (problems.length > 0) return { problems };
   const from: Sources = {};
   for (const [key, entry] of seen) from[key] = entry.file ?? entry.name;
-  return { config, from };
+  return { config, from, base };
 }

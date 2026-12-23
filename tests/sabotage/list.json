@@ -666,9 +666,9 @@
   {
     "id": "check-crash-before-count",
     "promise": "test 1517",
-    "file": "src/steps/running/portion/script-rules.ts",
-    "find": "if (crashes.length > 0) {",
-    "replace": "if (crashes.length > 0 && !budget.passed()) {",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "if (crashes.length > 0) throw",
+    "replace": "if (crashes.length > 0 && rules?.passed() !== true) throw",
     "killedBy": "test 1517: of two faults of neighbouring steps check reports the earlier one, with its text and with no call, from finding the law to reading the uses"
   },
   {
@@ -683,16 +683,16 @@
     "id": "readers-kept-declarations",
     "promise": "test 1519",
     "file": "src/adapters/readers/extraction.ts",
-    "find": "for (const symbolKey of known.keys) symbolTable.declare(language, symbolKey, parse.path);",
-    "replace": "void known.keys;",
+    "find": "this.declared.push({ path, language, ...known });",
+    "replace": "void [path, language, known];",
     "killedBy": "test 1519: with a cold and with a warm cache a file read only for what it declares gives its declarations, is named when it is past the limit, and is passed over when it is binary"
   },
   {
     "id": "readers-resolver-after-unreadable",
     "promise": "R-127",
     "file": "src/adapters/readers/read-uses.ts",
-    "find": "resolution.forget();",
-    "replace": "void resolution;",
+    "find": "this.resolution.forget();",
+    "replace": "void this.resolution;",
     "killedBy": "R-127: a use that reaches a file that cannot be read leaves the resolver nothing half built, so a later file of the same read that reaches it too fails as it does alone, whichever rule asks first"
   },
   {

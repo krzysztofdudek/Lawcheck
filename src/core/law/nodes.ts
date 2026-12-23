@@ -2,17 +2,26 @@ import { isAlias, isMap, isScalar, isSeq, LineCounter, parseDocument, visit } fr
 import type { Document, Node as YamlNode, Pair } from 'yaml';
 import { nearPart } from '../text/near.js';
 
-// The YAML library finds a repeated key by comparing it with every key before it, which takes minutes for a law of 200,000 rules; a set finds the same keys in one pass.
-export function parseUnique(text: string, counter: LineCounter): { doc: Document; errors: { pos: number; message: string }[] } {
+interface YamlError {
+  pos: number;
+  message: string;
+  // Set for an error whose message stands alone, with no word about the file not parsing.
+  whole?: boolean;
+}
+
+// The YAML library finds a repeated key by comparing it with every key before it, which takes minutes for a law of 200,000 rules; a map finds the same keys in one pass.
+export function parseUnique(text: string, counter: LineCounter): { doc: Document; errors: YamlError[] } {
   const doc = parseDocument(text, { lineCounter: counter, prettyErrors: false, uniqueKeys: false });
-  const errors = doc.errors.map((error) => ({ pos: error.pos[0], message: error.message }));
+  const errors: YamlError[] = doc.errors.map((error) => ({ pos: error.pos[0], message: error.message }));
   visit(doc, {
     Map(_, map) {
-      const seen = new Set<unknown>();
+      const seen = new Map<unknown, number>();
       for (const pair of map.items) {
         if (!isScalar(pair.key)) continue;
-        if (seen.has(pair.key.value)) errors.push({ pos: pair.key.range?.[0] ?? 0, message: 'Map keys must be unique' });
-        seen.add(pair.key.value);
+        const pos = pair.key.range?.[0] ?? 0;
+        const first = seen.get(pair.key.value);
+        if (first === undefined) seen.set(pair.key.value, pos);
+        else errors.push({ pos, message: `the key '${String(pair.key.value)}' stands twice, first on line ${counter.linePos(first).line}; keep one of the two`, whole: true });
       }
     },
   });

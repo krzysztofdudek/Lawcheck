@@ -320,7 +320,7 @@ test('S3-9: a run that ends with exit 2 after reviewer calls says how many it ma
           const document = JSON.parse(json.stdout);
           assert.equal(document.schema, 'lawcheck-error/1', what);
           assert.equal(document.calls_made, fake.requests.length - before, what);
-          assert.deepEqual(Object.keys(document), ['schema', 'errors', 'calls_made', 'next'], what);
+          assert.deepEqual(Object.keys(document), ['schema', 'result', 'errors', 'findings', 'calls_made', 'next'], what);
         });
       },
       reply(),
@@ -350,7 +350,7 @@ test('S3-9: an error that comes before any reviewer call says nothing of calls',
       const result = await run(r, fake, ['--review', '--base', 'main', '--json'], { env: { LAWCHECK_REVIEWER_ENDPOINT: undefined } });
       assert.equal(result.code, 2, result.stdout);
       assert.equal(fake.requests.length, 0);
-      assert.deepEqual(Object.keys(JSON.parse(result.stdout)), ['schema', 'errors', 'next']);
+      assert.deepEqual(Object.keys(JSON.parse(result.stdout)), ['schema', 'result', 'errors', 'findings', 'next']);
       const text = await run(r, fake, ['--review', '--base', 'main'], { env: { LAWCHECK_REVIEWER_ENDPOINT: undefined } });
       assert.equal(text.stdout.split('\n')[0], 'lawcheck: ERROR  1 error');
     });

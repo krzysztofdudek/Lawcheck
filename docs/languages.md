@@ -44,7 +44,7 @@ A reader reports no dynamic form of a use, such as `import()` of a variable, `im
 
 ## Languages that read other files' declarations
 
-In Java, Kotlin, C#, Ruby and Rust, a reader finds the file that a name points to by reading what other files declare. The readers take these languages in four groups: Java with Kotlin, C#, Ruby, and Rust. When a run reads the uses of one file of a group, it also reads the declarations of every file of that group in the repository. Files with a type and files without one count alike. The first such run parses every file of the group. The runs after it take the declarations of an unchanged file from the [reader cache](#the-reader-cache). Lawcheck sets no limit of its own on the time it takes to parse a file with syntax errors under 512 KiB.
+In Java, Kotlin, C#, Ruby and Rust, a reader finds the file that a name points to by reading what other files declare. The readers take these languages in four groups: Java with Kotlin, C#, Ruby, and Rust. When a run reads the uses of one file of a group, it also reads the declarations of every file of that group in the repository. Files with a type and files without one count alike. The first such run parses every file of the group. The runs after a `lawcheck check` that read them take the declarations of an unchanged file from the [reader cache](#the-reader-cache). Lawcheck sets no limit of its own on the time it takes to parse a file with syntax errors under 512 KiB.
 
 The readers of the other languages find the file of a use by its path. To do it, they read files such as `tsconfig.json`, `go.mod` and `composer.json`.
 
@@ -60,7 +60,7 @@ A project with no `ProjectReference` to another project does not reach it. A use
 
 Lawcheck keeps what each file of the four groups declares in `.lawcheck/.local/readers/`, one file per group. A later run parses again only the files whose uses it reads and the files that changed since the last run. In a Java repository of 3,267 files, a check of one changed file takes about 0.5 seconds with the cache and 7 seconds without it. In a C# repository of 951 files, it takes about 0.3 seconds with the cache and 4 seconds without it.
 
-Lawcheck finds an entry of the cache by a hash of the path, the text and the grammar of a file, and of the versions of Lawcheck and Runes. Lawcheck uses the entry only while all five stay as they were. A check with the cache gives the same output and exit code as a check without it. A damaged cache file counts as empty. So does a cache file larger than 64 MiB. The run then writes the file again.
+Lawcheck finds an entry of the cache by a hash of the path, the text and the grammar of a file, and of the versions of Lawcheck and Runes. Lawcheck uses the entry only while all five stay as they were. A check with the cache gives the same output and exit code as a check without it. A damaged cache file counts as empty. So does a cache file larger than 64 MiB. The next check that reads the group writes the file again.
 
 Lawcheck neither reads nor writes the cache in these cases:
 
@@ -69,6 +69,8 @@ Lawcheck neither reads nor writes the cache in these cases:
 - one of those two folders holds a repository of its own.
 
 A commit therefore cannot bring a cache in. When Lawcheck cannot write the folder, the run gives the same output. The next run parses every file of the group again.
+
+`lawcheck check` writes the cache, when it reads the uses of a file of the group. `doctor`, `try` and `explain` read it and never write it. Until a check wrote it, each `try` of a rule that calls `file.uses()` parses every file of the group again.
 
 To clear the cache, delete `.lawcheck/.local/readers/`. The next run parses every file of each group it reads.
 

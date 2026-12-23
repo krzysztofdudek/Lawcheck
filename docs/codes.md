@@ -23,7 +23,7 @@ Five terms recur below. The root is the folder that holds `.lawcheck/`. A rule b
 | `already-initialized` | exit 2 | `init` finds a law here, above or below | a second law would split one repository's rules between two files |
 | `no-git` | exit 2 | git cannot give the files and the change here | the files and the change come from git |
 | `law-invalid` | exit 2 | Lawcheck cannot read or parse the law, or the law breaks its rules | a misspelled key changes the law without a word |
-| `config-invalid` | exit 2 | `.lawcheck/config.yaml` or `.lawcheck/config.local.yaml` holds an unknown key or a wrong value, or the variable of a `reviewer` key holds a wrong value | a misspelled setting changes the reviewer without a word |
+| `config-invalid` | exit 2 | `.lawcheck/config.yaml` or `.lawcheck/config.local.yaml` holds an unknown key or a wrong value, or the variable of a `reviewer` key holds a wrong value | a misspelled setting changes what a run does without a word |
 | `rule-missing-file` | exit 2 | a rule has neither its `.mjs` nor its `.md` file | a rule without its file would never be checked |
 | `rule-file-without-entry` | exit 2 | a file in `.lawcheck/rules/` outside `lib/` is no rule of the law, or a rule has both files | a rule file that the law does not name never runs |
 | `file-unreadable` | exit 2 | Lawcheck cannot read a file it must read | a file that cannot be read cannot be typed or judged |
@@ -207,12 +207,13 @@ The cause is one of these:
 
 - the folder is outside any git work tree;
 - git is not on the `PATH`;
+- the system refuses to start git, as with `E2BIG` when an argument such as `--base`, or the environment, is too long;
 - the repository is damaged;
 - git refuses the repository because another user owns it.
 
 **Fix**
 
-Run Lawcheck inside a git work tree, with git on the `PATH`. For a repository another user owns, run the `git config --global --add safe.directory` command of the `next:` line. For a repository that git cannot read, such as one with a corrupt `.git/index`, repair it until `git status` works there.
+Run Lawcheck inside a git work tree, with git on the `PATH`. For a repository another user owns, run the `git config --global --add safe.directory` command of the `next:` line. For a repository that git cannot read, such as one with a corrupt `.git/index`, repair it until `git status` works there. When the message says that git cannot be started, run `git --version` there to see whether the system starts it.
 
 **Example**
 
@@ -285,7 +286,7 @@ $ lawcheck check --base main
 lawcheck: ERROR  1 error
 
 .lawcheck/config.yaml:1  error[config-invalid]  unknown key 'bogus' at the top of the config
-  why:  a misspelled setting changes the reviewer without a word
+  why:  a misspelled setting changes what a run does without a word
 
 next: ask the user to fix .lawcheck/config.yaml, then run lawcheck check
 ```
@@ -561,7 +562,7 @@ Lawcheck cannot reach the [base](concepts.md#base) that it compares the change w
 
 The cause is one of these:
 
-- a `--base` or `LAWCHECK_BASE` that names no commit here;
+- a `--base`, a `LAWCHECK_BASE` or a `base` in `.lawcheck/config.yaml` that names no commit here;
 - a base that shares no history with `HEAD`;
 - a repository with no commit yet;
 - a shallow clone whose history stops before the base;
@@ -579,6 +580,9 @@ The step depends on the cause:
 - in GitHub Actions, set `fetch-depth: 0` in `actions/checkout` to fetch the whole history;
 - for the push of a new branch, pass `--base` with the branch that the new one came from;
 - in a CI job with no base, pass `--base` with the branch the change goes into, or set `LAWCHECK_BASE`. On a pull request, GitHub Actions, GitLab CI and Azure Pipelines set a variable that Lawcheck reads. A job on a pull request there needs neither ([CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service));
+- for a `base` in `.lawcheck/config.yaml` that names no commit here, ask the user to correct it, and pass `--base` for this run;
+- for a base that shares no history with `HEAD`, pass `--base` with a branch that does;
+- for an `origin/HEAD` that names no commit here, run `git remote set-head origin --auto`;
 - in a repository with no commit, make the first commit, or name the files to check, as in `lawcheck check src/`.
 
 **Example**
