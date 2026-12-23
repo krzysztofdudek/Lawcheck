@@ -1,11 +1,13 @@
 import { errorItem } from '../../core/report/errors.js';
 import type { Classification, CsharpExtract, DetectedDep, FileView, TargetHint } from '@chrisdudek/runes/relations';
 import { firstLine } from '../../core/text/lines.js';
+import type { ReadInPart } from '../../core/uses/not-read.js';
 import type { Answer, Use } from '../../core/uses/use.js';
 import type { UsesInFile } from '../../parser/found-in.js';
 import type { RunNames } from './run-names.js';
 import { ownLine } from './own-line.js';
 import type { Parse } from './parse-plan.js';
+import { hasNoModule, pageCodeNamesFiles } from './read-in-part.js';
 import type { Runes } from './runes.js';
 import { ISSUES, readerFailure, ReadStopped, Unreadable } from './unreadable.js';
 import type { UnreadableConfig } from '../../core/doors/readers.js';
@@ -20,6 +22,9 @@ interface Project {
 type Reach = ReturnType<Runes['buildCsharpReachability']>;
 type Scopes = ReturnType<Runes['buildCsharpProjectScopes']>;
 type PathToFile = ReturnType<Runes['makeResolvePathToFile']>;
+
+// What Runes tells of the repository that explains uses it could not follow. A person sees them in doctor; any other word of Runes is passed over.
+const UNREAD = new Map<string, UnreadableConfig['what']>([['config-unreadable', 'config'], ['module-unknown', 'modules']]);
 
 function targetName(hint: TargetHint | undefined): string {
   if (hint === undefined) return '';
@@ -42,6 +47,15 @@ function answerOf(classified: Classification, candidates: readonly TargetHint[])
   }
 }
 
+// An address such as new URL('./folder/', import.meta.url) that names a folder, which is no file and nothing to follow. Runes gives a missing file a reason.
+function namesFolder(classified: Classification, [hint]: readonly TargetHint[]): boolean {
+  return classified.kind === 'absent' && classified.reason === undefined && hint?.kind === 'path' && hint.callForm === 'new-url';
+}
+
+function isUnfollowed({ answer }: Use): boolean {
+  return answer.kind === 'none' && answer.reason === 'unfollowed';
+}
+
 // Finds the file each use reaches. One for the run, since the resolver keeps what it has read of settings such as tsconfig.json.
 export class Resolution {
   readonly unreadable: UnreadableConfig[] = [];
@@ -60,10 +74,17 @@ export class Resolution {
     const found = csharp === null ? detected : this.csharpUses(path, csharp);
     this.resolver ??= this.newResolver();
     const { resolver } = this;
-    return found.map(({ line, candidates }) => {
+    return found.flatMap(({ line, candidates }) => {
       const classified = resolver.classifyUse(candidates, path, view.language);
-      return { line: lineOf(line), answer: answerOf(classified, candidates) };
+      return namesFolder(classified, candidates) ? [] : [{ line: lineOf(line), answer: answerOf(classified, candidates) }];
     });
+  }
+
+  // Asked once the uses of the file are found, since Runes tells of a project at the first use that needs its modules.
+  inPartOf({ path, view }: Parse, uses: Use[]): ReadInPart | null {
+    if (view.language === 'html') return pageCodeNamesFiles(view.content) ? 'page-code' : null;
+    if (view.language !== 'swift' || !uses.some(isUnfollowed)) return null;
+    return hasNoModule(path, this.project.view, this.unreadable) ? 'no-module' : null;
   }
 
   // Runes keeps what the resolver and the reach of C# have read, and a read that throws part-way leaves the entry it was making half built, so a later file would take its uses from it as if the read had ended; the files after a failed one need new ones.
@@ -88,7 +109,8 @@ export class Resolution {
     return runes.makeResolvePathToFile(root, ownerOf, undefined, {
       files: view,
       onDiagnostic: ({ code, file, line, message }) => {
-        if (code === 'config-unreadable') this.unreadable.push({ file, line: line ?? null, message });
+        const what = UNREAD.get(code);
+        if (what !== undefined) this.unreadable.push({ what, file, line: line ?? null, message });
       },
     });
   }

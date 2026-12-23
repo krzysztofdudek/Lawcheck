@@ -28,6 +28,7 @@ export const INSIDE_FILES = [
   'tests/acceptance/law-from-imports.test.ts',
   'tests/acceptance/law-from.test.ts',
   'tests/acceptance/law.test.ts',
+  'tests/acceptance/new-languages.test.ts',
   'tests/acceptance/paths.test.ts',
   'tests/acceptance/prime.test.ts',
   'tests/acceptance/program-providers.test.ts',

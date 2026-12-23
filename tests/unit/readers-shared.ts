@@ -141,9 +141,12 @@ export const GROUP_FILES: Record<string, string> = {
   'rs/src/app.rs': 'pub struct Service;\n',
   'rs/src/domain.rs': 'use crate::app::Service;\npub fn go() -> Service { Service }\n',
   'rs/src/lib.rs': 'mod app;\nmod domain;\n',
+  'sw/Package.swift': '// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: "Shop", targets: [.target(name: "Shop", path: "src")])\n',
+  'sw/src/app/Service.swift': 'struct Service {}\n',
+  'sw/src/domain/Order.swift': 'struct Order { let service: Service }\n',
 };
 
-export const JUDGED = ['cs/domain/Order.cs', 'j/domain/Order.java', 'k/domain/Watch.kt', 'rb/domain/order.rb', 'rs/src/domain.rs'];
+export const JUDGED = ['cs/domain/Order.cs', 'j/domain/Order.java', 'k/domain/Watch.kt', 'rb/domain/order.rb', 'rs/src/domain.rs', 'sw/src/domain/Order.swift'];
 
 export interface Counted {
   runes: any;

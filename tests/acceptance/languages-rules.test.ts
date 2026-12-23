@@ -269,6 +269,9 @@ const GRAMMAR_ROWS: Record<string, string> = {
   'master after 0.23.4 (unreleased)': 'a commit after 0.23.4, not released',
   'master after 0.24.2 (unreleased)': 'a commit after 0.24.2, not released',
   'master after 0.23.1 (unreleased)': 'a commit after 0.23.1, not released',
+  '1.1.0 + the CSS entry, regenerated': '1.1.0',
+  'master at 825bd9b + standard runtime + comments as the HTML Standard ends them, regenerated': 'a commit, not released',
+  'master at 70ca9d3 + six forms, 1e-6 in a head, #if swift() and compiler() as other conditions, regenerated with a sparse table': 'a commit, not released',
 };
 
 test('test 773: docs/script-rules.md names the version of Runes and the grammar version of each language that Runes pins', () => {
@@ -282,8 +285,9 @@ test('test 773: docs/script-rules.md names the version of Runes and the grammar 
     assert.match(written, /^(\d+\.\d+\.\d+|.* .*)$/, `${language}: ${pinned}`);
     return written;
   };
-  const expected = [['typescript', 'tsx'], ['javascript'], ['python'], ['go'], ['rust'], ['java'], ['kotlin'], ['csharp'], ['c'], ['cpp'], ['php'], ['ruby']].map((languages) => {
-    const versions = [...new Set(languages.map(versionOf))];
+  const expected = [['typescript', 'tsx'], ['javascript'], ['python'], ['go'], ['rust'], ['java'], ['kotlin'], ['csharp'], ['c'], ['cpp'], ['php'], ['ruby'], ['css', 'scss'], ['html', 'swift'], ['bash', 'zsh']].map((languages) => {
+    // zsh is read with the grammar of bash, so it has no pin of its own.
+    const versions = [...new Set(languages.filter((language) => language !== 'zsh').map(versionOf))];
     assert.equal(versions.length, 1, languages.join(', '));
     return `| ${languages.map((language) => `\`${language}\``).join(', ')} | ${versions[0]} |`;
   });

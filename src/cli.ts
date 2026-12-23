@@ -5,6 +5,7 @@ import { isMainThread, MessageChannel, Worker } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
 import { serveGit } from './adapters/git/channel.js';
 import { progressBuffer } from './adapters/machine/step-record.js';
+import { builtFrom } from './adapters/own-files/package.js';
 import { absolutePath } from './adapters/processes/find-program.js';
 import { serveGuard } from './adapters/processes/guard-process.js';
 import { NO_CURRENT_FOLDER } from './adapters/processes/start-program.js';
@@ -62,7 +63,7 @@ export function start(): void {
     guard: toGuard.port2,
     guardWritten,
   };
-  const worker = new Worker(new URL('./work.js', import.meta.url), {
+  const worker = new Worker(builtFrom(new URL('./work.ts', import.meta.url)), {
     workerData: given,
     transferList: [toGit.port2, toGuard.port2],
     stdout: false,

@@ -271,7 +271,7 @@ test('R-47: test 201, a runner that says why it did not start in a line ended wi
   await withCopy(async (copy) => {
     const rules = join(copy.dir, 'dist', 'adapters', 'own-files', 'package.js');
     const sound = readFileSync(rules, 'utf8');
-    const named = "new URL('../../runner/runner.js', import.meta.url)";
+    const named = "builtFrom(new URL('../../runner/runner.ts', import.meta.url))";
     assert.ok(sound.includes(named));
     writeFileSync(join(copy.dir, 'dist', 'crlf-runner.js'), CRLF_RUNNER);
     writeFileSync(rules, sound.replace(named, "new URL('../../crlf-runner.js', import.meta.url)"));

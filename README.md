@@ -8,7 +8,7 @@ You can write a rule such as "the business logic must not import the HTTP layer"
 
 - `CLAUDE.md` or `AGENTS.md`. The agent reads the rule. Nothing checks the code against it, so you do, by reading the code.
 - Your linter. eslint-plugin-boundaries, import-linter or ArchUnit hold the rule for one language, in CI.
-- The law of Lawcheck. One file holds the rule for TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. When a session starts, the plugin tells the agent how to work with the law. The agent asks `lawcheck explain <path>` what holds for a file, and runs `lawcheck check` itself. A git hook and CI check the same law, with no key and no network.
+- The law of Lawcheck. One file holds the rule for TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP, Ruby, Swift, CSS, SCSS, HTML and shell scripts. When a session starts, the plugin tells the agent how to work with the law. The agent asks `lawcheck explain <path>` what holds for a file, and runs `lawcheck check` itself. A git hook and CI check the same law, with no key and no network.
 
 ## A law, a rule and a finding
 
@@ -83,8 +83,8 @@ Codex and GitHub Copilot CLI install the same plugin with their own two commands
 
 ## One law holds uses, rules, debt and waivers
 
-- Uses. Lawcheck reads imports and other uses in twelve languages: TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP and Ruby. A use of a file that `may_use` does not allow is a finding. A use that could name several files is a finding only when `may_use` forbids all of them.
-- Script rules. A rule is a JavaScript module that gets one file at a time, or the whole project at once, and returns findings, each with its line when it has one. It can read the file's syntax tree in each of the twelve languages, so it holds what an import boundary cannot say, such as `fetch` called only in the API layer. [Write the first one](docs/first-law.md).
+- Uses. Lawcheck reads imports and other uses in seventeen languages: TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP, Ruby, Swift, CSS, SCSS, HTML and shell scripts. A use of a file that `may_use` does not allow is a finding. A use that could name several files is a finding only when `may_use` forbids all of them.
+- Script rules. A rule is a JavaScript module that gets one file at a time, or the whole project at once, and returns findings, each with its line when it has one. It can read the file's syntax tree in each of the seventeen languages, so it holds what an import boundary cannot say, such as `fetch` called only in the API layer. [Write the first one](docs/first-law.md).
 - Rules written in prose. A model judges them, one file at a time, and Lawcheck saves each pass. A later check reads the saved pass instead of calling the model, until the file or the rule changes. You pick one of nine providers: `anthropic`, `openai`, `google`, `openai-compatible`, a local `ollama`, or the `claude-code`, `codex`, `gemini-cli` and `copilot-cli` programs with their own sign-in.
 - Debt. `check` judges the files a change touches and fails on the breaches the change brings. What those files already held is debt. `--full` audits the whole code and lists all debt, which does not fail the run unless you pass `--strict`.
 - Waivers. `lawcheck-waive <rule> -- <reason>` drops one rule on one line, and the reason stays in the code. `check` notes every change that adds a waiver or edits the law.

@@ -5,14 +5,14 @@ skip: Skip to content
 heroNote: "The animation shows real output of Lawcheck 0.1.0 on a sample repository. The agent's code in it is an example."
 facts:
   - { label: When it checks, text: "In a git hook, in CI, and when you or your agent run `lawcheck check`." }
-  - { label: Where, text: "One law reads imports and other uses in twelve languages, from TypeScript and Python to Go and Java. Limits names the forms it misses." }
+  - { label: Where, text: "One law reads imports and other uses in seventeen languages, from TypeScript and Python to Go and Java. Limits names the forms it misses." }
   - { label: Price, text: "Free and open source under the MIT license. It runs on your machine." }
   - { label: AI model, text: "Only for rules written in prose, when you ask for it, as with `--review`, through a provider you pick and pay for, or a local Ollama." }
 why:
-  heading: "Three places can state a rule. One checks it in twelve languages."
+  heading: "Three places can state a rule. One checks it in seventeen languages."
   head: ["`CLAUDE.md` or `AGENTS.md`", "Your linter", "The law of Lawcheck"]
   rows:
-    - { label: States the rule, cells: [{ pro: The agent reads it }, { pro: For one language }, { pro: "For twelve languages, in one file" }] }
+    - { label: States the rule, cells: [{ pro: The agent reads it }, { pro: For one language }, { pro: "For seventeen languages, in one file" }] }
     - { label: Checks in CI, cells: [{ con: "No" }, { pro: "Yes" }, { pro: "Yes, with no key and no network unless you set it up to review" }] }
   note: "Linters named in the docs: eslint-plugin-boundaries, import-linter, ArchUnit and others ({link})."
   link: { text: the whole comparison, page: other-tools }
@@ -50,7 +50,7 @@ holds:
   kicker: One law holds
   heading: Uses, rules, debt and waivers.
   cards:
-    - { title: Uses, text: "Imports and other uses in twelve languages. A use `may_use` forbids is a finding.", page: languages }
+    - { title: Uses, text: "Imports and other uses in seventeen languages. A use `may_use` forbids is a finding.", page: languages }
     - { title: Script rules, text: "A JavaScript file that gets one file, or the whole project, and returns findings. It can read the syntax tree.", page: script-rules }
     - { title: Rules in prose, text: "A model you pick judges them on `--review`. A recorded verdict saves the next call.", page: reviewer-rules }
     - { title: Debt, text: "A check fails on what the change brings. `--full` lists older breaches as debt, which does not fail the run.", page: adopt-in-an-existing-repository }

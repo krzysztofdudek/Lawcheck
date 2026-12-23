@@ -2,6 +2,7 @@ import { walk } from '../../core/law/law.js';
 import type { Law } from '../../core/law/law.js';
 import { listInForce } from '../../core/law/may-use.js';
 import type { TypedFile } from '../../core/law/typing.js';
+import type { UnreadableConfig } from '../../core/doors/readers.js';
 import { Stop } from '../../core/report/errors.js';
 import { thenAgain } from '../../core/report/next-steps.js';
 import { plural } from '../../core/text/numbers.js';
@@ -41,16 +42,25 @@ function unreadPart(unread: TypedFile[]): string {
   return `${plural(unread.length, 'file')} ${unread.length === 1 ? 'is' : 'are'} not read for uses: ${named}, so check warns uses-not-read`;
 }
 
-interface UnreadableConfig {
-  file: string;
-  message: string;
+function fixOf(files: string[]): string {
+  if (files.length > 1) return 'fix the files named above so that they parse';
+  const file = present(files[0]);
+  // Swift compiles a manifest that computes a target, so it parses and still tells the reader nothing.
+  return file.endsWith('Package.swift') ? `write each name and path in ${file} as plain text` : `fix ${file} so that it parses`;
+}
+
+function inPartPart(count: number): string {
+  return count === 0 ? '' : `; ${plural(count, 'file')} ${count === 1 ? 'is' : 'are'} read in part, so check warns uses-not-read`;
 }
 
 function configsRow(configs: UnreadableConfig[], first: string): Row {
-  const isOne = configs.length === 1;
-  const message = `${plural(configs.length, 'configuration file')} could not be read, so the uses that go through ${isOne ? 'it' : 'them'} are not followed`;
-  const next = isOne ? `fix ${present(configs[0]).file} so that it parses` : 'fix the files named above so that they parse';
-  return note(`${first}; ${message}`, stepTo(thenAgain(next, 'doctor')), configs.map((config) => config.message));
+  const files = configs.filter(({ what }) => what === 'config').map(({ file }) => file);
+  const projects = configs.length - files.length;
+  const said = [first];
+  if (files.length > 0) said.push(`${plural(files.length, 'configuration file')} could not be read, so the uses that go through ${files.length === 1 ? 'it' : 'them'} are not followed`);
+  if (projects > 0) said.push(`the modules of ${plural(projects, 'Swift project')} are not known, so the names that ${projects === 1 ? 'its' : 'their'} files declare for one another are not followed`);
+  const next = files.length === 0 ? stepTo('lawcheck docs languages') : stepTo(thenAgain(fixOf(files), 'doctor'));
+  return note(said.join('; '), next, configs.map((config) => config.message));
 }
 
 export async function readersRow(inputs: Inputs, found: Found): Promise<Row> {
@@ -62,13 +72,21 @@ export async function readersRow(inputs: Inputs, found: Found): Promise<Row> {
   }
 }
 
-async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<{ tried: Tried; configs: UnreadableConfig[] }> {
+interface TriedUses {
+  tried: Tried;
+  // How many of the files were read in part.
+  inPart: number;
+  configs: UnreadableConfig[];
+}
+
+async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<TriedUses> {
   const { readers, record } = tools;
   const { files, typed } = found;
   const read = present(found.read);
   const grammars = grammarDir === undefined ? {} : { grammarDir };
   const reader = readers.open({ root: present(found.root), files, read, typed, cacheWrites: false, ...grammars });
   const tried: Tried = [];
+  let inPart = 0;
   const configs = new Map<string, UnreadableConfig>();
   const source = { read, letGo: () => reader.letGo() };
   await inPortions({ record, source }, typed.filter(({ type }) => listInForce(type) !== null), async (portion) => {
@@ -77,9 +95,10 @@ async function triedUses({ tools, grammarDir }: Inputs, found: Found): Promise<{
     if (toRead.length === 0) return;
     const outcome = await reader.uses(toRead);
     if ('error' in outcome) throw new Stop([outcome.error]);
+    inPart += outcome.inPart.size;
     for (const config of outcome.unreadable) if (!configs.has(config.message)) configs.set(config.message, config);
   });
-  return { tried, configs: [...configs.values()] };
+  return { tried, inPart, configs: [...configs.values()] };
 }
 
 async function usesRow(inputs: Inputs, found: Found): Promise<Row> {
@@ -89,8 +108,8 @@ async function usesRow(inputs: Inputs, found: Found): Promise<Row> {
   const grammars = `the ${count} grammars load`;
   if (!hasMayUse(present(found.law))) return ok(`no type has may_use, so no use is read; ${grammars}`);
   const unread = unreadOf(readers, found.files, found.typed);
-  const { tried, configs } = await triedUses(inputs, found);
-  const read = `${readPart(tried)}; ${grammars}`;
-  if (configs.length > 0) return configsRow(configs, unread.length > 0 ? unreadPart(unread) : read);
-  return unread.length > 0 ? note(unreadPart(unread), stepTo('lawcheck docs languages')) : ok(read);
+  const { tried, inPart, configs } = await triedUses(inputs, found);
+  const said = `${unread.length > 0 ? unreadPart(unread) : `${readPart(tried)}; ${grammars}`}${inPartPart(inPart)}`;
+  if (configs.length > 0) return configsRow(configs, said);
+  return unread.length + inPart > 0 ? note(said, stepTo('lawcheck docs languages')) : ok(said);
 }

@@ -1,5 +1,6 @@
 import type { Read, TypedFile } from '../law/typing.js';
 import type { ErrorItem } from '../report/shapes.js';
+import type { ReadInPart } from '../uses/not-read.js';
 import type { Answer, Use } from '../uses/use.js';
 import type { Absent, FlatNode, TreeAnswer, UsesAnswer } from '../../protocol/flat-tree.js';
 import type { Asked } from '../../protocol/runner-messages.js';
@@ -27,7 +28,9 @@ export interface ToReadForUses {
   view: ScriptView | null;
 }
 
+// A configuration file a reader could not read, or the project of Swift files whose modules no file it reads names.
 export interface UnreadableConfig {
+  what: 'config' | 'modules';
   file: string;
   line: number | null;
   message: string;
@@ -35,6 +38,8 @@ export interface UnreadableConfig {
 
 export interface UsesFound {
   uses: Map<string, Use[]>;
+  // The files among them whose uses were not all followed, and why.
+  inPart: Map<string, ReadInPart>;
   unreadable: UnreadableConfig[];
 }
 
@@ -88,7 +93,8 @@ export interface OpenReader {
 }
 
 export interface ReadersDoor {
-  languages: readonly string[];
+  // How many grammars the languages are read with.
+  grammars: number;
   loadGrammars(grammarDir?: string): Promise<ErrorItem | null>;
   siblingsOf(files: string[]): Siblings;
   readerOf(path: string, text: string, siblings: Siblings, declared?: string | null): Reader;

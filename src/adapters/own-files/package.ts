@@ -4,9 +4,14 @@ import { fileURLToPath } from 'node:url';
 
 const MANIFEST = fileURLToPath(new URL('../../../package.json', import.meta.url));
 
-export const RUNNER = fileURLToPath(new URL('../../runner/runner.js', import.meta.url));
-export const GUARD = fileURLToPath(new URL('../../guard/guard.js', import.meta.url));
-export const PARSE_THREAD = new URL('../../parser/parse-thread.js', import.meta.url);
+// Takes the source of a program, because a use through new URL is judged only when it names a file of the repository. The build leaves the program at the same place under the ending .js.
+export function builtFrom(source: URL): URL {
+  return new URL(source.href.replace(/\.ts$/, '.js'));
+}
+
+export const RUNNER = fileURLToPath(builtFrom(new URL('../../runner/runner.ts', import.meta.url)));
+export const GUARD = fileURLToPath(builtFrom(new URL('../../guard/guard.ts', import.meta.url)));
+export const PARSE_THREAD = builtFrom(new URL('../../parser/parse-thread.ts', import.meta.url));
 
 // The folder as Node loaded it, which under Yarn's Plug'n'Play lies inside a zip archive, where the disk has no such folder.
 export const LOADED_FROM = join(dirname(MANIFEST), sep);

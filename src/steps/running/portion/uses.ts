@@ -10,7 +10,7 @@ import { comparePaths } from '../../../core/text/order.js';
 import { judgeUses } from '../../../core/uses/judge-uses.js';
 import type { Target } from '../../../core/uses/judge-uses.js';
 import { isData, notRead } from '../../../core/uses/not-read.js';
-import type { NotRead } from '../../../core/uses/not-read.js';
+import type { NotRead, Unread } from '../../../core/uses/not-read.js';
 import type { RuleView } from './script-view.js';
 import type { PortionFile } from './texts.js';
 
@@ -60,6 +60,7 @@ export interface UsesAsked {
 export class UsesOfRun {
   private readonly typeOf: Map<string, TypeDef>;
   private left: NotRead[];
+  private readonly inPart: Unread[] = [];
 
   constructor(
     private readonly readers: ReadersDoor,
@@ -75,7 +76,14 @@ export class UsesOfRun {
     this.asked.view.reader.expectUses(portion.filter(({ type }) => listInForce(type) !== null).map(({ path }) => path));
   }
 
-  async judge(portion: PortionFile[]): Promise<UsesRead> {
+  async judge(portion: PortionFile[], isLast = true): Promise<UsesRead> {
+    const out = await this.judged(portion);
+    // Which files are read in part is known only once each is read, so the last portion brings those of the whole run.
+    if (isLast) out.notRead = [...out.notRead, ...notRead(this.inPart)];
+    return out;
+  }
+
+  private async judged(portion: PortionFile[]): Promise<UsesRead> {
     const { view, changed } = this.asked;
     // One warning stands for all files of a type, so the first portion brings those of the whole run.
     const out: UsesRead = { forbidden: [], notRead: this.left, unresolved: [] };
@@ -87,6 +95,8 @@ export class UsesOfRun {
     for (const { path, type } of portion) {
       const found = outcome.uses.get(path);
       if (found === undefined) continue;
+      const why = outcome.inPart.get(path);
+      if (why !== undefined) this.inPart.push({ path, type, debt: !changed.has(path), why });
       const judged = judgeUses(path, type, found, this.targetOf);
       for (const item of judged.forbidden) out.forbidden.push(item);
       for (const item of judged.unresolved) out.unresolved.push({ ...item, debt: !changed.has(path) });

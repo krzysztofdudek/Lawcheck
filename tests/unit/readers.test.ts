@@ -181,7 +181,7 @@ test('dependency-slice §6: a notice in dist/grammars/LICENSES.txt for every gra
   const dir = GRAMMARS;
   const notices = readFileSync(`${dir}/LICENSES.txt`, 'utf8');
   const grammars = readdirSync(dir).filter((name) => name.endsWith('.wasm'));
-  assert.equal(grammars.length, 13);
+  assert.equal(grammars.length, 18);
   for (const grammar of grammars) {
     const at = notices.indexOf(`: ${grammar}\nRepository: https://github.com/`);
     assert.ok(at > 0, grammar);

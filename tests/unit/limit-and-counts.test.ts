@@ -131,15 +131,15 @@ test('test 2150: documents and data files under a may_use list are in no count, 
   await inTemp(async (dir) => {
     const quiet = newRepository(join(dir, 'quiet'), { '.lawcheck/law.yaml': LAW, 'app/a.ts': 'export const a = 1;\n', ...DATA });
     assert.equal((await inside(quiet, FULL, GIT_ENV)).stdout, 'lawcheck: PASS  nothing changed against main\n\ndebt (not from this change): none\n');
-    const swift = newRepository(join(dir, 'swift'), { '.lawcheck/law.yaml': LAW, 'app/a.ts': "import '../gone.js';\nimport { b } from '../lib/b.js';\nexport const a = b;\n", 'app/A.swift': 'let a = 1\n', 'app/B.swift': 'let b = 1\n', 'lib/b.ts': 'export const b = 1;\n', ...DATA });
-    const text = (await inside(swift, FULL, GIT_ENV)).stdout.split('\n');
+    const unread = newRepository(join(dir, 'unread'), { '.lawcheck/law.yaml': LAW, 'app/a.ts': "import '../gone.js';\nimport { b } from '../lib/b.js';\nexport const a = b;\n", 'app/A.dart': 'var a = 1;\n', 'app/B.dart': 'var b = 1;\n', 'lib/b.ts': 'export const b = 1;\n', ...DATA });
+    const text = (await inside(unread, FULL, GIT_ENV)).stdout.split('\n');
     assert.equal(text[2], 'debt (not from this change): 1 finding in 1 file, 1 unresolved use, 2 files not read for uses');
     assert.match(text[3]!, /^app\/a\.ts:2 {2}warning\[forbidden-use\]/);
-    assert.equal(text[5], '.lawcheck/law.yaml:4  warning[uses-not-read]  2 files of type app are not read for uses: 2 .swift');
-    const report = JSON.parse((await inside(swift, [...FULL, '--json'], GIT_ENV)).stdout) as { summary: Record<string, number>; findings: { code: string; debt: boolean }[] };
+    assert.equal(text[5], '.lawcheck/law.yaml:4  warning[uses-not-read]  2 files of type app are not read for uses: 2 .dart');
+    const report = JSON.parse((await inside(unread, [...FULL, '--json'], GIT_ENV)).stdout) as { summary: Record<string, number>; findings: { code: string; debt: boolean }[] };
     assert.deepEqual([report.summary.debt, report.summary.not_read, report.summary.warnings], [1, 2, 0]);
     assert.deepEqual(report.findings.map(({ code, debt }) => [code, debt]), [['forbidden-use', true], ['uses-not-read', true]]);
-    assert.equal((await inside(swift, [...FULL, '--strict'], GIT_ENV)).stdout.split('\n')[0], 'lawcheck: FAIL  nothing changed against main, 1 error in debt');
+    assert.equal((await inside(unread, [...FULL, '--strict'], GIT_ENV)).stdout.split('\n')[0], 'lawcheck: FAIL  nothing changed against main, 1 error in debt');
   });
 });
 
@@ -149,7 +149,7 @@ test('test 2151: a change that adds documents and data has no warning for them, 
     git(repo, 'checkout', '-q', '-b', 'work');
     for (const [path, text] of Object.entries(DATA)) write(repo, path, text);
     assert.equal((await inside(repo, ['check', '--base', 'main'], GIT_ENV)).stdout, 'lawcheck: PASS  3 changed files (against main)\n');
-    write(repo, 'app/A.swift', 'let a = 1\n');
+    write(repo, 'app/A.dart', 'var a = 1;\n');
     const report = JSON.parse((await inside(repo, ['check', '--base', 'main', '--json'], GIT_ENV)).stdout) as { summary: Record<string, number> };
     assert.deepEqual([report.summary.warnings, report.summary.debt, report.summary.not_read], [1, 0, 0]);
   });
@@ -173,12 +173,12 @@ test('test 2152: doctor counts the code files with a type, the other files with 
 
 test('test 2153: a document or a data file is told by its ending, in any case of letters, and no other file is', () => {
   for (const path of ['a.json', 'A.JSON', 'x/package-lock.json', 'pnpm-lock.yaml', 'b.md', 'Cargo.lock', 'a.d.ts.map', 'q.graphql', 'logo.svg']) assert.ok(isData(path), path);
-  for (const path of ['a.css', 'a.scss', 'a.html', 'a.mdx', 'a.proto', 'a.swift', 'Makefile', '.env', '.json', 'json', 'a.json/b']) assert.ok(!isData(path), path);
+  for (const path of ['a.css', 'a.scss', 'a.html', 'a.mdx', 'a.proto', 'a.swift', 'a.dart', 'Makefile', '.env', '.json', 'json', 'a.json/b']) assert.ok(!isData(path), path);
 });
 
 test('test 2159: a check by the law of a folder takes the memory the settings of the repository give, and names the law of that folder at the files not read for uses, in the change and outside it', async () => {
   await inTemp(async (dir) => {
-    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, [CONFIG]: 'memory: 700\n', 'next/law.yaml': LAW, 'app/A.swift': 'let a = 1\n' });
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, [CONFIG]: 'memory: 700\n', 'next/law.yaml': LAW, 'app/A.dart': 'var a = 1;\n' });
     const record = new StepRecord();
     const found = async (...more: string[]) => {
       const { stdout } = await inside(repo, [...FULL, '--law', 'next', '--json', ...more], GIT_ENV, () => ({ record }));
@@ -187,18 +187,18 @@ test('test 2159: a check by the law of a folder takes the memory the settings of
     assert.deepEqual(await found(), [['uses-not-read', 'next/law.yaml', true]]);
     assert.equal(record.memory().bound / MiB, 700);
     git(repo, 'checkout', '-q', '-b', 'work');
-    write(repo, 'app/B.swift', 'let b = 1\n');
+    write(repo, 'app/B.dart', 'var b = 1;\n');
     assert.deepEqual(await found(), [['uses-not-read', 'next/law.yaml', false], ['uses-not-read', 'next/law.yaml', true]]);
   });
 });
 
 test('test 2163: check --tap counts the files not read for uses in their own words, and no debt for them', async () => {
   await inTemp(async (dir) => {
-    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, 'app/a.ts': 'export const a = 1;\n', 'app/A.swift': 'let a = 1\n', 'app/B.swift': 'let b = 1\n' });
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': LAW, 'app/a.ts': 'export const a = 1;\n', 'app/A.dart': 'var a = 1;\n', 'app/B.dart': 'var b = 1;\n' });
     const line = async () => (await inside(repo, ['check', '--tap', '--base', 'main'], GIT_ENV)).stdout.split('\n').find((one) => one.includes(' - uses-not-read'));
     assert.match((await line())!, /^not ok \d+ - uses-not-read # TODO 2 files not read for uses$/);
     git(repo, 'checkout', '-q', '-b', 'work');
-    write(repo, 'app/C.swift', 'let c = 1\n');
+    write(repo, 'app/C.dart', 'var c = 1;\n');
     assert.match((await line())!, /^not ok \d+ - uses-not-read # TODO 1 warning, 2 files not read for uses$/);
   });
 });

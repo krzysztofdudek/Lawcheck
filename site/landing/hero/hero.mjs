@@ -84,7 +84,7 @@ function statedScene() {
       <div class="card law" ${show(t, 0.6)}>
         <div class="h fname">.lawcheck/law.yaml</div>
         <div class="mono" style="font-size:clamp(13px,1.15vw,17px)">${['core:', '  paths: ["src/core/**"]', '  may_use: [core]', '  rules: [no-clock]'].map((l) => `<div>${yamlLine(l)}</div>`).join('')}</div>
-        <div class="txt" style="margin-top:6px">One law reads imports and other uses in 12 languages.</div>
+        <div class="txt" style="margin-top:6px">One law reads imports and other uses in 17 languages.</div>
         ${broke ? `<div class="outcome loud" ${show(t, 4.1, 0.3)}><span class="dot"></span>Checks in a git hook and in CI.</div>` : ''}
       </div>
     </div>`;
@@ -157,7 +157,7 @@ function endScene() {
   return { len: 9.0, flow: null, caption: '', mid: true, draw: (t) => `
     <div class="end">
       <div class="what" style="font-size:clamp(24px,2.9vw,42px);font-weight:800;max-width:1000px;line-height:1.2" ${show(t, 0)}>Write a rule once. Stop having to remember it.</div>
-      <div class="lbl" style="font-size:clamp(16px,1.5vw,22px);color:var(--lc-brand);font-weight:700" ${show(t, 0.2)}>One law. 12 languages. In a git hook and in CI.</div>
+      <div class="lbl" style="font-size:clamp(16px,1.5vw,22px);color:var(--lc-brand);font-weight:700" ${show(t, 0.2)}>One law. 17 languages. In a git hook and in CI.</div>
       <div class="enforce" ${show(t, 0.3)}><span><b>Session start</b> the agent learns to ask the law</span><span><b>Commit</b> stopped by a git hook</span><span><b>Pull request</b> fails in CI</span></div>
       <ol class="steps3">
         <li ${show(t, 0.5)}><span class="n">1</span><span>Install the tool</span><code>${INSTALL}</code></li>

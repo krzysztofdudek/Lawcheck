@@ -62,7 +62,7 @@ function prefixOf(dir: string, top: string): string {
   return rel === '' ? '' : `${rel}/`;
 }
 
-const READERS = '\\.lawcheck/\\.local/(\\.gitignore|readers/(jvm|csharp|ruby|rust))';
+const READERS = '\\.lawcheck/\\.local/(\\.gitignore|readers/(jvm|csharp|ruby|rust|swift))';
 
 // The files and folders each command writes by contract: init, docs/files.md; check --review, the verdicts of docs/reviewer-rules.md; check, the reader cache of docs/files.md.
 function contractWrites(start: Start, top: string): (string | RegExp)[] {

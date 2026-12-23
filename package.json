@@ -1,7 +1,7 @@
 {
   "name": "lawcheck",
   "version": "0.1.0",
-  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks your coding agent's changes against them in a git hook and in CI. Imports in 12 languages. Free (MIT), runs locally; AI only for prose rules.",
+  "description": "Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks your coding agent's changes against them in a git hook and in CI. Imports in 17 languages. Free (MIT), runs locally; AI only for prose rules.",
   "license": "MIT",
   "author": "Krzysztof Dudek",
   "repository": {
@@ -52,7 +52,7 @@
     "gate": "node tests/gate/run.ts"
   },
   "dependencies": {
-    "@chrisdudek/runes": "1.2.0",
+    "@chrisdudek/runes": "1.3.0",
     "web-tree-sitter": "0.27.2",
     "yaml": "^2.9.1"
   },

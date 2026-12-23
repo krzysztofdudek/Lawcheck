@@ -28,7 +28,7 @@ A type's `paths` can match the law, the config and the rule files. Lawcheck then
 
 ## The folder .lawcheck/.local
 
-`check --review` makes this folder. A `check` that reads a file of Java, Kotlin, C#, Ruby or Rust for its uses makes it too. The folder holds its own `.gitignore` with the line `*`. Git ignores every file of the folder, even without `.lawcheck/.gitignore`.
+`check --review` makes this folder. A `check` that reads a file of Java, Kotlin, C#, Ruby, Rust or Swift for its uses makes it too. The folder holds its own `.gitignore` with the line `*`. Git ignores every file of the folder, even without `.lawcheck/.gitignore`.
 
 | File | What it holds |
 |---|---|
@@ -36,7 +36,7 @@ A type's `paths` can match the law, the config and the rule files. Lawcheck then
 | `verdicts.lock` | a folder that one run holds while it writes `.lawcheck/verdicts`; a run that needs the lock removes a lock older than 10 seconds, or the lock of a run that ended |
 | `verdicts-<pid>-<hex>` | the new verdicts file before it replaces the old one |
 | `probe-<pid>-<hex>` | a file that Lawcheck makes and removes before the first call, to test that it can write to the folder |
-| `readers/jvm`, `readers/csharp`, `readers/ruby`, `readers/rust` | the reader cache: what each file of the group declares, for the files of the last check ([Languages and uses](languages.md#the-reader-cache)) |
+| `readers/jvm`, `readers/csharp`, `readers/ruby`, `readers/rust`, `readers/swift` | the reader cache: what each file of the group declares, for the files of the last check ([Languages and uses](languages.md#the-reader-cache)) |
 
 After a review passes, Lawcheck removes its file from `failures/`. If you delete the `.local` folder, you lose the cached failures and the reader cache. The next `check --review` asks the reviewer for those reviews again, and the next `check` reads every file of a group again.
 

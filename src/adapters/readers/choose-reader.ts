@@ -10,7 +10,7 @@ import type { ParseJob, Wanted } from '../../protocol/parse-thread.js';
 const SFC = new Set(['.vue', '.svelte']);
 
 // The languages whose files use each other by declared names, so a use is resolved only once every file of the group is read.
-const GROUPS: Record<string, string> = { java: 'jvm', kotlin: 'jvm', csharp: 'csharp', ruby: 'ruby', rust: 'rust' };
+const GROUPS: Record<string, string> = { java: 'jvm', kotlin: 'jvm', csharp: 'csharp', ruby: 'ruby', rust: 'rust', swift: 'swift' };
 
 export function groupOf(language: string): string | undefined {
   return GROUPS[language];
