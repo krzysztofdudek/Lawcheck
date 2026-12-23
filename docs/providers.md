@@ -186,7 +186,7 @@ Lawcheck shows two kinds of API key as they are: the key in a variable of anothe
 
 Three texts can show a key. Look for your key before you put one of them in an issue:
 
-- The text output prints each `why` and `about` as the law holds it, and `explain` lists file names as they are. A key written there shows.
+- The text output prints each `why` and `about` as the law holds it, and `explain --type` and `explain --rule` list file names as they are. A key written there shows.
 - An error about the arguments, the law or the config, such as an unknown flag, hides only the values of `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY`. A key in another variable, such as `ANTHROPIC_API_KEY`, shows when the text holds it.
 - An error that Lawcheck does not catch, printed under the code [`internal`](codes.md#internal), hides only the values of these two variables too.
 

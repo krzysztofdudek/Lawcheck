@@ -25,5 +25,5 @@ A report is in scope when Lawcheck breaks one of these promises. Each one has a 
 - A line of `.lawcheck/verdicts` proves that someone wrote it, not that a model gave the verdict.
 - A pull request can change the law that judges it. The check says so, and [docs/ci.md](docs/ci.md) gives a recipe that catches it.
 - A reviewer model reads the text it judges, and that text can try to steer it. A verdict is a model's answer.
-- A key written into the law or a file name can show in the text output. An error about the arguments, the law or the config, and an error that Lawcheck does not catch (`internal`), can show a key from another variable than `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY`.
+- A key written into a `why` or an `about` of the law shows in the text output, and one in a file name shows in the lists of `explain --type` and `explain --rule`. An error about the arguments, the law or the config, and an error that Lawcheck does not catch (`internal`), can show a key from another variable than `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_SIGNING_KEY`.
 - A key shorter than 8 characters is not replaced by `[key]` ([decision 93](design/decisions.md#93-a-key-shorter-than-8-characters-is-not-replaced)).
