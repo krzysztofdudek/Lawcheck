@@ -131,7 +131,7 @@ test('test 2311: the setup skill writes the first law and nothing else: it holds
 });
 
 const AFTER_TRIALS: [string, string, string][] = [
-  ['2430', '1. Before anything', 'Offer it only when the project has a `package.json`.'],
+  ['2430', '1. Before anything', 'Give this way only when the project has a `package.json`.'],
   ['2430', '2. Read what is written down', 'Read each from the first line to the last. A search for a few words misses a rule about a call, a header or a name.'],
   ['2430', '3. Choose the root', 'Ask the user before `lawcheck init` when they lie in more than one folder. Otherwise put the law at the top and ask nothing, also when all the code sits below one folder, such as `src/`.'],
   ['2430', '4. Describe the files as types', 'Split a unit by its subfolders only where a written rule of step 2 names them'],
@@ -149,7 +149,7 @@ const AFTER_TRIALS: [string, string, string][] = [
 test('test 2430: the setup page reads the settings of linters whole, asks about the root only when manifests lie in several folders, splits a unit only where a written rule names its subfolders, writes paths by folder, writes no script for a rule that a linter enforces, and says what an answer decides', () => {
   const page = readFileSync(join(ROOT, 'docs', 'agent-setup.md'), 'utf8');
   assert.deepEqual(missingSentences(page, AFTER_TRIALS), []);
-  assert.ok(SKILL_TEXT('SKILL.md').includes('offer it only when the project has a `package.json`'), 'the skill gives the install into the project under the same condition');
+  assert.ok(SKILL_TEXT('SKILL.md').includes('give this way only when the project has a `package.json`'), 'the skill gives the install into the project under the same condition');
 });
 
 // The measurement of the page: its script reads the JSON of a full check by a candidate from a folder.
@@ -166,7 +166,7 @@ test('test 2431: the measurement of the setup page with every file under require
   const section = sectionOf(readFileSync(join(ROOT, 'docs', 'agent-setup.md'), 'utf8'), '4. Describe the files as types');
   const required = /`(required: \[[^`]*\])` in the candidate/.exec(section)?.[1];
   assert.ok(required, 'step 4 gives the required of the candidate');
-  assert.ok(section.includes('The list leaves out `.lawcheck/`, binary files and files under `ignored`, which `lawcheck explain .` counts as files with no type.'));
+  assert.ok(section.includes('The lines `untyped:` leave out `.lawcheck/`, binary files and files under `ignored`, which `lawcheck explain .` counts as files with no type.'));
   await inTemp(async (dir) => {
     const notes = Array.from({ length: 60 }, (_, i) => `notes/${String(i).padStart(2, '0')}.txt`);
     const repo = newRepository(dir, { ...Object.fromEntries(notes.map((path) => [path, 'note\n'])), 'src/a.ts': 'export const a = 1;\n', 'src/a.css': 'a {}\n', 'deploy/up.sh': 'echo up\n', 'images/a.png': '\0\0', 'vendor/v.js': 'export {};\n' });
@@ -174,7 +174,7 @@ test('test 2431: the measurement of the setup page with every file under require
     write(repo, '.lawcheck/law.yaml', law);
     const table = await measuredBy(dir, repo, law.replace('\nignored', `\n${required}\nignored`));
     const without = ['README.md', 'deploy/up.sh', ...notes];
-    assert.deepEqual(table.filter((line) => line.startsWith('without a type: ')).sort(), without.map((path) => `without a type: ${path}`).sort());
+    assert.deepEqual(table.filter((line) => line.startsWith('untyped: ')).sort(), without.map((path) => `untyped: ${path}`).sort());
     const counted = await lawcheck(repo, ['explain', '.']);
     assert.match(counted.stdout, new RegExp(`^  no type  ${without.length + 3} files$`, 'm'), 'explain counts the law file, the binary file and the ignored file too');
   });

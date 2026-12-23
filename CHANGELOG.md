@@ -75,7 +75,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - The setup skill counts what a draft of the law finds from a folder outside your repository. It no longer puts the draft in the place of `.lawcheck/law.yaml` for the time of a check, so a setup you interrupt leaves your law as it was.
 - The setup skill gives the rule files of the law a type at once. Before it writes a script rule, it looks whether a `may_use` list already holds what your project wrote down. A written rule such as "this file must exist" becomes a rule about the whole project.
 - The setup skill reads the settings of your linters and formatters for the rules your project wrote down. It writes no script for a rule that a linter already enforces, and its last message names that rule with the file that enforces it.
-- The setup skill splits a package by its subfolders where a written rule names them, such as "`pricing` never uses `screens`". A `may_use` list can then hold that rule.
+- The setup skill splits a package by its subfolders where a written rule names them, such as "pricing never uses screens". A `may_use` list can then hold that rule.
 - The setup skill asks where to put the law only when package manifests lie in more than one folder. In 0.1.0 it also asked when all the code sat below one folder, such as `src/`.
 
 ### Removed

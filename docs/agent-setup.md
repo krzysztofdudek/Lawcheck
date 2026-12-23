@@ -17,7 +17,7 @@ The outputs below come from a repository with five files:
 Run `lawcheck --version` and `lawcheck prime`. When the shell finds no `lawcheck`, give the user the two ways to install it, and let the user choose and run one:
 
 - `npm install --global lawcheck` puts one `lawcheck` program on this machine, for every repository.
-- `npm install --save-dev lawcheck` pins the version in this project's `package.json`, for the whole team and CI. Offer it only when the project has a `package.json`. Then run each `lawcheck` of this page as `npx --no-install lawcheck`, and write the line `runner: npx` into `.lawcheck/config.yaml` after `lawcheck init` ([Settings](config.md#runner)).
+- `npm install --save-dev lawcheck` pins the version in this project's `package.json`, for the whole team and CI. Give this way only when the project has a `package.json`. Then run each `lawcheck` of this page as `npx --no-install lawcheck`, and write the line `runner: npx` into `.lawcheck/config.yaml` after `lawcheck init` ([Settings](config.md#runner)).
 
 Once the user says it is installed, go on with what the user asked for. Never ask the user to send the request again.
 
@@ -57,7 +57,7 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 
 - A type is a unit of the code: a package, a project, an app or a layer, such as `src/api/`, with every file below its folder. Take the names from the folders, the README and the instruction files, never from a textbook. A pattern's name, such as "hexagonal" or "clean architecture", is no reason for a type.
 - The units are the types at the top of `types`. Write no parent type: no type over most of the code, such as one named backend, app, server or after the main package, and no type that only groups other types.
-- Split a unit by its subfolders only where a written rule of step 2 names them: a rule between two of them, such as "`pricing` never uses `screens`", or a rule with an exception, such as "only `import/` may use the old client". Then each folder the rule names is a type of its own, in each package that has it, and the rest of the package is one more type. Without such a rule, never split: each part would get its own copy of today's uses, and correct new code would fail.
+- Split a unit by its subfolders only where a written rule of step 2 names them: a rule between two of them, such as "pricing never uses screens", or a rule with an exception, such as "only `import/` may use the old client". Then each folder the rule names is a type of its own, in each package that has it, and the rest of the package is one more type. Without such a rule, never split: each part would get its own copy of today's uses, and correct new code would fail.
 - A folder of tests is a unit of its own: each folder named `tests/`, `test/`, `__tests__/` or `spec/`, at the top or inside a package. All of them go into one type, named tests, with `paths` such as `["tests/**", "**/tests/**"]`. Each other type leaves them out with a pattern such as `"!**/tests/**"`.
 - A test file beside the code, such as `src/db/orders_test.go` or `src/db/orders.spec.ts` in the folder `src/db/`, stays in the type of that folder.
 - Never make a type of files from several folders, other than the tests, such as every `__init__.py` or every helper. Never put folders of different jobs into one type, such as the controllers with the database code.
@@ -73,7 +73,7 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 
 The `types` line of `lawcheck doctor` counts the code files that have a type. Read it in every run, and try to reach nine in ten ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Use units to get there, never a parent or a type that takes everything.
 
-To name the files without a type, measure the law with `required: ["**", "!.lawcheck/**"]` in the candidate, as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says. Never run `lawcheck explain` on one file after another. The list leaves out `.lawcheck/`, binary files and files under `ignored`, which `lawcheck explain .` counts as files with no type.
+To name the files without a type, measure the law with `required: ["**", "!.lawcheck/**"]` in the candidate, as [Measure a law that is not in force](#measure-a-law-that-is-not-in-force) says. Never run `lawcheck explain` on one file after another. The lines `untyped:` leave out `.lawcheck/`, binary files and files under `ignored`, which `lawcheck explain .` counts as files with no type.
 
 ## 5. Measure the uses between types
 
@@ -288,7 +288,7 @@ if (report.schema !== 'lawcheck-check/0') {
 const rows = new Map();
 for (const finding of report.findings) {
   if (finding.code === 'uses-not-read') console.log(`not read: ${finding.message}`);
-  if (finding.code === 'untyped-file') console.log(`without a type: ${finding.file}`);
+  if (finding.code === 'untyped-file') console.log(`untyped: ${finding.file}`);
   if (finding.code !== 'forbidden-use') continue;
   const untyped = /may not use (.+), which has no type;/.exec(finding.message);
   const typed = /may not use (\S+) \(/.exec(finding.message);
@@ -317,7 +317,7 @@ console.log(`unresolved uses: ${kinds === '' ? 'none' : kinds}`);
 $ cd "$ROOT" && lawcheck check --full --base HEAD --law "$KEEP/candidate" --json | node "$KEEP/uses.mjs"
 ```
 
-Each row names the type of the file, the type it uses, and the count of files and uses. A row with three files or fewer lists each use by file and line. A use of a file with no type shows as `no type:` and the file. A line `not read:` names a type whose files Lawcheck cannot read for uses. A line `without a type:` names a file that `required` matches and no type takes.
+Each row names the type of the file, the type it uses, and the count of files and uses. A row with three files or fewer lists each use by file and line. A use of a file with no type shows as `no type:` and the file. A line `not read:` names a type whose files Lawcheck cannot read for uses. A line `untyped:` names a file that `required` matches and no type takes.
 
 Lines that start with an error code mean the candidate is no valid law: fix the candidate. Keep the folder until step 11.
 
