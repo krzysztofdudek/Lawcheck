@@ -31,6 +31,6 @@ export class ReadStopped extends Error {
 
 export function readerFailure(language: string, path: string, error: unknown): ReadStopped {
   if (error instanceof Unreadable) return new ReadStopped(error.item);
-  const next = `report it at ${ISSUES} with the file, or ask the user to leave ${path} out of the types whose may_use is in force or whose rules read its tree or uses`;
+  const next = `report it at ${ISSUES} with the file; leaving ${path} out of the types whose may_use is in force or whose rules read its tree or uses is the user's decision`;
   return new ReadStopped(errorItem('parser-failed', `the ${language} reader fails on this file: ${firstLine(error)}`, { file: path, next }));
 }
