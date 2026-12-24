@@ -17,7 +17,16 @@ export interface Copy {
   heroNote: string;
   facts: Array<{ label: string; text: string }>;
   why: { heading: string; head: string[]; rows: Array<{ label: string; cells: Cell[] }>; note: string; link: Link };
-  law: { heading: string; law: Pane; rule: Pane; finding: Pane; hint: string };
+  law: {
+    heading: string;
+    law: Pane;
+    code: Pane;
+    rule: Pane;
+    finding: Pane;
+    show: string;
+    hide: string;
+    marks: Record<Mark, { node: string; says: string }>;
+  };
   try: {
     heading: string;
     install: string;
@@ -42,6 +51,7 @@ export interface Copy {
   copied: string;
   notFound: { heading: string; text: string; docs: Link; home: string };
 }
+type Mark = 'comment' | 'string' | 'call';
 type Agent = 'claude' | 'codex' | 'copilot' | 'other';
 
 export const pageUrl = (page: string): string => {
@@ -85,7 +95,7 @@ export function lawLine(line: string): string {
 
 export const ruleLine = (line: string): string =>
   escape(line)
-    .replace(/\b(export|function|const|return|if)\b/g, '<span class="k">$1</span>')
+    .replace(/\b(export|async|await|function|const|return|if)\b/g, '<span class="k">$1</span>')
     .replace(/('[^']*')/g, '<span class="s">$1</span>');
 
 export const findingLine = (line: string): string => escape(line).replace(/\bFAIL\b|error\[[\w-]+\]/g, (match) => `<span class="f">${match}</span>`);
@@ -108,7 +118,7 @@ export function panes(law: string[], rule: string[], finding: string[]) {
     else {
       const entry = linesWhere(law, `${code}:`, (line) => line.trim() === `${code}:`);
       const used = linesWhere(law, `that lists ${code}`, (line) => new RegExp(`^\\s+rules:.*\\b${code}\\b`).test(line));
-      const finds = linesWhere(rule, 'that finds', (line) => /\.test\(|findings\.push\(/.test(line));
+      const finds = linesWhere(rule, 'that finds', (line) => /\.test\(|\.type === |\.slice\(.*=== |findings\.push\(/.test(line));
       links[code] = { law: [entry[0]!, entry[0]! + 1, ...used], rule: finds };
     }
   }
@@ -120,6 +130,35 @@ export function panes(law: string[], rule: string[], finding: string[]) {
     links,
     first: findings[0]!.code,
   };
+}
+
+const KEYWORDS = /\b(import|from|export|async|await|function|return)\b(?![^<]*<\/span>)/g;
+
+const codeWords = (html: string): string => html.replace(/("[^"]*")/g, '<span class="s">$1</span>').replace(KEYWORDS, '<span class="k">$1</span>');
+
+// The labels beside the code follow from the example: the call is the one the rule compares with, and the call's line is the one the finding names.
+export function codeRows(code: string[], rule: string[], finding: string[], file: string) {
+  const named = rule.flatMap((line) => /=== '([\w.]+)'/.exec(line)?.[1] ?? []);
+  const call = named.at(-1);
+  if (call === undefined) throw new Error('site/landing: the rule of README.md compares with no call');
+  const found = finding.flatMap((line) => {
+    const match = /^(\S+):(\d+)  error\[([\w-]+)\]/.exec(line);
+    return match && match[1] === file ? [{ at: Number(match[2]) - 1, code: match[3]! }] : [];
+  });
+  const quoted = new RegExp(`(["'\`])(?:(?!\\1).)*${call.replaceAll('.', '\\.')}`);
+  const isComment = (line: string): boolean => /^\s*\/\//.test(line);
+  const namedByRule = (at: number): boolean => found.some((one) => one.at === at && one.code !== 'forbidden-use');
+  const comment = linesWhere(code, `of a comment that names ${call}`, (line) => isComment(line) && line.includes(call));
+  const string = linesWhere(code, `of a string that names ${call}`, (line) => !isComment(line) && quoted.test(line));
+  const calls = linesWhere(code, `that calls ${call} and that a finding names`, (line, at) => line.includes(call) && !quoted.test(line) && namedByRule(at));
+  const marks = new Map<number, Mark>([[comment[0]!, 'comment'], [string[0]!, 'string'], [calls[0]!, 'call']]);
+  return code.map((line, at) => {
+    const plain = escape(line);
+    const shown = isComment(line) ? `<span class="c">${plain}</span>` : codeWords(plain);
+    const link = found.find((one) => one.at === at)?.code ?? '';
+    const named = isComment(line) ? `${call}()` : call;
+    return { number: at + 1, html: shown.replaceAll(named, `<b>${named}</b>`), mark: marks.get(at), link };
+  });
 }
 
 function listItem(file: string, heading: string, start: string): string {
@@ -162,16 +201,25 @@ function comparison(copy: Copy) {
 }
 
 function lawSection(copy: Copy) {
+  const heading = 'A law, a rule and a finding';
+  const code = lines(heading, 'import ');
+  const rule = lines(heading, 'export async function check');
+  const finding = lines(heading, '$ lawcheck check');
+  const shown = panes(lines(heading, 'lawcheck: '), rule, finding);
+  const rows = codeRows(code, rule, finding, copy.law.code.file);
+  const order: Mark[] = ['comment', 'string', 'call'];
+  const markOf = (kind: Mark) => ({ kind, ...copy.law.marks[kind], order: order.indexOf(kind) + 1 });
+  const marked = rows.map((row) => ({ ...row, mark: row.mark && markOf(row.mark) }));
   return {
-    kicker: kickerOf('A law, a rule and a finding'),
+    kicker: kickerOf(heading),
     heading: copy.law.heading,
-    titles: { law: copy.law.law, rule: copy.law.rule, finding: copy.law.finding },
-    panes: panes(
-      lines('A law, a rule and a finding', 'lawcheck: '),
-      lines('A law, a rule and a finding', 'export function check'),
-      lines('A law, a rule and a finding', '$ lawcheck check'),
-    ),
-    hint: copy.law.hint,
+    punch: ['Three lines name', 'One sends'].map((start) => readme(fragments.sentence('README.md', heading, start))),
+    titles: { law: copy.law.law, code: copy.law.code, rule: copy.law.rule, finding: copy.law.finding },
+    show: copy.law.show,
+    hide: copy.law.hide,
+    panes: { ...shown, first: rows.find((row) => row.mark === 'call')!.link },
+    code: marked,
+    hint: readme(fragments.sentence('README.md', heading, 'The rule reads')),
   };
 }
 

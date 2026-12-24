@@ -18,8 +18,8 @@ The law is a file in the repository. It names the kinds of files, which kind may
 lawcheck: 0.1.0
 
 rules:
-  no-clock:
-    why: The core takes the time as an argument.
+  no-refunds:
+    why: Only billing sends money back.
 
 types:
   api:
@@ -29,35 +29,55 @@ types:
     about: The business logic.
     paths: ["src/core/**"]
     may_use: [core]
-    rules: [no-clock]
+    rules: [no-refunds]
 ```
 
-A script rule is a JavaScript file in `.lawcheck/rules/`. This one, `no-clock.mjs`, returns a finding for each line that reads the clock:
+The agent's code in `src/core/cancel.ts` imports a reply helper from the HTTP layer. Three lines name the refund. One sends the money.
+
+```ts
+import { toReply } from "../api/orders.ts";
+import { log, stripe } from "./clients.ts";
+
+// stripe.refunds.create() belongs to billing.
+export async function cancel({ id, charge }: Order) {
+  log("billing calls stripe.refunds.create()");
+  await stripe.refunds.create({ charge });
+  return toReply(id);
+}
+```
+
+The script rule is a JavaScript file, `.lawcheck/rules/no-refunds.mjs`. The rule reads the syntax tree, so a comment or a string that names the call is no finding.
 
 ```js
-export function check({ files: [file] }) {
+export async function check({ files: [file] }) {
+  const { root } = await file.tree();
   const findings = [];
-  file.lines.forEach((text, i) => {
-    if (/\bDate\.now\(|\bnew Date\(\)/.test(text)) {
-      findings.push({ line: i + 1, message: 'reads the clock' });
+  const visit = (node) => {
+    if (node.type === 'call_expression') {
+      const [called] = node.children;
+      if (file.text.slice(called.start, called.end) === 'stripe.refunds.create') {
+        findings.push({ line: node.line, message: 'sends a refund' });
+      }
     }
-  });
+    node.children.forEach(visit);
+  };
+  if (root) visit(root);
   return findings;
 }
 ```
 
-An import of a handler into the business logic fails the check, and so does a read of the clock:
+The import from the HTTP layer fails the check, and so does the refund.
 
 ```text
-$ lawcheck check src/core/discount.ts
+$ lawcheck check src/core/cancel.ts
 lawcheck: FAIL  2 errors in 1 named file
 
-src/core/discount.ts:1  error[forbidden-use]  core may not use api (src/api/orders.ts); its may_use is [core]
+src/core/cancel.ts:1  error[forbidden-use]  core may not use api (src/api/orders.ts); its may_use is [core]
   why:  a type's may_use names every type its files may use
-src/core/discount.ts:4  error[no-clock]  reads the clock
-  why:  The core takes the time as an argument.
+src/core/cancel.ts:7  error[no-refunds]  sends a refund
+  why:  Only billing sends money back.
 
-next: fix src/core/discount.ts:1
+next: fix src/core/cancel.ts:1
 ```
 
 ## How I work

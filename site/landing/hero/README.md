@@ -4,7 +4,7 @@
 
 ## Output of Lawcheck
 
-I ran Lawcheck 0.2.0 on the shop repository of `film/fixture/shop`, with the law and the script rule `no-clock.mjs` of the README, and with two Python files that keep the law, `src/api/money.py` and `src/core/pricing.py`. On a branch I added `src/core/loyalty.ts`, whose line 1 imports `../api/format.ts` and whose line 9 calls `new Date()`. `lawcheck check --base main` printed these two findings:
+I ran Lawcheck 0.2.0 on the shop repository of `film/fixture/shop`, with the law and the script rule `no-clock.mjs` below, and with two Python files that keep the law, `src/api/money.py` and `src/core/pricing.py`. On a branch I added `src/core/loyalty.ts`, whose line 1 imports `../api/format.ts` and whose line 9 calls `new Date()`. `lawcheck check --base main` printed these two findings:
 
 ```text
 src/core/loyalty.ts:1  error[forbidden-use]  core may not use api (src/api/format.ts); its may_use is [core]
@@ -17,6 +17,42 @@ Then I made the fix the hero shows: `formatMoney` moved to `src/core/money.ts`, 
 
 ```text
 lawcheck: PASS  3 changed files (against main)
+```
+
+## The law and the rule of the sample
+
+`.lawcheck/law.yaml`:
+
+```yaml
+lawcheck: 0.1.0
+
+rules:
+  no-clock:
+    why: The core takes the time as an argument.
+
+types:
+  api:
+    about: The HTTP handlers.
+    paths: ["src/api/**"]
+  core:
+    about: The business logic.
+    paths: ["src/core/**"]
+    may_use: [core]
+    rules: [no-clock]
+```
+
+`.lawcheck/rules/no-clock.mjs`:
+
+```js
+export function check({ files: [file] }) {
+  const findings = [];
+  file.lines.forEach((text, i) => {
+    if (/\bDate\.now\(|\bnew Date\(\)/.test(text)) {
+      findings.push({ line: i + 1, message: 'reads the clock' });
+    }
+  });
+  return findings;
+}
 ```
 
 ## Written in the form of real output

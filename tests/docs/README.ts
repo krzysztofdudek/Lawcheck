@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { inTemp, lawcheck, newRepository, ROOT } from '../acceptance/helpers.ts';
+import { inTemp, lawcheck, newRepository, ROOT, write } from '../acceptance/helpers.ts';
 import { blocksOf, SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
 
@@ -10,6 +10,7 @@ export const claims: Claims = {
   'block 1 under "A law, a rule and a finding"': SCENARIO,
   'block 2 under "A law, a rule and a finding"': SCENARIO,
   'block 3 under "A law, a rule and a finding"': SCENARIO,
+  'block 4 under "A law, a rule and a finding"': SCENARIO,
 };
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
@@ -19,7 +20,8 @@ const blockOf = (path: string, key: string): string => {
   return block.text;
 };
 
-const DISCOUNT = "import { orderTotal } from '../api/orders.js';\n\nexport function discount(order: { total: number }): number {\n  const friday = new Date().getDay() === 5;\n  return friday ? orderTotal(order) * 0.1 : 0;\n}\n";
+const ORDERS = 'export const toReply = (id: string) => ({ status: 200, body: id });\n';
+const CLIENTS = 'export const log = console.log; export const stripe = { refunds: { create: async (_: object) => {} } };\n';
 
 type Types = Record<string, { types?: Types }>;
 const count = (types: Types = {}): number => Object.values(types).reduce((n, type) => n + 1 + count(type.types), 0);
@@ -44,15 +46,20 @@ export async function scenario(page: Page): Promise<void> {
   await inTemp(async (dir) => {
     const repo = newRepository(dir, {
       '.lawcheck/law.yaml': page.text('block 1 under "A law, a rule and a finding"') + '\n',
-      '.lawcheck/rules/no-clock.mjs': page.text('block 2 under "A law, a rule and a finding"') + '\n',
-      'src/api/orders.ts': 'export function orderTotal(order: { total: number }): number {\n  return order.total;\n}\n',
-      'src/core/discount.ts': DISCOUNT,
+      '.lawcheck/rules/no-refunds.mjs': page.text('block 3 under "A law, a rule and a finding"') + '\n',
+      'src/api/orders.ts': ORDERS,
+      'src/core/clients.ts': CLIENTS,
+      'src/core/cancel.ts': page.text('block 2 under "A law, a rule and a finding"') + '\n',
     });
-    const [command, ...output] = page.text('block 3 under "A law, a rule and a finding"').split('\n');
-    assert.equal(command, '$ lawcheck check src/core/discount.ts');
+    const [command, ...output] = page.text('block 4 under "A law, a rule and a finding"').split('\n');
+    assert.equal(command, '$ lawcheck check src/core/cancel.ts');
     const check = await lawcheck(repo, command!.slice('$ lawcheck '.length).split(' '));
     assert.equal(check.code, 1, check.stdout);
     assert.equal(check.stdout, output.join('\n') + '\n');
+
+    write(repo, 'src/core/talk.ts', '// stripe.refunds.create() belongs to billing.\nexport const note = "billing calls stripe.refunds.create()";\n');
+    const talk = await lawcheck(repo, ['check', 'src/core/talk.ts']);
+    assert.equal(talk.code, 0, talk.stdout);
 
     const prime = await lawcheck(repo, ['prime']);
     assert.equal(prime.code, 0, prime.stdout);
