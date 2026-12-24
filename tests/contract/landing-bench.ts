@@ -7,12 +7,6 @@ export const read = (path: string): string => readFileSync(join(ROOT, path), 'ut
 
 export const pages = new Set((JSON.parse(read('docs/topics.json')) as Array<{ id: string }>).map((topic) => topic.id));
 
-export type Copy = { [key: string]: string | Copy };
-
-export function entries(copy: Copy, path = ''): Array<{ key: string; value: string }> {
-  return Object.entries(copy).flatMap(([key, value]) => (typeof value === 'string' ? [{ key: `${path}${key}`, value }] : entries(value, `${path}${key}.`)));
-}
-
 export const png = (width: number, height: number, bytes = 1000): Buffer => {
   const file = Buffer.alloc(bytes);
   Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(file);

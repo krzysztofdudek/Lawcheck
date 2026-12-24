@@ -131,5 +131,5 @@ test('test 2260: a description that holds </script> stays whole inside the struc
   const page = (text: string): string => `<head><script type="application/ld+json">${text}</script></head>`;
   assert.deepEqual(jsonLdOf(page(jsonLdText(graph)), 'a.html'), { nodes: graph['@graph'], problems: [] });
   assert.match(jsonLdOf(page(JSON.stringify(graph)), 'a.html').problems[0]!, /^a\.html: the JSON-LD does not parse/);
-  for (const config of ['site/.vitepress/config.ts', 'site/landing/.vitepress/config.ts']) assert.match(read(config), /jsonLdText\(/, `${config} writes its structured data through jsonLdText`);
+  for (const config of ['site/.vitepress/config.ts', 'site/landing/build.mjs']) assert.match(read(config), /jsonLdText\(/, `${config} writes its structured data through jsonLdText`);
 });

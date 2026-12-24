@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { parse } from 'yaml';
 import { git, inTemp, lawcheck, newRepository, write } from '../acceptance/helpers.ts';
 import { ROOT } from '../harness/sets.ts';
 import { ALLOWED_NAMES } from './allowed-names.ts';
-import { heroProblems, problems, tutorialProblems } from '../../site/landing/check.mjs';
-import { codeRows, panes } from '../../site/landing/facts.ts';
-import { hero } from '../../site/landing/hero/hero.mjs';
+import { hero } from '../../film/hero/hero.mjs';
+import { problems, tutorialProblems } from '../../site/landing/check.mjs';
+import { edits } from '../../site/landing/edits.mjs';
 import { Fragments } from '../../site/landing/fragments.ts';
-import { type Copy, card, cardTags, entries, pages, png, read } from './landing-bench.ts';
+import { page } from '../../site/landing/page/page.js';
+import { card, cardTags, pages, png, read } from './landing-bench.ts';
 
 const ALLOWED = new Set(Object.values(ALLOWED_NAMES).flat());
 
@@ -20,43 +20,50 @@ const TAKEN = ['governance', 'trust', 'control', 'confidence', 'AI-native', 'gua
 // Codex's screen /hooks asks the user to trust the hooks of a plugin, so the landing page names that step in Codex's word.
 const NAMED_STEPS = ['trust them in /hooks'];
 
-function copyOf(text: string): { copy: Copy; body: string } {
-  const front = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
-  assert.ok(front, 'index.md opens with front matter');
-  return { copy: parse(front[1]!) as Copy, body: front[2]!.trim() };
+const unescaped = (text: string): string => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+// The sentences a page of the site holds itself: no drawing, no block of code, no comment and no place that the build fills.
+function sentencesIn(text: string): string {
+  const words = text
+    .replace(/<(pre|svg|script)\b[\s\S]*?<\/\1>|<dd><code>[\s\S]*?<\/code><\/dd>|```[\s\S]*?```/g, ' ')
+    .replace(/<code>\s*([\s\S]*?)<\/code>/g, '`$1`')
+    .replace(/<(?:title>|meta name="description" content=")([^<"]*)/g, '\n$1\n<')
+    .replace(/\baria-label="([^"]*)"/g, '>\n$1\n<')
+    .replace(/<[^>]+>/g, ' ');
+  return unescaped(words).replace(/\{\{[\w:-]+\}\}/g, '');
 }
 
-function copyProblems(text: string): string[] {
+function copyProblems(name: string, sentences: string): string[] {
   const out: string[] = [];
-  if (/^\s*(```|~~~)/m.test(text)) out.push('a code block');
-  const { copy, body } = copyOf(text);
-  if (body !== '') out.push('text below the front matter, where the landing page does not read it');
-  const all = entries(copy);
-  for (const { key, value } of all) {
-    if (key.endsWith('page')) {
-      if (!pages.has(value)) out.push(`${key}: the page ${value} is not in docs/topics.json`);
-      continue;
-    }
-    const said = NAMED_STEPS.reduce((text, step) => text.replaceAll(step, ' '), value);
-    for (const word of TAKEN) if (new RegExp(`(?<![\\w-])${word}(?![\\w-])`, 'i').test(said)) out.push(`${key}: the word ${word}`);
-    const prose = value.replace(/`([^`]+)`/g, (_, span: string) => {
-      const first = span.trim().split(/\s+/)[0]!;
-      if (!ALLOWED.has(first)) out.push(`${key}: the name ${first}`);
-      return ' ';
-    });
-    for (const match of prose.replace(/\b[\w.-]+\.(?:dev|com)\b/g, ' ').matchAll(/(?<![A-Za-z0-9_])[A-Z][A-Za-z0-9]*/g)) if (!ALLOWED.has(match[0])) out.push(`${key}: the name ${match[0]}`);
-  }
+  const said = NAMED_STEPS.reduce((text, step) => text.replaceAll(step, ' '), sentences);
+  for (const word of TAKEN) if (new RegExp(`(?<![\\w-])${word}(?![\\w-])`, 'i').test(said)) out.push(`${name}: the word ${word}`);
+  const prose = sentences.replace(/`([^`]+)`/g, (_, span: string) => {
+    const first = span.trim().split(/\s+/)[0]!;
+    if (!ALLOWED.has(first)) out.push(`${name}: the name ${first}`);
+    return ' ';
+  });
+  for (const [word] of prose.replace(/\b[\w.-]+\.(?:dev|com)\b/g, ' ').matchAll(/(?<![A-Za-z0-9_])[A-Z][A-Za-z0-9]*/g)) if (!ALLOWED.has(word)) out.push(`${name}: the name ${word}`);
   return out;
 }
 
-test('test 780: the sentences of the landing page in site/landing/index.md hold no code block, none of the six taken words, only names of the allow-list of README.md and docs/, and link only to pages of docs/topics.json', () => {
-  assert.deepEqual(copyProblems(read('site/landing/index.md')), []);
+const PAGES = ['index.html', '404.html', 'llms.txt'];
+
+test('test 780: the sentences of the landing page in index.html, 404.html, llms.txt, its parts and its prepared changes hold none of the six taken words, only names of the allow-list of README.md and docs/, and link only to pages of docs/topics.json', () => {
+  for (const name of PAGES) {
+    const text = read(`site/landing/${name}`);
+    assert.deepEqual(copyProblems(name, sentencesIn(text)), []);
+    for (const [, id] of text.matchAll(/\{\{doc:([\w-]+)\}\}/g)) assert.ok(pages.has(id!), `${name}: the page ${id} is not in docs/topics.json`);
+    assert.deepEqual([...text.matchAll(/https:\/\/docs\.lawcheck\.dev\/[\w-]+/g)], [], `${name} names a page of the documentation as {{doc:<id>}}`);
+  }
+  for (const [name, draw] of Object.entries(page)) assert.deepEqual(copyProblems(name, sentencesIn(draw())), []);
+  for (const { id, saw, because, found } of edits) assert.deepEqual(copyProblems(id, [saw, because, found].join('\n')), []);
 });
 
-test('test 780: control, a code block, text below the front matter, a taken word, a name outside the allow-list and a page that docs/topics.json does not name are each caught, and Codex\'s step of trusting the hooks in /hooks is no taken word', () => {
-  const planted = ['---', 'h1: Guardrails for Acme agents', 'link: { text: More, page: pricing }', 'note: run `zork` now', 'why: you can trust the plugin, and Codex asks you to trust them in /hooks', '---', ''].join('\n');
-  assert.deepEqual(copyProblems(planted), ['h1: the word guardrails', 'h1: the name Guardrails', 'h1: the name Acme', 'link.page: the page pricing is not in docs/topics.json', 'note: the name zork', 'why: the word trust']);
-  assert.deepEqual(copyProblems(['---', 'h1: Lawcheck', '---', '', '```text', 'x', '```', ''].join('\n')), ['a code block', 'text below the front matter, where the landing page does not read it']);
+test("test 780: control, a taken word and a name outside the allow-list are each caught in a sentence, a span of code, a label and the title, and a block of code, a drawing, a filled place and Codex's step of trusting the hooks in /hooks are not", () => {
+  const planted = '<title>Guardrails for Acme agents</title><p aria-label="Zork">Run <code>zork now</code>. You can trust it.</p>';
+  assert.deepEqual(copyProblems('p', sentencesIn(planted)), ['p: the word trust', 'p: the word guardrails', 'p: the name zork', 'p: the name Guardrails', 'p: the name Acme', 'p: the name Zork']);
+  const quiet = '<pre>Acme trust</pre><svg><path d="M1 Acme"/></svg><p>{{pilot}} Codex asks you to trust them in /hooks.</p>\n```\nAcme\n```\n';
+  assert.deepEqual(copyProblems('p', sentencesIn(quiet)), []);
 });
 
 const GOOD: Record<string, string | Buffer> = {
@@ -67,9 +74,15 @@ const GOOD: Record<string, string | Buffer> = {
     '<meta property="og:type" content="website"><meta property="og:site_name" content="Lawcheck"><meta property="og:title" content="Lawcheck"><meta property="og:description" content="x"><meta property="og:url" content="https://lawcheck.dev/">',
     cardTags(),
     '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},{"@type":"SoftwareApplication","softwareVersion":"1.2.3"}]}</script>',
-    '<section class="hero" aria-label="What Lawcheck does"><button class="ctl" type="button" data-hero="pause">Pause</button><div class="scene" data-hero="scene"></div></section>',
-    '<h1>Lawcheck checks your coding agent\'s edits against the architecture rules you write down.</h1><span class="version">1.2.3</span>',
+    '<script type="module" src="/assets/x/stage/story.mjs"></script>',
+    '<h1>When your agent breaks your architecture, it finds out before you do.</h1><noscript><a href="#source">Below</a></noscript>',
+    '<main id="plain" tabindex="-1"><pre><b>FAIL</b> a.js:1</pre><pre>PASS</pre><span class="version">1.2.3</span></main>',
   ].join('\n'),
+  'assets/x/stage/story.mjs': "import { slide } from './slide.mjs';\n",
+  'assets/x/stage/slide.mjs': 'export const slide = 1;\n',
+  'assets/x/edits/nav/page/parts/nav.js': 'export const nav = () => 1;\n',
+  'assets/x/edits/mended/page/parts/nav.js': 'export const nav = () => 2;\n',
+  'assets/x/record.json': '{"edits":[{"id":"nav","check":{"output":"FAIL a.js:1"}}],"mended":{"id":"mended","check":{"output":"PASS"}}}',
   'og.png': png(1200, 630),
   '404.html': '<h1>This address has no page.</h1><a href="/">Lawcheck home</a>',
   'robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: https://lawcheck.dev/sitemap.xml\n',
@@ -97,11 +110,29 @@ test('test 781: the check of the built landing page passes a page with its head,
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('https://lawcheck.dev/">', 'https://lawcheck.dev/quick-start">') }), ['the canonical address is ["https://lawcheck.dev/quick-start"], not https://lawcheck.dev/ once']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('"softwareVersion":"1.2.3"', '"softwareVersion":"1.2.2","aggregateRating":{}') }), ['the JSON-LD names the version 1.2.2, not 1.2.3', 'the JSON-LD holds a rating or a review']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('>1.2.3<', '>1.2<') }), ['index.html does not show the version 1.2.3']);
-  assert.deepEqual(built({ ...GOOD, '404.html': '<h1>x</h1><script type="module" src="/app.js"></script>' }), ['404.html has no link to /', '404.html loads the app, which would replace its text']);
+  assert.deepEqual(built({ ...GOOD, '404.html': '<h1>x</h1><script type="module" src="/app.js"></script>' }), ['404.html has no link to /', '404.html loads the app, which would replace its text', '404.html loads /app.js, and there is no such file']);
   assert.deepEqual(built({ ...GOOD, 'vercel.json': '{' }), ['vercel.json is missing or does not parse']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace(/<meta name="twitter:card"[^>]*>/, '') }), ['index.html: twitter:card is [], not summary_large_image once']);
   assert.deepEqual(built({ ...GOOD, 'og.png': png(1200, 600) }), ['og.png is 1200 by 600, not 1200 by 630']);
-  assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml does not hold https://lawcheck.dev/', 'vercel.json is missing or does not parse']);
+  assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', 'assets/x/record.json is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml does not hold https://lawcheck.dev/', 'vercel.json is missing or does not parse', 'index.html loads /assets/x/stage/story.mjs, and there is no such file']);
+});
+
+test('test 2486: the check of the built landing page wants every address it loads on its own host and in the folder, every module of the story and of each change, and the plain part open with what Lawcheck printed for each change, and names each fault planted in one (control)', () => {
+  const index = GOOD['index.html'] as string;
+  const withIndex = (change: (text: string) => string): string[] => built({ ...GOOD, 'index.html': change(index) });
+  const without = (name: string): string[] => built(Object.fromEntries(Object.entries(GOOD).filter(([path]) => path !== name)));
+  assert.deepEqual(withIndex((text) => `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">${text}`), ['index.html loads https://fonts.googleapis.com/css2?family=Inter from another host']);
+  assert.deepEqual(withIndex((text) => `<img src="/film/x.jpg">${text}`), ['index.html loads /film/x.jpg, and there is no such file']);
+  assert.deepEqual(withIndex((text) => text.replace('Below', '{{pilot}}')), ['index.html has a place that the build did not fill']);
+  assert.deepEqual(built({ ...GOOD, 'assets/x/style.css': "@import url('https://fonts.googleapis.com/x');a{background:url(\"fonts/a.woff2\")}b{background:url(data:x)}" }), ['assets/x/style.css loads https://fonts.googleapis.com/x from another host', 'assets/x/style.css loads fonts/a.woff2, and there is no such file']);
+  assert.deepEqual(without('assets/x/stage/slide.mjs'), ['site/landing: a module imports stage/slide.mjs, and there is no such file']);
+  assert.deepEqual(without('assets/x/edits/nav/page/parts/nav.js'), ['the files of the change nav are missing']);
+  assert.deepEqual(without('assets/x/record.json'), ['assets/x/record.json is missing']);
+  assert.deepEqual(withIndex((text) => text.replace(/<script type="module"[^>]*><\/script>/, '')), ['index.html does not start the story']);
+  assert.deepEqual(withIndex((text) => text.replace('<main id="plain"', '<main id="plain" hidden')), ['the plain part of index.html is closed before a script runs']);
+  assert.deepEqual(withIndex((text) => text.replace('<main id="plain"', '<main id="other"')), ['index.html has no plain part, main#plain']);
+  assert.deepEqual(withIndex((text) => text.replace(/<noscript>.*<\/noscript>/, '')), ['index.html does not lead a reader without JavaScript to the changes']);
+  assert.deepEqual(withIndex((text) => text.replace('a.js:1', 'a.js:2')), ['the plain part does not show what Lawcheck printed for the change nav']);
 });
 
 const CHAPTERS = [
@@ -136,43 +167,6 @@ test('test 1034: the check of the built landing page wants the section #tutorial
   assert.deepEqual(tutorialOf(`${TUTORIAL}<video><source src="/film/ci.mp4" type="video/mp4"></video>`, CHAPTERS, files), ['index.html loads a video or a track of a chapter']);
 });
 
-const HERO = '<section class="hero" aria-label="What Lawcheck does"><header class="site"><button class="ctl" type="button" data-hero="pause" aria-label="Pause the animation">❚❚</button></header><div class="stage"><div class="scene" data-hero="scene"></div></div></section>';
-
-test('test 1350: the check of the built landing page wants the hero to be the animation the page draws, with its scene and a button that pauses it, and no font from Google in the page or its stylesheets (control)', () => {
-  assert.deepEqual(heroProblems(HERO, ['body{font-family:Inter}']), []);
-  assert.deepEqual(heroProblems('<main></main>', []), ['index.html has no section with the class hero']);
-  assert.deepEqual(heroProblems(HERO.replace(' data-hero="scene"', ''), []), ['the hero has no scene']);
-  assert.deepEqual(heroProblems(HERO.replace(/<button[^>]*>❚❚<\/button>/, ''), []), ['the hero has no button that pauses it']);
-  assert.deepEqual(heroProblems(HERO.replace('<div class="stage">', '<iframe src="hero.html"></iframe><div class="stage">'), []), ['the hero plays a video or a frame, not the animation']);
-  assert.deepEqual(heroProblems(`<link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet">${HERO}`, []), ['the page loads a font from Google']);
-  assert.deepEqual(heroProblems(HERO, ["@import url('https://fonts.googleapis.com/css2?family=Inter');", "src:url(https://fonts.gstatic.com/x.woff2)"]), ['the page loads a font from Google']);
-});
-
-test('test 1509: the panes of the law, the rule and the finding light, for each error of the finding, the lines of the law and of the rule it breaks, and a block that lacks such a line stops the build (control)', () => {
-  const law = ['types:', '  core:', '    may_use: [core]', '    rules: [no-clock]', 'rules:', '  no-clock:', '    why: The core takes the time as an argument.'];
-  const rule = ['export function check({ files: [file] }) {', '  if (/new Date/.test(file.text)) return [{ line: 1, message: \'reads the clock\' }];', '  findings.push(x);', '}'];
-  const finding = ['$ lawcheck check a.ts', 'a.ts:1  error[forbidden-use]  core may not use api', '  why:  a reason', 'a.ts:4  error[no-clock]  reads the clock', 'next: fix a.ts:1'];
-  const shown = panes(law, rule, finding);
-  assert.deepEqual(shown.links, { 'forbidden-use': { law: [2], rule: [] }, 'no-clock': { law: [5, 6, 3], rule: [1, 2] } });
-  assert.deepEqual(shown.finding.map((line) => line.link), ['', 'forbidden-use', 'forbidden-use', 'no-clock', '']);
-  assert.equal(shown.first, 'forbidden-use');
-  assert.equal(shown.finding[1]!.html, 'a.ts:1  <span class="f">error[forbidden-use]</span>  core may not use api');
-  assert.throws(() => panes(law.filter((line) => !line.includes('may_use')), rule, finding), { message: 'site/landing: the block of README.md has no line may_use, which the finding lights' });
-  assert.throws(() => panes(law, rule.slice(0, 1), finding), { message: 'site/landing: the block of README.md has no line that finds, which the finding lights' });
-});
-
-test('test 2485: the labels beside the code of the landing page follow from the example: the comment, the string and the line that the finding names, and a block that lacks one of them stops the build (control)', () => {
-  const code = ['// stripe.refunds.create() belongs to billing.', 'log("billing calls stripe.refunds.create()");', 'await stripe.refunds.create({ charge });'];
-  const rule = ["if (file.text.slice(called.start, called.end) === 'stripe.refunds.create') {"];
-  const finding = ['src/core/cancel.ts:3  error[no-refunds]  sends a refund'];
-  const rows = codeRows(code, rule, finding, 'src/core/cancel.ts');
-  assert.deepEqual(rows.map((row) => [row.mark, row.link]), [['comment', ''], ['string', ''], ['call', 'no-refunds']]);
-  const lacks = (what: string) => ({ message: `site/landing: the block of README.md has no line ${what}, which the finding lights` });
-  assert.throws(() => codeRows(code.slice(1), rule, finding, 'src/core/cancel.ts'), lacks('of a comment that names stripe.refunds.create'));
-  assert.throws(() => codeRows([code[0]!, code[2]!], rule, finding, 'src/core/cancel.ts'), lacks('of a string that names stripe.refunds.create'));
-  assert.throws(() => codeRows(code, rule, [], 'src/core/cancel.ts'), lacks('that calls stripe.refunds.create and that a finding names'));
-});
-
 const heroText = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 function heroOutput(): string[] {
@@ -185,14 +179,14 @@ function heroOutput(): string[] {
   return [...shown];
 }
 
-test('test 1510: every finding the hero shows is a line that lawcheck check --base main prints on the sample site/landing/hero/README.md describes, that README lists the same findings, the fix the hero shows passes with the line of the passing pull request, and docs/ci.md shows that line', async () => {
+test('test 1510: every finding the hero shows is a line that lawcheck check --base main prints on the sample film/hero/README.md describes, that README lists the same findings, the fix the hero shows passes with the line of the passing pull request, and docs/ci.md shows that line', async () => {
   const shown = heroOutput();
   const findings = shown.filter((line) => /^\S+:\d+  error\[[\w-]+\]  /.test(line));
   const passes = shown.filter((line) => line.startsWith('lawcheck: PASS'));
   assert.equal(findings.length + passes.length, shown.length, `the hero shows only findings and passing lines as output: ${shown.join(' | ')}`);
   assert.equal(findings.length, 2, `the hero shows its two findings: ${shown.join(' | ')}`);
   const fragments = new Fragments(ROOT);
-  assert.deepEqual(findings.toSorted(), fragments.code('site/landing/hero/README.md', 'Output of Lawcheck', 'src/core/').code.split('\n').toSorted(), 'site/landing/hero/README.md lists each finding the hero shows');
+  assert.deepEqual(findings.toSorted(), fragments.code('film/hero/README.md', 'Output of Lawcheck', 'src/core/').code.split('\n').toSorted(), 'film/hero/README.md lists each finding the hero shows');
   assert.deepEqual(passes.toSorted(), ['lawcheck: PASS', 'lawcheck: PASS  3 changed files (against origin/main)']);
   assert.ok(read('docs/ci.md').split('\n').includes('lawcheck: PASS  3 changed files (against origin/main)'), 'docs/ci.md shows the line of the passing pull request');
 
@@ -208,8 +202,8 @@ test('test 1510: every finding the hero shows is a line that lawcheck check --ba
   await inTemp(async (dir) => {
     const repo = newRepository(dir, {
       ...files,
-      '.lawcheck/law.yaml': `${fragments.code('site/landing/hero/README.md', 'The law and the rule of the sample', 'lawcheck: ').code}\n`,
-      '.lawcheck/rules/no-clock.mjs': `${fragments.code('site/landing/hero/README.md', 'The law and the rule of the sample', 'export function check').code}\n`,
+      '.lawcheck/law.yaml': `${fragments.code('film/hero/README.md', 'The law and the rule of the sample', 'lawcheck: ').code}\n`,
+      '.lawcheck/rules/no-clock.mjs': `${fragments.code('film/hero/README.md', 'The law and the rule of the sample', 'export function check').code}\n`,
     });
     write(repo, 'src/core/loyalty.ts', ['import { formatMoney } from "../api/format.ts";', '', 'export function loyaltyPrice(cents: number): string {', '  return formatMoney(Math.round(cents * 0.95));', '}', '', 'export function isBirthday(day: number): boolean {', '  const rate = 1;', '  const today = new Date();', '  return today.getDate() === day * rate;', '}', ''].join('\n'));
     git(repo, 'add', '-A');
@@ -229,10 +223,10 @@ test('test 1510: every finding the hero shows is a line that lawcheck check --ba
   });
 });
 
-test('test 782: the landing page finds a paragraph, a sentence and a code block by its heading and its opening words, so one that is gone or one that starts like another stops the build, as a missing heading or table row does (control)', () => {
+test('test 782: the landing page finds a paragraph, a sentence, an item of a list and a code block by its heading and its opening words, so one that is gone or one that starts like another stops the build, as a missing heading does (control)', () => {
   const dir = mkdtempSync(join(tmpdir(), 'lawcheck-fragments-'));
   try {
-    const page = ['# Tool', '', 'It checks files. It needs Node 24.', '', 'The law is a file.', '', '```text', '$ tool check', '```', '', '| Case | Use |', '|---|---|', '| one language | a linter |', ''];
+    const page = ['# Tool', '', 'It checks files. It needs Node 24.', '', 'The law is a file.', '', '```text', '$ tool check', '```', '', '- Uses. It reads imports', '  and calls.', '- Debt. It lists old findings.', ''];
     writeFileSync(join(dir, 'a.md'), page.join('\n'));
     writeFileSync(join(dir, 'b.md'), page.filter((line) => line !== 'The law is a file.').join('\n').replace('It checks files. ', '').replace('$ tool check', 'tool help'));
     writeFileSync(join(dir, 'c.md'), page.join('\n').replace('It needs Node 24.', 'It checks git.'));
@@ -240,13 +234,14 @@ test('test 782: the landing page finds a paragraph, a sentence and a code block 
     assert.equal(fragments.sentence('a.md', 'Tool', 'It needs'), 'It needs Node 24.');
     assert.equal(fragments.paragraph('a.md', 'Tool', 'The law'), 'The law is a file.');
     assert.deepEqual(fragments.code('a.md', 'Tool', '$ tool'), { lang: 'text', code: '$ tool check' });
-    assert.deepEqual(fragments.rows('a.md', 'Tool', 1, ['one language']), [['Case', 'Use'], ['one language', 'a linter']]);
+    assert.equal(fragments.item('a.md', 'Tool', 'Uses.'), 'Uses. It reads imports and calls.');
     assert.throws(() => fragments.sentence('b.md', 'Tool', 'It checks'), { message: 'site/landing: b.md has 0 sentences under "Tool" that start with "It checks", and the landing page pulls exactly one' });
     assert.throws(() => fragments.paragraph('b.md', 'Tool', 'The law'), { message: 'site/landing: b.md has 0 paragraphs under "Tool" that start with "The law", and the landing page pulls exactly one' });
     assert.throws(() => fragments.code('b.md', 'Tool', '$ tool'), { message: 'site/landing: b.md has 0 code blocks under "Tool" that start with "$ tool", and the landing page pulls exactly one' });
     assert.throws(() => fragments.sentence('c.md', 'Tool', 'It checks'), { message: 'site/landing: c.md has 2 sentences under "Tool" that start with "It checks", and the landing page pulls exactly one' });
     assert.throws(() => fragments.paragraph('a.md', 'Limits', 'The law'), { message: 'site/landing: a.md has 0 headings "Limits", and the landing page pulls from exactly one' });
-    assert.throws(() => fragments.rows('a.md', 'Tool', 1, ['two languages']), { message: 'site/landing: table 1 under "Tool" of a.md has no row "two languages"' });
+    assert.throws(() => fragments.item('a.md', 'Tool', 'Waivers.'), { message: 'site/landing: a.md has 0 items under "Tool" that start with "Waivers.", and the landing page pulls exactly one' });
+    assert.throws(() => fragments.item('a.md', 'Tool', ''), { message: 'site/landing: a.md has 2 items under "Tool" that start with "", and the landing page pulls exactly one' });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

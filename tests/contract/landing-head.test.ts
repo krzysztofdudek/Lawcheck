@@ -7,7 +7,8 @@ import { deflateSync } from 'node:zlib';
 import { parse } from 'yaml';
 import { ROOT } from '../harness/sets.ts';
 import { graphProblems, llmsProblems, phoneProblems } from '../../site/landing/check.mjs';
-import { byline, copyOf as landingCopy, facts, llms } from '../../site/landing/facts.ts';
+import { site } from '../../site/landing/build.mjs';
+import { facts } from '../../site/landing/facts.ts';
 import { articleProblems, problems as docsCardProblems, llmsProblems as docsLlmsProblems } from '../../site/check-docs-card.mjs';
 import { CARD, cardHead, cardProblems, pngProblems, twitterHead, twitterProblems } from '../../site/theme/card.mjs';
 import { AUTHOR, authorProblems, copyIcons, icoOf, iconFileProblems, iconHead, iconLinkProblems, pngOf } from '../../site/theme/seo.mjs';
@@ -124,13 +125,14 @@ test('test 1140: the redirect file of the landing sends /docs, /docs/ and /docs/
   }
 });
 
-test('test 1426: the first contact opens with one sentence: README.md, docs/index.md, the h1 of the landing page and package.json start with it, and README.md, docs/index.md and the landing page each show a law with may_use and a script rule, the rule file, and a finding of each', () => {
+test('test 1426: the first contact opens with one sentence: README.md, docs/index.md, package.json and the description of the landing page start with it, and README.md, docs/index.md and the landing page each show a law with may_use and a script rule, the rule file, and a finding of each', () => {
   const opener = "Write your architecture rules once, and stop reading your agent's code to enforce them.";
   const fragments = new Fragments(ROOT);
   assert.equal(fragments.sentence('README.md', 'Lawcheck', 'Write your architecture rules'), opener);
   assert.ok(read('docs/index.md').startsWith(`# Lawcheck\n\n${opener} `), 'docs/index.md opens with the sentence');
-  assert.ok(read('site/landing/facts.ts').includes("lead: readme(fragments.sentence('README.md', 'Lawcheck', 'Write your architecture rules'))"), 'the h1 of the landing page is the sentence of README.md');
-  assert.ok(read('site/landing/Landing.vue').includes('<h1 class="lead" v-html="data.lead" />'));
+  const { texts } = site();
+  assert.ok(facts().head.description.startsWith(`${opener} `), 'the description of the landing page opens with the sentence');
+  assert.ok(texts['index.html']!.includes(`<meta name="description" content="${opener} `));
   assert.ok((JSON.parse(read('package.json')) as { description: string }).description.startsWith(opener), 'package.json opens with the sentence');
   const shown = [
     { page: 'README.md', law: ['A law, a rule and a finding', 'lawcheck: 0.1.0'], rule: ['A law, a rule and a finding', 'export async function check'], finding: ['A law, a rule and a finding', '$ lawcheck check'] },
@@ -147,11 +149,13 @@ test('test 1426: the first contact opens with one sentence: README.md, docs/inde
     assert.match(output, /  error\[forbidden-use\]  /, `${page}: a finding of may_use`);
     assert.ok(output.includes(`  error[${id}]  `), `${page}: a finding of ${id}`);
   }
-  const landing = read('site/landing/Landing.vue');
-  for (const pane of ['panes.law', 'panes.rule', 'panes.finding']) assert.ok(landing.includes(` in ${pane}"`), `the landing page shows ${pane}`);
-  const facts = read('site/landing/facts.ts');
-  assert.ok(facts.includes("const heading = 'A law, a rule and a finding';"), 'the landing page pulls its example from that section');
-  for (const start of ['lawcheck: ', 'import ', 'export async function check', '$ lawcheck check']) assert.ok(facts.includes(`lines(heading, '${start}')`), `the landing page takes the block of README.md that starts with ${start}`);
+  const landing = texts['index.html']!.replace(/<[^>]+>/g, '');
+  const law = parse(read('site/landing/law/law.yaml')) as { types: { part: { may_use: string[]; rules: string[] } } };
+  assert.ok(law.types.part.may_use.length > 0 && law.types.part.rules.includes('typed-by-hand'), 'one type of the law of the landing page has may_use and a script rule');
+  const shows = (text: string): boolean => landing.includes(text.trimEnd().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+  for (const file of ['law.yaml', 'rules/typed-by-hand.mjs']) assert.ok(shows(read(`site/landing/law/${file}`)), `the landing page shows the whole ${file} of its law`);
+  assert.match(landing, /  error\[forbidden-use\]  /, 'the landing page: a finding of may_use');
+  assert.match(landing, /  error\[typed-by-hand\]  /, 'the landing page: a finding of typed-by-hand');
 });
 
 const tagsOf = (head: unknown[]): string =>
@@ -234,15 +238,16 @@ test('test 1511: both sites serve favicon.ico at 16, 32 and 48 px, a PNG icon of
   assert.deepEqual(iconLinkProblems(head.replace(/<link rel="apple-touch-icon"[^>]*>/, ''), 'p'), ['p: the icon /apple-touch-icon.png is not linked once as {"rel":"apple-touch-icon","sizes":"180x180","href":"/apple-touch-icon.png"}']);
   assert.deepEqual(iconLinkProblems(head.replace('sizes="16x16 32x32 48x48"', 'sizes="16x16"'), 'p'), ['p: the icon /favicon.ico is not linked once as {"rel":"icon","href":"/favicon.ico","sizes":"16x16 32x32 48x48"}']);
   assert.equal(iconLinkProblems(head + head, 'p').length, 4);
-  for (const config of ['site/landing/.vitepress/config.ts', 'site/.vitepress/config.ts']) {
-    assert.ok(read(config).includes('    ...iconHead(),\n'), `${config} links the icons from every page`);
-    assert.ok(read(config).includes('    copyIcons(site.outDir);\n'), `${config} serves the icons`);
-  }
+  const config = read('site/.vitepress/config.ts');
+  assert.ok(config.includes('    ...iconHead(),\n'), 'the documentation links the icons from every page');
+  assert.ok(config.includes('    copyIcons(site.outDir);\n'), 'the documentation serves the icons');
+  const { texts } = site();
+  for (const name of ['index.html', '404.html']) assert.deepEqual(iconLinkProblems(texts[name]!, name), [], `the landing page links the icons from ${name}`);
 });
 
 test('test 1512: llms.txt of the landing page says what Lawcheck is, how to install it, which agents it works with and links the documentation, GitHub and npm, in the words the page shows; that of the documentation lists every page with its title, address and description; each fault planted is named (control)', () => {
   const shown = facts();
-  const text = llms(shown);
+  const text = site().texts['llms.txt']!;
   assert.deepEqual(llmsProblems(text, shown), []);
   assert.ok(text.startsWith(`# Lawcheck\n\n> ${shown.head.description}\n`), text);
   assert.ok(text.includes('\n```\nnpm install --global lawcheck\n```\n'), text);
@@ -289,13 +294,10 @@ test('test 1513: the JSON-LD of the landing page names the WebSite and the Softw
   assert.deepEqual(articleProblems(page([docsSite, { ...article, author: { ...PERSON, url: 'https://github.com/krzysztofdudek' } }]), 'install.html'), ['install.html: the TechArticle: the author\'s url is "https://github.com/krzysztofdudek", not "https://chrisdudek.com"']);
 });
 
-test('test 1514: the author\'s name in the footer of the landing page and of every page of the documentation is a link to chrisdudek.com, and the words around it stay as index.md writes them (control)', () => {
-  const written = landingCopy().footer.author;
-  const parts = byline(written);
-  assert.equal(parts.before + parts.name + parts.after, written);
-  assert.deepEqual({ name: parts.name, href: parts.href }, { name: 'Krzysztof Dudek', href: 'https://chrisdudek.com' });
-  assert.throws(() => byline('Made by a friend'), { message: 'site/landing: footer.author of index.md does not name Krzysztof Dudek, the author of package.json, so the name cannot link to https://chrisdudek.com' });
-  assert.ok(read('site/landing/Landing.vue').includes('{{ data.footer.author.before }}<a :href="data.footer.author.href">{{ data.footer.author.name }}</a>{{ data.footer.author.after }}'));
+test('test 1514: the author\'s name in the footer of the landing page and of every page of the documentation is a link to chrisdudek.com (control)', () => {
+  const footer = /<footer[\s\S]*?<\/footer>/.exec(site().texts['index.html']!)?.[0] ?? '';
+  assert.deepEqual(authorProblems(footer, 'p'), []);
+  assert.ok(footer.includes('Made by <a href="https://chrisdudek.com">Krzysztof Dudek</a>.'), footer);
   assert.ok(read('site/.vitepress/config.ts').includes('copyright: `Copyright © 2026 <a href="${AUTHOR.url}">${AUTHOR.name}</a>`'));
   assert.deepEqual(authorProblems('<footer class="foot"><p>Made by <a href="https://chrisdudek.com">Krzysztof Dudek</a></p></footer>', 'p'), []);
   assert.deepEqual(authorProblems('<footer><p class="copyright" data-v-1>Copyright © 2026 <a href="https://chrisdudek.com" data-v-1>Krzysztof Dudek</a></p></footer>', 'p'), []);

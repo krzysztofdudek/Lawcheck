@@ -22,7 +22,7 @@ export function heroPage(root) {
     css(tokens),
     '*, *::before, *::after { box-sizing: border-box; }',
     'body { margin: 0; background: var(--lc-ground); }',
-    readFileSync(join(root, 'site', 'landing', 'hero', 'hero.css'), 'utf8'),
+    readFileSync(join(root, 'film', 'hero', 'hero.css'), 'utf8'),
   ].join('\n');
   return `<!doctype html>
 <html lang="en">
@@ -53,7 +53,7 @@ window.heroReady = true;
 function serve(root) {
   const files = {
     '/': [() => heroPage(root), 'text/html'],
-    '/hero.mjs': [() => readFileSync(join(root, 'site', 'landing', 'hero', 'hero.mjs')), 'text/javascript'],
+    '/hero.mjs': [() => readFileSync(join(root, 'film', 'hero', 'hero.mjs')), 'text/javascript'],
     '/mark.svg': [() => readFileSync(join(root, 'brand', 'mark.svg')), 'image/svg+xml'],
     '/fonts/inter.woff2': [() => readFileSync(join(root, FONTS.inter)), 'font/woff2'],
     '/fonts/mono.woff2': [() => readFileSync(join(root, FONTS.mono)), 'font/woff2'],

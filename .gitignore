@@ -3,5 +3,4 @@ dist/
 .grammars/
 /package/
 site/.vitepress/cache/
-site/landing/.vitepress/cache/
 coverage-list.md

@@ -1,0 +1,28 @@
+lawcheck: 0.2.0
+
+required: ["page/**"]
+
+rules:
+  typed-by-hand:
+    why: A number or a color has one home. A copy typed by hand goes stale when the home changes.
+  no-clock:
+    why: Two people who open the page at two hours get the same page.
+
+types:
+  page:
+    about: Puts the parts in their places.
+    paths: ["page/page.js"]
+    may_use: [part]
+  part:
+    about: One thing you see on the page.
+    paths: ["page/parts/**"]
+    may_use: [fact, look]
+    rules: [typed-by-hand, no-clock]
+  fact:
+    about: What is true about Lawcheck, each fact written once.
+    paths: ["page/facts/**"]
+    may_use: []
+  look:
+    about: The colors and the drawing of the tree.
+    paths: ["page/look/**"]
+    may_use: []

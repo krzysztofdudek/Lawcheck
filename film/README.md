@@ -2,7 +2,7 @@
 
 The five chapters of the tutorial on the docs site, and the loop that the README showed before the hero, show real Claude Code sessions in a small shop repository. Every string in the recording area comes from a file of a session, from a run of Lawcheck on that session's files, or from a page of this repository. Captions and subtitles have no such source, so the check does not hold them to one. The loop is silent. Each chapter is narrated in the voice Lektor, and every narrated sentence cites what its frame or a docs page shows.
 
-The hero at the top of the landing page, and of the README once a release holds its GIF, is not a recording. `site/landing/hero/hero.mjs` draws it, `site/landing/hero/README.md` says which of its strings are output of Lawcheck and which are examples, and the check below does not hold it to a take.
+The hero, at the top of the README once a release holds its GIF, is not a recording. `film/hero/hero.mjs` draws it, `film/hero/README.md` says which of its strings are output of Lawcheck and which are examples, and the check below does not hold it to a take.
 
 ## What is here
 

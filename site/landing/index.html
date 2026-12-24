@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lawcheck: architecture and rule checks for coding agents</title>
+<meta name="description" content="Write your architecture rules once, and stop reading your agent's code to enforce them. Lawcheck checks them in a git hook and in CI.">
+{{early}}
+<script>document.documentElement.classList.add('js')</script>
+{{head}}
+</head>
+<body>
+{{mark}}
+<a class="skip" href="#plain">Skip to the plain part</a>
+
+<div class="story" id="top">
+  <div class="frame">
+    <div class="panels" data-panels hidden>
+      <section class="panel" data-panel="shown" hidden>
+        <h2 tabindex="-1" data-score></h2>
+        <p class="fine"><span data-extra></span>The agent here is a script, and I prepared its changes. All {{tests}} tests of the page passed after each one.</p>
+        <div class="row" data-numbers="shown"></div>
+        <div class="told" data-told></div>
+        <p class="go"><button type="button" class="act" data-act="pilot">Do real agents do this?</button></p>
+      </section>
+
+      <section class="panel" data-panel="pilot" hidden>
+        <h2 tabindex="-1">Some do.</h2>
+        <div class="pilot" aria-hidden="true"><b>HTTP handlers</b><div class="sessions">{{sessions}}</div><b>business logic</b></div>
+        <p class="words">{{pilot}}</p>
+        <p class="fine">That was one agent and one task, an illustration and no proof. The tests check what the code does, and none of them failed over where it went.</p>
+        <p class="go"><button type="button" class="act" data-act="law">Write the rule down</button></p>
+      </section>
+
+      <section class="panel" data-panel="law" hidden>
+        <h2 tabindex="-1">The law of this page</h2>
+        <dl class="law">
+          <div><dt>A part of the page may use the facts and the look, and no other part. A fact uses nothing.</dt><dd><code>part:
+  may_use: [fact, look]
+fact:
+  may_use: []</code></dd></div>
+          <div><dt>A part types no number or color by hand, and reads no clock.</dt><dd><code>part:
+  rules: [typed-by-hand, no-clock]</code></dd></div>
+          <div><dt>Each file belongs to a kind I named.</dt><dd><code>required: ["page/**"]</code></dd></div>
+        </dl>
+        <p class="fine">Lawcheck judges only what a change brings. Code that broke a rule before stops nobody. <a href="#source">The whole law</a></p>
+        <p class="go"><button type="button" class="act" data-act="scene">Let the same agent try again</button></p>
+      </section>
+
+      <section class="panel" data-panel="scene" hidden>
+        <h2 tabindex="-1" data-scene-title></h2>
+        <p class="saw" data-scene-saw></p>
+        <pre class="out" data-scene-out tabindex="0" aria-label="What Lawcheck printed"></pre>
+        <p class="fine" data-scene-note></p>
+        <p class="go"><button type="button" class="act" data-act="mend">Let the agent mend it</button><button type="button" class="act" data-act="replay" hidden>Let it try the other <span data-others>six</span></button></p>
+      </section>
+
+      <section class="panel" data-panel="replay" hidden>
+        <h2 tabindex="-1" data-replay-title></h2>
+        <div class="row" data-numbers="replay"></div>
+        <p class="saw" data-replay-saw></p>
+        <pre class="out line" data-replay-out tabindex="0" aria-label="What Lawcheck printed"></pre>
+        <p class="fine" data-replay-found></p>
+        <p class="go" data-replay-stop><button type="button" class="plainly" data-act="end">Go to the end</button></p>
+        <p class="go" data-replay-go hidden><button type="button" class="act" data-act="try">Put it on my code</button> <button type="button" class="plainly" data-act="prose">Stop the untrue one too</button></p>
+      </section>
+
+      <section class="panel" data-panel="prose" hidden>
+        <h2 tabindex="-1" class="judged">Stopped by a model.</h2>
+        <p class="saw">You can add rules in prose. This one says: <span class="judged">“{{sentence}}”</span></p>
+        <pre class="out" tabindex="0" aria-label="What Lawcheck printed">{{prose:line}}</pre>
+        <p class="fine">A model answered, because I asked with <code>--review</code>. Another model may word it differently. Lawcheck saves each pass, so CI calls no model.</p>
+        <p class="go"><button type="button" class="act" data-act="try">Put it on my code</button> <button type="button" class="plainly" data-act="again">Play it again</button></p>
+      </section>
+    </div>
+    <canvas id="tree" aria-hidden="true"></canvas>
+    <canvas id="wild" aria-hidden="true"></canvas>
+    <header class="corner">
+      <div class="part brand" data-part="brand">{{part:brand}}</div>
+      <nav class="part nav" data-part="nav" aria-label="Lawcheck">{{part:nav}}</nav>
+    </header>
+    <div class="part check" data-part="check">{{part:check}}</div>
+    <div class="part license" data-part="license">{{part:license}}</div>
+    <div class="part languages" data-part="languages">{{part:languages}}</div>
+    <div class="part machine" data-part="machine">{{part:machine}}</div>
+    <div class="part install" data-part="install">{{part:install}}</div>
+    <div class="part byline" data-part="byline">{{part:byline}}</div>
+    <div class="part footer" data-part="footer">{{part:footer}}</div>
+    <p class="status"><i aria-hidden="true"></i><span data-status>agent at work on this page</span> <span class="tests">{{tests}} of {{tests}} tests pass</span></p>
+
+  </div>
+
+  <div class="read">
+    <div class="first now">
+      <h1>When your agent breaks your architecture, <em>it finds out before you do.</em></h1>
+      <p class="holds">A git hook stops the commit and tells the agent why.</p>
+      <p class="cue">Read on, or <a href="#plain">take the plain part</a>.</p>
+      <p class="taller">The story on this page needs a taller screen. It plays here when you turn your phone upright.</p>
+    </div>
+    <p class="say"><span>I build software with coding agents. My tests tell me that the code works.</span></p>
+    <p class="say"><span>They don't tell me where the agent put things.</span></p>
+    <p class="say"><span>Say a shop keeps its prices in one file. The agent types one of them by hand in a second file.</span></p>
+    <p class="say"><span>The shop looks the same, and the tests pass.</span></p>
+    <p class="say"><span>Next month I raise the price in the first file, and the shop has two prices.</span></p>
+    <noscript><p class="say"><span>With JavaScript on, a scripted agent changes things on this page while you read, and asks which ones you saw. <a href="#source">The changes, and what Lawcheck printed for each, are below.</a></span></p></noscript>
+    <section class="ask script" aria-labelledby="ask">
+      <div class="panel">
+        <h2 id="ask" tabindex="-1">While you read that, a coding agent changed <span data-count>7</span> things on this page.</h2>
+        <p>Which ones did you see? Press each one, wherever it is.</p>
+        <p class="go"><button type="button" class="act" data-act="show">I saw none. Show me.</button> <button type="button" class="act other" data-act="plain">Skip to the plain part</button></p>
+      </div>
+    </section>
+    <button type="button" class="next script" data-act="next" aria-label="Next"></button>
+  </div>
+</div>
+
+<main id="plain" tabindex="-1">
+  <div class="root" aria-hidden="true">{{root}}</div>
+
+  <section aria-labelledby="what">
+    <h2 id="what">What it is</h2>
+    <div class="body">
+      <p class="big">Lawcheck tells your coding agent which file breaks which rule of your architecture, and on which line.</p>
+      <p>You write down which kinds of files your repository has, and which kind may use which. That file is the law.</p>
+      <p>When a session starts, the plugin tells the agent how to work with the law, and the agent runs <code>lawcheck check</code> itself. An agent can skip that. So a git hook runs the same check and stops the commit, and CI runs it on the pull request.</p>
+      <p>The check calls no AI model, and it needs no key and no network. Lawcheck is free and open source under the {{license}}.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="try">
+    <h2 id="try" tabindex="-1">Try it on your own code</h2>
+    <div class="body">
+      <p class="big">Start with two folders and one forbidden use.</p>
+      <ol class="steps">
+        <li><h3>Install it</h3>
+          {{install}}
+          <p>{{needs}}</p></li>
+        <li><h3>Name two kinds of files</h3>
+          <p>Write this into <code>.lawcheck/law.yaml</code>, with two folders of your own. The last line says that the business logic may use its own files and nothing else, so it may not use the HTTP handlers.</p>
+          <div class="copy tall"><pre tabindex="0"><code>{{shop:law}}</code></pre></div></li>
+        <li><h3>Check</h3>
+          <div class="copy"><code>lawcheck check --base main</code></div>
+          <p>It passes, also when your old code breaks this law. Lawcheck judges only what your branch brings.</p></li>
+        <li><h3>Put the same line in a git hook</h3>
+          <p>This is the file <code>.githooks/pre-commit</code>:</p>
+          <div class="copy tall"><pre tabindex="0"><code>{{shop:hook}}</code></pre></div>
+          {{hook}}
+          <p>Now let the business logic import a handler, and commit it. I did that in a small shop, and git made no commit:</p>
+          <pre class="printed" tabindex="0">{{shop:commit}}</pre></li>
+        <li><h3>Tell your agent, and start a new session</h3>
+          {{plugin}}
+          <p>Type <code>/lawcheck:setup</code> when you want a law for the whole repository. The agent describes your folders and asks you before it forbids a use the code already makes.</p>
+          <p>Codex and GitHub Copilot CLI install the same plugin with their own two commands: <a href="{{doc:codex-cli}}">Codex</a>, <a href="{{doc:copilot-cli}}">Copilot CLI</a>. Any other agent gets <a href="{{doc:other-agents}}">one line in its instructions file</a>.</p>
+          <p id="ci">The last step is <a href="{{doc:ci}}">the CI job</a>. It checks every pull request, also one whose commits skipped the hook.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  {{tutorial}}
+  <section aria-labelledby="old">
+    <h2 id="old">Your old code stops nobody</h2>
+    <div class="body">
+      <p class="big">You can write a rule today that your code already breaks.</p>
+      <p>What broke the rule before your change is debt. The check passes over it, also in a file you edit, and fails only on what the change brings.</p>
+      <p>In the same shop, a report imported a handler before I wrote the law. Here I edited that report. With <code>--full</code>, Lawcheck lists the debt, and the run still passes:</p>
+      <pre class="printed" tabindex="0">{{shop:debt}}</pre>
+      <p>Sometimes one line has to break a rule. A <a href="{{doc:waivers}}">waiver</a> beside that line holds your reason, and the check notes each change that adds one.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="why">
+    <h2 id="why">Why not my linter</h2>
+    <div class="body">
+      <p class="big">Your linter may hold this rule already. If you have one language and it does, keep it.</p>
+      <p>eslint-plugin-boundaries, import-linter and ArchUnit hold such a rule, each for one language. Lawcheck is for the case where you want one of these:</p>
+      <dl class="places">
+        <div><dt>One file for all your languages</dt><dd>One law covers a backend in Go and a front end in TypeScript. Lawcheck reads imports and other uses in <a href="{{doc:languages}}">{{languages}} languages</a>.</dd></div>
+        <div><dt>The same rule for the agent and for CI</dt><dd>The agent asks <code>lawcheck explain &lt;path&gt;</code> what holds for a file. The git hook and CI judge that file by the same law.</dd></div>
+        <div><dt>No loop to build yourself</dt><dd>The plugin tells the agent when to run the check. What the check prints names the file, the line, the rule and the next step.</dd></div>
+      </dl>
+      <p>A rule in <code>CLAUDE.md</code> or <code>AGENTS.md</code> reaches the agent too, but nothing checks the code against it. <a href="{{doc:other-tools}}">The whole comparison</a></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="extra">
+    <h2 id="extra">A rule in prose, if you want one</h2>
+    <div class="body">
+      <p class="big">Some rules only a reader can judge. For those you can switch on a model.</p>
+      <p>You write the rule as plain text. A model judges the changed files against it when you run <code>lawcheck check --review</code>. You pick the provider and pay for it yourself, or run a local Ollama.</p>
+      <p>Lawcheck saves each pass in a file that you commit. CI reads that file, so it calls no model and needs no key. A changed file with no saved pass fails the check as <code>not-reviewed</code>.</p>
+      <p>One of the changes above made this page say that Lawcheck waters your plants. The plain check let it through, because the code was in order. This is the rule I added, and what {{model}} answered through Claude Code. Another model may word it differently.</p>
+      <blockquote class="judged">{{prose:rule}}</blockquote>
+      <pre class="printed" tabindex="0">{{prose:check}}</pre>
+    </div>
+  </section>
+
+  <section aria-labelledby="limits">
+    <h2 id="limits">What it does not do</h2>
+    <div class="body">
+      <ul class="limits">
+        <li>{{gate}}</li>
+        <li>An agent can commit with <code>git commit --no-verify</code>, and git skips the hook. CI still checks the pull request.</li>
+        <li>An agent can edit the law in the same change that breaks it. The check then judges by the edited law, and prints a note that names the edit. In CI you choose which law judges a pull request: its own, the one on your main branch, or both. <a href="{{doc:ci}}">The CI job in the docs</a> runs both. Give <code>.lawcheck/</code> a code owner as well.</li>
+        <li>{{missed}} <a href="{{doc:languages}}">The forms for each language</a></li>
+        <li>It does not judge what your code does. Your tests do that.</li>
+        <li id="measured">{{measured}} That was one agent and one task, without Lawcheck. It illustrates the problem and does not show that Lawcheck solves it.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="source">
+    <h2 id="source">The source of this page</h2>
+    <div class="body">
+      <p class="big">The top of this page is built from small files, and it has a law of its own.</p>
+      <p>The agent up there is a script. It replays changes that I prepared, seven on a wide screen and six on a phone, and one mend. Each one is a real change of this page's files, and your browser ran the changed files. Lawcheck {{version}} judged each one, and this is what it printed.</p>
+      <details class="file" id="law"><summary><code>law.yaml</code> <span>the whole law</span></summary><pre tabindex="0">{{law}}</pre></details>
+      <details class="file"><summary><code>typed-by-hand.mjs</code> <span>a rule that reads the syntax tree</span></summary><pre tabindex="0">{{rule}}</pre></details>
+      <ol class="changes">{{changes}}</ol>
+      <p>Two of them passed the plain check. One is untrue and one is ugly, and both were mine to notice.</p>
+    </div>
+  </section>
+
+  <section class="last" aria-labelledby="end">
+    <h2 id="end">More</h2>
+    <footer class="body">
+      <p><a href="{{doc:index}}">Documentation</a> <a href="{{github}}">GitHub</a> <a href="{{npm}}">npm</a></p>
+      <p>Lawcheck {{version}}, {{license}}. Made by {{author}}.</p>
+      {{ahead}}
+    </footer>
+  </section>
+</main>
+<p class="hear" role="status" aria-live="polite" data-hear></p>
+</body>
+</html>
