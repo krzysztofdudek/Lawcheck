@@ -66,7 +66,7 @@ export async function check({ files: [file] }) {
 }
 ```
 
-An import of a handler into the business logic fails the check, and so does the refund.
+The import from the HTTP layer fails the check, and so does the refund.
 
 ```text
 $ lawcheck check src/core/cancel.ts
