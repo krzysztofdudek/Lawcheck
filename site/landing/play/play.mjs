@@ -245,13 +245,19 @@ function print(name, { faults, frames, moves }) {
   }
 }
 
+const BROWSERS = ['chromium', 'webkit'];
 const chosen = process.argv.slice(2);
+const unknown = chosen.filter((one) => ![...BROWSERS, ...SIZES].includes(one));
+if (unknown.length > 0) {
+  console.error(`play: ${unknown.join(', ')} is no browser and no screen of this script; it knows ${[...BROWSERS, ...SIZES].join(', ')}`);
+  process.exit(2);
+}
 const pick = (all) => (all.some((one) => chosen.includes(one)) ? all.filter((one) => chosen.includes(one)) : all);
 const server = createServer(serve).listen(0, '127.0.0.1');
 await new Promise((done) => server.once('listening', done));
 const address = `http://127.0.0.1:${server.address().port}/`;
 let [red, played] = [0, 0];
-for (const kind of pick(['chromium', 'webkit'])) {
+for (const kind of pick(BROWSERS)) {
   const browser = await browsers[kind].launch();
   for (const size of pick(SIZES)) {
     const [width, height] = size.split('x').map(Number);
