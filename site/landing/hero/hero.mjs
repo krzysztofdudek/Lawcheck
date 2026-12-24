@@ -107,7 +107,7 @@ function brokenScene(mark) {
       ${err(1.0, 'src/core/loyalty.ts:1  <b>error[forbidden-use]</b>  core may not use api (src/api/format.ts); its may_use is [core]', 'imports the HTTP layer')}
       ${two ? err(3.2, 'src/core/loyalty.ts:9  <b>error[no-clock]</b>  reads the clock', 'calls new Date()') : ''}
     </div>` : ''}
-    ${t >= 5.2 ? `<div class="langrow" ${show(t, 5.2)}>${['TypeScript', 'JavaScript', 'Python', 'Go', 'Rust', 'Java', 'Kotlin', 'C#', 'C', 'C++', 'PHP', 'Ruby'].map((x) => `<span>${x}</span>`).join('')}</div>` : ''}`;
+    ${t >= 5.2 ? `<div class="langrow" ${show(t, 5.2)}>${['TypeScript', 'JavaScript', 'Python', 'Go', 'Rust', 'Java', 'Kotlin', 'C#', 'C', 'C++', 'PHP', 'Ruby', 'Swift', 'CSS', 'SCSS', 'HTML', 'Shell'].map((x) => `<span>${x}</span>`).join('')}</div>` : ''}`;
   } };
 }
 

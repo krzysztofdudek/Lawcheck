@@ -40,16 +40,21 @@ The run exits 1. The [finding](concepts.md#finding) gives the file, the line, th
 
 ## A rule and a finding
 
-A rule holds what an import cannot say, such as a core that never reads the clock. This script rule is `.lawcheck/rules/no-clock.mjs`. It returns a finding for each line that reads the clock:
+A rule holds what an import cannot say, such as a core that never reads the clock. This script rule is `.lawcheck/rules/no-clock.mjs`. It returns a finding for each line that reads the clock. It reads the syntax tree, so `Date.now()` in a comment or a string is no finding.
 
 ```js
-export function check({ files: [file] }) {
+const clock = { call_expression: 'Date.now()', new_expression: 'new Date()' };
+
+export async function check({ files: [file] }) {
+  const { root } = await file.tree();
   const findings = [];
-  file.lines.forEach((text, i) => {
-    if (/\bDate\.now\(|\bnew Date\(\)/.test(text)) {
-      findings.push({ line: i + 1, message: 'reads the clock' });
+  const visit = (node) => {
+    if (clock[node.type] === file.text.slice(node.start, node.end)) {
+      findings.push({ line: node.line, message: 'reads the clock' });
     }
-  });
+    node.children.forEach(visit);
+  };
+  if (root) visit(root);
   return findings;
 }
 ```

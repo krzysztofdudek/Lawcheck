@@ -74,16 +74,29 @@ onBeforeUnmount(() => watcher?.disconnect());
         <span class="branch" aria-hidden="true" />
         <p class="kicker" v-html="data.law.kicker" />
         <h2 id="law-heading">{{ data.law.heading }}</h2>
+        <p class="punch"><span v-html="data.law.punch[0]" /> <em v-html="data.law.punch[1]" /></p>
         <div class="panes">
           <div class="pane">
             <div class="t"><b>{{ data.law.titles.law.title }}</b>{{ data.law.titles.law.file }}</div>
             <pre class="law-lines" tabindex="0"><span v-for="(line, at) in panes.law" :key="at" class="l" :class="{ lit: litLaw(at) }" v-html="line || ' '" /></pre>
           </div>
           <div class="pane">
-            <div class="t"><b>{{ data.law.titles.rule.title }}</b>{{ data.law.titles.rule.file }}</div>
-            <pre tabindex="0"><span v-for="(line, at) in panes.rule" :key="at" class="l" :class="{ lit: litRule(at) }" v-html="line || ' '" /></pre>
+            <div class="t"><b>{{ data.law.titles.code.title }}</b>{{ data.law.titles.code.file }}</div>
+            <div class="agent">
+              <div
+                v-for="row in data.law.code"
+                :key="row.number"
+                class="code-row"
+                :class="[row.mark && `node ${row.mark.kind}`, { lit: row.link && row.link === lit }]"
+                :style="row.mark && { '--o': row.mark.order }">
+                <i v-if="row.mark" class="twig" aria-hidden="true" />
+                <span class="no">{{ row.number }}</span>
+                <span class="src" v-html="row.html || ' '" />
+                <span v-if="row.mark" class="says"><b>{{ row.mark.node }}</b>{{ row.mark.says }}</span>
+              </div>
+            </div>
           </div>
-          <div class="pane">
+          <div class="pane wide">
             <div class="t"><b>{{ data.law.titles.finding.title }}</b>{{ data.law.titles.finding.file }}</div>
             <pre tabindex="0" @mouseleave="lit = panes.first"><span
               v-for="(line, at) in panes.finding"
@@ -96,8 +109,12 @@ onBeforeUnmount(() => watcher?.disconnect());
               @click="line.link && (lit = line.link)"
               v-html="line.html || ' '" /></pre>
           </div>
+          <details class="pane wide rule">
+            <summary class="t"><b>{{ data.law.titles.rule.title }}</b>{{ data.law.titles.rule.file }}<span class="show">{{ data.law.show }}</span><span class="hide">{{ data.law.hide }}</span></summary>
+            <pre tabindex="0"><span v-for="(line, at) in panes.rule" :key="at" class="l" :class="{ lit: litRule(at) }" v-html="line || ' '" /></pre>
+          </details>
         </div>
-        <p class="hint">{{ data.law.hint }}</p>
+        <p class="hint" v-html="data.law.hint" />
       </section>
 
       <section id="try" aria-labelledby="try-heading">

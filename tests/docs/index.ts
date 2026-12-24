@@ -41,4 +41,6 @@ export async function scenario(page: Page): Promise<void> {
   const ruled = await receiptCheck(page.text('block 2 under "A rule and a finding"') + '\n', { '.lawcheck/rules/no-clock.mjs': page.text('block 1 under "A rule and a finding"') + '\n' }, DATED);
   assert.equal(ruled.code, 1, ruled.stdout);
   assert.equal(ruled.stdout, page.text('block 3 under "A rule and a finding"') + '\n');
+  const talked = await receiptCheck(page.text('block 2 under "A rule and a finding"') + '\n', { '.lawcheck/rules/no-clock.mjs': page.text('block 1 under "A rule and a finding"') + '\n' }, '// Date.now() and new Date() are not read here.\nexport const note = "Date.now() new Date()";\n');
+  assert.equal(talked.code, 0, talked.stdout);
 }

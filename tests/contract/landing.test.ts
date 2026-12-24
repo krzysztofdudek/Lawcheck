@@ -8,7 +8,7 @@ import { git, inTemp, lawcheck, newRepository, write } from '../acceptance/helpe
 import { ROOT } from '../harness/sets.ts';
 import { ALLOWED_NAMES } from './allowed-names.ts';
 import { heroProblems, problems, tutorialProblems } from '../../site/landing/check.mjs';
-import { panes } from '../../site/landing/facts.ts';
+import { codeRows, panes } from '../../site/landing/facts.ts';
 import { hero } from '../../site/landing/hero/hero.mjs';
 import { Fragments } from '../../site/landing/fragments.ts';
 import { type Copy, card, cardTags, entries, pages, png, read } from './landing-bench.ts';
@@ -161,6 +161,18 @@ test('test 1509: the panes of the law, the rule and the finding light, for each 
   assert.throws(() => panes(law, rule.slice(0, 1), finding), { message: 'site/landing: the block of README.md has no line that finds, which the finding lights' });
 });
 
+test('test 2485: the labels beside the code of the landing page follow from the example: the comment, the string and the line that the finding names, and a block that lacks one of them stops the build (control)', () => {
+  const code = ['// stripe.refunds.create() belongs to billing.', 'log("billing calls stripe.refunds.create()");', 'await stripe.refunds.create({ charge });'];
+  const rule = ["if (file.text.slice(called.start, called.end) === 'stripe.refunds.create') {"];
+  const finding = ['src/core/cancel.ts:3  error[no-refunds]  sends a refund'];
+  const rows = codeRows(code, rule, finding, 'src/core/cancel.ts');
+  assert.deepEqual(rows.map((row) => [row.mark, row.link]), [['comment', ''], ['string', ''], ['call', 'no-refunds']]);
+  const lacks = (what: string) => ({ message: `site/landing: the block of README.md has no line ${what}, which the finding lights` });
+  assert.throws(() => codeRows(code.slice(1), rule, finding, 'src/core/cancel.ts'), lacks('of a comment that names stripe.refunds.create'));
+  assert.throws(() => codeRows([code[0]!, code[2]!], rule, finding, 'src/core/cancel.ts'), lacks('of a string that names stripe.refunds.create'));
+  assert.throws(() => codeRows(code, rule, [], 'src/core/cancel.ts'), lacks('that calls stripe.refunds.create and that a finding names'));
+});
+
 const heroText = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 function heroOutput(): string[] {
@@ -196,8 +208,8 @@ test('test 1510: every finding the hero shows is a line that lawcheck check --ba
   await inTemp(async (dir) => {
     const repo = newRepository(dir, {
       ...files,
-      '.lawcheck/law.yaml': `${fragments.code('README.md', 'A law, a rule and a finding', 'lawcheck: ').code}\n`,
-      '.lawcheck/rules/no-clock.mjs': `${fragments.code('README.md', 'A law, a rule and a finding', 'export function check').code}\n`,
+      '.lawcheck/law.yaml': `${fragments.code('site/landing/hero/README.md', 'The law and the rule of the sample', 'lawcheck: ').code}\n`,
+      '.lawcheck/rules/no-clock.mjs': `${fragments.code('site/landing/hero/README.md', 'The law and the rule of the sample', 'export function check').code}\n`,
     });
     write(repo, 'src/core/loyalty.ts', ['import { formatMoney } from "../api/format.ts";', '', 'export function loyaltyPrice(cents: number): string {', '  return formatMoney(Math.round(cents * 0.95));', '}', '', 'export function isBirthday(day: number): boolean {', '  const rate = 1;', '  const today = new Date();', '  return today.getDate() === day * rate;', '}', ''].join('\n'));
     git(repo, 'add', '-A');

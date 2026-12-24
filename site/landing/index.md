@@ -19,9 +19,15 @@ why:
 law:
   heading: You write the law. Lawcheck names the line that breaks it.
   law: { title: The law, file: .lawcheck/law.yaml }
-  rule: { title: A script rule, file: .lawcheck/rules/no-clock.mjs }
+  code: { title: "The agent's code", file: src/core/cancel.ts }
+  rule: { title: The script rule, file: .lawcheck/rules/no-refunds.mjs }
+  show: Show
+  hide: Hide
   finding: { title: A finding, file: terminal }
-  hint: Point at an error to see the line of the law it breaks.
+  marks:
+    comment: { node: comment, says: only talks }
+    string: { node: string, says: only talks }
+    call: { node: call_expression, says: pays out }
 try:
   heading: From install to your first check. No model, no key.
   install: Install the tool

@@ -133,8 +133,8 @@ test('test 1426: the first contact opens with one sentence: README.md, docs/inde
   assert.ok(read('site/landing/Landing.vue').includes('<h1 class="lead" v-html="data.lead" />'));
   assert.ok((JSON.parse(read('package.json')) as { description: string }).description.startsWith(opener), 'package.json opens with the sentence');
   const shown = [
-    { page: 'README.md', law: ['A law, a rule and a finding', 'lawcheck: 0.1.0'], rule: ['A law, a rule and a finding', 'export function check'], finding: ['A law, a rule and a finding', '$ lawcheck check'] },
-    { page: 'docs/index.md', law: ['A rule and a finding', 'lawcheck: 0.1.0'], rule: ['A rule and a finding', 'export function check'], finding: ['A rule and a finding', 'lawcheck: FAIL'] },
+    { page: 'README.md', law: ['A law, a rule and a finding', 'lawcheck: 0.1.0'], rule: ['A law, a rule and a finding', 'export async function check'], finding: ['A law, a rule and a finding', '$ lawcheck check'] },
+    { page: 'docs/index.md', law: ['A rule and a finding', 'lawcheck: 0.1.0'], rule: ['A rule and a finding', 'const clock'], finding: ['A rule and a finding', 'lawcheck: FAIL'] },
   ];
   for (const { page, law, rule, finding } of shown) {
     const written = parse(fragments.code(page, law[0]!, law[1]!).code) as { rules: Record<string, unknown>; types: Record<string, { may_use?: string[]; rules?: string[] }> };
@@ -142,7 +142,7 @@ test('test 1426: the first contact opens with one sentence: README.md, docs/inde
     assert.ok(ruled, `${page}: one type of the law has may_use and rules`);
     const id = ruled.rules![0]!;
     assert.ok(id in written.rules, `${page}: the law names ${id}`);
-    assert.match(fragments.code(page, rule[0]!, rule[1]!).code, /^export function check\(/);
+    assert.match(fragments.code(page, rule[0]!, rule[1]!).code, /^(?:const clock = .*\n\n)?export async function check\(/);
     const output = fragments.code(page, finding[0]!, finding[1]!).code;
     assert.match(output, /  error\[forbidden-use\]  /, `${page}: a finding of may_use`);
     assert.ok(output.includes(`  error[${id}]  `), `${page}: a finding of ${id}`);
@@ -150,7 +150,8 @@ test('test 1426: the first contact opens with one sentence: README.md, docs/inde
   const landing = read('site/landing/Landing.vue');
   for (const pane of ['panes.law', 'panes.rule', 'panes.finding']) assert.ok(landing.includes(` in ${pane}"`), `the landing page shows ${pane}`);
   const facts = read('site/landing/facts.ts');
-  for (const start of ['lawcheck: ', 'export function check', '$ lawcheck check']) assert.ok(facts.includes(`lines('A law, a rule and a finding', '${start}')`), `the landing page takes the block of README.md that starts with ${start}`);
+  assert.ok(facts.includes("const heading = 'A law, a rule and a finding';"), 'the landing page pulls its example from that section');
+  for (const start of ['lawcheck: ', 'import ', 'export async function check', '$ lawcheck check']) assert.ok(facts.includes(`lines(heading, '${start}')`), `the landing page takes the block of README.md that starts with ${start}`);
 });
 
 const tagsOf = (head: unknown[]): string =>
