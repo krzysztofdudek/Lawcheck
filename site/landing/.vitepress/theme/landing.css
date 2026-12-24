@@ -473,10 +473,6 @@ table.compare {
   background: var(--lc-fail-14);
 }
 
-.code-row.lit {
-  box-shadow: inset 3px 0 0 var(--lc-fail);
-}
-
 .code-row.call .twig,
 .code-row.call .twig::after {
   background: var(--lc-fail);

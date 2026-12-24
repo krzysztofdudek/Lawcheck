@@ -156,7 +156,8 @@ export function codeRows(code: string[], rule: string[], finding: string[], file
     const plain = escape(line);
     const shown = isComment(line) ? `<span class="c">${plain}</span>` : codeWords(plain);
     const link = found.find((one) => one.at === at)?.code ?? '';
-    return { number: at + 1, html: shown.replaceAll(call, `<b>${call}</b>`), mark: marks.get(at), link };
+    const named = isComment(line) ? `${call}()` : call;
+    return { number: at + 1, html: shown.replaceAll(named, `<b>${named}</b>`), mark: marks.get(at), link };
   });
 }
 
