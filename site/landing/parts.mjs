@@ -17,8 +17,8 @@ function lines(text, { marked = () => false, numbered = false, draw = escape } =
   return `<pre class="${numbered ? 'text numbered' : 'text'}"><code>${rows.join('')}</code></pre>`;
 }
 
-// A browser breaks a line after a hyphen. A name or a path with one stays whole while it fits on a line of its own.
-const whole = (text) => text.replace(/(?<![^ ])[^ <>]*\w-\w[^ <>]*/g, '<i>$&</i>');
+// A browser breaks a line after a hyphen. A name, a path or an option with one stays whole while it fits on a line of its own.
+const whole = (text) => text.replace(/(?<![^ ])(?:[^ <>]*\w-\w[^ <>]*|--[\w-]+)/g, '<i>$&</i>');
 
 const printed = (row) => whole(escape(row)).replace(/\bFAIL\b|error\[[\w-]+\]/g, '<b>$&</b>');
 
@@ -39,11 +39,12 @@ export function exampleParts({ law, script, code, output, file, line, message, w
 
 export function copied(commands, what) {
   const text = commands.map((command, at) => `<span class="l">${whole(escape(command))}${at + 1 < commands.length ? '\n' : ''}</span>`).join('');
-  return `<div class="copy"><pre><code>${text}</code></pre><button type="button" data-copy aria-label="Copy ${what}">Copy</button></div>`;
+  return `<div class="copy${commands.length > 1 ? ' many' : ''}"><pre><code>${text}</code></pre><button type="button" data-copy aria-label="Copy ${what}">Copy</button></div>`;
 }
 
 const NOTES = {
-  Codex: 'Codex runs the hooks of a plugin only after you trust them in /hooks. Type that in Codex.',
+  Codex: 'Codex runs the hooks of a plugin only after you trust them in /hooks. Type that in Codex. No session of Codex has run this plugin on macOS or Windows yet.',
+  'Copilot CLI': 'No session of Copilot CLI has run this plugin on macOS or Windows yet.',
   'Another agent': 'Put this line into the instructions file of your agent. It needs no plugin.',
 };
 

@@ -70,7 +70,7 @@ function endsOf(node) {
 function lastLines() {
   const faults = [];
   for (const block of document.querySelectorAll('h1, h2, h3, p, dt, dd, summary, .tasks a')) {
-    if (!shows(block) || block.closest('.text, .links, .tabs') !== null) continue;
+    if (!shows(block) || block.closest('.text, .line, .links, .tabs') !== null) continue;
     const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     const ends = [];
     for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) ends.push(...endsOf(node));
