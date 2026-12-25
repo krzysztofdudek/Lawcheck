@@ -268,7 +268,10 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 @media (max-width: 299px) {
   .short { white-space: normal; }
   .bar nav a:not(:nth-child(2)) { display: none; }
-  .limits { grid-template-columns: minmax(0, 1fr); }
+  .story, .steps > li, .two, .limits, .limits li, .facts { grid-template-columns: minmax(0, 1fr); }
+  .made .links { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .way > div { --dot: 1.9rem; padding-left: calc(var(--dot) + .7rem); }
+  .way dt { font-size: 1.2rem; }
   h2, h3, dt, .big { overflow-wrap: anywhere; }
 }
 
