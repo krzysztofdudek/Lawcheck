@@ -6,6 +6,7 @@ const shows = (element) => element.checkVisibility({ visibilityProperty: true, c
 const nameOf = (text) => `"${text.replace(/\s+/g, ' ').trim().slice(0, 60)}"`;
 
 // Every run of letters with the boxes of its lines. Archivo and Inter leave about a fifth of the line above and below the letters.
+// Spaces at either end stay out, because a browser hangs them past the end of a line of code and nobody sees them.
 function runs() {
   const found = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -13,7 +14,8 @@ function runs() {
     const parent = node.parentElement;
     if (node.data.trim() === '' || !shows(parent) || parent.closest('.skip, script') !== null) continue;
     const range = document.createRange();
-    range.selectNodeContents(node);
+    range.setStart(node, node.data.search(/\S/));
+    range.setEnd(node, node.data.trimEnd().length);
     const size = Number.parseFloat(getComputedStyle(parent).fontSize);
     const lines = [...range.getClientRects()].filter(({ width, height }) => width > 1 && height > 1).map((box) => {
       const middle = (box.top + box.bottom) / 2 + scrollY;
