@@ -122,7 +122,6 @@ const filesIn = (folder) =>
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'));
 
-// The styles of the page itself, then those of its files.
 function sheetsOf(dir) {
   const own = [...(readIn(dir, 'index.html') ?? '').matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => ({ path: 'index.html', text: match[1] }));
   if (!existsSync(join(dir, 'assets'))) return own;
