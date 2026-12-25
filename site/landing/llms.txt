@@ -1,0 +1,54 @@
+# Lawcheck
+
+> {{description}}
+
+- When it checks: In a git hook, in CI, and when you or your agent run lawcheck check.
+- Where: One law reads imports and other uses in {{languages}} languages, from TypeScript and Python to Go and Java. The documentation names the forms it misses: {{doc:languages}}
+- Price: Free and open source under the {{license}}. It runs on your machine.
+- AI model: Only for rules written in prose, when you ask for it, as with --review, through a provider you pick and pay for, or a local Ollama.
+
+## Install the tool
+
+```
+{{llms:install}}
+```
+
+## Add the plugin to your agent, then start a new agent session
+
+### Claude Code
+
+When a session starts, the plugin tells the agent how to work with the law.
+
+```
+{{llms:claude}}
+```
+
+### Codex
+
+Codex runs the hooks of a plugin after you trust them in /hooks.
+
+```
+{{llms:codex}}
+```
+
+### Copilot CLI
+
+When a session starts, the plugin tells the agent how to work with the law.
+
+```
+{{llms:copilot}}
+```
+
+### Another agent
+
+Any other agent gets one line in its instructions file.
+
+```
+{{llms:other}}
+```
+
+## Links
+
+- [Documentation]({{doc:index}})
+- [GitHub]({{github}})
+- [npm]({{npm}})

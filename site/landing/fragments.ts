@@ -4,20 +4,13 @@ import { dirname, join, posix } from 'node:path';
 type Block =
   | { kind: 'paragraph'; text: string }
   | { kind: 'list'; items: string[] }
-  | { kind: 'table'; rows: string[][] }
+  | { kind: 'table' }
   | { kind: 'code'; lang: string; code: string };
 
 interface Section {
   heading: string;
   blocks: Block[];
 }
-
-const cells = (line: string): string[] =>
-  line
-    .trim()
-    .replace(/^\||\|$/g, '')
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim().replace(/\\\|/g, '|'));
 
 function itemsOf(chunk: string[]): string[] {
   const items: string[] = [];
@@ -29,7 +22,7 @@ function itemsOf(chunk: string[]): string[] {
 }
 
 function textBlock(chunk: string[]): Block {
-  if (chunk[0]!.startsWith('|')) return { kind: 'table', rows: chunk.filter((row) => !/^\|[\s:|-]+\|$/.test(row.trim())).map(cells) };
+  if (chunk[0]!.startsWith('|')) return { kind: 'table' };
   if (/^[-*] /.test(chunk[0]!)) return { kind: 'list', items: itemsOf(chunk) };
   return { kind: 'paragraph', text: chunk.map((row) => row.trim()).join(' ') };
 }
@@ -96,22 +89,11 @@ export class Fragments {
     return found[0]!;
   }
 
-  private nth<K extends Block['kind']>(file: string, heading: string, kind: K, n: number): Extract<Block, { kind: K }> {
-    const blocks = this.section(file, heading).blocks.filter((block): block is Extract<Block, { kind: K }> => block.kind === kind);
-    const block = blocks[n - 1];
-    if (!block) throw new Error(`site/landing: ${file} has no ${kind} ${n} under "${heading}"`);
-    return block;
-  }
-
-  // A number would pull the next paragraph, sentence or block when one is removed, so these are found by their opening words.
+  // A number would pull the next paragraph, sentence, item or block when one is removed, so these are found by their opening words.
   private one({ file, heading, kind, start }: Wanted, texts: string[]): string {
     const found = texts.filter((text) => text.startsWith(start));
     if (found.length !== 1) throw new Error(`site/landing: ${file} has ${found.length} ${kind}s under "${heading}" that start with "${start}", and the landing page pulls exactly one`);
     return found[0]!;
-  }
-
-  heading(file: string, heading: string): string {
-    return this.section(file, heading).heading;
   }
 
   paragraph(file: string, heading: string, start: string): string {
@@ -131,17 +113,9 @@ export class Fragments {
     return { lang: blocks.find((block) => block.code === code)!.lang, code };
   }
 
-  list(file: string, heading: string, n: number): string[] {
-    return this.nth(file, heading, 'list', n).items;
-  }
-
-  rows(file: string, heading: string, n: number, first: string[]): string[][] {
-    const rows = this.nth(file, heading, 'table', n).rows;
-    return [rows[0]!, ...first.map((cell) => {
-      const row = rows.find((candidate) => candidate[0] === cell);
-      if (!row) throw new Error(`site/landing: table ${n} under "${heading}" of ${file} has no row "${cell}"`);
-      return row;
-    })];
+  item(file: string, heading: string, start: string): string {
+    const texts = this.section(file, heading).blocks.flatMap((block) => (block.kind === 'list' ? block.items : []));
+    return this.one({ file, heading, kind: 'item', start }, texts);
   }
 }
 

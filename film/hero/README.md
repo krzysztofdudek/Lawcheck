@@ -1,6 +1,6 @@
 # Where the strings of the hero come from
 
-`hero.mjs` draws the hero. The landing page plays it, and `film/render.mjs` renders it to the GIF at the top of the README. Under the hero, the landing page says: "The animation shows real output of Lawcheck 0.2.0 on a sample repository. The agent's code in it is an example."
+`hero.mjs` draws the hero, and `film/render.mjs` renders it to the GIF at the top of the README. The hero shows real output of Lawcheck 0.2.0 on a sample repository. The agent's code in it is an example.
 
 ## Output of Lawcheck
 
@@ -62,7 +62,7 @@ export function check({ files: [file] }) {
 
 ## Versions
 
-The note under the hero names 0.2.0 by hand, because it names the version these lines were printed by. A new release changes it only after the lines above are printed again by that release.
+Lawcheck 0.2.0 printed the lines above, and this page names it by hand. A new release changes the number only after it has printed the lines again.
 
 ## Examples
 

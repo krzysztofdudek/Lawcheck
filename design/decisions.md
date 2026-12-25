@@ -1054,3 +1054,19 @@ What it gives up: a model that takes 0 answers with more variation when the user
 `codex mcp list --json` also names the servers that plugins bring. The call switches the plugins off, and codex then refuses `-c mcp_servers.<name>.enabled=false` for a server that no configuration holds. So Lawcheck lists with `--disable plugins`, as it calls. Only the servers of the configuration are left, and each is switched off by name.
 
 Tried on 2026-12-23 with a server in the configuration and one in a plugin, each of which leaves a file when it starts: with codex-cli 0.147.0, 0.171.0 and 0.180.0 neither starts, and without the switches both do. Versions up to 0.139.0 already stop at the flag `--disable view_image`.
+
+## 261. The landing page is its own demonstration
+
+The top of lawcheck.dev is built from small files with a law of their own. While a visitor reads six slides, a scripted agent changes parts of the page. Then the page asks which changes the visitor saw, shows them, and lets the same agent try again under the law. Below stands a plain part with everything a reader needs, and it is open to a reader without JavaScript. `site/landing/README.md` describes the files. Krzysztof chose this design on 2026-12-24, after he had played it.
+
+This replaces the page that VitePress built, with its animated hero, its panes of the refund rule and its copy in `index.md`. The hero stays in `film/hero/`, because the GIF of the README is made from it. So decision 237 holds for the films and no longer for the hero on the page. Decision 177 holds as it stands: the command, the check and the built folder keep their names, so no workflow changes.
+
+- **Every output is real, and a test proves it.** `record.mjs` makes each change in a git repository of its own and writes what this checkout's `lawcheck` printed. Tests 2488 to 2490 make the changes again on each run and compare. The one output of a model cannot be made again without a call, so test 2487 holds that the page has the same sentences, facts and rule that the model read.
+- **A release records again.** The page names the version that printed its outputs. The build and test 2487 are red when that is not the version of `package.json`.
+- **A fact has one home.** The build takes the version, the languages, the license, the commands, the needs, the limits and the numbers of the pilot from README.md, docs/, `package.json` and `film/pilot.json`. The files in `page/facts/` are part of what the law judges, so the build cannot write them. It compares them and stops at a difference.
+- **The law of the page lies in `law/`.** Lawcheck takes the nearest `.lawcheck/` upwards as the law of a folder. Under that name, an agent that works on the page would get the law of the demonstration in place of the law of this repository.
+- **The page's heading speaks to the visitor.** It says what happens when an agent breaks the architecture. The opening sentence of README.md stands in the description, which search results and shared links show.
+
+Two other stagings were drawn and dropped. In one the agent changed what the visitor had already scrolled past, which a reader can call cheating. In the other the page opened as a pull request against itself, which cannot be read on a phone.
+
+What it gives up: the page no longer shows the refund rule, so README.md and `docs/index.md` are its only places. The story needs a browser that runs modules, and `play/play.mjs`, which plays it in Chromium and WebKit, takes about 25 minutes for each and is run by hand before a deploy.
