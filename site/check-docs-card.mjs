@@ -6,6 +6,7 @@ import { cardProblems, metaOf, pngProblems, twitterProblems } from './theme/card
 import { addedOn, changedOn, sitemapProblems } from './theme/dates.mjs';
 import { lostPageProblems } from './theme/lost.mjs';
 import { authorProblems, iconFileProblems, iconLinkProblems, jsonLdOf, personProblems, SOFTWARE_ID } from './theme/seo.mjs';
+import { visitProblems } from './theme/visits.mjs';
 
 export function problems(dir, card) {
   const out = pngProblems(readFileSync(card));
@@ -61,13 +62,14 @@ export function siteProblems(dir, topics, dates, added = new Map()) {
       continue;
     }
     const html = readFileSync(join(dir, file), 'utf8');
-    out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file));
+    out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file), ...visitProblems(html, file));
     out.push(...authorProblems(html, file), ...articleProblems(html, file));
     const source = `docs/${topic.id}.md`;
     out.push(...dataProblems(html, file, { published: added.get(source), changed: dates.get(source) }));
     const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
     pages.push({ file, title: metaOf(html, 'property', 'og:title')[0]?.replace(SUFFIX, ''), url, source, description: metaOf(html, 'name', 'description')[0] });
   }
+  out.push(...visitProblems(readIn(dir, '404.html') ?? '', '404.html'));
   out.push(...llmsProblems(readIn(dir, 'llms.txt'), pages), ...sitemapProblems(readIn(dir, 'sitemap.xml'), pages, dates));
   return out;
 }
@@ -84,5 +86,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const problem of found) console.log(`  ${problem}`);
     process.exit(1);
   }
-  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article with the dates of git and the steps the page shows, and the author's link in the footer, and llms.txt lists it; 404.html holds its text without a script; and sitemap.xml gives ${dates.size === 0 ? 'no dates, because this clone does not hold the history of docs/' : 'each page the day it last changed'}`);
+  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article with the dates of git and the steps the page shows, and the author's link in the footer, and llms.txt lists it; 404.html holds its text without a script; every page counts its visit on the hosts of the two sites and on no other; and sitemap.xml gives ${dates.size === 0 ? 'no dates, because this clone does not hold the history of docs/' : 'each page the day it last changed'}`);
 }

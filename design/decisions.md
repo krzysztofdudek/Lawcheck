@@ -1105,3 +1105,13 @@ This ends what decision 262 says of the documentation. The palette `paper` is go
 - **One script looks at the screens of both sites.** `site/theme/layout/` holds it, and each site has a `layout.mjs` that says what its pages are made of.
 
 What it gives up: the theme of VitePress stays under the look, and `site/.vitepress/mend-theme.ts` changes seven of its files as they are read. The build stops when an update of VitePress has other lines there.
+
+## 264. Both sites count their visits with Vercel Web Analytics
+
+Krzysztof asked for it on 2026-12-25. `site/theme/visits.mjs` puts one script into the head of every page of lawcheck.dev and docs.lawcheck.dev, the 404 pages too. That script loads `/_vercel/insights/script.js`, which Vercel serves from the host of the page. The `lawcheck` program itself sends nothing about its use.
+
+- **It loads only where Vercel answers:** on the two hosts and on the previews of vercel.app. Elsewhere the address has no answer, and a build on a machine would show an error in the browser.
+- **The npm package `@vercel/analytics` stays out.** The documentation changes its pages without a load, and Vercel's script counts such a change by itself. The package would add an address that changes with each build, so that a blocker of ads finds it less easily.
+- **The checks of both built sites run the script** on hosts that count and on hosts that do not. No built page can miss it.
+
+What it gives up: a visitor who blocks such scripts is not counted.

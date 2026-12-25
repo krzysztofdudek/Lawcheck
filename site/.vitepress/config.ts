@@ -22,6 +22,7 @@ import { addedOn, changedOn } from '../theme/dates.mjs';
 import { chapterOf } from '../theme/film.ts';
 import { lostPage } from '../theme/lost.mjs';
 import { AUTHOR, copyIcons, iconHead, jsonLdText } from '../theme/seo.mjs';
+import { countVisits } from '../theme/visits.mjs';
 import { heads, headProblems, llms, SITE_NAME, structured, type Dates, type Head } from './head.ts';
 import { dressMarkdown, pageId, read } from './markdown.ts';
 import { mendTheme } from './mend-theme.ts';
@@ -92,6 +93,7 @@ export default defineConfig({
     ...iconHead(),
     ['meta', { name: 'theme-color', content: tokens.colors.poster.paper }],
     ['script', {}, FORGET_OLD_LOOK],
+    ['script', {}, countVisits],
   ],
   vite: {
     ...viteShared,

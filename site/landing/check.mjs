@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
 import { lostPageProblems } from '../theme/lost.mjs';
 import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems } from '../theme/seo.mjs';
+import { visitProblems } from '../theme/visits.mjs';
 import { graphProblems, llmsProblems } from './check-data.mjs';
 import { dated, dateProblems, plain } from './words.mjs';
 
@@ -195,7 +196,8 @@ export function siteProblems(dir, facts) {
   if (index === null) return ['index.html is missing'];
   const icons = [...iconLinkProblems(index, 'index.html'), ...iconFileProblems(dir)];
   const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
-  return [...icons, ...page, ...dayProblems(dir, index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
+  const visits = [...visitProblems(index, 'index.html'), ...visitProblems(readIn(dir, '404.html') ?? '', '404.html')];
+  return [...icons, ...page, ...visits, ...dayProblems(dir, index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];

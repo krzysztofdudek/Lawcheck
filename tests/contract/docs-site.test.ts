@@ -11,6 +11,7 @@ import { articleProblems } from '../../site/check-docs-card.mjs';
 import { dataProblems, shownTrail } from '../../site/theme/article.mjs';
 import { depth, printed } from '../../site/theme/printed.mjs';
 import { jsonLdOf, jsonLdText } from '../../site/theme/seo.mjs';
+import { countVisits, visitProblems, VISITS } from '../../site/theme/visits.mjs';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const textOf = (id: string): string => read(`docs/${id}.md`);
@@ -92,4 +93,21 @@ test('test 2505: an error is marked red and a warning yellow in what Lawcheck pr
   assert.equal(printed('a.ts:3  warning[size]'), 'a.ts:3  <b class="warns">warning[size]</b>');
   assert.equal(printed('PASS  2 files'), '<b class="pass">PASS</b>  2 files');
   assert.deepEqual(['a', '  a', '   a', '    a', `${' '.repeat(20)}a`].map(depth), [0, 2, 2, 4, 8]);
+});
+
+test('test 2506: every page of the two sites counts its visit on lawcheck.dev, docs.lawcheck.dev and the previews of vercel.app and asks for nothing on another host, and each fault planted is named (control)', () => {
+  const { texts } = site();
+  for (const name of ['index.html', '404.html']) assert.deepEqual(visitProblems(texts[name]!, name), []);
+  // The documentation is built by VitePress, which this test does not run: its config puts the script into the head of every page, and its check asks each built page.
+  assert.match(read('site/.vitepress/config.ts'), /\['script', \{\}, countVisits\],/);
+  const check = read('site/check-docs-card.mjs');
+  assert.ok(check.includes('...visitProblems(html, file)') && check.includes("...visitProblems(readIn(dir, '404.html') ?? '', '404.html')"));
+  const page = `<head><script>${countVisits}</script></head>`;
+  assert.deepEqual(visitProblems(page, 'a.html'), []);
+  assert.deepEqual(visitProblems('<head></head>', 'a.html'), ['a.html has 0 scripts that count a visit, not one']);
+  assert.deepEqual(visitProblems(page + page, 'a.html'), ['a.html has 2 scripts that count a visit, not one']);
+  assert.deepEqual(visitProblems(`<script defer src="${VISITS}"></script>`, 'a.html'), [`a.html asks for ${VISITS} on every host`]);
+  assert.deepEqual(visitProblems(page.replace('(docs\\.)?', ''), 'a.html'), ['a.html counts no visit on docs.lawcheck.dev']);
+  assert.deepEqual(visitProblems(page.replace('{ src:', "{ src: 'https://example.org' +"), 'a.html').length, 3);
+  assert.ok(visitProblems(page.replace(/if \(.*?\) \{/, 'if (true) {'), 'a.html').includes(`a.html asks for ${VISITS} on localhost`));
 });

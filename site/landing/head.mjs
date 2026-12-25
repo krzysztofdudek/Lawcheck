@@ -3,6 +3,7 @@ import tokens from '../../brand/tokens.json' with { type: 'json' };
 import { CANONICAL, GITHUB, manifest, NPM } from '../theme/brand.ts';
 import { CARD, cardHead, twitterHead } from '../theme/card.mjs';
 import { AUTHOR, iconHead, jsonLdText, SOFTWARE_ID } from '../theme/seo.mjs';
+import { countVisits } from '../theme/visits.mjs';
 
 const HOME = CANONICAL.landing;
 const [SITE, PAGE, QUESTIONS] = ['website', 'page', 'questions'].map((name) => `${HOME}#${name}`);
@@ -91,6 +92,7 @@ export const earlyTags = (fonts, styles) => [
   tag(['meta', { name: 'color-scheme', content: 'light' }]),
   ...fonts.map((href) => tag(['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }])),
   `<style>${styles}</style>`,
+  `<script>${countVisits}</script>`,
 ].join('\n');
 
 export function headTags(shown, questions, date) {

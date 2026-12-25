@@ -44,6 +44,12 @@ A change of README.md or docs/ can change the page too, because the page repeats
 
 The word "may" in the headline stands only in `style.css`. Leave it out of `index.html`: a search engine and a screen reader would read "may must".
 
+## Count the visits
+
+Both sites count their visits with Vercel Web Analytics. `../theme/visits.mjs` puts one script into the head of every page, the 404 pages too. On lawcheck.dev, docs.lawcheck.dev and the previews on vercel.app it loads `/_vercel/insights/script.js`, which Vercel serves from the same host. On any other host it loads nothing, so a build on a machine asks for no file that is missing. The check of each site runs that script on both kinds of host.
+
+The script of Vercel sends the address of the page, and on the first page the address the reader came from. The `lawcheck` program itself sends nothing about its use.
+
 ## Look at every screen
 
 I run `layout/layout.mjs` before each deploy of a changed page. It opens the built page and the 404 page on 26 screens, from 320 to 2560 pixels wide, upright and on the side. It does so in Chromium, WebKit and Firefox, with the headers of `vercel.json`. It opens every question and every tab.
