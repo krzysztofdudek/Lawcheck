@@ -60,6 +60,9 @@
 
 .vp-doc :is(td, th) code { overflow-wrap: break-word; }
 .vp-doc :is(td, th):last-child { padding-right: .3rem; }
+@media (min-width: 768px) {
+  .vp-doc td .short { white-space: nowrap; }
+}
 @media (max-width: 639px) {
   .vp-doc :is(td, th) { padding-right: .9rem; }
   .vp-doc .wide, .vp-doc .wide :is(thead, tbody, tr, td) { display: block; }
@@ -72,6 +75,7 @@
   .vp-doc .wide tbody tr { border-bottom: 2px solid var(--wash-deep); }
   .vp-doc .wide td { padding: 0 .3rem 0 0; border: 0; }
   .vp-doc .wide td + td { margin-top: .5rem; }
+  .vp-doc .wide td .short { white-space: nowrap; }
   .vp-doc .wide thead:has(th:nth-child(3)) + tbody td + td::before { content: attr(data-column); content: attr(data-column) / ''; display: block; font: 800 .92rem/1.3 var(--head); }
 }
 

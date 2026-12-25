@@ -131,6 +131,16 @@ body { font-weight: 450; font-size: 1rem; }
 .VPSidebarItem.is-active > .item > .link { background: var(--yellow); }
 .VPSidebarItem.is-active > .item > .link > .text { color: var(--ink) !important; font-weight: 700 !important; }
 
+/* A shade at the edge says that a list goes on there. The ground of the list itself covers the shade at its two ends. */
+.VPSidebar, .aside-container {
+  background:
+    linear-gradient(var(--ground) 60%, transparent) 0 0 / 100% 3rem no-repeat local,
+    linear-gradient(transparent, var(--ground) 40%) 0 100% / 100% 3rem no-repeat local,
+    linear-gradient(var(--wash-deep), transparent) 0 0 / 100% 1.6rem no-repeat scroll,
+    linear-gradient(transparent, var(--wash-deep)) 0 100% / 100% 1.6rem no-repeat scroll,
+    var(--ground) !important;
+}
+
 @media (min-width: 960px) {
   .VPSidebar { top: calc(var(--vp-nav-height) + 2px) !important; width: calc(var(--outer) + var(--vp-sidebar-width)) !important; }
   .VPContent.has-sidebar { padding-left: calc(var(--outer) + var(--vp-sidebar-width)) !important; padding-right: 0 !important; }
@@ -141,6 +151,12 @@ body { font-weight: 450; font-size: 1rem; }
   .VPLocalNav { border-bottom: 2px solid var(--edge) !important; }
   .VPNav { box-shadow: none; }
 }
+
+/* The links to the other places stand behind three dots, so that they do not pass for the menu of the pages below them. */
+.VPNavBarHamburger:not(.active) .container { width: 20px; }
+.VPNavBarHamburger:not(.active) .container > span { top: 5px !important; width: 5px; height: 5px; border-radius: 50%; transform: none !important; }
+.VPNavBarHamburger:not(.active) .middle { left: 7.5px; }
+.VPNavBarHamburger:not(.active) .bottom { left: 15px; }
 
 .VPLocalNav .menu, .VPLocalNavOutlineDropdown { padding: 0 var(--side) !important; }
 .VPLocalNav button { align-items: center; gap: .4rem; min-height: 48px; font-size: 1rem !important; font-weight: 650 !important; }

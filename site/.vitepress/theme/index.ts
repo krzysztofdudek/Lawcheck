@@ -1,6 +1,6 @@
 import DefaultTheme from 'vitepress/theme-without-fonts';
 import { useData } from 'vitepress';
-import { h, provide, watchEffect } from 'vue';
+import { h, onMounted, provide, watch, watchEffect } from 'vue';
 import 'virtual:lawcheck-brand.css';
 import '../../theme/headline.css';
 import '../../theme/fonts.css';
@@ -13,11 +13,24 @@ import Opening from './Opening.vue';
 
 const Wordmark = (): unknown => h('span', { class: 'name' }, 'Lawcheck');
 
+// The menu is longer than most screens, and the page a reader is on can stand below its edge.
+function showPlace(): void {
+  requestAnimationFrame(() => {
+    const menu = document.querySelector('.VPSidebar');
+    const here = menu?.querySelector('.is-active > .item > .link')?.getBoundingClientRect();
+    if (!menu || !here) return;
+    const { top, bottom, height } = menu.getBoundingClientRect();
+    if (here.top < top || here.bottom > bottom) menu.scrollTop += here.top - top - height / 3;
+  });
+}
+
 export default {
   extends: DefaultTheme,
   Layout: {
     setup() {
-      const { isDark, theme } = useData();
+      const { isDark, page, theme } = useData();
+      onMounted(showPlace);
+      watch(() => page.value.relativePath, showPlace, { flush: 'post' });
       // The bar of a phone's browser takes the color of the page, and a reader can change that with the switch.
       watchEffect(() => {
         if (import.meta.env.SSR) return;
