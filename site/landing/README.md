@@ -1,6 +1,6 @@
 # The landing page
 
-This folder is the page at lawcheck.dev. It is plain HTML and CSS, with one short script for the copy buttons. It has no framework, and it asks no other host for anything.
+This folder is the page at lawcheck.dev. It is plain HTML and CSS, with two short scripts, one for the copy buttons and one that [counts the visits](#count-the-visits). It has no framework, and it asks no other host for anything.
 
 The first screen says what the tool does: you write a rule, your agent breaks it, Lawcheck stops it. The rest of the page is for a reader who wants to know more. [Decision 262](../../design/decisions.md#262-the-first-screen-of-the-landing-page-says-what-the-tool-does) says why the page looks like this.
 
