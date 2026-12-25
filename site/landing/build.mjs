@@ -37,7 +37,7 @@ const FONT = /url\('@lc-modules\/([^']+)'\)/g;
 
 // The styles stand in the page itself, so the first text waits for no second answer of the host.
 function styles(base) {
-  const sheet = `${posterCss(tokens)}${read('../theme/fonts.css')}\n${read('style.css')}`;
+  const sheet = `${posterCss(tokens)}${read('../theme/headline.css')}${read('../theme/fonts.css')}\n${read('style.css')}`;
   const fonts = [...sheet.matchAll(FONT)].map((match) => match[1]);
   const own = sheet.replace(FONT, (_, path) => `url('${base}fonts/${basename(path)}')`);
   return { fonts, sheet: own.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n').replace(/\n+/g, '\n').trim() };
@@ -45,7 +45,7 @@ function styles(base) {
 
 // A browser may keep assets/ for a year, so the name of the folder changes with anything in it. The fonts are counted by the lock file they come from.
 function assetBase() {
-  const parts = ['../theme/fonts.css', '../package-lock.json'].map(read);
+  const parts = ['../theme/headline.css', '../theme/fonts.css', '../package-lock.json'].map(read);
   return `/assets/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)}/`;
 }
 

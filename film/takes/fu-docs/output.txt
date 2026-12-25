@@ -1,6 +1,6 @@
 # Forbid one layer to use another
 
-You end with a law in which the business logic may not import the HTTP handlers. `lawcheck check` fails on the line that imports one.
+You end with a law that holds one of your architecture rules: the business logic may not import the HTTP handlers. `lawcheck check` fails on the line that imports one.
 
 The outputs below come from a repository with three files:
 

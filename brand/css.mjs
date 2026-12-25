@@ -9,18 +9,17 @@ export const alphaHex = (percent) => Math.round((percent * 255) / 100).toString(
 const tint = (tokens, role, percent) => `--lc-${kebab(role)}-${percent}: ${tokens.colors.dusk[role]}${alphaHex(percent)};`;
 
 const tints = (tokens) =>
-  Object.entries(tokens.tints ?? {}).flatMap(([role, percents]) => percents.map((percent) => tint(tokens, role, percent)));
+  Object.entries(tokens.tints).flatMap(([role, percents]) => percents.map((percent) => tint(tokens, role, percent)));
 
-// The palette of the landing page and of the card. Its names carry no prefix, because each of the two is a page of its own.
+// The palette of the two sites and of the card. Its names carry no prefix, because each page holds this palette alone.
 export function posterCss({ colors: { poster }, posterTints }) {
   const share = (role) => (percent) => `--${role}-${percent}: ${poster[role]}${alphaHex(percent)};`;
   const alpha = Object.entries(posterTints).flatMap(([role, percents]) => percents.map(share(role)));
   return block(':root', [...colors(poster, '--'), ...alpha]);
 }
 
-export function css(tokens, paperSelector = '[data-theme="paper"]') {
+// The palette of the film.
+export function css(tokens) {
   const fonts = Object.entries(tokens.fonts).map(([role, font]) => `--lc-font-${role}: "${font.family}", ${font.fallback};`);
-  const radius = Object.entries(tokens.radius).map(([role, pixels]) => `--lc-radius-${role}: ${pixels}px;`);
-  const dusk = [...colors(tokens.colors.dusk), ...tints(tokens), ...fonts, ...radius];
-  return `${block(':root', dusk)}\n${block(paperSelector, colors(tokens.colors.paper))}`;
+  return block(':root', [...colors(tokens.colors.dusk), ...tints(tokens), ...fonts]);
 }

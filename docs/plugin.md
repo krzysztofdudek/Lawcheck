@@ -1,6 +1,6 @@
 # The Claude Code plugin
 
-The Claude Code plugin tells the agent how to work with the [law](concepts.md#law) at the start of every session. `lawcheck explain <path>` gives the agent the law of one file. It also holds a skill that writes the first law of a repository ([The setup skill](#the-setup-skill)). Install the plugin with:
+A [law](concepts.md#law) holds the architecture rules of a repository. The Claude Code plugin tells the agent how to work with it at the start of every session. `lawcheck explain <path>` gives the agent the law of one file. It also holds a skill that writes the first law of a repository ([The setup skill](#the-setup-skill)). Install the plugin with:
 
 ```text
 claude plugin marketplace add krzysztofdudek/Lawcheck

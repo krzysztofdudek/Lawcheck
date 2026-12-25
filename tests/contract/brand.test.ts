@@ -11,7 +11,7 @@ import type { Tokens } from './brand-colors.ts';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const tokens = JSON.parse(read('brand/tokens.json')) as Tokens;
-const values = new Set([...Object.values(tokens.colors.dusk), ...Object.values(tokens.colors.paper)].map((value) => value.toLowerCase()));
+const values = new Set(Object.values(tokens.colors.dusk).map((value) => value.toLowerCase()));
 const hexes = (text: string): string[] => (text.match(/#[0-9a-fA-F]{6}\b/g) ?? []).map((hex) => hex.toLowerCase());
 const withText = (replaced: string): Tokens => ({ ...tokens, colors: { ...tokens.colors, dusk: { ...tokens.colors.dusk, text: replaced } } });
 
@@ -24,14 +24,16 @@ test('test 741: every contrast pair of brand/tokens.json reaches its minimum, an
 
 test('test 741: control, a text color that is too dark for its surface, a pair that names a missing color and a color in no pair are each caught', () => {
   assert.deepEqual(pairProblems(withText('#3A3A3A')).slice(0, 1), ['dusk: text on ground: 1.73, below 4.5']);
-  assert.ok(pairProblems({ ...tokens, contrast: [...tokens.contrast, { mode: 'paper', foreground: 'code', on: ['ground'], minimum: 4.5 }] }).includes('paper: code on ground: a color the mode does not have'));
-  assert.deepEqual(pairProblems({ ...tokens, colors: { ...tokens.colors, paper: { ...tokens.colors.paper, accent: '#123456' } } }), ['paper: accent is in no pair as the color on a surface']);
+  assert.ok(pairProblems({ ...tokens, contrast: [...tokens.contrast, { mode: 'poster', foreground: 'code', on: ['paper'], minimum: 4.5 }] }).includes('poster: code on paper: a color the mode does not have'));
+  assert.deepEqual(pairProblems({ ...tokens, colors: { ...tokens.colors, poster: { ...tokens.colors.poster, accent: '#123456' } } }), ['poster: accent is in no pair as the color on a surface']);
   assert.equal(contrast('#000000', '#FFFFFF'), 21);
 });
 
-test('test 741: the syntax colors and the terminal colors name colors of dusk that reach 4.5 on the code surface', () => {
-  const onCode = new Set(pairsOf(tokens).filter((pair) => pair.mode === 'dusk' && pair.background === 'code' && pair.minimum >= 4.5).map((pair) => pair.foreground));
-  for (const [name, role] of [...Object.entries(tokens.syntax), ...Object.entries(tokens.terminal)]) assert.ok(onCode.has(role), `${name} is ${role}, which has no pair of 4.5 on code`);
+test('test 741: the syntax colors name colors of the poster palette that reach 4.5 on its file surface, and the terminal colors name colors of dusk that reach 4.5 on its code surface', () => {
+  const readable = (mode: string, surface: string): Set<string> => new Set(pairsOf(tokens).filter((pair) => pair.mode === mode && pair.background === surface && pair.minimum >= 4.5).map((pair) => pair.foreground));
+  const [onFile, onCode] = [readable('poster', 'file'), readable('dusk', 'code')];
+  for (const [name, role] of Object.entries(tokens.syntax)) assert.ok(onFile.has(role), `${name} is ${role}, which has no pair of 4.5 on file`);
+  for (const [name, role] of Object.entries(tokens.terminal)) assert.ok(onCode.has(role), `${name} is ${role}, which has no pair of 4.5 on code`);
   assert.equal(tokens.terminal.red, 'fail');
   assert.equal(tokens.terminal.green, 'proof');
 });
@@ -88,21 +90,17 @@ test('test 741: the mark and the icon draw one tree, a single path, and the mark
   assert.match(read('brand/mark.svg'), /viewBox="53 0 294 400"/);
 });
 
-test('test 741: css() writes every color, font and radius of the tokens, dusk in :root and paper under the selector it is given, and no value that is no token', () => {
-  const dusk = css(tokens);
-  const [root, paper] = dusk.split('\n\n');
-  assert.ok(root!.startsWith(':root {') && paper!.startsWith('[data-theme="paper"] {'), dusk);
-  for (const [role, value] of Object.entries(tokens.colors.dusk)) assert.ok(root!.includes(`--lc-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}: ${value};`), role);
-  for (const [role, value] of Object.entries(tokens.colors.paper)) assert.ok(paper!.includes(`--lc-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}: ${value};`), role);
-  for (const [role, font] of Object.entries(tokens.fonts)) assert.ok(root!.includes(`--lc-font-${role}: "${font.family}", ${font.fallback};`), role);
-  for (const [role, pixels] of Object.entries(tokens.radius)) assert.ok(root!.includes(`--lc-radius-${role}: ${pixels}px;`), role);
-  assert.ok(hexes(dusk).every((hex) => values.has(hex)));
-  assert.ok(css(tokens, ':root:not(.dark)').includes('\n:root:not(.dark) {\n'));
+test('test 741: css() writes every color of dusk and every font of the tokens into :root, and no value that is no token', () => {
+  const root = css(tokens);
+  assert.ok(root.startsWith(':root {') && root.indexOf('}') === root.length - 2, root);
+  for (const [role, value] of Object.entries(tokens.colors.dusk)) assert.ok(root.includes(`--lc-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}: ${value};`), role);
+  for (const [role, font] of Object.entries(tokens.fonts)) assert.ok(root.includes(`--lc-font-${role}: "${font.family}", ${font.fallback};`), role);
+  assert.ok(hexes(root).every((hex) => values.has(hex)));
 });
 
 test('test 741: every tint of the tokens is a color of dusk at a share between 1 and 99 percent, css() writes it as that color with its alpha, and css() writes no other color with an alpha', () => {
   const tints = (tokens as Tokens & { tints: Record<string, number[]> }).tints;
-  const root = css(tokens).split('\n\n')[0]!;
+  const root = css(tokens);
   const written: string[] = [];
   for (const [role, percents] of Object.entries(tints)) {
     assert.ok(tokens.colors.dusk[role] !== undefined, `${role} is a color of dusk`);
@@ -131,16 +129,17 @@ test('test 741: posterCss() writes every color of the poster palette and each sh
   assert.deepEqual([...colors].filter((name) => !asked.has(name!)), []);
 });
 
-test('test 741: codeTheme() is one dark theme on the code surface, and every color in it is a color of dusk', () => {
+test('test 741: codeTheme() is one dark theme on the file surface of the poster palette, and every color in it is a color of that palette', () => {
   const theme = codeTheme(tokens);
+  const { poster } = tokens.colors;
   assert.equal(theme.type, 'dark');
-  assert.equal(theme.bg, tokens.colors.dusk.code);
-  assert.equal(theme.fg, tokens.colors.dusk.text);
-  const dusk = new Set(Object.values(tokens.colors.dusk).map((value) => value.toLowerCase()));
+  assert.equal(theme.bg, poster.file);
+  assert.equal(theme.fg, poster.white);
+  const palette = new Set(Object.values(poster).map((value) => value.toLowerCase()));
   const used = hexes(JSON.stringify(theme));
-  assert.ok(used.length > 0 && used.every((hex) => dusk.has(hex)));
+  assert.ok(used.length > 0 && used.every((hex) => palette.has(hex)));
   const colorOf = (scope: string): string | undefined => theme.tokenColors.find((rule: { scope?: string[] }) => rule.scope?.includes(scope))?.settings.foreground;
-  assert.equal(colorOf('keyword'), tokens.colors.dusk[tokens.syntax.keyword!]);
-  assert.equal(colorOf('string'), tokens.colors.dusk[tokens.syntax.string!]);
-  assert.equal(colorOf('comment'), tokens.colors.dusk[tokens.syntax.comment!]);
+  assert.equal(colorOf('keyword'), poster[tokens.syntax.keyword!]);
+  assert.equal(colorOf('string'), poster[tokens.syntax.string!]);
+  assert.equal(colorOf('comment'), poster[tokens.syntax.comment!]);
 });

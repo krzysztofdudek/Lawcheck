@@ -355,7 +355,8 @@ test('test 1514: the author\'s name in the footer of the landing page and of eve
   const footer = /<footer[\s\S]*?<\/footer>/.exec(site().texts['index.html']!)?.[0] ?? '';
   assert.deepEqual(authorProblems(footer, 'p'), []);
   assert.ok(footer.includes('Made by <a href="https://chrisdudek.com">Krzysztof Dudek</a>.'), footer);
-  assert.ok(read('site/.vitepress/config.ts').includes('copyright: `Copyright © 2026 <a href="${AUTHOR.url}">${AUTHOR.name}</a>`'));
+  assert.ok(read('site/.vitepress/theme/Foot.vue').includes('Made by <a :href="author.url">{{ author.name }}</a>'));
+  assert.match(read('site/.vitepress/config.ts'), /foot: \{\s+author: AUTHOR,/);
   assert.deepEqual(authorProblems('<footer class="foot"><p>Made by <a href="https://chrisdudek.com">Krzysztof Dudek</a></p></footer>', 'p'), []);
   assert.deepEqual(authorProblems('<footer><p class="copyright" data-v-1>Copyright © 2026 <a href="https://chrisdudek.com" data-v-1>Krzysztof Dudek</a></p></footer>', 'p'), []);
   assert.deepEqual(authorProblems('<footer><p>Made by Krzysztof Dudek</p></footer>', 'p'), ['p: the name Krzysztof Dudek in the footer is not a link to https://chrisdudek.com']);

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Set it up",
+    "tasks": [
+      { "page": "quick-start", "text": "Break a first rule by hand" },
+      { "page": "agent-setup", "text": "Let your agent write the first law" },
+      { "page": "adopt-in-an-existing-repository", "text": "Bring rules into old code" },
+      { "page": "ci", "text": "Check pull requests in CI" }
+    ]
+  },
+  {
+    "name": "Write a rule",
+    "tasks": [
+      { "page": "forbid-a-use", "text": "Forbid one layer to use another", "kind": "rule" },
+      { "page": "write-a-script-rule", "text": "Write a script rule", "kind": "script" },
+      { "page": "write-a-reviewer-rule", "text": "Write a rule in plain words", "kind": "model" },
+      { "page": "false-alarm", "text": "Fix a rule that finds too much" }
+    ]
+  },
+  {
+    "name": "Look it up",
+    "tasks": [
+      { "page": "codes", "text": "What an error code means", "kind": "stop" },
+      { "page": "commands", "text": "Every command" },
+      { "page": "law", "text": "Every key of the law" },
+      { "page": "config", "text": "Every setting" }
+    ]
+  }
+]

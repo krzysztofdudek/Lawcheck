@@ -1090,3 +1090,28 @@ This replaces decision 261. A visitor had to go through six slides and a questio
 `layout/layout.mjs` opens the built page on 26 screens in Chromium, WebKit and Firefox, and names what overlaps, is cut off, runs out of its field or leaves a field empty. It takes the place of `play/play.mjs`. Playwright stays out of this repository, so a person runs it before a deploy of a changed page.
 
 What it gives up: Lawcheck no longer judges the page in front of the visitor, and its recorded outputs are gone. The page shows two outputs, that of README.md and that of docs/adopt-in-an-existing-repository.md, and the build takes both from there. A release has nothing to record for the page any more.
+
+## 263. The documentation takes the look of the landing page
+
+docs.lawcheck.dev has the ground, the headline font, the dark files and the colors of lawcheck.dev. A reader who follows a link from one to the other then sees one product. The names of the groups in the menu, the examples and the switch to dark stay.
+
+This ends what decision 262 says of the documentation. The palette `paper` is gone from `brand/tokens.json`. The palette `dusk` stays, because the film and the icon are drawn from it.
+
+- **A loud color marks a place and never lies under long text.** The band with the title, the page in the menu and the button to the next page are yellow. The text itself stands on the ground of the page.
+- **The pages are light until a reader turns the switch, whatever the system prefers.** The landing page has no dark form. The old documentation was dark, and it wrote that into the browser of every visitor. A line in the head of each page removes that word once.
+- **The title, the description and the related pages of each page are written by hand** in `site/.vitepress/pages.json`. The description used to be the first paragraph, and a search result cut it off. The build stops at a description outside 110 to 155 characters, at two pages with one title, and at a number that the page no longer says.
+- **The data for a search engine says what the page shows.** `site/theme/article.mjs` compares the dates with git, and the steps and the day with the line above the title and the line below the text.
+- **A block of code names its file.** `site/.vitepress/labels.ts` reads the name from the text before the block, so docs/ holds no mark that only the site would understand.
+- **One script looks at the screens of both sites.** `site/theme/layout/` holds it, and each site has a `layout.mjs` that says what its pages are made of.
+
+What it gives up: the theme of VitePress stays under the look, and `site/.vitepress/mend-theme.ts` changes seven of its files as they are read. The build stops when an update of VitePress has other lines there.
+
+## 264. Both sites count their visits with Vercel Web Analytics
+
+Krzysztof asked for it on 2026-12-25. `site/theme/visits.mjs` puts one script into the head of every page of lawcheck.dev and docs.lawcheck.dev, the 404 pages too. That script loads `/_vercel/insights/script.js`, which Vercel serves from the host of the page. The `lawcheck` program itself sends nothing about its use.
+
+- **It loads only where Vercel answers:** on the two hosts and on the previews of vercel.app. Elsewhere the address has no answer, and a build on a machine would show an error in the browser.
+- **The npm package `@vercel/analytics` stays out.** The documentation changes its pages without a load, and Vercel's script counts such a change by itself. The package would add an address that changes with each build, so that a blocker of ads finds it less easily.
+- **The checks of both built sites run the script** on hosts that count and on hosts that do not. No built page can miss it.
+
+What it gives up: a visitor who blocks such scripts is not counted.

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-type Mode = 'dusk' | 'paper' | 'poster';
+type Mode = 'dusk' | 'poster';
 
 export interface Tokens {
   colors: Record<Mode, Record<string, string>>;
@@ -10,7 +10,6 @@ export interface Tokens {
   syntax: Record<string, string>;
   terminal: Record<string, string>;
   fonts: Record<string, { family: string; fallback: string }>;
-  radius: Record<string, number>;
   contrast: Array<{ mode: Mode; foreground: string; on: string[]; minimum: number }>;
 }
 
@@ -45,7 +44,7 @@ export function pairProblems(tokens: Tokens): string[] {
     if (front === undefined || back === undefined) problems.push(`${name}: a color the mode does not have`);
     else if (contrast(front, back) < pair.minimum) problems.push(`${name}: ${contrast(front, back).toFixed(2)}, below ${pair.minimum}`);
   }
-  for (const mode of ['dusk', 'paper', 'poster'] as const) {
+  for (const mode of ['dusk', 'poster'] as const) {
     for (const role of Object.keys(tokens.colors[mode])) {
       if (tokens.surfaces.includes(role) || tokens.decorative.includes(role)) continue;
       if (!tokens.contrast.some((entry) => entry.mode === mode && entry.foreground === role)) problems.push(`${mode}: ${role} is in no pair as the color on a surface`);

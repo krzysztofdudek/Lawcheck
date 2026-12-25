@@ -9,7 +9,7 @@ import { parse } from 'yaml';
 import { git, GIT_ENV, inTemp, write } from '../acceptance/helpers.ts';
 import { ROOT } from '../harness/sets.ts';
 import { problems, vercelConfig } from '../../site/docs-vercel.mjs';
-import { changedOn, sitemapProblems } from '../../site/theme/dates.mjs';
+import { addedOn, changedOn, sitemapProblems } from '../../site/theme/dates.mjs';
 import { lostPage, lostPageProblems } from '../../site/theme/lost.mjs';
 import { jsonLdOf, jsonLdText } from '../../site/theme/seo.mjs';
 
@@ -19,15 +19,22 @@ const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
 type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string> };
 type Workflow = { on: { workflow_run?: unknown; workflow_dispatch?: { inputs?: { production?: unknown } } }; jobs: Record<string, { needs?: string; environment?: string; steps: Step[] }> };
 
-test('test 1051: the redirects of the documentation host send the form without .html of every page of docs/topics.json, and /index and /index.html, to the one address the page names, and no other form (control)', () => {
+test('test 1051: the redirects of the documentation host send every page of docs/topics.json without .html, and each of its forms with a slash at the end, and every form of /index, to the one address the page names, and no other form (control)', () => {
   const config = vercelConfig([{ id: 'index' }, { id: 'install' }, { id: 'quick-start' }]);
   assert.deepEqual(config.redirects, [
     { source: '/index', destination: '/', permanent: true },
+    { source: '/index/', destination: '/', permanent: true },
     { source: '/index.html', destination: '/', permanent: true },
+    { source: '/index.html/', destination: '/', permanent: true },
     { source: '/:page(install|quick-start)', destination: '/:page.html', permanent: true },
+    { source: '/:page(install|quick-start)/', destination: '/:page.html', permanent: true },
+    { source: '/:page(install|quick-start).html/', destination: '/:page.html', permanent: true },
   ]);
   const real = vercelConfig(topics);
-  const listed = /^\/:page\((.*)\)$/.exec(real.redirects[2]!.source)![1]!.split('|');
+  const lists = real.redirects.flatMap((redirect) => /^\/:page\((.*)\)/.exec(redirect.source)?.[1] ?? []);
+  assert.equal(lists.length, 3);
+  assert.equal(new Set(lists).size, 1);
+  const listed = lists[0]!.split('|');
   assert.deepEqual(listed, topics.map((topic) => topic.id).filter((id) => id !== 'index'));
   assert.equal(listed.length, topics.length - 1);
   assert.ok(real.redirects.every((redirect) => redirect.permanent === true));
@@ -86,6 +93,7 @@ test('test 2300: 404.html of the documentation holds its heading, its text and i
   const page = lostPage(built, texts);
   assert.equal(page, '<head></head><body><div class="lost"><header><a href="/">lawcheck 1.2.3</a></header><main><h1>No page</h1><p>It &lt;moved&gt;.</p><p class="links"><a href="/">Home</a><a href="https://example.com/">Example</a></p></main></div></body>');
   assert.deepEqual(lostPageProblems(page), []);
+  assert.ok(lostPage(built, { ...texts, foot: '<footer>Report a problem</footer>' }).includes('</main><footer>Report a problem</footer></div></body>'));
   assert.deepEqual(lostPageProblems(built), ['404.html has no single h1', '404.html has no link to /', '404.html loads the app, which would replace its text']);
   assert.deepEqual(lostPageProblems(null), ['404.html is missing']);
   assert.throws(() => lostPage('<body></body>', texts), /the built 404\.html has no/);
@@ -104,9 +112,11 @@ test('test 2301: the sitemap of the documentation gives each page the day its fi
     commitOn('2026-01-02', ['docs/index.md', 'docs/install.md']);
     commitOn('2026-03-04', ['docs/install.md', 'README.md']);
     assert.deepEqual([...changedOn(repo, 'docs')].sort(), [['docs/index.md', '2026-01-02'], ['docs/install.md', '2026-03-04']]);
+    assert.deepEqual([...addedOn(repo, 'docs')].sort(), [['docs/index.md', '2026-01-02'], ['docs/install.md', '2026-01-02']]);
     git(dir, 'clone', '-q', '--depth', '1', pathToFileURL(repo).href, 'shallow');
     assert.deepEqual([...changedOn(join(dir, 'shallow'), 'docs')], []);
     assert.deepEqual([...changedOn(dir, 'docs')], []);
+    for (const root of [join(dir, 'shallow'), dir]) assert.deepEqual([...addedOn(root, 'docs')], []);
   });
   const pages = [{ url: 'https://x/', source: 'docs/index.md' }, { url: 'https://x/install.html', source: 'docs/install.md' }];
   const dates = new Map([['docs/index.md', '2026-01-02'], ['docs/install.md', '2026-03-04']]);
@@ -120,16 +130,17 @@ test('test 2301: the sitemap of the documentation gives each page the day its fi
   assert.deepEqual(sitemapProblems(null, pages, dates), ['sitemap.xml is missing']);
 });
 
-test('test 2302: the text of the two sites is painted once: its fonts come with the first paint or not at all, and the one font that may come later, the headline font of the landing page, takes the place of a system font set to its width', () => {
+test('test 2302: the text of the two sites is painted once: its fonts come with the first paint or not at all, and the one font that may come later, the headline font, takes the place of a system font set to its width', () => {
   const facesOf = (file: string): string[] => [...read(file).matchAll(/@font-face \{([^}]*)\}/g)].map((match) => match[1]!);
   const faces = facesOf('site/theme/fonts.css');
   assert.equal(faces.length, 2);
   for (const face of faces) assert.match(face, /\bfont-display: optional;/);
-  const [headline, standIn, ...others] = facesOf('site/landing/style.css');
+  const [headline, standIn, ...others] = facesOf('site/theme/headline.css');
   assert.deepEqual(others, []);
   assert.match(headline!, /font-family: 'Archivo';[^]*font-display: swap;/);
   assert.match(standIn!, /font-family: 'Archivo stand-in';[^]*src: local\([^]*size-adjust: \d+%;/);
-  assert.match(read('site/landing/style.css'), /--head: 'Archivo', 'Archivo stand-in',/);
+  for (const sheet of ['site/landing/style.css', 'site/.vitepress/theme/frame.css', 'site/.vitepress/theme/text.css']) assert.deepEqual(facesOf(sheet), [], `${sheet} brings a font of its own`);
+  for (const sheet of ['site/landing/style.css', 'site/.vitepress/theme/frame.css']) assert.match(read(sheet), /--head: 'Archivo', 'Archivo stand-in',/, sheet);
 });
 
 test('test 2260: a description that holds </script> stays whole inside the structured data of a page, and cuts the block short when it is written as it is (control)', () => {

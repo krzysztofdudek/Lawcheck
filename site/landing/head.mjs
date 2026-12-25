@@ -3,6 +3,7 @@ import tokens from '../../brand/tokens.json' with { type: 'json' };
 import { CANONICAL, GITHUB, manifest, NPM } from '../theme/brand.ts';
 import { CARD, cardHead, twitterHead } from '../theme/card.mjs';
 import { AUTHOR, iconHead, jsonLdText, SOFTWARE_ID } from '../theme/seo.mjs';
+import { countVisits } from '../theme/visits.mjs';
 
 const HOME = CANONICAL.landing;
 const [SITE, PAGE, QUESTIONS] = ['website', 'page', 'questions'].map((name) => `${HOME}#${name}`);
@@ -26,7 +27,7 @@ const software = ({ definition, version, systems, node, git, date: released }) =
   softwareVersion: version,
   dateModified: released,
   softwareRequirements: `${node}, ${git}`,
-  softwareHelp: { '@type': 'CreativeWork', url: CANONICAL.docs },
+  softwareHelp: { '@type': 'WebSite', '@id': `${CANONICAL.docs}#website`, name: 'Lawcheck', alternateName: 'Lawcheck documentation', url: CANONICAL.docs },
   releaseNotes: `${CANONICAL.docs}changelog.html`,
   license: `https://spdx.org/licenses/${manifest.license}.html`,
   isAccessibleForFree: true,
@@ -91,6 +92,7 @@ export const earlyTags = (fonts, styles) => [
   tag(['meta', { name: 'color-scheme', content: 'light' }]),
   ...fonts.map((href) => tag(['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }])),
   `<style>${styles}</style>`,
+  `<script>${countVisits}</script>`,
 ].join('\n');
 
 export function headTags(shown, questions, date) {

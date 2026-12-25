@@ -1,6 +1,6 @@
 # The landing page
 
-This folder is the page at lawcheck.dev. It is plain HTML and CSS, with one short script for the copy buttons. It has no framework, and it asks no other host for anything.
+This folder is the page at lawcheck.dev. It is plain HTML and CSS, with two short scripts, one for the copy buttons and one that [counts the visits](#count-the-visits). It has no framework, and it asks no other host for anything.
 
 The first screen says what the tool does: you write a rule, your agent breaks it, Lawcheck stops it. The rest of the page is for a reader who wants to know more. [Decision 262](../../design/decisions.md#262-the-first-screen-of-the-landing-page-says-what-the-tool-does) says why the page looks like this.
 
@@ -15,10 +15,10 @@ The first screen says what the tool does: you write a rule, your agent breaks it
 | `words.mjs`, `words.json`, `date.mjs` | the day the words last changed, how the text is set, and the questions |
 | `style.css`, `page.js` | the look, and the script of the copy buttons. The build puts both into the page |
 | `build.mjs`, `check.mjs`, `check-data.mjs` | build the page and check the built folder |
-| `layout/` | opens the built page on 26 screens and names what looks broken |
+| `layout/` | says what the page is made of, for the script that looks at every screen |
 | `public/` | the card, the pictures of README.md, and the headers and redirects of the host |
 
-The colors are the palette `poster` of `brand/tokens.json`. The card is `public/og.png`, a picture of what `site/theme/og.mjs` prints ([decision 177](../../design/decisions.md#177-the-landing-page-deploys-to-vercel-from-the-released-commit-and-the-card-is-a-picture-made-by-hand)). `public/story.png` and `public/story-tall.png`, the picture at the top of the repository's README.md on a wide screen and on a phone, are pictures of what `site/theme/story.mjs wide` and `tall` print, taken at 1280 and 800 pixels wide and twice the scale.
+The colors are the palette `poster` of `brand/tokens.json`. The documentation has the same look, so what both sites use lies in `site/theme/`: the fonts, the marks in what Lawcheck prints, and the script that looks at every screen. The card is `public/og.png`, a picture of what `site/theme/og.mjs` prints ([decision 177](../../design/decisions.md#177-the-landing-page-deploys-to-vercel-from-the-released-commit-and-the-card-is-a-picture-made-by-hand)). `public/story.png` and `public/story-tall.png`, the picture at the top of the repository's README.md on a wide screen and on a phone, are pictures of what `site/theme/story.mjs wide` and `tall` print, taken at 1280 and 800 pixels wide and twice the scale.
 
 ## Change it
 
@@ -44,6 +44,12 @@ A change of README.md or docs/ can change the page too, because the page repeats
 
 The word "may" in the headline stands only in `style.css`. Leave it out of `index.html`: a search engine and a screen reader would read "may must".
 
+## Count the visits
+
+Both sites count their visits with Vercel Web Analytics. `../theme/visits.mjs` puts one script into the head of every page, the 404 pages too. On lawcheck.dev, docs.lawcheck.dev and the previews on vercel.app it loads `/_vercel/insights/script.js`, which Vercel serves from the same host. On any other host it loads nothing, so a build on a machine asks for no file that is missing. The check of each site runs that script on both kinds of host.
+
+The script of Vercel sends the address of the page, and on the first page the address the reader came from. The `lawcheck` program itself sends nothing about its use.
+
 ## Look at every screen
 
 I run `layout/layout.mjs` before each deploy of a changed page. It opens the built page and the 404 page on 26 screens, from 320 to 2560 pixels wide, upright and on the side. It does so in Chromium, WebKit and Firefox, with the headers of `vercel.json`. It opens every question and every tab.
@@ -68,6 +74,9 @@ npm install playwright
 npx playwright install chromium webkit firefox
 node <the repository>/site/landing/layout/layout.mjs                  # everything
 node <the repository>/site/landing/layout/layout.mjs webkit 820x1180  # one browser and one screen
+node <the repository>/site/.vitepress/layout.mjs                      # the documentation
 ```
+
+The documentation has a run of its own, because it has other pieces. It looks at one page of each kind, and at the open menu, the open list of headings and the search. Build it first with `npm --prefix site run build` and `node site/docs-vercel.mjs site/.vitepress/dist docs/topics.json`.
 
 A script misses what is ugly, so I look at the page as well. A phone in the hand shows more than either: how the bar of the browser moves, and how the page feels under a thumb.

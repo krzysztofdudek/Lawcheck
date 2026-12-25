@@ -2,15 +2,19 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// The documentation's host takes a page by the form without .html and by /index from the old addresses; each lands once on the address the page names as its own.
+// The documentation's host takes a page by the form without .html, by the forms with a slash at the end and by /index; each lands once on the address the page names as its own.
 export function vercelConfig(topics) {
   const pages = topics.map((topic) => topic.id).filter((id) => id !== 'index');
   const list = pages.join('|');
   return {
     redirects: [
       { source: '/index', destination: '/', permanent: true },
+      { source: '/index/', destination: '/', permanent: true },
       { source: '/index.html', destination: '/', permanent: true },
+      { source: '/index.html/', destination: '/', permanent: true },
       { source: `/:page(${list})`, destination: '/:page.html', permanent: true },
+      { source: `/:page(${list})/`, destination: '/:page.html', permanent: true },
+      { source: `/:page(${list}).html/`, destination: '/:page.html', permanent: true },
     ],
     headers: [
       {

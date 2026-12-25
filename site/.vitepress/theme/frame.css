@@ -1,0 +1,327 @@
+/* What stands around the text: the bar, the menu, the band with the title, the tiles, the buttons to the next page, the search box. */
+:root {
+  --head: 'Archivo', 'Archivo stand-in', 'Arial Black', sans-serif;
+  --vp-font-family-base: 'Inter', system-ui, sans-serif;
+  --vp-font-family-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+
+  --ground: var(--paper);
+  --letters: var(--ink);
+  --wash: var(--ink-6);
+  --wash-deep: var(--ink-12);
+  --edge: var(--ink);
+  --band: var(--yellow);
+  --band-letters: var(--ink);
+  --around: transparent;
+
+  /* On a large screen everything grows with the letters, up to a quarter. */
+  font-size: clamp(100%, calc(.42vw + .62rem), 125%);
+  --vp-layout-max-width: 92rem;
+  --vp-sidebar-width: 17.5rem;
+  --vp-nav-height: 4rem;
+  --side: clamp(16px, 3.4vw, 3.5rem);
+  --menu: 1.5rem;
+  --outer: max(0px, (100vw - var(--vp-layout-max-width)) / 2);
+
+  --vp-c-bg: var(--ground);
+  --vp-c-bg-alt: var(--ground);
+  --vp-c-bg-elv: var(--ground);
+  --vp-c-bg-soft: var(--ground);
+  --vp-c-text-1: var(--letters);
+  --vp-c-text-2: var(--letters);
+  --vp-c-text-3: var(--letters);
+  --vp-c-border: var(--edge);
+  --vp-c-divider: var(--edge);
+  --vp-c-gutter: var(--edge);
+  --vp-c-neutral: var(--letters);
+  --vp-c-neutral-inverse: var(--ground);
+  --vp-c-brand-1: var(--letters);
+  --vp-c-brand-2: var(--letters);
+  --vp-c-brand-3: var(--letters);
+  --vp-c-brand-soft: var(--wash);
+  --vp-c-default-soft: var(--wash);
+  --vp-code-block-color: var(--white);
+  --vp-code-block-bg: var(--file);
+  --vp-input-border-color: var(--edge);
+  --vp-input-switch-bg-color: var(--ground);
+  --vp-nav-bg-color: var(--ground);
+  --vp-nav-screen-bg-color: var(--ground);
+  --vp-local-nav-bg-color: var(--ground);
+  --vp-sidebar-bg-color: var(--ground);
+  --vp-local-search-bg: var(--ground);
+  --vp-local-search-result-bg: var(--ground);
+  --vp-local-search-result-border: transparent;
+  --vp-local-search-result-selected-bg: var(--yellow);
+  --vp-local-search-result-selected-border: var(--yellow);
+  --vp-local-search-highlight-bg: var(--yellow-55);
+  --vp-local-search-highlight-text: var(--letters);
+  --vp-shadow-1: none;
+  --vp-shadow-3: none;
+}
+
+.switching, .switching *, .switching ::before, .switching ::after { transition: none !important; }
+
+:root.dark {
+  --ground: var(--night);
+  --letters: var(--white);
+  --wash: var(--white-12);
+  --wash-deep: var(--white-18);
+  --edge: var(--white-30);
+  --band: var(--file);
+  --band-letters: var(--yellow);
+  --around: var(--white-18);
+  --vp-local-search-highlight-bg: transparent;
+  --vp-local-search-highlight-text: var(--yellow);
+}
+
+body { font-weight: 450; font-size: 1rem; }
+:focus-visible, button:focus-visible { outline: 3px solid var(--letters) !important; outline-offset: 3px; border-radius: 2px; }
+.opening.first :focus-visible, .foot :focus-visible { outline-color: var(--white) !important; }
+
+/* The bar */
+.name { font: 800 1.45rem/1 var(--head); letter-spacing: -.02em; }
+.VPNav { box-shadow: 0 2px 0 var(--edge); }
+.VPNavBar .divider, .VPNavBar .content-body > ::before { display: none !important; }
+.VPNavBar .title { border: 0 !important; }
+.VPNavBar .wrapper { padding: 0 var(--side) !important; }
+.VPNavBar .container { max-width: none !important; }
+.VPNavBarMenuLink { font-size: 1rem !important; font-weight: 550 !important; }
+.VPNavBarMenuLink:hover { text-decoration: underline; text-underline-offset: .18em; }
+.VPNavBarMenuLink::after { display: none !important; }
+
+@media (min-width: 960px) {
+  .VPNavBar.has-sidebar .VPNavBarSearch { padding-left: 0 !important; }
+  .VPNavBar.has-sidebar .wrapper { padding: 0 !important; }
+  .VPNavBar.has-sidebar .title { width: calc(var(--outer) + var(--vp-sidebar-width)) !important; padding: 0 0 0 calc(var(--outer) + var(--menu)) !important; background: var(--ground); }
+  .VPNavBar.has-sidebar .title .title { width: auto !important; padding: 0 !important; }
+  .VPNavBar.has-sidebar .content { padding: 0 calc(var(--outer) + var(--side)) 0 calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
+}
+
+.DocSearch-Button { border-radius: 10px; }
+.DocSearch-Button .DocSearch-Button-Keys { display: none !important; }
+@media (min-width: 768px) {
+  .VPNavBarSearch { padding-left: 1.6rem !important; }
+  .DocSearch-Button { height: 44px !important; width: 18rem !important; max-width: 100%; border: 2px solid var(--edge) !important; background: var(--ground) !important; }
+  .DocSearch-Button .DocSearch-Button-Placeholder { margin: 0; font-size: 1rem !important; font-weight: 550 !important; color: var(--letters) !important; }
+  .DocSearch-Button .DocSearch-Search-Icon { width: 1.1rem !important; height: 1.1rem !important; color: var(--letters) !important; }
+  .DocSearch-Button:hover { background: var(--wash) !important; }
+}
+
+/* The theme hides the switch behind three dots on a tablet, where it has room for it. */
+@media (min-width: 768px) {
+  .VPNavBarExtra { display: none !important; }
+  .VPNavBarAppearance { display: flex !important; align-items: center; padding-left: .8rem; }
+}
+.VPSwitch { width: 52px !important; height: 30px !important; border: 2px solid var(--edge) !important; border-radius: 15px !important; }
+.VPSwitch .check { top: 2px !important; left: 2px !important; width: 22px !important; height: 22px !important; background: var(--yellow) !important; }
+.VPSwitch .icon { width: 22px !important; height: 22px !important; }
+.VPSwitch .icon [class^='vpi-'] { top: 4px !important; left: 4px !important; width: 14px !important; height: 14px !important; color: var(--ink) !important; }
+.dark .VPSwitchAppearance .check { transform: translateX(22px) !important; }
+
+/* The menu. The page a reader is on is yellow from edge to edge. */
+.VPSidebar { padding: 1rem 0 3rem !important; border-right: 2px solid var(--edge); }
+.VPSidebar .curtain { display: none; }
+.VPSidebar .group + .group { border: 0 !important; padding: 0 !important; }
+.VPSidebar .group, .VPSidebarItem { width: auto !important; }
+.VPSidebarItem.level-0 { padding: .7rem 0 .5rem !important; }
+.VPSidebarItem .indicator { display: none; }
+.VPSidebarItem.level-0 > .item > .text { padding: .3rem var(--menu) .4rem calc(var(--outer) + var(--menu)); font: 800 1.15rem/1.1 var(--head) !important; word-spacing: .14em; letter-spacing: -.012em; }
+.VPSidebarItem .link { padding: 0 var(--menu) 0 calc(var(--outer) + var(--menu)); }
+.VPSidebarItem .link .text { padding: .38rem 0 !important; font-size: .95rem !important; line-height: 1.35 !important; font-weight: 500 !important; }
+.VPSidebarItem .link:hover { background: var(--wash); }
+.VPSidebarItem.is-active > .item > .link { background: var(--yellow); }
+.VPSidebarItem.is-active > .item > .link > .text { color: var(--ink) !important; font-weight: 700 !important; }
+
+/* A shade at the edge says that a list goes on there. The ground of the list itself covers the shade at its two ends. */
+.VPSidebar, .aside-container {
+  background:
+    linear-gradient(var(--ground) 60%, transparent) 0 0 / 100% 3rem no-repeat local,
+    linear-gradient(transparent, var(--ground) 40%) 0 100% / 100% 3rem no-repeat local,
+    linear-gradient(var(--wash-deep), transparent) 0 0 / 100% 1.6rem no-repeat scroll,
+    linear-gradient(transparent, var(--wash-deep)) 0 100% / 100% 1.6rem no-repeat scroll,
+    var(--ground) !important;
+}
+
+@media (min-width: 960px) {
+  .VPSidebar { top: calc(var(--vp-nav-height) + 2px) !important; width: calc(var(--outer) + var(--vp-sidebar-width)) !important; }
+  .VPContent.has-sidebar { padding-left: calc(var(--outer) + var(--vp-sidebar-width)) !important; padding-right: 0 !important; }
+}
+@media (max-width: 959px) {
+  .VPLocalNav button { display: flex !important; }
+  .VPSidebarItem .link .text { padding: .72rem 0 !important; font-size: 1rem !important; }
+  .VPLocalNav { border-bottom: 2px solid var(--edge) !important; }
+  .VPNav { box-shadow: none; }
+}
+
+/* The links to the other places stand behind three dots, so that they do not pass for the menu of the pages below them. */
+.VPNavBarHamburger:not(.active) .container { width: 20px; }
+.VPNavBarHamburger:not(.active) .container > span { top: 5px !important; width: 5px; height: 5px; border-radius: 50%; transform: none !important; }
+.VPNavBarHamburger:not(.active) .middle { left: 7.5px; }
+.VPNavBarHamburger:not(.active) .bottom { left: 15px; }
+
+.VPLocalNav .menu, .VPLocalNavOutlineDropdown { padding: 0 var(--side) !important; }
+.VPLocalNav button { align-items: center; gap: .4rem; min-height: 48px; font-size: 1rem !important; font-weight: 650 !important; }
+.VPLocalNav.has-sidebar { padding-left: 0 !important; }
+.VPLocalNavOutlineDropdown .items { top: 52px !important; border: 2px solid var(--edge) !important; border-radius: 10px !important; background: var(--ground) !important; }
+.VPLocalNavOutlineDropdown .top-link { font-size: 1rem !important; border-bottom: 2px solid var(--edge); }
+.VPLocalNavOutlineDropdown .outline-link { padding-block: .55rem !important; font-size: 1rem !important; }
+@media (min-width: 960px) {
+  .VPLocalNav.has-sidebar { padding-left: calc(var(--outer) + var(--vp-sidebar-width)) !important; top: calc(var(--vp-nav-height) + 2px) !important; border-bottom: 2px solid var(--edge) !important; }
+  .VPLocalNavOutlineDropdown .items { left: calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
+}
+
+/* The band with the title */
+.opening { padding: clamp(1.1rem, 2.4vw, 2.2rem) calc(var(--outer) + var(--side)) clamp(1.3rem, 2.6vw, 2.4rem) var(--side); background: var(--band); color: var(--band-letters); }
+.opening h1 { max-width: 20em; font: 850 clamp(2.1rem, min(9.4vw, 1.2rem + 2.9vw), 4rem)/1 var(--head); letter-spacing: -.045em; word-spacing: .14em; text-wrap: balance; outline: none; }
+.trail ol { display: flex; flex-wrap: wrap; gap: 0 .6rem; margin: 0 0 .7rem; font-size: .95rem; font-weight: 550; line-height: 1.5; }
+.trail li:not(:last-child)::after { content: '/'; content: '/' / ''; margin-left: .6rem; }
+.trail a { display: inline-block; padding: .3rem 0; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .18em; }
+.trail a:hover { text-decoration-thickness: .16em; }
+.trail span { display: inline-block; padding: .3rem 0; }
+
+/* The first page: the tasks people come for, in the tiles of the end of the landing page. */
+.opening.first { --band: var(--night); --band-letters: var(--white); padding-block: clamp(1.6rem, 3.4vw, 3.4rem) clamp(1.8rem, 3.6vw, 3.6rem); }
+.dark .opening.first { --band: var(--file); }
+.first h2 { margin-top: clamp(1.2rem, 2vw, 2rem); font: 550 clamp(1.25rem, 1.7vw, 1.8rem)/1.3 var(--vp-font-family-base); letter-spacing: -.014em; }
+.groups { display: grid; gap: 1.6rem clamp(1rem, 2vw, 2rem); margin-top: 1.1rem; }
+.first h3 { font: 800 1.25rem/1.1 var(--head); word-spacing: .14em; }
+.tasks { display: grid; gap: 8px; margin-top: .7rem; }
+.tasks a { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: 3.9rem; height: 100%; padding: .5rem 1rem; border-radius: 10px; background: var(--paper); color: var(--ink); font: 800 clamp(1.12rem, 1.35vw, 1.4rem)/1.12 var(--head); letter-spacing: -.012em; word-spacing: .14em; text-wrap: balance; }
+.tasks a::after, .pager a::after { content: ''; flex: none; width: .6em; height: .6em; margin-right: .2em; border: solid; border-width: .2em .2em 0 0; transform: rotate(45deg); }
+.tasks a:hover, .pager a:hover { text-decoration: underline; text-decoration-thickness: .1em; }
+.tasks .rule { background: var(--yellow); }
+.tasks .script { background: var(--sky); }
+.tasks .model { background: var(--lilac); }
+.tasks .stop { background: var(--red); }
+@media (min-width: 600px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .groups > :last-child { grid-column: 1 / -1; }
+  .groups > :last-child .tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px clamp(1rem, 2vw, 2rem); }
+}
+@media (min-width: 1200px) {
+  .groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .groups > :last-child { grid-column: auto; }
+  .groups > :last-child .tasks { grid-template-columns: minmax(0, 1fr); }
+  .tasks { grid-auto-rows: 1fr; }
+}
+
+/* The text and the list beside it */
+.VPDoc { padding: 0 !important; }
+.VPDoc .container { max-width: none !important; padding: clamp(1.5rem, 3vw, 2.6rem) calc(var(--outer) + var(--side)) clamp(3rem, 6vw, 6rem) var(--side); }
+.VPDoc .content { padding: 0 !important; margin: 0 !important; min-width: 0 !important; }
+.VPDoc .content-container { max-width: 45rem !important; margin: 0 !important; }
+.VPDoc .aside { max-width: none !important; padding: 0 !important; }
+.aside-curtain { display: none; }
+.aside-container { position: sticky !important; top: calc(var(--vp-nav-height) + 1.6rem) !important; width: auto !important; height: auto !important; max-height: calc(100vh - var(--vp-nav-height) - 3rem); padding: 0 !important; }
+.aside-content { min-height: 0 !important; padding: 0 !important; }
+@media (min-width: 1280px) {
+  .VPDoc .container { display: grid !important; grid-template-columns: minmax(0, 45rem) minmax(0, 17rem); column-gap: clamp(2.5rem, 4vw, 5rem); justify-content: space-between !important; }
+}
+.VPDocAsideOutline .content { padding: 0 !important; border: 0 !important; }
+.outline-marker { display: none; }
+.VPDocAsideOutline .outline-title { font: 800 1.15rem/1.1 var(--head) !important; word-spacing: .14em; letter-spacing: -.012em; padding-bottom: .5rem; }
+.outline-link { padding: .3rem .7rem !important; font-size: .92rem !important; line-height: 1.35 !important; font-weight: 500 !important; color: var(--letters) !important; white-space: normal !important; }
+.VPDocAsideOutline .outline-link { margin-left: -.7rem; border-radius: 6px; }
+.outline-link:hover { text-decoration: underline; text-underline-offset: .18em; }
+.VPDocAsideOutline .outline-link.active { background: var(--yellow); color: var(--ink) !important; }
+
+/* After the text */
+.onward { margin-top: 3.5rem; }
+.related { margin-bottom: 2.2rem; padding: 1.1rem 1.2rem 1rem; border-radius: 12px; background: var(--wash); }
+.related h2 { font: 800 1.25rem/1.2 var(--head); letter-spacing: -.012em; word-spacing: .14em; }
+.related ul { display: flex; flex-wrap: wrap; gap: 0 1.8rem; margin-top: .2rem; }
+.related a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .18em; }
+.related a:hover { text-decoration-thickness: .16em; }
+.pager { display: grid; gap: 10px; }
+.pager a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: .1rem 1rem; min-height: 72px; padding: .8rem 1.1rem; border: 2px solid var(--edge); border-radius: 10px; font: 800 1.25rem/1.12 var(--head); letter-spacing: -.012em; word-spacing: .14em; text-wrap: balance; }
+.pager small { grid-column: 1 / -1; font: 600 .92rem/1.3 var(--vp-font-family-base); letter-spacing: 0; word-spacing: 0; }
+.pager .on { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+.pager .back { grid-template-columns: auto minmax(0, 1fr); }
+.pager .back::after { order: -1; grid-row: 2; transform: rotate(-135deg); margin: 0 0 0 .2em; }
+@media (min-width: 600px) { .pager { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pager .on:only-child { grid-column: 2; } }
+.changed { margin-top: 1.2rem; font-size: .95rem; }
+
+.foot { position: relative; padding: 1.8rem calc(var(--outer) + var(--side)) 2rem var(--side); background: var(--night); color: var(--mist); font-size: .95rem; line-height: 1.6; }
+.dark .foot { background: var(--file); }
+.foot a { color: var(--white); text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .18em; }
+.foot a:hover { text-decoration-thickness: .16em; }
+.foot p { text-wrap: balance; }
+.foot .links { display: flex; flex-wrap: wrap; gap: 0 .7rem; margin: 0 -.4rem .3rem; }
+.foot .links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: .4rem; font-weight: 600; }
+.version { white-space: nowrap; }
+@media (min-width: 960px) { .foot { padding-left: calc(var(--outer) + var(--vp-sidebar-width) + var(--side)); } }
+
+/* The search box */
+.VPLocalSearchBox .shell { padding: 14px !important; border: 2px solid var(--edge); border-radius: 12px !important; }
+.VPLocalSearchBox .search-bar { min-height: 52px; border: 2px solid var(--edge); border-radius: 10px; }
+.VPLocalSearchBox .search-bar:focus-within { outline: 3px solid var(--letters); outline-offset: 0; border-color: transparent; }
+.VPLocalSearchBox .search-input { align-self: stretch; font: 550 1.1rem/1.3 var(--vp-font-family-base); outline: none !important; }
+.search-input::-webkit-search-cancel-button { display: none; }
+.VPLocalSearchBox .search-actions button { padding: 11px; }
+.VPLocalSearchBox .search-actions button.clear-button:disabled { opacity: .45; }
+.VPLocalSearchBox .results { gap: 0; }
+.VPLocalSearchBox .result { min-height: 48px; border: 0; border-radius: 8px; line-height: 1.35; }
+.VPLocalSearchBox .result > div { margin: .6rem .8rem; }
+.VPLocalSearchBox .titles { gap: 0 .4rem; padding: 0; }
+.VPLocalSearchBox .title { gap: .4rem; }
+.VPLocalSearchBox .title.main { font-weight: 700 !important; }
+.VPLocalSearchBox .title-icon { display: none; }
+.VPLocalSearchBox .title .local-search-icon { font-size: .9rem; }
+.VPLocalSearchBox :is(.titles, .excerpt) mark { padding: 0 .1em; border-radius: .2em; }
+.VPLocalSearchBox .result.selected { background: var(--yellow); }
+.VPLocalSearchBox .result.selected, .VPLocalSearchBox .result.selected :is(.titles, .excerpt, .vp-doc) { --vp-c-brand-1: var(--ink); --letters: var(--ink); --wash: var(--ink-12); color: var(--ink) !important; }
+.VPLocalSearchBox .result.selected mark { background: none; color: inherit; text-decoration: underline; text-decoration-thickness: .16em; text-underline-offset: .18em; }
+.VPLocalSearchBox .excerpt { opacity: 1; margin-top: .3rem; }
+.VPLocalSearchBox .excerpt :not(mark) { font-size: .92rem !important; line-height: 1.45 !important; }
+.VPLocalSearchBox .search-keyboard-shortcuts { opacity: 1 !important; font-size: .92rem !important; line-height: 1.4 !important; }
+.VPLocalSearchBox .search-keyboard-shortcuts kbd { border: 2px solid var(--edge) !important; border-radius: 6px; background: none !important; box-shadow: none !important; font: inherit; }
+.VPLocalSearchBox .no-results { padding: 1.4rem .8rem; font-size: 1.1rem; text-align: left; }
+@media (max-width: 767px) {
+  .VPLocalSearchBox .shell { border: 0; border-radius: 0 !important; height: 100dvh; }
+}
+
+/* An address that leads nowhere */
+.lost { display: flex; flex-direction: column; min-height: 100svh; }
+.lost > header { display: flex; align-items: center; min-height: var(--vp-nav-height); padding: 0 var(--side); }
+.lost > header a { display: inline-flex; align-items: center; min-height: 44px; font: 800 1.45rem/1 var(--head); letter-spacing: -.02em; }
+.lost > main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.6rem; padding: 3rem var(--side); background: var(--red); color: var(--ink); font-weight: 550; }
+.lost h1 { max-width: 12em; font: 850 clamp(2rem, 9vw, 8.5rem)/.98 var(--head); letter-spacing: -.045em; word-spacing: .14em; text-wrap: balance; }
+.lost > main p { font-size: clamp(1.2rem, 1.9vw, 1.7rem); line-height: 1.4; }
+.lost > main .links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.lost > main a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .18em; }
+.lost > main a:hover { text-decoration-thickness: .16em; }
+.lost .foot { padding-left: var(--side); }
+
+/* Without scripts the buttons do nothing, and on a phone the menu stands after the page. */
+/* A menu that is only moved off the screen would still take the Tab key, link after link. */
+@media (max-width: 959px) {
+  .VPSidebar:not(.open) { visibility: hidden; transition: opacity .5s, transform .25s ease, visibility 0s .5s; }
+}
+
+@media (scripting: none) {
+  .VPNavBarSearch, .VPNavBarAppearance, .VPNavBarHamburger, .VPLocalNav, .vp-doc button.copy { display: none !important; }
+  .vp-doc div[class*='language-'] > .lang { grid-column: 1 / -1; }
+}
+@media (scripting: none) and (max-width: 959px) {
+  .VPSidebar { position: static !important; order: 1; width: auto !important; max-width: none !important; transform: none !important; opacity: 1 !important; visibility: visible !important; border: 0; border-top: 2px solid var(--edge); }
+}
+
+@media (forced-colors: active) {
+  .opening { border-bottom: 2px solid; }
+  .tasks a, .pager a, .related, .chapter, .vp-doc div[class*='language-'], .vp-doc .custom-block { border: 1px solid; }
+  .VPSidebarItem.is-active > .item > .link, .outline-link.active, .VPLocalSearchBox .result.selected { outline: 3px solid Highlight; outline-offset: -3px; }
+  [class^='vpi-'], [class*=' vpi-'] { forced-color-adjust: none; background-color: CanvasText; }
+  .VPSwitch .check { border: 11px solid; }
+  .VPSwitch .icon { display: none; }
+}
+
+@media print {
+  .VPNav, .VPLocalNav, .VPSidebar, .VPDoc .aside, .onward, .VPSkipLink, .vp-doc button.copy { display: none !important; }
+  .VPContent.has-sidebar { padding: 0 !important; }
+  .opening, .foot, .vp-doc div[class*='language-'], .chapter { background: none !important; color: CanvasText !important; }
+  .opening, .foot, .VPDoc .container { padding-inline: 0 !important; }
+  .foot a, .vp-doc [class*='language-'] :is(span, b) { color: CanvasText !important; }
+  .vp-doc div[class*='language-'] { border: 1px solid; box-shadow: none; break-inside: avoid; }
+  .vp-doc div[class*='language-'] > .lang { grid-column: 1 / -1; border-bottom: 1px solid; background: none; }
+  .vp-doc :is(h2, h3, h4) { break-after: avoid; }
+  .vp-doc tr { break-inside: avoid; }
+}

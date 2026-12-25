@@ -1,0 +1,15 @@
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@lc-modules/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2') format('woff2');
+}
+
+/* While Archivo is on its way, or never comes, Arial stands in close to its width, so few headlines break at another word. */
+@font-face {
+  font-family: 'Archivo stand-in';
+  font-weight: 100 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica-Bold'), local('Liberation Sans Bold'), local('Roboto-Bold');
+  size-adjust: 104%;
+}

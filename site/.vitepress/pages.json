@@ -1,0 +1,205 @@
+{
+  "index": {
+    "title": "Lawcheck documentation: architecture rules for coding agents",
+    "description": "Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules. Install it and write your first architecture rule."
+  },
+  "install": {
+    "title": "Install Lawcheck from npm",
+    "description": "Install the lawcheck program from npm, once on your machine or in one project, with Node 24 or later. Then lawcheck doctor checks the setup.",
+    "related": ["support", "config", "upgrade"]
+  },
+  "quick-start": {
+    "title": "Quick start: your first architecture check",
+    "description": "Write a law with one type and one may_use line, break it with one import, and see lawcheck check name the file and the line. No model and no key.",
+    "related": ["agent-setup", "forbid-a-use", "languages"]
+  },
+  "concepts": {
+    "title": "Concepts: the fourteen words of Lawcheck",
+    "description": "The words these pages use, each with one meaning and one example: law, type, rule, use, finding, debt, waiver, verdict, base and change.",
+    "related": ["law", "change", "waivers"]
+  },
+  "other-tools": {
+    "title": "Lawcheck vs ArchUnit and dependency-cruiser",
+    "description": "Lawcheck beside dependency-cruiser, ArchUnit, import-linter, eslint-plugin-boundaries, AGENTS.md and review bots: what each does, and which fits your case.",
+    "related": ["claude-code", "ci", "languages"]
+  },
+  "i-want-to": {
+    "title": "I want to: tasks and where each starts",
+    "description": "Every task in one list: install Lawcheck, write types and rules, bring a law into existing code, set up an agent or CI, and fix what goes wrong."
+  },
+  "first-law": {
+    "title": "Forbid console.log: the first type and rule",
+    "description": "Write a law with one type and one script rule, and see lawcheck check fail on the line that calls console.log. Then fix the debt or make the rule advisory.",
+    "related": ["write-a-script-rule", "law", "adopt-in-an-existing-repository"]
+  },
+  "types-for-a-project": {
+    "title": "Map the folders of a project to types",
+    "description": "Describe the folders of an existing project as types, so that no file falls in two of them, and ask lawcheck explain for the type of any path and why.",
+    "related": ["law", "monorepo", "agent-setup"]
+  },
+  "forbid-a-use": {
+    "title": "Forbid imports between layers",
+    "description": "Give a layer a may_use list, so that lawcheck check fails on the line where your business logic imports the HTTP handlers. Then fix the import.",
+    "related": ["languages", "law", "adopt-in-an-existing-repository"]
+  },
+  "write-a-script-rule": {
+    "title": "Write a script rule in JavaScript",
+    "description": "Write a rule that finds each call of fetch() outside the api layer, share a helper between rules, read the syntax tree, and try the rule on your files.",
+    "related": ["script-rules", "false-alarm", "waivers"]
+  },
+  "write-a-reviewer-rule": {
+    "title": "Write a reviewer rule in plain words",
+    "description": "Write a rule in plain words, choose the model that judges it, try it on one file, and commit the verdicts, so that CI checks the rule without a model.",
+    "related": ["reviewer-rules", "providers", "ci"]
+  },
+  "adopt-in-an-existing-repository": {
+    "title": "Add architecture rules to existing code",
+    "description": "Add a law to a repository whose code already breaks it. The old findings are debt, a change fails only on what it brings, and you pay the debt later.",
+    "related": ["change", "waivers", "team"]
+  },
+  "agent-setup": {
+    "title": "Let your agent write the architecture rules",
+    "description": "Tell your coding agent to run lawcheck docs agent-setup. It describes your files as types and asks you before it forbids a use that the code already makes.",
+    "related": ["types-for-a-project", "adopt-in-an-existing-repository", "plugin"]
+  },
+  "claude-code": {
+    "title": "Lawcheck in Claude Code: architecture rules",
+    "description": "The Lawcheck plugin for Claude Code tells the agent at the start of every session how to work with your architecture rules. Install it and set up the gate.",
+    "related": ["plugin", "ci", "other-tools"]
+  },
+  "codex-cli": {
+    "title": "Lawcheck in Codex CLI: architecture rules",
+    "description": "The Lawcheck plugin for Codex CLI tells the agent at the start of every session how to work with your law. Install it, and let a git hook or CI check.",
+    "related": ["ci", "agent-setup", "commands"]
+  },
+  "copilot-cli": {
+    "title": "Architecture rules in GitHub Copilot CLI",
+    "description": "The Lawcheck plugin for GitHub Copilot CLI tells the agent at the start of a session how to work with your law. Install it in a terminal, then add a gate.",
+    "related": ["ci", "agent-setup", "commands"]
+  },
+  "cursor": {
+    "title": "Lawcheck in Cursor: architecture rules",
+    "description": "How to install the Lawcheck plugin of Claude Code so that Cursor loads it, what was checked, what was not, and what is not known about its hook in Cursor.",
+    "related": ["claude-code", "ci", "plugin"]
+  },
+  "other-agents": {
+    "title": "Gemini CLI and other coding agents",
+    "description": "One line in the instructions file of Gemini CLI or another coding agent tells it to run lawcheck prime, which prints how to work with your law.",
+    "related": ["agent-setup", "commands", "other-tools"]
+  },
+  "ci": {
+    "title": "Run Lawcheck in CI and git hooks",
+    "description": "Run lawcheck check on each pull request in a CI job, or on each commit or push in a git hook. The job needs the git history of the branch and no API key.",
+    "related": ["change", "slow-check", "write-a-reviewer-rule"]
+  },
+  "ci-findings": {
+    "title": "Findings in the pull request: GitHub, GitLab",
+    "description": "Show the findings of Lawcheck on the pull request: annotations on GitHub, a code quality report on GitLab, or a SARIF file for GitHub code scanning.",
+    "related": ["json", "change", "codes"]
+  },
+  "team": {
+    "title": "Share architecture rules in a team",
+    "description": "The law, the rules, the settings and the verdicts are files in git, so each developer checks against the same law. How two branches merge their reviews.",
+    "related": ["ci", "reviewer-rules", "files"]
+  },
+  "monorepo": {
+    "title": "A monorepo: a law for each package",
+    "description": "Give each package of a monorepo a law of its own, check a package from its own folder, and see what lawcheck check says at the top of the repository.",
+    "related": ["law", "config", "ci"]
+  },
+  "false-alarm": {
+    "title": "False positive: a finding that looks wrong",
+    "description": "A check fails on a line that you believe breaks no rule. Find out whether the type, the rule or a real exception is the cause, then fix it or waive it.",
+    "related": ["waivers", "script-rules", "commands"]
+  },
+  "slow-check": {
+    "title": "A slow check in a git hook or in CI",
+    "description": "Find the slow part of a check in a git hook or in CI: the files it judges, the script rules, the files read for uses, or the calls to a reviewer.",
+    "related": ["change", "providers", "languages"]
+  },
+  "commands": {
+    "title": "The seven commands of lawcheck",
+    "description": "The usage, the flags, the exit codes and one run of each command of lawcheck: init, prime, check, explain, try, docs and doctor.",
+    "related": ["codes", "json", "ci"]
+  },
+  "law": {
+    "title": "The law file: .lawcheck/law.yaml",
+    "description": "Every key of .lawcheck/law.yaml: the types of your files, the rules each type keeps, what each type may use, and the patterns that give a file its type.",
+    "related": ["types-for-a-project", "forbid-a-use", "files"]
+  },
+  "config": {
+    "title": "Settings: .lawcheck/config.yaml",
+    "description": "Every setting of .lawcheck/config.yaml: the reviewer and its model, the runner, the base and the memory limit, and the variables for one machine.",
+    "related": ["providers", "files", "install"]
+  },
+  "script-rules": {
+    "title": "Script rules: rules written in JavaScript",
+    "description": "How a script rule works: the argument of its check function, the syntax tree, the uses of a file, the findings it returns, and the runner that calls it.",
+    "related": ["write-a-script-rule", "languages", "commands"]
+  },
+  "reviewer-rules": {
+    "title": "Reviewer rules: prose judged by a model",
+    "description": "How a reviewer rule works: the rule file in prose, the files sent beside each judged file, the prompt, the answer of the model, and the recorded verdicts.",
+    "related": ["write-a-reviewer-rule", "files", "team"]
+  },
+  "providers": {
+    "title": "Reviewers and keys: the nine providers",
+    "description": "The nine providers that can run the model of a reviewer rule, from Anthropic and OpenAI to Ollama on your own machine, and where the key of each goes.",
+    "related": ["config", "write-a-reviewer-rule", "questions"]
+  },
+  "languages": {
+    "title": "Languages: TypeScript, Python, Java and more",
+    "description": "The languages whose imports and other uses Lawcheck reads, from TypeScript and Python to Go and Java, the files of each, and the forms its readers miss.",
+    "related": ["forbid-a-use", "script-rules", "support"]
+  },
+  "waivers": {
+    "title": "Waivers: one rule waived on one line",
+    "description": "A waiver drops the findings of one rule on one line, with the reason beside it. Its form, the lines it covers, and the three codes about waivers.",
+    "related": ["false-alarm", "commands", "codes"]
+  },
+  "change": {
+    "title": "What a check judges: the files of the change",
+    "description": "Which files lawcheck check judges, how it finds the base, why an old finding is debt and fails nothing, and what --full, --strict and the exit codes mean.",
+    "related": ["ci", "adopt-in-an-existing-repository", "commands"]
+  },
+  "json": {
+    "title": "JSON documents: the output of --json",
+    "description": "Every field of the documents that lawcheck prints with --json, one schema for each command, the fixed form of lawcheck-error/1, and the SARIF 2.1.0 file.",
+    "related": ["ci-findings", "commands", "codes"]
+  },
+  "plugin": {
+    "title": "Claude Code plugin: its hook and setup skill",
+    "description": "The plugin for Claude Code has one hook, which tells the agent at the start of a session how to work with your law, and a skill that writes a first law.",
+    "related": ["claude-code", "agent-setup", "ci"]
+  },
+  "files": {
+    "title": "Files Lawcheck reads and writes",
+    "description": "Every file of the folder .lawcheck: what it holds, who writes it and whether you commit it, from the law and the rules to the verdicts and the local cache.",
+    "related": ["law", "config", "team"]
+  },
+  "codes": {
+    "title": "Codes: every code Lawcheck prints, explained",
+    "description": "Every code that Lawcheck prints, such as forbidden-use or type-overlap: what it means, its typical cause, the step that clears it, and an example.",
+    "related": ["false-alarm", "commands", "support"]
+  },
+  "questions": {
+    "title": "Questions and answers about Lawcheck",
+    "description": "Short answers about package managers, Windows and macOS, code that leaves the machine, a key in CI, old code that breaks the law, and the cost of a review.",
+    "related": ["support", "providers", "other-tools"]
+  },
+  "changelog": {
+    "title": "Changelog of Lawcheck releases",
+    "description": "What each release of Lawcheck added, changed and fixed, the newest first, with the day of the release and what is merged and not released yet.",
+    "related": ["upgrade", "support"]
+  },
+  "support": {
+    "title": "Supported environments: Node, git, systems",
+    "description": "The versions of Node, git, the systems and the package managers that Lawcheck runs on, what its tests run on, and the environments it refuses.",
+    "related": ["install", "questions", "languages"]
+  },
+  "upgrade": {
+    "title": "Upgrade Lawcheck from 0.1.0 to 0.2.0",
+    "description": "Take a repository from Lawcheck 0.1.0 to 0.2.0: decide how strict the gate stays, install the new version, update the plugin, and see the old findings.",
+    "related": ["changelog", "change", "ci"]
+  }
+}

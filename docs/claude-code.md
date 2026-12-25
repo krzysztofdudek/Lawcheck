@@ -1,6 +1,6 @@
 # Lawcheck in Claude Code
 
-The Lawcheck plugin for Claude Code tells the agent how to work with your [law](concepts.md#law) at the start of every session. The agent then asks `lawcheck explain <path>` what holds for a file before it changes the file, and checks its code with `lawcheck check`.
+The Lawcheck plugin for Claude Code tells the agent how to work with your architecture rules, the [law](concepts.md#law), at the start of every session. The agent then asks `lawcheck explain <path>` what holds for a file before it changes the file, and checks its code with `lawcheck check`.
 
 ## 1. Install Lawcheck
 
