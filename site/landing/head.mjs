@@ -26,7 +26,7 @@ const software = ({ definition, version, systems, node, git, date: released }) =
   softwareVersion: version,
   dateModified: released,
   softwareRequirements: `${node}, ${git}`,
-  softwareHelp: { '@type': 'CreativeWork', url: CANONICAL.docs },
+  softwareHelp: { '@type': 'WebSite', '@id': `${CANONICAL.docs}#website`, name: 'Lawcheck', alternateName: 'Lawcheck documentation', url: CANONICAL.docs },
   releaseNotes: `${CANONICAL.docs}changelog.html`,
   license: `https://spdx.org/licenses/${manifest.license}.html`,
   isAccessibleForFree: true,

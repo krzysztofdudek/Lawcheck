@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dataProblems } from './theme/article.mjs';
 import { cardProblems, metaOf, pngProblems, twitterProblems } from './theme/card.mjs';
-import { changedOn, sitemapProblems } from './theme/dates.mjs';
+import { addedOn, changedOn, sitemapProblems } from './theme/dates.mjs';
 import { lostPageProblems } from './theme/lost.mjs';
 import { authorProblems, iconFileProblems, iconLinkProblems, jsonLdOf, personProblems, SOFTWARE_ID } from './theme/seo.mjs';
 
@@ -50,7 +51,7 @@ export function llmsProblems(text, pages) {
 
 const readIn = (dir, name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
 
-export function siteProblems(dir, topics, dates) {
+export function siteProblems(dir, topics, dates, added = new Map()) {
   const out = [...iconFileProblems(dir), ...lostPageProblems(readIn(dir, '404.html'))];
   const pages = [];
   for (const topic of topics) {
@@ -62,8 +63,10 @@ export function siteProblems(dir, topics, dates) {
     const html = readFileSync(join(dir, file), 'utf8');
     out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file));
     out.push(...authorProblems(html, file), ...articleProblems(html, file));
+    const source = `docs/${topic.id}.md`;
+    out.push(...dataProblems(html, file, { published: added.get(source), changed: dates.get(source) }));
     const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
-    pages.push({ file, title: topic.title, url, source: `docs/${topic.id}.md`, description: metaOf(html, 'name', 'description')[0] });
+    pages.push({ file, title: metaOf(html, 'property', 'og:title')[0]?.replace(SUFFIX, ''), url, source, description: metaOf(html, 'name', 'description')[0] });
   }
   out.push(...llmsProblems(readIn(dir, 'llms.txt'), pages), ...sitemapProblems(readIn(dir, 'sitemap.xml'), pages, dates));
   return out;
@@ -73,12 +76,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [dir, card] = process.argv.slice(2);
   if (!existsSync(dir) || !existsSync(card)) throw new Error(`usage: node site/check-docs-card.mjs <built docs folder> <og.png>`);
   const topics = JSON.parse(readFileSync(fileURLToPath(new URL('../docs/topics.json', import.meta.url)), 'utf8'));
-  const dates = changedOn(fileURLToPath(new URL('../', import.meta.url)), 'docs');
-  const found = [...problems(dir, card), ...siteProblems(dir, topics, dates)];
+  const repository = fileURLToPath(new URL('../', import.meta.url));
+  const dates = changedOn(repository, 'docs');
+  const found = [...problems(dir, card), ...siteProblems(dir, topics, dates, addedOn(repository, 'docs'))];
   if (found.length > 0) {
     console.log(`docs card: FAIL  ${found.length} problems in ${dir}`);
     for (const problem of found) console.log(`  ${problem}`);
     process.exit(1);
   }
-  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article and the author's link in the footer, and llms.txt lists it; 404.html holds its text without a script; and sitemap.xml gives ${dates.size === 0 ? 'no dates, because this clone does not hold the history of docs/' : 'each page the day it last changed'}`);
+  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article with the dates of git and the steps the page shows, and the author's link in the footer, and llms.txt lists it; 404.html holds its text without a script; and sitemap.xml gives ${dates.size === 0 ? 'no dates, because this clone does not hold the history of docs/' : 'each page the day it last changed'}`);
 }

@@ -28,22 +28,40 @@ The rules file can bring Lawcheck to an agent other than Claude Code. One line i
 
 ## An architecture tool for one language
 
-These tools check architecture in one language or one ecosystem:
+These tools check architecture in one language or one ecosystem.
 
-- With ArchUnit, you write architecture rules as tests in Java. ArchUnitNET and NetArchTest do the same in .NET.
-- `eslint-plugin-boundaries` checks the boundaries between layers inside ESLint.
-- `dependency-cruiser` checks the dependency rules of a configuration file in JavaScript and TypeScript. It draws graphs of the dependencies too.
+### ArchUnit
+
+With ArchUnit, you write architecture rules as tests in Java. ArchUnitNET and NetArchTest do the same in .NET.
+
+### dependency-cruiser
+
+`dependency-cruiser` checks the dependency rules of a configuration file in JavaScript and TypeScript. It draws graphs of the dependencies too.
+
+### eslint-plugin-boundaries
+
+`eslint-plugin-boundaries` checks the boundaries between layers inside ESLint.
+
+### import-linter
+
+`import-linter` checks contracts between layers in Python.
+
+### Nx, deptrac, packwerk and Harmonize
+
 - Nx checks the boundaries between the projects of a monorepo with its rule `enforce-module-boundaries`.
-- `import-linter` checks contracts between layers in Python.
 - `deptrac` checks layers in PHP.
 - `packwerk` checks packages in Rails.
 - With Harmonize, you write architecture rules as tests in Swift.
+
+### What they check and Lawcheck does not
 
 Between them, these tools check cycles, modules that no file uses, names and annotations. The law of Lawcheck has no key for any of these. A [script rule](concepts.md#script-rule) that you write yourself can find them in the text of the files. ArchUnit (`FreezingArchRule`) and `packwerk` keep a file of the findings that existed before the rule.
 
 A linter holds a simple rule about the text of one file. The ESLint rule `no-console`, set for the files of one folder, keeps `console.log` out of that layer. If each of your rules is of that kind, your linter holds them all. You may need no Lawcheck.
 
 These tools run in the test suite, the linter or a CI job. Inside a turn of the agent they run through a hook you write.
+
+### One law for several languages
 
 Lawcheck reads the [uses](concepts.md#use) of seventeen languages: TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, C#, C, C++, PHP, Ruby, Swift, CSS, SCSS, HTML and shell scripts. A repository with a backend in Go and a front end in TypeScript keeps one law. The tools above need one tool and one configuration per language. A finding has the same form in every language.
 
@@ -56,6 +74,8 @@ Lawcheck reads no uses in any other language, such as Dart. When a type has a `m
 Lawcheck reads the forms of use that [Languages and uses](languages.md#the-languages-whose-uses-are-read) lists for each language. It does not read an `import()` of a variable, `importlib.import_module`, or a class that the code finds by its name at run time. It misses other forms too, such as a Java call written by its full name with no import, and it neither judges nor counts a use that it does not read ([Forms the readers miss](languages.md#forms-the-readers-miss)). In Java, Kotlin, C#, Ruby, Rust and Swift, a check of one file reads the names, such as class names, that every file of its language declares in the repository. Such a run reads more files than the check names.
 
 Lawcheck runs on Node 24 or later. A Java or Python build needs Node in its CI image ([Supported environments](support.md)).
+
+### Which tool fits an architecture rule
 
 | Your case | Use |
 |---|---|

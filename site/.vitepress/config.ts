@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { defineConfig, type MarkdownOptions } from 'vitepress';
+import { defineConfig, type HeadConfig } from 'vitepress';
 import type { Plugin } from 'vite';
 import topics from '../../docs/topics.json' with { type: 'json' };
 import {
@@ -13,34 +13,37 @@ import {
   GITHUB,
   LINK,
   manifest,
+  NPM,
   REPOSITORY,
-  themeColor,
+  tokens,
   viteShared,
 } from '../theme/brand.ts';
 import { cardHead, twitterHead } from '../theme/card.mjs';
-import { changedOn } from '../theme/dates.mjs';
-import { describe } from '../theme/describe.ts';
+import { addedOn, changedOn } from '../theme/dates.mjs';
 import { chapterOf } from '../theme/film.ts';
 import { lostPage } from '../theme/lost.mjs';
-import { AUTHOR, copyIcons, iconHead, jsonLdText, SOFTWARE_ID } from '../theme/seo.mjs';
-
-const HOME_TITLE = 'Lawcheck documentation';
-const HOME_DESCRIPTION = 'The documentation of Lawcheck: install, quick start, guides for Claude Code, other agents and CI, every command, and what each code in the output means.';
-
-// The landing page's description; a page of the docs may not repeat it.
-const PROMISE = manifest.description.slice(manifest.description.indexOf('. ') + 2).split(/(?<=[.!?])\s+/);
+import { AUTHOR, copyIcons, iconHead, jsonLdText } from '../theme/seo.mjs';
+import { heads, headProblems, llms, SITE_NAME, structured, type Dates, type Head } from './head.ts';
+import { dressMarkdown, pageId, read } from './markdown.ts';
+import { placeOf, type Place } from './place.ts';
 
 const LOST = 'This page is not in the documentation';
 const LOST_HOME = 'Documentation home';
 const BRAND = `lawcheck ${manifest.version}`;
 
-const dates: Map<string, string> = changedOn(REPOSITORY, 'docs');
-const dateOf = (url: string): string | undefined => dates.get(`docs/${url === '' ? 'index' : url.replace(/\.html$/, '')}.md`);
+const changed: Map<string, string> = changedOn(REPOSITORY, 'docs');
+const added: Map<string, string> = addedOn(REPOSITORY, 'docs');
+const sourceOf = (id: string): string => `docs/${id}.md`;
+function datesOf(id: string): Dates {
+  const source = sourceOf(id);
+  return { published: added.get(source), changed: changed.get(source) };
+}
+const idOf = (address: string): string => (address === '' ? 'index' : address.replace(/\.html$/, ''));
+const textOf = (id: string): string => readFileSync(join(REPOSITORY, sourceOf(id)), 'utf8');
 
-const pageId = (relativePath: string): string => relativePath.replace(/\.md$/, '');
-const canonicalOf = (id: string): string => (id === 'index' ? CANONICAL.docs : `${CANONICAL.docs}${id}.html`);
 // The default theme sets each sidebar group's name in an h2, and the sidebar comes before the page in the document, so the first heading of a page would be the group's name and not its h1.
 // It also fills the list "On this page" in the browser only, so the words of that list are missing from the HTML that a reader without scripts gets; the list starts from the h2 of the page instead.
+// Its <main> holds the text alone, and here the title of the page stands in the band above the text, so <main> takes in the band.
 const THEME_PATCHES: Array<{ file: RegExp; from: RegExp; to: string }> = [
   {
     file: /[\\/]VPSidebarItem\.vue$/,
@@ -52,6 +55,9 @@ const THEME_PATCHES: Array<{ file: RegExp; from: RegExp; to: string }> = [
     from: /const \{ frontmatter, theme \} = useData\(\)\n\nconst headers = shallowRef<MenuItem\[\]>\(\[\]\)\n/,
     to: "const { frontmatter, page, theme } = useData()\n\nconst headers = shallowRef<MenuItem[]>(page.value.headers.filter((h) => h.level === 2).map(({ title, link }) => ({ title, link, level: 2 })) as MenuItem[])\n",
   },
+  { file: /[\\/]VPDoc\.vue$/, from: /<div\n {4}class="VPDoc"/, to: '<main\n    class="VPDoc"' },
+  { file: /[\\/]VPDoc\.vue$/, from: /<main class="main">([\s\S]*?)<\/main>/, to: '<div class="main">$1</div>' },
+  { file: /[\\/]VPDoc\.vue$/, from: /(<slot name="doc-bottom" \/>\n) {2}<\/div>/, to: '$1  </main>' },
 ];
 
 function themeWithoutScriptOnlyWords(): Plugin {
@@ -59,54 +65,45 @@ function themeWithoutScriptOnlyWords(): Plugin {
     name: 'lawcheck-theme-without-script-only-words',
     enforce: 'pre',
     transform(code, id) {
-      const patch = THEME_PATCHES.find((p) => p.file.test(id));
-      if (!patch) return;
-      if (!patch.from.test(code)) throw new Error(`docs site: ${id} no longer reads the way site/.vitepress/config.ts expects`);
-      return code.replace(patch.from, patch.to);
+      const patches = THEME_PATCHES.filter((p) => p.file.test(id));
+      if (patches.length === 0) return;
+      return patches.reduce((text, { from, to }) => {
+        if (!from.test(text)) throw new Error(`docs site: ${id} no longer reads the way site/.vitepress/config.ts expects`);
+        return text.replace(from, to);
+      }, code);
     },
   };
 }
 
-const outlines = new Map<string, Array<{ title: string; link: string }>>();
+// The site was dark before it took the look of the landing page, and it wrote that into the browser of every visitor, who had chosen nothing. That word goes once, so that they see the light page first too.
+const FORGET_OLD_LOOK = 'try{if(!localStorage.getItem("lawcheck-look")){localStorage.removeItem("vitepress-theme-appearance");localStorage.setItem("lawcheck-look","poster")}}catch{}';
 
-const collectOutline: NonNullable<MarkdownOptions['config']> = (md) => {
-  md.core.ruler.push('lawcheck-outline', (state) => {
-    const found: Array<{ title: string; link: string }> = [];
-    state.tokens.forEach((token, index) => {
-      const id = token.attrGet('id');
-      if (token.type !== 'heading_open' || token.tag !== 'h2' || !id) return;
-      const words = (state.tokens[index + 1]?.children ?? []).filter((t) => t.type === 'text' || t.type === 'code_inline');
-      const title = words.map((t) => t.content).join('').trim();
-      found.push({ title, link: `#${id}` });
-    });
-    outlines.set(pageId(state.env.relativePath), found);
-    return true;
-  });
-};
+const meta = (key: 'name' | 'property', name: string, content: string): HeadConfig => ['meta', { [key]: name, content }];
 
-const heads = new Map<string, { name: string; title: string; description: string }>();
-const WEBSITE_ID = `${CANONICAL.docs}#website`;
-
-function structured(head: { name: string; description: string }, url: string): string {
-  const site = { isPartOf: { '@id': WEBSITE_ID }, about: { '@id': SOFTWARE_ID }, author: AUTHOR };
-  return jsonLdText({
-    '@context': 'https://schema.org',
-    '@graph': [
-      { '@type': 'WebSite', '@id': WEBSITE_ID, name: HOME_TITLE, url: CANONICAL.docs, description: HOME_DESCRIPTION },
-      { '@type': 'TechArticle', headline: head.name, description: head.description, url, inLanguage: 'en', ...site },
-    ],
-  });
-}
-
-function llms(): string {
-  const lines = [`# ${HOME_TITLE}`, '', `> ${HOME_DESCRIPTION}`, ''];
-  for (const section of new Set(topics.map((t) => t.section))) {
-    lines.push(`## ${section}`, '');
-    const entry = (topic: (typeof topics)[number]) => `- [${topic.title}](${canonicalOf(topic.id)}): ${heads.get(topic.id)!.description}`;
-    for (const topic of topics.filter((t) => t.section === section)) lines.push(entry(topic));
-    lines.push('');
+function headTags(head: Head, trail: string[]): HeadConfig[] {
+  const { published, changed: last } = datesOf(head.id);
+  const about: HeadConfig[] = [meta('property', 'og:type', 'website')];
+  if (trail.length > 0) {
+    about[0] = meta('property', 'og:type', 'article');
+    if (published) about.push(meta('property', 'article:published_time', published));
+    if (last) about.push(meta('property', 'article:modified_time', last));
+    about.push(meta('property', 'article:section', head.section), meta('property', 'article:author', AUTHOR.url));
   }
-  return lines.join('\n');
+  return [
+    ['link', { rel: 'canonical', href: head.url }],
+    meta('name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'),
+    meta('name', 'author', AUTHOR.name),
+    ['link', { rel: 'author', href: AUTHOR.url }],
+    ...about,
+    meta('property', 'og:site_name', SITE_NAME),
+    meta('property', 'og:locale', 'en_US'),
+    meta('property', 'og:title', head.title),
+    meta('property', 'og:description', head.description),
+    meta('property', 'og:url', head.url),
+    ...cardHead(),
+    ...twitterHead(head.title, head.description),
+    ['script', { type: 'application/ld+json' }, jsonLdText(structured(head, datesOf(head.id), trail))],
+  ];
 }
 
 export default defineConfig({
@@ -116,73 +113,46 @@ export default defineConfig({
   title: 'Lawcheck',
   titleTemplate: ':title | Lawcheck docs',
   description: manifest.description,
-  appearance: 'dark',
+  // The page of the program is light, so these pages are light until a reader turns the switch, whatever the system prefers.
+  appearance: { initialValue: 'light' },
   sitemap: {
     hostname: CANONICAL.docs,
     lastmodDateOnly: true,
-    transformItems: (items) => items.map((item) => ({ ...item, lastmod: dateOf(item.url) })),
+    transformItems: (items) => items.map((item) => ({ ...item, lastmod: datesOf(idOf(item.url)).changed })),
   },
-  markdown: { theme: codeThemeOfBrand, config: collectOutline },
+  markdown: { theme: codeThemeOfBrand, config: dressMarkdown },
   head: [
     ...iconHead(),
-    ['meta', { name: 'theme-color', content: themeColor }],
+    ['meta', { name: 'theme-color', content: tokens.colors.poster.paper }],
+    ['script', {}, FORGET_OLD_LOOK],
   ],
   vite: {
     ...viteShared,
-    plugins: [themeWithoutScriptOnlyWords(), brandStyles({ paper: ':root:not(.dark)', dusk: ':root:not(.dark) .vp-doc div[class*="language-"]' })],
+    plugins: [themeWithoutScriptOnlyWords(), brandStyles()],
     // The pages live in ../docs, and an import resolved from there would not find site/node_modules.
     resolve: { alias: { ...viteShared.resolve!.alias, vue: dirname(createRequire(import.meta.url).resolve('vue/package.json')) } },
   },
   transformPageData(pageData) {
     const id = pageId(pageData.relativePath);
-    const topic = topics.find((t) => t.id === id);
-    if (!topic) return;
-    const home = id === 'index';
-    const title = home ? HOME_TITLE : topic.title;
-    const description = home ? HOME_DESCRIPTION : describe(readFileSync(join(REPOSITORY, 'docs', pageData.relativePath), 'utf8'), PROMISE);
-    heads.set(id, { name: title, title: home ? title : `${title} | Lawcheck docs`, description });
-    pageData.headers = (outlines.get(id) ?? []).map(({ title, link }) => ({ level: 2, title, slug: link.slice(1), link, children: [] }));
-    pageData.title = title;
-    pageData.description = description;
+    const head = heads.find((entry) => entry.id === id);
+    if (!head) return;
+    pageData.headers = read.get(id)!.outline.map(({ title, link }) => ({ level: 2, title, slug: link.slice(1), link, children: [] }));
+    pageData.title = head.name;
+    pageData.description = head.description;
+    pageData.frontmatter.place = placeOf(id, datesOf(id).changed);
     const chapter = chapterOf(id);
     if (chapter) pageData.frontmatter.chapter = chapter;
-    if (home) pageData.titleTemplate = false;
+    if (id === 'index') pageData.titleTemplate = false;
   },
   transformHead({ pageData, assets }) {
-    const fonts = fontPreloads(assets, /\/jetbrains-mono-latin-wght-normal\.[\w-]+\.woff2$/);
-    const id = pageId(pageData.relativePath);
-    const head = heads.get(id);
+    const fonts = fontPreloads(assets, /\/(jetbrains-mono|archivo)-latin-wght-normal\.[\w-]+\.woff2$/);
+    const head = heads.find((entry) => entry.id === pageId(pageData.relativePath));
     if (!head) return fonts;
-    const url = canonicalOf(id);
-    return [
-      ['link', { rel: 'canonical', href: url }],
-      ['meta', { property: 'og:type', content: 'website' }],
-      ['meta', { property: 'og:site_name', content: 'Lawcheck' }],
-      ['meta', { property: 'og:title', content: head.title }],
-      ['meta', { property: 'og:description', content: head.description }],
-      ['meta', { property: 'og:url', content: url }],
-      ...cardHead(),
-      ...twitterHead(head.title, head.description),
-      ['script', { type: 'application/ld+json' }, structured(head, url)],
-      ...fonts,
-    ];
+    const { trail, heading } = pageData.frontmatter.place as Place;
+    return [...headTags(head, trail.length > 0 ? [...trail.map((step) => step.text), heading] : []), ...fonts];
   },
   buildEnd(site) {
-    const problems: string[] = [];
-    for (const key of ['title', 'description'] as const) {
-      const seen = new Map<string, string>();
-      for (const [id, head] of heads) {
-        const other = seen.get(head[key]);
-        if (other) problems.push(`${id} and ${other} have the same ${key}`);
-        seen.set(head[key], id);
-      }
-    }
-    for (const [id, head] of heads) {
-      if (head.title.length > 60) problems.push(`${id}: the title has ${head.title.length} characters, over 60`);
-      if (head.description.length < 70 || head.description.length > 160) problems.push(`${id}: the description has ${head.description.length} characters, outside 70 to 160`);
-      // VitePress writes the description into <meta name="description"> without escaping it, so a double quote ends the attribute there.
-      if (head.description.includes('"')) problems.push(`${id}: the description holds a double quote, and a reader of the meta tag stops there`);
-    }
+    const problems = headProblems(heads, textOf);
     for (const name of readdirSync(site.outDir, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.html') && path !== '404.html')) {
       const html = readFileSync(join(site.outDir, name), 'utf8');
       if (/<(h[1-6])[\s>]/.exec(html)?.[1] !== 'h1') problems.push(`${name}: the first heading is not the h1`);
@@ -191,20 +161,32 @@ export default defineConfig({
     if (problems.length > 0) throw new Error(`docs site: the head of a page is wrong\n${problems.join('\n')}`);
     const lost = join(site.outDir, '404.html');
     const links = [{ href: '/', text: LOST_HOME }, { href: LINK.landing, text: 'lawcheck.dev' }, { href: GITHUB, text: 'GitHub' }];
-    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: BRAND, heading: LOST, text: 'Its address may have changed. The menu of the home page lists every page.', links }));
+    const foot = /<footer[^]*?<\/footer>/.exec(readFileSync(join(site.outDir, 'index.html'), 'utf8'))![0];
+    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: 'Lawcheck', heading: LOST, text: 'Its address may have changed. The menu of the home page lists every page.', links, foot }));
     copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
     writeFileSync(join(site.outDir, 'llms.txt'), llms());
     writeFileSync(join(site.outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.docs}sitemap.xml\n`);
   },
   themeConfig: {
-    siteTitle: BRAND,
+    siteTitle: false,
+    grounds: { light: tokens.colors.poster.paper, dark: tokens.colors.poster.night },
+    foot: {
+      author: AUTHOR,
+      version: BRAND,
+      links: [
+        { text: 'lawcheck.dev', link: LINK.landing },
+        { text: 'GitHub', link: GITHUB },
+        { text: 'Report a problem', link: `${GITHUB}/issues` },
+        { text: 'npm', link: NPM },
+        { text: 'Changelog', link: '/changelog.html' },
+      ],
+    },
     nav: [
       { text: 'lawcheck.dev', link: LINK.landing, target: '_self', rel: '' },
       { text: 'GitHub', link: GITHUB },
     ],
-    search: { provider: 'local' },
-    footer: { message: 'Lawcheck is released under the MIT license.', copyright: `Copyright © 2026 <a href="${AUTHOR.url}">${AUTHOR.name}</a>` },
+    search: { provider: 'local', options: { _render: (text, env, md) => md.render(text, Object.assign(env, { search: true })) } },
     docFooter: { prev: false, next: false },
     notFound: { title: LOST, quote: '', linkLabel: LOST_HOME, linkText: LOST_HOME },
     sidebar: [...new Set(topics.map((t) => t.section))].map((section) => ({

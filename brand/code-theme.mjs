@@ -2,25 +2,25 @@ const SCOPES = {
   keyword: ['keyword', 'storage', 'constant.language', 'support.type.primitive'],
   name: ['entity.name', 'support', 'variable.other.property', 'meta.object-literal.key', 'entity.other.attribute-name'],
   string: ['string', 'constant.other.symbol', 'markup.inline.raw'],
-  comment: ['comment'],
+  comment: ['comment', 'punctuation.definition.comment'],
   punctuation: ['punctuation', 'meta.brace', 'keyword.operator', 'meta.delimiter'],
 };
 
 export function codeTheme(tokens) {
-  const dusk = tokens.colors.dusk;
-  const color = (role) => dusk[tokens.syntax[role]];
+  const { poster } = tokens.colors;
+  const color = (role) => poster[tokens.syntax[role]];
   return {
     name: 'lawcheck',
     type: 'dark',
-    fg: dusk.text,
-    bg: dusk.code,
+    fg: poster.white,
+    bg: poster.file,
     colors: {
-      'editor.foreground': dusk.text,
-      'editor.background': dusk.code,
-      'editorLineNumber.foreground': dusk.textQuiet,
+      'editor.foreground': poster.white,
+      'editor.background': poster.file,
+      'editorLineNumber.foreground': poster.number,
     },
     tokenColors: [
-      { settings: { foreground: color('default'), background: dusk.code } },
+      { settings: { foreground: color('default'), background: poster.file } },
       ...Object.entries(SCOPES).map(([role, scope]) => ({ scope, settings: { foreground: color(role) } })),
     ],
   };

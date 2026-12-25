@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin, UserConfig } from 'vite';
 import type { HeadConfig } from 'vitepress';
 import { codeTheme } from '../../brand/code-theme.mjs';
-import { css } from '../../brand/css.mjs';
+import { posterCss } from '../../brand/css.mjs';
 import tokens from '../../brand/tokens.json' with { type: 'json' };
 import manifest from '../../package.json' with { type: 'json' };
 
@@ -35,17 +35,14 @@ export const GITHUB = 'https://github.com/krzysztofdudek/Lawcheck';
 export const NPM = 'https://www.npmjs.com/package/lawcheck';
 
 export const codeThemeOfBrand = codeTheme(tokens);
-export const themeColor = tokens.colors.dusk.ground;
 
 const ID = 'virtual:lawcheck-brand.css';
 
-export function brandStyles(selectors: { paper?: string; dusk?: string } = {}): Plugin {
-  const [dusk] = css(tokens).split('\n\n');
-  const text = css(tokens, selectors.paper) + (selectors.dusk ? `\n${dusk!.replace(':root', selectors.dusk)}` : '');
+export function brandStyles(): Plugin {
   return {
     name: 'lawcheck-brand',
     resolveId: (id) => (id === ID ? `\0${ID}` : undefined),
-    load: (id) => (id === `\0${ID}` ? text : undefined),
+    load: (id) => (id === `\0${ID}` ? posterCss(tokens) : undefined),
   };
 }
 

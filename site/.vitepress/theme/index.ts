@@ -1,12 +1,35 @@
 import DefaultTheme from 'vitepress/theme-without-fonts';
-import { h } from 'vue';
+import { useData } from 'vitepress';
+import { h, watchEffect } from 'vue';
 import 'virtual:lawcheck-brand.css';
+import '../../theme/headline.css';
 import '../../theme/fonts.css';
-import './docs.css';
-import Lockup from '../../theme/Lockup.vue';
+import './frame.css';
+import './text.css';
 import Chapter from './Chapter.vue';
+import Foot from './Foot.vue';
+import Onward from './Onward.vue';
+import Opening from './Opening.vue';
+
+const Wordmark = (): unknown => h('span', { class: 'name' }, 'Lawcheck');
 
 export default {
   extends: DefaultTheme,
-  Layout: () => h(DefaultTheme.Layout, null, { 'nav-bar-title-before': () => h(Lockup), 'doc-before': () => h(Chapter) }),
+  Layout: {
+    setup() {
+      const { isDark, theme } = useData();
+      // The bar of a phone's browser takes the color of the page, and a reader can change that with the switch.
+      watchEffect(() => {
+        if (import.meta.env.SSR) return;
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.value.grounds[isDark.value ? 'dark' : 'light']);
+      });
+      return () => h(DefaultTheme.Layout, null, {
+        'nav-bar-title-before': Wordmark,
+        'doc-top': () => h(Opening),
+        'doc-before': () => h(Chapter),
+        'doc-after': () => h(Onward),
+        'layout-bottom': () => h(Foot),
+      });
+    },
+  },
 };

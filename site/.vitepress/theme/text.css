@@ -1,0 +1,95 @@
+/* The text of a page: headings, code, tables, notes. */
+.vp-doc { font-size: 1.0625rem; line-height: 1.65; }
+.vp-doc p, .vp-doc summary { margin: 1rem 0; line-height: inherit; text-wrap: pretty; }
+.vp-doc > div > :first-child { margin-top: 0; }
+.vp-doc li + li { margin-top: .5rem; }
+.vp-doc ul, .vp-doc ol { padding-left: 1.35rem; }
+.vp-doc li::marker { font-weight: 700; }
+.vp-doc h2, .vp-doc h3, .vp-doc h4 { font-family: var(--head); text-wrap: balance; word-spacing: .07em; }
+.vp-doc h2 { margin: 3.4rem 0 1.1rem; padding-top: 1.2rem; border-top: 4px solid var(--edge); font-weight: 850; font-size: clamp(1.7rem, 1.2rem + 1.5vw, 2.4rem); line-height: 1.04; letter-spacing: -.035em; }
+.vp-doc h3 { margin: 2.4rem 0 .8rem; font-weight: 800; font-size: 1.45rem; line-height: 1.12; letter-spacing: -.012em; }
+.vp-doc h4 { margin: 1.8rem 0 .6rem; font-weight: 800; font-size: 1.15rem; line-height: 1.2; letter-spacing: 0; }
+.vp-doc .step { color: var(--red); }
+.vp-doc strong { font-weight: 700; }
+.vp-doc a { font-weight: 550; text-decoration-thickness: .08em; text-underline-offset: .18em; }
+.vp-doc a:hover { text-decoration-thickness: .16em; }
+
+.vp-doc :not(pre) > code { padding: .08em .25em; border-radius: .3em; background: var(--wash); color: inherit; font-size: .9em; font-weight: 600; font-variant-ligatures: none; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.flag, :is(p, li) > code > .short, :is(p, li) > a > code > .short { white-space: nowrap; }
+.vp-doc :is(h2, h3, h4) > code { padding: 0; background: none; font-size: .92em; font-weight: inherit; letter-spacing: -.05em; }
+
+/* Code and what a terminal shows: the dark files of the landing page. */
+.vp-doc div[class*='language-'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 1.3rem 0; border-radius: 12px; overflow: hidden; background: var(--file); color: var(--white); font-variant-ligatures: none; box-shadow: inset 0 0 0 2px var(--around); }
+.vp-doc div[class*='language-'] > .lang { position: static; order: 1; display: flex; align-items: center; min-height: 44px; padding: .4rem 1.2rem; background: var(--white-12); color: var(--white); font: 600 .9rem/1.3 var(--vp-font-family-mono); overflow-wrap: anywhere; opacity: 1 !important; user-select: auto; }
+.vp-doc div[class*='language-'] > .lang:only-of-type { grid-column: 1; }
+.vp-doc div[class*='language-'] > button.copy { position: static; order: 2; width: auto; height: auto; min-width: 5.4em; padding: 0 1.1rem; border: 0; border-radius: 0; background: var(--white-12); color: var(--yellow); font: 700 .95rem/1 var(--vp-font-family-base); opacity: 1; }
+.vp-doc div[class*='language-'] > button.copy::before { content: 'Copy' !important; all: unset; }
+.vp-doc div[class*='language-'] > button.copy.copied::before { content: 'Copied' !important; }
+.vp-doc div[class*='language-'] > button.copy:hover { background: var(--white-18); }
+.vp-doc div[class*='language-'] > button.copy:focus-visible { outline: 3px solid var(--yellow) !important; outline-offset: -5px; }
+.vp-doc div[class*='language-'] > pre { order: 3; grid-column: 1 / -1; padding: .95rem 0 1.1rem; }
+.vp-doc div[class*='language-']:not(:has(> .copy)) > .lang { grid-column: 1 / -1; }
+.vp-doc [class*='language-'] pre, .vp-doc [class*='language-'] code { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.vp-doc [class*='language-'] code { width: auto; padding: 0; font-size: .9rem; line-height: 1.6; font-weight: 500; }
+.line { --in: 2ch; display: block; min-height: 1.6em; padding: 0 1rem 0 calc(1.2rem + var(--in)); text-indent: calc(-1 * var(--in)); }
+.in2 { --in: 4ch; }
+.in4 { --in: 6ch; }
+.in6 { --in: 8ch; }
+.in8 { --in: 10ch; }
+.typed { font-weight: 700; }
+.terminal b { color: var(--coral); font-weight: 700; }
+.terminal .pass { color: var(--sky); }
+.terminal .warns { color: var(--yellow); }
+/* What a command prints stands under the command, in the same window. */
+.vp-doc .terminal:has(+ .goes-on) { margin-bottom: 0; border-radius: 12px 12px 0 0; }
+.vp-doc .terminal:has(+ .goes-on) > pre { padding-bottom: .2rem; }
+.vp-doc .terminal + .goes-on { margin-top: 0; border-radius: 0 0 12px 12px; }
+.vp-doc .goes-on > pre { padding-top: .5rem; }
+
+@media (max-width: 639px) {
+  .vp-doc div[class*='language-'] { margin-inline: calc(-1 * var(--side)); border-radius: 0 !important; box-shadow: inset 0 2px 0 var(--around), inset 0 -2px 0 var(--around); }
+  .vp-doc div[class*='language-'] > .lang { padding-inline: var(--side); }
+  .line { padding: 0 .7rem 0 calc(var(--side) + var(--in)); }
+  .vp-doc li div[class*='language-'] { margin-left: calc(-1 * var(--side) - 1.35rem); }
+}
+
+.vp-doc table { width: 100%; margin: 1.4rem 0; font-size: 1rem; line-height: 1.5; }
+.vp-doc tr, .vp-doc tr:nth-child(2n) { border: 0; background: none; }
+.vp-doc th, .vp-doc td { padding: .7rem 1.4rem .7rem 0; border: 0; border-bottom: 2px solid var(--wash-deep); vertical-align: top; font-size: inherit; text-align: left; }
+.vp-doc th { border-bottom-color: var(--edge); background: none; font: 800 1.05rem/1.2 var(--head); }
+
+.vp-doc :is(td, th) code { overflow-wrap: break-word; }
+.vp-doc :is(td, th):last-child { padding-right: .3rem; }
+@media (max-width: 639px) {
+  .vp-doc :is(td, th) { padding-right: .9rem; }
+  .vp-doc .wide, .vp-doc .wide :is(thead, tbody, tr, td) { display: block; }
+  .vp-doc .wide thead { border-bottom: 2px solid var(--edge); }
+  .vp-doc .wide thead:has(th:nth-child(3)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vp-doc .wide th { display: inline; padding: 0; border: 0; }
+  .vp-doc .wide th + th::before { content: '/ '; content: '/ ' / ''; margin-left: .4rem; }
+  .vp-doc .wide thead:has(th:nth-child(3)) + tbody { border-top: 2px solid var(--edge); }
+  .vp-doc .wide tr { padding: .8rem 0 .9rem; }
+  .vp-doc .wide tbody tr { border-bottom: 2px solid var(--wash-deep); }
+  .vp-doc .wide td { padding: 0 .3rem 0 0; border: 0; }
+  .vp-doc .wide td + td { margin-top: .5rem; }
+  .vp-doc .wide thead:has(th:nth-child(3)) + tbody td + td::before { content: attr(data-column); content: attr(data-column) / ''; display: block; font: 800 .92rem/1.3 var(--head); }
+}
+
+.vp-doc .custom-block { padding: .9rem 1.2rem 1rem; border: 0; border-left: 8px solid var(--mark, var(--edge)); border-radius: 10px; background: var(--wash); color: inherit; font-size: inherit; }
+.vp-doc .custom-block-title { font: 800 1.1rem/1.2 var(--head); }
+.vp-doc .tip { --mark: var(--sky); }
+.vp-doc .warning { --mark: var(--yellow); }
+.vp-doc .danger { --mark: var(--red); }
+.vp-doc blockquote { padding-left: 1.2rem; border-left: 8px solid var(--edge); }
+
+/* A chapter of the filmed tutorial */
+.chapter { margin-bottom: 1.8rem; padding: 1.1rem 1.2rem 1.2rem; border-radius: 12px; background: var(--file); color: var(--white); box-shadow: inset 0 0 0 2px var(--around); }
+.chapter-head { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin-bottom: .9rem; }
+.chapter-name { font: 800 1.25rem/1.2 var(--head); }
+.chapter-play { min-height: 48px; padding: 0 1.6rem; border-radius: 10px; background: var(--yellow); color: var(--ink); font-weight: 700; }
+.chapter-play:hover { text-decoration: underline; text-underline-offset: .18em; }
+.chapter :focus-visible { outline-color: var(--white) !important; }
+.chapter-video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; }
+.chapter-transcript { margin-top: .9rem; }
+.chapter-transcript summary { min-height: 44px; line-height: 44px; font-weight: 700; cursor: pointer; }
+.chapter-transcript p { margin-top: .5rem; }

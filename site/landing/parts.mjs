@@ -1,13 +1,11 @@
 // The pieces of the page that are drawn from facts: the example with its lines, the commands with a button that copies them, the choice of an agent and the tutorial.
-import { AUTHOR } from '../theme/seo.mjs';
 import { GITHUB, LINK } from '../theme/brand.ts';
+import { depth, printed } from '../theme/printed.mjs';
+import { AUTHOR } from '../theme/seo.mjs';
 import { numberWord } from './facts.ts';
 import { inline } from './fragments.ts';
 
 export const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-// A line too long for its panel goes on deeper than its own indent, and the styles know four depths.
-const depth = (row) => Math.min(8, 2 * Math.floor(/^ */.exec(row)[0].length / 2));
 
 // Each line keeps its line feed inside its own span, so that a copy or a reader without styles gets the text of the file.
 function lines(text, { marked = () => false, numbered = false, draw = escape } = {}) {
@@ -21,10 +19,7 @@ function lines(text, { marked = () => false, numbered = false, draw = escape } =
 // A browser breaks a line after a hyphen. A name, a path or an option with one stays whole while it fits on a line of its own.
 const whole = (text) => text.replace(/(?<![^ ])(?:[^ <>]*\w-\w[^ <>]*|--[\w-]+)/g, '<i>$&</i>');
 
-const printed = (row) => whole(escape(row))
-  .replace(/\bFAIL\b|error\[[\w-]+\]/g, '<b>$&</b>')
-  .replace(/\bPASS\b/, '<b class="pass">$&</b>')
-  .replace(/warning\[[\w-]+\]/g, '<b class="warns">$&</b>');
+const drawn = (row) => printed(whole(escape(row)));
 
 // On the first screen the rule breaks before what may be done, never inside it.
 const large = (sentence) => escape(sentence).replace(/(\S+) (\S+) (\S+) (\S+) (\S+)$/, '$1&nbsp;$2 $3&nbsp;$4&nbsp;$5');
@@ -41,7 +36,7 @@ export function exampleParts({ law, script, code, output, file, line, message, w
     'example:law': lines(law, { marked: (row) => row.trim() === `why: ${why}` || row.includes('rules: [') }),
     'example:script': lines(script),
     'example:code': lines(code, { marked: (_, at) => at === Number(line), numbered: true }),
-    'example:output': lines(output, { marked: found, draw: printed }),
+    'example:output': lines(output, { marked: found, draw: drawn }),
   };
 }
 
@@ -81,7 +76,7 @@ export function factParts(shown) {
     setup: copied([shown.setup], 'the setup command'),
     hook: copied(shown.hook, 'the commands for the git hook'),
     guard: `${shown.check} || exit 1`,
-    old: lines(shown.old, { draw: printed }),
+    old: lines(shown.old, { draw: drawn }),
     other: escape(other.join(' ')),
     version: `<span class="version">${shown.head.version}</span>`,
     ahead: shown.head.ahead ? AHEAD(shown.head.version) : '',
