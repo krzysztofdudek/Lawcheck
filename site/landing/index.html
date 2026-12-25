@@ -22,7 +22,7 @@
   <div class="story">
     <section class="field rule" aria-labelledby="one">
       <h2 id="one">You write a rule.</h2>
-      <div class="thing note"><p class="tag">.lawcheck/law.yaml</p><p class="big">{{example:why}}</p></div>
+      <div class="thing note"><p class="tag">.lawcheck/law.yaml</p><p class="big">{{example:rule}}</p></div>
     </section>
     <section class="field code" aria-labelledby="two">
       <h2 id="two">Your agent breaks it.</h2>
@@ -30,7 +30,7 @@
     </section>
     <section class="field stop" aria-labelledby="three">
       <h2 id="three">Lawcheck stops it.</h2>
-      <div class="thing refused"><p class="tag">git commit</p><p class="big"><span class="cross" aria-hidden="true"></span>Commit refused</p><p class="reason">Line {{example:line}} {{example:message}}. {{example:why}}</p></div>
+      <div class="thing refused"><p class="tag">git commit</p><p class="big"><span class="cross" aria-hidden="true"></span>Commit refused</p><p class="reason">Line {{example:line}} {{example:message}}.<span class="again"> {{example:why}}</span></p></div>
     </section>
   </div>
   </div>
@@ -67,7 +67,7 @@
   </section>
 
   <section class="field plain" id="start" aria-labelledby="start-title">
-    <h2 id="start-title">Start in four steps.</h2>
+    <h2 id="start-title">Start in five steps.</h2>
     <p class="lead">{{needs}}</p>
     <ol class="steps">
       <li><h3>Install the tool</h3>
@@ -86,8 +86,10 @@
         <p class="aside">These commands make a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
         <p class="aside">Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the hook blocks every commit.</p>
         <div>{{hook}}
-          <div class="hint"><p>If you have hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook.</p></div></div>
-        <p class="aside">Then add <a href="{{doc:ci}}">the CI job</a>. It checks each pull request, also one whose commits skipped the hook.</p></li>
+          <div class="hint"><p>If you have hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook.</p></div></div></li>
+      <li><h3>Check every pull request</h3>
+        <p class="aside">The CI job also checks a change whose commits skipped the hook.</p>
+        <div class="tasks"><a href="{{doc:ci}}">Copy the CI job from the docs</a></div></li>
     </ol>
   </section>
 
@@ -131,14 +133,13 @@
       <h2>Why&nbsp;not <code>CLAUDE.md</code>?</h2>
       <p class="big">Your agent reads it. Nothing checks the code against it.</p>
       <p>Keep it for the way your agent works, such as “run the tests before you finish”. <code>AGENTS.md</code> is good for that too.</p>
-      <p>A rule about files belongs in the law. There a program compares the code with it, and the answer names the line.</p>
+      <p>A rule about files belongs in the law. The agent asks <code>lawcheck explain &lt;path&gt;</code> what holds for a file, and a program compares the code with it.</p>
     </div>
     <div class="field plain">
       <h2>Why not your linter?</h2>
       <p class="big">If your linter holds the rule already, keep your linter.</p>
       <p>eslint-plugin-boundaries, import-linter and ArchUnit each hold such rules for one language.</p>
-      <p>Lawcheck keeps one law for a backend in Go and a front end in TypeScript. The agent asks <code>lawcheck explain &lt;path&gt;</code> what holds for a file, and the git hook and CI judge that file by the same law.</p>
-      <p><a href="{{doc:other-tools}}">Lawcheck and the tools you already use</a></p>
+      <p>Lawcheck keeps one law for a backend in Go and a front end in TypeScript. <a href="{{doc:other-tools}}">Lawcheck and the tools you already use</a></p>
     </div>
   </section>
 
@@ -146,7 +147,7 @@
     <h2 id="where-title">Where it runs.</h2>
     <dl class="facts way">
       <div><dt>In your agent</dt><dd><a href="{{doc:claude-code}}">Claude Code</a>, <a href="{{doc:codex-cli}}">Codex</a> and <a href="{{doc:copilot-cli}}">GitHub Copilot CLI</a> have a plugin. <a href="{{doc:other-agents}}">Any other agent</a> gets one line in its instructions file.</dd></div>
-      <div><dt>In a git hook</dt><dd>A failed check stops the commit.</dd></div>
+      <div><dt>In a git hook</dt><dd>A failed check stops the commit. Your agent reads which line broke which rule.</dd></div>
       <div><dt>In CI</dt><dd><a href="{{doc:ci}}">The job</a> checks what a pull request changes. It needs no key and calls no model.</dd></div>
     </dl>
     <dl class="facts">

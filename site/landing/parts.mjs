@@ -25,9 +25,13 @@ const printed = (row) => whole(escape(row))
   .replace(/\bPASS\b/, '<b class="pass">$&</b>')
   .replace(/warning\[[\w-]+\]/g, '<b class="warns">$&</b>');
 
+// On the first screen the rule breaks before what may be done, never inside it.
+const large = (sentence) => escape(sentence).replace(/(\S+) (\S+) (\S+) (\S+) (\S+)$/, '$1&nbsp;$2 $3&nbsp;$4&nbsp;$5');
+
 export function exampleParts({ law, script, code, output, file, line, message, why, call }) {
   const found = (row) => row.startsWith(`${file}:${line} `) || row.trim() === `why:  ${why}`;
   return {
+    'example:rule': large(why),
     'example:why': escape(why),
     'example:file': escape(file),
     'example:line': line,
@@ -56,7 +60,7 @@ export function agentTabs(agents) {
   const all = Object.entries(agents).map(([name, commands], at) => ({ name, commands, id: `agent-${at + 1}`, on: at === 0 ? ' checked' : '' }));
   const heads = all.map(({ name, id, on }) => `<input type="radio" name="agent" id="${id}"${on}><label for="${id}">${escape(name)}</label>`);
   const text = ({ name, commands }) => copied(commands, name === 'Another agent' ? 'the line for the instructions file' : `the commands for ${name}`);
-  const panel = (agent) => `<div class="tab" data-for="${escape(agent.name)}">${text(agent)}${NOTES[agent.name] ? `<p>${NOTES[agent.name]}</p>` : ''}</div>`;
+  const panel = (agent) => `<div class="tab" data-for="${escape(agent.name)}">${text(agent)}${NOTES[agent.name] ? `<p class="hint">${NOTES[agent.name]}</p>` : ''}</div>`;
   return `${heads.join('')}${all.map(panel).join('')}`;
 }
 
