@@ -1,7 +1,7 @@
 {
   "index": {
     "title": "Lawcheck documentation: architecture rules for coding agents",
-    "description": "Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules. Install it, write a rule, and look up its output."
+    "description": "Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules. Install it and write your first architecture rule."
   },
   "install": {
     "title": "Install Lawcheck from npm",
@@ -33,7 +33,7 @@
     "related": ["write-a-script-rule", "law", "adopt-in-an-existing-repository"]
   },
   "types-for-a-project": {
-    "title": "Types for an existing project",
+    "title": "Map the folders of a project to types",
     "description": "Describe the folders of an existing project as types, so that no file falls in two of them, and ask lawcheck explain for the type of any path and why.",
     "related": ["law", "monorepo", "agent-setup"]
   },
@@ -53,12 +53,12 @@
     "related": ["reviewer-rules", "providers", "ci"]
   },
   "adopt-in-an-existing-repository": {
-    "title": "Bring a law into an existing repository",
+    "title": "Add architecture rules to existing code",
     "description": "Add a law to a repository whose code already breaks it. The old findings are debt, a change fails only on what it brings, and you pay the debt later.",
     "related": ["change", "waivers", "team"]
   },
   "agent-setup": {
-    "title": "Let a coding agent write the first law",
+    "title": "Let your agent write the architecture rules",
     "description": "Tell your coding agent to run lawcheck docs agent-setup. It describes your files as types and asks you before it forbids a use that the code already makes.",
     "related": ["types-for-a-project", "adopt-in-an-existing-repository", "plugin"]
   },
