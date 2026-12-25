@@ -16,9 +16,9 @@ The first screen says what the tool does: you write a rule, your agent breaks it
 | `style.css`, `page.js` | the look, and the script of the copy buttons. The build puts both into the page |
 | `build.mjs`, `check.mjs`, `check-data.mjs` | build the page and check the built folder |
 | `layout/` | says what the page is made of, for the script that looks at every screen |
-| `public/` | the card, and the headers and redirects of the host |
+| `public/` | the card, the pictures of README.md, and the headers and redirects of the host |
 
-The colors are the palette `poster` of `brand/tokens.json`. The documentation has the same look, so what both sites use lies in `site/theme/`: the fonts, the marks in what Lawcheck prints, and the script that looks at every screen. The card is `public/og.png`, a picture of what `site/theme/og.mjs` prints ([decision 177](../../design/decisions.md#177-the-landing-page-deploys-to-vercel-from-the-released-commit-and-the-card-is-a-picture-made-by-hand)).
+The colors are the palette `poster` of `brand/tokens.json`. The documentation has the same look, so what both sites use lies in `site/theme/`: the fonts, the marks in what Lawcheck prints, and the script that looks at every screen. The card is `public/og.png`, a picture of what `site/theme/og.mjs` prints ([decision 177](../../design/decisions.md#177-the-landing-page-deploys-to-vercel-from-the-released-commit-and-the-card-is-a-picture-made-by-hand)). `public/story.png` and `public/story-tall.png`, the picture at the top of the repository's README.md on a wide screen and on a phone, are pictures of what `site/theme/story.mjs wide` and `tall` print, taken at 1280 and 800 pixels wide and twice the scale.
 
 ## Change it
 

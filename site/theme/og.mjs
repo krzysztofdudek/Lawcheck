@@ -4,7 +4,6 @@ import { posterCss } from '../../brand/css.mjs';
 
 export const WIDTH = 1200;
 export const HEIGHT = 630;
-export const CATEGORY = 'Architecture and rule checks for coding agents';
 export const HEADLINE = ['Your AI agent', 'must', 'follow your rules.'];
 export const FINDING = { place: 'src/core/cancel.ts:7', code: 'error[no-refunds]', text: 'sends a refund' };
 
@@ -24,7 +23,6 @@ body { width: ${WIDTH}px; height: ${HEIGHT}px; display: flex; flex-direction: co
 .top { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 44px 56px 30px; }
 .name { display: flex; align-items: center; gap: 16px; font-size: 36px; font-weight: 750; line-height: 1; }
 .mark { height: 48px; width: auto; }
-.category { margin-left: auto; font-size: 27px; font-weight: 550; }
 .head { font-size: 122px; font-weight: 850; font-stretch: 84%; line-height: 1.04; letter-spacing: -0.025em; word-spacing: 0.06em; white-space: nowrap; }
 .may { position: relative; color: var(--crossed); }
 .may::after { content: ""; position: absolute; left: -6px; right: -6px; top: 56%; height: 13px; background: var(--red); transform: rotate(-4deg); }
@@ -34,7 +32,7 @@ body { width: ${WIDTH}px; height: ${HEIGHT}px; display: flex; flex-direction: co
 </head>
 <body>
 <div class="top">
-<div class="name">${mark(markFile)}<span>Lawcheck</span><span class="category">${CATEGORY}</span></div>
+<div class="name">${mark(markFile)}<span>Lawcheck</span></div>
 <div class="head">${HEADLINE[0]}<br><span class="may">may</span> <span class="must">${HEADLINE[1]}</span> ${HEADLINE[2].split(' ')[0]}<br>${HEADLINE[2].split(' ').slice(1).join(' ')}</div>
 </div>
 <div class="finding">${FINDING.place}  <b>${FINDING.code}</b>  ${FINDING.text}</div>

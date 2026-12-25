@@ -1,11 +1,11 @@
-import { CATEGORY, FINDING, HEADLINE, HEIGHT, WIDTH } from './og.mjs';
+import { FINDING, HEADLINE, HEIGHT, WIDTH } from './og.mjs';
 
 export const CARD = {
   url: 'https://lawcheck.dev/og.png',
   width: WIDTH,
   height: HEIGHT,
   maxBytes: 300 * 1024,
-  alt: `Lawcheck's card says "${HEADLINE.join(' ')}" and "${CATEGORY}" over the first line of one finding: ${FINDING.place} ${FINDING.code}, ${FINDING.text}.`,
+  alt: `Lawcheck's card says "${HEADLINE.join(' ')}" over the first line of one finding: ${FINDING.place} ${FINDING.code}, ${FINDING.text}.`,
 };
 
 export const cardHead = () => [
