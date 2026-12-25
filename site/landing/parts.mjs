@@ -20,7 +20,7 @@ function lines(text, { marked = () => false, numbered = false, draw = escape } =
 // A browser breaks a line after a hyphen. A name, a path or an option with one stays whole while it fits on a line of its own.
 const whole = (text) => text.replace(/(?<![^ ])(?:[^ <>]*\w-\w[^ <>]*|--[\w-]+)/g, '<i>$&</i>');
 
-const printed = (row) => whole(escape(row)).replace(/\bFAIL\b|error\[[\w-]+\]/g, '<b>$&</b>');
+const printed = (row) => whole(escape(row)).replace(/\bFAIL\b|error\[[\w-]+\]/g, '<b>$&</b>').replace(/\bPASS\b/, '<b class="pass">$&</b>');
 
 export function exampleParts({ law, script, code, output, file, line, message, why, call }) {
   const found = (row) => row.startsWith(`${file}:${line} `) || row.trim() === `why:  ${why}`;
@@ -77,7 +77,8 @@ export function factParts(shown) {
     agents: agentTabs(shown.agents),
     setup: copied([shown.setup], 'the setup command'),
     hook: copied(shown.hook, 'the commands for the git hook'),
-    check: shown.check,
+    guard: `${shown.check} || exit 1`,
+    old: lines(shown.old, { draw: printed }),
     other: escape(other.join(' ')),
     version: `<span class="version">${shown.head.version}</span>`,
     ahead: shown.head.ahead ? AHEAD(shown.head.version) : '',

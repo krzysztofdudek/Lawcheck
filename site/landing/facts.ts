@@ -82,6 +82,8 @@ export function exampleOf(blocks: Record<'law' | 'script' | 'code' | 'output', s
 
 const block = (start: string): string => fragments.code('README.md', EXAMPLE, start).code;
 
+const debt = (start: string): string => fragments.code('docs/adopt-in-an-existing-repository.md', '5. List the debt', start).code;
+
 const readme = (text: string): string => inline(text, 'README.md', LINK.docs, GITHUB);
 
 // The heading above each limit on the page is the first sentence of its item in README.md, so the page takes the second.
@@ -109,6 +111,7 @@ export function facts() {
       ...command('docs/ci.md', '3. Make git read the folder', '$ git config core.hooksPath .githooks'),
     ],
     example: exampleOf({ law: block('lawcheck: 0.1.0'), script: block('export async function check'), code: block('import { toReply }'), output: block('$ lawcheck check') }),
+    old: [debt('$ lawcheck check --full'), debt('lawcheck: PASS')].join('\n'),
     work: readme(fragments.paragraph('README.md', 'How I work', 'I build software with coding agents')),
     needs: readme(fragments.paragraph('README.md', 'Try it', 'Lawcheck needs')),
     gate: limit('The plugin checks no file'),
