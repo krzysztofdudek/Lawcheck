@@ -18,7 +18,7 @@ export interface Place {
   previous?: Link;
   next?: Link;
   related: Link[];
-  changed?: string;
+  changed?: { date: string; text: string };
 }
 
 const titleOf = (id: string): string => {
@@ -32,12 +32,18 @@ const linkTo = (id: string, text = titleOf(id)): Link => ({ text, link: pathOf(i
 // The steps from the product to the page, the page itself left out.
 export const trailOf = (id: string): Link[] => (id === 'index' ? [] : [{ text: SITE_NAME, link: LINK.landing }, { text: 'Documentation', link: '/' }]);
 
+// Written here and not in the browser, where the first date of a page costs a phone more time than the rest of the block.
+const inWords = (date: string) => ({
+  date,
+  text: new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+});
+
 const tile = ({ page, text, kind }: { page: string; text: string; kind?: string }) => ({ ...linkTo(page, text), kind });
 
 export function placeOf(id: string, changed?: string): Place {
   const at = topics.findIndex((topic) => topic.id === id);
   const { slug, next } = read.get(id)!;
-  const place: Place = { heading: titleOf(id), slug, trail: trailOf(id), related: [], changed };
+  const place: Place = { heading: titleOf(id), slug, trail: trailOf(id), related: [], changed: changed === undefined ? undefined : inWords(changed) };
   if (id === 'index') place.groups = groups.map(({ name, tasks }) => ({ name, tasks: tasks.map(tile) }));
   if (at > 0) place.previous = linkTo(topics[at - 1]!.id);
   if (next !== undefined) place.next = linkTo(next);

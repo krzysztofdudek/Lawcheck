@@ -58,6 +58,8 @@
   --vp-shadow-3: none;
 }
 
+.switching, .switching *, .switching ::before, .switching ::after { transition: none !important; }
+
 :root.dark {
   --ground: var(--night);
   --letters: var(--white);

@@ -80,7 +80,8 @@ export default defineConfig({
   titleTemplate: ':title | Lawcheck docs',
   description: manifest.description,
   // The page of the program is light, so these pages are light until a reader turns the switch, whatever the system prefers.
-  appearance: { initialValue: 'light' },
+  // VitePress would turn the transitions off for a moment at the start of every page, and a phone would work out the style of the whole page once more for it.
+  appearance: { initialValue: 'light', disableTransition: false },
   sitemap: {
     hostname: CANONICAL.docs,
     lastmodDateOnly: true,

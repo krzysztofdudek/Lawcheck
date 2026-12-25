@@ -5,7 +5,6 @@ import type { Place } from '../place.ts';
 
 const { frontmatter } = useData();
 const place = computed<Place | undefined>(() => frontmatter.value.place);
-const day = (date: string): string => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 </script>
 
 <template>
@@ -20,6 +19,6 @@ const day = (date: string): string => new Date(date).toLocaleDateString('en-GB',
       <a v-if="place.previous" class="back" :href="place.previous.link"><small>Previous</small>{{ place.previous.text }}</a>
       <a v-if="place.next" class="on" :href="place.next.link"><small>Next</small>{{ place.next.text }}</a>
     </nav>
-    <p v-if="place.changed" class="changed">This page changed on <time :datetime="place.changed">{{ day(place.changed) }}</time>.</p>
+    <p v-if="place.changed" class="changed">This page changed on <time :datetime="place.changed.date">{{ place.changed.text }}</time>.</p>
   </div>
 </template>
