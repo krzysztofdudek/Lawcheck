@@ -6,7 +6,7 @@
 - What a rule can say: Which layer or module may use which (dependency rules and module boundaries), what a small script of yours finds in the code, or a question in plain words that a model judges.
 - What the agent gets: The file, the line, the rule and its reason, and the next step.
 - Where: One law reads imports and other uses in {{languages}} languages, from TypeScript and Python to Go and Java. The documentation names the forms it misses: {{doc:languages}}
-- Old code: The check fails only on what a change brings. Older breaches are debt.
+- Old code: The check fails on what a change brings, and older breaches are debt. A rule in plain words and a rule about the whole project know no debt.
 - Price: Free and open source under the {{license}}. It runs on your machine, on {{systems}}. {{needs}}
 - AI model: Only for rules written in prose, when you ask for it, as with --review, through a provider you pick and pay for, or a local Ollama.
 

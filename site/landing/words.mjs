@@ -47,10 +47,16 @@ function tied(html) {
 // Stands for a space of a command while the last words are tied, so whoever copies the command from the text gets plain spaces.
 const KEPT = '\u0001';
 
-// Curly apostrophes in the text, and no line break after the dashes of an option. What is code keeps its own marks.
+// The longest command in a text that stays on one line, which fits the narrowest phone.
+const SHORT = 27;
+
+// Curly apostrophes in the text, and no line break inside a short command or after the dashes of an option. What is code keeps its own marks.
 export function typeset(html) {
   const text = html.replace(/<(pre|code|script|style)\b[\s\S]*?<\/\1>|<[^>]+>|'/g, (found) => (found === "'" ? '’' : found));
-  const whole = text.replace(/<code>[^<\n]*<\/code>/g, (code) => code.replaceAll(' ', KEPT).replace(/--[\w-]+/g, '<span>$&</span>'));
+  const whole = text.replace(/<code>[^<\n]*<\/code>/g, (code) => {
+    const kept = code.replaceAll(' ', KEPT);
+    return plain(code).length > SHORT ? kept.replace(/--[\w-]+/g, '<span>$&</span>') : kept.replace('<code>', '<code class="short">');
+  });
   return tied(whole).replaceAll(KEPT, ' ');
 }
 

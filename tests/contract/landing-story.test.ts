@@ -7,6 +7,7 @@ import { CLI, GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/h
 import { build, filled, site } from '../../site/landing/build.mjs';
 import { dayProblems, phoneProblems, problems, siteProblems } from '../../site/landing/check.mjs';
 import { exampleOf, facts, languagesOf, pilotOf } from '../../site/landing/facts.ts';
+import { copied } from '../../site/landing/parts.mjs';
 import { dated, dateProblems, hashOf, plain, questionsOf, typeset, wordsOf } from '../../site/landing/words.mjs';
 import { read } from './landing-bench.ts';
 
@@ -121,9 +122,10 @@ test('test 2498: the landing page gives a search engine the day its words last c
   });
 });
 
-test('test 2499: the build sets the text of the landing page with curly apostrophes, options that never break and no lone short word in a last line, leaves code and tags as they are, and gives its questions to a search engine as plain text', () => {
-  assert.equal(typeset("<p>It's a rule for <code>a 'b' --full</code></p>"), "<p>It’s a rule for&nbsp;<code>a 'b' <span>--full</span></code></p>");
-  assert.equal(typeset('<p>Run <code>lawcheck check --review</code></p>'), '<p>Run <code>lawcheck check <span>--review</span></code></p>');
+test('test 2499: the build sets the text of the landing page with curly apostrophes, short commands, options and names with a hyphen that stay on one line, and no lone short word in a last line, leaves code and tags as they are, and gives its questions to a search engine as plain text', () => {
+  assert.equal(typeset("<p>It's a rule for <code>a 'b' --full</code></p>"), `<p>It’s a rule for&nbsp;<code class="short">a 'b' --full</code></p>`);
+  assert.equal(typeset('<p>Run <code>lawcheck check --base origin/main</code></p>'), '<p>Run <code>lawcheck check <span>--base</span> origin/main</code></p>');
+  assert.match(copied(['git commit --no-verify > .githooks/pre-commit'], 'it'), /<span class="l">git commit <i>--no-verify<\/i> &gt; <i>\.githooks\/pre-commit<\/i><\/span>/);
   assert.equal(typeset(`<pre><code><span class="l">printf '--x y'</span></code></pre>`), `<pre><code><span class="l">printf '--x y'</span></code></pre>`);
   assert.equal(typeset('<p title="it\'s">One line of text</p>'), '<p title="it\'s">One line of&nbsp;text</p>');
   assert.equal(typeset('<p>The two last words are extraordinarily incomprehensible.</p>'), '<p>The two last words are extraordinarily incomprehensible.</p>');

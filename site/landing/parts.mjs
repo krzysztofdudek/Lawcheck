@@ -5,16 +5,22 @@ import { numberWord } from './facts.ts';
 
 export const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// A line too long for its panel goes on deeper than its own indent, and the styles know four depths.
+const depth = (row) => Math.min(8, 2 * Math.floor(/^ */.exec(row)[0].length / 2));
+
 // Each line keeps its line feed inside its own span, so that a copy or a reader without styles gets the text of the file.
 function lines(text, { marked = () => false, numbered = false, draw = escape } = {}) {
   const rows = text.split('\n').map((row, at, all) => {
-    const name = marked(row, at + 1) ? 'l hit' : 'l';
+    const name = `l${depth(row) ? ` in${depth(row)}` : ''}${marked(row, at + 1) ? ' hit' : ''}`;
     return `<span class="${name}"${numbered ? ` data-n="${at + 1}"` : ''}>${draw(row)}${at + 1 < all.length ? '\n' : ''}</span>`;
   });
   return `<pre class="${numbered ? 'text numbered' : 'text'}"><code>${rows.join('')}</code></pre>`;
 }
 
-const printed = (row) => escape(row).replace(/\bFAIL\b|error\[[\w-]+\]/g, '<b>$&</b>');
+// A browser breaks a line after a hyphen. A name or a path with one stays whole while it fits on a line of its own.
+const whole = (text) => text.replace(/(?<![^ ])[^ <>]*\w-\w[^ <>]*/g, '<i>$&</i>');
+
+const printed = (row) => whole(escape(row)).replace(/\bFAIL\b|error\[[\w-]+\]/g, '<b>$&</b>');
 
 export function exampleParts({ law, script, code, output, file, line, message, why, call }) {
   const found = (row) => row.startsWith(`${file}:${line} `) || row.trim() === `why:  ${why}`;
@@ -32,7 +38,7 @@ export function exampleParts({ law, script, code, output, file, line, message, w
 }
 
 export function copied(commands, what) {
-  const text = commands.map((command, at) => `<span class="l">${escape(command)}${at + 1 < commands.length ? '\n' : ''}</span>`).join('');
+  const text = commands.map((command, at) => `<span class="l">${whole(escape(command))}${at + 1 < commands.length ? '\n' : ''}</span>`).join('');
   return `<div class="copy"><pre><code>${text}</code></pre><button type="button" data-copy aria-label="Copy ${what}">Copy</button></div>`;
 }
 
