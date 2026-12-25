@@ -43,7 +43,8 @@ const tile = ({ page, text, kind }: { page: string; text: string; kind?: string 
 export function placeOf(id: string, changed?: string): Place {
   const at = topics.findIndex((topic) => topic.id === id);
   const { slug, next } = read.get(id)!;
-  const place: Place = { heading: titleOf(id), slug, trail: trailOf(id), related: [], changed: changed === undefined ? undefined : inWords(changed) };
+  const place: Place = { heading: titleOf(id), slug, trail: trailOf(id), related: [] };
+  if (changed !== undefined) place.changed = inWords(changed);
   if (id === 'index') place.groups = groups.map(({ name, tasks }) => ({ name, tasks: tasks.map(tile) }));
   if (at > 0) place.previous = linkTo(topics[at - 1]!.id);
   if (next !== undefined) place.next = linkTo(next);
