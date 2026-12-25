@@ -2,7 +2,7 @@
 
 ## Your AI agent must follow your rules.
 
-![A picture of three fields. You write a rule. .lawcheck/law.yaml says: Only the billing code may send refunds. Your agent breaks it. Line 7 of src/core/cancel.ts calls stripe.refunds.create(), and the agent says: “Done! All tests pass.” Lawcheck stops it. git commit: Commit refused. Line 7 sends a refund. Only the billing code may send refunds.](https://lawcheck.dev/story.png)
+<picture><source media="(max-width: 600px)" srcset="https://lawcheck.dev/story-tall.png"><img src="https://lawcheck.dev/story.png" alt="A picture of three fields. You write a rule. .lawcheck/law.yaml says: Only the billing code may send refunds. Your agent breaks it. Line 7 of src/core/cancel.ts calls stripe.refunds.create(), and the agent says: “Done! All tests pass.” Lawcheck stops it. git commit: Commit refused. Line 7 sends a refund. Only the billing code may send refunds."></picture>
 
 Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules, in a git hook and in CI.
 
@@ -98,10 +98,17 @@ Lawcheck needs Node 24 or later and git 2.34 or later.
    git config core.hooksPath .githooks
    ```
 
-   Put the name of your main branch in place of `main`. When git knows no such branch, the hook blocks every commit. The commands need a POSIX shell. On Windows, use Git Bash. Commit `.githooks/pre-commit`, and run the last command again in each clone. Git does not copy that setting. If you have hooks already, such as Husky's, the last command turns them off. Add only the line `lawcheck check --base main || exit 1` to your own pre-commit hook instead. If your code already keeps the law, the check passes; to see a finding, import a file the law forbids, such as an HTTP handler into the business logic. None of this needs a model or a key.
+   - Put the name of your main branch in place of `main`. When git knows no such branch, the hook blocks every commit.
+   - The commands need a POSIX shell. On Windows, use Git Bash.
+   - Commit `.githooks/pre-commit`, and run the last command again in each clone. Git does not copy that setting.
+   - If you have hooks already, such as Husky's, the last command turns them off. Add only the line `lawcheck check --base main || exit 1` to your own pre-commit hook instead.
+   - If your code already keeps the law, the check passes; to see a finding, import a file the law forbids, such as an HTTP handler into the business logic. None of this needs a model or a key.
 5. Check every pull request. The CI job also checks a change whose commits skipped the hook. It runs the Lawcheck of your project, so run `npm install --save-dev lawcheck` there first. `lawcheck docs ci` has the whole job.
 
-Codex and GitHub Copilot CLI install the same plugin with their own two commands: `lawcheck docs codex-cli` and `lawcheck docs copilot-cli`. Any other agent gets one line in its instructions file, `Run lawcheck prime at the start of every session and follow it.`, and needs no plugin. The plugin checks no file, so set up the gate too, as in steps 4 and 5. The plugin's hook is a plain script in [plugin/hooks](plugin/hooks), and `lawcheck docs plugin` says what it does. A script rule is your repository's own code: it can read every file under the root, and it cannot open a network connection.
+- Codex and GitHub Copilot CLI install the same plugin with their own two commands: `lawcheck docs codex-cli` and `lawcheck docs copilot-cli`.
+- Any other agent gets one line in its instructions file, `Run lawcheck prime at the start of every session and follow it.`, and needs no plugin.
+- The plugin checks no file, so set up the gate too, as in steps 4 and 5. The plugin's hook is a plain script in [plugin/hooks](plugin/hooks), and `lawcheck docs plugin` says what it does.
+- A script rule is your repository's own code: it can read every file under the root, and it cannot open a network connection.
 
 ## What a rule can say
 

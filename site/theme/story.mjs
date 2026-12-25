@@ -1,15 +1,31 @@
-// The picture at the top of README.md: the three fields of the landing page, one under another, so that a phone can read them. Run: node site/theme/story.mjs <archivo.woff2> <inter.woff2> <mono.woff2>
+// The picture at the top of README.md: the three fields of the landing page, side by side as story.png and one under another as story-tall.png, which a phone can read.
+// Run: node site/theme/story.mjs wide|tall <archivo.woff2> <inter.woff2> <mono.woff2>
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { posterCss } from '../../brand/css.mjs';
 import { facts } from '../landing/facts.ts';
 import { escape } from '../landing/parts.mjs';
 
-export const STORY_WIDTH = 800;
+export const STORY_WIDTHS = { wide: 1280, tall: 800 };
+
+// GitHub shows the wide picture at about two thirds of its width, so its letters stay large.
+const WIDE = `body { height: 480px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+section { display: flex; flex-direction: column; padding: 28px 20px 30px; }
+h2 { font-size: 39px; white-space: nowrap; }
+.thing { flex: 1; display: flex; flex-direction: column; }
+.tag { font-size: 20px; padding: 10px 16px; }
+.big { font-size: 34px; padding: 18px 16px; }
+.note .big { margin-block: auto; }
+.line { font-size: 24px; padding: 18px 10px 18px 8px; }
+.say { font-size: 30px; padding: 18px 16px; margin-block: auto; }
+.refused { font-size: 32px; white-space: nowrap; }
+.reason { font-size: 27px; padding: 4px 16px 18px; }
+`;
 
 const face = (family, file, extra = '') => `@font-face { font-family: "${family}"; font-weight: 100 900; ${extra}src: url("${pathToFileURL(file)}") format("woff2"); }`;
 
-export function story(tokens, example, { headFont, textFont, monoFont }) {
+export function story(shape, tokens, example, { headFont, textFont, monoFont }) {
+  if (!STORY_WIDTHS[shape]) throw new Error(`site/theme: story.mjs draws wide or tall, not ${shape}`);
   const { why, file, line, message, call } = example;
   return `<!doctype html>
 <html lang="en">
@@ -21,7 +37,7 @@ ${face('Inter', textFont)}
 ${face('JetBrains Mono', monoFont)}
 ${posterCss(tokens)}
 * { box-sizing: border-box; margin: 0; font-variant-ligatures: none; }
-body { width: ${STORY_WIDTH}px; font-family: "Inter", sans-serif; color: var(--ink); }
+body { width: ${STORY_WIDTHS[shape]}px; font-family: "Inter", sans-serif; color: var(--ink); }
 section { padding: 30px 36px 38px; }
 h2 { font: 800 48px/1.05 "Archivo", sans-serif; letter-spacing: -0.035em; word-spacing: 0.07em; margin-bottom: 20px; }
 .rule { background: var(--yellow); }
@@ -41,7 +57,7 @@ h2 { font: 800 48px/1.05 "Archivo", sans-serif; letter-spacing: -0.035em; word-s
 .cross::before, .cross::after { content: ""; position: absolute; left: 0; right: 0; top: 12px; border-top: 7px solid var(--red); transform: rotate(45deg); }
 .cross::after { transform: rotate(-45deg); }
 .reason { font-weight: 500; font-size: 30px; line-height: 1.35; color: var(--blush); padding: 6px 22px 22px; text-wrap: balance; }
-</style>
+${shape === 'wide' ? WIDE : ''}</style>
 </head>
 <body>
 <section class="rule"><h2>You write a rule.</h2><div class="thing note"><p class="tag">.lawcheck/law.yaml</p><p class="big">${escape(why)}</p></div></section>
@@ -53,7 +69,7 @@ h2 { font: 800 48px/1.05 "Archivo", sans-serif; letter-spacing: -0.035em; word-s
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [headFont, textFont, monoFont] = process.argv.slice(2);
+  const [shape, headFont, textFont, monoFont] = process.argv.slice(2);
   const tokens = JSON.parse(readFileSync(new URL('../../brand/tokens.json', import.meta.url), 'utf8'));
-  process.stdout.write(story(tokens, facts().example, { headFont, textFont, monoFont }));
+  process.stdout.write(story(shape, tokens, facts().example, { headFont, textFont, monoFont }));
 }

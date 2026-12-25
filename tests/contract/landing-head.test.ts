@@ -54,9 +54,16 @@ test('test 891: the check of the built documentation names a page without the ca
   for (const text of [FINDING.place, FINDING.code, FINDING.text]) assert.ok(html.includes(text), text);
   const headline = /<div class="head">([\s\S]*?)<\/div>/.exec(html)![1]!.replace('<span class="may">may</span>', '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.equal(headline.trim(), HEADLINE.join(' '));
-  const story = readFileSync(join(ROOT, 'site/landing/public/story.png'));
-  assert.equal(story.subarray(1, 4).toString(), 'PNG');
-  const picture = /^!\[([^\n]*)\]\(https:\/\/lawcheck\.dev\/story\.png\)$/m.exec(read('README.md'))![1]!;
+  const picture = /^<picture><source media="\(max-width: 600px\)" srcset="https:\/\/lawcheck\.dev\/story-tall\.png"><img src="https:\/\/lawcheck\.dev\/story\.png" alt="([^"]*)"><\/picture>$/m.exec(read('README.md'))![1]!;
+  const size = (name: string): number[] => {
+    const file = readFileSync(join(ROOT, 'site/landing/public', name));
+    assert.equal(file.subarray(1, 4).toString(), 'PNG', name);
+    assert.ok(file.length < 250 * 1024, `${name} is under 250 KB`);
+    return [file.readUInt32BE(16), file.readUInt32BE(20)];
+  };
+  assert.deepEqual(size('story.png'), [2560, 960]);
+  const [width, height] = size('story-tall.png');
+  assert.ok(width === 1600 && height! > width, 'the picture for a phone stands upright');
   const { example } = facts();
   for (const text of ['You write a rule.', 'Your agent breaks it.', 'Lawcheck stops it.', example.why, example.file, example.call, example.message, `Line ${example.line}`, 'Commit refused']) assert.ok(picture.includes(text), `the alt text of the picture says ${text}`);
   assert.ok(CARD.alt.includes(`"${HEADLINE.join(' ')}"`) && read('site/landing/check.mjs').includes(`'${HEADLINE.join(' ')}'`), 'the card, its alt text and the page say the same headline');
@@ -151,7 +158,7 @@ test('test 1426: the first contact says one thing: README.md, docs/index.md, pac
   const what = 'Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules, in a git hook and in CI.';
   const fragments = new Fragments(ROOT);
   assert.equal(HEADLINE.join(' '), opener);
-  assert.ok(read('README.md').startsWith(`# Lawcheck\n\n## ${opener}\n\n![`), 'README.md opens with the headline and the picture');
+  assert.ok(read('README.md').startsWith(`# Lawcheck\n\n## ${opener}\n\n<picture>`), 'README.md opens with the headline and the picture');
   assert.equal(fragments.sentence('README.md', opener, 'Lawcheck is'), what);
   assert.ok(read('docs/index.md').startsWith(`# Lawcheck\n\n${opener} ${what} `), 'docs/index.md opens with both sentences');
   const { texts } = site();
