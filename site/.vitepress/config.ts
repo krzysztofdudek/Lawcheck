@@ -2,7 +2,6 @@ import { createRequire } from 'node:module';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type HeadConfig } from 'vitepress';
-import type { Plugin } from 'vite';
 import topics from '../../docs/topics.json' with { type: 'json' };
 import {
   brandStyles,
@@ -25,6 +24,7 @@ import { lostPage } from '../theme/lost.mjs';
 import { AUTHOR, copyIcons, iconHead, jsonLdText } from '../theme/seo.mjs';
 import { heads, headProblems, llms, SITE_NAME, structured, type Dates, type Head } from './head.ts';
 import { dressMarkdown, pageId, read } from './markdown.ts';
+import { mendTheme } from './mend-theme.ts';
 import { placeOf, type Place } from './place.ts';
 
 const LOST = 'This page is not in the documentation';
@@ -40,40 +40,6 @@ function datesOf(id: string): Dates {
 }
 const idOf = (address: string): string => (address === '' ? 'index' : address.replace(/\.html$/, ''));
 const textOf = (id: string): string => readFileSync(join(REPOSITORY, sourceOf(id)), 'utf8');
-
-// The default theme sets each sidebar group's name in an h2, and the sidebar comes before the page in the document, so the first heading of a page would be the group's name and not its h1.
-// It also fills the list "On this page" in the browser only, so the words of that list are missing from the HTML that a reader without scripts gets; the list starts from the h2 of the page instead.
-// Its <main> holds the text alone, and here the title of the page stands in the band above the text, so <main> takes in the band.
-const THEME_PATCHES: Array<{ file: RegExp; from: RegExp; to: string }> = [
-  {
-    file: /[\\/]VPSidebarItem\.vue$/,
-    from: /const textTag = computed\(\(\) => \{[\s\S]*?\n\}\)\n/,
-    to: "const textTag = computed(() => 'p')\n",
-  },
-  {
-    file: /[\\/]VPDocAsideOutline\.vue$/,
-    from: /const \{ frontmatter, theme \} = useData\(\)\n\nconst headers = shallowRef<MenuItem\[\]>\(\[\]\)\n/,
-    to: "const { frontmatter, page, theme } = useData()\n\nconst headers = shallowRef<MenuItem[]>(page.value.headers.filter((h) => h.level === 2).map(({ title, link }) => ({ title, link, level: 2 })) as MenuItem[])\n",
-  },
-  { file: /[\\/]VPDoc\.vue$/, from: /<div\n {4}class="VPDoc"/, to: '<main\n    class="VPDoc"' },
-  { file: /[\\/]VPDoc\.vue$/, from: /<main class="main">([\s\S]*?)<\/main>/, to: '<div class="main">$1</div>' },
-  { file: /[\\/]VPDoc\.vue$/, from: /(<slot name="doc-bottom" \/>\n) {2}<\/div>/, to: '$1  </main>' },
-];
-
-function themeWithoutScriptOnlyWords(): Plugin {
-  return {
-    name: 'lawcheck-theme-without-script-only-words',
-    enforce: 'pre',
-    transform(code, id) {
-      const patches = THEME_PATCHES.filter((p) => p.file.test(id));
-      if (patches.length === 0) return;
-      return patches.reduce((text, { from, to }) => {
-        if (!from.test(text)) throw new Error(`docs site: ${id} no longer reads the way site/.vitepress/config.ts expects`);
-        return text.replace(from, to);
-      }, code);
-    },
-  };
-}
 
 // The site was dark before it took the look of the landing page, and it wrote that into the browser of every visitor, who had chosen nothing. That word goes once, so that they see the light page first too.
 const FORGET_OLD_LOOK = 'try{if(!localStorage.getItem("lawcheck-look")){localStorage.removeItem("vitepress-theme-appearance");localStorage.setItem("lawcheck-look","poster")}}catch{}';
@@ -128,7 +94,7 @@ export default defineConfig({
   ],
   vite: {
     ...viteShared,
-    plugins: [themeWithoutScriptOnlyWords(), brandStyles()],
+    plugins: [mendTheme(), brandStyles()],
     // The pages live in ../docs, and an import resolved from there would not find site/node_modules.
     resolve: { alias: { ...viteShared.resolve!.alias, vue: dirname(createRequire(import.meta.url).resolve('vue/package.json')) } },
   },

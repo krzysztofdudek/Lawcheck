@@ -19,7 +19,7 @@
 .vp-doc :is(h2, h3, h4) > code { padding: 0; background: none; font-size: .92em; font-weight: inherit; letter-spacing: -.05em; }
 
 /* Code and what a terminal shows: the dark files of the landing page. */
-.vp-doc div[class*='language-'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 1.3rem 0; border-radius: 12px; overflow: hidden; background: var(--file); color: var(--white); font-variant-ligatures: none; box-shadow: inset 0 0 0 2px var(--around); }
+.vp-doc div[class*='language-'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 1.3rem 0; border-radius: 12px; overflow: hidden; background: var(--file); color: var(--white); font-variant-ligatures: none; box-shadow: inset 0 var(--top, 2px) 0 var(--around), inset 0 var(--bottom, -2px) 0 var(--around), inset var(--beside, 2px) 0 0 var(--around), inset calc(-1 * var(--beside, 2px)) 0 0 var(--around); }
 .vp-doc div[class*='language-'] > .lang { position: static; order: 1; display: flex; align-items: center; min-height: 44px; padding: .4rem 1.2rem; background: var(--white-12); color: var(--white); font: 600 .9rem/1.3 var(--vp-font-family-mono); overflow-wrap: anywhere; opacity: 1 !important; user-select: auto; }
 .vp-doc div[class*='language-'] > .lang:only-of-type { grid-column: 1; }
 .vp-doc div[class*='language-'] > button.copy { position: static; order: 2; width: auto; height: auto; min-width: 5.4em; padding: 0 1.1rem; border: 0; border-radius: 0; background: var(--white-12); color: var(--yellow); font: 700 .95rem/1 var(--vp-font-family-base); opacity: 1; }
@@ -37,17 +37,17 @@
 .in6 { --in: 8ch; }
 .in8 { --in: 10ch; }
 .typed { font-weight: 700; }
-.terminal b { color: var(--coral); font-weight: 700; }
+.terminal b { color: var(--coral); font-weight: 700; white-space: nowrap; }
 .terminal .pass { color: var(--sky); }
 .terminal .warns { color: var(--yellow); }
 /* What a command prints stands under the command, in the same window. */
-.vp-doc .terminal:has(+ .goes-on) { margin-bottom: 0; border-radius: 12px 12px 0 0; }
+.vp-doc .terminal:has(+ .goes-on) { --bottom: 0px; margin-bottom: 0; border-radius: 12px 12px 0 0; }
 .vp-doc .terminal:has(+ .goes-on) > pre { padding-bottom: .2rem; }
-.vp-doc .terminal + .goes-on { margin-top: 0; border-radius: 0 0 12px 12px; }
+.vp-doc .terminal + .goes-on { --top: 0px; margin-top: 0; border-radius: 0 0 12px 12px; }
 .vp-doc .goes-on > pre { padding-top: .5rem; }
 
 @media (max-width: 639px) {
-  .vp-doc div[class*='language-'] { margin-inline: calc(-1 * var(--side)); border-radius: 0 !important; box-shadow: inset 0 2px 0 var(--around), inset 0 -2px 0 var(--around); }
+  .vp-doc div[class*='language-'] { --beside: 0px; margin-inline: calc(-1 * var(--side)); border-radius: 0 !important; }
   .vp-doc div[class*='language-'] > .lang { padding-inline: var(--side); }
   .line { padding: 0 .7rem 0 calc(var(--side) + var(--in)); }
   .vp-doc li div[class*='language-'] { margin-left: calc(-1 * var(--side) - 1.35rem); }

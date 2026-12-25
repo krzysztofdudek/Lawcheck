@@ -101,6 +101,8 @@ const nameWord = (word: string): string =>
 // In a table a path or a name with dots goes on in the next line after one of its parts, so that a narrow column stays in the page.
 const partWord = (word: string): string => nameWord(word).replace(/(?<=\w[/._])(?=\w)/g, '<wbr>');
 
+const keepFlags = (html: string): string => html.replace(/(?<![\w-])\[?--[a-z][\w-]*/g, '<span class="flag">$&</span>');
+
 // Shiki sets the line feed between the lines. Inside its line, a line can be a block of its own, and a copy still holds the text of the file.
 function linesOf(html: string, content: string, terminal: boolean): string {
   const rows = content.split('\n');
@@ -108,7 +110,7 @@ function linesOf(html: string, content: string, terminal: boolean): string {
   const rowOf = (inner: string): string => {
     const row = rows[at++] ?? '';
     const typed = terminal && row.startsWith('$ ') ? ' typed' : '';
-    return `<span class="line in${depth(row)}${typed}">${terminal ? printed(inner) : inner}`;
+    return `<span class="line in${depth(row)}${typed}">${terminal ? keepFlags(printed(inner)) : inner}`;
   };
   return html
     .replace(/<\/span>\n(?=<span class="line">)/g, '\n</span>')
