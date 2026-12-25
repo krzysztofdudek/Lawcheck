@@ -94,7 +94,7 @@ function titleProblems(index) {
   const out = [];
   if (count(index, /<h1[\s>]/g) !== 1) out.push(`index.html has ${count(index, /<h1[\s>]/g)} h1 elements, not one`);
   const title = decode(/<title>([^<]*)<\/title>/.exec(index)?.[1] ?? '');
-  const named = /^Lawcheck\b/.test(title) && /architecture and rule checks for coding agents/i.test(title);
+  const named = /^Lawcheck\b/.test(title) && /your AI agent must follow your rules/i.test(title);
   if (!named || title.length > 60) out.push(`the title "${title}" does not start with Lawcheck, lacks the category or is over 60 characters`);
   const description = decode(metaOf(index, 'name', 'description')[0] ?? '');
   if (description.length < 70 || description.length > 160) out.push(`the description has ${description.length} characters, outside 70 to 160`);
@@ -122,7 +122,6 @@ const filesIn = (folder) =>
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'));
 
-// The styles of the page itself, then those of its files.
 function sheetsOf(dir) {
   const own = [...(readIn(dir, 'index.html') ?? '').matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => ({ path: 'index.html', text: match[1] }));
   if (!existsSync(join(dir, 'assets'))) return own;

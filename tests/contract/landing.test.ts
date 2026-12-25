@@ -76,7 +76,7 @@ test("test 780: control, a taken word and a name outside the allow-list are each
 
 const GOOD: Record<string, string | Buffer> = {
   'index.html': [
-    '<title>Lawcheck: architecture and rule checks for coding agents</title>',
+    '<title>Lawcheck: your AI agent must follow your rules</title>',
     '<meta name="description" content="Lawcheck checks your code against the architecture and rules you write down, and tells your coding agent which line breaks which rule.">',
     '<link rel="canonical" href="https://lawcheck.dev/">',
     '<meta property="og:type" content="website"><meta property="og:site_name" content="Lawcheck"><meta property="og:title" content="Lawcheck"><meta property="og:description" content="x"><meta property="og:url" content="https://lawcheck.dev/">',
