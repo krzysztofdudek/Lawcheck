@@ -17,8 +17,8 @@ const ALLOWED = new Set(Object.values(ALLOWED_NAMES).flat());
 
 const TAKEN = ['governance', 'trust', 'control', 'confidence', 'AI-native', 'guardrails'];
 
-// Codex's screen /hooks asks the user to trust the hooks of a plugin, so the landing page names that step in Codex's word.
-const NAMED_STEPS = ['trust them in /hooks'];
+// Codex's screen /hooks asks the user to trust the hook of a plugin, so docs/codex-cli.md and the landing page name that step in Codex's word.
+const NAMED_STEPS = ['trust it in `/hooks`'];
 
 const unescaped = (text: string): string => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
@@ -70,7 +70,7 @@ test('test 780: the sentences of the landing page in index.html, 404.html, llms.
 test("test 780: control, a taken word and a name outside the allow-list are each caught in a sentence, a span of code, a label and the title, and a block of code, a drawing, a filled place and Codex's step of trusting the hooks in /hooks are not", () => {
   const planted = '<title>Guardrails for Acme agents</title><p aria-label="Zork">Run <code>zork now</code>. You can trust it.</p>';
   assert.deepEqual(copyProblems('p', sentencesIn(planted)), ['p: the word trust', 'p: the word guardrails', 'p: the name zork', 'p: the name Guardrails', 'p: the name Acme', 'p: the name Zork']);
-  const quiet = '<pre>Acme trust</pre><svg><path d="M1 Acme"/></svg><p>{{pilot}} Codex asks you to trust them in /hooks.</p>\n```\nAcme\n```\n';
+  const quiet = '<pre>Acme trust</pre><svg><path d="M1 Acme"/></svg><p>{{pilot}} Codex asks you to trust it in <code>/hooks</code>.</p>\n```\nAcme\n```\n';
   assert.deepEqual(copyProblems('p', sentencesIn(quiet)), []);
 });
 
@@ -84,12 +84,11 @@ const GOOD: Record<string, string | Buffer> = {
     '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},{"@type":"SoftwareApplication","softwareVersion":"1.2.3"}]}</script>',
     '<meta name="robots" content="index, follow, max-image-preview:large">',
     '<style>@font-face{src:url(\'/assets/x/fonts/a.woff2\')}</style>',
-    '<main id="main" tabindex="-1"><h1>Your AI agent <br><span aria-hidden="true"></span><b>must</b> follow your&nbsp;rules.</h1><svg><use href="/assets/x/mark.svg#mark"/></svg>',
+    '<main id="main" tabindex="-1"><h1>Your AI agent <br><span aria-hidden="true"></span><b>must</b> follow your&nbsp;rules.</h1>',
     '<input type="radio" name="agent" id="agent-1" checked><label for="agent-1">Codex</label><div class="tab" data-for="Codex">',
     '<div class="copy"><pre><code><span class="l">npm install</span></code></pre><button type="button" data-copy aria-label="Copy">Copy</button></div></div>',
     '<span class="version">1.2.3</span></main>',
   ].join('\n'),
-  'assets/x/mark.svg': '<svg><path id="mark"/></svg>',
   'assets/x/fonts/a.woff2': 'a font',
   'og.png': png(1200, 630),
   '404.html': '<h1>This address has no page.</h1><a href="/">Lawcheck home</a>',
@@ -122,7 +121,7 @@ test('test 781: the check of the built landing page passes a page with its head,
   assert.deepEqual(built({ ...GOOD, 'vercel.json': '{' }), ['vercel.json is missing or does not parse']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace(/<meta name="twitter:card"[^>]*>/, '') }), ['index.html: twitter:card is [], not summary_large_image once']);
   assert.deepEqual(built({ ...GOOD, 'og.png': png(1200, 600) }), ['og.png is 1200 by 600, not 1200 by 630']);
-  assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml does not hold https://lawcheck.dev/', 'vercel.json is missing or does not parse', 'index.html loads /assets/x/mark.svg, and there is no such file', 'index.html loads /assets/x/fonts/a.woff2, and there is no such file']);
+  assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml does not hold https://lawcheck.dev/', 'vercel.json is missing or does not parse', 'index.html loads /assets/x/fonts/a.woff2, and there is no such file']);
 });
 
 test('test 2486: the check of the built landing page wants every address it loads on its own host and in the folder, a headline that reads must, every text and command open to a reader without JavaScript, and large previews of its picture, and names each fault planted in one (control)', () => {
@@ -134,7 +133,6 @@ test('test 2486: the check of the built landing page wants every address it load
   assert.deepEqual(withIndex((text) => text.replace('1.2.3</span></main>', '1.2.3</span>{{pilot}}</main>')), ['index.html has a place that the build did not fill']);
   assert.deepEqual(withIndex((text) => text.replace("url('/assets/x/fonts/a.woff2')", "url('https://fonts.googleapis.com/a')")), ['index.html loads https://fonts.googleapis.com/a from another host']);
   assert.deepEqual(built({ ...GOOD, 'assets/x/style.css': "@import url('https://fonts.googleapis.com/x');a{background:url(\"fonts/b.woff2\")}b{background:url(data:x)}" }), ['assets/x/style.css loads https://fonts.googleapis.com/x from another host', 'assets/x/style.css loads fonts/b.woff2, and there is no such file']);
-  assert.deepEqual(without('assets/x/mark.svg'), ['index.html loads /assets/x/mark.svg, and there is no such file']);
   assert.deepEqual(without('assets/x/fonts/a.woff2'), ['index.html loads /assets/x/fonts/a.woff2, and there is no such file']);
   assert.deepEqual(withIndex((text) => text.replace('<b>must</b>', 'may <b>must</b>')), ['the h1 reads "Your AI agent may must follow your rules.", not "Your AI agent must follow your rules."']);
   assert.deepEqual(withIndex((text) => text.replace('<div class="tab"', '<div hidden class="tab"')), ['index.html hides a part from a reader without JavaScript', 'the choice Codex has no commands']);

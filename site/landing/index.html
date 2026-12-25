@@ -42,8 +42,8 @@
 
   <section id="example" aria-labelledby="example-title">
     <div class="open">
-      <h2 id="example-title">The same story in real files.</h2>
-      <p>This is a small shop. Its refund rule, the agent's change and the answer of Lawcheck are below, whole.</p>
+      <h2 id="example-title">The same story, file by file.</h2>
+      <p>This is an example, a small shop. Its refund rule, the agent's change and the answer of Lawcheck are below, whole.</p>
     </div>
     <div class="halves">
       <div class="field rule">
@@ -55,7 +55,7 @@
         <h3>The agent's code</h3>
         <p>Three lines name the refund, and only line {{example:line}} sends the money. The file belongs to the business logic, not to billing.</p>
         <figure class="paper"><figcaption>{{example:file}}</figcaption>{{example:code}}</figure>
-        <figure class="paper said"><figcaption>What the agent said</figcaption><p class="big">“Done! All tests pass.”</p></figure>
+        <figure class="paper said"><figcaption>What the agent says</figcaption><p class="big">“Done! All tests pass.”</p></figure>
       </div>
     </div>
     <div class="field stop printed">
@@ -81,14 +81,16 @@
         <p class="aside">The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config.</p>
         <div>{{setup}}
           <div class="hint"><p>The agent asks you before it forbids a use the code already makes. Read the law before you commit it.</p>
-          <p>In Codex, type <code>$lawcheck:setup</code>. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
+          <p>In Codex, type <code>$lawcheck:setup</code>. Tell an agent without the plugin: Run <code>lawcheck docs agent-setup</code> and follow it. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
       <li><h3>Check before every commit</h3>
         <p class="aside">These commands make a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
         <p class="aside">Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the hook blocks every commit.</p>
         <div>{{hook}}
-          <div class="hint"><p>If you have hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook.</p></div></div></li>
+          <div class="hint"><p>The commands need a POSIX shell. On Windows, use Git Bash.</p>
+          <p>Commit <code>.githooks/pre-commit</code>, and run the last command again in each clone. Git does not copy that setting.</p>
+          <p>If you have hooks already, such as Husky's, the last command turns them off. Add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook instead.</p></div></div></li>
       <li><h3>Check every pull request</h3>
-        <p class="aside">The CI job also checks a change whose commits skipped the hook.</p>
+        <p class="aside">The CI job also checks a change whose commits skipped the hook. It runs the Lawcheck of your project, so run <code>npm install --save-dev lawcheck</code> there first.</p>
         <div class="tasks"><a href="{{doc:ci}}">Copy the CI job from the docs</a></div></li>
     </ol>
   </section>
@@ -100,13 +102,13 @@
       <div class="field rule">
         <h3>Which code may use which</h3>
         <p class="big">“Business logic may not use the HTTP handlers.”</p>
-        <p>This takes one line in the law: <code>may_use: [core]</code>. Lawcheck follows the imports and the other uses in your code to the files they reach. It names each one that the law does not allow.</p>
+        <p>The law holds your module boundaries and dependency rules. This one takes one line: <code>may_use: [core]</code>. Lawcheck follows the imports and the other uses in your code to the files they reach. It names the ones it finds that the law does not allow.</p>
         <p class="when">No AI model</p>
       </div>
       <div class="field script">
         <h3>What a small script can find</h3>
         <p class="big">“No <code>console.log</code> in the business logic.”</p>
-        <p>A script rule is a short JavaScript file of your own. It gets the syntax tree of each file, and Lawcheck runs it on your computer. The refund rule above is such a script.</p>
+        <p>A script rule is a short JavaScript file of your own. It can read the syntax tree of each file it judges, and Lawcheck runs it on your computer. The refund rule above is such a script.</p>
         <p class="when">No AI model</p>
       </div>
       <div class="field model">
@@ -148,11 +150,11 @@
     <dl class="facts way">
       <div><dt>In your agent</dt><dd><a href="{{doc:claude-code}}">Claude Code</a>, <a href="{{doc:codex-cli}}">Codex</a> and <a href="{{doc:copilot-cli}}">GitHub Copilot CLI</a> have a plugin. <a href="{{doc:other-agents}}">Any other agent</a> gets one line in its instructions file.</dd></div>
       <div><dt>In a git hook</dt><dd>A failed check stops the commit. Your agent reads which line broke which rule.</dd></div>
-      <div><dt>In CI</dt><dd><a href="{{doc:ci}}">The job</a> checks what a pull request changes. It needs no key and calls no model.</dd></div>
+      <div><dt>In CI</dt><dd><a href="{{doc:ci}}">The job</a> checks what a pull request changes, and the rules about the whole project. It needs no key and calls no model.</dd></div>
     </dl>
     <dl class="facts">
       <div><dt>In your code</dt><dd>Lawcheck reads {{languages}} languages: <span class="names">{{language-names}}.</span></dd></div>
-      <div><dt>On your&nbsp;computer</dt><dd>{{systems}}, with Node 24 or later. Without rules in plain words, Lawcheck needs no account and no network.</dd></div>
+      <div><dt>On your&nbsp;computer</dt><dd>{{systems}}, with {{node}}. Without rules in plain words, Lawcheck needs no account and no network.</dd></div>
       <div><dt>For free</dt><dd>Lawcheck costs nothing. It is open source under the {{license}}.</dd></div>
     </dl>
   </section>
@@ -185,12 +187,12 @@
     <div class="asked">
       <details><summary><h3>How do I make Claude Code follow my architecture rules?</h3></summary><p>Write the rules into the law of Lawcheck, and check them in a git hook and in CI. When your files break a rule, the commit fails, and Claude Code reads the file, the line and the reason. The plugin tells it about the law when a session starts.</p></details>
       <details><summary><h3>Why does my agent ignore <code>CLAUDE.md</code>?</h3></summary><p><code>CLAUDE.md</code> is text that the model reads when a session starts, and Claude Code does not check the code against it. A rule there is a request. Put the rules about files into a check that can fail, and keep the rest in <code>CLAUDE.md</code>.</p></details>
-      <details><summary><h3>Does Lawcheck call an AI model?</h3></summary><p>Only for rules in plain words, and only when you ask for it, as with <code>lawcheck check --review</code>. Lawcheck saves each pass in a file that you commit, and a changed file with no saved pass fails the check. Imports, other uses and script rules need no model, no key and no network.</p></details>
+      <details><summary><h3>Does Lawcheck call an AI model?</h3></summary><p>Only for rules in plain words, and only when you ask for it, as with <code>lawcheck check --review</code>. Lawcheck saves each pass in a file that you commit. When such a rule covers a changed file and no pass is saved, the check fails, unless the rule is <code>advisory</code>. Imports, other uses and script rules need no model, no key and no network.</p></details>
       <details><summary><h3>Does my code leave my computer?</h3></summary><p>Only for rules in plain words. Lawcheck then sends the file it judges, and the files your rule adds to it, to the provider you picked. With Ollama it stays on your own computer by default.</p></details>
       <details><summary><h3>What does Lawcheck cost?</h3></summary><p>Nothing. It is free and open source under the {{license}}. If you add rules in plain words, you pay the provider of the model you picked, or you run a local Ollama.</p></details>
       <details><summary><h3>Which coding agents does it work with?</h3></summary><p>Claude Code, Codex and GitHub Copilot CLI have a plugin. Any other agent that reads an instructions file gets one line: “{{other}}”</p></details>
       <details><summary><h3>Which programming languages does it read?</h3></summary><p>Lawcheck reads {{languages}} languages: {{language-names}}. One law can hold code in several of them.</p></details>
-      <details><summary><h3>How do I check architecture rules in CI?</h3></summary><p>Run <code>lawcheck check --base origin/main</code> in the job of the pull request. It judges the files that the branch changes, and it exits with 1 when the change breaks a rule. <a href="{{doc:ci}}">The docs have the whole job.</a></p></details>
+      <details><summary><h3>How do I check architecture rules in CI?</h3></summary><p>Run <code>lawcheck check --base origin/main</code> in the job of the pull request, with the whole git history fetched. It judges the files that the branch changes and the rules about the whole project, and it exits with 1 when the change breaks a rule. <a href="{{doc:ci}}">The docs have the whole job.</a></p></details>
       <details><summary><h3>Can I use it on an old code base?</h3></summary><p>Yes. The check fails on what a change brings, and older breaches are debt, which does not fail it. Some rules can fail on an older breach too: a rule in plain words and a script that reads files itself judge a changed file whole, and a rule about the whole project judges all of it.</p></details>
       <details><summary><h3>Can the agent change the rules?</h3></summary><p>Yes, an agent can edit any file of your repository. Lawcheck prints a note when a change edits the law that judges it, and CI can judge the change by the law of your main branch.</p></details>
     </div>

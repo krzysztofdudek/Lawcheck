@@ -52,6 +52,8 @@ export function llmsProblems(text, facts) {
   if (!lines.includes(`> ${facts.head.definition}`)) out.push('llms.txt does not say what Lawcheck is in the sentence of the page');
   const hasBlock = (commands) => text.includes(['```', ...commands, '```'].join('\n'));
   if (!hasBlock(facts.install)) out.push(`llms.txt does not give the install command ${facts.install.join('; ')}`);
+  if (!hasBlock([facts.setup])) out.push(`llms.txt does not give the command ${facts.setup}`);
+  if (!hasBlock(facts.hook)) out.push('llms.txt does not give the commands of the git hook');
   for (const [agent, commands] of Object.entries(facts.agents)) {
     if (!lines.includes(`### ${agent}`) || !hasBlock(commands)) out.push(`llms.txt does not name the agent ${agent} with its commands`);
   }

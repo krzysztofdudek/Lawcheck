@@ -1075,7 +1075,7 @@ What it gives up: the page no longer shows the refund rule, so README.md and `do
 
 ## 262. The first screen of the landing page says what the tool does
 
-lawcheck.dev opens with one sentence and three fields. The sentence is "Your AI agent must follow your rules.", and a crossed-out "may" stands before "must". The fields say "You write a rule.", "Your agent breaks it." and "Lawcheck stops it." The example in them is the refund rule of README.md. Below stand the files of that example, the start in four steps, the kinds of rules, where it runs, what it does not do, and questions. `site/landing/README.md` describes the files.
+lawcheck.dev opens with one sentence and three fields. The sentence is "Your AI agent must follow your rules.", and a crossed-out "may" stands before "must". The fields say "You write a rule.", "Your agent breaks it." and "Lawcheck stops it." The example in them is the refund rule of README.md. Below stand the files of that example, the start in five steps, the kinds of rules, where it runs, what it does not do, and questions. `site/landing/README.md` describes the files.
 
 This replaces decision 261. A visitor had to go through six slides and a question before that page said what the tool does. Krzysztof turned it down on 2026-12-25, because a visitor has to understand the picture at first glance. The same day he picked this design from twenty sketches. Decision 177 holds as it stands: the command, the check and the built folder keep their names, so no workflow changes.
 
@@ -1084,9 +1084,9 @@ This replaces decision 261. A visitor had to go through six slides and a questio
 - **The example is the one of README.md.** The build takes the law, the rule, the code and the output from there, and test 740 runs them. Test 2497 runs the four hook commands that the page gives. Git then makes no commit, so the page may say "Commit refused".
 - **The page keeps the day its words last changed.** `words.json` holds that day with a hash of the words, and the sitemap and the structured data give it. Git cannot give it, because the deploy clones only the last commit. The check fails when the words are others, and it names the command that writes the day.
 - **The questions stand once.** The build makes the structured data of the questions from the text a visitor reads. A search engine drops an answer that the page does not show.
-- **The styles stand in the page itself.** The first text then waits for one answer of the host. The fonts, the drawing and the icons stay files.
+- **The styles stand in the page itself.** The first text then waits for one answer of the host. The fonts and the icons stay files.
 - **The colors are the palette `poster` of `brand/tokens.json`.** The card uses it too. The documentation keeps dusk and paper.
 
 `layout/layout.mjs` opens the built page on 26 screens in Chromium, WebKit and Firefox, and names what overlaps, is cut off, runs out of its field or leaves a field empty. It takes the place of `play/play.mjs`. Playwright stays out of this repository, so a person runs it before a deploy of a changed page.
 
-What it gives up: Lawcheck no longer judges the page in front of the visitor, and its recorded outputs are gone. The one output on the page is that of README.md. A release has nothing to record for the page any more.
+What it gives up: Lawcheck no longer judges the page in front of the visitor, and its recorded outputs are gone. The page shows two outputs, that of README.md and that of docs/adopt-in-an-existing-repository.md, and the build takes both from there. A release has nothing to record for the page any more.

@@ -1,7 +1,8 @@
 // The pieces of the page that are drawn from facts: the example with its lines, the commands with a button that copies them, the choice of an agent and the tutorial.
 import { AUTHOR } from '../theme/seo.mjs';
-import { GITHUB } from '../theme/brand.ts';
+import { GITHUB, LINK } from '../theme/brand.ts';
 import { numberWord } from './facts.ts';
+import { inline } from './fragments.ts';
 
 export const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -49,18 +50,13 @@ export function copied(commands, what) {
   return `<div class="copy${commands.length > 1 ? ' many' : ''}"><pre><code>${text}</code></pre><button type="button" data-copy aria-label="Copy ${what}">Copy</button></div>`;
 }
 
-const NOTES = {
-  Codex: 'Codex runs the hooks of a plugin only after you trust them in /hooks. Type that in Codex. No session of Codex has run this plugin on macOS or Windows yet.',
-  'Copilot CLI': 'No session of Copilot CLI has run this plugin on macOS or Windows yet.',
-  'Another agent': 'Put this line into the instructions file of your agent. It needs no plugin.',
-};
-
 // Radio buttons choose the agent, so the choice works without a script and with the arrow keys.
-export function agentTabs(agents) {
+export function agentTabs(agents, notes) {
   const all = Object.entries(agents).map(([name, commands], at) => ({ name, commands, id: `agent-${at + 1}`, on: at === 0 ? ' checked' : '' }));
   const heads = all.map(({ name, id, on }) => `<input type="radio" name="agent" id="${id}"${on}><label for="${id}">${escape(name)}</label>`);
   const text = ({ name, commands }) => copied(commands, name === 'Another agent' ? 'the line for the instructions file' : `the commands for ${name}`);
-  const panel = (agent) => `<div class="tab" data-for="${escape(agent.name)}">${text(agent)}${NOTES[agent.name] ? `<p class="hint">${NOTES[agent.name]}</p>` : ''}</div>`;
+  const note = (name) => (notes[name] ? `<p class="hint">${inline(notes[name], 'docs/index.md', LINK.docs, GITHUB)}</p>` : '');
+  const panel = (agent) => `<div class="tab" data-for="${escape(agent.name)}">${text(agent)}${note(agent.name)}</div>`;
   return `${heads.join('')}${all.map(panel).join('')}`;
 }
 
@@ -81,7 +77,7 @@ export function factParts(shown) {
   return {
     ...exampleParts(shown.example),
     install: copied(shown.install, 'the install command'),
-    agents: agentTabs(shown.agents),
+    agents: agentTabs(shown.agents, shown.notes),
     setup: copied([shown.setup], 'the setup command'),
     hook: copied(shown.hook, 'the commands for the git hook'),
     guard: `${shown.check} || exit 1`,
@@ -93,6 +89,7 @@ export function factParts(shown) {
     languages: shown.languages.word,
     'language-names': shown.languages.names.map((name) => `<span>${escape(name)}</span>`).join(', '),
     systems: shown.head.systems,
+    node: shown.head.node,
     needs: shown.needs,
     gate: shown.gate,
     missed: shown.missed,
@@ -107,6 +104,10 @@ export function factParts(shown) {
     'llms:codex': codex.join('\n'),
     'llms:copilot': copilot.join('\n'),
     'llms:other': other.join('\n'),
+    'llms:codex-note': shown.notes.Codex,
+    'llms:copilot-note': shown.notes['Copilot CLI'],
+    'llms:setup': shown.setup,
+    'llms:hook': shown.hook.join('\n'),
     definition: shown.head.definition,
     github: shown.links.github,
     issues: `${shown.links.github}/issues`,

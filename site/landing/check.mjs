@@ -40,9 +40,7 @@ export function tutorialProblems(index, dir, chapters) {
 const EMBEDDED = /<(?:script|img|source|iframe)\b[^>]*\bsrc="([^"]+)"/g;
 const LINKED = /<link rel="(?:stylesheet|preload|modulepreload|icon|apple-touch-icon)"[^>]*\bhref="([^"]+)"/g;
 
-const DRAWN = /<use href="([^"#]+)#/g;
-
-const loadedBy = (html) => [EMBEDDED, LINKED, DRAWN].flatMap((pattern) => [...html.matchAll(pattern)].map((match) => match[1]));
+const loadedBy = (html) => [EMBEDDED, LINKED].flatMap((pattern) => [...html.matchAll(pattern)].map((match) => match[1]));
 const isElsewhere = (address) => /^(?:https?:)?\/\//.test(address);
 
 // What a browser asks for on its own: each address in the page and in its stylesheets lies in the folder, and none is on another host.

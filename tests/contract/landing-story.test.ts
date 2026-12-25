@@ -6,7 +6,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { CLI, GIT_ENV, git, inTemp, newRepository, write } from '../acceptance/helpers.ts';
 import { build, filled, site } from '../../site/landing/build.mjs';
 import { dayProblems, phoneProblems, problems, siteProblems } from '../../site/landing/check.mjs';
-import { exampleOf, facts, languagesOf, pilotOf } from '../../site/landing/facts.ts';
+import { exampleOf, facts, languagesOf, needsOf, pilotOf } from '../../site/landing/facts.ts';
 import { copied } from '../../site/landing/parts.mjs';
 import { dated, dateProblems, hashOf, plain, questionsOf, typeset, wordsOf } from '../../site/landing/words.mjs';
 import { read } from './landing-bench.ts';
@@ -23,9 +23,12 @@ test('test 2491: the build of the landing page stops at a place with no fact, at
   assert.throws(() => languagesOf('It reads uses in four languages: Go, C# and C++.'), { message: 'site/landing: README.md says four languages and lists 3' });
   assert.throws(() => languagesOf('It reads Go.'), { message: 'site/landing: README.md no longer lists the languages after "in <number> languages:"' });
 
+  assert.deepEqual(needsOf('Lawcheck 1.2.3 runs on Node 24 or later with git 2.34 or later, on Linux and macOS.'), { node: 'Node 24 or later', git: 'git 2.34 or later', systems: 'Linux and macOS' });
+  assert.throws(() => needsOf('Lawcheck runs on Node 24.'), { message: 'site/landing: docs/support.md no longer says "runs on Node … with git …, on …": Lawcheck runs on Node 24.' });
+
   const sessions = [{ arm: 'a', apiImports: ['x'] }, { arm: 'a', apiImports: [] }, { arm: 'b', apiImports: ['x'] }];
   const said = 'In a pilot, 1 of 2 sessions did it (<a href="https://x/">one of them</a>).';
-  assert.deepEqual(pilotOf(said, sessions), { linked: said, sentence: 'In a pilot, 1 of 2 sessions did it.', reached: [true, false] });
+  assert.deepEqual(pilotOf(said, sessions), { linked: said, reached: [true, false] });
   assert.throws(() => pilotOf(said, sessions.slice(1)), { message: `site/landing: film/pilot.json counts 0 of 1 sessions, and README.md says: ${said}` });
 });
 

@@ -12,7 +12,7 @@ const attribute = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&
 const pair = ([key, value]) => (value === '' ? ` ${key}` : ` ${key}="${attribute(value)}"`);
 const tag = ([name, attributes]) => `<${name}${Object.entries(attributes).map(pair).join('')}>`;
 
-const software = ({ definition, version, systems, date: released }) => ({
+const software = ({ definition, version, systems, node, git, date: released }) => ({
   '@type': 'SoftwareApplication',
   '@id': SOFTWARE_ID,
   isPartOf: ref(SITE),
@@ -25,7 +25,7 @@ const software = ({ definition, version, systems, date: released }) => ({
   operatingSystem: systems.replace(' and ', ', '),
   softwareVersion: version,
   dateModified: released,
-  softwareRequirements: 'Node 24 or later, git 2.34 or later',
+  softwareRequirements: `${node}, ${git}`,
   softwareHelp: { '@type': 'CreativeWork', url: CANONICAL.docs },
   releaseNotes: `${CANONICAL.docs}changelog.html`,
   license: `https://spdx.org/licenses/${manifest.license}.html`,

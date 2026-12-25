@@ -28,7 +28,7 @@ When a session starts, the plugin tells the agent how to work with the law.
 
 ### Codex
 
-Codex runs the hooks of a plugin after you trust them in /hooks. No session of Codex has run this plugin on macOS or Windows yet.
+{{llms:codex-note}}
 
 ```
 {{llms:codex}}
@@ -36,7 +36,7 @@ Codex runs the hooks of a plugin after you trust them in /hooks. No session of C
 
 ### Copilot CLI
 
-When a session starts, the plugin tells the agent how to work with the law. No session of Copilot CLI has run this plugin on macOS or Windows yet.
+When a session starts, the plugin tells the agent how to work with the law. {{llms:copilot-note}}
 
 ```
 {{llms:copilot}}
@@ -49,6 +49,26 @@ Any other agent gets one line in its instructions file.
 ```
 {{llms:other}}
 ```
+
+## Let the agent write the first law
+
+Type this in Claude Code or Copilot CLI. In Codex, type `$lawcheck:setup`. Tell an agent without the plugin: Run `lawcheck docs agent-setup` and follow it. Read the law before you commit it.
+
+```
+{{llms:setup}}
+```
+
+## Check before every commit
+
+These commands make a git hook. They need a POSIX shell: on Windows, use Git Bash. Put the name of your main branch in place of `main`. Commit `.githooks/pre-commit`, and run the last command again in each clone, because git does not copy that setting. If you have hooks already, the last command turns them off. Add only this line to your own pre-commit hook instead: {{guard}}
+
+```
+{{llms:hook}}
+```
+
+## Check every pull request
+
+Run `lawcheck check --base origin/main` in the job of the pull request, with the whole git history fetched. The documentation has the whole job, which runs Lawcheck as a dev dependency of the project: {{doc:ci}}
 
 ## Documentation: start
 

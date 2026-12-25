@@ -276,6 +276,8 @@ test('test 1512: llms.txt of the landing page says what Lawcheck is, how to inst
   assert.deepEqual(llmsProblems(text.replace(/\n- \[npm\][^\n]*/, ''), shown), ['llms.txt does not link npm at https://www.npmjs.com/package/lawcheck']);
   assert.deepEqual(llmsProblems(text.replace('### Codex\n', ''), shown), ['llms.txt does not name the agent Codex with its commands']);
   assert.deepEqual(llmsProblems(text.replace('npm install --global lawcheck', 'npm i lawcheck'), shown), ['llms.txt does not give the install command npm install --global lawcheck']);
+  assert.deepEqual(llmsProblems(text.replace('```\n/lawcheck:setup', '```\n/setup'), shown), ['llms.txt does not give the command /lawcheck:setup']);
+  assert.deepEqual(llmsProblems(text.replace('chmod +x', 'chmod'), shown), ['llms.txt does not give the commands of the git hook']);
   assert.deepEqual(llmsProblems(text.replace(`> ${shown.head.definition}`, '> A tool.'), shown), ['llms.txt does not say what Lawcheck is in the sentence of the page']);
   assert.deepEqual(llmsProblems(null, shown), ['llms.txt is missing']);
 

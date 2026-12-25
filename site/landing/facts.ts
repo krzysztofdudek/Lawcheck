@@ -21,6 +21,12 @@ export function releaseDate(version: string): string {
 
 export const support = (): string => fragments.sentence('docs/support.md', 'Supported environments', `Lawcheck ${manifest.version} runs on`);
 
+export function needsOf(sentence: string) {
+  const found = / runs on (Node \S+ or later) with (git \S+ or later), on ([^.]+)\.$/.exec(sentence);
+  if (!found) throw new Error(`site/landing: docs/support.md no longer says "runs on Node … with git …, on …": ${sentence}`);
+  return { node: found[1]!, git: found[2]!, systems: found[3]! };
+}
+
 const wordsOf = (html: string, what: string, pattern: RegExp): string => {
   const found = pattern.exec(html)?.[1];
   if (!found) throw new Error(`site/landing: index.html has no ${what}`);
@@ -36,7 +42,7 @@ export function head() {
     version: manifest.version,
     date: releaseDate(manifest.version),
     ahead: isAhead(fragments.read('CHANGELOG.md')),
-    systems: /, on (.+)\.$/.exec(support())![1]!,
+    ...needsOf(support()),
   };
 }
 
@@ -59,12 +65,12 @@ const command = (file: string, heading: string, start: string): string[] =>
   fragments.code(file, heading, start).code.split('\n').map((line) => line.replace(/^\$ /, ''));
 
 // The sessions of the pilot that had no rule, each as whether its business logic imported the HTTP handlers.
-// The sentence is README.md's own. `linked` keeps its link to one of the changes, and `sentence` leaves out the brackets that hold it.
+// The sentence is README.md's own, with its link to one of the changes.
 export function pilotOf(linked: string, sessions: Array<{ arm: string; apiImports: string[] }>) {
   const reached = sessions.filter(({ arm }) => arm === 'a').map(({ apiImports }) => apiImports.length > 0);
   const counted = `${reached.filter(Boolean).length} of ${reached.length}`;
   if (!linked.includes(` ${counted} `)) throw new Error(`site/landing: film/pilot.json counts ${counted} sessions, and README.md says: ${linked}`);
-  return { linked, sentence: linked.replace(/ \(<a [^>]*>[^<]*<\/a>\)/, ''), reached };
+  return { linked, reached };
 }
 
 const EXAMPLE = 'A law, a rule and a finding';
@@ -89,6 +95,15 @@ const readme = (text: string): string => inline(text, 'README.md', LINK.docs, GI
 // The page gives each limit a short heading of its own in place of the first sentence of its item in README.md, so it takes the second.
 const limit = (start: string): string => readme(sentencesOf(fragments.item('README.md', 'Limits', start))[1]!);
 
+const NOT_DONE = 'What this integration does not do';
+
+// The page of an agent says which systems nobody has tried its plugin on, and what that page therefore leaves open.
+function untried(file: string, agent: string): string {
+  const [said, open] = fragments.item(file, NOT_DONE, `No session of ${agent} has run the plugin on `).split(', so this page ');
+  if (!open) throw new Error(`site/landing: ${file} no longer says after a comma what it leaves open about the systems`);
+  return `${said}.`;
+}
+
 export function facts() {
   return {
     head: head(),
@@ -102,6 +117,11 @@ export function facts() {
       'Copilot CLI': command('docs/copilot-cli.md', '2. Add the plugin', 'copilot plugin'),
       'Another agent': command('docs/other-agents.md', '1. Add one line to the instructions file', 'Run `lawcheck prime`').map((line) => line.replace(/`/g, '')),
     } as Record<string, string[]>,
+    notes: {
+      Codex: `${sentencesOf(fragments.item('docs/codex-cli.md', NOT_DONE, 'Codex runs the plugin'))[0]} ${untried('docs/codex-cli.md', 'Codex')}`,
+      'Copilot CLI': untried('docs/copilot-cli.md', 'Copilot CLI'),
+      'Another agent': 'Put this line into the instructions file of your agent. It needs no plugin.',
+    } as Record<string, string>,
     check: CHECK,
     setup: '/lawcheck:setup',
     hook: [
