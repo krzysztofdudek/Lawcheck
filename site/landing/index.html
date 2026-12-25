@@ -11,7 +11,7 @@
 <body>
 <a class="skip" href="#main">Skip to the text</a>
 <header class="bar">
-  <a class="name" href="/">{{logo}}Lawcheck</a>
+  <a class="name" href="/">Lawcheck</a>
   <nav aria-label="Lawcheck"><a href="#start">Start</a><a href="{{doc:index}}">Docs</a><a href="{{github}}">GitHub</a></nav>
 </header>
 
@@ -79,15 +79,14 @@
         </div></li>
       <li><h3>Let the agent write the first law</h3>
         <p class="aside">The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config.</p>
+        <p class="aside">It asks you before it forbids a use the code already makes. Read the law before you commit it.</p>
         <div>{{setup}}
-          <p>Type this in Claude Code or Copilot CLI. In Codex, type <code>$lawcheck:setup</code>.</p>
-          <p>The agent asks you before it forbids a use the code already makes. It changes nothing outside <code>.lawcheck/</code>, except a CI job you ask for. Read the law it writes before you commit it.</p></div>
-        <p class="aside">You would rather write it by hand? The <a href="{{doc:quick-start}}">quick start</a> takes you to a first finding with no agent.</p></li>
+          <div class="hint"><p>In Codex, type <code>$lawcheck:setup</code>. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
       <li><h3>Check before every commit</h3>
         <p class="aside">These commands make a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
-        <p class="aside">Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the check stops with exit code 2, and the hook then blocks every commit.</p>
         <div>{{hook}}
-          <p>If your repository has hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook. The last command would switch yours off.</p></div>
+          <div class="hint"><p>Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the hook blocks every commit.</p>
+          <p>If you have hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook.</p></div></div>
         <p class="aside">Then add <a href="{{doc:ci}}">the CI job</a>. It checks each pull request, also one whose commits skipped the hook.</p></li>
     </ol>
   </section>
@@ -200,21 +199,21 @@
 <footer class="field end" aria-labelledby="end-title">
   <div class="ask"><h2 id="end-title">What do you want to do?</h2>
   <a href="{{doc:index}}">Read all the documentation</a></div>
-  <h3>Set it up</h3>
+  <div class="two ways"><div><h3>Set it up</h3>
   <ul class="tasks">
     <li><a href="{{doc:quick-start}}">Break a first rule by hand</a></li>
     <li><a href="{{doc:agent-setup}}">Let your agent write the first law</a></li>
     <li><a href="{{doc:adopt-in-an-existing-repository}}">Bring rules into old code</a></li>
     <li><a href="{{doc:ci}}">Check pull requests in CI</a></li>
-  </ul>
-  <h3>Write a rule</h3>
-  <ul class="tasks kinds">
+  </ul></div>
+  <div><h3>Write a rule</h3>
+  <ul class="tasks">
     <li><a class="rule" href="{{doc:forbid-a-use}}">Forbid one layer to use another</a></li>
     <li><a class="script" href="{{doc:write-a-script-rule}}">Write a script rule</a></li>
     <li><a class="model" href="{{doc:write-a-reviewer-rule}}">Write a rule in plain words</a></li>
-  </ul>
+  </ul></div></div>
   <div class="made">
-    <p>{{work}}</p>
+    <div class="sign">{{logo}}<p>{{work}}</p></div>
     <div>
     <p>Made by {{author}}. <span class="keep">Lawcheck {{version}}</span>, {{license}}.</p>
     <p class="links"><a href="{{github}}">GitHub</a><a href="{{issues}}">Report a problem</a><a href="{{npm}}">npm</a><a href="{{doc:changelog}}">Changelog</a></p>
