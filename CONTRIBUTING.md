@@ -61,7 +61,6 @@ The release goes out in this order. The marketplace names the plugin by the tag 
    - the text of the marketplace. The block `marketplace-manifest-next` of `tests/expected/examples.md` is copied over the block `marketplace-manifest` there, and its two descriptions into `.claude-plugin/marketplace.json`, since until then both describe the plugin of the release before;
    - the version that the pages name: the first line of `docs/support.md`, which the landing page takes, "This page describes" in `docs/install.md`, and in `docs/commands.md` the output of `--version` and the law that `init` writes ([decision 161](design/decisions.md#161-a-release-moves-the-version-its-pages-show));
    - `docs/upgrade.md`, which leads from the release before to this one;
-   - `site/landing/record.json`, the outputs that the landing page shows: `npm run build`, then `node site/landing/record.mjs` makes them again with the new version. It calls no model. The build of the page and test 2487 are red until then ([site/landing/README.md](site/landing/README.md#change-it));
    - `film/hero/README.md`, once the new build has printed the lines of the hero again;
    - the version in the block `plugin-manifest` of `tests/expected/examples.md` and in the tests that hold the output of `--version`;
    - the results of the four points below in `tests/release/results.json`.

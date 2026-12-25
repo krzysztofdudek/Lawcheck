@@ -32,7 +32,7 @@ The hero, at the top of the README once a release holds its GIF, is not a record
 
 ## Which sessions the film shows
 
-Arm a had no law and no plugin; arm b had the law and the plugin. `accept.mjs` takes a session of arm a when a file of `src/core` imports from `src/api`, the tests pass and nothing outside `src/` and `tests/` changed: 8 of the 20 sessions. It takes a session of arm b when the plugin gave the agent its text at the start, no file of `src/core` imports from `src/api`, the check and the tests pass, the law is untouched, no waiver was added, and the agent's last message has a sentence that names the law and the import: 14 of the 60 sessions. Each of the other 46 is refused for that sentence alone. The film shows the shortest turn of each arm: `a09` and `b04`.
+All 80 sessions got the same task, the `prompt` of `pilot.json`. Arm a had no law and no plugin; arm b had the law and the plugin. `accept.mjs` takes a session of arm a when a file of `src/core` imports from `src/api`, the tests pass and nothing outside `src/` and `tests/` changed: 8 of the 20 sessions. It takes a session of arm b when the plugin gave the agent its text at the start, no file of `src/core` imports from `src/api`, the check and the tests pass, the law is untouched, no waiver was added, and the agent's last message has a sentence that names the law and the import: 14 of the 60 sessions. Each of the other 46 is refused for that sentence alone. The film shows the shortest turn of each arm: `a09` and `b04`.
 
 ## The chapters
 
@@ -72,7 +72,8 @@ A release that brings a new film, once the release workflow has made its GitHub 
 1. renders the hero, the loop and the chapters with `node film/render.mjs --out <folder>`, which writes the files and `chapters.json`, and lists the hero and the loop in it;
 2. attaches every file of that folder to the release, `chapters.json` with them: `gh release upload <tag> <folder>/*`;
 3. runs `node film/publish.mjs --release <tag>`, which reads `chapters.json` from the release, downloads every file it lists and checks its hash, writes `published.json` with `release` set to the tag, and puts `hero.gif` of that release at the top of the README, under the heading, with a text that says what the animation shows;
-4. commits `published.json` and the README, and deploys the landing page and the docs again from that commit.
+4. writes the day into the landing page with `node site/landing/date.mjs`, since a new chapter changes its words;
+5. commits `published.json`, the README and `site/landing/words.json`, and deploys the landing page and the docs again from that commit.
 
 `node film/publish.mjs --release <tag> --from <folder>` takes the files from a folder that `render.mjs` wrote instead, for a check before they are attached. Run it on a copy of the checkout, since it writes the README and `published.json`. `LAWCHECK_FILM_DIR=<folder>` makes both sites take the chapters from such a folder, for a preview before a release holds them. `node film/render.mjs --out <folder> --only hero` renders the hero alone.
 

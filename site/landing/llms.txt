@@ -1,10 +1,13 @@
 # Lawcheck
 
-> {{description}}
+> {{definition}}
 
-- When it checks: In a git hook, in CI, and when you or your agent run lawcheck check.
+- When it checks: In a git hook, in CI, and when you or your agent run lawcheck check. A failed check exits with 1, so git makes no commit and the CI job fails.
+- What a rule can say: Which layer or module may use which (dependency rules and module boundaries), what a small script of yours finds in the code, or a question in plain words that a model judges.
+- What the agent gets: The file, the line, the rule and its reason, and the next step.
 - Where: One law reads imports and other uses in {{languages}} languages, from TypeScript and Python to Go and Java. The documentation names the forms it misses: {{doc:languages}}
-- Price: Free and open source under the {{license}}. It runs on your machine.
+- Old code: The check fails on what a change brings, and older breaches are debt. A rule in plain words and a script that reads files itself judge a changed file whole, and a rule about the whole project knows no debt.
+- Price: Free and open source under the {{license}}. It runs on your machine, on {{systems}}. {{needs}}
 - AI model: Only for rules written in prose, when you ask for it, as with --review, through a provider you pick and pay for, or a local Ollama.
 
 ## Install the tool
@@ -25,7 +28,7 @@ When a session starts, the plugin tells the agent how to work with the law.
 
 ### Codex
 
-Codex runs the hooks of a plugin after you trust them in /hooks.
+{{llms:codex-note}}
 
 ```
 {{llms:codex}}
@@ -33,7 +36,7 @@ Codex runs the hooks of a plugin after you trust them in /hooks.
 
 ### Copilot CLI
 
-When a session starts, the plugin tells the agent how to work with the law.
+When a session starts, the plugin tells the agent how to work with the law. {{llms:copilot-note}}
 
 ```
 {{llms:copilot}}
@@ -47,8 +50,62 @@ Any other agent gets one line in its instructions file.
 {{llms:other}}
 ```
 
+## Let the agent write the first law
+
+Type this in Claude Code or Copilot CLI. In Codex, type `$lawcheck:setup`. Tell an agent without the plugin: Run `lawcheck docs agent-setup` and follow it. Read the law before you commit it.
+
+```
+{{llms:setup}}
+```
+
+## Check before every commit
+
+These commands make a git hook. They need a POSIX shell: on Windows, use Git Bash. Put the name of your main branch in place of `main`. Commit `.githooks/pre-commit`, and run the last command again in each clone, because git does not copy that setting. If you have hooks already, the last command turns them off. Add only this line to your own pre-commit hook instead: {{guard}}
+
+```
+{{llms:hook}}
+```
+
+## Check every pull request
+
+Run `lawcheck check --base origin/main` in the job of the pull request, with the whole git history fetched. The documentation has the whole job, which runs Lawcheck as a dev dependency of the project: {{doc:ci}}
+
+## Documentation: start
+
+- [Quick start]({{doc:quick-start}}): a first finding by hand, with no agent
+- [Let a coding agent write the first law]({{doc:agent-setup}}): what /lawcheck:setup does
+- [Concepts]({{doc:concepts}}): the law, a type, a rule, a finding and debt
+- [Lawcheck and the tools you already use]({{doc:other-tools}}): linters, `CLAUDE.md` and `AGENTS.md`, and when to keep them
+
+## Documentation: rules
+
+- [Forbid one layer to use another]({{doc:forbid-a-use}}): module boundaries with may_use
+- [Write a script rule]({{doc:write-a-script-rule}}): a JavaScript rule that can read the syntax tree
+- [Write a reviewer rule]({{doc:write-a-reviewer-rule}}): a rule in plain words that a model judges
+- [Bring a law into an existing repository]({{doc:adopt-in-an-existing-repository}}): how old breaches stay as debt
+- [Waivers]({{doc:waivers}}): one line that may break one rule, with its reason
+
+## Documentation: agents and CI
+
+- [Lawcheck in Claude Code]({{doc:claude-code}})
+- [Lawcheck in Codex]({{doc:codex-cli}})
+- [Lawcheck in GitHub Copilot CLI]({{doc:copilot-cli}})
+- [Other coding agents]({{doc:other-agents}})
+- [CI and git hooks]({{doc:ci}}): the hook and the whole job of a pull request
+
+## Documentation: reference
+
+- [The commands]({{doc:commands}})
+- [The law file]({{doc:law}})
+- [Script rules]({{doc:script-rules}})
+- [Reviewer rules]({{doc:reviewer-rules}})
+- [Languages and uses]({{doc:languages}}): the forms of use that Lawcheck reads in each language
+- [Questions]({{doc:questions}})
+
 ## Links
 
 - [Documentation]({{doc:index}})
+- [Every page of the documentation, with a description]({{llms:pages}})
 - [GitHub]({{github}})
+- [Report a problem]({{issues}})
 - [npm]({{npm}})

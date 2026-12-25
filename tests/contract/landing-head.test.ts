@@ -6,14 +6,16 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { parse } from 'yaml';
 import { ROOT } from '../harness/sets.ts';
-import { graphProblems, llmsProblems, phoneProblems } from '../../site/landing/check.mjs';
+import { graphProblems, llmsProblems } from '../../site/landing/check-data.mjs';
+import { phoneProblems } from '../../site/landing/check.mjs';
 import { site } from '../../site/landing/build.mjs';
 import { facts } from '../../site/landing/facts.ts';
 import { articleProblems, problems as docsCardProblems, llmsProblems as docsLlmsProblems } from '../../site/check-docs-card.mjs';
 import { CARD, cardHead, cardProblems, pngProblems, twitterHead, twitterProblems } from '../../site/theme/card.mjs';
 import { AUTHOR, authorProblems, copyIcons, icoOf, iconFileProblems, iconHead, iconLinkProblems, pngOf } from '../../site/theme/seo.mjs';
-import { CATEGORY, FINDING, og } from '../../site/theme/og.mjs';
+import { CATEGORY, FINDING, HEADLINE, og } from '../../site/theme/og.mjs';
 import { Fragments, isAhead } from '../../site/landing/fragments.ts';
+import { plain } from '../../site/landing/words.mjs';
 import { cardTags, pages, png, read } from './landing-bench.ts';
 
 test('test 891: the card of the landing page and of the documentation is a PNG of 1200 by 630 pixels under 300 KB that the pages name by its full address with its text, and each fault planted in the file or in a page is named (control)', () => {
@@ -48,8 +50,11 @@ test('test 891: the check of the built documentation names a page without the ca
     rmSync(dir, { recursive: true, force: true });
   }
   assert.ok(read('README.md').includes(`${FINDING.place}  ${FINDING.code}  ${FINDING.text}`), 'the finding of the card is a line of README.md');
-  const html = og(JSON.parse(read('brand/tokens.json')), { interFont: '/a.woff2', monoFont: '/b.woff2', markFile: join(ROOT, 'brand/mark.svg') });
+  const html = og(JSON.parse(read('brand/tokens.json')), { headFont: '/a.woff2', monoFont: '/b.woff2', markFile: join(ROOT, 'brand/mark.svg') });
   for (const text of [CATEGORY, FINDING.place, FINDING.code, FINDING.text]) assert.ok(html.includes(text), text);
+  const headline = /<div class="head">([\s\S]*?)<\/div>/.exec(html)![1]!.replace('<span class="may">may</span>', '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.equal(headline.trim(), HEADLINE.join(' '));
+  assert.ok(CARD.alt.includes(`"${HEADLINE.join(' ')}"`) && read('site/landing/check.mjs').includes(`'${HEADLINE.join(' ')}'`), 'the card, its alt text and the page say the same headline');
 });
 
 const SHEET = [
@@ -79,7 +84,7 @@ test('test 892: the check of the built landing page passes a stylesheet that sta
   assert.deepEqual(sheetProblems(broken), [320, 360, 390].map((width) => `at ${width} px .pair keeps 2 columns (minmax(0,5fr) minmax(0,7fr)), so its blocks stand side by side on a phone`));
   assert.deepEqual(sheetProblems(SHEET.replace('max-width:860px', 'max-width:300px')), [320, 360, 390].flatMap((width) => [`at ${width} px .pair keeps 2 columns (minmax(0,5fr) minmax(0,7fr)), so its blocks stand side by side on a phone`, `at ${width} px .cards keeps 3 columns (repeat(3,minmax(0,1fr))), so its blocks stand side by side on a phone`]));
   assert.deepEqual(sheetProblems(SHEET.replace('max-width:860px', 'min-width:861px')), sheetProblems(SHEET.replace('max-width:860px', 'max-width:300px')));
-  assert.deepEqual(sheetProblems(null), ['assets has no stylesheet']);
+  assert.deepEqual(sheetProblems(null), ['the page has no styles']);
 });
 
 test('test 1009: the finding on the card and in its alt text is the whole line that README.md shows, and the alt text says it is the first line of a finding (issue 244)', () => {
@@ -125,6 +130,17 @@ test('test 1140: the redirect file of the landing sends /docs, /docs/ and /docs/
   }
 });
 
+test('test 2500: the host of the landing page lets a browser keep the icons and the card for a day and the files of assets/ for a year, and names no such time for the page, its data and llms.txt, which change under one address (control)', () => {
+  const { headers } = JSON.parse(read('site/landing/public/vercel.json')) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
+  const kept = (path: string): string[] => headers.filter(({ source }) => new RegExp(`^${source}$`).test(path)).flatMap((rule) => rule.headers.filter(({ key }) => key === 'Cache-Control').map(({ value }) => value));
+  const { texts } = site();
+  const icons = [...texts['index.html']!.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((match) => match[1]!);
+  assert.equal(icons.length, 4);
+  for (const path of [...icons, '/og.png']) assert.deepEqual(kept(path), ['public, max-age=86400, stale-while-revalidate=604800'], path);
+  assert.deepEqual(kept('/assets/x/mark.svg'), ['public, max-age=31536000, immutable']);
+  for (const path of ['/', '/404.html', '/llms.txt', '/robots.txt', '/sitemap.xml']) assert.deepEqual(kept(path), [], path);
+});
+
 test('test 1426: the first contact opens with one sentence: README.md, docs/index.md, package.json and the description of the landing page start with it, and README.md, docs/index.md and the landing page each show a law with may_use and a script rule, the rule file, and a finding of each', () => {
   const opener = "Write your architecture rules once, and stop reading your agent's code to enforce them.";
   const fragments = new Fragments(ROOT);
@@ -150,12 +166,10 @@ test('test 1426: the first contact opens with one sentence: README.md, docs/inde
     assert.ok(output.includes(`  error[${id}]  `), `${page}: a finding of ${id}`);
   }
   const landing = texts['index.html']!.replace(/<[^>]+>/g, '');
-  const law = parse(read('site/landing/law/law.yaml')) as { types: { part: { may_use: string[]; rules: string[] } } };
-  assert.ok(law.types.part.may_use.length > 0 && law.types.part.rules.includes('typed-by-hand'), 'one type of the law of the landing page has may_use and a script rule');
-  const shows = (text: string): boolean => landing.includes(text.trimEnd().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
-  for (const file of ['law.yaml', 'rules/typed-by-hand.mjs']) assert.ok(shows(read(`site/landing/law/${file}`)), `the landing page shows the whole ${file} of its law`);
+  const shows = (text: string): boolean => landing.includes(text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+  for (const start of ['lawcheck: 0.1.0', 'export async function check', "import { toReply }", '$ lawcheck check']) assert.ok(shows(fragments.code('README.md', 'A law, a rule and a finding', start).code), `the landing page shows the whole block of README.md that starts with ${start}`);
   assert.match(landing, /  error\[forbidden-use\]  /, 'the landing page: a finding of may_use');
-  assert.match(landing, /  error\[typed-by-hand\]  /, 'the landing page: a finding of typed-by-hand');
+  assert.match(landing, /  error\[no-refunds\]  /, 'the landing page: a finding of no-refunds');
 });
 
 const tagsOf = (head: unknown[]): string =>
@@ -249,14 +263,22 @@ test('test 1512: llms.txt of the landing page says what Lawcheck is, how to inst
   const shown = facts();
   const text = site().texts['llms.txt']!;
   assert.deepEqual(llmsProblems(text, shown), []);
-  assert.ok(text.startsWith(`# Lawcheck\n\n> ${shown.head.description}\n`), text);
+  assert.ok(text.startsWith(`# Lawcheck\n\n> ${shown.head.definition}\n`), text);
+  assert.ok(shown.head.definition.startsWith('Lawcheck is an open-source command-line tool that checks '), shown.head.definition);
+  const page = site().texts['index.html']!;
+  assert.equal(plain(/<p class="is">([\s\S]*?)<\/p>/.exec(page)![1]!), shown.head.definition, 'the page shows the sentence');
+  assert.equal(page.split(JSON.stringify(shown.head.definition)).length - 1, 2, 'the data gives the sentence for the site and for the tool');
   assert.ok(text.includes('\n```\nnpm install --global lawcheck\n```\n'), text);
-  for (const agent of ['Claude Code', 'Codex', 'Copilot CLI']) assert.ok(text.includes(`\n### ${agent}\n`), agent);
-  for (const link of ['https://docs.lawcheck.dev/', 'https://github.com/krzysztofdudek/Lawcheck', 'https://www.npmjs.com/package/lawcheck']) assert.ok(text.includes(`](${link})\n`), link);
+  for (const agent of ['Claude Code', 'Codex', 'Copilot CLI', 'Another agent']) assert.ok(text.includes(`\n### ${agent}\n`), agent);
+  for (const link of ['https://docs.lawcheck.dev/', 'https://github.com/krzysztofdudek/Lawcheck', 'https://www.npmjs.com/package/lawcheck', 'https://github.com/krzysztofdudek/Lawcheck/issues']) assert.ok(text.includes(`](${link})\n`), link);
+  assert.deepEqual(llmsProblems(text.replace(/\n- \[Report a problem\][^\n]*/, ''), shown), ['llms.txt does not link Report a problem at https://github.com/krzysztofdudek/Lawcheck/issues']);
+  assert.deepEqual(llmsProblems(text.replace('## Documentation: rules', '## Rules'), shown), ['llms.txt lists the documentation in 3 groups with pages, not in at least 4']);
   assert.deepEqual(llmsProblems(text.replace(/\n- \[npm\][^\n]*/, ''), shown), ['llms.txt does not link npm at https://www.npmjs.com/package/lawcheck']);
   assert.deepEqual(llmsProblems(text.replace('### Codex\n', ''), shown), ['llms.txt does not name the agent Codex with its commands']);
   assert.deepEqual(llmsProblems(text.replace('npm install --global lawcheck', 'npm i lawcheck'), shown), ['llms.txt does not give the install command npm install --global lawcheck']);
-  assert.deepEqual(llmsProblems(text.replace(`> ${shown.head.description}`, '> A tool.'), shown), ['llms.txt does not say what Lawcheck is in the description of the page']);
+  assert.deepEqual(llmsProblems(text.replace('```\n/lawcheck:setup', '```\n/setup'), shown), ['llms.txt does not give the command /lawcheck:setup']);
+  assert.deepEqual(llmsProblems(text.replace('chmod +x', 'chmod'), shown), ['llms.txt does not give the commands of the git hook']);
+  assert.deepEqual(llmsProblems(text.replace(`> ${shown.head.definition}`, '> A tool.'), shown), ['llms.txt does not say what Lawcheck is in the sentence of the page']);
   assert.deepEqual(llmsProblems(null, shown), ['llms.txt is missing']);
 
   const pages = [
@@ -274,13 +296,27 @@ const PERSON = { '@type': 'Person', '@id': 'https://chrisdudek.com/#person', nam
 
 const ld = (graph: unknown[]): string => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>`;
 
-test('test 1513: the JSON-LD of the landing page names the WebSite and the SoftwareApplication by their ids, the tool part of the site with an image, and its author the Person of chrisdudek.com; each page of the documentation names its WebSite and a TechArticle about the tool by the same author; each fault planted is named (control)', () => {
+test('test 1513: the JSON-LD of the landing page names the WebSite, the WebPage, the SoftwareApplication and the FAQPage by their ids and ties them to each other, the tool with an image, its author the Person of chrisdudek.com, and the questions in the words the page shows; each page of the documentation names its WebSite and a TechArticle about the tool by the same author; each fault planted is named (control)', () => {
   assert.deepEqual(AUTHOR, PERSON);
-  const website = { '@type': 'WebSite', '@id': 'https://lawcheck.dev/#website' };
-  const application = { '@type': 'SoftwareApplication', '@id': 'https://lawcheck.dev/#software', isPartOf: { '@id': 'https://lawcheck.dev/#website' }, image: 'https://lawcheck.dev/og.png', author: PERSON };
-  assert.deepEqual(graphProblems(ld([website, application])), []);
-  assert.deepEqual(graphProblems(ld([{ ...website, '@id': undefined }, { ...application, isPartOf: undefined }])), ['the WebSite of the JSON-LD has the @id undefined, not https://lawcheck.dev/#website', 'the SoftwareApplication of the JSON-LD is not part of the WebSite']);
-  assert.deepEqual(graphProblems(ld([website, { ...application, image: undefined, author: { ...PERSON, '@id': undefined, sameAs: [] } }])), ['the SoftwareApplication of the JSON-LD has no image', 'the SoftwareApplication of the JSON-LD: the author\'s @id is undefined, not "https://chrisdudek.com/#person"', 'the SoftwareApplication of the JSON-LD: the author\'s sameAs does not hold https://github.com/krzysztofdudek']);
+  const ref = (name: string) => ({ '@id': `https://lawcheck.dev/#${name}` });
+  const author = { '@id': PERSON['@id'] };
+  const website = { '@type': 'WebSite', ...ref('website') };
+  const webPage = { '@type': 'WebPage', ...ref('page'), isPartOf: ref('website'), mainEntity: ref('software'), author };
+  const application = { '@type': 'SoftwareApplication', ...ref('software'), isPartOf: ref('website'), image: 'https://lawcheck.dev/og.png', author };
+  const source = { '@type': 'SoftwareSourceCode', author };
+  const faq = { '@type': 'FAQPage', ...ref('questions'), isPartOf: ref('page'), mainEntity: [{ '@type': 'Question', name: 'Does it call a model?', acceptedAnswer: { '@type': 'Answer', text: 'No, it reads code.' } }] };
+  const asked = '<div class="asked"><details><summary><h3>Does it call a model?</h3></summary><p>No, it <b>reads</b> code.</p></details></div>';
+  const graph = (changed: { website?: object; webPage?: object; application?: object; faq?: object; person?: object } = {}, body = asked): string[] =>
+    graphProblems(ld([{ ...website, ...changed.website }, { ...webPage, ...changed.webPage }, { ...application, ...changed.application }, source, { ...PERSON, ...changed.person }, { ...faq, ...changed.faq }]) + body);
+  assert.deepEqual(graph(), []);
+  assert.deepEqual(graph({ website: { '@id': undefined }, application: { isPartOf: undefined } }), ['the WebSite of the JSON-LD has the @id undefined, not https://lawcheck.dev/#website', 'the SoftwareApplication of the JSON-LD does not name the WebSite as its isPartOf']);
+  assert.deepEqual(graph({ webPage: { mainEntity: undefined, author: undefined } }), ['the WebPage of the JSON-LD does not name the SoftwareApplication as its mainEntity', 'the WebPage of the JSON-LD does not name https://chrisdudek.com/#person as its author']);
+  assert.deepEqual(graph({ application: { image: undefined }, person: { sameAs: [] } }), ['the SoftwareApplication of the JSON-LD has no image', 'the SoftwareApplication of the JSON-LD: the author\'s sameAs does not hold https://github.com/krzysztofdudek']);
+  assert.deepEqual(graph({ application: { author: { ...PERSON, '@id': undefined } } }), ['the SoftwareApplication of the JSON-LD: the author\'s @id is undefined, not "https://chrisdudek.com/#person"']);
+  assert.deepEqual(graph({ faq: { mainEntity: [] } }), ['the FAQPage of the JSON-LD holds 0 questions and the page 1, and it lacks "Does it call a model?" with the answer the page gives']);
+  assert.deepEqual(graph({}, asked.replace('reads', 'runs')), ['the FAQPage of the JSON-LD holds 1 questions and the page 1, and it lacks "Does it call a model?" with the answer the page gives']);
+  assert.deepEqual(graph({}, ''), ['index.html shows no questions']);
+  assert.deepEqual(graphProblems(site().texts['index.html']!), []);
   assert.deepEqual(graphProblems('<script type="application/ld+json">{</script>').length, 1);
   assert.deepEqual(graphProblems(''), ['index.html has 0 JSON-LD blocks, not one']);
 

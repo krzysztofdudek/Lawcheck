@@ -8,17 +8,17 @@ import { ROOT } from '../harness/sets.ts';
 import { ALLOWED_NAMES } from './allowed-names.ts';
 import { hero } from '../../film/hero/hero.mjs';
 import { problems, tutorialProblems } from '../../site/landing/check.mjs';
-import { edits } from '../../site/landing/edits.mjs';
+import { facts } from '../../site/landing/facts.ts';
 import { Fragments } from '../../site/landing/fragments.ts';
-import { page } from '../../site/landing/page/page.js';
+import { factParts, tutorial } from '../../site/landing/parts.mjs';
 import { card, cardTags, pages, png, read } from './landing-bench.ts';
 
 const ALLOWED = new Set(Object.values(ALLOWED_NAMES).flat());
 
 const TAKEN = ['governance', 'trust', 'control', 'confidence', 'AI-native', 'guardrails'];
 
-// Codex's screen /hooks asks the user to trust the hooks of a plugin, so the landing page names that step in Codex's word.
-const NAMED_STEPS = ['trust them in /hooks'];
+// Codex's screen /hooks asks the user to trust the hook of a plugin, so docs/codex-cli.md and the landing page name that step in Codex's word.
+const NAMED_STEPS = ['trust it in `/hooks`'];
 
 const unescaped = (text: string): string => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
@@ -26,6 +26,7 @@ const unescaped = (text: string): string => text.replace(/&lt;/g, '<').replace(/
 function sentencesIn(text: string): string {
   const words = text
     .replace(/<(pre|svg|script)\b[\s\S]*?<\/\1>|<dd><code>[\s\S]*?<\/code><\/dd>|```[\s\S]*?```/g, ' ')
+    .replace(/<code>\{\{[\w:-]+\}\}<\/code>/g, ' ')
     .replace(/<code>\s*([\s\S]*?)<\/code>/g, '`$1`')
     .replace(/<(?:title>|meta name="description" content=")([^<"]*)/g, '\n$1\n<')
     .replace(/\baria-label="([^"]*)"/g, '>\n$1\n<')
@@ -48,21 +49,28 @@ function copyProblems(name: string, sentences: string): string[] {
 
 const PAGES = ['index.html', '404.html', 'llms.txt'];
 
-test('test 780: the sentences of the landing page in index.html, 404.html, llms.txt, its parts and its prepared changes hold none of the six taken words, only names of the allow-list of README.md and docs/, and link only to pages of docs/topics.json', () => {
+test('test 780: the sentences of the landing page in index.html, 404.html, llms.txt, the parts its build draws and its script hold none of the six taken words, only names of the allow-list of README.md and docs/, and link only to pages of docs/topics.json', () => {
   for (const name of PAGES) {
     const text = read(`site/landing/${name}`);
     assert.deepEqual(copyProblems(name, sentencesIn(text)), []);
     for (const [, id] of text.matchAll(/\{\{doc:([\w-]+)\}\}/g)) assert.ok(pages.has(id!), `${name}: the page ${id} is not in docs/topics.json`);
     assert.deepEqual([...text.matchAll(/https:\/\/docs\.lawcheck\.dev\/[\w-]+/g)], [], `${name} names a page of the documentation as {{doc:<id>}}`);
   }
-  for (const [name, draw] of Object.entries(page)) assert.deepEqual(copyProblems(name, sentencesIn(draw())), []);
-  for (const { id, saw, because, found } of edits) assert.deepEqual(copyProblems(id, [saw, because, found].join('\n')), []);
+  const shown = facts();
+  const drawn = { ...factParts({ ...shown, head: { ...shown.head, ahead: true } }), tutorial: tutorial([{ page: 'ci', number: 1, title: 'CI', href: '/', poster: '/film/ci.jpg' }]) };
+  assert.ok(drawn.ahead.includes('Unreleased'));
+  // docs-names.test.ts judges the sentences of README.md, which the page repeats.
+  const ofReadme = [shown.needs, shown.gate, shown.missed, shown.work, shown.pilot.linked];
+  for (const [name, part] of Object.entries(drawn)) if (!ofReadme.includes(part)) assert.deepEqual(copyProblems(name, sentencesIn(part)), []);
+  const said = [...read('site/landing/page.js').matchAll(/textContent = '([^']+)'/g)].map((match) => match[1]!);
+  assert.deepEqual(said, ['Copied', 'Selected', 'Copy']);
+  assert.deepEqual(copyProblems('page.js', said.join('\n')), []);
 });
 
 test("test 780: control, a taken word and a name outside the allow-list are each caught in a sentence, a span of code, a label and the title, and a block of code, a drawing, a filled place and Codex's step of trusting the hooks in /hooks are not", () => {
   const planted = '<title>Guardrails for Acme agents</title><p aria-label="Zork">Run <code>zork now</code>. You can trust it.</p>';
   assert.deepEqual(copyProblems('p', sentencesIn(planted)), ['p: the word trust', 'p: the word guardrails', 'p: the name zork', 'p: the name Guardrails', 'p: the name Acme', 'p: the name Zork']);
-  const quiet = '<pre>Acme trust</pre><svg><path d="M1 Acme"/></svg><p>{{pilot}} Codex asks you to trust them in /hooks.</p>\n```\nAcme\n```\n';
+  const quiet = '<pre>Acme trust</pre><svg><path d="M1 Acme"/></svg><p>{{pilot}} Codex asks you to trust it in <code>/hooks</code>.</p>\n```\nAcme\n```\n';
   assert.deepEqual(copyProblems('p', sentencesIn(quiet)), []);
 });
 
@@ -74,15 +82,14 @@ const GOOD: Record<string, string | Buffer> = {
     '<meta property="og:type" content="website"><meta property="og:site_name" content="Lawcheck"><meta property="og:title" content="Lawcheck"><meta property="og:description" content="x"><meta property="og:url" content="https://lawcheck.dev/">',
     cardTags(),
     '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},{"@type":"SoftwareApplication","softwareVersion":"1.2.3"}]}</script>',
-    '<script type="module" src="/assets/x/stage/story.mjs"></script>',
-    '<h1>When your agent breaks your architecture, it finds out before you do.</h1><noscript><a href="#source">Below</a></noscript>',
-    '<main id="plain" tabindex="-1"><pre><b>FAIL</b> a.js:1</pre><pre>PASS</pre><span class="version">1.2.3</span></main>',
+    '<meta name="robots" content="index, follow, max-image-preview:large">',
+    '<style>@font-face{src:url(\'/assets/x/fonts/a.woff2\')}</style>',
+    '<main id="main" tabindex="-1"><h1>Your AI agent <br><span aria-hidden="true"></span><b>must</b> follow your&nbsp;rules.</h1>',
+    '<input type="radio" name="agent" id="agent-1" checked><label for="agent-1">Codex</label><div class="tab" data-for="Codex">',
+    '<div class="copy"><pre><code><span class="l">npm install</span></code></pre><button type="button" data-copy aria-label="Copy">Copy</button></div></div>',
+    '<span class="version">1.2.3</span></main>',
   ].join('\n'),
-  'assets/x/stage/story.mjs': "import { slide } from './slide.mjs';\n",
-  'assets/x/stage/slide.mjs': 'export const slide = 1;\n',
-  'assets/x/edits/nav/page/parts/nav.js': 'export const nav = () => 1;\n',
-  'assets/x/edits/mended/page/parts/nav.js': 'export const nav = () => 2;\n',
-  'assets/x/record.json': '{"edits":[{"id":"nav","check":{"output":"FAIL a.js:1"}}],"mended":{"id":"mended","check":{"output":"PASS"}}}',
+  'assets/x/fonts/a.woff2': 'a font',
   'og.png': png(1200, 630),
   '404.html': '<h1>This address has no page.</h1><a href="/">Lawcheck home</a>',
   'robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: https://lawcheck.dev/sitemap.xml\n',
@@ -106,7 +113,7 @@ function built(files: Record<string, string | Buffer>): string[] {
 test('test 781: the check of the built landing page passes a page with its head, its JSON-LD, its 404 page, robots.txt, sitemap.xml and vercel.json, and names each fault planted in one (control)', () => {
   assert.deepEqual(built(GOOD), []);
   const index = GOOD['index.html'] as string;
-  assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('<h1>', '<h1>x</h1><h1>') }), ['index.html has 2 h1 elements, not one']);
+  assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('</main>', '<h1>x</h1></main>') }), ['index.html has 2 h1 elements, not one']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('https://lawcheck.dev/">', 'https://lawcheck.dev/quick-start">') }), ['the canonical address is ["https://lawcheck.dev/quick-start"], not https://lawcheck.dev/ once']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('"softwareVersion":"1.2.3"', '"softwareVersion":"1.2.2","aggregateRating":{}') }), ['the JSON-LD names the version 1.2.2, not 1.2.3', 'the JSON-LD holds a rating or a review']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('>1.2.3<', '>1.2<') }), ['index.html does not show the version 1.2.3']);
@@ -114,25 +121,26 @@ test('test 781: the check of the built landing page passes a page with its head,
   assert.deepEqual(built({ ...GOOD, 'vercel.json': '{' }), ['vercel.json is missing or does not parse']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace(/<meta name="twitter:card"[^>]*>/, '') }), ['index.html: twitter:card is [], not summary_large_image once']);
   assert.deepEqual(built({ ...GOOD, 'og.png': png(1200, 600) }), ['og.png is 1200 by 600, not 1200 by 630']);
-  assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', 'assets/x/record.json is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml does not hold https://lawcheck.dev/', 'vercel.json is missing or does not parse', 'index.html loads /assets/x/stage/story.mjs, and there is no such file']);
+  assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml does not hold https://lawcheck.dev/', 'vercel.json is missing or does not parse', 'index.html loads /assets/x/fonts/a.woff2, and there is no such file']);
 });
 
-test('test 2486: the check of the built landing page wants every address it loads on its own host and in the folder, every module of the story and of each change, and the plain part open with what Lawcheck printed for each change, and names each fault planted in one (control)', () => {
+test('test 2486: the check of the built landing page wants every address it loads on its own host and in the folder, a headline that reads must, every text and command open to a reader without JavaScript, and large previews of its picture, and names each fault planted in one (control)', () => {
   const index = GOOD['index.html'] as string;
   const withIndex = (change: (text: string) => string): string[] => built({ ...GOOD, 'index.html': change(index) });
   const without = (name: string): string[] => built(Object.fromEntries(Object.entries(GOOD).filter(([path]) => path !== name)));
   assert.deepEqual(withIndex((text) => `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">${text}`), ['index.html loads https://fonts.googleapis.com/css2?family=Inter from another host']);
   assert.deepEqual(withIndex((text) => `<img src="/film/x.jpg">${text}`), ['index.html loads /film/x.jpg, and there is no such file']);
-  assert.deepEqual(withIndex((text) => text.replace('Below', '{{pilot}}')), ['index.html has a place that the build did not fill']);
-  assert.deepEqual(built({ ...GOOD, 'assets/x/style.css': "@import url('https://fonts.googleapis.com/x');a{background:url(\"fonts/a.woff2\")}b{background:url(data:x)}" }), ['assets/x/style.css loads https://fonts.googleapis.com/x from another host', 'assets/x/style.css loads fonts/a.woff2, and there is no such file']);
-  assert.deepEqual(without('assets/x/stage/slide.mjs'), ['site/landing: a module imports stage/slide.mjs, and there is no such file']);
-  assert.deepEqual(without('assets/x/edits/nav/page/parts/nav.js'), ['the files of the change nav are missing']);
-  assert.deepEqual(without('assets/x/record.json'), ['assets/x/record.json is missing']);
-  assert.deepEqual(withIndex((text) => text.replace(/<script type="module"[^>]*><\/script>/, '')), ['index.html does not start the story']);
-  assert.deepEqual(withIndex((text) => text.replace('<main id="plain"', '<main id="plain" hidden')), ['the plain part of index.html is closed before a script runs']);
-  assert.deepEqual(withIndex((text) => text.replace('<main id="plain"', '<main id="other"')), ['index.html has no plain part, main#plain']);
-  assert.deepEqual(withIndex((text) => text.replace(/<noscript>.*<\/noscript>/, '')), ['index.html does not lead a reader without JavaScript to the changes']);
-  assert.deepEqual(withIndex((text) => text.replace('a.js:1', 'a.js:2')), ['the plain part does not show what Lawcheck printed for the change nav']);
+  assert.deepEqual(withIndex((text) => text.replace('1.2.3</span></main>', '1.2.3</span>{{pilot}}</main>')), ['index.html has a place that the build did not fill']);
+  assert.deepEqual(withIndex((text) => text.replace("url('/assets/x/fonts/a.woff2')", "url('https://fonts.googleapis.com/a')")), ['index.html loads https://fonts.googleapis.com/a from another host']);
+  assert.deepEqual(built({ ...GOOD, 'assets/x/style.css': "@import url('https://fonts.googleapis.com/x');a{background:url(\"fonts/b.woff2\")}b{background:url(data:x)}" }), ['assets/x/style.css loads https://fonts.googleapis.com/x from another host', 'assets/x/style.css loads fonts/b.woff2, and there is no such file']);
+  assert.deepEqual(without('assets/x/fonts/a.woff2'), ['index.html loads /assets/x/fonts/a.woff2, and there is no such file']);
+  assert.deepEqual(withIndex((text) => text.replace('<b>must</b>', 'may <b>must</b>')), ['the h1 reads "Your AI agent may must follow your rules.", not "Your AI agent must follow your rules."']);
+  assert.deepEqual(withIndex((text) => text.replace('<div class="tab"', '<div hidden class="tab"')), ['index.html hides a part from a reader without JavaScript', 'the choice Codex has no commands']);
+  assert.deepEqual(withIndex((text) => text.replace('data-for="Codex"', 'data-for="Other"')), ['the choice Codex has no commands']);
+  assert.deepEqual(withIndex((text) => text.replace('<pre><code><span class="l">npm install</span></code></pre>', '')), ['1 of 1 copy buttons have no command beside them']);
+  assert.deepEqual(withIndex((text) => text.replace('<main id="main"', '<main id="other"')), ['index.html has no main#main']);
+  assert.deepEqual(withIndex((text) => text.replace('max-image-preview:large', 'max-image-preview:none')), ['robots is ["index, follow, max-image-preview:none"], not once with a large preview of the picture']);
+  assert.deepEqual(withIndex((text) => text.replace('content="index, follow', 'content="noindex, follow')), ['index.html says noindex']);
 });
 
 const CHAPTERS = [

@@ -120,10 +120,16 @@ test('test 2301: the sitemap of the documentation gives each page the day its fi
   assert.deepEqual(sitemapProblems(null, pages, dates), ['sitemap.xml is missing']);
 });
 
-test('test 2302: no font of the two sites takes the place of another after the first paint, which would move the text of the page', () => {
-  const faces = [...read('site/theme/fonts.css').matchAll(/@font-face \{([^}]*)\}/g)].map((match) => match[1]!);
+test('test 2302: the text of the two sites is painted once: its fonts come with the first paint or not at all, and the one font that may come later, the headline font of the landing page, takes the place of a system font set to its width', () => {
+  const facesOf = (file: string): string[] => [...read(file).matchAll(/@font-face \{([^}]*)\}/g)].map((match) => match[1]!);
+  const faces = facesOf('site/theme/fonts.css');
   assert.equal(faces.length, 2);
   for (const face of faces) assert.match(face, /\bfont-display: optional;/);
+  const [headline, standIn, ...others] = facesOf('site/landing/style.css');
+  assert.deepEqual(others, []);
+  assert.match(headline!, /font-family: 'Archivo';[^]*font-display: swap;/);
+  assert.match(standIn!, /font-family: 'Archivo stand-in';[^]*src: local\([^]*size-adjust: \d+%;/);
+  assert.match(read('site/landing/style.css'), /--head: 'Archivo', 'Archivo stand-in',/);
 });
 
 test('test 2260: a description that holds </script> stays whole inside the structured data of a page, and cuts the block short when it is written as it is (control)', () => {
@@ -131,5 +137,5 @@ test('test 2260: a description that holds </script> stays whole inside the struc
   const page = (text: string): string => `<head><script type="application/ld+json">${text}</script></head>`;
   assert.deepEqual(jsonLdOf(page(jsonLdText(graph)), 'a.html'), { nodes: graph['@graph'], problems: [] });
   assert.match(jsonLdOf(page(JSON.stringify(graph)), 'a.html').problems[0]!, /^a\.html: the JSON-LD does not parse/);
-  for (const config of ['site/.vitepress/config.ts', 'site/landing/build.mjs']) assert.match(read(config), /jsonLdText\(/, `${config} writes its structured data through jsonLdText`);
+  for (const config of ['site/.vitepress/config.ts', 'site/landing/head.mjs']) assert.match(read(config), /jsonLdText\(/, `${config} writes its structured data through jsonLdText`);
 });

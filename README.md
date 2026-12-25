@@ -19,7 +19,7 @@ lawcheck: 0.1.0
 
 rules:
   no-refunds:
-    why: Only billing sends money back.
+    why: Only the billing code may send refunds.
 
 types:
   api:
@@ -75,7 +75,7 @@ lawcheck: FAIL  2 errors in 1 named file
 src/core/cancel.ts:1  error[forbidden-use]  core may not use api (src/api/orders.ts); its may_use is [core]
   why:  a type's may_use names every type its files may use
 src/core/cancel.ts:7  error[no-refunds]  sends a refund
-  why:  Only billing sends money back.
+  why:  Only the billing code may send refunds.
 
 next: fix src/core/cancel.ts:1
 ```

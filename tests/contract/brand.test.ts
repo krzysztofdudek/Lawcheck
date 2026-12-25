@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ROOT } from '../harness/sets.ts';
 import { codeTheme } from '../../brand/code-theme.mjs';
-import { css } from '../../brand/css.mjs';
+import { css, posterCss } from '../../brand/css.mjs';
 import { colorsIn, colorsOutside, contrast, pairProblems, pairsOf } from './brand-colors.ts';
 import type { Tokens } from './brand-colors.ts';
 
@@ -114,6 +114,21 @@ test('test 741: every tint of the tokens is a color of dusk at a share between 1
     }
   }
   assert.deepEqual((root.match(/#[0-9a-fA-F]{8}\b/g) ?? []).map((hex) => hex.toLowerCase()).sort(), written.sort());
+});
+
+test('test 741: posterCss() writes every color of the poster palette and each share of its posterTints into :root, and the style of the landing page asks for no color it does not write', () => {
+  const { posterTints } = tokens as Tokens & { posterTints: Record<string, number[]> };
+  const root = posterCss(tokens);
+  const written = [...root.matchAll(/^  --([\w-]+): (#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?);$/gm)].map(([, name, value]) => [name, value]);
+  const shares = Object.entries(posterTints).flatMap(([role, percents]) => percents.map((percent) => [`${role}-${percent}`, `${tokens.colors.poster[role]}${Math.round((percent * 255) / 100).toString(16).padStart(2, '0')}`]));
+  assert.deepEqual(written, [...Object.entries(tokens.colors.poster), ...shares]);
+  assert.equal(root.split('\n').length, written.length + 3);
+  const sheet = read('site/landing/style.css');
+  const own = new Set([...sheet.matchAll(/--([\w-]+)\s*:/g)].map((match) => match[1]!));
+  const asked = new Set([...sheet.matchAll(/var\(--([\w-]+)/g)].map((match) => match[1]!));
+  const colors = new Set(written.map(([name]) => name));
+  assert.deepEqual([...asked].filter((name) => !own.has(name) && !colors.has(name)), []);
+  assert.deepEqual([...colors].filter((name) => !asked.has(name!)), []);
 });
 
 test('test 741: codeTheme() is one dark theme on the code surface, and every color in it is a color of dusk', () => {

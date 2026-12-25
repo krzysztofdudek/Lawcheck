@@ -266,7 +266,7 @@ Why: a run that fails after calls has spent what the user pays for, and the same
 
 `.github/workflows/landing.yml` deploys the landing page after a green Release run, from the commit that run released, or by hand, as `docs.yml` does for the documentation. Its build job has a read-only token and no secret, checks the built folder with `site/landing/check.mjs` and uploads it. Its deploy job runs in the GitHub environment `vercel`, which only `main` may use, and runs one command on that folder: `vercel deploy landing --prod --yes`. A manual run without its `production` input runs the same command without `--prod`, which gives a preview at an address of vercel.app. The Vercel project is not connected to the repository by Git, so a push to `main` deploys nothing. `vercel.json` sits in the built folder, so the redirects and headers are in the repository.
 
-The card of both sites is `site/landing/public/og.png`, 1200 by 630 pixels and under 300 KB. `node site/theme/og.mjs <inter.woff2> <mono.woff2>` prints its page from `brand/tokens.json` and `brand/mark.svg`, and a screenshot of that page at 1200 by 630 in Chromium is the file. The landing page names the card in `og:image` with its alt text and in `twitter:card`, and each page of the documentation names the same file by its full address, `https://lawcheck.dev/og.png`. `site/landing/check.mjs` and `site/check-docs-card.mjs` fail a build whose page lacks one of these tags, or whose file is not a PNG of that size.
+The card of both sites is `site/landing/public/og.png`, 1200 by 630 pixels and under 300 KB. `node site/theme/og.mjs <archivo.woff2> <mono.woff2>` prints its page from `brand/tokens.json` and `brand/mark.svg`, and a screenshot of that page at 1200 by 630 in Chromium is the file. The landing page names the card in `og:image` with its alt text and in `twitter:card`, and each page of the documentation names the same file by its full address, `https://lawcheck.dev/og.png`. `site/landing/check.mjs` and `site/check-docs-card.mjs` fail a build whose page lacks one of these tags, or whose file is not a PNG of that size.
 
 Why: the deploy job is the only one that holds the Vercel token, and the only program that runs there is the Vercel CLI at the exact version the file names, not anything of the repository or its dependencies. A release deploys the commit it released, not the head of `main`, so the page shows what npm has. A manual run with `production` deploys the head of `main` instead, and only the owner starts one. A preview is the same job without `--prod`, so what a person looks at is what a release would ship. The card is a file that a person redraws when the brand or the finding changes, since drawing it in the build would add a browser to every build of the site. The finding on it is a line of `README.md`, which test 891 checks. When the film has its own card frame, that frame replaces this file under the same name.
 ## 178. A reviewer rule's companion
@@ -1057,6 +1057,8 @@ Tried on 2026-12-23 with a server in the configuration and one in a plugin, each
 
 ## 261. The landing page is its own demonstration
 
+Decision 262 replaces this one.
+
 The top of lawcheck.dev is built from small files with a law of their own. While a visitor reads six slides, a scripted agent changes parts of the page. Then the page asks which changes the visitor saw, shows them, and lets the same agent try again under the law. Below stands a plain part with everything a reader needs, and it is open to a reader without JavaScript. `site/landing/README.md` describes the files. Krzysztof chose this design on 2026-12-24, after he had played it.
 
 This replaces the page that VitePress built, with its animated hero, its panes of the refund rule and its copy in `index.md`. The hero stays in `film/hero/`, because the GIF of the README is made from it. So decision 237 holds for the films and no longer for the hero on the page. Decision 177 holds as it stands: the command, the check and the built folder keep their names, so no workflow changes.
@@ -1070,3 +1072,21 @@ This replaces the page that VitePress built, with its animated hero, its panes o
 Two other stagings were drawn and dropped. In one the agent changed what the visitor had already scrolled past, which a reader can call cheating. In the other the page opened as a pull request against itself, which cannot be read on a phone.
 
 What it gives up: the page no longer shows the refund rule, so README.md and `docs/index.md` are its only places. The story needs a browser that runs modules, and `play/play.mjs`, which plays it in Chromium and WebKit, takes about 25 minutes for each and is run by hand before a deploy.
+
+## 262. The first screen of the landing page says what the tool does
+
+lawcheck.dev opens with one sentence and three fields. The sentence is "Your AI agent must follow your rules.", and a crossed-out "may" stands before "must". The fields say "You write a rule.", "Your agent breaks it." and "Lawcheck stops it." The example in them is the refund rule of README.md. Below stand the files of that example, the start in five steps, the kinds of rules, where it runs, what it does not do, and questions. `site/landing/README.md` describes the files.
+
+This replaces decision 261. A visitor had to go through six slides and a question before that page said what the tool does. Krzysztof turned it down on 2026-12-25, because a visitor has to understand the picture at first glance. The same day he picked this design from twenty sketches. Decision 177 holds as it stands: the command, the check and the built folder keep their names, so no workflow changes.
+
+- **The crossed-out word is no text of the page.** The stylesheet writes "may", so a search engine and a screen reader get the sentence with "must" alone. `check.mjs` compares the heading.
+- **The shape of the screen chooses the layout, and its width alone does not.** A tablet held upright gets three wide fields, one under another. The same tablet on its side gets three columns. Three columns on an upright tablet were narrow and mostly empty.
+- **The example is the one of README.md.** The build takes the law, the rule, the code and the output from there, and test 740 runs them. Test 2497 runs the four hook commands that the page gives. Git then makes no commit, so the page may say "Commit refused".
+- **The page keeps the day its words last changed.** `words.json` holds that day with a hash of the words, and the sitemap and the structured data give it. Git cannot give it, because the deploy clones only the last commit. The check fails when the words are others, and it names the command that writes the day.
+- **The questions stand once.** The build makes the structured data of the questions from the text a visitor reads. A search engine drops an answer that the page does not show.
+- **The styles stand in the page itself.** The first text then waits for one answer of the host. The fonts and the icons stay files.
+- **The colors are the palette `poster` of `brand/tokens.json`.** The card uses it too. The documentation keeps dusk and paper.
+
+`layout/layout.mjs` opens the built page on 26 screens in Chromium, WebKit and Firefox, and names what overlaps, is cut off, runs out of its field or leaves a field empty. It takes the place of `play/play.mjs`. Playwright stays out of this repository, so a person runs it before a deploy of a changed page.
+
+What it gives up: Lawcheck no longer judges the page in front of the visitor, and its recorded outputs are gone. The page shows two outputs, that of README.md and that of docs/adopt-in-an-existing-repository.md, and the build takes both from there. A release has nothing to record for the page any more.
