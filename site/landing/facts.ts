@@ -73,7 +73,7 @@ export function pilotOf(linked: string, sessions: Array<{ arm: string; apiImport
   return { linked, reached };
 }
 
-const EXAMPLE = 'A law, a rule and a finding';
+const EXAMPLE = 'The same story, file by file';
 
 // The refund example of README.md, which test 740 runs. The page names one line of the agent's code, and that line is the one Lawcheck names.
 export function exampleOf(blocks: Record<'law' | 'script' | 'code' | 'output', string>) {
@@ -93,7 +93,7 @@ const debt = (start: string): string => fragments.code('docs/adopt-in-an-existin
 const readme = (text: string): string => inline(text, 'README.md', LINK.docs, GITHUB);
 
 // The page gives each limit a short heading of its own in place of the first sentence of its item in README.md, so it takes the second.
-const limit = (start: string): string => readme(sentencesOf(fragments.item('README.md', 'Limits', start))[1]!);
+const limit = (start: string): string => readme(sentencesOf(fragments.item('README.md', 'What it does not do', start))[1]!);
 
 const NOT_DONE = 'What this integration does not do';
 
@@ -109,7 +109,7 @@ export function facts() {
     head: head(),
     links: { docs: LINK.docs, github: GITHUB, npm: NPM },
     license: `${manifest.license} license`,
-    languages: languagesOf(fragments.item('README.md', 'One law holds uses, rules, debt and waivers', 'Uses.')),
+    languages: languagesOf(fragments.item('README.md', 'Where it runs', 'In your code.')),
     install: command('docs/install.md', 'Install globally', '$ npm install'),
     agents: {
       'Claude Code': command('docs/plugin.md', 'The Claude Code plugin', 'claude plugin'),
@@ -132,11 +132,11 @@ export function facts() {
     ],
     example: exampleOf({ law: block('lawcheck: 0.1.0'), script: block('export async function check'), code: block('import { toReply }'), output: block('$ lawcheck check') }),
     old: [debt('$ lawcheck check --full'), debt('lawcheck: PASS')].join('\n'),
-    work: readme(fragments.paragraph('README.md', 'How I work', 'I build software with coding agents')),
-    needs: readme(fragments.paragraph('README.md', 'Try it', 'Lawcheck needs')),
+    work: readme(fragments.paragraph('README.md', 'Documentation, licence and author', 'I build software with coding agents')),
+    needs: readme(fragments.paragraph('README.md', 'Start in five steps', 'Lawcheck needs')),
     gate: limit('The plugin checks no file'),
     missed: limit('Lawcheck does not read every form of use'),
-    pilot: pilotOf(readme(fragments.sentence('README.md', 'How I work', 'In a small pilot')), pilot.sessions),
+    pilot: pilotOf(readme(fragments.sentence('README.md', 'Your tests do not see this', 'In a small pilot')), pilot.sessions),
     chapters: chapters()
       .toSorted((a, b) => a.number - b.number)
       .map(({ page, number, files }) => ({ page, number, title: titleOf(page), href: pageUrl(page), poster: `/film/${files.jpg.name}` })),

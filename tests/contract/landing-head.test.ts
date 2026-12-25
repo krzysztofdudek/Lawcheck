@@ -13,7 +13,7 @@ import { facts } from '../../site/landing/facts.ts';
 import { articleProblems, problems as docsCardProblems, llmsProblems as docsLlmsProblems } from '../../site/check-docs-card.mjs';
 import { CARD, cardHead, cardProblems, pngProblems, twitterHead, twitterProblems } from '../../site/theme/card.mjs';
 import { AUTHOR, authorProblems, copyIcons, icoOf, iconFileProblems, iconHead, iconLinkProblems, pngOf } from '../../site/theme/seo.mjs';
-import { CATEGORY, FINDING, HEADLINE, og } from '../../site/theme/og.mjs';
+import { FINDING, HEADLINE, og } from '../../site/theme/og.mjs';
 import { Fragments, isAhead } from '../../site/landing/fragments.ts';
 import { plain } from '../../site/landing/words.mjs';
 import { cardTags, pages, png, read } from './landing-bench.ts';
@@ -51,9 +51,14 @@ test('test 891: the check of the built documentation names a page without the ca
   }
   assert.ok(read('README.md').includes(`${FINDING.place}  ${FINDING.code}  ${FINDING.text}`), 'the finding of the card is a line of README.md');
   const html = og(JSON.parse(read('brand/tokens.json')), { headFont: '/a.woff2', monoFont: '/b.woff2', markFile: join(ROOT, 'brand/mark.svg') });
-  for (const text of [CATEGORY, FINDING.place, FINDING.code, FINDING.text]) assert.ok(html.includes(text), text);
+  for (const text of [FINDING.place, FINDING.code, FINDING.text]) assert.ok(html.includes(text), text);
   const headline = /<div class="head">([\s\S]*?)<\/div>/.exec(html)![1]!.replace('<span class="may">may</span>', '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.equal(headline.trim(), HEADLINE.join(' '));
+  const story = readFileSync(join(ROOT, 'site/landing/public/story.png'));
+  assert.equal(story.subarray(1, 4).toString(), 'PNG');
+  const picture = /^!\[([^\n]*)\]\(https:\/\/lawcheck\.dev\/story\.png\)$/m.exec(read('README.md'))![1]!;
+  const { example } = facts();
+  for (const text of ['You write a rule.', 'Your agent breaks it.', 'Lawcheck stops it.', example.why, example.file, example.call, example.message, `Line ${example.line}`, 'Commit refused']) assert.ok(picture.includes(text), `the alt text of the picture says ${text}`);
   assert.ok(CARD.alt.includes(`"${HEADLINE.join(' ')}"`) && read('site/landing/check.mjs').includes(`'${HEADLINE.join(' ')}'`), 'the card, its alt text and the page say the same headline');
 });
 
@@ -141,17 +146,26 @@ test('test 2500: the host of the landing page lets a browser keep the icons and 
   for (const path of ['/', '/404.html', '/llms.txt', '/robots.txt', '/sitemap.xml']) assert.deepEqual(kept(path), [], path);
 });
 
-test('test 1426: the first contact opens with one sentence: README.md, docs/index.md, package.json and the description of the landing page start with it, and README.md, docs/index.md and the landing page each show a law with may_use and a script rule, the rule file, and a finding of each', () => {
-  const opener = "Write your architecture rules once, and stop reading your agent's code to enforce them.";
+test('test 1426: the first contact says one thing: README.md, docs/index.md, package.json and the headline of the landing page open with "Your AI agent must follow your rules.", README.md, docs/index.md, the description of the landing page and llms.txt give the same sentence that says what Lawcheck is, and README.md, docs/index.md and the landing page each show a law with may_use and a script rule, the rule file, and a finding of each', () => {
+  const opener = 'Your AI agent must follow your rules.';
+  const what = 'Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules, in a git hook and in CI.';
   const fragments = new Fragments(ROOT);
-  assert.equal(fragments.sentence('README.md', 'Lawcheck', 'Write your architecture rules'), opener);
-  assert.ok(read('docs/index.md').startsWith(`# Lawcheck\n\n${opener} `), 'docs/index.md opens with the sentence');
+  assert.equal(HEADLINE.join(' '), opener);
+  assert.ok(read('README.md').startsWith(`# Lawcheck\n\n## ${opener}\n\n![`), 'README.md opens with the headline and the picture');
+  assert.equal(fragments.sentence('README.md', opener, 'Lawcheck is'), what);
+  assert.ok(read('docs/index.md').startsWith(`# Lawcheck\n\n${opener} ${what} `), 'docs/index.md opens with both sentences');
   const { texts } = site();
-  assert.ok(facts().head.description.startsWith(`${opener} `), 'the description of the landing page opens with the sentence');
-  assert.ok(texts['index.html']!.includes(`<meta name="description" content="${opener} `));
-  assert.ok((JSON.parse(read('package.json')) as { description: string }).description.startsWith(opener), 'package.json opens with the sentence');
+  const { languages, head } = facts();
+  const description = `${what} Free, ${languages.names.length} languages.`;
+  assert.equal(head.title, 'Lawcheck: your AI agent must follow your rules');
+  assert.equal(head.description, description);
+  assert.equal(head.definition, what);
+  assert.ok(texts['index.html']!.includes(`<meta name="description" content="${description}">`));
+  assert.ok(texts['llms.txt']!.includes(`> ${what}\n`));
+  const manifest = (JSON.parse(read('package.json')) as { description: string }).description;
+  assert.equal(manifest, `${opener} Lawcheck checks its code against them in a git hook and in CI. ${languages.names.length} languages, free and open source.`);
   const shown = [
-    { page: 'README.md', law: ['A law, a rule and a finding', 'lawcheck: 0.1.0'], rule: ['A law, a rule and a finding', 'export async function check'], finding: ['A law, a rule and a finding', '$ lawcheck check'] },
+    { page: 'README.md', law: ['The same story, file by file', 'lawcheck: 0.1.0'], rule: ['The same story, file by file', 'export async function check'], finding: ['The same story, file by file', '$ lawcheck check'] },
     { page: 'docs/index.md', law: ['A rule and a finding', 'lawcheck: 0.1.0'], rule: ['A rule and a finding', 'const clock'], finding: ['A rule and a finding', 'lawcheck: FAIL'] },
   ];
   for (const { page, law, rule, finding } of shown) {
@@ -167,7 +181,7 @@ test('test 1426: the first contact opens with one sentence: README.md, docs/inde
   }
   const landing = texts['index.html']!.replace(/<[^>]+>/g, '');
   const shows = (text: string): boolean => landing.includes(text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
-  for (const start of ['lawcheck: 0.1.0', 'export async function check', "import { toReply }", '$ lawcheck check']) assert.ok(shows(fragments.code('README.md', 'A law, a rule and a finding', start).code), `the landing page shows the whole block of README.md that starts with ${start}`);
+  for (const start of ['lawcheck: 0.1.0', 'export async function check', "import { toReply }", '$ lawcheck check']) assert.ok(shows(fragments.code('README.md', 'The same story, file by file', start).code), `the landing page shows the whole block of README.md that starts with ${start}`);
   assert.match(landing, /  error\[forbidden-use\]  /, 'the landing page: a finding of may_use');
   assert.match(landing, /  error\[no-refunds\]  /, 'the landing page: a finding of no-refunds');
 });

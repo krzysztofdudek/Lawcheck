@@ -205,7 +205,7 @@ test('test 2432: a written rule between two folders of one package shows in the 
 
 test('test 1352: package.json, the marketplace, its plugin entry and the three plugin manifests open with the same promise, and every plugin manifest names https://lawcheck.dev as its homepage', () => {
   const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
-  const promise = "Write your architecture rules once, and stop reading your agent's code to enforce them.";
+  const promise = 'Your AI agent must follow your rules.';
   const marketplace = read('.claude-plugin/marketplace.json');
   const manifests = ['plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json'].map(read);
   for (const description of [read('package.json').description, marketplace.description, marketplace.plugins[0].description, ...manifests.map((manifest) => manifest.description)]) assert.ok(description.startsWith(promise), description);

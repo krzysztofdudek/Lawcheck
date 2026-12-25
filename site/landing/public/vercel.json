@@ -83,7 +83,7 @@
       ]
     },
     {
-      "source": "/(og.png|icon.svg|icon-192.png|apple-touch-icon.png|favicon.ico)",
+      "source": "/(og.png|story.png|icon.svg|icon-192.png|apple-touch-icon.png|favicon.ico)",
       "headers": [
         {
           "key": "Cache-Control",
