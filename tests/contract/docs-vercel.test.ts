@@ -23,6 +23,7 @@ test('test 1051: the redirects of the documentation host send every page of docs
   const config = vercelConfig([{ id: 'index' }, { id: 'install' }, { id: 'quick-start' }]);
   assert.deepEqual(config.redirects, [
     { source: '/index', destination: '/', permanent: true },
+    { source: '/index/', destination: '/', permanent: true },
     { source: '/index.html', destination: '/', permanent: true },
     { source: '/index.html/', destination: '/', permanent: true },
     { source: '/:page(install|quick-start)', destination: '/:page.html', permanent: true },

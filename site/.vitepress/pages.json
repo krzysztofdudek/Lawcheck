@@ -28,7 +28,7 @@
     "description": "Every task in one list: install Lawcheck, write types and rules, bring a law into existing code, set up an agent or CI, and fix what goes wrong."
   },
   "first-law": {
-    "title": "The first type and the first rule",
+    "title": "Forbid console.log: the first type and rule",
     "description": "Write a law with one type and one script rule, and see lawcheck check fail on the line that calls console.log. Then fix the debt or make the rule advisory.",
     "related": ["write-a-script-rule", "law", "adopt-in-an-existing-repository"]
   },
@@ -38,7 +38,7 @@
     "related": ["law", "monorepo", "agent-setup"]
   },
   "forbid-a-use": {
-    "title": "Forbid one layer to use another",
+    "title": "Forbid imports between layers",
     "description": "Give a layer a may_use list, so that lawcheck check fails on the line where your business logic imports the HTTP handlers. Then fix the import.",
     "related": ["languages", "law", "adopt-in-an-existing-repository"]
   },
@@ -68,17 +68,17 @@
     "related": ["plugin", "ci", "other-tools"]
   },
   "codex-cli": {
-    "title": "Lawcheck in Codex",
+    "title": "Lawcheck in Codex CLI: architecture rules",
     "description": "The Lawcheck plugin for Codex CLI tells the agent at the start of every session how to work with your law. Install it, and let a git hook or CI check.",
     "related": ["ci", "agent-setup", "commands"]
   },
   "copilot-cli": {
-    "title": "Lawcheck in GitHub Copilot CLI",
+    "title": "Architecture rules in GitHub Copilot CLI",
     "description": "The Lawcheck plugin for GitHub Copilot CLI tells the agent at the start of a session how to work with your law. Install it in a terminal, then add a gate.",
     "related": ["ci", "agent-setup", "commands"]
   },
   "cursor": {
-    "title": "Lawcheck in Cursor",
+    "title": "Lawcheck in Cursor: architecture rules",
     "description": "How to install the Lawcheck plugin of Claude Code so that Cursor loads it, what was checked, what was not, and what is not known about its hook in Cursor.",
     "related": ["claude-code", "ci", "plugin"]
   },
@@ -98,7 +98,7 @@
     "related": ["json", "change", "codes"]
   },
   "team": {
-    "title": "A law shared by a team",
+    "title": "Share architecture rules in a team",
     "description": "The law, the rules, the settings and the verdicts are files in git, so each developer checks against the same law. How two branches merge their reviews.",
     "related": ["ci", "reviewer-rules", "files"]
   },
@@ -108,7 +108,7 @@
     "related": ["law", "config", "ci"]
   },
   "false-alarm": {
-    "title": "A finding you believe is wrong",
+    "title": "False positive: a finding that looks wrong",
     "description": "A check fails on a line that you believe breaks no rule. Find out whether the type, the rule or a real exception is the cause, then fix it or waive it.",
     "related": ["waivers", "script-rules", "commands"]
   },
@@ -148,8 +148,8 @@
     "related": ["config", "write-a-reviewer-rule", "questions"]
   },
   "languages": {
-    "title": "Languages and uses Lawcheck reads",
-    "description": "The languages whose imports and other uses Lawcheck reads, the files of each, the uses it cannot resolve, and the forms that its readers miss.",
+    "title": "Languages: TypeScript, Python, Java and more",
+    "description": "The languages whose imports and other uses Lawcheck reads, from TypeScript and Python to Go and Java, the files of each, and the forms its readers miss.",
     "related": ["forbid-a-use", "script-rules", "support"]
   },
   "waivers": {
@@ -168,8 +168,8 @@
     "related": ["ci-findings", "commands", "codes"]
   },
   "plugin": {
-    "title": "The Claude Code plugin of Lawcheck",
-    "description": "What the Claude Code plugin does: it tells the agent how to work with your law at the start of every session, and its setup skill writes the first law.",
+    "title": "Claude Code plugin: its hook and setup skill",
+    "description": "The plugin for Claude Code has one hook, which tells the agent at the start of a session how to work with your law, and a skill that writes a first law.",
     "related": ["claude-code", "agent-setup", "ci"]
   },
   "files": {

@@ -14,6 +14,7 @@ import { jsonLdOf, jsonLdText } from '../../site/theme/seo.mjs';
 
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 const textOf = (id: string): string => read(`docs/${id}.md`);
+const manifest = JSON.parse(read('package.json')) as { name: string; license: string; engines: { node: string }; repository: { url: string } };
 const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string; title: string; section: string }>;
 
 const install = heads.find((head) => head.id === 'install')!;
@@ -62,11 +63,14 @@ test('test 2502: the data of a page of the documentation names the site Lawcheck
   assert.deepEqual([named['@id'], named.name, named.alternateName], ['https://docs.lawcheck.dev/#website', 'Lawcheck', 'Lawcheck documentation']);
 });
 
-test('test 2503: llms.txt of the documentation lists every page once under its section, with the title and the description its head gives', () => {
+test('test 2503: llms.txt of the documentation says what package.json says of the license, the install and Node, and lists every page once under its section, with the title and the description its head gives', () => {
   const text = llms();
   assert.ok(text.startsWith(`# Lawcheck documentation\n\n> ${heads[0]!.description}\n`), text);
   assert.deepEqual([...text.matchAll(/^## (.*)$/gm)].map((match) => match[1]), [...new Set(topics.map((topic) => topic.section))]);
-  assert.deepEqual([...text.matchAll(/^- .*$/gm)].map((match) => match[0]).sort(), heads.map((head) => `- [${head.name}](${head.url}): ${head.description}`).sort());
+  const [facts, ...sections] = text.split('\n## ');
+  assert.ok(facts!.includes(`\n- License: ${manifest.license}, `) && facts!.includes(`\`npm install --global ${manifest.name}\`, with Node ${/\d+/.exec(manifest.engines.node)![0]} or later`), facts);
+  for (const address of ['https://lawcheck.dev/', manifest.repository.url.replace(/^git\+|\.git$/g, ''), `https://www.npmjs.com/package/${manifest.name}`]) assert.ok(facts!.includes(`: ${address}\n`), address);
+  assert.deepEqual([...sections.join('\n').matchAll(/^- .*$/gm)].map((match) => match[0]).sort(), heads.map((head) => `- [${head.name}](${head.url}): ${head.description}`).sort());
 });
 
 test('test 2504: the bar of a block of code on the documentation names the file the text before it names, the terminal for a command and for what Lawcheck prints, and the law, the settings or the language otherwise', () => {

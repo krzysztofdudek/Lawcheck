@@ -9,6 +9,7 @@ export function vercelConfig(topics) {
   return {
     redirects: [
       { source: '/index', destination: '/', permanent: true },
+      { source: '/index/', destination: '/', permanent: true },
       { source: '/index.html', destination: '/', permanent: true },
       { source: '/index.html/', destination: '/', permanent: true },
       { source: `/:page(${list})`, destination: '/:page.html', permanent: true },

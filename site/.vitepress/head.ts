@@ -1,5 +1,5 @@
 import topics from '../../docs/topics.json' with { type: 'json' };
-import { CANONICAL } from '../theme/brand.ts';
+import { CANONICAL, GITHUB, manifest, NPM } from '../theme/brand.ts';
 import { CARD } from '../theme/card.mjs';
 import { AUTHOR, SOFTWARE_ID } from '../theme/seo.mjs';
 import texts from './pages.json' with { type: 'json' };
@@ -91,7 +91,7 @@ const article = (head: Head, { published, changed }: Dates): object => ({
   dateModified: changed,
   image: { '@type': 'ImageObject', url: CARD.url, width: CARD.width, height: CARD.height },
   isPartOf: { '@id': WEBSITE_ID },
-  about: { '@type': 'SoftwareApplication', '@id': SOFTWARE_ID, name: SITE_NAME, url: CANONICAL.landing },
+  about: { '@type': 'SoftwareApplication', '@id': SOFTWARE_ID, name: SITE_NAME, url: CANONICAL.landing, sameAs: [GITHUB, NPM] },
   author: AUTHOR,
   publisher: person,
 });
@@ -110,8 +110,17 @@ export const structured = (head: Head, dates: Dates, trail: string[]): object =>
   '@graph': [website, article(head, dates), ...(trail.length > 0 ? [crumbs(head, trail)] : [])],
 });
 
+// What an assistant is asked first about a tool, read from package.json.
+const FACTS = [
+  `- License: ${manifest.license}, free and open source`,
+  `- Install: \`npm install --global ${manifest.name}\`, with Node ${manifest.engines.node.replace('>=', '')} or later`,
+  `- Landing page: ${CANONICAL.landing}`,
+  `- Source: ${GITHUB}`,
+  `- Package: ${NPM}`,
+];
+
 export function llms(): string {
-  const lines = [`# ${HOME_NAME}`, '', `> ${heads[0]!.description}`, ''];
+  const lines = [`# ${HOME_NAME}`, '', `> ${heads[0]!.description}`, '', ...FACTS, ''];
   for (const section of new Set(heads.map((head) => head.section))) {
     const pages = heads.filter((head) => head.section === section);
     lines.push(`## ${section}`, '', ...pages.map((head) => `- [${head.name}](${head.url}): ${head.description}`), '');
