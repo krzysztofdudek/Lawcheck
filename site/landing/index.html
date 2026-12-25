@@ -35,7 +35,7 @@
   </div>
   </div>
   <div class="what" id="what">
-    <p class="is">Lawcheck is an open-source command-line tool that checks the code of your AI agent against the rules of your project, in a git hook and in CI.</p>
+    <p class="is">Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules, in a git hook and in CI.</p>
     {{install}}
   </div>
 </div>
@@ -55,12 +55,12 @@
         <h3>The agent's code</h3>
         <p>Three lines name the refund, and only line {{example:line}} sends the money. The file belongs to the business logic, not to billing.</p>
         <figure class="paper"><figcaption>{{example:file}}</figcaption>{{example:code}}</figure>
-        <p class="big said">“Done! All tests pass.”</p>
+        <figure class="paper said"><figcaption>What the agent said</figcaption><p class="big">“Done! All tests pass.”</p></figure>
       </div>
     </div>
-    <div class="field stop">
-      <h3>What Lawcheck printed</h3>
-      <p>It found two errors. The import on line 1 breaks the law as well, because the business logic may use only its own files. The comment and the text that name the refund are no errors.</p>
+    <div class="field stop printed">
+      <div><h3>The answer</h3>
+      <p>Lawcheck found two errors. The import on line 1 breaks the law as well, because the business logic may use only its own files. The comment and the text that name the refund are no errors.</p></div>
       <figure class="paper"><figcaption>Terminal</figcaption>{{example:output}}</figure>
       <details><summary>The script behind the refund rule</summary><figure class="paper"><figcaption>.lawcheck/rules/no-refunds.mjs</figcaption>{{example:script}}</figure></details>
     </div>
@@ -78,15 +78,15 @@
           <div class="tabs" role="group" aria-label="Your agent">{{agents}}</div>
         </div></li>
       <li><h3>Let the agent write the first law</h3>
-        <p class="aside">The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config. It asks you before it forbids a use the code already makes.</p>
+        <p class="aside">The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config.</p>
         <div>{{setup}}
           <p>Type this in Claude Code or Copilot CLI. In Codex, type <code>$lawcheck:setup</code>.</p>
-          <p>The agent changes nothing outside <code>.lawcheck/</code>, except a CI job you ask for. Read the law it writes before you commit it.</p></div>
+          <p>The agent asks you before it forbids a use the code already makes. It changes nothing outside <code>.lawcheck/</code>, except a CI job you ask for. Read the law it writes before you commit it.</p></div>
         <p class="aside">You would rather write it by hand? The <a href="{{doc:quick-start}}">quick start</a> takes you to a first finding with no agent.</p></li>
       <li><h3>Check before every commit</h3>
         <p class="aside">These commands make a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
+        <p class="aside">Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the check stops with exit code 2, and the hook then blocks every commit.</p>
         <div>{{hook}}
-          <p>Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the check stops with exit code 2, and the hook then blocks every commit.</p>
           <p>If your repository has hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook. The last command would switch yours off.</p></div>
         <p class="aside">Then add <a href="{{doc:ci}}">the CI job</a>. It checks each pull request, also one whose commits skipped the hook.</p></li>
     </ol>
@@ -200,13 +200,13 @@
 <footer class="field end" aria-labelledby="end-title">
   <h2 id="end-title">What do you want to do?</h2>
   <ul class="tasks">
-    <li><a class="rule" href="{{doc:quick-start}}">Break a first rule by hand</a></li>
+    <li><a href="{{doc:quick-start}}">Break a first rule by hand</a></li>
     <li><a href="{{doc:agent-setup}}">Let your agent write the first law</a></li>
+    <li><a href="{{doc:adopt-in-an-existing-repository}}">Bring rules into old code</a></li>
+    <li><a href="{{doc:ci}}">Check pull requests in CI</a></li>
     <li><a class="rule" href="{{doc:forbid-a-use}}">Forbid one layer to use another</a></li>
     <li><a class="script" href="{{doc:write-a-script-rule}}">Write a script rule</a></li>
     <li><a class="model" href="{{doc:write-a-reviewer-rule}}">Write a rule in plain words</a></li>
-    <li><a href="{{doc:adopt-in-an-existing-repository}}">Bring rules into old code</a></li>
-    <li><a class="stop" href="{{doc:ci}}">Check pull requests in CI</a></li>
     <li><a href="{{doc:index}}">Read all the documentation</a></li>
   </ul>
   <div class="made">
