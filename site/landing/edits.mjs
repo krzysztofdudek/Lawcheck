@@ -166,7 +166,17 @@ Report each sentence that says Lawcheck does something the facts do not name.
 
 // The small repository of the section "Try it on your own code": two kinds of files and one forbidden use.
 export const shop = {
-  main: {
+  code: {
+    'src/api/reply.ts': `export const reply = (body: object) => ({ status: 200, body });
+`,
+    'src/core/report.ts': `import { reply } from "../api/reply.ts";
+
+export const report = (total: number) => reply({ total });
+`,
+    'src/core/price.ts': `export const price = (net: number) => net * 1.2;
+`,
+  },
+  law: {
     '.lawcheck/law.yaml': `lawcheck: 0.2.0
 
 types:
@@ -180,14 +190,6 @@ types:
 `,
     '.githooks/pre-commit': `#!/bin/sh
 lawcheck check --base main
-`,
-    'src/api/reply.ts': `export const reply = (body: object) => ({ status: 200, body });
-`,
-    'src/core/report.ts': `import { reply } from "../api/reply.ts";
-
-export const report = (total: number) => reply({ total });
-`,
-    'src/core/price.ts': `export const price = (net: number) => net * 1.2;
 `,
   },
   change: {

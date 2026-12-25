@@ -120,15 +120,17 @@ function withProse(page) {
 }
 
 function small() {
-  const repo = repository('shop', shop.main);
+  const repo = repository('shop', shop.code);
+  repo.save('The shop');
+  repo.write(shop.law);
   chmodSync(join(repo.root, '.githooks/pre-commit'), 0o755);
   repo.git('add', '--all');
-  repo.save('The shop');
+  repo.save('The law');
   const first = repo.run('lawcheck check --base main');
   repo.git('checkout', '--quiet', '-b', 'price');
   repo.write(shop.change);
   const { status, stderr } = repo.start('git', [...PERSON, '-c', 'core.hooksPath=.githooks', 'commit', '--message', shop.message]);
-  if (status === 0 || repo.git('rev-list', '--count', 'HEAD') !== '1') throw new Error('The hook let the commit through.');
+  if (status === 0 || repo.git('rev-list', '--count', 'main..HEAD') !== '0') throw new Error('The hook let the commit through.');
   repo.git('checkout', '--quiet', '--force', '-b', 'report', 'main');
   repo.write(shop.old);
   const debt = repo.run('lawcheck check --full --base main');

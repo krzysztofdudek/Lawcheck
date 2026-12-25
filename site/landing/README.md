@@ -51,7 +51,7 @@ That is part of every release ([CONTRIBUTING.md](../../CONTRIBUTING.md#before-a-
 
 I run `play/play.mjs` before each deploy of a changed page. It takes about 25 minutes for each browser, so it is no part of `npm test` and CI does not run it.
 
-It plays the built folder in Chromium and in WebKit, on nine screens from 360 to 1920 pixels wide, and sends the headers of `vercel.json` with each file. It swipes gently, at a normal speed and in quick flicks, turns a wheel, pushes a trackpad and presses keys. It goes down to the question and once more, and then back up. Then it presses its way through every panel.
+It plays the built folder in Chromium and in WebKit, on ten screens from 360 to 1920 pixels wide, and sends the headers of `vercel.json` with each file. It swipes gently, at a normal speed and in quick flicks, turns a wheel, pushes a trackpad and presses keys. It goes down to the question and once more, and then back up. Then it presses its way through every panel.
 
 It looks at every frame, and it fails when:
 
@@ -62,6 +62,8 @@ It looks at every frame, and it fails when:
 - you can pass the question without a choice
 - a part changes beside a sentence that stands still
 - a turn of the phone or the tablet loses the slide
+- whoever reads the plain part loses the place under a link to a section, after a reload, or when the scripts come late
+- a screen reader hears a sentence that does not show
 - a text in a panel is cut off, or a text on a phone is smaller than 13 pixels
 - the browser reports an error, or the page asks another host
 
@@ -82,4 +84,4 @@ The page has three layouts: wide, upright and phone. The rule that picks one sta
 
 On a phone every size is a share of the width of the screen. Safari can show a page at 75 %, and then a phone says that it is 587 pixels wide.
 
-A screen lower than 560 pixels, such as a phone held sideways, has no room for the story. It shows the first sentence and the plain part. The story goes on from the same place when the phone is upright again.
+A screen lower than 560 pixels, such as a phone held sideways or a small window of a laptop, has no room for the story. It shows the first sentence and the plain part. The story goes on from the same place when there is room again.

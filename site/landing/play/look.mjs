@@ -148,6 +148,14 @@ window.look = (told) => {
   return { faults, question, slides: slides(all), parts };
 };
 
+// What a screen reader was told last holds no sentence that does not show.
+window.heard = () => {
+  const said = squeeze(document.querySelector('[data-hear]').textContent);
+  const hidden = [...document.querySelectorAll('.read p, .read h1')].filter((el) => getComputedStyle(el).display === 'none');
+  const told = hidden.map((el) => squeeze(el.textContent)).filter((text) => said.includes(text));
+  return told.map((text) => ({ kind: 'heard', what: `"${text.slice(0, 34)}"` }));
+};
+
 // Looks at every frame until stop() is called. A part that changes while a slide stands still is a fault too.
 window.watch = (told) => {
   const found = [];

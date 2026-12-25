@@ -62,7 +62,7 @@ export function check({ files: [file] }) {
 
 ## Versions
 
-The note under the hero names 0.2.0 by hand, because it names the version these lines were printed by. A new release changes it only after the lines above are printed again by that release.
+Lawcheck 0.2.0 printed the lines above, and this page names it by hand. A new release changes the number only after it has printed the lines again.
 
 ## Examples
 

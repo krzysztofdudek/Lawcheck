@@ -130,12 +130,14 @@ test('test 2489: the page as it stands passes its own tests and its own law, and
 
 test('test 2490: the small shop of the landing page prints with this build what the page shows: nothing at first, the forbidden use at the commit, and the old use as debt', async () => {
   await inTemp(async (dir) => {
-    const repo = repository(dir, shop.main);
+    const repo = repository(dir, shop.code);
+    for (const [file, text] of Object.entries(shop.law)) write(repo, file, text);
+    save(repo);
     await prints(repo, record.shop.first);
     git(repo, 'checkout', '-q', '-b', 'price');
     for (const [file, text] of Object.entries(shop.change)) write(repo, file, text);
     git(repo, 'add', '-A');
-    const hook = shop.main['.githooks/pre-commit'].split('\n')[1]!;
+    const hook = shop.law['.githooks/pre-commit'].split('\n')[1]!;
     await prints(repo, record.shop.commit, hook.split(' ').slice(1));
     git(repo, 'checkout', '-q', '--force', '-b', 'report', 'main');
     for (const [file, text] of Object.entries(shop.old)) write(repo, file, text);

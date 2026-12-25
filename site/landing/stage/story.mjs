@@ -54,7 +54,7 @@ function narrowed() {
 function pause() {
   if (!now.paused) {
     now.paused = true;
-    goBack();
+    if (now.drawn) goBack();
   }
   state.place = plainPlace();
   if (state.place) open();
@@ -94,8 +94,9 @@ function reading() {
 
 function arrived(step) {
   if (!state.keys || state.away) return;
-  if (step === slides.last) focusOn('#ask');
-  else hear(slides.all[step].textContent.replace(/\s+/g, ' ').trim());
+  if (step === slides.last) return focusOn('#ask');
+  const shows = [...slides.all[step].children].filter((el) => getComputedStyle(el).display !== 'none');
+  hear(shows.map((el) => el.textContent.trim()).join(' '));
 }
 
 function read() {

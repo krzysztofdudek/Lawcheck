@@ -1,7 +1,7 @@
 {
   "lawcheck": "0.2.0",
   "recorded": "2026-12-25",
-  "from": "70afa4b1c295b83c",
+  "from": "5a96c5e774862ef0",
   "clean": {
     "tests": {
       "command": "node --test --test-reporter=tap",

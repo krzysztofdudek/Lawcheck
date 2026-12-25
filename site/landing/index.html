@@ -95,7 +95,7 @@ fact:
       <h1>When your agent breaks your architecture, <em>it finds out before you do.</em></h1>
       <p class="holds">A git hook stops the commit and tells the agent why.</p>
       <p class="cue">Read on, or <a href="#plain">take the plain part</a>.</p>
-      <p class="taller">The story on this page needs a taller screen. It plays here when you turn your phone upright.</p>
+      <p class="taller">The story on this page needs more height. Turn your phone upright or make the window taller, and it plays here.</p>
     </div>
     <p class="say"><span>I build software with coding agents. My tests tell me that the code works.</span></p>
     <p class="say"><span>They don't tell me where the agent put things.</span></p>
@@ -106,7 +106,7 @@ fact:
     <section class="ask script" aria-labelledby="ask">
       <div class="panel">
         <h2 id="ask" tabindex="-1">While you read that, a coding agent changed <span data-count>7</span> things on this page.</h2>
-        <p>Which ones did you see? Press each one, wherever it is.</p>
+        <p>The agent is a script. Which changes did you see? Press each one, wherever it is.</p>
         <p class="go"><button type="button" class="act" data-act="show">I saw none. Show me.</button> <button type="button" class="act other" data-act="plain">Skip to the plain part</button></p>
       </div>
     </section>
@@ -140,11 +140,13 @@ fact:
           <div class="copy tall"><pre tabindex="0"><code>{{shop:law}}</code></pre></div></li>
         <li><h3>Check</h3>
           <div class="copy"><code>lawcheck check --base main</code></div>
-          <p>It passes, also when your old code breaks this law. Lawcheck judges only what your branch brings.</p></li>
+          <p>It passes, also when your old code breaks this law. Lawcheck judges only what your branch brings.</p>
+          <p>Put the name of your main branch in place of <code>main</code>, here and in the hook below. When git knows no such branch, the check stops with exit code 2, and the hook then blocks every commit.</p></li>
         <li><h3>Put the same line in a git hook</h3>
           <p>This is the file <code>.githooks/pre-commit</code>:</p>
           <div class="copy tall"><pre tabindex="0"><code>{{shop:hook}}</code></pre></div>
           {{hook}}
+          <p><code>core.hooksPath</code> switches off the hooks your repository already has, such as Husky's. If it has some, leave that command out and put the line into your own pre-commit hook.</p>
           <p>Now let the business logic import a handler, and commit it. I did that in a small shop, and git made no commit:</p>
           <pre class="printed" tabindex="0">{{shop:commit}}</pre></li>
         <li><h3>Tell your agent, and start a new session</h3>
@@ -212,7 +214,7 @@ fact:
     <h2 id="source">The source of this page</h2>
     <div class="body">
       <p class="big">The top of this page is built from small files, and it has a law of its own.</p>
-      <p>The agent up there is a script. It replays changes that I prepared, seven on a wide screen and six on a phone, and one mend. Each one is a real change of this page's files, and your browser ran the changed files. Lawcheck {{version}} judged each one, and this is what it printed.</p>
+      <p>The agent up there is a script. It replays changes that I prepared, seven on a wide screen and six on a phone, and one mend. Each one is a real change of this page's files. When the story plays, your browser runs the changed files. Lawcheck {{version}} judged each one, and this is what it printed.</p>
       <details class="file" id="law"><summary><code>law.yaml</code> <span>the whole law</span></summary><pre tabindex="0">{{law}}</pre></details>
       <details class="file"><summary><code>typed-by-hand.mjs</code> <span>a rule that reads the syntax tree</span></summary><pre tabindex="0">{{rule}}</pre></details>
       <ol class="changes">{{changes}}</ol>

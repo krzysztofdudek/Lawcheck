@@ -7,8 +7,10 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { gestures } from './gestures.mjs';
 
 const browsers = createRequire(join(process.cwd(), 'play.cjs'))('playwright');
-// The first is an iPhone SE under Safari's bar, and the fifth a phone of 440 x 800 whose Safari shows pages at 75 %.
-const SIZES = ['375x553', '360x640', '390x844', '440x956', '587x1067', '820x1180', '1180x820', '1280x800', '1920x1080'];
+// The first is an iPhone SE under Safari's bar, the fifth a phone of 440 x 800 whose Safari shows pages at 75 %,
+// and the sixth a phone on its side, which is too low for the story.
+const SIZES = ['375x553', '360x640', '390x844', '440x956', '587x1067', '844x390', '820x1180', '1180x820', '1280x800', '1920x1080'];
+const LOW = 560;
 const KINDS = {
   'no-js text': 'a text for readers without JavaScript is visible',
   overlap: 'two texts overlap',
@@ -20,6 +22,8 @@ const KINDS = {
   lost: 'the way down does not end at the question',
   step: 'one move did not make one step',
   turn: 'a turn of the screen loses the slide',
+  place: 'whoever reads the plain part loses the place',
+  heard: 'a sentence that does not show is read out',
   rest: 'a move ended with no slide, or with more than one',
   'in sight': 'a part changed while the visitor could see it',
   moves: 'a slide fades although the visitor wants no movement',
@@ -43,8 +47,12 @@ function headersOf(path) {
   return Object.fromEntries(sent.map(({ key, value }) => [key, value]));
 }
 
-function serve(request, response) {
+// What the scripts of the page wait for, to play a slow network.
+let gate = Promise.resolve();
+
+async function serve(request, response) {
   const path = normalize(new URL(request.url, 'http://localhost').pathname).replace(/\/$/, '/index.html');
+  if (path.endsWith('.mjs')) await gate;
   try {
     const body = readFileSync(join(root, path));
     response.writeHead(200, { ...headersOf(path), 'content-type': types[extname(path)] ?? 'text/plain' }).end(body);
@@ -116,6 +124,7 @@ class Play {
       if (!last.question) this.add([{ kind: 'lost', what: `it ends at slide ${last.at + 1}` }], `${way}, down`);
       const top = await this.along(`${way}, up`, () => gesture(true), last.at, -1);
       if (top.at !== 0) this.add([{ kind: 'step', what: `it stops at slide ${top.at + 1} on the way up` }], `${way}, up`);
+      this.add(await this.page.evaluate(() => window.heard()), `${way}, up`);
     });
   }
 
@@ -176,6 +185,61 @@ class Play {
   }
 }
 
+// Where "Try it" stands in the window tells whether a reader of the plain part is still at the same line.
+async function stands(play, when, low, high) {
+  await play.page.waitForTimeout(1500);
+  const now = await topOfTry(play);
+  play.moves += 1;
+  if (now < low || now > high) play.add([{ kind: 'place', what: `"Try it" stands at ${now} px and not from ${low} to ${high}` }], when);
+}
+
+const topOfTry = ({ page }) => page.evaluate(() => Math.round(document.querySelector('#try').getBoundingClientRect().top));
+
+async function toLimits(play) {
+  await play.page.evaluate(() => document.querySelector('#limits').scrollIntoView({ behavior: 'instant' }));
+  await play.page.waitForTimeout(300);
+  return topOfTry(play);
+}
+
+// The reload is tried on an address without a section, because WebKit goes back to the section by itself.
+async function reads(play, address) {
+  await play.page.goto(`${address}#try`, { waitUntil: 'networkidle' });
+  await stands(play, 'under a link to a section', 0, 200);
+  await play.page.goto(`${address}?again`, { waitUntil: 'networkidle' });
+  const before = await toLimits(play);
+  await play.page.reload({ waitUntil: 'networkidle' });
+  await stands(play, 'after a reload', before - 3, before + 3);
+}
+
+// In a session of its own, because the browser keeps the scripts of the last one.
+async function readsEarly(play, address) {
+  const ran = () => play.page.evaluate(() => document.querySelector('#plain [data-copy]') !== null);
+  let arrive;
+  gate = new Promise((done) => (arrive = done));
+  await play.page.goto(address, { waitUntil: 'commit' });
+  await play.page.waitForSelector('#plain footer', { state: 'attached' });
+  const before = await toLimits(play);
+  if (await ran()) throw new Error('play: the scripts were to come late, and they had run');
+  arrive();
+  await play.page.waitForFunction(() => document.querySelector('#plain [data-copy]') !== null);
+  await stands(play, 'when the scripts come late', before - 3, before + 3);
+}
+
+// A window too low for the story says so and shows the plain part. The story begins when there is room.
+async function waits(play, { width, height }, address) {
+  const { page } = play;
+  await play.open(address);
+  const missing = await page.evaluate(() => {
+    const shows = (one) => document.querySelector(one).checkVisibility({ visibilityProperty: true });
+    return ['h1', '.taller', '#what'].filter((one) => !shows(one));
+  });
+  if (missing.length > 0) play.add([{ kind: 'way', what: `${missing.join(', ')} does not show` }], 'in a low window');
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(2600);
+  const { slides } = await play.heard(() => play.look());
+  if (slides.map(({ i }) => i).join() !== '0') play.add([{ kind: 'turn', what: `the slides ${slides.map(({ i }) => i + 1).join(', ') || 'none'} show, and not the first` }], 'turned upright');
+}
+
 async function session(browser, size, work, options = {}) {
   const context = await browser.newContext({ viewport: size, hasTouch: size.width < 1200, ...options });
   const play = new Play(await context.newPage(), size, options.reducedMotion === 'reduce');
@@ -209,11 +273,21 @@ async function withBar(play, size, address, ways) {
   await play.move('the bar folds away at the end', () => fold(small, size.height), true);
 }
 
+function total(all) {
+  const sum = (key) => all.reduce((before, one) => before + one[key], 0);
+  return { faults: all.flatMap(({ faults }) => faults), frames: sum('frames'), moves: sum('moves') };
+}
+
 async function plays(browser, size, address) {
   const kind = browser.browserType().name();
   const phone = size.width < 600;
   const ways = (play) => gestures(play.page, kind, size);
   const all = [];
+  for (const work of [reads, readsEarly]) all.push(await session(browser, size, (play) => work(play, address)));
+  if (size.height < LOW && size.width > size.height) {
+    all.push(await session(browser, size, (play) => waits(play, size, address)));
+    return total(all);
+  }
   all.push(await session(browser, size, async (play) => {
     await play.open(address);
     for (const [way, move] of Object.entries(await ways(play))) await play.through(way, move);
@@ -229,8 +303,7 @@ async function plays(browser, size, address) {
     await play.skip();
   }, { reducedMotion: 'reduce' }));
   if (phone) all.push(await session(browser, size, async (play) => withBar(play, size, address, await ways(play))));
-  const sum = (key) => all.reduce((total, one) => total + one[key], 0);
-  return { faults: all.flatMap(({ faults }) => faults), frames: sum('frames'), moves: sum('moves') };
+  return total(all);
 }
 
 function print(name, { faults, frames, moves }) {

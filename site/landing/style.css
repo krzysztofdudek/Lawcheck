@@ -283,7 +283,7 @@ span.judged { color: var(--lc-model); }
   .js .tiny .license { width: calc(172 * var(--u)); }
 }
 
-/* A phone held sideways has no room for the story, so it waits. The same query stands in stage/story.js. */
+/* A phone held sideways or a low window has no room for the story, so it waits. The same query stands in stage/state.mjs. */
 @media (max-height: 559px) and (orientation: landscape) {
   .js .story, .js .past .read { display: block; height: auto; min-height: 0; overflow: visible; }
   .js .read { position: static; height: auto; }
