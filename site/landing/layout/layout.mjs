@@ -13,6 +13,8 @@ const SCREENS = [
   '1024x768', '1180x820', '1366x1024',
   '1280x800', '1366x600', '1366x768', '1440x900', '1920x1080', '2560x1440',
 ];
+// Chromium on Linux rounds the width of each letter to whole pixels and a phone does not, so a line that fits here could break there.
+const OPTIONS = { chromium: { args: ['--font-render-hinting=none'] } };
 const HARD = ['overlap', 'cut', 'leaves its field', 'sideways', 'error', 'host'];
 const PAGES = ['/', '/404.html'];
 
@@ -63,7 +65,7 @@ async function main() {
   const address = `http://127.0.0.1:${server.address().port}`;
   let [looked, hard, minor] = [0, 0, 0];
   for (const engine of engines.length > 0 ? engines : ['chromium', 'webkit', 'firefox']) {
-    const browser = await browsers[engine].launch();
+    const browser = await browsers[engine].launch(OPTIONS[engine]);
     for (const size of sizes.length > 0 ? sizes : SCREENS) {
       const faults = await screen(browser, address, size);
       looked++;

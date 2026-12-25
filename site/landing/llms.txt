@@ -28,7 +28,7 @@ When a session starts, the plugin tells the agent how to work with the law.
 
 ### Codex
 
-Codex runs the hooks of a plugin after you trust them in /hooks.
+Codex runs the hooks of a plugin after you trust them in /hooks. No session of Codex has run this plugin on macOS or Windows yet.
 
 ```
 {{llms:codex}}
@@ -36,7 +36,7 @@ Codex runs the hooks of a plugin after you trust them in /hooks.
 
 ### Copilot CLI
 
-When a session starts, the plugin tells the agent how to work with the law.
+When a session starts, the plugin tells the agent how to work with the law. No session of Copilot CLI has run this plugin on macOS or Windows yet.
 
 ```
 {{llms:copilot}}

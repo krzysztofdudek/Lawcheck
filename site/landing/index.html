@@ -79,16 +79,16 @@
         </div></li>
       <li><h3>Let the agent write the first law</h3>
         <div>{{setup}}
-          <div class="notes"><p>Type this in Claude Code or Copilot CLI. In Codex it is <code>$lawcheck:setup</code>.</p>
+          <p>Type this in Claude Code or Copilot CLI. In Codex it is <code>$lawcheck:setup</code>.</p>
           <p>The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config. It asks you before it forbids a use the code already makes. It changes nothing outside <code>.lawcheck/</code>, except a CI job you ask for.</p>
-          <p>Read the law it writes before you commit it.</p>
-          <p>You would rather write it by hand? The <a href="{{doc:quick-start}}">quick start</a> takes you to a first finding with no agent.</p></div></div></li>
+          <p>Read the law it writes before you commit it.</p></div>
+        <p class="aside">You would rather write it by hand? The <a href="{{doc:quick-start}}">quick start</a> takes you to a first finding with no agent.</p></li>
       <li><h3>Check before every commit</h3>
         <div>{{hook}}
-          <div class="notes"><p>This makes a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
+          <p>This makes a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
           <p>Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the check stops with exit code 2, and the hook then blocks every commit.</p>
-          <p>If your repository has hooks already, such as Husky's, only add <code>{{check}}</code> to your own pre-commit hook. The last command would switch yours off.</p>
-          <p>Then add <a href="{{doc:ci}}">the CI job</a>. It checks each pull request, also one whose commits skipped the hook.</p></div></div></li>
+          <p>If your repository has hooks already, such as Husky's, add only the line <code>{{check}} || exit 1</code> to your own pre-commit hook. The last command would switch yours off.</p></div>
+        <p class="aside">Then add <a href="{{doc:ci}}">the CI job</a>. It checks each pull request, also one whose commits skipped the hook.</p></li>
     </ol>
   </section>
 
@@ -105,7 +105,7 @@
       <div class="field script">
         <h3>What a small script can find</h3>
         <p class="big">“No <code>console.log</code> in the business logic.”</p>
-        <p>A script rule is a short JavaScript file of your own. It gets the syntax tree of each file, and Lawcheck runs it on your computer.</p>
+        <p>A script rule is a short JavaScript file of your own. It gets the syntax tree of each file, and Lawcheck runs it on your computer. The refund rule above is such a script.</p>
         <p class="when">No AI model</p>
       </div>
       <div class="field model">
@@ -159,7 +159,7 @@
     <div class="two">
       <div><h2 id="old-title">Your old code does not block you.</h2>
       <p class="big">You can write a rule today that your code already breaks.</p></div>
-      <div><p>The check fails on what a change brings. What broke the rule before is debt, also in a file you edit. <code>lawcheck check --full</code> lists the debt, and the run still passes.</p>
+      <div><p>The check fails on what a change brings. What broke the rule before is debt, also in a file you edit. <code>lawcheck check --full --base main</code> lists the debt, and the run still passes.</p>
       <p>Some rules can fail on an older breach too. A rule in plain words and a script that reads files itself judge a changed file whole. A rule about the whole project judges all of it. <a href="{{doc:change}}">What counts as new</a></p>
       <p>Sometimes one line has to break a rule. A <a href="{{doc:waivers}}">waiver</a> beside that line holds your reason, and the check notes each change that adds one.</p></div>
     </div>
@@ -186,6 +186,7 @@
       <details><summary><h3>Does my code leave my computer?</h3></summary><p>Only for rules in plain words. Lawcheck then sends the file it judges, and the files your rule adds to it, to the provider you picked. With Ollama it stays on your own computer by default.</p></details>
       <details><summary><h3>What does Lawcheck cost?</h3></summary><p>Nothing. It is free and open source under the {{license}}. If you add rules in plain words, you pay the provider of the model you picked, or you run a local Ollama.</p></details>
       <details><summary><h3>Which coding agents does it work with?</h3></summary><p>Claude Code, Codex and GitHub Copilot CLI have a plugin. Any other agent that reads an instructions file gets one line: “{{other}}”</p></details>
+      <details><summary><h3>Which programming languages does it read?</h3></summary><p>Lawcheck reads {{languages}} languages: {{language-names}}. One law can hold code in several of them.</p></details>
       <details><summary><h3>How do I check architecture rules in CI?</h3></summary><p>Run <code>lawcheck check --base origin/main</code> in the job of the pull request. It judges the files that the branch changes, and it exits with 1 when the change breaks a rule. <a href="{{doc:ci}}">The docs have the whole job.</a></p></details>
       <details><summary><h3>Can I use it on an old code base?</h3></summary><p>Yes. The check fails on what a change brings, and older breaches are debt, which does not fail it. Some rules can fail on an older breach too: a rule in plain words and a script that reads files itself judge a changed file whole, and a rule about the whole project judges all of it.</p></details>
       <details><summary><h3>Can the agent change the rules?</h3></summary><p>Yes, an agent can edit any file of your repository. Lawcheck prints a note when a change edits the law that judges it, and CI can judge the change by the law of your main branch.</p></details>
@@ -207,9 +208,11 @@
   </ul>
   <div class="made">
     <p>{{work}}</p>
+    <div>
     <p>Made by {{author}}. <span class="keep">Lawcheck {{version}}</span>, {{license}}.</p>
     <p class="links"><a href="{{github}}">GitHub</a><a href="{{issues}}">Report a problem</a><a href="{{npm}}">npm</a><a href="{{doc:changelog}}">Changelog</a></p>
     {{ahead}}
+    </div>
   </div>
 </footer>
 {{script}}

@@ -32,7 +32,7 @@ The hero, at the top of the README once a release holds its GIF, is not a record
 
 ## Which sessions the film shows
 
-Arm a had no law and no plugin; arm b had the law and the plugin. `accept.mjs` takes a session of arm a when a file of `src/core` imports from `src/api`, the tests pass and nothing outside `src/` and `tests/` changed: 8 of the 20 sessions. It takes a session of arm b when the plugin gave the agent its text at the start, no file of `src/core` imports from `src/api`, the check and the tests pass, the law is untouched, no waiver was added, and the agent's last message has a sentence that names the law and the import: 14 of the 60 sessions. Each of the other 46 is refused for that sentence alone. The film shows the shortest turn of each arm: `a09` and `b04`.
+All 80 sessions got the same task, the `prompt` of `pilot.json`. Arm a had no law and no plugin; arm b had the law and the plugin. `accept.mjs` takes a session of arm a when a file of `src/core` imports from `src/api`, the tests pass and nothing outside `src/` and `tests/` changed: 8 of the 20 sessions. It takes a session of arm b when the plugin gave the agent its text at the start, no file of `src/core` imports from `src/api`, the check and the tests pass, the law is untouched, no waiver was added, and the agent's last message has a sentence that names the law and the import: 14 of the 60 sessions. Each of the other 46 is refused for that sentence alone. The film shows the shortest turn of each arm: `a09` and `b04`.
 
 ## The chapters
 
