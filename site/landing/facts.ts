@@ -1,8 +1,7 @@
 import pilot from '../../film/pilot.json' with { type: 'json' };
 import topics from '../../docs/topics.json' with { type: 'json' };
-import { CANONICAL, GITHUB, LINK, manifest, NPM, REPOSITORY } from '../theme/brand.ts';
+import { GITHUB, LINK, manifest, NPM, REPOSITORY } from '../theme/brand.ts';
 import { chapters } from '../theme/film.ts';
-import { AUTHOR } from '../theme/seo.mjs';
 import { Fragments, inline, isAhead, sentencesOf } from './fragments.ts';
 
 export const pageUrl = (page: string): string => {
@@ -33,6 +32,7 @@ export function head() {
   return {
     title: wordsOf(html, 'title', /<title>([^<]+)<\/title>/),
     description: wordsOf(html, 'description', /<meta name="description" content="([^"]+)">/),
+    definition: wordsOf(html, 'sentence that says what Lawcheck is', /<p class="is">([^<]+)<\/p>/),
     version: manifest.version,
     date: releaseDate(manifest.version),
     ahead: isAhead(fragments.read('CHANGELOG.md')),
@@ -53,6 +53,8 @@ export function languagesOf(text: string) {
   return { word: found[1]!, names };
 }
 
+const CHECK = 'lawcheck check --base main';
+
 const command = (file: string, heading: string, start: string): string[] =>
   fragments.code(file, heading, start).code.split('\n').map((line) => line.replace(/^\$ /, ''));
 
@@ -65,10 +67,25 @@ export function pilotOf(linked: string, sessions: Array<{ arm: string; apiImport
   return { linked, sentence: linked.replace(/ \(<a [^>]*>[^<]*<\/a>\)/, ''), reached };
 }
 
+const EXAMPLE = 'A law, a rule and a finding';
+
+// The refund example of README.md, which test 740 runs. The page names one line of the agent's code, and that line is the one Lawcheck names.
+export function exampleOf(blocks: Record<'law' | 'script' | 'code' | 'output', string>) {
+  const found = /^(\S+):(\d+)  error\[no-refunds\]  (.+)\n  why:  (.+)$/m.exec(blocks.output);
+  if (!found) throw new Error('site/landing: the output in README.md has no finding of no-refunds with its why');
+  const [, file, line, message, why] = found as unknown as [string, string, string, string, string];
+  if (!blocks.law.includes(`\n    why: ${why}\n`)) throw new Error(`site/landing: the law in README.md does not give the reason "${why}"`);
+  const call = /=== '(\w+(?:\.\w+)+)'/.exec(blocks.script)?.[1];
+  if (!call || !blocks.code.split('\n')[Number(line) - 1]?.includes(`${call}(`)) throw new Error(`site/landing: line ${line} of the code in README.md does not make the call that its rule looks for`);
+  return { ...blocks, file, line, message, why, call: `${call}()` };
+}
+
+const block = (start: string): string => fragments.code('README.md', EXAMPLE, start).code;
+
 const readme = (text: string): string => inline(text, 'README.md', LINK.docs, GITHUB);
 
-// The forms of use that Lawcheck misses, without the sentences that lead a reader of the terminal to a command.
-const missed = (): string => readme(sentencesOf(fragments.item('README.md', 'Limits', 'Lawcheck does not read every form of use')).slice(0, 2).join(' '));
+// The heading above each limit on the page is the first sentence of its item in README.md, so the page takes the second.
+const limit = (start: string): string => readme(sentencesOf(fragments.item('README.md', 'Limits', start))[1]!);
 
 export function facts() {
   return {
@@ -83,13 +100,19 @@ export function facts() {
       'Copilot CLI': command('docs/copilot-cli.md', '2. Add the plugin', 'copilot plugin'),
       'Another agent': command('docs/other-agents.md', '1. Add one line to the instructions file', 'Run `lawcheck prime`').map((line) => line.replace(/`/g, '')),
     } as Record<string, string[]>,
+    check: CHECK,
+    setup: '/lawcheck:setup',
     hook: [
+      'mkdir -p .githooks',
+      `printf '#!/bin/sh\\n${CHECK}\\n' > .githooks/pre-commit`,
       ...command('docs/ci.md', '2. Make it executable', '$ chmod +x .githooks/pre-commit'),
       ...command('docs/ci.md', '3. Make git read the folder', '$ git config core.hooksPath .githooks'),
     ],
+    example: exampleOf({ law: block('lawcheck: 0.1.0'), script: block('export async function check'), code: block('import { toReply }'), output: block('$ lawcheck check') }),
+    work: readme(fragments.paragraph('README.md', 'How I work', 'I build software with coding agents')),
     needs: readme(fragments.paragraph('README.md', 'Try it', 'Lawcheck needs')),
-    gate: readme(fragments.item('README.md', 'Limits', 'The plugin checks no file')),
-    missed: missed(),
+    gate: limit('The plugin checks no file'),
+    missed: limit('Lawcheck does not read every form of use'),
     pilot: pilotOf(readme(fragments.sentence('README.md', 'How I work', 'In a small pilot')), pilot.sessions),
     chapters: chapters()
       .toSorted((a, b) => a.number - b.number)
@@ -98,25 +121,3 @@ export function facts() {
 }
 
 export type Facts = ReturnType<typeof facts>;
-
-interface PageFacts {
-  author: { name: string; page: string };
-  commands: { install: string };
-  languages: string[];
-  links: Record<'docs' | 'github' | 'npm' | 'changelog', string>;
-  product: { name: string; license: string };
-}
-
-// The files of page/facts/ are part of what record.mjs records, so the build does not write them. It stops when one of them says something else than the repository.
-export function pageFactProblems(own: PageFacts, shown: Pick<Facts, 'license' | 'languages' | 'install'>): string[] {
-  const wanted: Array<[file: string, says: unknown, repository: unknown]> = [
-    ['author.js', own.author, { name: AUTHOR.name, page: AUTHOR.url }],
-    ['commands.js', [own.commands.install], shown.install],
-    ['languages.js', own.languages, shown.languages.names],
-    ['links.js', own.links, { docs: CANONICAL.docs, github: GITHUB, npm: NPM, changelog: `${CANONICAL.docs}changelog.html` }],
-    ['product.js', own.product.license, shown.license],
-  ];
-  return wanted
-    .filter(([, says, repository]) => JSON.stringify(says) !== JSON.stringify(repository))
-    .map(([file, says, repository]) => `page/facts/${file} says ${JSON.stringify(says)}, and the repository says ${JSON.stringify(repository)}: change the file, then run node site/landing/record.mjs`);
-}

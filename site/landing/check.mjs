@@ -3,8 +3,9 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
 import { lostPageProblems } from '../theme/lost.mjs';
-import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems, jsonLdOf, personProblems, SOFTWARE_ID } from '../theme/seo.mjs';
-import { closure } from './sources.mjs';
+import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems } from '../theme/seo.mjs';
+import { graphProblems, llmsProblems } from './check-data.mjs';
+import { dated, dateProblems, plain } from './words.mjs';
 
 const CANONICAL = 'https://lawcheck.dev/';
 
@@ -36,11 +37,12 @@ export function tutorialProblems(index, dir, chapters) {
   return out;
 }
 
-const STORY = /<script type="module" src="\/([^"]+)"><\/script>/;
 const EMBEDDED = /<(?:script|img|source|iframe)\b[^>]*\bsrc="([^"]+)"/g;
 const LINKED = /<link rel="(?:stylesheet|preload|modulepreload|icon|apple-touch-icon)"[^>]*\bhref="([^"]+)"/g;
 
-const loadedBy = (html) => [EMBEDDED, LINKED].flatMap((pattern) => [...html.matchAll(pattern)].map((match) => match[1]));
+const DRAWN = /<use href="([^"#]+)#/g;
+
+const loadedBy = (html) => [EMBEDDED, LINKED, DRAWN].flatMap((pattern) => [...html.matchAll(pattern)].map((match) => match[1]));
 const isElsewhere = (address) => /^(?:https?:)?\/\//.test(address);
 
 // What a browser asks for on its own: each address in the page and in its stylesheets lies in the folder, and none is on another host.
@@ -56,51 +58,36 @@ export function loadProblems(dir, name) {
   return out;
 }
 
+const fileOf = (dir, path, address) => join(address.startsWith('/') ? dir : dirname(join(dir, path)), address);
+
 function sheetProblems(dir) {
   const out = [];
   for (const { path, text } of sheetsOf(dir)) {
     for (const [, address] of text.matchAll(/(?:url\(\s*|@import\s+(?=['"]))['"]?([^'")\s]+)/g)) {
       if (isElsewhere(address)) out.push(`${path} loads ${address} from another host`);
-      else if (!address.startsWith('data:') && !existsSync(join(dirname(join(dir, path)), address))) out.push(`${path} loads ${address}, and there is no such file`);
+      else if (!address.startsWith('data:') && !existsSync(fileOf(dir, path, address))) out.push(`${path} loads ${address}, and there is no such file`);
     }
   }
   return out;
 }
 
-const readable = (html) => decode(html.replace(/<[^>]+>/g, ''));
+// A search engine and a screen reader get the sentence of the headline without the crossed-out word, which only the styles write.
+const HEADLINE = 'Your AI agent must follow your rules.';
 
-// The story needs its scripts, and everything it says must also stand in the page itself: the plain part is open, and it holds each change with what Lawcheck printed.
-export function plainProblems(index, record) {
+// Whatever a script does on the page only adds to it: each command stands as text beside its button, and each agent of the choice has its commands.
+export function openProblems(index) {
   const out = [];
-  const main = /<main id="plain"[^>]*>([\s\S]*)<\/main>/.exec(index);
-  if (main === null) return ['index.html has no plain part, main#plain'];
-  if (/<main id="plain"[^>]*\bhidden\b/.test(index) || /<html[^>]*\bgated\b/.test(index)) out.push('the plain part of index.html is closed before a script runs');
-  if (!/<noscript>[\s\S]*?href="#source"[\s\S]*?<\/noscript>/.test(index)) out.push('index.html does not lead a reader without JavaScript to the changes');
-  const text = readable(main[1]);
-  for (const { id, check } of [...record.edits, record.mended]) if (!text.includes(check.output)) out.push(`the plain part does not show what Lawcheck printed for the change ${id}`);
+  const main = /<main id="main"[^>]*>([\s\S]*)<\/main>/.exec(index);
+  if (main === null) return ['index.html has no main#main'];
+  const headline = plain(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(main[1])?.[1] ?? '');
+  if (headline !== HEADLINE) out.push(`the h1 reads "${headline}", not "${HEADLINE}"`);
+  if (/<[a-z][^>]*\shidden[\s>=]/.test(index)) out.push('index.html hides a part from a reader without JavaScript');
+  const copies = count(index, /<button\b[^>]*\bdata-copy\b/g);
+  const beside = count(index, /<pre><code>(?:(?!<\/pre>)[\s\S])+<\/code><\/pre><button type="button" data-copy\b/g);
+  if (copies === 0 || copies !== beside) out.push(`${copies - beside} of ${copies} copy buttons have no command beside them`);
+  const agents = [...index.matchAll(/<label for="agent-\d+">([^<]+)<\/label>/g)].map((match) => match[1]);
+  for (const agent of agents) if (!index.includes(`<div class="tab" data-for="${agent}">`)) out.push(`the choice ${agent} has no commands`);
   return out;
-}
-
-// The story starts with one module. All it imports, the record and the files of each change have to lie beside it.
-function storyProblems(dir, index) {
-  const start = STORY.exec(index)?.[1];
-  if (start === undefined) return ['index.html does not start the story'];
-  const base = start.slice(0, start.lastIndexOf('stage/'));
-  if (readIn(dir, `${base}record.json`) === null) return [`${base}record.json is missing`];
-  const record = JSON.parse(readIn(dir, `${base}record.json`));
-  const scripts = filesIn(join(dir, base)).filter((path) => /\.m?js$/.test(path));
-  const files = Object.fromEntries(scripts.map((path) => [path, readIn(dir, `${base}${path}`)]));
-  const parts = Object.keys(files).filter((path) => /^edits\/[^/]+\/page\/parts\/[^/]+$/.test(path));
-  const bare = [...record.edits, record.mended].filter(({ id }) => !parts.some((path) => path.startsWith(`edits/${id}/`)));
-  const out = bare.map(({ id }) => `the files of the change ${id} are missing`);
-  for (const path of [start.slice(base.length), ...parts]) {
-    try {
-      closure(files, path);
-    } catch (error) {
-      out.push(error.message);
-    }
-  }
-  return [...out, ...plainProblems(index, record)];
 }
 
 const readIn = (dir, name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
@@ -137,9 +124,12 @@ const filesIn = (folder) =>
     .filter((entry) => entry.isFile())
     .map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join('/'));
 
+// The styles of the page itself, then those of its files.
 function sheetsOf(dir) {
-  if (!existsSync(join(dir, 'assets'))) return [];
-  return filesIn(join(dir, 'assets')).filter((name) => name.endsWith('.css')).map((name) => ({ path: `assets/${name}`, text: readIn(dir, `assets/${name}`) }));
+  const own = [...(readIn(dir, 'index.html') ?? '').matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => ({ path: 'index.html', text: match[1] }));
+  if (!existsSync(join(dir, 'assets'))) return own;
+  const files = filesIn(join(dir, 'assets')).filter((name) => name.endsWith('.css'));
+  return [...own, ...files.map((name) => ({ path: `assets/${name}`, text: readIn(dir, `assets/${name}`) }))];
 }
 
 function structuredProblems(block, version) {
@@ -186,40 +176,20 @@ export function problems(dir, version, chapters = []) {
   if (index === null) return ['index.html is missing'];
   const out = [...titleProblems(index), ...addressProblems(index), ...cardProblems(index, 'index.html'), ...cardFileProblems(dir)];
   if (/noindex/i.test(index)) out.push('index.html says noindex');
-  out.push(...tutorialProblems(index, dir, chapters), ...storyProblems(dir, index), ...versionProblems(index, version));
+  const robots = metaOf(index, 'name', 'robots');
+  if (robots.length !== 1 || !robots[0].includes('max-image-preview:large')) out.push(`robots is ${JSON.stringify(robots)}, not once with a large preview of the picture`);
+  out.push(...tutorialProblems(index, dir, chapters), ...openProblems(index), ...versionProblems(index, version));
   out.push(...lostPageProblems(readIn(dir, '404.html')), ...hostProblems(dir));
   out.push(...loadProblems(dir, 'index.html'), ...loadProblems(dir, '404.html'), ...sheetProblems(dir));
   return out;
 }
 
-// The articles of the documentation point at #software, and chrisdudek.com publishes the Person the author's @id names.
-export function graphProblems(index) {
-  const { nodes, problems: out } = jsonLdOf(index, 'index.html');
-  if (out.length > 0) return out;
-  const website = nodes.find((node) => node['@type'] === 'WebSite');
-  const application = nodes.find((node) => node['@type'] === 'SoftwareApplication');
-  if (website?.['@id'] !== `${CANONICAL}#website`) out.push(`the WebSite of the JSON-LD has the @id ${JSON.stringify(website?.['@id'])}, not ${CANONICAL}#website`);
-  if (application?.['@id'] !== SOFTWARE_ID) out.push(`the SoftwareApplication of the JSON-LD has the @id ${JSON.stringify(application?.['@id'])}, not ${SOFTWARE_ID}`);
-  if (application?.isPartOf?.['@id'] !== `${CANONICAL}#website`) out.push('the SoftwareApplication of the JSON-LD is not part of the WebSite');
-  if (typeof application?.image !== 'string' || application.image === '') out.push('the SoftwareApplication of the JSON-LD has no image');
-  out.push(...personProblems(application?.author, 'the SoftwareApplication of the JSON-LD'));
-  return out;
-}
-
-export function llmsProblems(text, facts) {
-  if (text === null) return ['llms.txt is missing'];
-  const out = [];
-  const lines = text.split('\n');
-  if (lines[0] !== '# Lawcheck') out.push('llms.txt does not open with the heading # Lawcheck');
-  if (!lines.includes(`> ${facts.head.description}`)) out.push('llms.txt does not say what Lawcheck is in the description of the page');
-  const hasBlock = (commands) => text.includes(['```', ...commands, '```'].join('\n'));
-  if (!hasBlock(facts.install)) out.push(`llms.txt does not give the install command ${facts.install.join('; ')}`);
-  for (const [agent, commands] of Object.entries(facts.agents)) {
-    if (!lines.includes(`### ${agent}`) || !hasBlock(commands)) out.push(`llms.txt does not name the agent ${agent} with its commands`);
-  }
-  const { docs, github, npm } = facts.links;
-  const links = [['Documentation', docs], ['GitHub', github], ['npm', npm]];
-  for (const [name, href] of links) if (!lines.includes(`- [${name}](${href})`)) out.push(`llms.txt does not link ${name} at ${href}`);
+// The day the words of the page last changed stands in words.json, and the sitemap gives that day. A page with the chapters of a private folder is only looked at, never published.
+export function dayProblems(dir, index) {
+  if (process.env.LAWCHECK_FILM_DIR) return [];
+  const { date } = dated();
+  const out = dateProblems(index, dated());
+  if (!(readIn(dir, 'sitemap.xml') ?? '').includes(`<lastmod>${date}</lastmod>`)) out.push(`sitemap.xml does not say that the page changed on ${date}`);
   return out;
 }
 
@@ -228,7 +198,7 @@ export function siteProblems(dir, facts) {
   if (index === null) return ['index.html is missing'];
   const icons = [...iconLinkProblems(index, 'index.html'), ...iconFileProblems(dir)];
   const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
-  return [...icons, ...page, ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
+  return [...icons, ...page, ...dayProblems(dir, index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];
@@ -290,7 +260,7 @@ function columnsAt(rules, width) {
 
 export function phoneProblems(dir) {
   const sheets = sheetsOf(dir);
-  if (sheets.length === 0) return ['assets has no stylesheet'];
+  if (sheets.length === 0) return ['the page has no styles'];
   const rules = sheets.flatMap(({ text }) => ruleList(text));
   const out = [];
   for (const width of PHONE_WIDTHS) {
@@ -314,5 +284,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     for (const problem of found) console.log(`  ${problem}`);
     process.exit(1);
   }
-  console.log(`landing: PASS  ${dir} has one h1, its title, description, canonical address, Open Graph and its card, JSON-LD for ${version} with the ids of the site, the tool and ${AUTHOR.name}, the icons drawn from brand/icon.svg, the X card fields, the author's link in the footer, llms.txt, a 404 page, robots.txt, sitemap.xml and vercel.json, ${chapters.length === 0 ? 'no tutorial section, since no chapter is listed' : `the section #tutorial with its ${chapters.length} chapters`}, every file it loads on its own host, the story with the files of each change, the plain part open without JavaScript and with what Lawcheck printed for each change, and, at ${PHONE_WIDTHS.join(', ')} px, no grid of more than one column`);
+  const tutorial = chapters.length === 0 ? 'no tutorial section, since no chapter is listed' : `the section #tutorial with its ${chapters.length} chapters`;
+  const passed = [
+    'its title, description, canonical address, Open Graph, its card and the X card fields',
+    'one h1, which leaves the crossed-out word to the styles, and every command as text beside its button',
+    `JSON-LD for ${version} with the ids of the site, the page, the tool and ${AUTHOR.name}, and the questions of the page`,
+    'the day its words last changed',
+    "the icons drawn from brand/icon.svg and the author's link in the footer",
+    'llms.txt with the pages of the documentation by task, a 404 page, robots.txt, sitemap.xml and vercel.json',
+    tutorial,
+    'every file it loads on its own host',
+    `no grid of more than one column at ${PHONE_WIDTHS.join(', ')} px`,
+  ];
+  console.log(`landing: PASS  ${dir} has\n${passed.map((one) => `  ${one}`).join('\n')}`);
 }

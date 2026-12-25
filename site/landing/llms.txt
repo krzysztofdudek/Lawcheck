@@ -1,10 +1,13 @@
 # Lawcheck
 
-> {{description}}
+> {{definition}}
 
-- When it checks: In a git hook, in CI, and when you or your agent run lawcheck check.
+- When it checks: In a git hook, in CI, and when you or your agent run lawcheck check. A failed check exits with 1, so git makes no commit and the CI job fails.
+- What a rule can say: Which layer or module may use which (dependency rules and module boundaries), what a small script of yours finds in the code, or a question in plain words that a model judges.
+- What the agent gets: The file, the line, the rule and its reason, and the next step.
 - Where: One law reads imports and other uses in {{languages}} languages, from TypeScript and Python to Go and Java. The documentation names the forms it misses: {{doc:languages}}
-- Price: Free and open source under the {{license}}. It runs on your machine.
+- Old code: The check fails only on what a change brings. Older breaches are debt.
+- Price: Free and open source under the {{license}}. It runs on your machine, on {{systems}}. {{needs}}
 - AI model: Only for rules written in prose, when you ask for it, as with --review, through a provider you pick and pay for, or a local Ollama.
 
 ## Install the tool
@@ -47,8 +50,42 @@ Any other agent gets one line in its instructions file.
 {{llms:other}}
 ```
 
+## Documentation: start
+
+- [Quick start]({{doc:quick-start}}): a first finding by hand, with no agent
+- [Let a coding agent write the first law]({{doc:agent-setup}}): what /lawcheck:setup does
+- [Concepts]({{doc:concepts}}): the law, a type, a rule, a finding and debt
+- [Lawcheck and the tools you already use]({{doc:other-tools}}): linters, `CLAUDE.md` and `AGENTS.md`, and when to keep them
+
+## Documentation: rules
+
+- [Forbid one layer to use another]({{doc:forbid-a-use}}): module boundaries with may_use
+- [Write a script rule]({{doc:write-a-script-rule}}): a JavaScript rule that can read the syntax tree
+- [Write a reviewer rule]({{doc:write-a-reviewer-rule}}): a rule in plain words that a model judges
+- [Bring a law into an existing repository]({{doc:adopt-in-an-existing-repository}}): how old breaches stay as debt
+- [Waivers]({{doc:waivers}}): one line that may break one rule, with its reason
+
+## Documentation: agents and CI
+
+- [Lawcheck in Claude Code]({{doc:claude-code}})
+- [Lawcheck in Codex]({{doc:codex-cli}})
+- [Lawcheck in GitHub Copilot CLI]({{doc:copilot-cli}})
+- [Other coding agents]({{doc:other-agents}})
+- [CI and git hooks]({{doc:ci}}): the hook and the whole job of a pull request
+
+## Documentation: reference
+
+- [The commands]({{doc:commands}})
+- [The law file]({{doc:law}})
+- [Script rules]({{doc:script-rules}})
+- [Reviewer rules]({{doc:reviewer-rules}})
+- [Languages and uses]({{doc:languages}}): the forms of use that Lawcheck reads in each language
+- [Questions]({{doc:questions}})
+
 ## Links
 
 - [Documentation]({{doc:index}})
+- [Every page of the documentation, with a description]({{llms:pages}})
 - [GitHub]({{github}})
+- [Report a problem]({{issues}})
 - [npm]({{npm}})

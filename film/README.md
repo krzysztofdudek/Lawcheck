@@ -72,7 +72,8 @@ A release that brings a new film, once the release workflow has made its GitHub 
 1. renders the hero, the loop and the chapters with `node film/render.mjs --out <folder>`, which writes the files and `chapters.json`, and lists the hero and the loop in it;
 2. attaches every file of that folder to the release, `chapters.json` with them: `gh release upload <tag> <folder>/*`;
 3. runs `node film/publish.mjs --release <tag>`, which reads `chapters.json` from the release, downloads every file it lists and checks its hash, writes `published.json` with `release` set to the tag, and puts `hero.gif` of that release at the top of the README, under the heading, with a text that says what the animation shows;
-4. commits `published.json` and the README, and deploys the landing page and the docs again from that commit.
+4. writes the day into the landing page with `node site/landing/date.mjs`, since a new chapter changes its words;
+5. commits `published.json`, the README and `site/landing/words.json`, and deploys the landing page and the docs again from that commit.
 
 `node film/publish.mjs --release <tag> --from <folder>` takes the files from a folder that `render.mjs` wrote instead, for a check before they are attached. Run it on a copy of the checkout, since it writes the README and `published.json`. `LAWCHECK_FILM_DIR=<folder>` makes both sites take the chapters from such a folder, for a preview before a release holds them. `node film/render.mjs --out <folder> --only hero` renders the hero alone.
 
