@@ -45,7 +45,7 @@ function styles(base) {
 
 // A browser may keep assets/ for a year, so the name of the folder changes with anything in it. The fonts are counted by the lock file they come from.
 function assetBase() {
-  const parts = ['../theme/fonts.css', '../../brand/mark.svg', '../package-lock.json'].map(read);
+  const parts = ['../theme/fonts.css', '../package-lock.json'].map(read);
   return `/assets/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)}/`;
 }
 
@@ -57,9 +57,7 @@ export function site() {
   const [shown, base, { date }] = [facts(), assetBase(), dated()];
   const { fonts, sheet } = styles(base);
   const files = fonts.map((path) => ({ path, to: `${base.slice(1)}fonts/${basename(path)}` }));
-  const logo = `<svg class="mark" viewBox="53 0 294 400" width="21" height="28" aria-hidden="true"><use href="${base}mark.svg#mark"/></svg>`;
   const own = {
-    logo,
     script: `<script>${read('page.js').trim()}</script>`,
     early: earlyTags(files.map(({ to }) => `/${to}`), sheet),
     head: '{{head}}',
@@ -70,7 +68,6 @@ export function site() {
     texts: {
       ...pages,
       'index.html': index.replace('{{head}}', () => headTags(shown, questionsOf(index), date)),
-      [`${base.slice(1)}mark.svg`]: read('../../brand/mark.svg').replace('<path ', '<path id="mark" '),
       'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.landing}sitemap.xml\n`,
       'sitemap.xml': sitemap(date),
     },

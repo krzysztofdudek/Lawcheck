@@ -79,14 +79,14 @@
         </div></li>
       <li><h3>Let the agent write the first law</h3>
         <p class="aside">The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config.</p>
-        <p class="aside">It asks you before it forbids a use the code already makes. Read the law before you commit it.</p>
         <div>{{setup}}
-          <div class="hint"><p>In Codex, type <code>$lawcheck:setup</code>. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
+          <div class="hint"><p>The agent asks you before it forbids a use the code already makes. Read the law before you commit it.</p>
+          <p>In Codex, type <code>$lawcheck:setup</code>. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
       <li><h3>Check before every commit</h3>
         <p class="aside">These commands make a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
+        <p class="aside">Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the hook blocks every commit.</p>
         <div>{{hook}}
-          <div class="hint"><p>Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the hook blocks every commit.</p>
-          <p>If you have hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook.</p></div></div>
+          <div class="hint"><p>If you have hooks already, such as Husky's, add only the line <code>{{guard}}</code> to your own <span class="keep">pre-commit</span> hook.</p></div></div>
         <p class="aside">Then add <a href="{{doc:ci}}">the CI job</a>. It checks each pull request, also one whose commits skipped the hook.</p></li>
     </ol>
   </section>
@@ -170,12 +170,12 @@
   <section class="field code" id="limits" aria-labelledby="limits-title">
     <h2 id="limits-title">What it does not do.</h2>
     <ul class="limits">
-      <li><h3>It does not judge what your code does.</h3><p>Your tests do that.</p></li>
+      <li><h3>It does not test your code.</h3><p>Lawcheck does not judge what your code does. Your tests do that.</p></li>
       <li><h3>It does not fix your code.</h3><p>It names the file, the line and the rule. Your agent does the repair.</p></li>
       <li><h3>The plugin checks no file.</h3><p>{{gate}}</p></li>
       <li><h3>A hook can be skipped.</h3><p>An agent can commit with <code>git commit --no-verify</code>. CI still checks the pull request. The hook also reads the files in your folder, not the ones you staged.</p></li>
       <li><h3>A change can edit the law.</h3><p>The check then judges by the edited law, and prints a note that names the edit. In CI you choose the law: the one of the pull request, the one of your main branch, or both. <a href="{{doc:ci}}">The CI job in the docs</a> runs both. Give <code>.lawcheck/</code> a code owner as well.</p></li>
-      <li><h3>It does not read every form of use.</h3><p>{{missed}} <a href="{{doc:languages}}">The forms for each language</a></p></li>
+      <li><h3>It does not see every use.</h3><p>{{missed}} <a href="{{doc:languages}}">The forms for each language</a></p></li>
     </ul>
   </section>
 
@@ -211,9 +211,10 @@
     <li><a class="rule" href="{{doc:forbid-a-use}}">Forbid one layer to use another</a></li>
     <li><a class="script" href="{{doc:write-a-script-rule}}">Write a script rule</a></li>
     <li><a class="model" href="{{doc:write-a-reviewer-rule}}">Write a rule in plain words</a></li>
+    <li><a href="{{doc:false-alarm}}">Fix a rule that finds too much</a></li>
   </ul></div></div>
   <div class="made">
-    <div class="sign">{{logo}}<p>{{work}}</p></div>
+    <p>{{work}}</p>
     <div>
     <p>Made by {{author}}. <span class="keep">Lawcheck {{version}}</span>, {{license}}.</p>
     <p class="links"><a href="{{github}}">GitHub</a><a href="{{issues}}">Report a problem</a><a href="{{npm}}">npm</a><a href="{{doc:changelog}}">Changelog</a></p>
