@@ -99,7 +99,7 @@
     <div class="thirds">
       <div class="field rule">
         <h3>Which code may use which</h3>
-        <p class="big">“The business logic may not use the HTTP handlers.”</p>
+        <p class="big">“Business logic may not use the HTTP handlers.”</p>
         <p>This takes one line in the law: <code>may_use: [core]</code>. Lawcheck follows the imports and the other uses in your code to the files they reach. It names each one that the law does not allow.</p>
         <p class="when">No AI model</p>
       </div>
@@ -121,7 +121,7 @@
   <section class="field code" id="tests" aria-labelledby="tests-title">
     <div class="pilot">
       <h2 id="tests-title">Your tests do not see this.</h2>
-      <div><div class="count" aria-hidden="true">{{sessions}}</div>
+      <div><p class="score" aria-hidden="true">{{counted}}</p><div class="count" aria-hidden="true">{{sessions}}</div>
       <p>Each square is one session. In a red one, the business logic imported the HTTP handlers.</p></div>
       <div><p class="big">{{pilot}}</p>
       <p>That was one agent and one task, without Lawcheck. It illustrates the problem and does not show that Lawcheck solves it.</p></div>
@@ -175,7 +175,7 @@
       <li><h3>It does not fix your code.</h3><p>It names the file, the line and the rule. Your agent does the repair.</p></li>
       <li><h3>The plugin checks no file.</h3><p>{{gate}}</p></li>
       <li><h3>A hook can be skipped.</h3><p>An agent can commit with <code>git commit --no-verify</code>. CI still checks the pull request. The hook also reads the files in your folder, not the ones you staged.</p></li>
-      <li><h3>A change can edit the law.</h3><p>The check then judges by the edited law, and prints a note that names the edit. In CI you choose the law: the one of the pull request, the one of your main branch, or both. <a href="{{doc:ci}}">The CI job in the docs</a> runs both. Give <code>.lawcheck/</code> a code owner as well.</p></li>
+      <li><h3>A change can edit the law.</h3><p>The check then judges by the edited law, and prints a note that names the edit. <a href="{{doc:ci}}">The CI job in the docs</a> judges by the law of your main branch as well. Give <code>.lawcheck/</code> a code owner too.</p></li>
       <li><h3>It does not see every use.</h3><p>{{missed}} <a href="{{doc:languages}}">The forms for each language</a></p></li>
     </ul>
   </section>

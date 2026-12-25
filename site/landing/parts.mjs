@@ -98,6 +98,7 @@ export function factParts(shown) {
     missed: shown.missed,
     work: shown.work,
     pilot: shown.pilot.linked,
+    counted: `<b>${shown.pilot.reached.filter(Boolean).length}</b> of ${shown.pilot.reached.length}`,
     sessions: shown.pilot.reached.map((reached) => (reached ? '<i class="reached"></i>' : '<i></i>')).join(''),
     tutorial: tutorial(shown.chapters),
     author: `<a href="${AUTHOR.url}">${AUTHOR.name}</a>`,

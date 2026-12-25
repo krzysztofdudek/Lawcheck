@@ -86,7 +86,7 @@ const debt = (start: string): string => fragments.code('docs/adopt-in-an-existin
 
 const readme = (text: string): string => inline(text, 'README.md', LINK.docs, GITHUB);
 
-// The heading above each limit on the page is the first sentence of its item in README.md, so the page takes the second.
+// The page gives each limit a short heading of its own in place of the first sentence of its item in README.md, so it takes the second.
 const limit = (start: string): string => readme(sentencesOf(fragments.item('README.md', 'Limits', start))[1]!);
 
 export function facts() {
