@@ -28,7 +28,7 @@ body { width: ${WIDTH}px; height: ${HEIGHT}px; display: flex; flex-direction: co
 .head { font-size: 122px; font-weight: 850; font-stretch: 84%; line-height: 1; letter-spacing: -0.025em; word-spacing: 0.06em; white-space: nowrap; }
 .may { position: relative; color: var(--crossed); }
 .may::after { content: ""; position: absolute; left: -6px; right: -6px; top: 56%; height: 13px; background: var(--red); transform: rotate(-4deg); }
-.must { color: var(--red); }
+.must { display: inline-block; padding: 0 0.12em 0.05em; line-height: 0.9; background: var(--red); color: var(--white); }
 .finding { background: var(--red); padding: 38px 56px 40px; font-family: "JetBrains Mono", monospace; font-size: 32px; font-weight: 550; line-height: 1.3; white-space: pre; }
 </style>
 </head>
