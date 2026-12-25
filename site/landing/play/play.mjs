@@ -185,30 +185,30 @@ class Play {
   }
 }
 
-// Where "Try it" stands in the window tells whether a reader of the plain part is still at the same line.
-async function stands(play, when, low, high) {
-  await play.page.waitForTimeout(1500);
-  const now = await topOfTry(play);
-  play.moves += 1;
-  if (now < low || now > high) play.add([{ kind: 'place', what: `"Try it" stands at ${now} px and not from ${low} to ${high}` }], when);
-}
+const topOf = ({ page }, heading) => page.evaluate((one) => Math.round(document.querySelector(one).getBoundingClientRect().top), heading);
 
-const topOfTry = ({ page }) => page.evaluate(() => Math.round(document.querySelector('#try').getBoundingClientRect().top));
+// The heading that is read has to stand where it stood. What lies above it may grow, because the browser holds the line.
+async function stands(play, heading, [low, high], when) {
+  await play.page.waitForTimeout(1500);
+  const now = await topOf(play, heading);
+  play.moves += 1;
+  if (now < low || now > high) play.add([{ kind: 'place', what: `${heading} stands at ${now} px and not from ${low} to ${high}` }], when);
+}
 
 async function toLimits(play) {
   await play.page.evaluate(() => document.querySelector('#limits').scrollIntoView({ behavior: 'instant' }));
   await play.page.waitForTimeout(300);
-  return topOfTry(play);
+  return topOf(play, '#limits');
 }
 
 // The reload is tried on an address without a section, because WebKit goes back to the section by itself.
 async function reads(play, address) {
   await play.page.goto(`${address}#try`, { waitUntil: 'networkidle' });
-  await stands(play, 'under a link to a section', 0, 200);
+  await stands(play, '#try', [0, 200], 'under a link to a section');
   await play.page.goto(`${address}?again`, { waitUntil: 'networkidle' });
   const before = await toLimits(play);
   await play.page.reload({ waitUntil: 'networkidle' });
-  await stands(play, 'after a reload', before - 3, before + 3);
+  await stands(play, '#limits', [before - 3, before + 3], 'after a reload');
 }
 
 // In a session of its own, because the browser keeps the scripts of the last one.
@@ -222,7 +222,7 @@ async function readsEarly(play, address) {
   if (await ran()) throw new Error('play: the scripts were to come late, and they had run');
   arrive();
   await play.page.waitForFunction(() => document.querySelector('#plain [data-copy]') !== null);
-  await stands(play, 'when the scripts come late', before - 3, before + 3);
+  await stands(play, '#limits', [before - 3, before + 3], 'when the scripts come late');
 }
 
 // A window too low for the story says so and shows the plain part. The story begins when there is room.

@@ -326,7 +326,7 @@ span.judged { color: var(--lc-model); }
 .steps h3 { font-size: 1.06rem; font-weight: 640; line-height: 1.35; }
 .steps h3::before { counter-increment: step; content: counter(step) '  '; white-space: pre; color: var(--lc-brand); }
 .steps p { color: var(--lc-text-muted); font-size: .94rem; }
-.copy { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: var(--lc-surface); border-radius: 8px; padding: 6px 6px 6px 16px; min-height: 48px; }
+.copy { display: flex; align-items: center; gap: 10px; justify-content: space-between; background: var(--lc-surface); border-radius: 8px; padding: 6px 6px 6px 16px; min-height: 52px; }
 .copy code { color: var(--lc-text); font-size: .82rem; }
 .copy [data-copy] { flex: none; background: none; color: var(--lc-brand); padding: 8px 12px; font-size: .82rem; min-height: 40px; }
 .copy.tall { align-items: flex-start; padding-block: 8px; }
