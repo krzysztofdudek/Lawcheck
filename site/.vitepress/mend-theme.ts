@@ -19,6 +19,12 @@ const PATCHES: Patch[] = [
     from: /const \{ frontmatter, theme \} = useData\(\)\n\nconst headers = shallowRef<MenuItem\[\]>\(\[\]\)\n/,
     to: "const { frontmatter, page, theme } = useData()\n\nconst headers = shallowRef<MenuItem[]>(page.value.headers.filter((h) => h.level === 2).map(({ title, link }) => ({ title, link, level: 2 })) as MenuItem[])\n",
   },
+  // The menu of a phone hands the focus to its frame, which Safari does not let take it. The list inside the frame can.
+  {
+    file: /[\\/]VPSidebar\.vue$/,
+    from: /( {4}:class="\{ open \}"\n) {4}ref="navEl"\n([\s\S]*?<nav\n)/,
+    to: '$1$2      ref="navEl"\n',
+  },
   // The theme's <main> holds the text alone, and here the title of the page stands in the band above the text, so <main> takes in the band.
   { file: /[\\/]VPDoc\.vue$/, from: /<div\n {4}class="VPDoc"/, to: '<main\n    class="VPDoc"' },
   { file: /[\\/]VPDoc\.vue$/, from: /<main class="main">([\s\S]*?)<\/main>/, to: '<div class="main">$1</div>' },
