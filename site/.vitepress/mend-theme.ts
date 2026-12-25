@@ -44,6 +44,17 @@ const PATCHES: Patch[] = [
     from: /:aria-label="\[\.\.\.p\.titles[^"]*"\n/,
     to: ':id="\'localsearch-item-\' + index"\n              :aria-selected="selectedIndex === index ? \'true\' : \'false\'"\n              role="option"\n',
   },
+  // The box takes the focus before its trap notes who had it, so the trap gives it back to a field that is gone, and a reader with a keyboard starts at the top again.
+  {
+    file: /[\\/]VPLocalSearchBox\.vue$/,
+    from: /const vitePressData = useData\(\)\n/,
+    to: `const vitePressData = useData()
+const opener = document.activeElement as HTMLElement | null
+onBeforeUnmount(() => setTimeout(() => {
+  if (document.activeElement === document.body) opener?.focus({ preventScroll: true })
+}))
+`,
+  },
   { file: /[\\/]VPLocalSearchBox\.vue$/, from: /<kbd :aria-label=/g, to: '<kbd role="img" :aria-label=' },
   {
     file: /[\\/]VPLocalNavOutlineDropdown\.vue$/,

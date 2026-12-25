@@ -276,12 +276,17 @@ body { font-weight: 450; font-size: 1rem; }
 .lost .foot { padding-left: var(--side); }
 
 /* Without scripts the buttons do nothing, and on a phone the menu stands after the page. */
+/* A menu that is only moved off the screen would still take the Tab key, link after link. */
+@media (max-width: 959px) {
+  .VPSidebar:not(.open) { visibility: hidden; transition: opacity .5s, transform .25s ease, visibility 0s .5s; }
+}
+
 @media (scripting: none) {
   .VPNavBarSearch, .VPNavBarAppearance, .VPNavBarHamburger, .VPLocalNav, .vp-doc button.copy { display: none !important; }
   .vp-doc div[class*='language-'] > .lang { grid-column: 1 / -1; }
 }
 @media (scripting: none) and (max-width: 959px) {
-  .VPSidebar { position: static !important; order: 1; width: auto !important; max-width: none !important; transform: none !important; opacity: 1 !important; border: 0; border-top: 2px solid var(--edge); }
+  .VPSidebar { position: static !important; order: 1; width: auto !important; max-width: none !important; transform: none !important; opacity: 1 !important; visibility: visible !important; border: 0; border-top: 2px solid var(--edge); }
 }
 
 @media (forced-colors: active) {
