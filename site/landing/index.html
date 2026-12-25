@@ -59,8 +59,8 @@
       </div>
     </div>
     <div class="field stop">
-      <div class="open"><h3>What Lawcheck printed</h3>
-      <p>It found two errors. The import on line 1 breaks the law as well, because the business logic may use only its own files. The comment and the text that name the refund are no errors.</p></div>
+      <h3>What Lawcheck printed</h3>
+      <p>It found two errors. The import on line 1 breaks the law as well, because the business logic may use only its own files. The comment and the text that name the refund are no errors.</p>
       <figure class="paper"><figcaption>Terminal</figcaption>{{example:output}}</figure>
       <details><summary>The script behind the refund rule</summary><figure class="paper"><figcaption>.lawcheck/rules/no-refunds.mjs</figcaption>{{example:script}}</figure></details>
     </div>
@@ -200,13 +200,13 @@
 <footer class="field end" aria-labelledby="end-title">
   <h2 id="end-title">What do you want to do?</h2>
   <ul class="tasks">
-    <li><a href="{{doc:quick-start}}">Break a first rule by hand</a></li>
+    <li><a class="rule" href="{{doc:quick-start}}">Break a first rule by hand</a></li>
     <li><a href="{{doc:agent-setup}}">Let your agent write the first law</a></li>
-    <li><a href="{{doc:forbid-a-use}}">Forbid one layer to use another</a></li>
-    <li><a href="{{doc:write-a-script-rule}}">Write a script rule</a></li>
-    <li><a href="{{doc:write-a-reviewer-rule}}">Write a rule in plain words</a></li>
+    <li><a class="rule" href="{{doc:forbid-a-use}}">Forbid one layer to use another</a></li>
+    <li><a class="script" href="{{doc:write-a-script-rule}}">Write a script rule</a></li>
+    <li><a class="model" href="{{doc:write-a-reviewer-rule}}">Write a rule in plain words</a></li>
     <li><a href="{{doc:adopt-in-an-existing-repository}}">Bring rules into old code</a></li>
-    <li><a href="{{doc:ci}}">Check pull requests in CI</a></li>
+    <li><a class="stop" href="{{doc:ci}}">Check pull requests in CI</a></li>
     <li><a href="{{doc:index}}">Read all the documentation</a></li>
   </ul>
   <div class="made">
