@@ -15,10 +15,10 @@ The first screen says what the tool does: you write a rule, your agent breaks it
 | `words.mjs`, `words.json`, `date.mjs` | the day the words last changed, how the text is set, and the questions |
 | `style.css`, `page.js` | the look, and the script of the copy buttons. The build puts both into the page |
 | `build.mjs`, `check.mjs`, `check-data.mjs` | build the page and check the built folder |
-| `layout/` | opens the built page on 26 screens and names what looks broken |
+| `layout/` | says what the page is made of, for the script that looks at every screen |
 | `public/` | the card, and the headers and redirects of the host |
 
-The colors are the palette `poster` of `brand/tokens.json`. The card is `public/og.png`, a picture of what `site/theme/og.mjs` prints ([decision 177](../../design/decisions.md#177-the-landing-page-deploys-to-vercel-from-the-released-commit-and-the-card-is-a-picture-made-by-hand)).
+The colors are the palette `poster` of `brand/tokens.json`. The documentation has the same look, so what both sites use lies in `site/theme/`: the fonts, the marks in what Lawcheck prints, and the script that looks at every screen. The card is `public/og.png`, a picture of what `site/theme/og.mjs` prints ([decision 177](../../design/decisions.md#177-the-landing-page-deploys-to-vercel-from-the-released-commit-and-the-card-is-a-picture-made-by-hand)).
 
 ## Change it
 
@@ -68,6 +68,9 @@ npm install playwright
 npx playwright install chromium webkit firefox
 node <the repository>/site/landing/layout/layout.mjs                  # everything
 node <the repository>/site/landing/layout/layout.mjs webkit 820x1180  # one browser and one screen
+node <the repository>/site/.vitepress/layout.mjs                      # the documentation
 ```
+
+The documentation has a run of its own, because it has other pieces. It looks at one page of each kind, and at the open menu, the open list of headings and the search. Build it first with `npm --prefix site run build` and `node site/docs-vercel.mjs site/.vitepress/dist docs/topics.json`.
 
 A script misses what is ugly, so I look at the page as well. A phone in the hand shows more than either: how the bar of the browser moves, and how the page feels under a thumb.
