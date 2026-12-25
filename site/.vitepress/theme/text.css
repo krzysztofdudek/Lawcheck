@@ -60,7 +60,8 @@
 
 .vp-doc :is(td, th) code { overflow-wrap: break-word; }
 .vp-doc :is(td, th):last-child { padding-right: .3rem; }
-@media (min-width: 768px) {
+/* From 960 to 1023 pixels the menu takes the room. */
+@media (min-width: 768px) and (max-width: 959px), (min-width: 1024px) {
   .vp-doc td .short { white-space: nowrap; }
 }
 @media (max-width: 639px) {
