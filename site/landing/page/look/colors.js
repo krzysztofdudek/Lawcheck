@@ -1,3 +1,3 @@
 export const colors = {
-  gold: 'var(--lc-brand)',
+  brand: 'var(--lc-brand)',
 };

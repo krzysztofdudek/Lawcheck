@@ -7,11 +7,15 @@ const LEFT = ['byline', 'brand', 'check', 'languages'];
 const RIGHT = ['footer', 'nav', 'license', 'machine'];
 const ROOTS = ['facts/author', 'facts/languages', 'facts/product', 'facts/commands', 'look/colors', 'look/mark', 'facts/links'];
 const FLAT = new Set(['byline', 'footer']);
-const INK = { base: '#C9A95F', bright: '#F8D794', wrong: '#E5675C', judged: '#B9A6E8', good: '#45D483', cut: '#F8D794' };
+const INK = { base: 'brand-dim', bright: 'brand', wrong: 'fail', judged: 'model', good: 'proof', cut: 'brand' };
 // The same query stands in style.css.
 const UPRIGHT = '(max-width: 759px), (max-width: 1100px) and (orientation: portrait)';
 
 const linesOf = (text) => text.split('\n').map((row) => row.trim()).filter((row) => row !== '' && !/^[\])};]+$/.test(row));
+const inks = () => {
+  const root = getComputedStyle(document.documentElement);
+  return Object.fromEntries(Object.entries(INK).map(([use, color]) => [use, root.getPropertyValue(`--lc-${color}`).trim()]));
+};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const between = (low, value, high) => Math.max(low, Math.min(value, high));
@@ -36,7 +40,7 @@ export class Tree {
   measure(width, height) {
     const phone = width < 600;
     const upright = matchMedia(UPRIGHT).matches;
-    Object.assign(this, { u: Math.max(1, width / 400), width, height, phone, upright, tiny: false });
+    Object.assign(this, { u: Math.max(1, width / 400), width, height, phone, upright, tiny: false, ink: inks() });
     if (phone) this.narrow();
     else this.wide();
     this.step = this.size * 0.6;
@@ -150,7 +154,7 @@ export class Tree {
     const letters = unit.repeat(Math.ceil(count / unit.length)).slice(0, count);
     const uses = text.startsWith('import');
     const seed = [...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 97, 7) / 97;
-    return { path, text, file, letters, fromEnd, ink: uses ? INK.bright : INK.base, alpha: uses ? 0.95 : 0.56 + seed * 0.28 };
+    return { path, text, file, letters, fromEnd, ink: uses ? this.ink.bright : this.ink.base, alpha: uses ? 0.95 : 0.56 + seed * 0.28 };
   }
 
   context(canvas, clear) {
@@ -249,7 +253,7 @@ export class Tree {
 
   // The agent's own lines among the strands of the tree.
   redden(context, { grown, cut, faint, kind, rows }) {
-    context.fillStyle = INK[kind || 'wrong'];
+    context.fillStyle = this.ink[kind || 'wrong'];
     context.globalAlpha = (faint ? 0.45 : 1) * (cut === undefined ? Math.min(1, grown * 2) : 1 - cut);
     for (const strand of this.strands.filter(({ file, text }) => rows.some((row) => file === row.file && text === row.text))) {
       [...strand.letters].forEach((letter, i) => this.letter(context, letter, strand.path.at((i + 0.5) * this.step)));
@@ -258,7 +262,7 @@ export class Tree {
 
   // When it is cut, its letters fall apart, each at a speed of its own.
   shoot(context, shoot, { grown, cut, faint, kind }) {
-    const ink = INK[kind || 'wrong'];
+    const ink = this.ink[kind || 'wrong'];
     const fall = cut ?? 0;
     const upTo = Math.floor(shoot.count * grown);
     context.font = `600 ${shoot.size}px "JetBrains Mono", monospace`;
@@ -281,7 +285,7 @@ export class Tree {
   blade(context, { x, y, angle }, alpha) {
     context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     context.globalAlpha = Math.max(0, alpha);
-    context.strokeStyle = INK.cut;
+    context.strokeStyle = this.ink.cut;
     context.lineWidth = 2.5;
     context.beginPath();
     const half = this.phone ? 9 : this.pitch * 2;

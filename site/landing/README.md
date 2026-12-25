@@ -14,7 +14,7 @@ A scripted agent changes seven things on the page while you read it. A phone has
 | `facts.ts`, `fragments.ts` | take the facts from README.md, docs/, `package.json` and `film/pilot.json` |
 | `page/` | the source of the parts around the text. The visitor's browser runs these files |
 | `law/` | the law of `page/`, with two script rules that read the syntax tree. `record.mjs` lays it down as `.lawcheck/`. Under that name here, Lawcheck would take it for the law of whoever works in this folder |
-| `tests/` | the nine tests of `page/` |
+| `tests/page-test.js` | the nine tests of `page/`. `record.mjs` and test 2488 run them, not the runner of the repository |
 | `edits.mjs` | the seven changes, the mend, the rule in prose and the small shop |
 | `record.mjs`, `record.json` | makes each change in a temporary git repository, runs the tests and `lawcheck` there, and keeps what they printed |
 | `stage/` | plays the story: `story.mjs` runs it, `slides.mjs` moves the slides, `panels.mjs` and `checks.mjs` hold what comes after the question, `tree.mjs` draws the tree |

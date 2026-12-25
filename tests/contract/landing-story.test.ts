@@ -87,7 +87,7 @@ test('test 2487: the outputs on the landing page were recorded with the version 
 
   assert.deepEqual(recordProblems({ ...record, lawcheck: '0.0.1' }, VERSION, files), [`site/landing/record.json holds the output of Lawcheck 0.0.1, and package.json says ${VERSION}: ${AGAIN}`]);
   const stale = `site/landing/record.json was made from other files than page/, law/, tests/ and edits.mjs hold now: ${AGAIN}`;
-  for (const name of ['page/parts/nav.js', '.lawcheck/law.yaml', 'tests/page.test.js']) assert.deepEqual(recordProblems(record, VERSION, { ...files, [name]: `${files[name]} ` }), [stale], name);
+  for (const name of ['page/parts/nav.js', '.lawcheck/law.yaml', 'tests/page-test.js']) assert.deepEqual(recordProblems(record, VERSION, { ...files, [name]: `${files[name]} ` }), [stale], name);
   assert.deepEqual(recordProblems(record, VERSION, files, { edits: edits.slice(1), mend, prose, shop }), [stale]);
   assert.equal(record.from, hashOf(files, { edits, mend, prose, shop }));
 });
@@ -198,7 +198,7 @@ test('test 2494: what the landing page says about its own changes and its own la
   assert.deepEqual(passed, ['machine', 'brand']);
   assert.ok(html.includes('<p>Two of them passed the plain check. One is untrue and one is ugly, and both were mine to notice.</p>'));
   assert.equal(record.mended.check.exit, 0);
-  assert.equal(record.clean.tests.tests, [...read('site/landing/tests/page.test.js').matchAll(/^test\('/gm)].length);
+  assert.equal(record.clean.tests.tests, [...read('site/landing/tests/page-test.js').matchAll(/^test\('/gm)].length);
 
   const law = read('site/landing/law/law.yaml');
   const panel = /<dl class="law">([\s\S]*?)<\/dl>/.exec(html)![1]!;
