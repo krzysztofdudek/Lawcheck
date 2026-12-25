@@ -56,6 +56,15 @@ function numberSteps(state: State): void {
   });
 }
 
+// A bare address in the text becomes a link that reads as an address and not as code.
+function nameAddresses(tokens: Token[]): void {
+  for (const { children } of tokens) {
+    children?.forEach((token, index) => {
+      if (token.type === 'link_open' && token.info === 'auto') children[index + 1]!.content = children[index + 1]!.content.replace(/^https:\/\//, '');
+    });
+  }
+}
+
 function nameBlocks(tokens: Token[]): void {
   const shown = tokens.filter((token) => token.type !== 'html_block');
   shown.forEach((token, index) => {
@@ -149,6 +158,7 @@ export function dressMarkdown(md: Md): void {
     const outline = outlineOf(state.tokens);
     read.set(pageId(state.env.relativePath), { slug: takeTitle(state.tokens), outline, next: takeNext(state.tokens) });
     numberSteps(state);
+    nameAddresses(state.tokens);
     nameBlocks(state.tokens);
     nameCells(state.tokens);
     return true;

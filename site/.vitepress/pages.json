@@ -1,7 +1,7 @@
 {
   "index": {
     "title": "Lawcheck documentation: architecture rules for coding agents",
-    "description": "The documentation of Lawcheck: install, quick start, guides for Claude Code, other agents and CI, every command, and what each code in the output means."
+    "description": "Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules. Install it, write a rule, and look up its output."
   },
   "install": {
     "title": "Install Lawcheck from npm",

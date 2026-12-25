@@ -36,9 +36,15 @@ const PATCHES: Patch[] = [
   },
   {
     file: /[\\/]VPLocalSearchBox\.vue$/,
-    from: /:id="'localsearch-item-' \+ index"\n\s+:aria-selected="([^"]*)"\n\s+role="option"\n(\s+>\n\s+<a\n)([\s\S]*?)\s+:aria-label="[^"]*"\n/,
-    to: 'role="presentation"\n$2              :id="\'localsearch-item-\' + index"\n              :aria-selected="$1"\n              role="option"\n$3\n',
+    from: /:id="'localsearch-item-' \+ index"\n\s+:aria-selected="[^"]*"\n\s+role="option"\n/,
+    to: 'role="presentation"\n',
   },
+  {
+    file: /[\\/]VPLocalSearchBox\.vue$/,
+    from: /:aria-label="\[\.\.\.p\.titles[^"]*"\n/,
+    to: ':id="\'localsearch-item-\' + index"\n              :aria-selected="selectedIndex === index ? \'true\' : \'false\'"\n              role="option"\n',
+  },
+  { file: /[\\/]VPLocalSearchBox\.vue$/, from: /<kbd :aria-label=/g, to: '<kbd role="img" :aria-label=' },
   {
     file: /[\\/]VPLocalNavOutlineDropdown\.vue$/,
     from: /<div v-if="open" ref="items" class="items"/,

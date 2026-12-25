@@ -1104,4 +1104,4 @@ This ends what decision 262 says of the documentation. The palette `paper` is go
 - **A block of code names its file.** `site/.vitepress/labels.ts` reads the name from the text before the block, so docs/ holds no mark that only the site would understand.
 - **One script looks at the screens of both sites.** `site/theme/layout/` holds it, and each site has a `layout.mjs` that says what its pages are made of.
 
-What it gives up: the theme of VitePress stays under the look, and `site/.vitepress/config.ts` changes three of its files as they are read. The build stops when an update of VitePress has other lines there.
+What it gives up: the theme of VitePress stays under the look, and `site/.vitepress/mend-theme.ts` changes five of its files as they are read. The build stops when an update of VitePress has other lines there.
