@@ -19,6 +19,12 @@ const PATCHES: Patch[] = [
     from: /const \{ frontmatter, theme \} = useData\(\)\n\nconst headers = shallowRef<MenuItem\[\]>\(\[\]\)\n/,
     to: "const { frontmatter, page, theme } = useData()\n\nconst headers = shallowRef<MenuItem[]>(page.value.headers.filter((h) => h.level === 2).map(({ title, link }) => ({ title, link, level: 2 })) as MenuItem[])\n",
   },
+  // The bar learns that the page has a menu only when the script runs, and its parts would move then.
+  {
+    file: /[\\/]VPNavBar\.vue$/,
+    from: /const classes = ref<Record<string, boolean>>\(\{\}\)\n/,
+    to: "const classes = ref<Record<string, boolean>>({ 'has-sidebar': hasSidebar.value })\n",
+  },
   // The menu of a phone hands the focus to its frame, which Safari does not let take it. The list inside the frame can.
   {
     file: /[\\/]VPSidebar\.vue$/,
