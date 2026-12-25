@@ -1095,7 +1095,7 @@ What it gives up: Lawcheck no longer judges the page in front of the visitor, an
 
 docs.lawcheck.dev has the ground, the headline font, the dark files and the colors of lawcheck.dev. A reader who follows a link from one to the other then sees one product. The names of the groups in the menu, the examples and the switch to dark stay.
 
-This ends what decision 262 says of the documentation. The palette `paper` is gone from `brand/tokens.json`. The palette `dusk` stays, because the film, the picture at the top of README.md and the icon are drawn from it.
+This ends what decision 262 says of the documentation. The palette `paper` is gone from `brand/tokens.json`. The palette `dusk` stays, because the film and the icon are drawn from it.
 
 - **A loud color marks a place and never lies under long text.** The band with the title, the page in the menu and the button to the next page are yellow. The text itself stands on the ground of the page.
 - **The pages are light until a reader turns the switch, whatever the system prefers.** The landing page has no dark form. The old documentation was dark, and it wrote that into the browser of every visitor. A line in the head of each page removes that word once.
@@ -1104,4 +1104,4 @@ This ends what decision 262 says of the documentation. The palette `paper` is go
 - **A block of code names its file.** `site/.vitepress/labels.ts` reads the name from the text before the block, so docs/ holds no mark that only the site would understand.
 - **One script looks at the screens of both sites.** `site/theme/layout/` holds it, and each site has a `layout.mjs` that says what its pages are made of.
 
-What it gives up: the theme of VitePress stays under the look, and `site/.vitepress/mend-theme.ts` changes five of its files as they are read. The build stops when an update of VitePress has other lines there.
+What it gives up: the theme of VitePress stays under the look, and `site/.vitepress/mend-theme.ts` changes seven of its files as they are read. The build stops when an update of VitePress has other lines there.
