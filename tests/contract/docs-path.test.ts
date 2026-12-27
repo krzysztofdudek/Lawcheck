@@ -11,12 +11,16 @@ test('test 2510: the documentation is built under /toolbox/lawcheck/docs, and th
   for (const address of [`${UNDER}`, `${UNDER}/`, `${UNDER}/install.html#a`, '#top', 'https://lawcheck.dev/', 'mailto:a@b.c']) assert.deepEqual(addressProblems(page(address), 'a.html', UNDER), [], address);
   for (const address of ['./install.html', 'install.html', '/install.html', `${UNDER}-old/`, '//example.org/x']) assert.deepEqual(addressProblems(page(address), 'a.html', UNDER), [`a.html names ${address}, which leaves ${UNDER}`], address);
   assert.deepEqual(addressProblems('<script type="module" src="/assets/app.js"></script>', 'a.html', UNDER), [`a.html names /assets/app.js, which leaves ${UNDER}`]);
+  const landing = 'href="https://chrisdudek.com/toolbox/lawcheck"';
+  assert.deepEqual(addressProblems(`<a ${landing} target="_self">y</a>`, 'a.html', UNDER), []);
+  assert.deepEqual(addressProblems(`<a ${landing}>y</a>`, 'a.html', UNDER), [`a.html has <a ${landing}> without a target, so the script of the page keeps the reader in the documentation`]);
   assert.match(read('site/package.json'), /"build": "vitepress build"/);
   assert.match(read('site/.vitepress/config.ts'), /const BASE = `\$\{DOCS_PATH\}\/`;/);
 });
 
 test('test 2511: the host of the documentation redirects no address of a page under /toolbox/lawcheck/docs out of that path, so chrisdudek.com reads each one there, and sends every address outside it there by exactly one first rule (control)', () => {
   const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
+  assert.deepEqual(Object.keys(vercelConfig(topics)), ['redirects', 'headers'], 'trailingSlash or cleanUrls would send a visit in a circle');
   const { redirects } = vercelConfig(topics);
   const matching = (path: string) => redirects.filter(({ source }) => new RegExp(`^${source.replace(/\.html/g, '\\.html').replace(/:\w+(?=\()/g, '')}$`).test(path));
   for (const path of [UNDER, `${UNDER}/install.html`, `${UNDER}/sitemap.xml`, `${UNDER}/llms.txt`, `${UNDER}/assets/a.js`]) assert.deepEqual(matching(path), [], path);

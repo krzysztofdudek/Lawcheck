@@ -60,7 +60,7 @@ test('commands-slice §7: the package ships docs', () => {
 });
 
 test('test 1413: a changelog over the limit prints its first section whole, then whole releases while they fit, then the line that names the whole changelog and the Next line of the page; one within the limit prints as written', () => {
-  const whole = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://docs.lawcheck.dev/changelog.html.';
+  const whole = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://chrisdudek.com/toolbox/lawcheck/docs/changelog.html.';
   const head = '# Changelog\n\nIntro.\n\n';
   const unreleased = `## [Unreleased]\n\n### Added\n\n- ${'u'.repeat(300)}\n\n\`\`\`text\n## not a section\n\`\`\`\n\n`;
   const three = `## [3] - 2026-01-03\n\n- ${'c'.repeat(100)}\n\n`;
