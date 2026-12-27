@@ -17,7 +17,8 @@ const SHAPE = {
 function setOpticalSizes() {
   for (const element of document.querySelectorAll('body, body *')) {
     const { fontFamily, fontSize, fontOpticalSizing } = getComputedStyle(element);
-    if (fontOpticalSizing !== 'none' && /^["']?Inter/.test(fontFamily)) element.style.fontVariationSettings = `"opsz" ${Math.min(32, Math.max(14, parseFloat(fontSize)))}`;
+    if (fontOpticalSizing === 'none' || !/^["']?Inter/.test(fontFamily)) continue;
+    element.style.fontVariationSettings = `"opsz" ${Math.min(32, Math.max(14, parseFloat(fontSize)))}`;
   }
 }
 

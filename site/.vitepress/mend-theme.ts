@@ -12,11 +12,8 @@ const PATCHES: Patch[] = [
   { file: /[\\/]theme-default[\\/]NotFound\.vue$/, from: /<div class="NotFound">([\s\S]*)<\/div>(\s*<\/template>)/, to: '<main id="main" tabindex="-1" class="NotFound">$1</main>$2' },
   // The bar is the one navigation named for the tool, as chrisdudek.com names it, and the site bar above it is the one header of the page.
   { file: /[\\/]VPNav\.vue$/, from: /<header v-if="hasNavbar" class="VPNav">([\s\S]*)<\/header>/, to: '<nav v-if="hasNavbar" aria-label="Lawcheck" class="VPNav">$1</nav>' },
-  {
-    file: /[\\/]VPNavBarMenu\.vue$/,
-    from: /<nav\n\s+v-if="theme\.nav"\n\s+aria-labelledby="main-nav-aria-label"\n([\s\S]*?)\n\s*<span id="main-nav-aria-label"[\s\S]*?<\/span>([\s\S]*)<\/nav>/,
-    to: '<div\n    v-if="theme.nav"\n$1$2</div>',
-  },
+  { file: /[\\/]VPNavBarMenu\.vue$/, from: /<nav\n\s+v-if="theme\.nav"\n\s+aria-labelledby="main-nav-aria-label"\n/, to: '<div\n    v-if="theme.nav"\n' },
+  { file: /[\\/]VPNavBarMenu\.vue$/, from: /\s*<span id="main-nav-aria-label"[\s\S]*?<\/span>([\s\S]*)<\/nav>/, to: '$1</div>' },
   { file: /[\\/]VPNavScreenMenu\.vue$/, from: /<nav v-if="theme\.nav" class="VPNavScreenMenu">([\s\S]*)<\/nav>/, to: '<div v-if="theme.nav" class="VPNavScreenMenu">$1</div>' },
   // The theme sets each sidebar group's name in an h2, and the sidebar comes before the page in the document, so the first heading of a page would be the group's name and not its h1.
   {
