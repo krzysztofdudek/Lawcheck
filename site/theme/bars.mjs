@@ -22,7 +22,6 @@ export function toolBar(part, current) {
   return bar.replace(label, () => ` aria-current="${current}"${label}`);
 }
 
-// The year of the footer is the year of the build.
 export const footer = (year = new Date().getFullYear()) => FOOTER.trim().replace('&copy; 2026', `&copy; ${year}`);
 
 const count = (html, pattern) => (html.match(pattern) ?? []).length;
