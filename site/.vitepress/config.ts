@@ -90,7 +90,10 @@ export default defineConfig({
     hostname: CANONICAL.docs,
     lastmodDateOnly: true,
     // chrisdudek.com serves the first page without a slash at its end, so its address is named whole.
-    transformItems: (items) => items.map(({ url, ...item }) => ({ ...item, url: url === '' ? CANONICAL.docsHome : url, lastmod: datesOf(idOf(url)).changed })),
+    transformItems: (items) => items.map(({ url, ...item }) => {
+      const address = url === '' ? CANONICAL.docsHome : url;
+      return { ...item, url: address, lastmod: datesOf(idOf(url)).changed };
+    }),
   },
   markdown: { theme: codeThemeOfBrand, config: dressMarkdown },
   head: [
