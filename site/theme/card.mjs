@@ -1,7 +1,8 @@
+import { HOST } from './address.mjs';
 import { FINDING, HEADLINE, HEIGHT, WIDTH } from './og.mjs';
 
 export const CARD = {
-  url: 'https://lawcheck.dev/og.png',
+  url: `${HOST}og.png`,
   width: WIDTH,
   height: HEIGHT,
   maxBytes: 300 * 1024,

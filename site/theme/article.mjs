@@ -1,10 +1,10 @@
 // The checks of what a page of the documentation tells a search engine in data, against what the page shows a reader and what git says about its file.
+import { HOME } from './address.mjs';
 import { CARD, metaOf } from './card.mjs';
 import { AUTHOR, jsonLdOf } from './seo.mjs';
 
 const NAME = 'Lawcheck';
 const OTHER_NAME = 'Lawcheck documentation';
-const LANDING = 'https://lawcheck.dev/';
 
 const say = (value) => (value === undefined ? 'missing' : JSON.stringify(value));
 
@@ -49,6 +49,6 @@ export function dataProblems(html, page, { published, changed } = {}) {
   const day = /<time\b[^>]*datetime="([^"]*)"/.exec(html)?.[1];
   if (day !== changed) out.push(`${page}: the page says it changed on ${say(day)}, and git says ${say(changed)}`);
   out.push(...crumbProblems(html, page, nodeOf('BreadcrumbList'), url));
-  if (!home && shownTrail(html)[0]?.href !== LANDING) out.push(`${page}: the first step above the title does not lead to ${LANDING}`);
+  if (!home && shownTrail(html)[0]?.href !== HOME) out.push(`${page}: the first step above the title does not lead to ${HOME}`);
   return out;
 }

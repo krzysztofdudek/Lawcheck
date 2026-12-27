@@ -91,7 +91,7 @@ const GOOD: Record<string, string | Buffer> = {
   ].join('\n'),
   'assets/x/fonts/a.woff2': 'a font',
   'og.png': png(1200, 630),
-  '404.html': '<h1>This address has no page.</h1><a href="/">Lawcheck home</a>',
+  '404.html': '<h1>This address has no page.</h1><a href="/toolbox/lawcheck">Lawcheck home</a>',
   'robots.txt': 'User-agent: *\nAllow: /\n\nSitemap: https://lawcheck.dev/sitemap.xml\n',
   'sitemap.xml': '<urlset><url><loc>https://lawcheck.dev/</loc></url></urlset>',
   'vercel.json': '{"redirects":[{"source":"/:page(install)","destination":"https://docs.lawcheck.dev/:page.html","permanent":true}]}',
@@ -117,7 +117,7 @@ test('test 781: the check of the built landing page passes a page with its head,
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('https://lawcheck.dev/">', 'https://lawcheck.dev/quick-start">') }), ['the canonical address is ["https://lawcheck.dev/quick-start"], not https://lawcheck.dev/ once']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('"softwareVersion":"1.2.3"', '"softwareVersion":"1.2.2","aggregateRating":{}') }), ['the JSON-LD names the version 1.2.2, not 1.2.3', 'the JSON-LD holds a rating or a review']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('>1.2.3<', '>1.2<') }), ['index.html does not show the version 1.2.3']);
-  assert.deepEqual(built({ ...GOOD, '404.html': '<h1>x</h1><script type="module" src="/app.js"></script>' }), ['404.html has no link to /', '404.html loads the app, which would replace its text', '404.html loads /app.js, and there is no such file']);
+  assert.deepEqual(built({ ...GOOD, '404.html': '<h1>x</h1><script type="module" src="/app.js"></script>' }), ['404.html has no link to /toolbox/lawcheck', '404.html loads the app, which would replace its text', '404.html loads /app.js, and there is no such file']);
   assert.deepEqual(built({ ...GOOD, 'vercel.json': '{' }), ['vercel.json is missing or does not parse']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace(/<meta name="twitter:card"[^>]*>/, '') }), ['index.html: twitter:card is [], not summary_large_image once']);
   assert.deepEqual(built({ ...GOOD, 'og.png': png(1200, 600) }), ['og.png is 1200 by 600, not 1200 by 630']);
@@ -153,8 +153,10 @@ const TUTORIAL = `<section id="tutorial" aria-labelledby="tutorial-heading"><div
 function tutorialOf(index: string, chapters: unknown[], present: string[]): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'lawcheck-tutorial-'));
   try {
-    mkdirSync(join(dir, 'film'));
-    for (const name of present) writeFileSync(join(dir, 'film', name), 'x');
+    for (const folder of ['film', 'toolbox/lawcheck/film']) {
+      mkdirSync(join(dir, folder), { recursive: true });
+      for (const name of present) writeFileSync(join(dir, folder, name), 'x');
+    }
     return tutorialProblems(index, dir, chapters);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -166,12 +168,12 @@ test('test 1034: the check of the built landing page wants the section #tutorial
   assert.deepEqual(tutorialOf(TUTORIAL, CHAPTERS, files), []);
   assert.deepEqual(tutorialOf('<main></main>', [], []), []);
   assert.deepEqual(tutorialOf(TUTORIAL, [], []), ['index.html shows the tutorial, and film/published.json lists no chapter']);
-  assert.deepEqual(tutorialOf('<main></main>', CHAPTERS, files), ['index.html has 0 sections with the id tutorial, not one', 'the tutorial shows the chapters [], and film/published.json lists [quick-start, ci]', 'the card of the chapter quick-start has no link to its page', 'the card of the chapter quick-start does not show /film/quick-start.jpg', 'the card of the chapter ci has no link to its page', 'the card of the chapter ci does not show /film/ci.jpg']);
+  assert.deepEqual(tutorialOf('<main></main>', CHAPTERS, files), ['index.html has 0 sections with the id tutorial, not one', 'the tutorial shows the chapters [], and film/published.json lists [quick-start, ci]', 'the card of the chapter quick-start has no link to its page', 'the card of the chapter quick-start does not show /toolbox/lawcheck/film/quick-start.jpg', 'the card of the chapter ci has no link to its page', 'the card of the chapter ci does not show /toolbox/lawcheck/film/ci.jpg']);
   assert.deepEqual(tutorialOf(`<section id="tutorial">${card('ci')}${card('quick-start')}</section>`, CHAPTERS, files), ['the tutorial shows the chapters [ci, quick-start], and film/published.json lists [quick-start, ci]']);
   assert.deepEqual(tutorialOf(TUTORIAL, CHAPTERS, files.filter((name) => name !== 'ci.mp4')), ['film/ci.mp4 of the chapter ci is missing']);
   assert.deepEqual(tutorialOf(TUTORIAL.replace('href="https://docs.lawcheck.dev/ci.html"', 'href="https://docs.lawcheck.dev/index.html"'), CHAPTERS, files), ['the card of the chapter ci has no link to its page']);
-  assert.deepEqual(tutorialOf(TUTORIAL.replace('src="/film/ci.jpg"', 'src="/film/quick-start.jpg"'), CHAPTERS, files), ['the card of the chapter ci does not show /film/ci.jpg']);
-  assert.deepEqual(tutorialOf(TUTORIAL.replace('<img alt="" loading="lazy" src="/film/ci.jpg"', '<img alt="" src="/film/ci.jpg"'), CHAPTERS, files), ['the still of the chapter ci loads before it is scrolled to']);
+  assert.deepEqual(tutorialOf(TUTORIAL.replace('src="/toolbox/lawcheck/film/ci.jpg"', 'src="/toolbox/lawcheck/film/quick-start.jpg"'), CHAPTERS, files), ['the card of the chapter ci does not show /toolbox/lawcheck/film/ci.jpg']);
+  assert.deepEqual(tutorialOf(TUTORIAL.replace('<img alt="" loading="lazy" src="/toolbox/lawcheck/film/ci.jpg"', '<img alt="" src="/toolbox/lawcheck/film/ci.jpg"'), CHAPTERS, files), ['the still of the chapter ci loads before it is scrolled to']);
   assert.deepEqual(tutorialOf(`${TUTORIAL}<video><source src="/film/ci.mp4" type="video/mp4"></video>`, CHAPTERS, files), ['index.html loads a video or a track of a chapter']);
 });
 

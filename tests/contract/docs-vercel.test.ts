@@ -84,7 +84,7 @@ test('test 1516: the documentation host serves the hashed files of /assets for a
   assert.deepEqual(config.headers.filter((rule) => rule.source === '/assets/(.*)'), [{ source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }]);
   assert.ok(config.headers.filter((rule) => rule.source !== '/assets/(.*)').every((rule) => rule.headers.every((header) => header.key !== 'Cache-Control')));
   const landing = JSON.parse(read('site/landing/public/vercel.json')) as typeof config;
-  assert.deepEqual(config.headers.find((rule) => rule.source === '/assets/(.*)'), landing.headers.find((rule) => rule.source === '/assets/(.*)'), 'the two hosts cache the assets alike');
+  assert.deepEqual(config.headers.find((rule) => rule.source === '/assets/(.*)'), { source: '/assets/(.*)', headers: landing.headers.find((rule) => rule.source === '/toolbox/lawcheck/assets/(.*)')!.headers }, 'the two hosts cache the assets alike');
 });
 
 test('test 2300: 404.html of the documentation holds its heading, its text and its links before any script runs, and the check names the empty page that VitePress builds (control)', () => {

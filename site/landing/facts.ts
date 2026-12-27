@@ -1,5 +1,6 @@
 import pilot from '../../film/pilot.json' with { type: 'json' };
 import topics from '../../docs/topics.json' with { type: 'json' };
+import { PATH } from '../theme/address.mjs';
 import { GITHUB, LINK, manifest, NPM, REPOSITORY } from '../theme/brand.ts';
 import { chapters } from '../theme/film.ts';
 import { Fragments, inline, isAhead, sentencesOf } from './fragments.ts';
@@ -139,7 +140,7 @@ export function facts() {
     pilot: pilotOf(readme(fragments.sentence('README.md', 'Your tests do not see this', 'In a small pilot')), pilot.sessions),
     chapters: chapters()
       .toSorted((a, b) => a.number - b.number)
-      .map(({ page, number, files }) => ({ page, number, title: titleOf(page), href: pageUrl(page), poster: `/film/${files.jpg.name}` })),
+      .map(({ page, number, files }) => ({ page, number, title: titleOf(page), href: pageUrl(page), poster: `${PATH}/film/${files.jpg.name}` })),
   };
 }
 

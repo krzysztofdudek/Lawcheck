@@ -1115,3 +1115,14 @@ Krzysztof asked for it on 2026-12-25. `site/theme/visits.mjs` puts one script in
 - **The checks of both built sites run the script** on hosts that count and on hosts that do not. No built page can miss it.
 
 What it gives up: a visitor who blocks such scripts is not counted.
+
+## 265. chrisdudek.com serves the landing page under /toolbox/lawcheck
+
+Krzysztof asked on 2026-12-27 for pages of his tools under `chrisdudek.com/toolbox/`. The source of this page stays in this repository, and chrisdudek.com passes it on by a rewrite. The page is built from README.md and docs/, and the tests here hold it, so it changes with a release of Lawcheck and needs no deploy of the other site. `site/landing/README.md` describes what both sides hold.
+
+- **The build writes the page twice,** at the root and at `toolbox/lawcheck`, byte for byte. Every address in it starts with `/toolbox/lawcheck`, so the one file reads the same on both hosts.
+- **`site/theme/address.mjs` names the addresses,** and nothing else in `site/` writes them.
+- **A visit counts where the reader is.** The script of decision 264 also runs on chrisdudek.com.
+- **The 404 page uses the same addresses.** A missing address below the path gets the 404 page of lawcheck.dev, and its fonts and links must work there too.
+
+What it gives up: the fonts moved from `/assets/` to `/toolbox/lawcheck/assets/`, and a reader of lawcheck.dev loads them once more.

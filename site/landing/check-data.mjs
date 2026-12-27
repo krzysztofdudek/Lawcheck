@@ -1,9 +1,9 @@
 // The checks of what the page tells a search engine and a model in data: the JSON-LD and llms.txt.
+import { HOME } from '../theme/address.mjs';
 import { AUTHOR, jsonLdOf, personProblems, SOFTWARE_ID } from '../theme/seo.mjs';
 import { questionsOf } from './words.mjs';
 
-const CANONICAL = 'https://lawcheck.dev/';
-const IDS = { WebSite: `${CANONICAL}#website`, WebPage: `${CANONICAL}#page`, SoftwareApplication: SOFTWARE_ID, FAQPage: `${CANONICAL}#questions` };
+const IDS = { WebSite: `${HOME}#website`, WebPage: `${HOME}#page`, SoftwareApplication: SOFTWARE_ID, FAQPage: `${HOME}#questions` };
 // Each node says which other one it belongs to, so a search engine reads one graph and not five separate things.
 const TIES = [
   ['SoftwareApplication', 'isPartOf', 'WebSite'],

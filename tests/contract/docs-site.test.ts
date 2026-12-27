@@ -108,6 +108,6 @@ test('test 2506: every page of the two sites counts its visit on lawcheck.dev, d
   assert.deepEqual(visitProblems(page + page, 'a.html'), ['a.html has 2 scripts that count a visit, not one']);
   assert.deepEqual(visitProblems(`<script defer src="${VISITS}"></script>`, 'a.html'), [`a.html asks for ${VISITS} on every host`]);
   assert.deepEqual(visitProblems(page.replace('(docs\\.)?', ''), 'a.html'), ['a.html counts no visit on docs.lawcheck.dev']);
-  assert.deepEqual(visitProblems(page.replace('{ src:', "{ src: 'https://example.org' +"), 'a.html').length, 3);
+  assert.deepEqual(visitProblems(page.replace('{ src:', "{ src: 'https://example.org' +"), 'a.html').length, 4);
   assert.ok(visitProblems(page.replace(/if \(.*?\) \{/, 'if (true) {'), 'a.html').includes(`a.html asks for ${VISITS} on localhost`));
 });

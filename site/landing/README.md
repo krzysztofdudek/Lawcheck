@@ -4,6 +4,28 @@ This folder is the page at lawcheck.dev. It is plain HTML and CSS, with two shor
 
 The first screen says what the tool does: you write a rule, your agent breaks it, Lawcheck stops it. The rest of the page is for a reader who wants to know more. [Decision 262](../../design/decisions.md#262-the-first-screen-of-the-landing-page-says-what-the-tool-does) says why the page looks like this.
 
+## The second address
+
+chrisdudek.com is the author's own site. It serves this page at `chrisdudek.com/toolbox/lawcheck`. The source of that site is a separate repository, and it holds one rewrite:
+
+```ts
+{ source: '/toolbox/lawcheck/:path*', destination: 'https://lawcheck.dev/toolbox/lawcheck/:path*' }
+```
+
+A rewrite is no redirect. The server of chrisdudek.com reads the page from lawcheck.dev, and the reader stays on chrisdudek.com. A deploy of the landing page therefore changes both addresses, and chrisdudek.com needs no deploy of its own.
+
+For that, these things must stay true here:
+
+- The build puts the page at `toolbox/lawcheck/index.html`, with its fonts, icons, card and the stills of the tutorial under the same folder.
+- Every address the page and `404.html` load or link starts with `/toolbox/lawcheck`, or names a whole other host. The page lives without a slash at its end, because chrisdudek.com redirects an address with one, so a relative address would point at `/toolbox/`.
+- One address lies outside on purpose: `/_vercel/insights/script.js`. chrisdudek.com answers it, so a visit there counts in the statistics of that site.
+- lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. Test 2508 holds that.
+- The page keeps to the Content-Security-Policy of `public/vercel.json` and to the one chrisdudek.com sends, so it asks no other host for anything.
+
+A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
+
+The path stands in `../theme/address.mjs`. When it changes, change it there, in `public/vercel.json`, in the tests that name it, and ask for the rewrite on chrisdudek.com to change in the same release. Until both are live, the page at the old path of chrisdudek.com answers with a 404.
+
 ## The files
 
 | Path | What it is |
@@ -46,7 +68,7 @@ The word "may" in the headline stands only in `style.css`. Leave it out of `inde
 
 ## Count the visits
 
-Both sites count their visits with Vercel Web Analytics. `../theme/visits.mjs` puts one script into the head of every page, the 404 pages too. On lawcheck.dev, docs.lawcheck.dev and the previews on vercel.app it loads `/_vercel/insights/script.js`, which Vercel serves from the same host. On any other host it loads nothing, so a build on a machine asks for no file that is missing. The check of each site runs that script on both kinds of host.
+Both sites count their visits with Vercel Web Analytics. `../theme/visits.mjs` puts one script into the head of every page, the 404 pages too. On lawcheck.dev, docs.lawcheck.dev, chrisdudek.com and the previews on vercel.app it loads `/_vercel/insights/script.js`, which Vercel answers on the same host. On any other host it loads nothing, so a build on a machine asks for no file that is missing. The check of each site runs that script on both kinds of host.
 
 The script of Vercel sends the address of the page, and on the first page the address the reader came from. The `lawcheck` program itself sends nothing about its use.
 

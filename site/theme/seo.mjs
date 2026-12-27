@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import manifest from '../../package.json' with { type: 'json' };
+import { HOME } from './address.mjs';
 
 const REPOSITORY = fileURLToPath(new URL('../../', import.meta.url));
 const ICON_SVG = join(REPOSITORY, 'brand', 'icon.svg');
@@ -16,7 +17,7 @@ export const AUTHOR = {
   sameAs: ['https://github.com/krzysztofdudek'],
 };
 
-export const SOFTWARE_ID = 'https://lawcheck.dev/#software';
+export const SOFTWARE_ID = `${HOME}#software`;
 
 export const ICONS = [
   { file: 'favicon.ico', link: { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' } },
@@ -25,7 +26,9 @@ export const ICONS = [
   { file: 'apple-touch-icon.png', link: { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' } },
 ];
 
-export const iconHead = () => ICONS.map(({ link }) => ['link', link]);
+// `base` is the path the icons lie under, where it is not the root of the host.
+const linkUnder = (link, base) => ({ ...link, href: `${base}${link.href}` });
+export const iconHead = (base = '') => ICONS.map(({ link }) => ['link', linkUnder(link, base)]);
 
 export function copyIcons(outDir) {
   for (const { file } of ICONS) copyFileSync(file === 'icon.svg' ? ICON_SVG : join(RASTERS, file), join(outDir, file));
@@ -152,10 +155,11 @@ export function drawingProblems(name, image, { opaque }, colors = iconColors()) 
 
 const attributesOf = (tag) => Object.fromEntries([...tag.matchAll(/([\w:-]+)="([^"]*)"/g)].map((match) => [match[1], match[2]]));
 
-export function iconLinkProblems(html, page) {
+export function iconLinkProblems(html, page, base = '') {
   const links = [...html.matchAll(/<link\b[^>]*>/g)].map((match) => attributesOf(match[0]));
   const out = [];
-  for (const { link } of ICONS) {
+  for (const icon of ICONS) {
+    const link = linkUnder(icon.link, base);
     const found = links.filter((tag) => tag.rel === link.rel && tag.href === link.href);
     const same = found.length === 1 && Object.entries(link).every(([key, value]) => found[0][key] === value);
     if (!same) out.push(`${page}: the icon ${link.href} is not linked once as ${JSON.stringify(link)}`);

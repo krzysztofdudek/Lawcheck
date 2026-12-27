@@ -17,4 +17,4 @@ export const png = (width: number, height: number, bytes = 1000): Buffer => {
 
 export const cardTags = (): string => cardHead().map(([, attributes]) => `<meta ${Object.entries(attributes as Record<string, string>).map(([key, value]) => `${key}="${value.replace(/"/g, '&quot;')}"`).join(' ')}>`).join('');
 
-export const card = (page: string): string => `<a id="tutorial-${page}" class="chapter" href="https://docs.lawcheck.dev/${page}.html"><img alt="" loading="lazy" src="/film/${page}.jpg" width="1920" height="1080"><span>Title</span><small>Chapter 1</small></a>`;
+export const card = (page: string): string => `<a id="tutorial-${page}" class="chapter" href="https://docs.lawcheck.dev/${page}.html"><img alt="" loading="lazy" src="/toolbox/lawcheck/film/${page}.jpg" width="1920" height="1080"><span>Title</span><small>Chapter 1</small></a>`;
