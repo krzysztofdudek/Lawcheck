@@ -110,7 +110,7 @@ function built(files: Record<string, string | Buffer>): string[] {
   }
 }
 
-test('test 781: the check of the built landing page passes a page with its head, its JSON-LD, its 404 page, robots.txt, its sitemap and vercel.json, and names each fault planted in one (control)', () => {
+test('test 781: the check of the built landing page passes a page with its head, its JSON-LD, its 404 page, robots.txt, sitemap.xml and vercel.json, and names each fault planted in one (control)', () => {
   assert.deepEqual(built(GOOD), []);
   const index = GOOD['index.html'] as string;
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('</main>', '<h1>x</h1></main>') }), ['index.html has 2 h1 elements, not one']);

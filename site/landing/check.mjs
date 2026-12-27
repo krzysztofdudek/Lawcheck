@@ -15,7 +15,7 @@ const decode = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").rep
 
 // The docs site plays a chapter from film/ under PATH; a page it built before reads film/ of the host.
 function chapterFileProblems(dir, { page, files }) {
-  const wanted = [...Object.values(files).map((file) => `film/${file.name}`), ...Object.values(files).map((file) => `${PATH.slice(1)}/film/${file.name}`)];
+  const wanted = ['', `${PATH.slice(1)}/`].flatMap((under) => Object.values(files).map((file) => `${under}film/${file.name}`));
   return wanted.filter((path) => !existsSync(join(dir, path))).map((path) => `${path} of the chapter ${page} is missing`);
 }
 

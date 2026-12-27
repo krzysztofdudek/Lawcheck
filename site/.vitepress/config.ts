@@ -89,7 +89,8 @@ export default defineConfig({
   sitemap: {
     hostname: CANONICAL.docs,
     lastmodDateOnly: true,
-    transformItems: (items) => items.map((item) => ({ ...item, url: item.url === '' ? CANONICAL.docsHome : item.url, lastmod: datesOf(idOf(item.url)).changed })),
+    // chrisdudek.com serves the first page without a slash at its end, so its address is named whole.
+    transformItems: (items) => items.map(({ url, ...item }) => ({ ...item, url: url === '' ? CANONICAL.docsHome : url, lastmod: datesOf(idOf(url)).changed })),
   },
   markdown: { theme: codeThemeOfBrand, config: dressMarkdown },
   head: [
