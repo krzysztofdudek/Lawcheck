@@ -352,8 +352,8 @@ test('test 1513: the JSON-LD of the landing page names the WebSite, the WebPage,
 });
 
 test('test 1514: the author\'s name in the footer of the landing page and of every page of the documentation is a link to chrisdudek.com (control)', () => {
-  const footer = /<footer[\s\S]*?<\/footer>/.exec(site().texts['index.html']!)?.[0] ?? '';
-  assert.deepEqual(authorProblems(footer, 'p'), []);
+  const footer = /<section class="field end"[\s\S]*?<\/section>/.exec(site().texts['index.html']!)?.[0] ?? '';
+  assert.deepEqual(authorProblems(site().texts['index.html']!, 'p'), []);
   assert.ok(footer.includes('Made by <a href="https://chrisdudek.com">Krzysztof Dudek</a>.'), footer);
   assert.ok(read('site/.vitepress/theme/Foot.vue').includes('Made by <a :href="author.url" target="_self">{{ author.name }}</a>'));
   assert.match(read('site/.vitepress/config.ts'), /foot: \{\s+author: AUTHOR,/);

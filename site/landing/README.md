@@ -55,6 +55,12 @@ The documentation lives at chrisdudek.com/toolbox/lawcheck/docs. It keeps its ow
 
 `lawcheck docs <topic>` prints the Markdown of `docs/`, and the pages are built from those files.
 
+## The bars and the footer
+
+The page, the documentation and both 404 pages carry the site bar, the bar of Lawcheck and the footer of chrisdudek.com ([decision 269](../../design/decisions.md#269-the-page-and-the-documentation-carry-the-bars-and-the-footer-of-chrisdudekcom)). The site chrisdudek.com is where that text comes from: `../theme/bars/` copies its markup and styles word for word. To take a new version, copy all four files, set `VERSION` in `../theme/bars.mjs`, and add the row of that version to `tests/contract/site-bars.test.ts`. What these pages need on top goes into their own styles, never into the copied ones.
+
+The first screen is fitted to the window. Its sizes count with `--svh` in `style.css`, a hundredth of what the two bars leave of the window, where they would count with `svh`.
+
 ## The files
 
 | Path | What it is |
@@ -114,9 +120,11 @@ It fails on any of these:
 It also names these, and fails when more than one screen in ten has one:
 
 - the headline and the three fields do not fit the first screen
-- one short word stands alone in the last line of a text
+- one short word, of 15 characters or fewer, stands alone in the last line of a text
 - a field is more than 40 percent empty
 - a text is smaller than 14 pixels, or a button smaller than 44
+
+WebKit on Linux does not apply the optical sizes of Inter, so large text comes out wider there than in Safari, Chromium and Firefox. In WebKit on Linux the script therefore sets the optical size of every text in Inter to its letter size, between 14 and 32. It leaves out the shared bars and the footer, which turn optical sizes off.
 
 It needs Playwright, which stays out of this repository. Install it in an empty folder and run the script from there:
 

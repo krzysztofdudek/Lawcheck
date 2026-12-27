@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { posterCss } from '../../brand/css.mjs';
 import tokens from '../../brand/tokens.json' with { type: 'json' };
 import { HOME, PATH } from '../theme/address.mjs';
+import { BARS_CSS, footer, siteBar, toolBar } from '../theme/bars.mjs';
 import { chapters, writeChapterFiles } from '../theme/film.ts';
 import { copyIcons } from '../theme/seo.mjs';
 import { facts, pageUrl } from './facts.ts';
@@ -40,7 +41,8 @@ function styles(base) {
   const sheet = `${posterCss(tokens)}${read('../theme/headline.css')}${read('../theme/fonts.css')}\n${read('style.css')}`;
   const fonts = [...sheet.matchAll(FONT)].map((match) => match[1]);
   const own = sheet.replace(FONT, (_, path) => `url('${base}fonts/${basename(path)}')`);
-  return { fonts, sheet: own.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n').replace(/\n+/g, '\n').trim() };
+  const small = own.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*/g, '\n').replace(/\n+/g, '\n').trim();
+  return { fonts, sheet: `${BARS_CSS}\n${small}` };
 }
 
 // A browser may keep assets/ for a year, so the name of the folder changes with anything in it. The fonts are counted by the lock file they come from.
@@ -51,6 +53,8 @@ function assetBase() {
 
 // The sitemap of the one page, whose address is on chrisdudek.com; that site names it in its robots.txt.
 const sitemapOf = (date) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${HOME}</loc><lastmod>${date}</lastmod></url>\n</urlset>\n`;
+
+const withBars = (html, place, bar) => html.replace(`{{${place}}}`, () => `${siteBar()}\n${bar}`).replace('{{foot}}', () => footer());
 
 // Every text of the site by its path.
 export function site() {
@@ -63,12 +67,17 @@ export function site() {
     head: '{{head}}',
     path: PATH,
     home: HOME,
+    // Put in after the words are set, or typeset would change the shared text.
+    bars: '{{bars}}',
+    'lost-bars': '{{lost-bars}}',
+    foot: '{{foot}}',
   };
   const pages = filled(Object.fromEntries(PAGES.map((name) => [name, read(name)])), { ...factParts(shown), ...own });
-  const index = typeset(pages['index.html']);
+  const index = withBars(typeset(pages['index.html']), 'bars', toolBar('tool', 'page'));
   return {
     texts: {
       ...pages,
+      '404.html': withBars(pages['404.html'], 'lost-bars', toolBar('tool', 'true')),
       'index.html': index.replace('{{head}}', () => headTags(shown, questionsOf(index), date)),
       'robots.txt': 'User-agent: *\nAllow: /\n',
       [`${PATH.slice(1)}/sitemap.xml`]: sitemapOf(date),

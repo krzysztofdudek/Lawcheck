@@ -82,14 +82,14 @@ function outside(all, boxes) {
   return faults;
 }
 
-// Where each word of a text ends on the page.
+// Where each word of a text ends on the page, and how long it is.
 function endsOf(node) {
   return [...node.data.matchAll(/[^\s\u00a0]+/g)].flatMap((word) => {
     const range = document.createRange();
     range.setStart(node, word.index);
     range.setEnd(node, word.index + word[0].length);
     const last = [...range.getClientRects()].at(-1);
-    return last === undefined ? [] : [last.bottom];
+    return last === undefined ? [] : [{ bottom: last.bottom, length: word[0].length }];
   });
 }
 
@@ -100,9 +100,10 @@ function lastLines(within, blocks) {
     const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     const ends = [];
     for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) ends.push(...endsOf(node));
-    const line = ends.at(-1) - Number.parseFloat(getComputedStyle(block).fontSize) * 0.7;
-    const below = ends.filter((bottom) => bottom >= line).length;
-    if (ends.length > 2 && below === 1) faults.push({ kind: 'lone word', what: nameOf(block.textContent) });
+    const line = ends.at(-1)?.bottom - Number.parseFloat(getComputedStyle(block).fontSize) * 0.7;
+    const below = ends.filter(({ bottom }) => bottom >= line).length;
+    // A long address alone in a line is not the stray word this looks for.
+    if (ends.length > 2 && below === 1 && ends.at(-1).length <= 15) faults.push({ kind: 'lone word', what: nameOf(block.textContent) });
   }
   return faults;
 }

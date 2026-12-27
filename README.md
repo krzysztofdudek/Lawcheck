@@ -163,4 +163,4 @@ The documentation is at https://chrisdudek.com/toolbox/lawcheck/docs and in the 
 
 Lawcheck is free and open source under the [MIT license](LICENSE). Made by [Krzysztof Dudek](https://chrisdudek.com).
 
-I build software with coding agents. The rules hold the structure, and the tests check the behaviour. I have worked this way in real client work for many months, with [Yggdrasil](https://github.com/krzysztofdudek/Yggdrasil), an older tool of mine.
+I build software with coding agents. The rules hold the structure, and the tests check the behavior. I have worked this way in real client work for many months, with [Yggdrasil](https://github.com/krzysztofdudek/Yggdrasil), an older tool of mine.

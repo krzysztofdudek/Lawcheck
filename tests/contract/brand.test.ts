@@ -39,7 +39,9 @@ test('test 741: the syntax colors name colors of the poster palette that reach 4
 });
 
 test('test 741: no file of site/ or film/ holds a color value, and a planted one of each shape is found (control)', () => {
-  assert.deepEqual(colorsOutside(ROOT, ['site', 'film']), []);
+  // The shared text of chrisdudek.com is copied word for word with its own colors; tests/contract/site-bars.test.ts holds these four files.
+  const shared = ['site-bar.html', 'tool-bar.html', 'footer.html', 'bars.css'];
+  assert.deepEqual(colorsOutside(ROOT, ['site', 'film']).filter((found) => !shared.some((file) => found.startsWith(`site/theme/bars/${file}`))), []);
   const root = mkdtempSync(join(tmpdir(), 'lawcheck-brand-'));
   try {
     const planted: Record<string, string> = {
@@ -122,7 +124,7 @@ test('test 741: posterCss() writes every color of the poster palette and each sh
   assert.deepEqual(written, [...Object.entries(tokens.colors.poster), ...shares]);
   assert.equal(root.split('\n').length, written.length + 3);
   const sheet = read('site/landing/style.css');
-  const own = new Set([...sheet.matchAll(/--([\w-]+)\s*:/g)].map((match) => match[1]!));
+  const own = new Set([...(read('site/theme/bars/bars.css') + sheet).matchAll(/--([\w-]+)\s*:/g)].map((match) => match[1]!));
   const asked = new Set([...sheet.matchAll(/var\(--([\w-]+)/g)].map((match) => match[1]!));
   const colors = new Set(written.map(([name]) => name));
   assert.deepEqual([...asked].filter((name) => !own.has(name) && !colors.has(name)), []);

@@ -27,7 +27,7 @@ test('test 2507: the built landing page holds the page a second time at /toolbox
     assert.ok(fonts.every(({ to }) => to.startsWith('toolbox/lawcheck/assets/') && at(to).length > 0));
     assert.deepEqual(pathProblems(out, index), []);
 
-    const outside = index.replace(`class="name" href="${PATH}"`, 'class="name" href="/"').replace('</style>', "a{background:url('/assets/x.png')}</style>");
+    const outside = index.replace('</main>', '<a href="/">x</a></main>').replace('</style>', "a{background:url('/assets/x.png')}</style>");
     writeFileSync(join(out, 'index.html'), outside);
     assert.deepEqual(pathProblems(out, outside), ['toolbox/lawcheck/index.html is not index.html', `index.html names /assets/x.png, outside ${PATH}`, `index.html names /, outside ${PATH}`]);
     writeFileSync(join(out, '404.html'), `<img src="${PATH}-old/x.png"><a href="https://docs.lawcheck.dev/">d</a>`);

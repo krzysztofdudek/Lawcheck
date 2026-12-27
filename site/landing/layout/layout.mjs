@@ -3,9 +3,9 @@ import { join, resolve } from 'node:path';
 import { lookAtScreens } from '../../theme/layout/screens.mjs';
 
 const SHAPE = {
-  unseen: '.skip, script',
-  boxes: '.thing, .paper, .copy, .field, .what, .open, .bar, h1',
-  pressed: [['button, summary, label, .bar a, .links a, .tasks a, .copy button', 44]],
+  unseen: '.cd-skip, .cd-hidden, script',
+  boxes: '.thing, .paper, .copy, .field, .what, .open, .cd-row, .cd-foot, h1',
+  pressed: [['button, summary, label, .cd-row a, .cd-foot a, .links a, .tasks a, .copy button', 44]],
   blocks: 'h1, h2, h3, p, dt, dd, summary, .tasks a',
   fields: '.field',
   things: '.thing, .paper, .copy, .count, .tabs, img',
@@ -13,7 +13,17 @@ const SHAPE = {
   first: ['.story', '.first'],
 };
 
+// WebKit on Linux leaves Inter at its smallest optical size, so it draws large text wider than Safari and the other two browsers do.
+function setOpticalSizes() {
+  for (const element of document.querySelectorAll('body, body *')) {
+    const { fontFamily, fontSize, fontOpticalSizing } = getComputedStyle(element);
+    if (fontOpticalSizing === 'none' || !/^["']?Inter/.test(fontFamily)) continue;
+    element.style.fontVariationSettings = `"opsz" ${Math.min(32, Math.max(14, parseFloat(fontSize)))}`;
+  }
+}
+
 async function* open(page) {
+  if (page.context().browser().browserType().name() === 'webkit' && process.platform === 'linux') await page.evaluate(setOpticalSizes);
   yield;
   await page.evaluate(() => document.querySelectorAll('details').forEach((one) => { one.open = true; }));
   for (const tab of await page.locator('.tabs label').all()) {

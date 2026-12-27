@@ -197,7 +197,9 @@ export function iconFileProblems(dir, colors = iconColors()) {
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function authorProblems(html, page) {
-  const footer = /<footer\b[\s\S]*?<\/footer>/.exec(html)?.[0];
+  // A page that carries the footer of chrisdudek.com names the author in the tool's own end above it.
+  const ends = [/<section\b[^>]*class="(?:field end|foot)"[\s\S]*?<\/section>/, /<footer\b[\s\S]*?<\/footer>/];
+  const footer = ends.map((end) => end.exec(html)?.[0]).find((found) => found !== undefined);
   if (footer === undefined) return [`${page}: the page has no footer`];
   const link = new RegExp(`<a\\b[^>]*\\bhref="${escapeRegExp(AUTHOR.url)}"[^>]*>${escapeRegExp(AUTHOR.name)}</a>`);
   return link.test(footer) ? [] : [`${page}: the name ${AUTHOR.name} in the footer is not a link to ${AUTHOR.url}`];

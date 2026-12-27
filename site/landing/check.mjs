@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DOCS_HOME, HOME, oldNameProblems, PATH } from '../theme/address.mjs';
+import { barsProblems, toolBar } from '../theme/bars.mjs';
 import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
 import { lostPageProblems } from '../theme/lost.mjs';
 import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems } from '../theme/seo.mjs';
@@ -234,6 +235,11 @@ export function siteProblems(dir, facts) {
   return [...icons, ...addresses, ...page, ...visits, ...dayProblems(index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
+export function sharedBarsProblems(dir) {
+  const pages = [['index.html', 'page'], ['404.html', 'true']];
+  return pages.flatMap(([name, current]) => barsProblems(readIn(dir, name) ?? '', name, toolBar('tool', current)));
+}
+
 export const PHONE_WIDTHS = [320, 360, 390];
 
 function ruleList(css) {
@@ -311,7 +317,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const listed = process.env.LAWCHECK_FILM_DIR ? join(process.env.LAWCHECK_FILM_DIR, 'chapters.json') : fileURLToPath(new URL('../../film/published.json', import.meta.url));
   const { chapters } = JSON.parse(readFileSync(listed, 'utf8'));
   const { facts } = await import('./facts.ts');
-  const found = [...problems(dir, version, chapters), ...phoneProblems(dir), ...siteProblems(dir, facts())];
+  const found = [...problems(dir, version, chapters), ...phoneProblems(dir), ...siteProblems(dir, facts()), ...sharedBarsProblems(dir)];
   if (found.length > 0) {
     console.log(`landing: FAIL  ${found.length} problems in ${dir}`);
     for (const problem of found) console.log(`  ${problem}`);
@@ -328,6 +334,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     tutorial,
     'every file it loads on its own host',
     `the page a second time at ${PATH}, and every address of the page and of 404.html under it`,
+    'the site bar, the tool bar and the footer of chrisdudek.com with their styles, on the page and on 404.html',
     `no grid of more than one column at ${PHONE_WIDTHS.join(', ')} px`,
   ];
   console.log(`landing: PASS  ${dir} has\n${passed.map((one) => `  ${one}`).join('\n')}`);
