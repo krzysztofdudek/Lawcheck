@@ -38,12 +38,16 @@ test('test 2507: the built landing page holds the page a second time at /toolbox
 });
 
 type Rule = { source: string };
-const matches = ({ source }: Rule, path: string): boolean => new RegExp(`^${source.replace(/:\w+(?=\()/g, '')}$`).test(path);
+// The forms of a source that vercel.json takes: a name with its own pattern, `:path*`, `:path+` and a bare name.
+const patternOf = (source: string): string => source.replace(/\/:\w+\*/g, '(?:/.*)?').replace(/:\w+\+/g, '.+').replace(/:\w+(?=\()/g, '').replace(/:\w+/g, '[^/]+');
+const matches = ({ source }: Rule, path: string): boolean => new RegExp(`^${patternOf(source)}$`).test(path);
 
 test('test 2508: the host of the landing page redirects and rewrites no address at /toolbox/lawcheck or below it, from which chrisdudek.com reads the page, so no visit goes in a circle (control)', () => {
-  const config = JSON.parse(read('site/landing/public/vercel.json')) as { redirects: Rule[]; rewrites?: Rule[] };
+  const config = JSON.parse(read('site/landing/public/vercel.json')) as { redirects: Rule[]; rewrites?: Rule[]; trailingSlash?: boolean; cleanUrls?: boolean };
+  assert.deepEqual([config.trailingSlash, config.cleanUrls], [undefined, undefined], 'each of the two makes the host redirect addresses that no rule names');
   const moved = (path: string): Rule[] => [...config.redirects, ...(config.rewrites ?? [])].filter((rule) => matches(rule, path));
   const under = [PATH, `${PATH}/`, ...['index.html', 'og.png', ...ICONS, 'assets/x/fonts/a.woff2', 'film/ci.jpg', 'install', 'docs'].map((file) => `${PATH}/${file}`)];
   for (const path of under) assert.deepEqual(moved(path), [], path);
   assert.equal(moved('/install').length, 1);
+  for (const source of [PATH, `${PATH}/:path*`, '/toolbox/:path+', '/toolbox/:tool', '/:path*', '/(.*)']) assert.ok(matches({ source }, PATH), source);
 });

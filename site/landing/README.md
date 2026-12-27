@@ -19,7 +19,7 @@ For that, these things must stay true here:
 - The build puts the page at `toolbox/lawcheck/index.html`, with its fonts, icons, card and the stills of the tutorial under the same folder.
 - Every address the page and `404.html` load or link starts with `/toolbox/lawcheck`, or names a whole other host. The page lives without a slash at its end, because chrisdudek.com redirects an address with one, so a relative address would point at `/toolbox/`.
 - One address lies outside on purpose: `/_vercel/insights/script.js`. chrisdudek.com answers it, so a visit there counts in the statistics of that site.
-- lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. Test 2508 holds that.
+- lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. For the same reason `public/vercel.json` sets neither `trailingSlash` nor `cleanUrls`: chrisdudek.com may ask for the page with a slash at the end, and both forms must answer with the page. Test 2508 holds that.
 - The page keeps to the Content-Security-Policy of `public/vercel.json` and to the one chrisdudek.com sends, so it asks no other host for anything.
 
 A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
