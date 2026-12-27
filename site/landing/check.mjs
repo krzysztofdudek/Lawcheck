@@ -230,7 +230,8 @@ export function siteProblems(dir, facts) {
   const icons = [...iconLinkProblems(index, 'index.html', PATH), ...iconFileProblems(dir), ...iconFileProblems(join(dir, PATH))];
   const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
   const visits = [...visitProblems(index, 'index.html'), ...visitProblems(readIn(dir, '404.html') ?? '', '404.html')];
-  return [...icons, ...pathProblems(dir, index), ...namedProblems(dir), ...page, ...visits, ...dayProblems(index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
+  const addresses = [...pathProblems(dir, index), ...namedProblems(dir)];
+  return [...icons, ...addresses, ...page, ...visits, ...dayProblems(index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];

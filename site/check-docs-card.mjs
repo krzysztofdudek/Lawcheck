@@ -23,7 +23,8 @@ const SUFFIX = ' | Lawcheck docs';
 
 // Every file of the built documentation a reader or a search engine gets. The released entries of the changelog are history, and vercel.json is not served.
 export function namedProblems(dir) {
-  const served = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => /\.(?:html|js|txt|xml|json|svg)$/.test(name) && !/changelog|^vercel\.json$/.test(name));
+  const readable = (name) => /\.(?:html|js|txt|xml|json|svg)$/.test(name) && !/changelog|^vercel\.json$/.test(name);
+  const served = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(readable);
   return served.flatMap((name) => oldNameProblems(readFileSync(join(dir, name), 'utf8'), name));
 }
 
