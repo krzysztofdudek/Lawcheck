@@ -119,6 +119,8 @@ test('test 781: the check of the built landing page passes a page with its head,
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace('>1.2.3<', '>1.2<') }), ['index.html does not show the version 1.2.3']);
   assert.deepEqual(built({ ...GOOD, '404.html': '<h1>x</h1><script type="module" src="/app.js"></script>' }), ['404.html has no link to /toolbox/lawcheck', '404.html loads the app, which would replace its text', '404.html loads /app.js, and there is no such file']);
   assert.deepEqual(built({ ...GOOD, 'vercel.json': '{' }), ['vercel.json is missing or does not parse']);
+  assert.deepEqual(built({ ...GOOD, 'sitemap.xml': '<urlset><url><loc>https://lawcheck.dev/</loc></url></urlset>' }), ['sitemap.xml lists an address, and the page stands at https://chrisdudek.com/toolbox/lawcheck']);
+  assert.deepEqual(built({ ...GOOD, 'vercel.json': (GOOD['vercel.json'] as string).replace('"source":"/"', '"source":"/x"') }), ['vercel.json has no redirect from / to https://chrisdudek.com/toolbox/lawcheck']);
   assert.deepEqual(built({ ...GOOD, 'index.html': index.replace(/<meta name="twitter:card"[^>]*>/, '') }), ['index.html: twitter:card is [], not summary_large_image once']);
   assert.deepEqual(built({ ...GOOD, 'og.png': png(1200, 600) }), ['og.png is 1200 by 600, not 1200 by 630']);
   assert.deepEqual(built({ 'index.html': index }), ['og.png is missing', '404.html is missing', 'robots.txt does not name the sitemap', 'sitemap.xml is missing', 'vercel.json is missing or does not parse', 'index.html loads /assets/x/fonts/a.woff2, and there is no such file']);
