@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DOCS_HOME, DOCS_PATH } from './theme/address.mjs';
+import { DOCS_HOME, DOCS_PATH, oldNameProblems } from './theme/address.mjs';
 import { dataProblems } from './theme/article.mjs';
 import { cardProblems, metaOf, pngProblems, twitterProblems } from './theme/card.mjs';
 import { addedOn, changedOn, sitemapProblems } from './theme/dates.mjs';
@@ -20,6 +20,13 @@ export function problems(dir, card) {
 }
 
 const SUFFIX = ' | Lawcheck docs';
+
+// Every file of the built documentation a reader or a search engine gets. The released entries of the changelog are history, and vercel.json is not served.
+export function namedProblems(dir) {
+  const readable = (name) => /\.(?:html|js|txt|xml|json|svg)$/.test(name) && !/changelog|^vercel\.json$/.test(name);
+  const served = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(readable);
+  return served.flatMap((name) => oldNameProblems(readFileSync(join(dir, name), 'utf8'), name));
+}
 
 export function articleProblems(html, page) {
   const { nodes, problems: out } = jsonLdOf(html, page);
@@ -110,7 +117,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const added = addedOn(repository, 'docs');
   const inner = siteProblems(join(dir, DOCS_PATH), topics, dates, { added });
   const under = inner.map((problem) => `${DOCS_PATH.slice(1)}/${problem}`);
-  const found = [...problems(dir, card), ...rootProblems(dir), ...under];
+  const found = [...problems(dir, card), ...namedProblems(dir), ...rootProblems(dir), ...under];
   if (found.length > 0) {
     console.log(`docs card: FAIL  ${found.length} problems in ${dir}`);
     for (const problem of found) console.log(`  ${problem}`);

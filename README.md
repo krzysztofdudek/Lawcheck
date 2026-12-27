@@ -2,7 +2,7 @@
 
 ## Your AI agent must follow your rules.
 
-<picture><source media="(max-width: 600px)" srcset="https://lawcheck.dev/story-tall.png"><img src="https://lawcheck.dev/story.png" alt="A picture of three fields. You write a rule. .lawcheck/law.yaml says: Only the billing code may send refunds. Your agent breaks it. Line 7 of src/core/cancel.ts calls stripe.refunds.create(), and the agent says: “Done! All tests pass.” Lawcheck stops it. git commit: Commit refused. Line 7 sends a refund. Only the billing code may send refunds."></picture>
+<picture><source media="(max-width: 600px)" srcset="https://chrisdudek.com/toolbox/lawcheck/story-tall.png"><img src="https://chrisdudek.com/toolbox/lawcheck/story.png" alt="A picture of three fields. You write a rule. .lawcheck/law.yaml says: Only the billing code may send refunds. Your agent breaks it. Line 7 of src/core/cancel.ts calls stripe.refunds.create(), and the agent says: “Done! All tests pass.” Lawcheck stops it. git commit: Commit refused. Line 7 sends a refund. Only the billing code may send refunds."></picture>
 
 Lawcheck is an open-source command-line tool that checks the code of your AI agent against your rules, in a git hook and in CI.
 
