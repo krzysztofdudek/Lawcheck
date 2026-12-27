@@ -81,6 +81,11 @@
   .cd-name, .cd-link { padding: 0; }
   .cd-name:focus-visible, .cd-link:focus-visible { outline-offset: 0; }
 }
+@media (max-width: 360.98px) {
+  .cd-row { column-gap: 8px; }
+  .cd-name { flex: none; }
+  .cd-link { text-align: center; white-space: normal; }
+}
 @media (max-width: 34rem) { .cd-roomy { display: none; } }
 @media (max-width: 64rem) { .cd-foot-link { min-width: 44px; } }
 @media print { .cd-skip, .cd-site, .cd-tool, .cd-foot { display: none; } }

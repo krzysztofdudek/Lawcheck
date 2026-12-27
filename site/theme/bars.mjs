@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const VERSION = '1';
+export const VERSION = '1.1';
 
 const read = (name) => readFileSync(join(import.meta.dirname, 'bars', name), 'utf8');
 
