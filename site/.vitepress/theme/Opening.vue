@@ -11,7 +11,7 @@ const place = computed<Place | undefined>(() => frontmatter.value.place);
   <header v-if="place" class="opening" :class="{ first: place.groups }">
     <nav v-if="place.trail.length > 0" class="trail" aria-label="Breadcrumb">
       <ol>
-        <li v-for="step in place.trail" :key="step.link"><a :href="withBase(step.link)">{{ step.text }}</a></li>
+        <li v-for="step in place.trail" :key="step.link"><a :href="withBase(step.link)" :target="step.link.startsWith('/') ? undefined : '_self'">{{ step.text }}</a></li>
         <li><span aria-current="page">{{ place.heading }}</span></li>
       </ol>
     </nav>

@@ -7,7 +7,7 @@ const { author, links, version } = theme.value.foot;
 
 <template>
   <footer class="foot">
-    <p class="links"><a v-for="link in links" :key="link.link" :href="withBase(link.link)">{{ link.text }}</a></p>
-    <p>Made by <a :href="author.url">{{ author.name }}</a>. These pages describe <span class="version">{{ version }}</span>, free and open source under the MIT license.</p>
+    <p class="links"><a v-for="link in links" :key="link.link" :href="withBase(link.link)" :target="link.link.startsWith('/') ? undefined : '_self'">{{ link.text }}</a></p>
+    <p>Made by <a :href="author.url" target="_self">{{ author.name }}</a>. These pages describe <span class="version">{{ version }}</span>, free and open source under the MIT license.</p>
   </footer>
 </template>

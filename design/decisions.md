@@ -1140,6 +1140,6 @@ Krzysztof asked on 2026-12-27 for the documentation of each tool under `chrisdud
 
 The address of decision 266 becomes the only one. The documentation is built once, under that path, and docs.lawcheck.dev redirects every address outside it to the same page there, in one step.
 
-- **The redirects are temporary at first,** with one line that makes them permanent. Lawcheck 0.1.0 and 0.2.0 print docs.lawcheck.dev, so these addresses redirect for good.
+- **The redirects of docs.lawcheck.dev are temporary at first,** with one line that makes them permanent. The old paths of the documentation on lawcheck.dev stay permanent, as they were. Lawcheck 0.1.0 and 0.2.0 print docs.lawcheck.dev, so these addresses redirect for good.
 - **Each of the two builds publishes its own sitemap** under `/toolbox/lawcheck`, with addresses on chrisdudek.com, and chrisdudek.com names both in its robots.txt. `/sitemap.xml` of an old host redirects to the new one, and its robots.txt names no sitemap. This replaces the empty sitemap of lawcheck.dev.
 - **The chapters of the tutorial are read from `/toolbox/lawcheck/film/`,** so on chrisdudek.com they are files of the same host.

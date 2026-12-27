@@ -56,7 +56,15 @@ export function addressProblems(html, page, base = '') {
   const addresses = [...html.matchAll(/<(?:a|link|script|img)\b[^>]*?\s(?:href|src)="([^"]*)"/g)].map((match) => match[1]);
   const whole = (address) => /^(?:[a-z]+:|#|\/(?!\/))/.test(address);
   const under = (address) => !address.startsWith('/') || address === base || address.startsWith(`${base}/`);
-  return [...new Set(addresses)].filter((address) => !whole(address) || !under(address)).map((address) => `${page} names ${address}, which leaves ${base || 'the root'}`);
+  const leaving = [...new Set(addresses)].filter((address) => !whole(address) || !under(address));
+  // The script of a page opens each link to its own host itself and knows only the documentation, unless the link has a target.
+  const own = `href="${new URL(DOCS_HOME).origin}`;
+  const links = [...html.matchAll(/<a\b[^>]*>/g)].map(([tag]) => tag);
+  const caught = links.filter((tag) => tag.includes(own) && !/\starget="/.test(tag));
+  return [
+    ...leaving.map((address) => `${page} names ${address}, which leaves ${base || 'the root'}`),
+    ...caught.map((tag) => `${page} has ${tag} without a target, so the script of the page keeps the reader in the documentation`),
+  ];
 }
 
 const readIn = (dir, name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);

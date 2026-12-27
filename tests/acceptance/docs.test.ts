@@ -233,7 +233,7 @@ test('test 1414: lawcheck docs changelog prints a changelog over 30000 character
     writeFileSync(join(copy, 'docs', 'changelog.md'), written);
     const cli = join(copy, 'dist', 'cli.js');
     const text = await lawcheckAt(cli, dir, ['docs', 'changelog']);
-    const whole = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://docs.lawcheck.dev/changelog.html.\n\nNext: Supported environments (lawcheck docs support)\n';
+    const whole = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://chrisdudek.com/toolbox/lawcheck/docs/changelog.html.\n\nNext: Supported environments (lawcheck docs support)\n';
     assert.equal(text.stdout, terminal(head + unreleased + three) + whole);
     assert.equal(text.code, 0);
     assert.ok([...written].length > 30000 && [...text.stdout].length <= 30000, `${[...written].length} written, ${[...text.stdout].length} printed`);

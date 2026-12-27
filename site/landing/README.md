@@ -23,11 +23,11 @@ For the rewrite to work, these things must stay true here:
 - Every address the page and `404.html` load or link starts with `/toolbox/lawcheck`, or names a whole other host. The page lives without a slash at its end, because chrisdudek.com redirects an address with one, so a relative address would point at `/toolbox/`.
 - One address lies outside on purpose: `/_vercel/insights/script.js`. chrisdudek.com answers it, so a visit there counts in the statistics of that site.
 - lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. For the same reason `public/vercel.json` sets neither `trailingSlash` nor `cleanUrls`: chrisdudek.com may ask for the page with a slash at the end, and both forms must answer with the page. Test 2508 holds that.
-- The page keeps to the Content-Security-Policy of `public/vercel.json` and to the one chrisdudek.com sends, so it asks no other host for anything.
+- On chrisdudek.com the six security headers of that site arrive in place of ours, so there the page and the documentation run under the Content-Security-Policy of chrisdudek.com. On the old hosts they run under our own, and only `public/vercel.json` of lawcheck.dev sets a policy. Whatever they load has to fit both, so the page asks no other host for anything.
 
 A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
 
-The path stands in `../theme/address.mjs`. When it changes, change it there and in `public/vercel.json`, README.md, CONTRIBUTING.md, `homepage` of `package.json` and of the three plugin manifests, `film/publish.mjs`, `src/output/sarif.ts`, this file and the tests that name it.
+The path stands in `../theme/address.mjs`. When it changes, change it there and in `public/vercel.json`, `404.html`, README.md, CONTRIBUTING.md, `homepage` of `package.json` and of the three plugin manifests, `film/hero.mjs`, `film/publish.mjs`, `src/output/docs.ts`, `src/output/sarif.ts`, this file and the tests that name it.
 
 Each of the two builds publishes its own sitemap, with addresses on chrisdudek.com alone, and the `robots.txt` of chrisdudek.com names both:
 
@@ -50,7 +50,7 @@ The documentation lives at chrisdudek.com/toolbox/lawcheck/docs. It keeps its ow
 ```
 
 - Every link and asset of a page starts with `/toolbox/lawcheck/docs`. The check of the built documentation holds that. A link to a page beside it starts at the root of the site, because chrisdudek.com serves the first page without a slash at its end.
-- docs.lawcheck.dev redirects every address outside `/toolbox/lawcheck/docs` to its page under `https://chrisdudek.com`, in one step (`../docs-vercel.mjs`, where one line makes these redirects permanent). It redirects nothing under that path out of it, or a visit would go in a circle. Its `robots.txt` stays and names no sitemap.
+- docs.lawcheck.dev redirects every address outside `/toolbox/lawcheck/docs` to its page under `https://chrisdudek.com`, in one step (`../docs-vercel.mjs`, where one line makes these redirects permanent). It redirects nothing under that path out of it, or a visit would go in a circle. For the same reason it sets neither `trailingSlash` nor `cleanUrls`. Test 2511 holds that. Its `robots.txt` stays and names no sitemap.
 - Its one `404.html` is that of the documentation.
 
 `lawcheck docs <topic>` prints the Markdown of `docs/`, and the pages are built from those files.
