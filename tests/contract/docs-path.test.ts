@@ -1,6 +1,6 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addressProblems, namedProblems } from '../../site/check-docs-card.mjs';
@@ -36,7 +36,7 @@ test('test 2511: the host of the documentation redirects no address of a page un
 });
 
 test('test 2512: nothing a reader reads names lawcheck.dev: README.md, CONTRIBUTING.md, docs/, the entries under Unreleased, the manifests, the text the program and the plugin print from, and the built landing page; the check of the built documentation names a file that does, the changelog excepted (control)', () => {
-  const under = (folder: string): string[] => readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(ROOT.length).replace(/^\//, ''));
+  const under = (folder: string): string[] => readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => relative(ROOT, join(entry.parentPath, entry.name)).split(sep).join('/'));
   const whole = ['README.md', 'CONTRIBUTING.md', 'package.json', '.claude-plugin/marketplace.json', ...['docs', 'src', 'plugin'].flatMap(under)].filter((file) => file !== 'docs/changelog.md');
   assert.ok(whole.includes('plugin/.plugin/plugin.json') && whole.includes('src/output/docs.ts') && whole.includes('docs/index.md'));
   for (const file of whole) assert.deepEqual(oldNameProblems(read(file), file), []);
