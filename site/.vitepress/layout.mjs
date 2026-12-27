@@ -7,9 +7,7 @@ const SHAPE = {
   unseen: '.cd-skip, .cd-hidden, script',
   boxes: ".tasks a, .pager a, .related, div[class*='language-'], .custom-block, .opening, .foot, .VPNavBar, .VPLocalNav, .VPSidebar, .aside, .content-container, .cd-row, .cd-foot",
   pressed: [
-    // The links of the shared footer are as narrow as their words on a wide screen, as chrisdudek.com draws them.
-    ['.cd-foot a', 24],
-    ['button.copy, .VPLocalNav button, .tasks a, .pager a, .related a, .foot .links a, .cd-row a, .lost > main a', 44],
+    ['button.copy, .VPLocalNav button, .tasks a, .pager a, .related a, .foot .links a, .cd-row a, .cd-foot a, .lost > main a', 44],
     ['button, .trail a, .VPSidebarItem .link, .outline-link, .VPNavBarMenuLink', 24],
   ],
   blocks: '.opening h1, .lost h1, .vp-doc h2, .vp-doc h3, .tasks a',
