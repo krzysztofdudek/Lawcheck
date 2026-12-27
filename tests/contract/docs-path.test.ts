@@ -1,7 +1,13 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addressProblems } from '../../site/check-docs-card.mjs';
+import { addressProblems, namedProblems } from '../../site/check-docs-card.mjs';
+import { site } from '../../site/landing/build.mjs';
+import { oldNameProblems } from '../../site/theme/address.mjs';
 import { vercelConfig } from '../../site/docs-vercel.mjs';
+import { ROOT } from '../harness/sets.ts';
 import { read } from './landing-bench.ts';
 
 const UNDER = '/toolbox/lawcheck/docs';
@@ -27,4 +33,23 @@ test('test 2511: the host of the documentation redirects no address of a page un
   for (const redirect of redirects.filter(({ source }) => source.startsWith(UNDER))) assert.ok(redirect.destination.startsWith(UNDER), redirect.source);
   for (const [path, to] of [['/', 'https://chrisdudek.com/toolbox/lawcheck/docs'], ['/index.html', 'https://chrisdudek.com/toolbox/lawcheck/docs'], ['/install', 'https://chrisdudek.com/toolbox/lawcheck/docs/:page.html'], ['/install.html', 'https://chrisdudek.com/toolbox/lawcheck/docs/:page.html'], ['/sitemap.xml', 'https://chrisdudek.com/toolbox/lawcheck/docs/:path'], ['/llms.txt', 'https://chrisdudek.com/toolbox/lawcheck/docs/:path'], ['/toolbox/lawcheck', 'https://chrisdudek.com/toolbox/lawcheck/docs/:path']]) assert.equal(matching(path!)[0]?.destination, to, path);
   for (const path of ['/robots.txt', '/_vercel/insights/script.js']) assert.deepEqual(matching(path), [], path);
+});
+
+test('test 2512: nothing a reader reads names lawcheck.dev: README.md, CONTRIBUTING.md, docs/, the entries under Unreleased, the manifests, the text the program and the plugin print from, and the built landing page; the check of the built documentation names a file that does, the changelog excepted (control)', () => {
+  const under = (folder: string): string[] => readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(ROOT.length).replace(/^\//, ''));
+  const whole = ['README.md', 'CONTRIBUTING.md', 'package.json', '.claude-plugin/marketplace.json', ...['docs', 'src', 'plugin'].flatMap(under)].filter((file) => file !== 'docs/changelog.md');
+  assert.ok(whole.includes('plugin/.plugin/plugin.json') && whole.includes('src/output/docs.ts') && whole.includes('docs/index.md'));
+  for (const file of whole) assert.deepEqual(oldNameProblems(read(file), file), []);
+  for (const file of ['CHANGELOG.md', 'docs/changelog.md']) assert.deepEqual(oldNameProblems(read(file).split(/^## \[\d/m)[0]!, file), []);
+  for (const [file, text] of Object.entries(site().texts)) assert.deepEqual(oldNameProblems(text as string, file), []);
+
+  const named = ['a.html names lawcheck.dev, which no reader is to see'];
+  for (const text of ['at https://LawCheck.dev/', '<span>lawcheck</span><span>.dev</span>', '<img alt="docs.lawcheck.dev">']) assert.deepEqual(oldNameProblems(text, 'a.html'), named, text);
+  const dir = mkdtempSync(join(tmpdir(), 'lawcheck-old-name-'));
+  try {
+    for (const name of ['a.html', 'changelog.html', 'vercel.json']) writeFileSync(join(dir, name), 'lawcheck.dev');
+    assert.deepEqual(namedProblems(dir), named);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

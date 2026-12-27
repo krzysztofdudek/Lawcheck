@@ -6,3 +6,9 @@ export const HOME = `https://chrisdudek.com${PATH}`;
 export const DOCS_PATH = `${PATH}/docs`;
 // Its first page. chrisdudek.com serves it without a slash at the end; every other page is a file below it.
 export const DOCS_HOME = `${HOME}/docs`;
+
+// No reader is to see the name of the host that only carries the files. The tags are taken out too, since a highlighted block of code splits a name into spans.
+export function oldNameProblems(text, where) {
+  const named = [text, text.replace(/<[^>]+>/g, '')].some((shown) => /lawcheck\.dev/i.test(shown));
+  return named ? [`${where} names lawcheck.dev, which no reader is to see`] : [];
+}

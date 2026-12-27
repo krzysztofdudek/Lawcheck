@@ -97,11 +97,11 @@ export async function build(folder, modules = join(here, '..', 'node_modules')) 
   copyUnderPath(folder);
 }
 
-// The page once more, byte for byte, with its llms.txt, its card, its icons and the files of its tutorial. Its fonts are written there alone.
+// The page once more, byte for byte, with its llms.txt, its card, the two pictures of README.md, its icons and the files of its tutorial. Its fonts are written there alone.
 function copyUnderPath(folder) {
   const under = join(folder, PATH);
   mkdirSync(join(under, 'film'), { recursive: true });
-  for (const file of ['index.html', 'llms.txt', 'og.png']) cpSync(join(folder, file), join(under, file));
+  for (const file of ['index.html', 'llms.txt', 'og.png', 'story.png', 'story-tall.png']) cpSync(join(folder, file), join(under, file));
   for (const { files } of chapters()) for (const { name } of Object.values(files)) cpSync(join(folder, 'film', name), join(under, 'film', name));
   copyIcons(under);
 }

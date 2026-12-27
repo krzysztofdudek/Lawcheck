@@ -22,7 +22,7 @@ test('test 2507: the built landing page holds the page a second time at /toolbox
     const at = (file: string): Buffer => readFileSync(join(out, file));
     const index = at('index.html').toString();
     assert.deepEqual(at('toolbox/lawcheck/index.html'), at('index.html'));
-    for (const file of ['llms.txt', 'og.png', ...ICONS]) assert.deepEqual(at(`toolbox/lawcheck/${file}`), at(file), file);
+    for (const file of ['llms.txt', 'og.png', 'story.png', 'story-tall.png', ...ICONS]) assert.deepEqual(at(`toolbox/lawcheck/${file}`), at(file), file);
     for (const file of ['story.png', 'story-tall.png', 'llms.txt', 'robots.txt', 'toolbox/lawcheck/sitemap.xml', '404.html', 'vercel.json']) assert.ok(at(file).length > 0, file);
     assert.ok(fonts.every(({ to }) => to.startsWith('toolbox/lawcheck/assets/') && at(to).length > 0));
     assert.deepEqual(pathProblems(out, index), []);

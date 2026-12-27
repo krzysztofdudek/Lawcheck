@@ -102,7 +102,7 @@
       ]
     },
     {
-      "source": "/toolbox/lawcheck/(og.png|icon.svg|icon-192.png|apple-touch-icon.png|favicon.ico)",
+      "source": "/toolbox/lawcheck/(og.png|story.png|story-tall.png|icon.svg|icon-192.png|apple-touch-icon.png|favicon.ico)",
       "headers": [
         {
           "key": "Cache-Control",

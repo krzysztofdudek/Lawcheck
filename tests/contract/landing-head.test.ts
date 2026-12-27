@@ -54,7 +54,7 @@ test('test 891: the check of the built documentation names a page without the ca
   for (const text of [FINDING.place, FINDING.code, FINDING.text]) assert.ok(html.includes(text), text);
   const headline = /<div class="head">([\s\S]*?)<\/div>/.exec(html)![1]!.replace('<span class="may">may</span>', '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.equal(headline.trim(), HEADLINE.join(' '));
-  const picture = /^<picture><source media="\(max-width: 600px\)" srcset="https:\/\/lawcheck\.dev\/story-tall\.png"><img src="https:\/\/lawcheck\.dev\/story\.png" alt="([^"]*)"><\/picture>$/m.exec(read('README.md'))![1]!;
+  const picture = /^<picture><source media="\(max-width: 600px\)" srcset="https:\/\/chrisdudek\.com\/toolbox\/lawcheck\/story-tall\.png"><img src="https:\/\/chrisdudek\.com\/toolbox\/lawcheck\/story\.png" alt="([^"]*)"><\/picture>$/m.exec(read('README.md'))![1]!;
   const size = (name: string): number[] => {
     const file = readFileSync(join(ROOT, 'site/landing/public', name));
     assert.equal(file.subarray(1, 4).toString(), 'PNG', name);
@@ -148,7 +148,7 @@ test('test 2500: the host of the landing page lets a browser keep the icons and 
   const { texts } = site();
   const icons = [...texts['index.html']!.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((match) => match[1]!);
   assert.equal(icons.length, 4);
-  for (const path of [...icons, ...icons.map((icon) => icon.replace('/toolbox/lawcheck', '')), '/og.png', '/toolbox/lawcheck/og.png']) assert.deepEqual(kept(path), ['public, max-age=86400, stale-while-revalidate=604800'], path);
+  for (const path of [...icons, ...icons.map((icon) => icon.replace('/toolbox/lawcheck', '')), ...['og.png', 'story.png', 'story-tall.png'].flatMap((file) => [`/${file}`, `/toolbox/lawcheck/${file}`])]) assert.deepEqual(kept(path), ['public, max-age=86400, stale-while-revalidate=604800'], path);
   assert.deepEqual(kept('/toolbox/lawcheck/assets/x/mark.svg'), ['public, max-age=31536000, immutable']);
   for (const path of ['/', '/404.html', '/llms.txt', '/robots.txt', '/sitemap.xml']) assert.deepEqual(kept(path), [], path);
 });

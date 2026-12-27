@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DOCS_HOME, HOME, PATH } from '../theme/address.mjs';
+import { DOCS_HOME, HOME, oldNameProblems, PATH } from '../theme/address.mjs';
 import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
 import { lostPageProblems } from '../theme/lost.mjs';
 import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems } from '../theme/seo.mjs';
@@ -210,12 +210,18 @@ export function pathProblems(dir, index) {
   const out = [];
   const copy = readIn(dir, `${PATH.slice(1)}/index.html`);
   if (copy !== index) out.push(`${PATH.slice(1)}/index.html is ${copy === null ? 'missing' : 'not index.html'}`);
-  for (const file of ['llms.txt', 'og.png']) if (!existsSync(join(dir, PATH, file))) out.push(`${PATH.slice(1)}/${file} is missing`);
+  for (const file of ['llms.txt', 'og.png', 'story.png', 'story-tall.png']) if (!existsSync(join(dir, PATH, file))) out.push(`${PATH.slice(1)}/${file} is missing`);
   for (const name of ['index.html', '404.html']) {
     const addresses = [...(readIn(dir, name) ?? '').matchAll(ADDRESSED)].map((match) => match[1]);
     for (const address of new Set(addresses.filter(isOutside))) out.push(`${name} names ${address}, outside ${PATH}`);
   }
   return out;
+}
+
+// What the host serves to a reader and a search engine. vercel.json is not served, and names the old host to keep its addresses working.
+function namedProblems(dir) {
+  const served = ['index.html', '404.html', 'llms.txt', 'robots.txt', `${PATH.slice(1)}/sitemap.xml`];
+  return served.flatMap((name) => oldNameProblems(readIn(dir, name) ?? '', name));
 }
 
 export function siteProblems(dir, facts) {
@@ -224,7 +230,7 @@ export function siteProblems(dir, facts) {
   const icons = [...iconLinkProblems(index, 'index.html', PATH), ...iconFileProblems(dir), ...iconFileProblems(join(dir, PATH))];
   const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
   const visits = [...visitProblems(index, 'index.html'), ...visitProblems(readIn(dir, '404.html') ?? '', '404.html')];
-  return [...icons, ...pathProblems(dir, index), ...page, ...visits, ...dayProblems(index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
+  return [...icons, ...pathProblems(dir, index), ...namedProblems(dir), ...page, ...visits, ...dayProblems(index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];
