@@ -1,5 +1,5 @@
 // The checks of what a page of the documentation tells a search engine in data, against what the page shows a reader and what git says about its file.
-import { HOME } from './address.mjs';
+import { DOCS_HOME, HOME } from './address.mjs';
 import { CARD, metaOf } from './card.mjs';
 import { AUTHOR, jsonLdOf } from './seo.mjs';
 
@@ -23,7 +23,9 @@ export function shownTrail(html) {
 }
 
 function crumbProblems(html, page, list, url) {
-  const shown = shownTrail(html).map(({ name, href }) => ({ name, item: new URL(href ?? url, url).href }));
+  // The line above the title links to the first page with the slash VitePress gives it, and the data names the address chrisdudek.com serves.
+  const resolved = (href) => new URL(href, url).href.replace(`${DOCS_HOME}/`, (start, at, whole) => (whole === start ? DOCS_HOME : start));
+  const shown = shownTrail(html).map(({ name, href }) => ({ name, item: resolved(href ?? url) }));
   const told = (list?.itemListElement ?? []).map(({ name, item }) => ({ name, item }));
   return JSON.stringify(shown) === JSON.stringify(told) ? [] : [`${page}: the BreadcrumbList says ${JSON.stringify(told)}, and the page shows ${JSON.stringify(shown)}`];
 }
@@ -34,7 +36,7 @@ export function dataProblems(html, page, { published, changed } = {}) {
   if (out.length > 0) return out;
   const nodeOf = (type) => nodes.find((node) => node['@type'] === type);
   const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1] ?? '';
-  const home = new URL(url).pathname === '/';
+  const home = url === DOCS_HOME;
   const website = { name: NAME, alternateName: OTHER_NAME, publisher: { '@id': AUTHOR['@id'] } };
   const article = {
     '@id': `${url}#article`,

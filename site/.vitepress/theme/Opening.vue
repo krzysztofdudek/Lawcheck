@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useData } from 'vitepress';
+import { useData, withBase } from 'vitepress';
 import type { Place } from '../place.ts';
 
 const { frontmatter } = useData();
@@ -11,7 +11,7 @@ const place = computed<Place | undefined>(() => frontmatter.value.place);
   <header v-if="place" class="opening" :class="{ first: place.groups }">
     <nav v-if="place.trail.length > 0" class="trail" aria-label="Breadcrumb">
       <ol>
-        <li v-for="step in place.trail" :key="step.link"><a :href="step.link">{{ step.text }}</a></li>
+        <li v-for="step in place.trail" :key="step.link"><a :href="withBase(step.link)">{{ step.text }}</a></li>
         <li><span aria-current="page">{{ place.heading }}</span></li>
       </ol>
     </nav>
@@ -22,7 +22,7 @@ const place = computed<Place | undefined>(() => frontmatter.value.place);
         <div v-for="group in place.groups" :key="group.name">
           <h3>{{ group.name }}</h3>
           <ul class="tasks">
-            <li v-for="task in group.tasks" :key="task.link"><a :class="task.kind" :href="task.link">{{ task.text }}</a></li>
+            <li v-for="task in group.tasks" :key="task.link"><a :class="task.kind" :href="withBase(task.link)">{{ task.text }}</a></li>
           </ul>
         </div>
       </div>

@@ -32,7 +32,7 @@ export function forTerminal(text: string, ids: string[]): string {
 
 // Claude Code reads 30,000 characters of one command's output back into the result; past that an agent gets a file and its first 2 KB.
 export const PRINTED_CHARS = 30_000;
-const WHOLE_CHANGELOG = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://docs.lawcheck.dev/changelog.html.';
+const WHOLE_CHANGELOG = 'The older releases are not printed here. The whole changelog is in `docs/changelog.md` of the installed package and at https://chrisdudek.com/toolbox/lawcheck/docs/changelog.html.';
 
 export function fitChangelog(text: string, limit: number = PRINTED_CHARS): string {
   if ([...text].length <= limit) return text;

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DOCS_HOME, DOCS_PATH } from './theme/address.mjs';
 import { dataProblems } from './theme/article.mjs';
 import { cardProblems, metaOf, pngProblems, twitterProblems } from './theme/card.mjs';
 import { addedOn, changedOn, sitemapProblems } from './theme/dates.mjs';
@@ -24,7 +25,7 @@ export function articleProblems(html, page) {
   const { nodes, problems: out } = jsonLdOf(html, page);
   if (out.length > 0) return out;
   const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
-  const site = url === undefined ? undefined : `${new URL(url).origin}/#website`;
+  const site = `${DOCS_HOME}/#website`;
   const website = nodes.find((node) => node['@type'] === 'WebSite');
   const article = nodes.find((node) => node['@type'] === 'TechArticle');
   if (website === undefined || website['@id'] !== site) out.push(`${page}: the WebSite of the JSON-LD has the @id ${JSON.stringify(website?.['@id'])}, not ${site}`);
@@ -50,10 +51,19 @@ export function llmsProblems(text, pages) {
   return pages.filter((page) => !lines.includes(`- [${page.title}](${page.url}): ${page.description}`)).map((page) => `llms.txt does not list ${page.file} with its title, address and description`);
 }
 
+// A page under `base` is read at its own address and at the one without a slash, so each link is whole: from the root under `base`, a whole other host, or a place on the page.
+export function addressProblems(html, page, base = '') {
+  const addresses = [...html.matchAll(/<(?:a|link|script|img)\b[^>]*?\s(?:href|src)="([^"]*)"/g)].map((match) => match[1]);
+  const whole = (address) => /^(?:[a-z]+:|#|\/(?!\/))/.test(address);
+  const under = (address) => !address.startsWith('/') || address === base || address.startsWith(`${base}/`);
+  return [...new Set(addresses)].filter((address) => !whole(address) || !under(address)).map((address) => `${page} names ${address}, which leaves ${base || 'the root'}`);
+}
+
 const readIn = (dir, name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
 
-export function siteProblems(dir, topics, dates, added = new Map()) {
-  const out = [...iconFileProblems(dir), ...lostPageProblems(readIn(dir, '404.html'))];
+// `dir` holds the pages, which lie under DOCS_PATH on the host.
+export function siteProblems(dir, topics, dates, { added = new Map() } = {}) {
+  const out = [...iconFileProblems(dir), ...lostPageProblems(readIn(dir, '404.html'), `${DOCS_PATH}/`)];
   const pages = [];
   for (const topic of topics) {
     const file = topic.id === 'index' ? 'index.html' : `${topic.id}.html`;
@@ -62,8 +72,8 @@ export function siteProblems(dir, topics, dates, added = new Map()) {
       continue;
     }
     const html = readFileSync(join(dir, file), 'utf8');
-    out.push(...iconLinkProblems(html, file), ...twitterProblems(html, file), ...visitProblems(html, file));
-    out.push(...authorProblems(html, file), ...articleProblems(html, file));
+    out.push(...iconLinkProblems(html, file, DOCS_PATH), ...twitterProblems(html, file), ...visitProblems(html, file));
+    out.push(...authorProblems(html, file), ...articleProblems(html, file), ...addressProblems(html, file, DOCS_PATH));
     const source = `docs/${topic.id}.md`;
     out.push(...dataProblems(html, file, { published: added.get(source), changed: dates.get(source) }));
     const url = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
@@ -74,17 +84,29 @@ export function siteProblems(dir, topics, dates, added = new Map()) {
   return out;
 }
 
+// The root of the host holds only what it answers itself: the page for a missing address, and a robots.txt that names no sitemap.
+export function rootProblems(dir) {
+  const missing = readIn(dir, '404.html');
+  const out = [...lostPageProblems(missing, `${DOCS_PATH}/`), ...visitProblems(missing ?? '', '404.html')];
+  const robots = readIn(dir, 'robots.txt');
+  if (robots === null || /^Sitemap:/m.test(robots)) out.push('robots.txt at the root is missing or names a sitemap, and /sitemap.xml redirects');
+  return out;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [dir, card] = process.argv.slice(2);
   if (!existsSync(dir) || !existsSync(card)) throw new Error(`usage: node site/check-docs-card.mjs <built docs folder> <og.png>`);
   const topics = JSON.parse(readFileSync(fileURLToPath(new URL('../docs/topics.json', import.meta.url)), 'utf8'));
   const repository = fileURLToPath(new URL('../', import.meta.url));
   const dates = changedOn(repository, 'docs');
-  const found = [...problems(dir, card), ...siteProblems(dir, topics, dates, addedOn(repository, 'docs'))];
+  const added = addedOn(repository, 'docs');
+  const inner = siteProblems(join(dir, DOCS_PATH), topics, dates, { added });
+  const under = inner.map((problem) => `${DOCS_PATH.slice(1)}/${problem}`);
+  const found = [...problems(dir, card), ...rootProblems(dir), ...under];
   if (found.length > 0) {
     console.log(`docs card: FAIL  ${found.length} problems in ${dir}`);
     for (const problem of found) console.log(`  ${problem}`);
     process.exit(1);
   }
-  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article with the dates of git and the steps the page shows, and the author's link in the footer, and llms.txt lists it; 404.html holds its text without a script; every page counts its visit on the hosts of the two sites and on no other; and sitemap.xml gives ${dates.size === 0 ? 'no dates, because this clone does not hold the history of docs/' : 'each page the day it last changed'}`);
+  console.log(`docs card: PASS  every page of ${dir} with an og:url names the card, and ${card} is a valid card; under ${DOCS_PATH}, every page of docs/topics.json links the icons drawn from brand/icon.svg, carries the X card fields, JSON-LD of its article with the dates of git and the steps the page shows, and the author's link in the footer, and llms.txt lists it; 404.html holds its text without a script; every page counts its visit on the hosts of the two sites and on no other; and sitemap.xml gives ${dates.size === 0 ? 'no dates, because this clone does not hold the history of docs/' : 'each page the day it last changed'}`);
 }

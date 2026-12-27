@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig, type HeadConfig } from 'vitepress';
 import topics from '../../docs/topics.json' with { type: 'json' };
@@ -17,6 +17,7 @@ import {
   tokens,
   viteShared,
 } from '../theme/brand.ts';
+import { DOCS_PATH } from '../theme/address.mjs';
 import { cardHead, twitterHead } from '../theme/card.mjs';
 import { addedOn, changedOn } from '../theme/dates.mjs';
 import { chapterOf } from '../theme/film.ts';
@@ -28,6 +29,7 @@ import { dressMarkdown, pageId, read } from './markdown.ts';
 import { mendTheme } from './mend-theme.ts';
 import { placeOf, type Place } from './place.ts';
 
+const BASE = `${DOCS_PATH}/`;
 const LOST = 'This page is not in the documentation';
 const LOST_HOME = 'Documentation home';
 const BRAND = `lawcheck ${manifest.version}`;
@@ -75,7 +77,8 @@ function headTags(head: Head, trail: string[]): HeadConfig[] {
 
 export default defineConfig({
   srcDir: '../docs',
-  base: '/',
+  base: BASE,
+  outDir: `.vitepress/dist${DOCS_PATH}`,
   lang: 'en',
   title: 'Lawcheck',
   titleTemplate: ':title | Lawcheck docs',
@@ -86,11 +89,11 @@ export default defineConfig({
   sitemap: {
     hostname: CANONICAL.docs,
     lastmodDateOnly: true,
-    transformItems: (items) => items.map((item) => ({ ...item, lastmod: datesOf(idOf(item.url)).changed })),
+    transformItems: (items) => items.map((item) => ({ ...item, url: item.url === '' ? CANONICAL.docsHome : item.url, lastmod: datesOf(idOf(item.url)).changed })),
   },
   markdown: { theme: codeThemeOfBrand, config: dressMarkdown },
   head: [
-    ...iconHead(),
+    ...iconHead(BASE.slice(0, -1)),
     ['meta', { name: 'theme-color', content: tokens.colors.poster.paper }],
     ['script', {}, FORGET_OLD_LOOK],
     ['script', {}, countVisits],
@@ -129,13 +132,15 @@ export default defineConfig({
     }
     if (problems.length > 0) throw new Error(`docs site: the head of a page is wrong\n${problems.join('\n')}`);
     const lost = join(site.outDir, '404.html');
-    const links = [{ href: '/', text: LOST_HOME }, { href: LINK.landing, text: 'lawcheck.dev' }, { href: GITHUB, text: 'GitHub' }];
+    const links = [{ href: BASE, text: LOST_HOME }, { href: LINK.landing, text: 'About Lawcheck' }, { href: GITHUB, text: 'GitHub' }];
     const foot = /<footer[^]*?<\/footer>/.exec(readFileSync(join(site.outDir, 'index.html'), 'utf8'))![0];
     writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: 'Lawcheck', heading: LOST, text: 'Its address may have changed. The menu of the home page lists every page.', links, foot }));
     copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
     writeFileSync(join(site.outDir, 'llms.txt'), llms());
-    writeFileSync(join(site.outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.docs}sitemap.xml\n`);
+    const root = join(site.outDir, ...DOCS_PATH.split('/').map(() => '..').slice(1));
+    copyFileSync(lost, join(root, '404.html'));
+    writeFileSync(join(root, 'robots.txt'), 'User-agent: *\nAllow: /\n');
   },
   themeConfig: {
     siteTitle: false,
@@ -144,7 +149,7 @@ export default defineConfig({
       author: AUTHOR,
       version: BRAND,
       links: [
-        { text: 'lawcheck.dev', link: LINK.landing },
+        { text: 'About Lawcheck', link: LINK.landing },
         { text: 'GitHub', link: GITHUB },
         { text: 'Report a problem', link: `${GITHUB}/issues` },
         { text: 'npm', link: NPM },
@@ -152,7 +157,7 @@ export default defineConfig({
       ],
     },
     nav: [
-      { text: 'lawcheck.dev', link: LINK.landing, target: '_self', rel: '' },
+      { text: 'About Lawcheck', link: LINK.landing, target: '_self', rel: '' },
       { text: 'GitHub', link: GITHUB },
     ],
     search: { provider: 'local', options: { _render: (text, env, md) => md.render(text, Object.assign(env, { search: true })) } },

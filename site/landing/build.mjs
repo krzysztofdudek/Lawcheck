@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { posterCss } from '../../brand/css.mjs';
 import tokens from '../../brand/tokens.json' with { type: 'json' };
-import { HOME, HOST, PATH } from '../theme/address.mjs';
+import { HOME, PATH } from '../theme/address.mjs';
 import { chapters, writeChapterFiles } from '../theme/film.ts';
 import { copyIcons } from '../theme/seo.mjs';
 import { facts, pageUrl } from './facts.ts';
@@ -49,8 +49,8 @@ function assetBase() {
   return `${PATH}/assets/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)}/`;
 }
 
-// The one page of this host has its address on another one, and `/` redirects there, so the sitemap of this host lists nothing.
-const SITEMAP = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>\n';
+// The sitemap of the one page, whose address is on chrisdudek.com; that site names it in its robots.txt.
+const sitemapOf = (date) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${HOME}</loc><lastmod>${date}</lastmod></url>\n</urlset>\n`;
 
 // Every text of the site by its path.
 export function site() {
@@ -70,8 +70,8 @@ export function site() {
     texts: {
       ...pages,
       'index.html': index.replace('{{head}}', () => headTags(shown, questionsOf(index), date)),
-      'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${HOST}sitemap.xml\n`,
-      'sitemap.xml': SITEMAP,
+      'robots.txt': 'User-agent: *\nAllow: /\n',
+      [`${PATH.slice(1)}/sitemap.xml`]: sitemapOf(date),
     },
     fonts: files,
   };
@@ -97,12 +97,12 @@ export async function build(folder, modules = join(here, '..', 'node_modules')) 
   copyUnderPath(folder);
 }
 
-// The page once more, byte for byte, with its card, its icons and the stills of its tutorial. Its fonts are written there alone.
+// The page once more, byte for byte, with its llms.txt, its card, its icons and the files of its tutorial. Its fonts are written there alone.
 function copyUnderPath(folder) {
   const under = join(folder, PATH);
   mkdirSync(join(under, 'film'), { recursive: true });
-  for (const file of ['index.html', 'og.png']) cpSync(join(folder, file), join(under, file));
-  for (const { files } of chapters()) cpSync(join(folder, 'film', files.jpg.name), join(under, 'film', files.jpg.name));
+  for (const file of ['index.html', 'llms.txt', 'og.png']) cpSync(join(folder, file), join(under, file));
+  for (const { files } of chapters()) for (const { name } of Object.values(files)) cpSync(join(folder, 'film', name), join(under, 'film', name));
   copyIcons(under);
 }
 

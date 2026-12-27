@@ -1,20 +1,34 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DOCS_HOME, DOCS_PATH } from './theme/address.mjs';
 
-// The documentation's host takes a page by the form without .html, by the forms with a slash at the end and by /index; each lands once on the address the page names as its own.
+// The redirects out of the documentation's host are temporary (307) while the move is tried; true makes them permanent (308).
+const PERMANENT = false;
+
+// The host takes a page by the address without .html, with a slash at the end and as /index; each lands once on the address of that page.
+// `at` is the path the request starts with, `to` the start of the address it lands on and `home` the first page there.
+function redirectsOf({ at, to, home, permanent }, list) {
+  return [
+    ...['index', 'index/', 'index.html', 'index.html/'].map((form) => ({ source: `${at}/${form}`, destination: home, permanent })),
+    { source: `${at}/:page(${list})`, destination: `${to}/:page.html`, permanent },
+    { source: `${at}/:page(${list})/`, destination: `${to}/:page.html`, permanent },
+    { source: `${at}/:page(${list}).html/`, destination: `${to}/:page.html`, permanent },
+  ];
+}
+
 export function vercelConfig(topics) {
-  const pages = topics.map((topic) => topic.id).filter((id) => id !== 'index');
-  const list = pages.join('|');
+  const list = topics.map((topic) => topic.id).filter((id) => id !== 'index').join('|');
+  const away = { at: '', to: DOCS_HOME, home: DOCS_HOME, permanent: PERMANENT };
+  // What stays on this host: the documentation, the robots.txt of its root and what Vercel serves itself.
+  const kept = `${DOCS_PATH.slice(1)}(?:/|$)|robots\\.txt$|_vercel/`;
   return {
     redirects: [
-      { source: '/index', destination: '/', permanent: true },
-      { source: '/index/', destination: '/', permanent: true },
-      { source: '/index.html', destination: '/', permanent: true },
-      { source: '/index.html/', destination: '/', permanent: true },
-      { source: `/:page(${list})`, destination: '/:page.html', permanent: true },
-      { source: `/:page(${list})/`, destination: '/:page.html', permanent: true },
-      { source: `/:page(${list}).html/`, destination: '/:page.html', permanent: true },
+      ...redirectsOf({ at: DOCS_PATH, to: DOCS_PATH, home: DOCS_PATH, permanent: true }, list),
+      { source: '/', destination: DOCS_HOME, permanent: PERMANENT },
+      ...redirectsOf(away, list),
+      { source: `/:page(${list}).html`, destination: `${DOCS_HOME}/:page.html`, permanent: PERMANENT },
+      { source: `/:path((?!${kept}).*)`, destination: `${DOCS_HOME}/:path`, permanent: PERMANENT },
     ],
     headers: [
       {
@@ -25,7 +39,7 @@ export function vercelConfig(topics) {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
-      { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: `${DOCS_PATH}/assets/(.*)`, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ],
   };
 }
@@ -42,7 +56,9 @@ export function problems(dir, topics) {
 
 function main(dir, topicsFile) {
   const topics = JSON.parse(readFileSync(topicsFile, 'utf8'));
-  const found = problems(dir, topics);
+  const under = DOCS_PATH.slice(1);
+  const found = problems(join(dir, under), topics).map((problem) => `${under}/${problem}`);
+  if (!existsSync(join(dir, '404.html'))) found.push('404.html is missing');
   if (found.length > 0) {
     process.stderr.write(`docs on Vercel: the built site is not whole\n${found.join('\n')}\n`);
     process.exit(1);

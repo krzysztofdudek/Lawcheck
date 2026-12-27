@@ -5,9 +5,12 @@ import { GITHUB, LINK, manifest, NPM, REPOSITORY } from '../theme/brand.ts';
 import { chapters } from '../theme/film.ts';
 import { Fragments, inline, isAhead, sentencesOf } from './fragments.ts';
 
+// Without the slash: chrisdudek.com would redirect the first page once more.
+const DOCS_LINK = LINK.docs.replace(/\/$/, '');
+
 export const pageUrl = (page: string): string => {
   if (!topics.some((topic) => topic.id === page)) throw new Error(`site/landing: the page links to "${page}" in the documentation, which docs/topics.json does not name`);
-  return page === 'index' ? LINK.docs : `${LINK.docs}${page}.html`;
+  return page === 'index' ? DOCS_LINK : `${LINK.docs}${page}.html`;
 };
 
 const titleOf = (page: string): string => topics.find((topic) => topic.id === page)?.title ?? page;
@@ -108,7 +111,7 @@ function untried(file: string, agent: string): string {
 export function facts() {
   return {
     head: head(),
-    links: { docs: LINK.docs, github: GITHUB, npm: NPM },
+    links: { docs: DOCS_LINK, github: GITHUB, npm: NPM },
     license: `${manifest.license} license`,
     languages: languagesOf(fragments.item('README.md', 'Where it runs', 'In your code.')),
     install: command('docs/install.md', 'Install globally', '$ npm install'),

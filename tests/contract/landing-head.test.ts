@@ -274,7 +274,7 @@ test('test 1511: both sites serve favicon.ico at 16, 32 and 48 px, a PNG icon of
   assert.deepEqual(iconLinkProblems(head.replace('sizes="16x16 32x32 48x48"', 'sizes="16x16"'), 'p'), ['p: the icon /favicon.ico is not linked once as {"rel":"icon","href":"/favicon.ico","sizes":"16x16 32x32 48x48"}']);
   assert.equal(iconLinkProblems(head + head, 'p').length, 4);
   const config = read('site/.vitepress/config.ts');
-  assert.ok(config.includes('    ...iconHead(),\n'), 'the documentation links the icons from every page');
+  assert.ok(config.includes('    ...iconHead(BASE.slice(0, -1)),\n'), 'the documentation links the icons from every page');
   assert.ok(config.includes('    copyIcons(site.outDir);\n'), 'the documentation serves the icons');
   const { texts } = site();
   for (const name of ['index.html', '404.html']) assert.deepEqual(iconLinkProblems(texts[name]!, name, '/toolbox/lawcheck'), [], `the landing page links the icons from ${name}`);

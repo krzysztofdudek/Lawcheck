@@ -7,30 +7,21 @@ import { codeTheme } from '../../brand/code-theme.mjs';
 import { posterCss } from '../../brand/css.mjs';
 import tokens from '../../brand/tokens.json' with { type: 'json' };
 import manifest from '../../package.json' with { type: 'json' };
-import { HOME, HOST } from './address.mjs';
+import { DOCS_HOME, HOME } from './address.mjs';
 
 export { manifest, tokens };
 
 export const REPOSITORY = fileURLToPath(new URL('../../', import.meta.url));
 const MODULES = fileURLToPath(new URL('../node_modules/', import.meta.url));
 
-// The host the documentation answers on is the one line DOCS_HOST of the workflow that deploys it: lawcheck.dev until the domain switch, docs.lawcheck.dev after it. Every build reads it there, so a build on a machine or in a check of CI names the host the deploy names.
-function docsHost(): string {
-  const line = /^\s+DOCS_HOST:\s*([a-z0-9.-]+)\s*$/m.exec(readFileSync(join(REPOSITORY, '.github', 'workflows', 'docs.yml'), 'utf8'));
-  if (!line) throw new Error('site: .github/workflows/docs.yml has no line DOCS_HOST: <host>, which names the host of the documentation');
-  return line[1]!;
-}
-
-export const CANONICAL = { landing: HOME, docs: `https://${docsHost()}/` };
-
-// The landing page goes live only with the domain switch, so its links lead to the documentation's host after it.
-const DOCS_AFTER_SWITCH = 'https://docs.lawcheck.dev/';
+// `docs` is what the address of each page starts with; `docsHome` is the first page.
+export const CANONICAL = { landing: HOME, docs: `${DOCS_HOME}/`, docsHome: DOCS_HOME };
 
 // A preview serves the two sites on other hosts; only the links between them follow it, never a canonical address.
 export const LINK = {
   landing: process.env.LAWCHECK_LANDING_URL ?? CANONICAL.landing,
-  files: process.env.LAWCHECK_LANDING_URL ?? HOST,
-  docs: process.env.LAWCHECK_DOCS_URL ?? DOCS_AFTER_SWITCH,
+  files: process.env.LAWCHECK_LANDING_URL ?? `${HOME}/`,
+  docs: process.env.LAWCHECK_DOCS_URL ?? CANONICAL.docs,
 };
 
 export const GITHUB = 'https://github.com/krzysztofdudek/Lawcheck';
@@ -63,7 +54,7 @@ export function dropEmptyIcons(outDir: string): void {
   if (statSync(icons, { throwIfNoEntry: false })?.size !== 0) return;
   for (const name of readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.html'))) {
     const page = join(outDir, name);
-    writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="preload stylesheet" href="\/vp-icons\.css" as="style">/, ''));
+    writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="preload stylesheet" href="[^"]*\/vp-icons\.css" as="style">/, ''));
   }
   rmSync(icons);
 }
