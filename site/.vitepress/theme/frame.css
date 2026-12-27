@@ -76,8 +76,10 @@
 body { font-weight: 450; font-size: 1rem; }
 /* A place that a link leads to stands below the bar or the row that stays on the screen. */
 html { scroll-padding-top: 4.5rem; }
+@media (min-width: 960px) and (max-width: 1279px) { html { scroll-padding-top: calc(var(--vp-nav-height) + 50px + 1rem); } }
 #main:focus { outline: none; }
-:focus-visible:not(.cd-name, .cd-link, .cd-foot-link, .cd-skip, #main), button:focus-visible { outline: 3px solid var(--letters) !important; outline-offset: 3px; border-radius: 2px; }
+/* :where keeps this rule as weak as :focus-visible alone, so the white outline on a dark ground and the search field's own rule still win. */
+:focus-visible:not(:where(.cd-name, .cd-link, .cd-foot-link, .cd-skip, #main)), button:focus-visible { outline: 3px solid var(--letters) !important; outline-offset: 3px; border-radius: 2px; }
 .opening.first :focus-visible, .foot :focus-visible { outline-color: var(--white) !important; }
 
 /* The bar of the docs is VitePress's, which holds the search and the switch. It takes the values of the tool bar of chrisdudek.com. */
@@ -116,7 +118,7 @@ html { scroll-padding-top: 4.5rem; }
   .VPNavBar.has-sidebar .content { padding: 0 var(--cd-side) 0 calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
   .foot { grid-area: 4 / 2; }
   /* With letters at 200 % the search box gives way, or the bar would push the page sideways. */
-  .VPNavBar.has-sidebar .content, .VPNavBar .content-body, .VPNavBarSearch { min-width: 0; }
+  .VPNavBar.has-sidebar .content, .VPNavBar .content-body, .VPNavBarSearch, .VPNavBarSearch > * { min-width: 0; }
 }
 
 .DocSearch-Button { border-radius: 10px; }
