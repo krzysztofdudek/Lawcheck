@@ -115,6 +115,8 @@ html { scroll-padding-top: 4.5rem; }
   .VPNavBar.has-sidebar .container > .title { padding: 0 0 0 var(--cd-side) !important; }
   .VPNavBar.has-sidebar .content { padding: 0 var(--cd-side) 0 calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
   .foot { grid-area: 4 / 2; }
+  /* With letters at 200 % the search box gives way, or the bar would push the page sideways. */
+  .VPNavBar.has-sidebar .content, .VPNavBar .content-body, .VPNavBarSearch { min-width: 0; }
 }
 
 .DocSearch-Button { border-radius: 10px; }
