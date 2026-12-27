@@ -203,13 +203,13 @@ test('test 2432: a written rule between two folders of one package shows in the 
   });
 });
 
-test('test 1352: package.json, the marketplace, its plugin entry and the three plugin manifests open with the same promise, and every plugin manifest names https://lawcheck.dev as its homepage', () => {
+test('test 1352: package.json, the marketplace, its plugin entry and the three plugin manifests open with the same promise, and every plugin manifest names https://chrisdudek.com/toolbox/lawcheck as its homepage', () => {
   const read = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
   const promise = 'Your AI agent must follow your rules.';
   const marketplace = read('.claude-plugin/marketplace.json');
   const manifests = ['plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json'].map(read);
   for (const description of [read('package.json').description, marketplace.description, marketplace.plugins[0].description, ...manifests.map((manifest) => manifest.description)]) assert.ok(description.startsWith(promise), description);
   assert.ok(read('package.json').description.length <= 255, `npm cuts a description after 255 characters, and package.json has ${read('package.json').description.length}`);
-  assert.equal(read('package.json').homepage, 'https://lawcheck.dev');
-  for (const manifest of manifests) assert.equal(manifest.homepage, 'https://lawcheck.dev');
+  assert.equal(read('package.json').homepage, 'https://chrisdudek.com/toolbox/lawcheck');
+  for (const manifest of manifests) assert.equal(manifest.homepage, 'https://chrisdudek.com/toolbox/lawcheck');
 });

@@ -14,7 +14,7 @@ import { read } from './landing-bench.ts';
 const VERSION = (JSON.parse(read('package.json')) as { version: string }).version;
 
 test('test 2491: the build of the landing page stops at a place with no fact, at a fact with no place, at a page of the documentation that is not there, and when README.md no longer lists the languages or the pilot counts other sessions than it says (control)', () => {
-  assert.deepEqual(filled({ 'a.html': '<p>{{version}} {{doc:install}}</p>' }, { version: '1.2.3' }), { 'a.html': '<p>1.2.3 https://docs.lawcheck.dev/install.html</p>' });
+  assert.deepEqual(filled({ 'a.html': '<p>{{version}} {{doc:install}}</p>' }, { version: '1.2.3' }), { 'a.html': '<p>1.2.3 https://chrisdudek.com/toolbox/lawcheck/docs/install.html</p>' });
   assert.throws(() => filled({ 'a.html': '{{version}} {{pilot}}' }, { version: '1.2.3' }), { message: 'site/landing: a.html has the place {{pilot}}, and build.mjs has nothing for it' });
   assert.throws(() => filled({ 'a.html': '{{version}}' }, { version: '1.2.3', pilot: 'x' }), { message: 'site/landing: no page has a place for {{pilot}}' });
   assert.throws(() => filled({ 'a.html': '{{doc:pricing}}' }, {}), { message: 'site/landing: the page links to "pricing" in the documentation, which docs/topics.json does not name' });
@@ -107,7 +107,7 @@ test('test 2498: the landing page gives a search engine the day its words last c
   const { texts } = site();
   const { date } = dated();
   assert.deepEqual(dateProblems(texts['index.html']!, dated()), []);
-  assert.ok(texts['sitemap.xml']!.includes(`<loc>https://lawcheck.dev/</loc><lastmod>${date}</lastmod>`));
+  assert.ok(texts['toolbox/lawcheck/sitemap.xml']!.includes(`<url><loc>https://chrisdudek.com/toolbox/lawcheck</loc><lastmod>${date}</lastmod></url>`), 'the sitemap of the page gives the day its words changed');
   assert.ok(texts['index.html']!.includes(`"dateModified":"${date}"`));
   const said = (body: string): string => wordsOf(`<html><head><title>x</title></head><body>${body}</body></html>`);
   assert.equal(said('<h1>Your <b>rules</b>.</h1><p>One</p><style>a{}</style><script>b()</script>'), 'Your rules. One');
@@ -119,10 +119,8 @@ test('test 2498: the landing page gives a search engine the day its words last c
   const stale = ['the words of the page changed since site/landing/words.json was written: run node site/landing/date.mjs, which writes the date of today'];
   assert.deepEqual(dateProblems(html.replace('Made', 'Built'), at), stale);
   assert.deepEqual(dateProblems(html, { ...at, date: 'today' }), stale);
-  await inTemp((dir) => {
-    writeFileSync(join(dir, 'sitemap.xml'), texts['sitemap.xml']!.replace(date, '2026-01-01'));
-    assert.deepEqual(dayProblems(dir, texts['index.html']!), [`sitemap.xml does not say that the page changed on ${date}`]);
-  });
+  assert.deepEqual(dayProblems(texts['index.html']!), []);
+  assert.deepEqual(dayProblems(texts['index.html']!.replace(`"dateModified":"${date}"`, '"dateModified":"2026-01-01"')), [`the JSON-LD does not say that the page changed on ${date}`]);
 });
 
 test('test 2499: the build sets the text of the landing page with curly apostrophes, short commands, options and names with a hyphen that stay on one line, and no lone short word in a last line, leaves code and tags as they are, and gives its questions to a search engine as plain text', () => {

@@ -13,8 +13,8 @@ const TITLE = '# Lawcheck\n\n';
 export const LOOP_TEXT = 'Claude Code imports the HTTP handlers into the business logic, and the tests pass. Lawcheck names the line.';
 export const HERO_TEXT = 'An animation of Lawcheck. In my pilot, the agent imported the HTTP layer into the business logic in 8 of 20 sessions, and every test passed. With a law, lawcheck check names the file and line, the agent fixes the code, and the same check runs on the pull request in CI.';
 
-export const loopLine = (release) => `[![${LOOP_TEXT}](${loopUrl(release)})](https://lawcheck.dev)`;
-export const heroLine = (release) => `[![${HERO_TEXT}](${heroUrl(release)})](https://lawcheck.dev)`;
+export const loopLine = (release) => `[![${LOOP_TEXT}](${loopUrl(release)})](https://chrisdudek.com/toolbox/lawcheck)`;
+export const heroLine = (release) => `[![${HERO_TEXT}](${heroUrl(release)})](https://chrisdudek.com/toolbox/lawcheck)`;
 
 function fail(message) {
   process.stderr.write(`film/publish.mjs: ${message}\n`);
@@ -45,7 +45,7 @@ export function readmeWith(readme, release, image = 'hero') {
   if (found.length === 1) {
     const lines = readme.split('\n');
     const at = lines.findIndex((row) => row.includes(found[0]));
-    if (!lines[at].startsWith('[![') || !lines[at].endsWith('](https://lawcheck.dev)')) throw new Error(`line ${at + 1} of README.md names ${found[0]} and is not the image line the release step writes`);
+    if (!lines[at].startsWith('[![') || !lines[at].endsWith('](https://chrisdudek.com/toolbox/lawcheck)')) throw new Error(`line ${at + 1} of README.md names ${found[0]} and is not the image line the release step writes`);
     lines[at] = line;
     return lines.join('\n');
   }

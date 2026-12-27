@@ -58,7 +58,7 @@ export function llmsProblems(text, facts) {
     if (!lines.includes(`### ${agent}`) || !hasBlock(commands)) out.push(`llms.txt does not name the agent ${agent} with its commands`);
   }
   const { docs, github, npm } = facts.links;
-  const links = [['Documentation', docs], ['GitHub', github], ['Report a problem', `${github}/issues`], ['npm', npm]];
+  const links = [['The page of Lawcheck', HOME], ['Documentation', docs], ['GitHub', github], ['Report a problem', `${github}/issues`], ['npm', npm]];
   for (const [name, href] of links) if (!lines.includes(`- [${name}](${href})`)) out.push(`llms.txt does not link ${name} at ${href}`);
   const groups = text.split('\n## Documentation: ').slice(1).map((group) => group.split('\n## ')[0]);
   const bare = groups.filter((group) => !group.includes(`](${docs}`)).length;

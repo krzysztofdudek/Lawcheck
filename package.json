@@ -8,7 +8,7 @@
     "type": "git",
     "url": "git+https://github.com/krzysztofdudek/Lawcheck.git"
   },
-  "homepage": "https://lawcheck.dev",
+  "homepage": "https://chrisdudek.com/toolbox/lawcheck",
   "bugs": "https://github.com/krzysztofdudek/Lawcheck/issues",
   "keywords": [
     "architecture",

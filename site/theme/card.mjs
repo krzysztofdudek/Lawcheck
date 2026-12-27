@@ -1,8 +1,8 @@
-import { HOST } from './address.mjs';
+import { HOME } from './address.mjs';
 import { FINDING, HEADLINE, HEIGHT, WIDTH } from './og.mjs';
 
 export const CARD = {
-  url: `${HOST}og.png`,
+  url: `${HOME}/og.png`,
   width: WIDTH,
   height: HEIGHT,
   maxBytes: 300 * 1024,

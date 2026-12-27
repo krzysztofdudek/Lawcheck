@@ -1125,11 +1125,29 @@ Krzysztof asked on 2026-12-27 for pages of his tools under `chrisdudek.com/toolb
 - **A visit counts where the reader is.** The script of decision 264 also runs on chrisdudek.com.
 - **The 404 page uses the same addresses.** A missing address below the path gets the 404 page of lawcheck.dev, and its fonts and links must work there too.
 
-What it gives up: the fonts moved from `/assets/` to `/toolbox/lawcheck/assets/`, and a reader of lawcheck.dev loads them once more.
+- **The address on chrisdudek.com is the canonical one,** of the page, its card and its data. The documentation names it too. `/` of lawcheck.dev redirects there, temporarily at first. Every other address of that host answers as before, except those decision 267 sends to the documentation and to the sitemap.
+
+What it gives up: the fonts moved from `/assets/` to `/toolbox/lawcheck/assets/`. The page now needs chrisdudek.com to answer: when that site is down, `/` of lawcheck.dev leads nowhere.
 
 ## 266. The documentation is served under /toolbox/lawcheck/docs too
 
 Krzysztof asked on 2026-12-27 for the documentation of each tool under `chrisdudek.com/toolbox/<tool>/docs`, the same for a person and for an agent. It keeps its own host and its own deploy, and chrisdudek.com passes it on as it does the page (decision 265).
 
 - **The site is built twice into one folder.** A page of VitePress carries its base in every link and asset, so one build cannot answer at two paths. The second build doubles the time and the size of the documentation.
-- **The canonical address does not change yet.** Both copies name docs.lawcheck.dev.
+- **The canonical address does not change with this.** Both copies name docs.lawcheck.dev until decision 267.
+
+## 267. The documentation lives at chrisdudek.com/toolbox/lawcheck/docs
+
+The address of decision 266 becomes the only one. The documentation is built once, under that path, and docs.lawcheck.dev redirects every address outside it to the same page there, in one step.
+
+- **The redirects of docs.lawcheck.dev are temporary at first,** with one line that makes them permanent. The old paths of the documentation on lawcheck.dev stay permanent, as they were. Lawcheck 0.1.0 and 0.2.0 print docs.lawcheck.dev, so these addresses redirect for good.
+- **Each of the two builds publishes its own sitemap** under `/toolbox/lawcheck`, with addresses on chrisdudek.com, and chrisdudek.com names both in its robots.txt. `/sitemap.xml` of an old host redirects to the new one, and its robots.txt names no sitemap. This replaces the empty sitemap of lawcheck.dev.
+- **The chapters of the tutorial are read from `/toolbox/lawcheck/film/`,** so on chrisdudek.com they are files of the same host.
+
+## 268. The documentation deploys to Vercel alone
+
+`.github/workflows/docs.yml` is deleted, and the documentation is no longer deployed to GitHub Pages. `.github/workflows/docs-vercel.yml` is the one workflow that builds and deploys it, to the host of decision 267. Its line `DOCS_HOST` goes with it: the address of the documentation stands in `site/theme/address.mjs`.
+
+This replaces the paragraph of decision 210 that keeps Pages deploying and answering, and the hops it counts from `krzysztofdudek.github.io`. Where decisions 177 and 210 name `docs.yml`, read `docs-vercel.yml`. The redirect of `krzysztofdudek.github.io/Lawcheck/<path>` came from the settings of the Pages site, so it ends when Pages is switched off.
+
+Why: docs.lawcheck.dev has been answered by Vercel, so the copy on Pages reaches no reader of that address, and Krzysztof said of the documentation on 2026-12-27: "Not on GitHub Pages."

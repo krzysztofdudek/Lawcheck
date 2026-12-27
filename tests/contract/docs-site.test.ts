@@ -20,7 +20,7 @@ const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string; title
 
 const install = heads.find((head) => head.id === 'install')!;
 const dates = { published: '2026-11-20', changed: '2026-12-01' };
-const steps = [{ name: 'Lawcheck', href: 'https://lawcheck.dev/' }, { name: 'Documentation', href: '/' }, { name: 'Install' }];
+const steps = [{ name: 'Lawcheck', href: 'https://chrisdudek.com/toolbox/lawcheck' }, { name: 'Documentation', href: '/toolbox/lawcheck/docs/' }, { name: 'Install' }];
 
 function pageOf({ head = install, graph = structured(head, dates, steps.map((step) => step.name)), shown = steps, day = dates.changed, name = SITE_NAME }: { head?: Head; graph?: object; shown?: Array<{ name: string; href?: string }>; day?: string; name?: string } = {}): string {
   const trail = shown.map((step) => `<li>${step.href ? `<a href="${step.href}">${step.name}</a>` : `<span aria-current="page">${step.name}</span>`}</li>`).join('');
@@ -55,13 +55,13 @@ test('test 2502: the data of a page of the documentation names the site Lawcheck
   assert.deepEqual(dataProblems(pageOf(), 'install.html', { ...dates, published: '2026-11-21' }), ['install.html: the TechArticle\'s datePublished is "2026-11-20", not "2026-11-21"']);
   assert.deepEqual(dataProblems(pageOf({ name: HOME_NAME }), 'install.html', dates), ['install.html: og:site_name is not Lawcheck']);
   const short = [steps[1]!, steps[2]!];
-  assert.deepEqual(dataProblems(pageOf({ shown: short }), 'install.html', dates).map((problem) => problem.split(' says ')[0]), ['install.html: the BreadcrumbList', 'install.html: the first step above the title does not lead to https://lawcheck.dev/']);
+  assert.deepEqual(dataProblems(pageOf({ shown: short }), 'install.html', dates).map((problem) => problem.split(' says ')[0]), ['install.html: the BreadcrumbList', 'install.html: the first step above the title does not lead to https://chrisdudek.com/toolbox/lawcheck']);
 
   const nodeOf = (html: string, type: string): Record<string, unknown> => jsonLdOf(html, 'p').nodes.find((node: { '@type': string }) => node['@type'] === type)!;
   const website = nodeOf(pageOf(), 'WebSite');
   const named = nodeOf(site().texts['index.html']!, 'SoftwareApplication').softwareHelp as Record<string, unknown>;
   assert.deepEqual(named, Object.fromEntries(Object.keys(named).map((key) => [key, website[key]])), 'the landing page describes the site of the documentation in its own words');
-  assert.deepEqual([named['@id'], named.name, named.alternateName], ['https://docs.lawcheck.dev/#website', 'Lawcheck', 'Lawcheck documentation']);
+  assert.deepEqual([named['@id'], named.name, named.alternateName], ['https://chrisdudek.com/toolbox/lawcheck/docs/#website', 'Lawcheck', 'Lawcheck documentation']);
 });
 
 test('test 2503: llms.txt of the documentation says what package.json says of the license, the install and Node, and lists every page once under its section, with the title and the description its head gives', () => {
@@ -70,7 +70,7 @@ test('test 2503: llms.txt of the documentation says what package.json says of th
   assert.deepEqual([...text.matchAll(/^## (.*)$/gm)].map((match) => match[1]), [...new Set(topics.map((topic) => topic.section))]);
   const [facts, ...sections] = text.split('\n## ');
   assert.ok(facts!.includes(`\n- License: ${manifest.license}, `) && facts!.includes(`\`npm install --global ${manifest.name}\`, with Node ${/\d+/.exec(manifest.engines.node)![0]} or later`), facts);
-  for (const address of ['https://lawcheck.dev/', manifest.repository.url.replace(/^git\+|\.git$/g, ''), `https://www.npmjs.com/package/${manifest.name}`]) assert.ok(facts!.includes(`: ${address}\n`), address);
+  for (const address of ['https://chrisdudek.com/toolbox/lawcheck', manifest.repository.url.replace(/^git\+|\.git$/g, ''), `https://www.npmjs.com/package/${manifest.name}`]) assert.ok(facts!.includes(`: ${address}\n`), address);
   assert.deepEqual([...sections.join('\n').matchAll(/^- .*$/gm)].map((match) => match[0]).sort(), heads.map((head) => `- [${head.name}](${head.url}): ${head.description}`).sort());
 });
 

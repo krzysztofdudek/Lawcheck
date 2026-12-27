@@ -27,7 +27,7 @@ export interface Dates {
 
 type Words = { title: string; description: string; related?: string[] };
 
-export const canonicalOf = (id: string): string => (id === 'index' ? CANONICAL.docs : `${CANONICAL.docs}${id}.html`);
+export const canonicalOf = (id: string): string => (id === 'index' ? CANONICAL.docsHome : `${CANONICAL.docs}${id}.html`);
 
 export const heads: Head[] = topics.map(({ id, section }) => {
   const words = (texts as Record<string, Words>)[id];
@@ -72,7 +72,7 @@ const website = {
   '@id': WEBSITE_ID,
   name: SITE_NAME,
   alternateName: HOME_NAME,
-  url: CANONICAL.docs,
+  url: CANONICAL.docsHome,
   description: heads[0]!.description,
   inLanguage: 'en',
   publisher: person,
@@ -100,7 +100,7 @@ const article = (head: Head, { published, changed }: Dates): object => ({
 const crumbs = (head: Head, trail: string[]): object => ({
   '@type': 'BreadcrumbList',
   '@id': `${head.url}#breadcrumb`,
-  itemListElement: [CANONICAL.landing, CANONICAL.docs, head.url].map((item, index) => {
+  itemListElement: [CANONICAL.landing, CANONICAL.docsHome, head.url].map((item, index) => {
     return { '@type': 'ListItem', position: index + 1, name: trail[index], item };
   }),
 });

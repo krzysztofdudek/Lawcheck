@@ -38,7 +38,7 @@ ${style}
 <script type="module">
 import { hero, startHero } from '/hero.mjs';
 const mark = await (await fetch('/mark.svg')).text();
-const model = hero(mark.trim().replace('<svg xmlns="http://www.w3.org/2000/svg" ', '<svg aria-hidden="true" '), { docs: 'https://docs.lawcheck.dev/', github: 'https://github.com/krzysztofdudek/Lawcheck' });
+const model = hero(mark.trim().replace('<svg xmlns="http://www.w3.org/2000/svg" ', '<svg aria-hidden="true" '), { docs: 'https://chrisdudek.com/toolbox/lawcheck/docs', github: 'https://github.com/krzysztofdudek/Lawcheck' });
 const root = document.querySelector('.hero');
 root.innerHTML = model.markup();
 startHero(root, model, new URLSearchParams(location.search));

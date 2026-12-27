@@ -19,32 +19,29 @@ const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
 type Step = { name?: string; uses?: string; run?: string; if?: string; env?: Record<string, string> };
 type Workflow = { on: { workflow_run?: unknown; workflow_dispatch?: { inputs?: { production?: unknown } } }; jobs: Record<string, { needs?: string; environment?: string; steps: Step[] }> };
 
-test('test 1051: the redirects of the documentation host send every page of docs/topics.json without .html, and each of its forms with a slash at the end, and every form of /index, to the one address the page names, and no other form (control)', () => {
+test('test 1051: the documentation host sends every page of docs/topics.json without .html, and each of its forms with a slash at the end, and every form of /index, to the one address the page names; under /toolbox/lawcheck/docs for good, and every address outside it there in one temporary step, its robots.txt and the routes of Vercel excepted (control)', () => {
   const config = vercelConfig([{ id: 'index' }, { id: 'install' }, { id: 'quick-start' }]);
+  const under = '/toolbox/lawcheck/docs';
+  const home = 'https://chrisdudek.com/toolbox/lawcheck/docs';
+  const forms = (at: string, to: string, first: string, permanent: boolean): unknown[] => [
+    ...['index', 'index/', 'index.html', 'index.html/'].map((form) => ({ source: `${at}/${form}`, destination: first, permanent })),
+    ...['', '/', '.html/'].map((end) => ({ source: `${at}/:page(install|quick-start)${end}`, destination: `${to}/:page.html`, permanent })),
+  ];
   assert.deepEqual(config.redirects, [
-    { source: '/index', destination: '/', permanent: true },
-    { source: '/index/', destination: '/', permanent: true },
-    { source: '/index.html', destination: '/', permanent: true },
-    { source: '/index.html/', destination: '/', permanent: true },
-    { source: '/:page(install|quick-start)', destination: '/:page.html', permanent: true },
-    { source: '/:page(install|quick-start)/', destination: '/:page.html', permanent: true },
-    { source: '/:page(install|quick-start).html/', destination: '/:page.html', permanent: true },
-    { source: '/toolbox/lawcheck/docs/index', destination: '/toolbox/lawcheck/docs', permanent: true },
-    { source: '/toolbox/lawcheck/docs/index/', destination: '/toolbox/lawcheck/docs', permanent: true },
-    { source: '/toolbox/lawcheck/docs/index.html', destination: '/toolbox/lawcheck/docs', permanent: true },
-    { source: '/toolbox/lawcheck/docs/index.html/', destination: '/toolbox/lawcheck/docs', permanent: true },
-    { source: '/toolbox/lawcheck/docs/:page(install|quick-start)', destination: '/toolbox/lawcheck/docs/:page.html', permanent: true },
-    { source: '/toolbox/lawcheck/docs/:page(install|quick-start)/', destination: '/toolbox/lawcheck/docs/:page.html', permanent: true },
-    { source: '/toolbox/lawcheck/docs/:page(install|quick-start).html/', destination: '/toolbox/lawcheck/docs/:page.html', permanent: true },
+    ...forms(under, under, under, true),
+    { source: '/', destination: home, permanent: false },
+    ...forms('', home, home, false),
+    { source: '/:page(install|quick-start).html', destination: `${home}/:page.html`, permanent: false },
+    { source: '/:path((?!toolbox/lawcheck/docs(?:/|$)|robots\\.txt$|_vercel/).*)', destination: `${home}/:path`, permanent: false },
   ]);
   const real = vercelConfig(topics);
   const lists = real.redirects.flatMap((redirect) => /\/:page\((.*)\)/.exec(redirect.source)?.[1] ?? []);
-  assert.equal(lists.length, 6);
+  assert.equal(lists.length, 7);
   assert.equal(new Set(lists).size, 1);
   const listed = lists[0]!.split('|');
   assert.deepEqual(listed, topics.map((topic) => topic.id).filter((id) => id !== 'index'));
   assert.equal(listed.length, topics.length - 1);
-  assert.ok(real.redirects.every((redirect) => redirect.permanent === true));
+  assert.ok(real.redirects.every((redirect) => redirect.permanent === redirect.source.startsWith('/toolbox/lawcheck/docs/')));
   assert.ok(listed.every((id) => /^[a-z0-9-]+$/.test(id)), 'a page id with a dot or a slash would match a file of the build');
   assert.ok(!listed.includes('index'));
 });
@@ -86,13 +83,13 @@ test('test 1053: the workflow that deploys the documentation to Vercel holds the
   assert.equal(deploy.steps[3]!.if, "github.event_name == 'workflow_dispatch' && !inputs.production");
 });
 
-test('test 1516: the documentation host serves the hashed files of /assets for a year as immutable, and no other path with a cache header of its own (control)', () => {
+test('test 1516: the documentation host serves the hashed files of its assets for a year as immutable, and no other path with a cache header of its own (control)', () => {
   const config = vercelConfig(topics) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
-  assert.deepEqual(config.headers.filter((rule) => rule.source === '/assets/(.*)'), [{ source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }]);
-  assert.ok(config.headers.filter((rule) => !['/assets/(.*)', '/toolbox/lawcheck/docs/assets/(.*)'].includes(rule.source)).every((rule) => rule.headers.every((header) => header.key !== 'Cache-Control')));
-  assert.deepEqual(config.headers.find((rule) => rule.source === '/toolbox/lawcheck/docs/assets/(.*)')?.headers, config.headers.find((rule) => rule.source === '/assets/(.*)')?.headers);
+  const assets = '/toolbox/lawcheck/docs/assets/(.*)';
+  assert.deepEqual(config.headers.filter((rule) => rule.source === assets), [{ source: assets, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }]);
+  assert.ok(config.headers.filter((rule) => rule.source !== assets).every((rule) => rule.headers.every((header) => header.key !== 'Cache-Control')));
   const landing = JSON.parse(read('site/landing/public/vercel.json')) as typeof config;
-  assert.deepEqual(config.headers.find((rule) => rule.source === '/assets/(.*)'), { source: '/assets/(.*)', headers: landing.headers.find((rule) => rule.source === '/toolbox/lawcheck/assets/(.*)')!.headers }, 'the two hosts cache the assets alike');
+  assert.deepEqual(config.headers.find((rule) => rule.source === assets)?.headers, landing.headers.find((rule) => rule.source === '/toolbox/lawcheck/assets/(.*)')!.headers, 'the two hosts cache the assets alike');
 });
 
 test('test 2300: 404.html of the documentation holds its heading, its text and its links before any script runs, and the check names the empty page that VitePress builds (control)', () => {

@@ -1,35 +1,46 @@
 # The landing page
 
-This folder is the page at lawcheck.dev. It is plain HTML and CSS, with two short scripts, one for the copy buttons and one that [counts the visits](#count-the-visits). It has no framework, and it asks no other host for anything.
+This folder is the page at `chrisdudek.com/toolbox/lawcheck`, served from lawcheck.dev. It is plain HTML and CSS, with two short scripts, one for the copy buttons and one that [counts the visits](#count-the-visits). It has no framework, and it asks no other host for anything.
 
 The first screen says what the tool does: you write a rule, your agent breaks it, Lawcheck stops it. The rest of the page is for a reader who wants to know more. [Decision 262](../../design/decisions.md#262-the-first-screen-of-the-landing-page-says-what-the-tool-does) says why the page looks like this.
 
-## The second address
+## Where the page is served
 
-chrisdudek.com is the author's own site. It serves this page at `chrisdudek.com/toolbox/lawcheck`. The source of that site is a separate repository, and it holds two rewrites for the page:
+chrisdudek.com is the author's own site, and its address of this page is the canonical one. The source of that site is a separate repository, and it holds two rewrites for the page:
 
 ```ts
 { source: '/toolbox/lawcheck', destination: 'https://lawcheck.dev/toolbox/lawcheck' },
 { source: '/toolbox/lawcheck/:path+', destination: 'https://lawcheck.dev/toolbox/lawcheck/:path+' },
 ```
 
-There are two because one rule with `:path*` would ask lawcheck.dev for the bare path with a slash at the end. A rewrite is no redirect. The server of chrisdudek.com reads the page from lawcheck.dev, and the reader stays on chrisdudek.com. A deploy of the landing page therefore changes both addresses, and chrisdudek.com needs no deploy of its own.
+There are two because one rule with `:path*` would ask lawcheck.dev for the bare path with a slash at the end. A rewrite is no redirect. The server of chrisdudek.com reads the page from lawcheck.dev, and the reader stays on chrisdudek.com. A deploy of the landing page therefore changes what that address shows, and chrisdudek.com needs no deploy of its own.
 
-For that, these things must stay true here:
+`/` of lawcheck.dev redirects to the page with a 307, the line `permanent` of its rule in `public/vercel.json`. `/sitemap.xml` redirects to the sitemap under the path, and every old path of the documentation lands on its page in one step. Every other file of lawcheck.dev answers as it did before. Its `robots.txt` names no sitemap.
 
-- The build puts the page at `toolbox/lawcheck/index.html`, with its fonts, icons, card and the stills of the tutorial under the same folder.
+For the rewrite to work, these things must stay true here:
+
+- The build puts the page at `toolbox/lawcheck/index.html`, with its fonts, icons, card, `llms.txt`, `sitemap.xml` and the files of the tutorial under the same folder.
 - Every address the page and `404.html` load or link starts with `/toolbox/lawcheck`, or names a whole other host. The page lives without a slash at its end, because chrisdudek.com redirects an address with one, so a relative address would point at `/toolbox/`.
 - One address lies outside on purpose: `/_vercel/insights/script.js`. chrisdudek.com answers it, so a visit there counts in the statistics of that site.
 - lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. For the same reason `public/vercel.json` sets neither `trailingSlash` nor `cleanUrls`: chrisdudek.com may ask for the page with a slash at the end, and both forms must answer with the page. Test 2508 holds that.
-- The page keeps to the Content-Security-Policy of `public/vercel.json` and to the one chrisdudek.com sends, so it asks no other host for anything.
+- On chrisdudek.com the six security headers of that site arrive in place of ours, so there the page and the documentation run under the Content-Security-Policy of chrisdudek.com. On the old hosts they run under our own, and only `public/vercel.json` of lawcheck.dev sets a policy. Whatever they load has to fit both, so the page asks no other host for anything.
 
 A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
 
-The path stands in `../theme/address.mjs`. When it changes, change it there, in `public/vercel.json`, in the tests that name it, and ask for the rewrite on chrisdudek.com to change in the same release. Until both are live, the page at the old path of chrisdudek.com answers with a 404.
+The path stands in `../theme/address.mjs`. When it changes, change it there and in `public/vercel.json`, `404.html`, README.md, CONTRIBUTING.md, `homepage` of `package.json` and of the three plugin manifests, `film/hero.mjs`, `film/publish.mjs`, `src/output/docs.ts`, `src/output/sarif.ts`, this file and the tests that name it.
+
+Each of the two builds publishes its own sitemap, with addresses on chrisdudek.com alone, and the `robots.txt` of chrisdudek.com names both:
+
+```
+Sitemap: https://chrisdudek.com/toolbox/lawcheck/sitemap.xml
+Sitemap: https://chrisdudek.com/toolbox/lawcheck/docs/sitemap.xml
+```
+
+A move goes in this order, because a redirect to an address that does not answer yet leads to a 404: lawcheck.dev and docs.lawcheck.dev answer at the new addresses, then chrisdudek.com takes the four rewrites below, then both hosts switch to redirecting. A release deploys this folder by itself, so check the new addresses before you merge a change of them.
 
 ## The documentation
 
-The documentation keeps its own host, docs.lawcheck.dev, and is built twice into one folder: at the root and under `/toolbox/lawcheck/docs` (`../build-docs.mjs`). chrisdudek.com serves the second copy by two more rewrites. The four stand in this order, because the rule below the page's path takes everything under `/toolbox/lawcheck`:
+The documentation lives at chrisdudek.com/toolbox/lawcheck/docs. It keeps its own host and deploy, docs.lawcheck.dev, and is built under `/toolbox/lawcheck/docs`. chrisdudek.com serves it by two more rewrites. The four stand in this order, because the rule below the page's path takes everything under `/toolbox/lawcheck`:
 
 ```ts
 { source: '/toolbox/lawcheck/docs', destination: 'https://docs.lawcheck.dev/toolbox/lawcheck/docs' },
@@ -38,11 +49,11 @@ The documentation keeps its own host, docs.lawcheck.dev, and is built twice into
 { source: '/toolbox/lawcheck/:path+', destination: 'https://lawcheck.dev/toolbox/lawcheck/:path+' },
 ```
 
-- Every link and asset of the copy starts with `/toolbox/lawcheck/docs`. The check of the built documentation holds that. A link to a page beside it starts at the root of the site, because chrisdudek.com serves the first page without a slash at its end.
-- docs.lawcheck.dev redirects nothing under `/toolbox/lawcheck/docs` out of it, or a visit would go in a circle. For the same reason it sets neither `trailingSlash` nor `cleanUrls`. Test 2511 holds that.
-- Its one `404.html` is that of the copy.
+- Every link and asset of a page starts with `/toolbox/lawcheck/docs`. The check of the built documentation holds that. A link to a page beside it starts at the root of the site, because chrisdudek.com serves the first page without a slash at its end.
+- docs.lawcheck.dev redirects every address outside `/toolbox/lawcheck/docs` to its page under `https://chrisdudek.com`, in one step (`../docs-vercel.mjs`, where one line makes these redirects permanent). It redirects nothing under that path out of it, or a visit would go in a circle. For the same reason it sets neither `trailingSlash` nor `cleanUrls`. Test 2511 holds that. Its `robots.txt` stays and names no sitemap.
+- Its one `404.html` is that of the documentation.
 
-`lawcheck docs <topic>` prints the Markdown of `docs/`, and both copies are built from those files.
+`lawcheck docs <topic>` prints the Markdown of `docs/`, and the pages are built from those files.
 
 ## The files
 

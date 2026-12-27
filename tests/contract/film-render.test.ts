@@ -286,14 +286,14 @@ async function publishedReleases(p: PublishBench): Promise<unknown> {
   list({ chapters: [chapter], loop });
   const before = await publishAs('v9.9.8');
   assert.deepEqual(before, { chapters: [{ ...chapter, release: 'v9.9.8' }], loop: { ...loop, release: 'v9.9.8' }, hero: null });
-  assert.equal(loopLine('v9.9.8'), `[![Claude Code imports the HTTP handlers into the business logic, and the tests pass. Lawcheck names the line.](${loopUrl('v9.9.8')})](https://lawcheck.dev)`);
+  assert.equal(loopLine('v9.9.8'), `[![Claude Code imports the HTTP handlers into the business logic, and the tests pass. Lawcheck names the line.](${loopUrl('v9.9.8')})](https://chrisdudek.com/toolbox/lawcheck)`);
   assert.equal(readFileSync(join(root, 'README.md'), 'utf8'), withImage(loopLine('v9.9.8')), 'a release with no hero puts its loop under the heading, and nothing else of README.md changes');
 
   list({ chapters: [chapter], loop, hero });
   const published = await publishAs('v9.9.9');
   assert.deepEqual(published, { chapters: [{ ...chapter, release: 'v9.9.9' }], loop: { ...loop, release: 'v9.9.9' }, hero: { ...hero, release: 'v9.9.9' } });
   assert.deepEqual(JSON.parse(readFileSync(join(root, 'film', 'published.json'), 'utf8')), published);
-  assert.equal(heroLine('v9.9.9'), `[![${HERO_TEXT}](${heroUrl('v9.9.9')})](https://lawcheck.dev)`);
+  assert.equal(heroLine('v9.9.9'), `[![${HERO_TEXT}](${heroUrl('v9.9.9')})](https://chrisdudek.com/toolbox/lawcheck)`);
   assert.equal(readFileSync(join(root, 'README.md'), 'utf8'), withImage(heroLine('v9.9.9')), 'a release with a hero replaces the line of the loop with the line of the hero');
   await publishAs('v9.9.10');
   assert.equal(readFileSync(join(root, 'README.md'), 'utf8'), withImage(heroLine('v9.9.10')), 'a README.md that shows the hero is pointed at the new release');
