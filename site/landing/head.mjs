@@ -1,5 +1,4 @@
 // What the head of the page tells a browser, a search engine and a site that shows a link to it.
-import tokens from '../../brand/tokens.json' with { type: 'json' };
 import { PATH } from '../theme/address.mjs';
 import { THEME_COLOR } from '../theme/bars.mjs';
 import { CANONICAL, GITHUB, manifest, NPM } from '../theme/brand.ts';
