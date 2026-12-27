@@ -6,20 +6,21 @@ The first screen says what the tool does: you write a rule, your agent breaks it
 
 ## The second address
 
-chrisdudek.com is the author's own site. It serves this page at `chrisdudek.com/toolbox/lawcheck`. The source of that site is a separate repository, and it holds one rewrite:
+chrisdudek.com is the author's own site. It serves this page at `chrisdudek.com/toolbox/lawcheck`. The source of that site is a separate repository, and it holds two rewrites for the page:
 
 ```ts
-{ source: '/toolbox/lawcheck/:path*', destination: 'https://lawcheck.dev/toolbox/lawcheck/:path*' }
+{ source: '/toolbox/lawcheck', destination: 'https://lawcheck.dev/toolbox/lawcheck' },
+{ source: '/toolbox/lawcheck/:path+', destination: 'https://lawcheck.dev/toolbox/lawcheck/:path+' },
 ```
 
-A rewrite is no redirect. The server of chrisdudek.com reads the page from lawcheck.dev, and the reader stays on chrisdudek.com. A deploy of the landing page therefore changes both addresses, and chrisdudek.com needs no deploy of its own.
+There are two because one rule with `:path*` would ask lawcheck.dev for the bare path with a slash at the end. A rewrite is no redirect. The server of chrisdudek.com reads the page from lawcheck.dev, and the reader stays on chrisdudek.com. A deploy of the landing page therefore changes both addresses, and chrisdudek.com needs no deploy of its own.
 
 For that, these things must stay true here:
 
 - The build puts the page at `toolbox/lawcheck/index.html`, with its fonts, icons, card and the stills of the tutorial under the same folder.
 - Every address the page and `404.html` load or link starts with `/toolbox/lawcheck`, or names a whole other host. The page lives without a slash at its end, because chrisdudek.com redirects an address with one, so a relative address would point at `/toolbox/`.
 - One address lies outside on purpose: `/_vercel/insights/script.js`. chrisdudek.com answers it, so a visit there counts in the statistics of that site.
-- lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. Test 2508 holds that.
+- lawcheck.dev redirects and rewrites nothing at `/toolbox/lawcheck` or below it, or a visit would go in a circle. For the same reason `public/vercel.json` sets neither `trailingSlash` nor `cleanUrls`: chrisdudek.com may ask for the page with a slash at the end, and both forms must answer with the page. Test 2508 holds that.
 - The page keeps to the Content-Security-Policy of `public/vercel.json` and to the one chrisdudek.com sends, so it asks no other host for anything.
 
 A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
