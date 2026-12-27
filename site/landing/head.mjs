@@ -1,6 +1,7 @@
 // What the head of the page tells a browser, a search engine and a site that shows a link to it.
 import tokens from '../../brand/tokens.json' with { type: 'json' };
 import { PATH } from '../theme/address.mjs';
+import { THEME_COLOR } from '../theme/bars.mjs';
 import { CANONICAL, GITHUB, manifest, NPM } from '../theme/brand.ts';
 import { CARD, cardHead, twitterHead } from '../theme/card.mjs';
 import { AUTHOR, iconHead, jsonLdText, SOFTWARE_ID } from '../theme/seo.mjs';
@@ -89,7 +90,7 @@ export function structured(shown, questions, date) {
 // What every page asks for before it paints. The fonts are named here so that they arrive in time for the first text.
 export const earlyTags = (fonts, styles) => [
   ...iconHead(PATH).map(tag),
-  tag(['meta', { name: 'theme-color', content: tokens.colors.poster.paper }]),
+  tag(['meta', { name: 'theme-color', content: THEME_COLOR }]),
   tag(['meta', { name: 'color-scheme', content: 'light' }]),
   ...fonts.map((href) => tag(['link', { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: '' }])),
   `<style>${styles}</style>`,

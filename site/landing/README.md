@@ -55,6 +55,12 @@ The documentation lives at chrisdudek.com/toolbox/lawcheck/docs. It keeps its ow
 
 `lawcheck docs <topic>` prints the Markdown of `docs/`, and the pages are built from those files.
 
+## The bars and the footer
+
+The page, the documentation and both 404 pages carry the site bar, the bar of Lawcheck and the footer of chrisdudek.com ([decision 269](../../design/decisions.md#269-the-page-and-the-documentation-carry-the-bars-and-the-footer-of-chrisdudekcom)). The site chrisdudek.com is where that text comes from: `../theme/bars/` copies its markup and styles word for word. To take a new version, copy all four files, set `VERSION` in `../theme/bars.mjs`, and add the row of that version to `tests/contract/site-bars.test.ts`. What these pages need on top goes into their own styles, never into the copied ones.
+
+The first screen is fitted to the window. Its sizes count with `--svh` in `style.css`, a hundredth of what the two bars leave of the window, where they would count with `svh`.
+
 ## The files
 
 | Path | What it is |

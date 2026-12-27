@@ -17,7 +17,7 @@
   font-size: clamp(100%, calc(.42vw + .62rem), 125%);
   --vp-layout-max-width: 92rem;
   --vp-sidebar-width: 17.5rem;
-  --vp-nav-height: 4rem;
+  --vp-nav-height: var(--cd-tool-bar);
   --side: clamp(16px, 3.4vw, 3.5rem);
   --menu: 1.5rem;
   --outer: max(0px, (100vw - var(--vp-layout-max-width)) / 2);
@@ -43,7 +43,7 @@
   --vp-code-block-bg: var(--file);
   --vp-input-border-color: var(--edge);
   --vp-input-switch-bg-color: var(--ground);
-  --vp-nav-bg-color: var(--ground);
+  --vp-nav-bg-color: var(--cd-tool-ground);
   --vp-nav-screen-bg-color: var(--ground);
   --vp-local-nav-bg-color: var(--ground);
   --vp-sidebar-bg-color: var(--ground);
@@ -74,26 +74,47 @@
 }
 
 body { font-weight: 450; font-size: 1rem; }
-:focus-visible, button:focus-visible { outline: 3px solid var(--letters) !important; outline-offset: 3px; border-radius: 2px; }
+/* A place that a link leads to stands below the bar or the row that stays on the screen. */
+html { scroll-padding-top: 4.5rem; }
+#main:focus { outline: none; }
+:focus-visible:not(.cd-name, .cd-link, .cd-foot-link, .cd-skip, #main), button:focus-visible { outline: 3px solid var(--letters) !important; outline-offset: 3px; border-radius: 2px; }
 .opening.first :focus-visible, .foot :focus-visible { outline-color: var(--white) !important; }
 
-/* The bar */
-.name { font: 800 1.45rem/1 var(--head); letter-spacing: -.02em; }
-.VPNav { box-shadow: 0 2px 0 var(--edge); }
+/* The bar of the docs is VitePress's, which holds the search and the switch. It takes the values of the tool bar of chrisdudek.com. */
+.name { font: 800 calc(1.2 * var(--cd-size))/1 var(--cd-head); letter-spacing: -.02em; }
+.VPNav { background: var(--cd-tool-ground); color: var(--cd-tool-letters); box-shadow: 0 2px 0 var(--edge); }
 .VPNavBar .divider, .VPNavBar .content-body > ::before { display: none !important; }
 .VPNavBar .title { border: 0 !important; }
-.VPNavBar .wrapper { padding: 0 var(--side) !important; }
+.VPNavBar .wrapper { padding: 0 var(--cd-side) !important; }
 .VPNavBar .container { max-width: none !important; }
-.VPNavBarMenuLink { font-size: 1rem !important; font-weight: 550 !important; }
-.VPNavBarMenuLink:hover { text-decoration: underline; text-underline-offset: .18em; }
+.VPNavBarTitle { display: flex; align-items: center; height: var(--vp-nav-height); }
+.VPNavBar a.title { display: inline-flex; width: auto !important; height: 44px !important; margin-left: calc(-.3125 * var(--cd-size)); padding: 0 calc(.3125 * var(--cd-size)) !important; color: inherit; }
+.VPNavBarMenu { gap: clamp(0px, 10vw - 38px, max(28px, 2vw)); align-items: center; }
+.VPNavBar .VPNavBarMenuLink { justify-content: center; min-width: 44px; min-height: 44px; padding: 0 calc(.375 * var(--cd-size)); font: 550 var(--cd-size)/1 var(--cd-text) !important; }
+.VPNavBar a.title:hover .name, .VPNavBarMenuLink:hover, .VPNavBarMenuLink[aria-current] { text-decoration: underline; text-decoration-thickness: .12em !important; text-underline-offset: .3em !important; }
+.VPNavBar a.title:focus-visible, .VPNavBar .VPNavBarMenuLink:focus-visible { outline-offset: -3px !important; }
 .VPNavBarMenuLink::after { display: none !important; }
 
+/* Below 768 px: the name, "Docs", the search and the dots. The rest is behind the dots. */
+@media (max-width: 767px) {
+  .VPNavBarMenu { display: flex !important; order: -1; }
+  .VPNavBarMenu .VPNavBarMenuLink:not([aria-current]) { display: none; }
+  .VPNavScreenMenuLink:first-child { display: none !important; }
+  /* The bar scrolls away with the page, so the list of the dots hangs under it and not at a fixed height of the window. */
+  .VPNavScreen { position: absolute !important; top: 100% !important; bottom: auto !important; height: calc(100svh - var(--vp-nav-height)); }
+}
+
+/* From 960 px the site bar scrolls away, the bar and the menu stay, and the menu ends where the footer starts. */
 @media (min-width: 960px) {
+  .Layout { display: grid !important; grid-template: auto auto 1fr auto / calc(var(--outer) + var(--vp-sidebar-width)) minmax(0, 1fr); }
+  .VPNav { position: sticky !important; top: 0 !important; grid-area: 1 / 1 / 2 / -1; }
   .VPNavBar.has-sidebar .VPNavBarSearch { padding-left: 0 !important; }
   .VPNavBar.has-sidebar .wrapper { padding: 0 !important; }
-  .VPNavBar.has-sidebar .title { width: calc(var(--outer) + var(--vp-sidebar-width)) !important; padding: 0 0 0 calc(var(--outer) + var(--menu)) !important; background: var(--ground); }
-  .VPNavBar.has-sidebar .title .title { width: auto !important; padding: 0 !important; }
-  .VPNavBar.has-sidebar .content { padding: 0 calc(var(--outer) + var(--side)) 0 calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
+  .VPNavBar.has-sidebar .title { width: calc(var(--outer) + var(--vp-sidebar-width)) !important; background: var(--cd-tool-ground); }
+  .VPNavBar.has-sidebar .title .title { width: auto !important; }
+  .VPNavBar.has-sidebar .container > .title { padding: 0 0 0 var(--cd-side) !important; }
+  .VPNavBar.has-sidebar .content { padding: 0 var(--cd-side) 0 calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
+  .foot { grid-area: 4 / 2; }
 }
 
 .DocSearch-Button { border-radius: 10px; }
@@ -142,8 +163,12 @@ body { font-weight: 450; font-size: 1rem; }
 }
 
 @media (min-width: 960px) {
-  .VPSidebar { top: calc(var(--vp-nav-height) + 2px) !important; width: calc(var(--outer) + var(--vp-sidebar-width)) !important; }
-  .VPContent.has-sidebar { padding-left: calc(var(--outer) + var(--vp-sidebar-width)) !important; padding-right: 0 !important; }
+  .VPSidebar { position: sticky !important; top: calc(var(--vp-nav-height) + 2px) !important; bottom: auto !important; grid-area: 2 / 1 / 5 / 2; align-self: start; box-sizing: border-box; width: auto !important; height: calc(100vh - var(--vp-nav-height) - 2px); }
+  .VPContent.VPContent.has-sidebar { grid-area: 2 / 2 / 4 / 3; margin: 0 !important; padding: 0 !important; }
+}
+/* The row of "On this page" lies over the start of the text's cell, because a cell of its own would not let it stay on the screen. */
+@media (min-width: 960px) and (max-width: 1279px) {
+  .VPLocalNav:not(.empty) ~ .VPContent.VPContent.has-sidebar { padding-top: 50px !important; }
 }
 @media (max-width: 959px) {
   .VPLocalNav button { display: flex !important; }
@@ -165,8 +190,8 @@ body { font-weight: 450; font-size: 1rem; }
 .VPLocalNavOutlineDropdown .top-link { font-size: 1rem !important; border-bottom: 2px solid var(--edge); }
 .VPLocalNavOutlineDropdown .outline-link { padding-block: .55rem !important; font-size: 1rem !important; }
 @media (min-width: 960px) {
-  .VPLocalNav.has-sidebar { padding-left: calc(var(--outer) + var(--vp-sidebar-width)) !important; top: calc(var(--vp-nav-height) + 2px) !important; border-bottom: 2px solid var(--edge) !important; }
-  .VPLocalNavOutlineDropdown .items { left: calc(var(--outer) + var(--vp-sidebar-width) + var(--side)) !important; }
+  .VPLocalNav.has-sidebar { grid-area: 2 / 2 / 4 / 3; align-self: start; top: calc(var(--vp-nav-height) + 2px) !important; border-bottom: 2px solid var(--edge) !important; }
+  .VPLocalNavOutlineDropdown .items { left: var(--side) !important; }
 }
 
 /* The band with the title */
@@ -248,7 +273,6 @@ body { font-weight: 450; font-size: 1rem; }
 .foot .links { display: flex; flex-wrap: wrap; gap: 0 .7rem; margin: 0 -.4rem .3rem; }
 .foot .links a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: .4rem; font-weight: 600; }
 .version { white-space: nowrap; }
-@media (min-width: 960px) { .foot { padding-left: calc(var(--outer) + var(--vp-sidebar-width) + var(--side)); } }
 
 /* The search box */
 .VPLocalSearchBox .shell { padding: 14px !important; border: 2px solid var(--edge); border-radius: 12px !important; }
@@ -280,16 +304,13 @@ body { font-weight: 450; font-size: 1rem; }
 }
 
 /* An address that leads nowhere */
-.lost { display: flex; flex-direction: column; min-height: 100svh; }
-.lost > header { display: flex; align-items: center; min-height: var(--vp-nav-height); padding: 0 var(--side); }
-.lost > header a { display: inline-flex; align-items: center; min-height: 44px; font: 800 1.45rem/1 var(--head); letter-spacing: -.02em; }
+.lost { display: flex; flex-direction: column; min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar)); }
 .lost > main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 1.6rem; padding: 3rem var(--side); background: var(--red); color: var(--ink); font-weight: 550; }
 .lost h1 { max-width: 12em; font: 850 clamp(2rem, 9vw, 8.5rem)/.98 var(--head); letter-spacing: -.045em; word-spacing: .14em; text-wrap: balance; }
 .lost > main p { font-size: clamp(1.2rem, 1.9vw, 1.7rem); line-height: 1.4; }
 .lost > main .links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 .lost > main a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .18em; }
 .lost > main a:hover { text-decoration-thickness: .16em; }
-.lost .foot { padding-left: var(--side); }
 
 /* Without scripts the buttons do nothing, and on a phone the menu stands after the page. */
 /* A menu that is only moved off the screen would still take the Tab key, link after link. */
@@ -315,7 +336,7 @@ body { font-weight: 450; font-size: 1rem; }
 }
 
 @media print {
-  .VPNav, .VPLocalNav, .VPSidebar, .VPDoc .aside, .onward, .VPSkipLink, .vp-doc button.copy { display: none !important; }
+  .VPNav, .VPLocalNav, .VPSidebar, .VPDoc .aside, .onward, .vp-doc button.copy { display: none !important; }
   .VPContent.has-sidebar { padding: 0 !important; }
   .opening, .foot, .vp-doc div[class*='language-'], .chapter { background: none !important; color: CanvasText !important; }
   .opening, .foot, .VPDoc .container { padding-inline: 0 !important; }

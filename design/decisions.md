@@ -1151,3 +1151,14 @@ The address of decision 266 becomes the only one. The documentation is built onc
 This replaces the paragraph of decision 210 that keeps Pages deploying and answering, and the hops it counts from `krzysztofdudek.github.io`. Where decisions 177 and 210 name `docs.yml`, read `docs-vercel.yml`. The redirect of `krzysztofdudek.github.io/Lawcheck/<path>` came from the settings of the Pages site, so it ends when Pages is switched off.
 
 Why: docs.lawcheck.dev has been answered by Vercel, so the copy on Pages reaches no reader of that address, and Krzysztof said of the documentation on 2026-12-27: "Not on GitHub Pages."
+
+## 269. The page and the documentation carry the bars and the footer of chrisdudek.com
+
+Krzysztof asked on 2026-12-27 for the site and the pages of its tools to read as one site, not as parts cut off from each other, at least in the navigation. He accepted one pattern, with a dark site bar. On the landing page, on every page of the documentation and on both 404 pages stand the site bar of chrisdudek.com, under it the bar of Lawcheck, and at the very end the footer of that site.
+
+- **The text is copied, once.** `site/theme/bars/` holds the markup and the styles as the site chrisdudek.com publishes them for its tools, and `site/theme/bars.mjs` names their version. The page, the documentation and the 404 pages are built from those files. The checks of both built sites name a page that lacks a part, and a test holds that the text does not change while its version stays.
+- **The documentation keeps the bar of VitePress**, with the values of the bar of Lawcheck, because it also holds the search and the switch. The site bar and the footer stand outside the app, so they are there without scripts. From 960 px the site bar scrolls away, and the bar and the menu stay. Below it both bars scroll away, and the row with the menu stays.
+- **The first screen of the landing page keeps its fit.** Its sizes count with what the two bars leave of the window, in place of `svh`.
+- **The tool's own end stays** above the footer, as a `section`, because the page has one `footer`.
+
+This ends the bar of the landing page with "Start", and the link "About Lawcheck" in the bar of the documentation. What it gives up: a change of the shared bars reaches these pages only when the files are copied again and a release or a deploy builds them. The headline of the landing page is a little smaller on a low, wide window, by what the two bars take.

@@ -14,10 +14,10 @@ import {
   manifest,
   NPM,
   REPOSITORY,
-  tokens,
   viteShared,
 } from '../theme/brand.ts';
 import { DOCS_PATH } from '../theme/address.mjs';
+import { BARS_CSS, footer, siteBar, THEME_COLOR, toolBar } from '../theme/bars.mjs';
 import { cardHead, twitterHead } from '../theme/card.mjs';
 import { addedOn, changedOn } from '../theme/dates.mjs';
 import { chapterOf } from '../theme/film.ts';
@@ -46,6 +46,16 @@ const textOf = (id: string): string => readFileSync(join(REPOSITORY, sourceOf(id
 
 // The site was dark before it took the look of the landing page, and it wrote that into the browser of every visitor, who had chosen nothing. That word goes once, so that they see the light page first too.
 const FORGET_OLD_LOOK = 'try{if(!localStorage.getItem("lawcheck-look")){localStorage.removeItem("vitepress-theme-appearance");localStorage.setItem("lawcheck-look","poster")}}catch{}';
+
+// The site bar and the footer stand outside #app, so they are there without scripts and the grid of the pages ends above the footer.
+// The router leaves the links in .vp-raw to the browser, which then moves the focus to #main from the skip link.
+function withBars(html: string, current: 'page' | 'true'): string {
+  return html
+    .replace('</head>', () => `<style>${BARS_CSS}</style>\n</head>`)
+    .replace('<div id="app">', () => `<div class="vp-raw">\n${siteBar()}\n</div>\n<div id="app">`)
+    .replace('</body>', () => `${footer()}\n</body>`)
+    .replace(/<a class="VPLink link[^"]*VPNavBarMenuLink[^"]*"/, (link) => `${link} aria-current="${current}"`);
+}
 
 const meta = (key: 'name' | 'property', name: string, content: string): HeadConfig => ['meta', { [key]: name, content }];
 
@@ -98,7 +108,7 @@ export default defineConfig({
   markdown: { theme: codeThemeOfBrand, config: dressMarkdown },
   head: [
     ...iconHead(BASE.slice(0, -1)),
-    ['meta', { name: 'theme-color', content: tokens.colors.poster.paper }],
+    ['meta', { name: 'theme-color', content: THEME_COLOR }],
     ['script', {}, FORGET_OLD_LOOK],
     ['script', {}, countVisits],
   ],
@@ -127,6 +137,9 @@ export default defineConfig({
     const { trail, heading } = pageData.frontmatter.place as Place;
     return [...headTags(head, trail.length > 0 ? [...trail.map((step) => step.text), heading] : []), ...fonts];
   },
+  transformHtml(code, _, { pageData }) {
+    return withBars(code, pageData.relativePath === 'index.md' ? 'page' : 'true');
+  },
   buildEnd(site) {
     const problems = headProblems(heads, textOf);
     for (const name of readdirSync(site.outDir, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.html') && path !== '404.html')) {
@@ -137,8 +150,9 @@ export default defineConfig({
     if (problems.length > 0) throw new Error(`docs site: the head of a page is wrong\n${problems.join('\n')}`);
     const lost = join(site.outDir, '404.html');
     const links = [{ href: BASE, text: LOST_HOME }, { href: LINK.landing, text: 'About Lawcheck' }, { href: GITHUB, text: 'GitHub' }];
-    const foot = /<footer[^]*?<\/footer>/.exec(readFileSync(join(site.outDir, 'index.html'), 'utf8'))![0];
-    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: 'Lawcheck', heading: LOST, text: 'Its address may have changed. The menu of the home page lists every page.', links, foot }));
+    const foot = /<section class="foot"[^]*?<\/section>/.exec(readFileSync(join(site.outDir, 'index.html'), 'utf8'))![0];
+    const text = 'Its address may have changed. The menu of the home page lists every page.';
+    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: 'Lawcheck', heading: LOST, text, links, bar: toolBar('docs', 'true'), foot }));
     copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
     writeFileSync(join(site.outDir, 'llms.txt'), llms());
@@ -148,7 +162,7 @@ export default defineConfig({
   },
   themeConfig: {
     siteTitle: false,
-    grounds: { light: tokens.colors.poster.paper, dark: tokens.colors.poster.night },
+    logoLink: { link: LINK.landing, target: '_self', rel: '' },
     foot: {
       author: AUTHOR,
       version: BRAND,
@@ -161,8 +175,8 @@ export default defineConfig({
       ],
     },
     nav: [
-      { text: 'About Lawcheck', link: LINK.landing, target: '_self', rel: '' },
-      { text: 'GitHub', link: GITHUB },
+      { text: 'Docs', link: process.env.LAWCHECK_DOCS_URL ?? CANONICAL.docsHome, target: '_self', rel: '', noIcon: true },
+      { text: 'GitHub<span class="cd-hidden"> (opens in a new tab)</span>', link: GITHUB, target: '_blank', rel: 'noopener noreferrer', noIcon: true },
     ],
     search: { provider: 'local', options: { _render: (text, env, md) => md.render(text, Object.assign(env, { search: true })) } },
     docFooter: { prev: false, next: false },

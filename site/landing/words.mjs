@@ -11,7 +11,7 @@ const decode = (text) => text.replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').re
 export const plain = (html) => decode(html.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
 
 // The words a visitor reads, without the number of the release and the note that a release is due: a release alone changes no word of the page.
-const OF_A_RELEASE = /<span class="version">[^<]*<\/span>|<p class="ahead">[\s\S]*?<\/p>/g;
+const OF_A_RELEASE = /<span class="version">[^<]*<\/span>|<p class="ahead">[\s\S]*?<\/p>|<footer class="cd-foot">[\s\S]*?<\/footer>/g;
 
 export function wordsOf(html) {
   const body = /<body>([\s\S]*)<\/body>/.exec(html)?.[1] ?? '';

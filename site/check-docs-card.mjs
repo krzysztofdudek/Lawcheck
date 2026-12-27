@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DOCS_HOME, DOCS_PATH, oldNameProblems } from './theme/address.mjs';
+import { DOCS_HOME, DOCS_PATH, HOME, oldNameProblems } from './theme/address.mjs';
 import { dataProblems } from './theme/article.mjs';
+import { barsProblems, toolBar } from './theme/bars.mjs';
 import { cardProblems, metaOf, pngProblems, twitterProblems } from './theme/card.mjs';
 import { addedOn, changedOn, sitemapProblems } from './theme/dates.mjs';
 import { lostPageProblems } from './theme/lost.mjs';
@@ -74,6 +75,26 @@ export function addressProblems(html, page, base = '') {
   ];
 }
 
+// The tool bar of the documentation is the bar of VitePress: the name leads to the page of the tool, and "Docs" carries the mark.
+function barLinkProblems(html, file) {
+  const current = file === 'index.html' ? 'page' : 'true';
+  const out = [];
+  if (!new RegExp(`<a class="title" href="${HOME}"[^>]* target="_self"`).test(html)) out.push(`${file}: the name in the bar does not lead to ${HOME}`);
+  const docs = new RegExp(`<a class="VPLink link[^"]*VPNavBarMenuLink[^"]*" aria-current="${current}" href="${DOCS_HOME}" target="_self"`);
+  if (!docs.test(html)) out.push(`${file}: the bar has no link "Docs" to ${DOCS_HOME} marked ${current}`);
+  return out;
+}
+
+// `dir` holds the pages of the documentation and its 404.html.
+export function sharedBarsProblems(dir, topics) {
+  const pages = topics.map(({ id }) => (id === 'index' ? 'index.html' : `${id}.html`));
+  const found = pages.flatMap((file) => {
+    const html = readIn(dir, file) ?? '';
+    return [...barsProblems(html, file), ...barLinkProblems(html, file)];
+  });
+  return [...found, ...barsProblems(readIn(dir, '404.html') ?? '', '404.html', toolBar('docs', 'true'))];
+}
+
 const readIn = (dir, name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : null);
 
 // `dir` holds the pages, which lie under DOCS_PATH on the host.
@@ -115,7 +136,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const repository = fileURLToPath(new URL('../', import.meta.url));
   const dates = changedOn(repository, 'docs');
   const added = addedOn(repository, 'docs');
-  const inner = siteProblems(join(dir, DOCS_PATH), topics, dates, { added });
+  const pages = join(dir, DOCS_PATH);
+  const inner = [...siteProblems(pages, topics, dates, { added }), ...sharedBarsProblems(pages, topics)];
   const under = inner.map((problem) => `${DOCS_PATH.slice(1)}/${problem}`);
   const found = [...problems(dir, card), ...namedProblems(dir), ...rootProblems(dir), ...under];
   if (found.length > 0) {

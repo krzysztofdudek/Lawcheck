@@ -2,7 +2,9 @@
   --head: 'Archivo', 'Archivo stand-in', 'Arial Black', sans-serif;
   --text: 'Inter', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  /* The height of the bar the sizes of the first screen were fitted with. --svh is a hundredth of what the two bars of chrisdudek.com leave of the window in its place. */
   --bar: clamp(48px, 3.4vw, 96px);
+  --svh: calc((100svh - var(--cd-bar) - var(--cd-tool-bar) + var(--bar)) / 100);
   --tick: max(6px, .42vw);
   --side: clamp(16px, 3.4vw, 88px);
   --split: calc(2 * var(--side));
@@ -34,17 +36,12 @@ h2 code, h3 code { font: inherit; letter-spacing: inherit; background: none; pad
 p code:not(.short) { display: inline-block; max-width: 100%; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--white); border-radius: 2px; }
 main:focus { outline: none; }
-.skip { position: absolute; left: -99em; top: 0; z-index: 9; background: var(--ink); color: var(--white); padding: .8em 1.2em; }
-.skip:focus { left: 0; }
+
+/* In a tall window the width holds the type too, so the page needs more than the bars' own height back. */
+@media (max-aspect-ratio: 6/5) { :root { --svh: calc((100svh - var(--cd-bar) - var(--cd-tool-bar) + var(--bar) - 60px) / 100); } }
 
 /* The first screen. On a phone the headline and the three fields fill it, and the line that says what Lawcheck is comes next. */
-.bar { display: flex; justify-content: space-between; align-items: center; height: var(--bar); padding: 4px var(--side) 0; font-size: max(1rem, 1.1vw); }
-.bar a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; text-decoration: none; font-weight: 550; }
-.bar a:hover { text-decoration: underline; }
-.bar nav { display: flex; gap: clamp(0px, 10vw - 36px, max(28px, 2vw)); margin-right: -6px; }
-.bar nav a { padding-inline: 6px; }
-.bar .name { font: 800 1.2em/1 var(--head); letter-spacing: -.02em; }
-h1 { font-weight: 850; letter-spacing: -.045em; line-height: 1.09; font-size: min(10.5vw, 5.8svh); padding: clamp(6px, 3svh - 12px, 14px) var(--side) clamp(9px, 3svh - 9px, 18px); }
+h1 { font-weight: 850; letter-spacing: -.045em; line-height: 1.09; font-size: min(10.5vw, calc(5.8 * var(--svh))); padding: clamp(6px, calc(3 * var(--svh)) - 12px, 14px) var(--side) clamp(9px, calc(3 * var(--svh)) - 9px, 18px); }
 .first h1 { white-space: nowrap; }
 h1 .wide { display: none; }
 h1 b { display: inline-block; font-weight: 900; line-height: .86; padding: .03em .18em .01em .12em; background: var(--red); color: var(--white); }
@@ -53,7 +50,7 @@ h1 b { display: inline-block; font-weight: 900; line-height: .86; padding: .03em
 .may::before { content: 'may' / ''; }
 .may::after { content: ''; position: absolute; left: -.03em; right: -.07em; top: .54em; border-top: .11em solid var(--red); transform: rotate(-3deg); transform-origin: left; }
 
-.view { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(max-content, 1fr); min-height: calc(100svh - var(--bar)); }
+.view { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(max-content, 1fr); min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar)); }
 .story { display: grid; }
 .field { position: relative; padding: clamp(3.2rem, 7vw, 8.5rem) var(--side); }
 .rule { background: var(--yellow); }
@@ -64,30 +61,30 @@ h1 b { display: inline-block; font-weight: 900; line-height: .86; padding: .03em
 .model { background: var(--lilac); }
 .white { background: var(--white); }
 .code :focus-visible, .end :focus-visible { outline-color: var(--white); box-shadow: 0 0 0 3px var(--ink); }
-.story .field { display: flex; flex-direction: column; gap: clamp(6px, 2.4svh - 9px, 14px); padding: clamp(7px, 2.9svh - 11px, 20px) var(--side) clamp(9px, 2.2svh - 5px, 24px); }
-.story h2 { font-size: min(6.7vw, 3.75svh); font-weight: 800; line-height: 1.05; letter-spacing: -.035em; }
+.story .field { display: flex; flex-direction: column; gap: clamp(6px, calc(2.4 * var(--svh)) - 9px, 14px); padding: clamp(7px, calc(2.9 * var(--svh)) - 11px, 20px) var(--side) clamp(9px, calc(2.2 * var(--svh)) - 5px, 24px); }
+.story h2 { font-size: min(6.7vw, calc(3.75 * var(--svh))); font-weight: 800; line-height: 1.05; letter-spacing: -.035em; }
 .thing { --in: .9rem; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .2em; padding: .5rem var(--in); border-radius: 10px; min-width: 0; }
 .tag { display: none; font: 600 max(.875rem, 1.15vw)/1.3 var(--mono); letter-spacing: -.03em; white-space: nowrap; margin: 0 calc(-1 * var(--in)) var(--low, 0); padding: .7em var(--in); }
 .story .thing > p { max-width: none; }
-.thing .big { font: 750 min(7.2vw, 3.55svh)/1.16 var(--text); word-spacing: .05em; letter-spacing: -.022em; text-wrap: balance; }
+.thing .big { font: 750 min(7.2vw, calc(3.55 * var(--svh)))/1.16 var(--text); word-spacing: .05em; letter-spacing: -.022em; text-wrap: balance; }
 .note { background: var(--white); border-radius: 2px; transform: rotate(-.8deg); box-shadow: 0 5px 0 var(--ink-12); }
 .note .tag { background: var(--ink-6); }
 .file, .code > .paper { position: relative; background: var(--file); }
 .file::after, .code > .paper::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--white-18); border-radius: inherit; pointer-events: none; }
 .file { justify-content: flex-start; padding-block: 0; overflow: hidden; }
 .file .tag, .refused .tag { background: var(--white-12); }
-.file .line { display: flex; align-items: first baseline; gap: .6em; margin: 0 calc(-1 * var(--in)); padding: .4em var(--in); background: var(--red-32); border-left: var(--tick) solid var(--red); font: 700 min(5.2vw, 3.1svh)/1.25 var(--mono); letter-spacing: -.02em; }
+.file .line { display: flex; align-items: first baseline; gap: .6em; margin: 0 calc(-1 * var(--in)); padding: .4em var(--in); background: var(--red-32); border-left: var(--tick) solid var(--red); font: 700 min(5.2vw, calc(3.1 * var(--svh)))/1.25 var(--mono); letter-spacing: -.02em; }
 .at { color: var(--blush); font-weight: 500; }
 .file .line code { background: none; padding: 0; font-size: 1em; font-weight: inherit; }
-.say { font: 600 max(14px, min(4.2vw, 2.2svh))/1.3 var(--text); margin-block: auto; padding-block: .5rem; color: var(--white); }
+.say { font: 600 max(14px, min(4.2vw, calc(2.2 * var(--svh))))/1.3 var(--text); margin-block: auto; padding-block: .5rem; color: var(--white); }
 .refused { background: var(--file); color: var(--white); }
 .refused .big { display: flex; align-items: center; gap: .4em; }
 .cross { position: relative; flex: none; width: .82em; height: .82em; margin-left: -.05em; }
 .cross::before, .cross::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; margin-top: -.1em; border-top: .2em solid var(--red); transform: rotate(45deg); }
 .cross::after { transform: rotate(-45deg); }
-.reason { font-size: max(14px, min(4.2vw, 2.2svh)); line-height: 1.3; font-weight: 500; color: var(--blush); }
+.reason { font-size: max(14px, min(4.2vw, calc(2.2 * var(--svh)))); line-height: 1.3; font-weight: 500; color: var(--blush); }
 
-.what { display: grid; gap: .8rem; padding: clamp(.5rem, 1.4svh, .9rem) var(--side) 1rem; }
+.what { display: grid; gap: .8rem; padding: clamp(.5rem, calc(1.4 * var(--svh)), .9rem) var(--side) 1rem; }
 .what .is { font-size: clamp(.9rem, 4.25vw, 1rem); font-weight: 550; line-height: 1.35; max-width: 40em; text-wrap: balance; }
 
 .copy { display: flex; align-items: stretch; font-size: clamp(.875rem, 3.75vw, .95rem); background: var(--file); color: var(--white); border-radius: 10px; min-width: 0; }
@@ -234,7 +231,7 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 .links { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: .4rem 0 0 -.4rem; }
 .links a { flex: 0 0 calc(50% - .6rem); display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding-inline: .4rem; color: var(--white); font-weight: 600; }
 
-.lost { min-height: 100svh; display: grid; grid-template-rows: auto 1fr; }
+.lost { min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar)); display: grid; grid-template-columns: minmax(0, 1fr); }
 .lost .field { display: flex; flex-direction: column; justify-content: center; gap: 1.6rem; }
 .lost h1 { padding: 0; font-size: clamp(3rem, 11vw, 11rem); }
 .lost .links a { color: inherit; font-size: 1.2rem; }
@@ -251,7 +248,6 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 }
 @media (max-width: 299px) {
   .short { white-space: normal; }
-  .bar nav a:not(:nth-child(2)) { display: none; }
   .story, .steps > li, .two, .limits, .limits li, .facts { grid-template-columns: minmax(0, 1fr); }
   .made .links { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .way > div { --dot: 1.9rem; padding-left: calc(var(--dot) + .7rem); }
@@ -261,7 +257,7 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 
 /* A phone has room for the line that says what Lawcheck is, and a tall one for the install command as well. */
 @media (max-width: 559px) {
-  .story .field:first-child { padding-bottom: clamp(13px, 2.1svh, 24px); }
+  .story .field:first-child { padding-bottom: clamp(13px, calc(2.1 * var(--svh)), 24px); }
   /* Code takes the whole width of a phone, so fewer of its lines break. */
   .paper { --edge: calc(var(--side) - var(--tick)); margin-inline: calc(-1 * var(--side)); border-radius: 0; }
   .paper::after { border-width: 2px 0 !important; }
@@ -272,11 +268,11 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 }
 @media (min-width: 340px) and (max-width: 559px) and (min-height: 620px) and (max-height: 759px) {
   :root { --bar: 44px; }
-  h1 { font-size: 5.2svh; padding-block: 5px 11px; }
-  .story h2 { font-size: 3.45svh; }
-  .thing .big { font-size: 3.3svh; }
-  .file .line { font-size: 2.95svh; padding-block: .32em; }
-  .view { min-height: calc(100svh - var(--bar) - 7.9rem); }
+  h1 { font-size: calc(5.2 * var(--svh)); padding-block: 5px 11px; }
+  .story h2 { font-size: calc(3.45 * var(--svh)); }
+  .thing .big { font-size: calc(3.3 * var(--svh)); }
+  .file .line { font-size: calc(2.95 * var(--svh)); padding-block: .32em; }
+  .view { min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar) - 7.9rem); }
   .again { display: none; }
   .what { gap: .6rem; padding-top: .55rem; }
   .what .is { font-size: .9rem; line-height: 1.3; }
@@ -285,7 +281,7 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
   .note, .refused { padding-block: .45rem; }
   .say { padding-block: .35rem; }
 }
-@media (min-width: 340px) and (max-width: 559px) and (min-height: 760px) { .view { min-height: calc(100svh - var(--bar) - 9.8rem); } }
+@media (min-width: 340px) and (max-width: 559px) and (min-height: 760px) { .view { min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar) - 9.8rem); } }
 
 /* An upright tablet: the fields are bands, with the heading beside its object. */
 @media (min-width: 560px) {
@@ -295,23 +291,23 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
   .many { flex-direction: row; }
   .many button { border-width: 0 0 0 2px; border-radius: 0 10px 10px 0; }
   .links a, .tabs label { flex: none; }
-  h1 { font-size: min(10.7vw, 9.4svh); line-height: 1.07; padding-block: max(.9svh, 4.4svh - 30px) 1.8svh; }
-  .first { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(max-content, 1fr) auto; min-height: calc(100svh - var(--bar)); }
+  h1 { font-size: min(10.7vw, calc(9.4 * var(--svh))); line-height: 1.07; padding-block: max(calc(.9 * var(--svh)), calc(4.4 * var(--svh)) - 30px) calc(1.8 * var(--svh)); }
+  .first { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(max-content, 1fr) auto; min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar)); }
   .view { min-height: 0; }
   .story { grid-auto-rows: 1fr; }
-  .story .field { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch; gap: 0 3vw; padding-block: clamp(8px, 1.8svh, 40px); }
-  .story h2 { font-size: min(6.8vw, 5.5svh); align-self: center; }
-  .thing { --in: 3vw; --low: 1svh; padding-block: 0 var(--low); gap: 0; border-radius: 14px; overflow: hidden; }
+  .story .field { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch; gap: 0 3vw; padding-block: clamp(8px, calc(1.8 * var(--svh)), 40px); }
+  .story h2 { font-size: min(6.8vw, calc(5.5 * var(--svh))); align-self: center; }
+  .thing { --in: 3vw; --low: calc(1 * var(--svh)); padding-block: 0 var(--low); gap: 0; border-radius: 14px; overflow: hidden; }
   .thing > .big { margin-block: auto; }
   .note { border-radius: 3px; }
   .tag { display: block; font-size: max(.875rem, 1.75vw); padding-block: .4em; }
-  .thing .big { font-size: min(4.95vw, 3.9svh); }
-  .file .line { font-size: min(2.95vw, 3svh); padding-block: .5em; margin-block: auto; }
-  .say { font-size: min(2.9vw, 2.2svh); margin-top: 0; padding: 0; }
-  .reason { font-size: max(15px, min(2.7vw, 2.05svh)); margin-bottom: auto; }
+  .thing .big { font-size: min(4.95vw, calc(3.9 * var(--svh))); }
+  .file .line { font-size: min(2.95vw, calc(3 * var(--svh))); padding-block: .5em; margin-block: auto; }
+  .say { font-size: min(2.9vw, calc(2.2 * var(--svh))); margin-top: 0; padding: 0; }
+  .reason { font-size: max(15px, min(2.7vw, calc(2.05 * var(--svh)))); margin-bottom: auto; }
   .refused .big { margin-bottom: .2em; }
   .thing.file { padding-bottom: 0; }
-  .what { --pad: clamp(.9rem, 3.8svh - 24px, 2.4rem); gap: clamp(.75rem, 3svh - 20px, 1.4rem); padding-block: var(--pad); }
+  .what { --pad: clamp(.9rem, calc(3.8 * var(--svh)) - 24px, 2.4rem); gap: clamp(.75rem, calc(3 * var(--svh)) - 20px, 1.4rem); padding-block: var(--pad); }
   .what .is { font-size: max(1.0625rem, 2.7vw); line-height: 1.3; max-width: none; }
   .what .copy { font-size: max(1rem, 2.15vw); }
   .chapters, .ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -323,39 +319,39 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 }
 
 @media (min-width: 560px) and (min-aspect-ratio: 7/10) {
-  h1 { font-size: min(10vw, 9.2svh); padding-block: max(.9svh, 4.4svh - 36px) 2svh; }
-  .thing { --low: .45svh; }
+  h1 { font-size: min(10vw, calc(9.2 * var(--svh))); padding-block: max(calc(.9 * var(--svh)), calc(4.4 * var(--svh)) - 36px) calc(2 * var(--svh)); }
+  .thing { --low: calc(.45 * var(--svh)); }
   .file .line { padding-block: .36em; }
   .tag { padding-block: .3em; }
   .refused .big { font-size: 4.6vw; }
-  .story .field { padding-block: max(1.2svh, min(2.4vw, 100svh - 128vw)); }
+  .story .field { padding-block: max(calc(1.2 * var(--svh)), min(2.4vw, calc(100 * var(--svh)) - 128vw)); }
   .refused .big { margin-bottom: .14em; }
-  .reason { font-size: max(15px, min(2.35vw, 1.9svh)); }
+  .reason { font-size: max(15px, min(2.35vw, calc(1.9 * var(--svh)))); }
 }
 
 /* A screen wider than tall: three columns. */
 @media (min-width: 560px) and (min-aspect-ratio: 6/5) {
   /* The height that a screen of this width has over one of 16:9. The space around the headline takes most of it, so the fields stay full. */
-  .first { --air: max(0px, 100svh - 56vw); }
-  h1 { font-size: min(.085 * (100vw - 2 * var(--side)), 14.2svh); line-height: 1; padding-block: calc(3.2svh + .13 * var(--air)) calc(3.6svh + .17 * var(--air)); }
+  .first { --air: max(0px, calc(100 * var(--svh)) - 56vw); }
+  h1 { font-size: min(.085 * (100vw - 2 * var(--side)), calc(14.2 * var(--svh))); line-height: 1; padding-block: calc(calc(3.2 * var(--svh)) + .13 * var(--air)) calc(calc(3.6 * var(--svh)) + .17 * var(--air)); }
   h1 .tall { display: none; }
   h1 .wide { display: inline; }
   .story { --card: calc((100% - 2 * var(--side) - 8vw) / 3); grid-template-columns: calc(var(--card) + var(--side) + 2vw) calc(var(--card) + 4vw) minmax(0, 1fr); }
-  .story .field { display: flex; gap: min(2.6svh, 1.8vw); padding: min(2.6svh, 2.2vw) 2vw min(3.4svh, 2.8vw); }
+  .story .field { display: flex; gap: min(calc(2.6 * var(--svh)), 1.8vw); padding: min(calc(2.6 * var(--svh)), 2.2vw) 2vw min(calc(3.4 * var(--svh)), 2.8vw); }
   .story .field:first-child { padding-left: var(--side); }
   .story .field:last-child { padding-right: var(--side); }
-  .story h2 { font-size: min(2.8vw, 5.6svh); align-self: start; white-space: nowrap; }
-  .thing { --in: 1.6vw; --low: min(1.6svh, 1vw); padding-block: 0 var(--low); }
+  .story h2 { font-size: min(2.8vw, calc(5.6 * var(--svh))); align-self: start; white-space: nowrap; }
+  .thing { --in: 1.6vw; --low: min(calc(1.6 * var(--svh)), 1vw); padding-block: 0 var(--low); }
   .tag { font-size: max(.875rem, 1.15vw); padding-block: .7em; }
   .note { padding-right: .7vw; }
   .note .tag { margin-right: -.7vw; }
-  .thing .big { font-size: min(2.94vw, 6.4svh); line-height: 1.22; }
-  .file .line { font-size: min(2.65vw, 4.7svh); padding-block: .42em; }
-  .say { font-size: max(14px, min(1.9vw, 3.4svh)); }
-  .refused .big { gap: .35em; margin-bottom: .45em; font-size: min(2.8vw, 5.9svh); }
-  .reason { font-size: max(14px, min(1.62vw, 3svh)); }
-  .what { grid-template-columns: minmax(0, 1fr) minmax(calc((100% - 8vw) / 3), max-content); align-items: center; gap: 3vw; padding-block: calc(min(2.4svh, 1.7vw) + .07 * var(--air)); }
-  .what .is { font-size: max(1.0625rem, min(1.6vw, 2.9svh)); }
+  .thing .big { font-size: min(2.94vw, calc(6.4 * var(--svh))); line-height: 1.22; }
+  .file .line { font-size: min(2.65vw, calc(4.7 * var(--svh))); padding-block: .42em; }
+  .say { font-size: max(14px, min(1.9vw, calc(3.4 * var(--svh)))); }
+  .refused .big { gap: .35em; margin-bottom: .45em; font-size: min(2.8vw, calc(5.9 * var(--svh))); }
+  .reason { font-size: max(14px, min(1.62vw, calc(3 * var(--svh)))); }
+  .what { grid-template-columns: minmax(0, 1fr) minmax(calc((100% - 8vw) / 3), max-content); align-items: center; gap: 3vw; padding-block: calc(min(calc(2.4 * var(--svh)), 1.7vw) + .07 * var(--air)); }
+  .what .is { font-size: max(1.0625rem, min(1.6vw, calc(2.9 * var(--svh)))); }
   .what .copy { font-size: max(.875rem, 1.12vw); letter-spacing: -.02em; }
   .what .copy pre { padding-inline: 1.6vw .4em; }
   .what .copy button { min-width: min(5em, 5.4vw); }
@@ -363,23 +359,23 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
 
 /* A low screen, such as a phone on its side or a small window: the headline takes one line. */
 @media (min-width: 560px) and (min-aspect-ratio: 2/1), (min-width: 560px) and (max-height: 460px) and (min-aspect-ratio: 6/5) {
-  h1 { font-size: min(4.5vw, 17svh); padding-block: 1.6svh 3.2svh; }
+  h1 { font-size: min(4.5vw, calc(17 * var(--svh))); padding-block: calc(1.6 * var(--svh)) calc(3.2 * var(--svh)); }
   h1 .wide { display: none; }
 }
 @media (min-width: 560px) and (max-height: 460px) and (min-aspect-ratio: 6/5) {
-  .view { min-height: calc(100svh - var(--bar) - 4.4rem); }
-  .refused .big { gap: .4em; font-size: min(2.75vw, 7.4svh); }
+  .view { min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar) - 4.4rem); }
+  .refused .big { gap: .4em; font-size: min(2.75vw, calc(7.4 * var(--svh))); }
   .reason { font-size: max(14px, 1.6vw); }
-  h1 { padding-block: 3.2svh 4svh; }
-  .thing { --low: 2svh; }
+  h1 { padding-block: calc(3.2 * var(--svh)) calc(4 * var(--svh)); }
+  .thing { --low: calc(2 * var(--svh)); }
   .tag { padding-block: .4em; }
   .file .line { padding-block: .3em; }
-  .story .field { padding-block: 4svh 5svh; }
+  .story .field { padding-block: calc(4 * var(--svh)) calc(5 * var(--svh)); }
   .what { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 800px) and (max-height: 460px) and (min-aspect-ratio: 6/5) {
-  .view { min-height: calc(100svh - var(--bar) - 5.6rem); }
-  .story .field { padding-block: 2.6svh 3.4svh; }
+  .view { min-height: calc(100svh - var(--cd-bar) - var(--cd-tool-bar) - 5.6rem); }
+  .story .field { padding-block: calc(2.6 * var(--svh)) calc(3.4 * var(--svh)); }
   .what { grid-template-columns: minmax(0, 1fr) auto; gap: 1.2rem; padding-block: .85rem; }
   .what .is { font-size: .9rem; text-wrap: pretty; }
   .what .copy pre { padding-inline: .7em; }
@@ -455,7 +451,7 @@ summary::after { content: ''; --dash: linear-gradient(currentColor 0 0) no-repea
   .may::after, .count i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .count i { border: 1px solid; }
   .count i:not(.reached) { background: none; }
-  .copy button, .skip, .bar nav { display: none; }
+  .copy button { display: none; }
   details > *, .tab { display: block !important; }
   .tab::before { content: attr(data-for); display: block; margin-top: .8rem; font-weight: 700; }
   .tabs label { display: none; }

@@ -3,9 +3,9 @@ import { join, resolve } from 'node:path';
 import { lookAtScreens } from '../../theme/layout/screens.mjs';
 
 const SHAPE = {
-  unseen: '.skip, script',
-  boxes: '.thing, .paper, .copy, .field, .what, .open, .bar, h1',
-  pressed: [['button, summary, label, .bar a, .links a, .tasks a, .copy button', 44]],
+  unseen: '.cd-skip, .cd-hidden, script',
+  boxes: '.thing, .paper, .copy, .field, .what, .open, .cd-row, .cd-foot, h1',
+  pressed: [['button, summary, label, .cd-row a, .cd-foot a, .links a, .tasks a, .copy button', 44]],
   blocks: 'h1, h2, h3, p, dt, dd, summary, .tasks a',
   fields: '.field',
   things: '.thing, .paper, .copy, .count, .tabs, img',

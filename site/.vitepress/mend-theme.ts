@@ -7,6 +7,9 @@ interface Patch {
 }
 
 const PATCHES: Patch[] = [
+  // The pages have the skip link of chrisdudek.com, which stands before both bars and leads to #main, also on a page the app finds missing.
+  { file: /[\\/]theme-default[\\/]Layout\.vue$/, from: /\n\s*<VPSkipLink \/>/, to: '' },
+  { file: /[\\/]theme-default[\\/]NotFound\.vue$/, from: /<div class="NotFound">([\s\S]*)<\/div>(\s*<\/template>)/, to: '<main id="main" tabindex="-1" class="NotFound">$1</main>$2' },
   // The theme sets each sidebar group's name in an h2, and the sidebar comes before the page in the document, so the first heading of a page would be the group's name and not its h1.
   {
     file: /[\\/]VPSidebarItem\.vue$/,
@@ -32,7 +35,7 @@ const PATCHES: Patch[] = [
     to: '$1$2      ref="navEl"\n',
   },
   // The theme's <main> holds the text alone, and here the title of the page stands in the band above the text, so <main> takes in the band.
-  { file: /[\\/]VPDoc\.vue$/, from: /<div\n {4}class="VPDoc"/, to: '<main\n    class="VPDoc"' },
+  { file: /[\\/]VPDoc\.vue$/, from: /<div\n {4}class="VPDoc"/, to: '<main\n    id="main"\n    tabindex="-1"\n    class="VPDoc"' },
   { file: /[\\/]VPDoc\.vue$/, from: /<main class="main">([\s\S]*?)<\/main>/, to: '<div class="main">$1</div>' },
   { file: /[\\/]VPDoc\.vue$/, from: /(<slot name="doc-bottom" \/>\n) {2}<\/div>/, to: '$1  </main>' },
   // The search box calls itself a button with a list of options inside, and each option holds a link. A screen reader then finds no link and no field in it.
