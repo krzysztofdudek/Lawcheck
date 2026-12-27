@@ -27,7 +27,9 @@ For the rewrite to work, these things must stay true here:
 
 A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
 
-The path stands in `../theme/address.mjs`. When it changes, change it there, in `public/vercel.json`, in the tests that name it, and ask for the rewrite on chrisdudek.com to change in the same release. Until both are live, the page at the old path of chrisdudek.com answers with a 404.
+The path stands in `../theme/address.mjs`. When it changes, change it there and in `public/vercel.json`, README.md, CONTRIBUTING.md, `homepage` of `package.json` and of the three plugin manifests, `film/publish.mjs`, `src/output/sarif.ts`, this file and the tests that name it.
+
+The rewrite on chrisdudek.com must answer before lawcheck.dev redirects to it. A release deploys this folder by itself, so check the new address before you merge a change of it. Until both sides are live, `/` of lawcheck.dev leads to a 404.
 
 ## The files
 
