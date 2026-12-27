@@ -15,9 +15,9 @@ chrisdudek.com is the author's own site, and its address of this page is the can
 
 There are two because one rule with `:path*` would ask lawcheck.dev for the bare path with a slash at the end. A rewrite is no redirect. The server of chrisdudek.com reads the page from lawcheck.dev, and the reader stays on chrisdudek.com. A deploy of the landing page therefore changes what that address shows, and chrisdudek.com needs no deploy of its own.
 
-`/` of lawcheck.dev redirects to the page with a 307, the line `permanent` of its rule in `public/vercel.json`. Every other address of lawcheck.dev answers itself. Its sitemap lists no page.
+`/` of lawcheck.dev redirects to the page with a 307, the line `permanent` of its rule in `public/vercel.json`. Every other address of lawcheck.dev answers as it did before: the files themselves, and the old paths of the documentation with a redirect to docs.lawcheck.dev. Its sitemap lists no page.
 
-For that, these things must stay true here:
+For the rewrite to work, these things must stay true here:
 
 - The build puts the page at `toolbox/lawcheck/index.html`, with its fonts, icons, card and the stills of the tutorial under the same folder.
 - Every address the page and `404.html` load or link starts with `/toolbox/lawcheck`, or names a whole other host. The page lives without a slash at its end, because chrisdudek.com redirects an address with one, so a relative address would point at `/toolbox/`.
