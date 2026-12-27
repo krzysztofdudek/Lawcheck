@@ -69,7 +69,7 @@ export function sarifLog(findings: readonly SarifFinding[], codes: ReadonlySet<s
     version: '2.1.0',
     runs: [
       {
-        tool: { driver: { name: 'Lawcheck', semanticVersion: tool.version, informationUri: 'https://lawcheck.dev', rules } },
+        tool: { driver: { name: 'Lawcheck', semanticVersion: tool.version, informationUri: 'https://chrisdudek.com/toolbox/lawcheck', rules } },
         results,
       },
     ],

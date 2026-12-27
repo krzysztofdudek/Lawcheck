@@ -107,7 +107,7 @@ test('test 2498: the landing page gives a search engine the day its words last c
   const { texts } = site();
   const { date } = dated();
   assert.deepEqual(dateProblems(texts['index.html']!, dated()), []);
-  assert.ok(texts['sitemap.xml']!.includes(`<loc>https://lawcheck.dev/</loc><lastmod>${date}</lastmod>`));
+  assert.ok(!texts['sitemap.xml']!.includes('<loc>'), 'the sitemap of the host lists no page that redirects');
   assert.ok(texts['index.html']!.includes(`"dateModified":"${date}"`));
   const said = (body: string): string => wordsOf(`<html><head><title>x</title></head><body>${body}</body></html>`);
   assert.equal(said('<h1>Your <b>rules</b>.</h1><p>One</p><style>a{}</style><script>b()</script>'), 'Your rules. One');
@@ -119,10 +119,8 @@ test('test 2498: the landing page gives a search engine the day its words last c
   const stale = ['the words of the page changed since site/landing/words.json was written: run node site/landing/date.mjs, which writes the date of today'];
   assert.deepEqual(dateProblems(html.replace('Made', 'Built'), at), stale);
   assert.deepEqual(dateProblems(html, { ...at, date: 'today' }), stale);
-  await inTemp((dir) => {
-    writeFileSync(join(dir, 'sitemap.xml'), texts['sitemap.xml']!.replace(date, '2026-01-01'));
-    assert.deepEqual(dayProblems(dir, texts['index.html']!), [`sitemap.xml does not say that the page changed on ${date}`]);
-  });
+  assert.deepEqual(dayProblems(texts['index.html']!), []);
+  assert.deepEqual(dayProblems(texts['index.html']!.replace(`"dateModified":"${date}"`, '"dateModified":"2026-01-01"')), [`the JSON-LD does not say that the page changed on ${date}`]);
 });
 
 test('test 2499: the build sets the text of the landing page with curly apostrophes, short commands, options and names with a hyphen that stay on one line, and no lone short word in a last line, leaves code and tags as they are, and gives its questions to a search engine as plain text', () => {

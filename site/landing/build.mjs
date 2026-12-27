@@ -49,8 +49,8 @@ function assetBase() {
   return `${PATH}/assets/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)}/`;
 }
 
-const sitemap = (date) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HOME}</loc><lastmod>${date}</lastmod></url></urlset>\n`;
+// The one page of this host has its address on another one, and `/` redirects there, so the sitemap of this host lists nothing.
+const SITEMAP = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>\n';
 
 // Every text of the site by its path.
 export function site() {
@@ -62,6 +62,7 @@ export function site() {
     early: earlyTags(files.map(({ to }) => `/${to}`), sheet),
     head: '{{head}}',
     path: PATH,
+    home: HOME,
   };
   const pages = filled(Object.fromEntries(PAGES.map((name) => [name, read(name)])), { ...factParts(shown), ...own });
   const index = typeset(pages['index.html']);
@@ -70,7 +71,7 @@ export function site() {
       ...pages,
       'index.html': index.replace('{{head}}', () => headTags(shown, questionsOf(index), date)),
       'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${HOST}sitemap.xml\n`,
-      'sitemap.xml': sitemap(date),
+      'sitemap.xml': SITEMAP,
     },
     fonts: files,
   };

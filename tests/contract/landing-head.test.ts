@@ -21,14 +21,14 @@ import { cardTags, pages, png, read } from './landing-bench.ts';
 test('test 891: the card of the landing page and of the documentation is a PNG of 1200 by 630 pixels under 300 KB that the pages name by its full address with its text, and each fault planted in the file or in a page is named (control)', () => {
   const card = readFileSync(join(ROOT, 'site/landing/public/og.png'));
   assert.deepEqual(pngProblems(card), []);
-  assert.equal(CARD.url, 'https://lawcheck.dev/og.png');
+  assert.equal(CARD.url, 'https://chrisdudek.com/toolbox/lawcheck/og.png');
   const tags = cardTags();
   assert.deepEqual(cardProblems(tags, 'p'), []);
   assert.deepEqual(pngProblems(png(1200, 630)), []);
   assert.deepEqual(pngProblems(png(1200, 600)), ['og.png is 1200 by 600, not 1200 by 630']);
   assert.deepEqual(pngProblems(png(1200, 630, 300 * 1024)), ['og.png has 307200 bytes, not under 307200']);
   assert.deepEqual(pngProblems(Buffer.from('GIF89a and more')), ['og.png is not a PNG file']);
-  assert.deepEqual(cardProblems(tags.replace('https://lawcheck.dev/og.png', '/og.png'), 'p'), [`p: og:image is ["/og.png"], not "https://lawcheck.dev/og.png" once`]);
+  assert.deepEqual(cardProblems(tags.replace('https://chrisdudek.com/toolbox/lawcheck/og.png', '/og.png'), 'p'), [`p: og:image is ["/og.png"], not "https://chrisdudek.com/toolbox/lawcheck/og.png" once`]);
   assert.deepEqual(cardProblems(tags.replace(/<meta property="og:image:alt"[^>]*>/, ''), 'p'), [`p: og:image:alt is [], not ${JSON.stringify(CARD.alt)} once`]);
   assert.deepEqual(cardProblems(tags.replace('summary_large_image', 'summary'), 'p'), ['p: twitter:card is ["summary"], not summary_large_image once']);
   assert.deepEqual(cardProblems(tags + tags, 'p').length, 6);
@@ -319,18 +319,18 @@ const ld = (graph: unknown[]): string => `<script type="application/ld+json">${J
 
 test('test 1513: the JSON-LD of the landing page names the WebSite, the WebPage, the SoftwareApplication and the FAQPage by their ids and ties them to each other, the tool with an image, its author the Person of chrisdudek.com, and the questions in the words the page shows; each page of the documentation names its WebSite and a TechArticle about the tool by the same author; each fault planted is named (control)', () => {
   assert.deepEqual(AUTHOR, PERSON);
-  const ref = (name: string) => ({ '@id': `https://lawcheck.dev/#${name}` });
+  const ref = (name: string) => ({ '@id': `https://chrisdudek.com/toolbox/lawcheck#${name}` });
   const author = { '@id': PERSON['@id'] };
   const website = { '@type': 'WebSite', ...ref('website') };
   const webPage = { '@type': 'WebPage', ...ref('page'), isPartOf: ref('website'), mainEntity: ref('software'), author };
-  const application = { '@type': 'SoftwareApplication', ...ref('software'), isPartOf: ref('website'), image: 'https://lawcheck.dev/og.png', author };
+  const application = { '@type': 'SoftwareApplication', ...ref('software'), isPartOf: ref('website'), image: 'https://chrisdudek.com/toolbox/lawcheck/og.png', author };
   const source = { '@type': 'SoftwareSourceCode', author };
   const faq = { '@type': 'FAQPage', ...ref('questions'), isPartOf: ref('page'), mainEntity: [{ '@type': 'Question', name: 'Does it call a model?', acceptedAnswer: { '@type': 'Answer', text: 'No, it reads code.' } }] };
   const asked = '<div class="asked"><details><summary><h3>Does it call a model?</h3></summary><p>No, it <b>reads</b> code.</p></details></div>';
   const graph = (changed: { website?: object; webPage?: object; application?: object; faq?: object; person?: object } = {}, body = asked): string[] =>
     graphProblems(ld([{ ...website, ...changed.website }, { ...webPage, ...changed.webPage }, { ...application, ...changed.application }, source, { ...PERSON, ...changed.person }, { ...faq, ...changed.faq }]) + body);
   assert.deepEqual(graph(), []);
-  assert.deepEqual(graph({ website: { '@id': undefined }, application: { isPartOf: undefined } }), ['the WebSite of the JSON-LD has the @id undefined, not https://lawcheck.dev/#website', 'the SoftwareApplication of the JSON-LD does not name the WebSite as its isPartOf']);
+  assert.deepEqual(graph({ website: { '@id': undefined }, application: { isPartOf: undefined } }), ['the WebSite of the JSON-LD has the @id undefined, not https://chrisdudek.com/toolbox/lawcheck#website', 'the SoftwareApplication of the JSON-LD does not name the WebSite as its isPartOf']);
   assert.deepEqual(graph({ webPage: { mainEntity: undefined, author: undefined } }), ['the WebPage of the JSON-LD does not name the SoftwareApplication as its mainEntity', 'the WebPage of the JSON-LD does not name https://chrisdudek.com/#person as its author']);
   assert.deepEqual(graph({ application: { image: undefined }, person: { sameAs: [] } }), ['the SoftwareApplication of the JSON-LD has no image', 'the SoftwareApplication of the JSON-LD: the author\'s sameAs does not hold https://github.com/krzysztofdudek']);
   assert.deepEqual(graph({ application: { author: { ...PERSON, '@id': undefined } } }), ['the SoftwareApplication of the JSON-LD: the author\'s @id is undefined, not "https://chrisdudek.com/#person"']);
@@ -342,11 +342,11 @@ test('test 1513: the JSON-LD of the landing page names the WebSite, the WebPage,
   assert.deepEqual(graphProblems(''), ['index.html has 0 JSON-LD blocks, not one']);
 
   const docsSite = { '@type': 'WebSite', '@id': 'https://docs.lawcheck.dev/#website' };
-  const article = { '@type': 'TechArticle', headline: 'Install', description: 'Lawcheck is one program.', url: 'https://docs.lawcheck.dev/install.html', inLanguage: 'en', isPartOf: { '@id': 'https://docs.lawcheck.dev/#website' }, about: { '@id': 'https://lawcheck.dev/#software' }, author: PERSON };
+  const article = { '@type': 'TechArticle', headline: 'Install', description: 'Lawcheck is one program.', url: 'https://docs.lawcheck.dev/install.html', inLanguage: 'en', isPartOf: { '@id': 'https://docs.lawcheck.dev/#website' }, about: { '@id': 'https://chrisdudek.com/toolbox/lawcheck#software' }, author: PERSON };
   const page = (graph: unknown[]): string => `<html lang="en"><head><meta name="description" content="Lawcheck is one program."><link rel="canonical" href="https://docs.lawcheck.dev/install.html"><meta property="og:title" content="Install | Lawcheck docs">${ld(graph)}</head></html>`;
   assert.deepEqual(articleProblems(page([docsSite, article]), 'install.html'), []);
   assert.deepEqual(articleProblems(page([docsSite, { ...article, headline: 'Setup', inLanguage: 'pl' }]), 'install.html'), ['install.html: the TechArticle\'s headline is "Setup", not "Install"', 'install.html: the TechArticle\'s inLanguage is "pl", not "en"']);
-  assert.deepEqual(articleProblems(page([{ ...docsSite, '@id': 'https://lawcheck.dev/#website' }, { ...article, about: { '@id': 'https://lawcheck.dev/' }, isPartOf: undefined }]), 'install.html'), ['install.html: the WebSite of the JSON-LD has the @id "https://lawcheck.dev/#website", not https://docs.lawcheck.dev/#website', 'install.html: the TechArticle is not part of the WebSite', 'install.html: the TechArticle is not about https://lawcheck.dev/#software']);
+  assert.deepEqual(articleProblems(page([{ ...docsSite, '@id': 'https://chrisdudek.com/toolbox/lawcheck#website' }, { ...article, about: { '@id': 'https://chrisdudek.com/toolbox/lawcheck' }, isPartOf: undefined }]), 'install.html'), ['install.html: the WebSite of the JSON-LD has the @id "https://chrisdudek.com/toolbox/lawcheck#website", not https://docs.lawcheck.dev/#website', 'install.html: the TechArticle is not part of the WebSite', 'install.html: the TechArticle is not about https://chrisdudek.com/toolbox/lawcheck#software']);
   assert.deepEqual(articleProblems(page([docsSite]), 'install.html'), ['install.html: the JSON-LD has no TechArticle']);
   assert.deepEqual(articleProblems(page([docsSite, { ...article, author: { ...PERSON, url: 'https://github.com/krzysztofdudek' } }]), 'install.html'), ['install.html: the TechArticle: the author\'s url is "https://github.com/krzysztofdudek", not "https://chrisdudek.com"']);
 });
@@ -371,7 +371,7 @@ test('test 1515: the X card of a page carries its own title, description, image 
   assert.deepEqual(twitterProblems(tags, 'p'), []);
   assert.deepEqual(twitterProblems(tags.replace(/<meta name="twitter:title"[^>]*>/, ''), 'p'), ['p: twitter:title is [], not once the og:title ["Install | Lawcheck docs"]']);
   assert.deepEqual(twitterProblems(tags.replace('name="twitter:description" content="Lawcheck is one program."', 'name="twitter:description" content="Other."'), 'p'), ['p: twitter:description is ["Other."], not once the og:description ["Lawcheck is one program."]']);
-  assert.deepEqual(twitterProblems(tags.replace('name="twitter:image" content="https://lawcheck.dev/og.png"', 'name="twitter:image" content="/og.png"'), 'p'), ['p: twitter:image is ["/og.png"], not once the og:image ["https://lawcheck.dev/og.png"]']);
+  assert.deepEqual(twitterProblems(tags.replace('name="twitter:image" content="https://chrisdudek.com/toolbox/lawcheck/og.png"', 'name="twitter:image" content="/og.png"'), 'p'), ['p: twitter:image is ["/og.png"], not once the og:image ["https://chrisdudek.com/toolbox/lawcheck/og.png"]']);
   assert.equal(twitterProblems(tags.replace(/<meta name="twitter:image:alt"[^>]*>/, ''), 'p').length, 1);
   assert.equal(twitterProblems(tags + tags, 'p').length, 4);
 });

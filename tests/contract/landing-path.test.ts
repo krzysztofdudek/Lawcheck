@@ -47,3 +47,15 @@ test('test 2508: the host of the landing page redirects and rewrites no address 
   for (const path of under) assert.deepEqual(moved(path), [], path);
   assert.equal(moved('/install').length, 1);
 });
+
+test('test 2509: lawcheck.dev sends a reader of / to https://chrisdudek.com/toolbox/lawcheck with a temporary redirect, answers every other address it had as before, and lists no page in its sitemap (control)', () => {
+  const config = JSON.parse(read('site/landing/public/vercel.json')) as { redirects: Array<Rule & { destination: string; permanent: boolean }> };
+  assert.deepEqual(config.redirects.filter((rule) => matches(rule, '/')), [{ source: '/', destination: 'https://chrisdudek.com/toolbox/lawcheck', permanent: false }]);
+  const served = ['story.png', 'story-tall.png', 'og.png', 'icon.svg', 'icon-192.png', 'apple-touch-icon.png', 'favicon.ico', 'film/x.mp4', 'llms.txt', 'robots.txt', 'sitemap.xml', '404.html', 'no-such-page'];
+  for (const file of served) assert.deepEqual(config.redirects.filter((rule) => matches(rule, `/${file}`)), [], file);
+  for (const old of ['/install', '/install.html', '/docs', '/docs/install', '/index', '/index.html']) {
+    const [rule, ...others] = config.redirects.filter((one) => matches(one, old));
+    assert.ok(rule !== undefined && others.length === 0 && rule.permanent && rule.destination.startsWith('https://docs.lawcheck.dev/'), old);
+  }
+  assert.ok(!site().texts['sitemap.xml']!.includes('<loc>'));
+});

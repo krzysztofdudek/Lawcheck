@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/",
+      "destination": "https://chrisdudek.com/toolbox/lawcheck",
+      "permanent": false
+    },
+    {
       "source": "/index",
       "destination": "https://docs.lawcheck.dev/",
       "permanent": true

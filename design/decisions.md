@@ -1125,4 +1125,6 @@ Krzysztof asked on 2026-12-27 for pages of his tools under `chrisdudek.com/toolb
 - **A visit counts where the reader is.** The script of decision 264 also runs on chrisdudek.com.
 - **The 404 page uses the same addresses.** A missing address below the path gets the 404 page of lawcheck.dev, and its fonts and links must work there too.
 
-What it gives up: the fonts moved from `/assets/` to `/toolbox/lawcheck/assets/`, and a reader of lawcheck.dev loads them once more.
+- **The address on chrisdudek.com is the canonical one,** of the page, its card and its data. The documentation names it too. `/` of lawcheck.dev redirects there, temporarily at first. Every other address of that host answers as before, and the documentation stays at docs.lawcheck.dev.
+
+What it gives up: the fonts moved from `/assets/` to `/toolbox/lawcheck/assets/`. The sitemap of lawcheck.dev lists nothing, so the day the words changed stands in the structured data alone, and no longer in a sitemap as decision 262 said. The page now needs chrisdudek.com to answer: when that site is down, `/` of lawcheck.dev leads nowhere.

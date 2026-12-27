@@ -163,11 +163,14 @@ function versionProblems(index, version) {
 function hostProblems(dir) {
   const out = [];
   if (!(readIn(dir, 'robots.txt') ?? '').includes(`Sitemap: ${HOST}sitemap.xml`)) out.push('robots.txt does not name the sitemap');
-  if (!(readIn(dir, 'sitemap.xml') ?? '').includes(`<loc>${HOME}</loc>`)) out.push(`sitemap.xml does not hold ${HOME}`);
+  const sitemap = readIn(dir, 'sitemap.xml');
+  if (sitemap === null) out.push('sitemap.xml is missing');
+  else if (sitemap.includes('<loc>')) out.push(`sitemap.xml lists an address, and the page stands at ${HOME}`);
   try {
     const vercel = JSON.parse(readIn(dir, 'vercel.json') ?? '');
     const docs = vercel.redirects?.some((redirect) => redirect.destination?.startsWith('https://docs.lawcheck.dev/'));
     if (!docs) out.push('vercel.json has no redirect to docs.lawcheck.dev');
+    if (!vercel.redirects?.some((redirect) => redirect.source === '/' && redirect.destination === HOME)) out.push(`vercel.json has no redirect from / to ${HOME}`);
   } catch {
     out.push('vercel.json is missing or does not parse');
   }
@@ -187,12 +190,12 @@ export function problems(dir, version, chapters = []) {
   return out;
 }
 
-// The day the words of the page last changed stands in words.json, and the sitemap gives that day. A page with the chapters of a private folder is only looked at, never published.
-export function dayProblems(dir, index) {
+// The day the words of the page last changed stands in words.json, and the structured data gives that day. A page with the chapters of a private folder is only looked at, never published.
+export function dayProblems(index) {
   if (process.env.LAWCHECK_FILM_DIR) return [];
   const { date } = dated();
   const out = dateProblems(index, dated());
-  if (!(readIn(dir, 'sitemap.xml') ?? '').includes(`<lastmod>${date}</lastmod>`)) out.push(`sitemap.xml does not say that the page changed on ${date}`);
+  if (!index.includes(`"dateModified":"${date}"`)) out.push(`the JSON-LD does not say that the page changed on ${date}`);
   return out;
 }
 
@@ -219,7 +222,7 @@ export function siteProblems(dir, facts) {
   const icons = [...iconLinkProblems(index, 'index.html', PATH), ...iconFileProblems(dir), ...iconFileProblems(join(dir, PATH))];
   const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
   const visits = [...visitProblems(index, 'index.html'), ...visitProblems(readIn(dir, '404.html') ?? '', '404.html')];
-  return [...icons, ...pathProblems(dir, index), ...page, ...visits, ...dayProblems(dir, index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
+  return [...icons, ...pathProblems(dir, index), ...page, ...visits, ...dayProblems(index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];

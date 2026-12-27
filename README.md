@@ -159,7 +159,7 @@ Sometimes one line has to break a rule. A [waiver](docs/waivers.md) beside that 
 - Set it up: [break a first rule by hand](docs/quick-start.md), [let your agent write the first law](docs/agent-setup.md), [bring rules into old code](docs/adopt-in-an-existing-repository.md), [check pull requests in CI](docs/ci.md).
 - Write a rule: [forbid one layer to use another](docs/forbid-a-use.md), [write a script rule](docs/write-a-script-rule.md), [write a rule in plain words](docs/write-a-reviewer-rule.md), [fix a rule that finds too much](docs/false-alarm.md).
 
-The documentation is at https://docs.lawcheck.dev and in the terminal: `lawcheck docs`. Lawcheck's own law is in [.lawcheck/](.lawcheck): 19 rules over 55 types, and `npm test` checks the code against it. [The contributing guide](CONTRIBUTING.md) says how to report a bug, and [the security policy](SECURITY.md) how to report a vulnerability privately.
+The documentation is at https://docs.lawcheck.dev and in the terminal: `lawcheck docs`. The page of Lawcheck is at https://chrisdudek.com/toolbox/lawcheck. Lawcheck's own law is in [.lawcheck/](.lawcheck): 19 rules over 55 types, and `npm test` checks the code against it. [The contributing guide](CONTRIBUTING.md) says how to report a bug, and [the security policy](SECURITY.md) how to report a vulnerability privately.
 
 Lawcheck is free and open source under the [MIT license](LICENSE). Made by [Krzysztof Dudek](https://chrisdudek.com).
 
