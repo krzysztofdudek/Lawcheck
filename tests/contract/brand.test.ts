@@ -39,8 +39,9 @@ test('test 741: the syntax colors name colors of the poster palette that reach 4
 });
 
 test('test 741: no file of site/ or film/ holds a color value, and a planted one of each shape is found (control)', () => {
-  // site/theme/bars/ is the shared text of chrisdudek.com, copied word for word with its own colors; tests/contract/site-bars.test.ts holds it.
-  assert.deepEqual(colorsOutside(ROOT, ['site', 'film']).filter((found) => !found.startsWith('site/theme/bars/')), []);
+  // The shared text of chrisdudek.com is copied word for word with its own colors; tests/contract/site-bars.test.ts holds these four files.
+  const shared = ['site-bar.html', 'tool-bar.html', 'footer.html', 'bars.css'];
+  assert.deepEqual(colorsOutside(ROOT, ['site', 'film']).filter((found) => !shared.some((file) => found.startsWith(`site/theme/bars/${file}`))), []);
   const root = mkdtempSync(join(tmpdir(), 'lawcheck-brand-'));
   try {
     const planted: Record<string, string> = {

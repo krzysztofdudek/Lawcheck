@@ -120,9 +120,11 @@ It fails on any of these:
 It also names these, and fails when more than one screen in ten has one:
 
 - the headline and the three fields do not fit the first screen
-- one short word stands alone in the last line of a text
+- one short word, of 15 characters or fewer, stands alone in the last line of a text
 - a field is more than 40 percent empty
 - a text is smaller than 14 pixels, or a button smaller than 44
+
+WebKit on Linux does not apply the optical sizes of Inter, so large text comes out wider there than in Safari, Chromium and Firefox. In WebKit on Linux the script therefore sets the optical size of every text in Inter to its letter size, between 14 and 32.
 
 It needs Playwright, which stays out of this repository. Install it in an empty folder and run the script from there:
 

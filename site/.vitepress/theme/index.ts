@@ -30,6 +30,13 @@ function markDocs(first: boolean): void {
   document.querySelector('.VPNavBarMenuLink')?.setAttribute('aria-current', first ? 'page' : 'true');
 }
 
+// Below 768 px the styles show "Docs" before the search. The keyboard goes by the order of the document, so the menu moves there as well.
+function orderBar(narrow: boolean): void {
+  const search = document.querySelector('.VPNavBarSearch');
+  const menu = document.querySelector('.VPNavBarMenu');
+  if (search && menu) search.parentElement!.insertBefore(narrow ? menu : search, narrow ? search : menu);
+}
+
 export default {
   extends: DefaultTheme,
   Layout: {
@@ -38,6 +45,11 @@ export default {
       const first = () => page.value.relativePath === 'index.md';
       onMounted(() => markDocs(first()));
       watch(() => page.value.relativePath, () => markDocs(first()), { flush: 'post' });
+      onMounted(() => {
+        const narrow = matchMedia('(max-width: 767px)');
+        orderBar(narrow.matches);
+        narrow.addEventListener('change', () => orderBar(narrow.matches));
+      });
       onMounted(showPlace);
       watch(() => page.value.relativePath, showPlace, { flush: 'post' });
       // The parts of a page would fade to the other colors at different speeds.

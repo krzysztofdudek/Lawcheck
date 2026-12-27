@@ -94,9 +94,9 @@ test('test 1516: the documentation host serves the hashed files of its assets fo
 
 test('test 2300: 404.html of the documentation holds its heading, its text and its links before any script runs, and the check names the empty page that VitePress builds (control)', () => {
   const built = '<head><link rel="modulepreload" href="/assets/theme.js">\n<script type="module" src="/assets/app.js"></script></head><body><div id="app"></div>\n<script>window.__VP_HASH_MAP__=JSON.parse("{}");</script></body>';
-  const texts = { brand: 'lawcheck 1.2.3', heading: 'No page', text: 'It <moved>.', links: [{ href: '/', text: 'Home' }, { href: 'https://example.com/', text: 'Example' }] };
+  const texts = { bar: '<header>lawcheck</header>', heading: 'No page', text: 'It <moved>.', links: [{ href: '/', text: 'Home' }, { href: 'https://example.com/', text: 'Example' }] };
   const page = lostPage(built, texts);
-  assert.equal(page, '<head></head><body><div class="lost"><header><a href="/">lawcheck 1.2.3</a></header><main><h1>No page</h1><p>It &lt;moved&gt;.</p><p class="links"><a href="/">Home</a><a href="https://example.com/">Example</a></p></main></div></body>');
+  assert.equal(page, '<head></head><body><div class="lost"><header>lawcheck</header><main id="main" tabindex="-1"><h1>No page</h1><p>It &lt;moved&gt;.</p><p class="links"><a href="/">Home</a><a href="https://example.com/">Example</a></p></main></div></body>');
   assert.deepEqual(lostPageProblems(page), []);
   assert.ok(lostPage(built, { ...texts, foot: '<footer>Report a problem</footer>' }).includes('</main><footer>Report a problem</footer></div></body>'));
   assert.deepEqual(lostPageProblems(built), ['404.html has no single h1', '404.html has no link to /', '404.html loads the app, which would replace its text']);

@@ -6,11 +6,11 @@ function cut(html, pattern, by) {
 }
 
 // VitePress builds 404.html with an empty body and fills it in the browser. This one holds its text and loads no app, which would empty it again, so it reads the same without scripts.
-export function lostPage(built, { brand, heading, text, links, bar, foot = '' }) {
+export function lostPage(built, { heading, text, links, bar, foot = '' }) {
   const [home, ...others] = links.map(({ href, text: words }) => `<a href="${escape(href)}">${escape(words)}</a>`);
   const body = [
-    bar ?? `<header><a href="${escape(links[0].href)}">${escape(brand)}</a></header>`,
-    `<main${bar === undefined ? '' : ' id="main" tabindex="-1"'}><h1>${escape(heading)}</h1><p>${escape(text)}</p><p class="links">${[home, ...others].join('')}</p></main>${foot}`,
+    bar,
+    `<main id="main" tabindex="-1"><h1>${escape(heading)}</h1><p>${escape(text)}</p><p class="links">${[home, ...others].join('')}</p></main>${foot}`,
   ];
   return cut(built, /<div id="app"><\/div>/, `<div class="lost">${body.join('')}</div>`)
     .replace(/\s*<script type="module"[^>]*><\/script>/g, '')

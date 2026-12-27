@@ -102,7 +102,9 @@ function lastLines(within, blocks) {
     for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) ends.push(...endsOf(node));
     const line = ends.at(-1) - Number.parseFloat(getComputedStyle(block).fontSize) * 0.7;
     const below = ends.filter((bottom) => bottom >= line).length;
-    if (ends.length > 2 && below === 1) faults.push({ kind: 'lone word', what: nameOf(block.textContent) });
+    const last = block.textContent.trim().split(/\s+/).at(-1);
+    // A long address alone in a line is not the stray word this looks for.
+    if (ends.length > 2 && below === 1 && last.length <= 15) faults.push({ kind: 'lone word', what: nameOf(block.textContent) });
   }
   return faults;
 }

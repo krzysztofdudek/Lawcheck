@@ -152,7 +152,7 @@ export default defineConfig({
     const links = [{ href: BASE, text: LOST_HOME }, { href: LINK.landing, text: 'About Lawcheck' }, { href: GITHUB, text: 'GitHub' }];
     const foot = /<section class="foot"[^]*?<\/section>/.exec(readFileSync(join(site.outDir, 'index.html'), 'utf8'))![0];
     const text = 'Its address may have changed. The menu of the home page lists every page.';
-    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: 'Lawcheck', heading: LOST, text, links, bar: toolBar('docs', 'true'), foot }));
+    writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { heading: LOST, text, links, bar: toolBar('docs', 'true'), foot }));
     copyIcons(site.outDir);
     dropEmptyIcons(site.outDir);
     writeFileSync(join(site.outDir, 'llms.txt'), llms());
