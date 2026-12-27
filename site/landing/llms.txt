@@ -104,7 +104,7 @@ Run `lawcheck check --base origin/main` in the job of the pull request, with the
 
 ## Links
 
-- [This page]({{home}})
+- [The page of Lawcheck]({{home}})
 - [Documentation]({{doc:index}})
 - [Every page of the documentation, with a description]({{llms:pages}})
 - [GitHub]({{github}})
