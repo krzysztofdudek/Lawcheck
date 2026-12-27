@@ -66,7 +66,7 @@
 .cd-foot-links { display: flex; flex-wrap: wrap; gap: 0 clamp(0px, 5vw - 16px, 12px); margin: 0 -8px; padding: 0; list-style: none; }
 .cd-foot-link {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
-  min-height: 44px; padding: 0 8px;
+  min-width: 44px; min-height: 44px; padding: 0 8px;
   color: #ffffff; font-weight: 600; text-decoration: underline; text-decoration-thickness: 0.08em; text-underline-offset: 0.18em;
 }
 .cd-foot-link:hover { text-decoration-thickness: 0.16em; }
@@ -87,5 +87,4 @@
   .cd-link { text-align: center; white-space: normal; }
 }
 @media (max-width: 34rem) { .cd-roomy { display: none; } }
-@media (max-width: 64rem) { .cd-foot-link { min-width: 44px; } }
 @media print { .cd-skip, .cd-site, .cd-tool, .cd-foot { display: none; } }
