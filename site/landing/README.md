@@ -39,7 +39,7 @@ The documentation keeps its own host, docs.lawcheck.dev, and is built twice into
 ```
 
 - Every link and asset of the copy starts with `/toolbox/lawcheck/docs`. The check of the built documentation holds that. A link to a page beside it starts at the root of the site, because chrisdudek.com serves the first page without a slash at its end.
-- docs.lawcheck.dev redirects nothing under `/toolbox/lawcheck/docs` out of it, or a visit would go in a circle.
+- docs.lawcheck.dev redirects nothing under `/toolbox/lawcheck/docs` out of it, or a visit would go in a circle. For the same reason it sets neither `trailingSlash` nor `cleanUrls`. Test 2511 holds that.
 - Its one `404.html` is that of the copy.
 
 `lawcheck docs <topic>` prints the Markdown of `docs/`, and both copies are built from those files.

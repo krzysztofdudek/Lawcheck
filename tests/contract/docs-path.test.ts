@@ -17,6 +17,7 @@ test('test 2510: the documentation is built at the root and under /toolbox/lawch
 
 test('test 2511: the host of the documentation redirects no address of a page under /toolbox/lawcheck/docs out of that path, so chrisdudek.com reads each one there (control)', () => {
   const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
+  assert.deepEqual(Object.keys(vercelConfig(topics)), ['redirects', 'headers'], 'trailingSlash or cleanUrls would send a visit in a circle');
   const { redirects } = vercelConfig(topics);
   const matching = (path: string) => redirects.filter(({ source }) => new RegExp(`^${source.replace(/\.html/g, '\\.html').replace(/:\w+(?=\()/g, '')}$`).test(path));
   for (const path of [UNDER, `${UNDER}/install.html`, `${UNDER}/sitemap.xml`, `${UNDER}/llms.txt`, `${UNDER}/assets/a.js`]) assert.deepEqual(matching(path), [], path);
