@@ -1,0 +1,24 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { addressProblems } from '../../site/check-docs-card.mjs';
+import { vercelConfig } from '../../site/docs-vercel.mjs';
+import { read } from './landing-bench.ts';
+
+const UNDER = '/toolbox/lawcheck/docs';
+
+test('test 2510: the documentation is built at the root and under /toolbox/lawcheck/docs, and the check names each address of a page that would leave that path, a link to a page beside it included (control)', () => {
+  const page = (address: string): string => `<a class="x" href="${address}">y</a>`;
+  for (const address of [`${UNDER}`, `${UNDER}/`, `${UNDER}/install.html#a`, '#top', 'https://lawcheck.dev/', 'mailto:a@b.c']) assert.deepEqual(addressProblems(page(address), 'a.html', UNDER), [], address);
+  for (const address of ['./install.html', 'install.html', '/install.html', `${UNDER}-old/`, '//example.org/x']) assert.deepEqual(addressProblems(page(address), 'a.html', UNDER), [`a.html names ${address}, which leaves ${UNDER}`], address);
+  assert.deepEqual(addressProblems('<script type="module" src="/assets/app.js"></script>', 'a.html', UNDER), [`a.html names /assets/app.js, which leaves ${UNDER}`]);
+  assert.match(read('site/package.json'), /"build": "node build-docs\.mjs"/);
+  assert.match(read('site/build-docs.mjs'), /for \(const base of \['\/', `\$\{DOCS_PATH\}\/`\]\)/);
+});
+
+test('test 2511: the host of the documentation redirects no address of a page under /toolbox/lawcheck/docs out of that path, so chrisdudek.com reads each one there (control)', () => {
+  const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
+  const { redirects } = vercelConfig(topics);
+  const matching = (path: string) => redirects.filter(({ source }) => new RegExp(`^${source.replace(/\.html/g, '\\.html').replace(/:\w+(?=\()/g, '')}$`).test(path));
+  for (const path of [UNDER, `${UNDER}/install.html`, `${UNDER}/sitemap.xml`, `${UNDER}/llms.txt`, `${UNDER}/assets/a.js`]) assert.deepEqual(matching(path), [], path);
+  for (const redirect of redirects.filter(({ source }) => source.startsWith(UNDER))) assert.ok(redirect.destination.startsWith(UNDER), redirect.source);
+});

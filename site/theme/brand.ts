@@ -63,7 +63,7 @@ export function dropEmptyIcons(outDir: string): void {
   if (statSync(icons, { throwIfNoEntry: false })?.size !== 0) return;
   for (const name of readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.html'))) {
     const page = join(outDir, name);
-    writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="preload stylesheet" href="\/vp-icons\.css" as="style">/, ''));
+    writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="preload stylesheet" href="[^"]*\/vp-icons\.css" as="style">/, ''));
   }
   rmSync(icons);
 }

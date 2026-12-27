@@ -2,3 +2,5 @@
 export const HOST = 'https://lawcheck.dev/';
 export const PATH = '/toolbox/lawcheck';
 export const HOME = HOST;
+// The documentation is built once more under this path, which chrisdudek.com passes on the same way.
+export const DOCS_PATH = `${PATH}/docs`;

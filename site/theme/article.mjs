@@ -22,14 +22,16 @@ export function shownTrail(html) {
   return steps.map((step) => ({ name: words(step), href: /<a\b[^>]*href="([^"]*)"/.exec(step)?.[1] }));
 }
 
-function crumbProblems(html, page, list, url) {
-  const shown = shownTrail(html).map(({ name, href }) => ({ name, item: new URL(href ?? url, url).href }));
+// `base` is the path the built page lies under, which its links carry and the addresses of its data do not.
+function crumbProblems(html, page, list, { url, base }) {
+  const rooted = (href) => (base !== '' && href.startsWith(`${base}/`) ? href.slice(base.length) : href);
+  const shown = shownTrail(html).map(({ name, href }) => ({ name, item: new URL(href === undefined ? url : rooted(href), url).href }));
   const told = (list?.itemListElement ?? []).map(({ name, item }) => ({ name, item }));
   return JSON.stringify(shown) === JSON.stringify(told) ? [] : [`${page}: the BreadcrumbList says ${JSON.stringify(told)}, and the page shows ${JSON.stringify(shown)}`];
 }
 
 // A clone without the history has no dates, and then the page gives none.
-export function dataProblems(html, page, { published, changed } = {}) {
+export function dataProblems(html, page, { published, changed } = {}, base = '') {
   const { nodes, problems: out } = jsonLdOf(html, page);
   if (out.length > 0) return out;
   const nodeOf = (type) => nodes.find((node) => node['@type'] === type);
@@ -48,7 +50,7 @@ export function dataProblems(html, page, { published, changed } = {}) {
   if (metaOf(html, 'property', 'og:site_name')[0] !== NAME) out.push(`${page}: og:site_name is not ${NAME}`);
   const day = /<time\b[^>]*datetime="([^"]*)"/.exec(html)?.[1];
   if (day !== changed) out.push(`${page}: the page says it changed on ${say(day)}, and git says ${say(changed)}`);
-  out.push(...crumbProblems(html, page, nodeOf('BreadcrumbList'), url));
+  out.push(...crumbProblems(html, page, nodeOf('BreadcrumbList'), { url, base }));
   if (!home && shownTrail(html)[0]?.href !== HOME) out.push(`${page}: the first step above the title does not lead to ${HOME}`);
   return out;
 }

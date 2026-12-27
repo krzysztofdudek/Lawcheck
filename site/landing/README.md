@@ -26,6 +26,20 @@ A missing address below `/toolbox/lawcheck` gets the 404 page of lawcheck.dev.
 
 The path stands in `../theme/address.mjs`. When it changes, change it there, in `public/vercel.json`, in the tests that name it, and ask for the rewrite on chrisdudek.com to change in the same release. Until both are live, the page at the old path of chrisdudek.com answers with a 404.
 
+## The documentation
+
+The documentation keeps its own host, docs.lawcheck.dev, and is built twice into one folder: at the root and under `/toolbox/lawcheck/docs` (`../build-docs.mjs`). chrisdudek.com serves the second copy by one more rewrite, which stands before the one of the page, because that one takes everything below `/toolbox/lawcheck`:
+
+```ts
+{ source: '/toolbox/lawcheck/docs/:path*', destination: 'https://docs.lawcheck.dev/toolbox/lawcheck/docs/:path*' }
+```
+
+- Every link and asset of the copy starts with `/toolbox/lawcheck/docs`. The check of the built documentation holds that. A link to a page beside it starts at the root of the site, because chrisdudek.com serves the first page without a slash at its end.
+- docs.lawcheck.dev redirects nothing under `/toolbox/lawcheck/docs` out of it, or a visit would go in a circle.
+- Its one `404.html` is that of the copy.
+
+`lawcheck docs <topic>` prints the Markdown of `docs/`, and both copies are built from those files.
+
 ## The files
 
 | Path | What it is |

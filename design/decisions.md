@@ -1126,3 +1126,10 @@ Krzysztof asked on 2026-12-27 for pages of his tools under `chrisdudek.com/toolb
 - **The 404 page uses the same addresses.** A missing address below the path gets the 404 page of lawcheck.dev, and its fonts and links must work there too.
 
 What it gives up: the fonts moved from `/assets/` to `/toolbox/lawcheck/assets/`, and a reader of lawcheck.dev loads them once more.
+
+## 266. The documentation is served under /toolbox/lawcheck/docs too
+
+Krzysztof asked on 2026-12-27 for the documentation of each tool under `chrisdudek.com/toolbox/<tool>/docs`, the same for a person and for an agent. It keeps its own host and its own deploy, and chrisdudek.com passes it on as it does the page (decision 265).
+
+- **The site is built twice into one folder.** A page of VitePress carries its base in every link and asset, so one build cannot answer at two paths. The second build doubles the time and the size of the documentation.
+- **The canonical address does not change yet.** Both copies name docs.lawcheck.dev.

@@ -9,7 +9,7 @@ function cut(html, pattern, by) {
 export function lostPage(built, { brand, heading, text, links, foot = '' }) {
   const [home, ...others] = links.map(({ href, text: words }) => `<a href="${escape(href)}">${escape(words)}</a>`);
   const body = [
-    `<header><a href="/">${escape(brand)}</a></header>`,
+    `<header><a href="${escape(links[0].href)}">${escape(brand)}</a></header>`,
     `<main><h1>${escape(heading)}</h1><p>${escape(text)}</p><p class="links">${[home, ...others].join('')}</p></main>${foot}`,
   ];
   return cut(built, /<div id="app"><\/div>/, `<div class="lost">${body.join('')}</div>`)

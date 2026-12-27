@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vitepress build",
+    "build": "node build-docs.mjs",
     "dev": "vitepress dev",
     "preview": "vitepress preview",
     "build:landing": "node landing/build.mjs"
