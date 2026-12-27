@@ -202,7 +202,7 @@ jobs:
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
 
-  # The site of docs/ as docs.yml deploys it; VitePress fails the build on a dead internal link. Nothing deploys from here.
+  # The site of docs/ as docs-vercel.yml builds it; VitePress fails the build on a dead internal link. Nothing deploys from here.
   docs-site:
     name: docs site
     runs-on: ubuntu-latest

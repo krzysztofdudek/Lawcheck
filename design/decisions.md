@@ -1143,3 +1143,11 @@ The address of decision 266 becomes the only one. The documentation is built onc
 - **The redirects are temporary at first,** with one line that makes them permanent. Lawcheck 0.1.0 and 0.2.0 print docs.lawcheck.dev, so these addresses redirect for good.
 - **Each of the two builds publishes its own sitemap** under `/toolbox/lawcheck`, with addresses on chrisdudek.com, and chrisdudek.com names both in its robots.txt. `/sitemap.xml` of an old host redirects to the new one, and its robots.txt names no sitemap. This replaces the empty sitemap of lawcheck.dev.
 - **The chapters of the tutorial are read from `/toolbox/lawcheck/film/`,** so on chrisdudek.com they are files of the same host.
+
+## 268. The documentation deploys to Vercel alone
+
+`.github/workflows/docs.yml` is deleted, and the documentation is no longer deployed to GitHub Pages. `.github/workflows/docs-vercel.yml` is the one workflow that builds and deploys it, to the host of decision 267. Its line `DOCS_HOST` goes with it: the address of the documentation stands in `site/theme/address.mjs`.
+
+This replaces the paragraph of decision 210 that keeps Pages deploying and answering, and the hops it counts from `krzysztofdudek.github.io`. Where decisions 177 and 210 name `docs.yml`, read `docs-vercel.yml`. The redirect of `krzysztofdudek.github.io/Lawcheck/<path>` came from the settings of the Pages site, so it ends when Pages is switched off.
+
+Why: docs.lawcheck.dev has been answered by Vercel, so the copy on Pages reaches no reader of that address, and Krzysztof said of the documentation on 2026-12-27: "Not on GitHub Pages."
