@@ -65,6 +65,16 @@ function nameAddresses(tokens: Token[]): void {
   }
 }
 
+// A link to another page is written `page.md`, and VitePress keeps it relative. The first page under a path is read without a slash at its end, where such a link would leave the path, so it starts at the root of the site.
+function rootLinks(tokens: Token[]): void {
+  for (const { children } of tokens) {
+    for (const token of children ?? []) {
+      const href = token.type === 'link_open' ? token.attrGet('href') : null;
+      if (href !== null && /^[\w-]+\.md(#|$)/.test(href)) token.attrSet('href', `/${href}`);
+    }
+  }
+}
+
 function nameBlocks(tokens: Token[]): void {
   const shown = tokens.filter((token) => token.type !== 'html_block');
   shown.forEach((token, index) => {
@@ -159,6 +169,7 @@ export function dressMarkdown(md: Md): void {
     read.set(pageId(state.env.relativePath), { slug: takeTitle(state.tokens), outline, next: takeNext(state.tokens) });
     numberSteps(state);
     nameAddresses(state.tokens);
+    rootLinks(state.tokens);
     nameBlocks(state.tokens);
     nameCells(state.tokens);
     return true;

@@ -6,8 +6,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { posterCss } from '../../brand/css.mjs';
 import tokens from '../../brand/tokens.json' with { type: 'json' };
-import { CANONICAL } from '../theme/brand.ts';
-import { writeChapterFiles } from '../theme/film.ts';
+import { HOME, HOST, PATH } from '../theme/address.mjs';
+import { chapters, writeChapterFiles } from '../theme/film.ts';
 import { copyIcons } from '../theme/seo.mjs';
 import { facts, pageUrl } from './facts.ts';
 import { earlyTags, headTags } from './head.mjs';
@@ -46,11 +46,11 @@ function styles(base) {
 // A browser may keep assets/ for a year, so the name of the folder changes with anything in it. The fonts are counted by the lock file they come from.
 function assetBase() {
   const parts = ['../theme/headline.css', '../theme/fonts.css', '../package-lock.json'].map(read);
-  return `/assets/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)}/`;
+  return `${PATH}/assets/${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 10)}/`;
 }
 
 const sitemap = (date) =>
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${CANONICAL.landing}</loc><lastmod>${date}</lastmod></url></urlset>\n`;
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${HOME}</loc><lastmod>${date}</lastmod></url></urlset>\n`;
 
 // Every text of the site by its path.
 export function site() {
@@ -61,6 +61,7 @@ export function site() {
     script: `<script>${read('page.js').trim()}</script>`,
     early: earlyTags(files.map(({ to }) => `/${to}`), sheet),
     head: '{{head}}',
+    path: PATH,
   };
   const pages = filled(Object.fromEntries(PAGES.map((name) => [name, read(name)])), { ...factParts(shown), ...own });
   const index = typeset(pages['index.html']);
@@ -68,7 +69,7 @@ export function site() {
     texts: {
       ...pages,
       'index.html': index.replace('{{head}}', () => headTags(shown, questionsOf(index), date)),
-      'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL.landing}sitemap.xml\n`,
+      'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${HOST}sitemap.xml\n`,
       'sitemap.xml': sitemap(date),
     },
     fonts: files,
@@ -92,6 +93,16 @@ export async function build(folder, modules = join(here, '..', 'node_modules')) 
   }
   copyIcons(folder);
   await writeChapterFiles(join(folder, 'film'));
+  copyUnderPath(folder);
+}
+
+// The page once more, byte for byte, with its card, its icons and the stills of its tutorial. Its fonts are written there alone.
+function copyUnderPath(folder) {
+  const under = join(folder, PATH);
+  mkdirSync(join(under, 'film'), { recursive: true });
+  for (const file of ['index.html', 'og.png']) cpSync(join(folder, file), join(under, file));
+  for (const { files } of chapters()) cpSync(join(folder, 'film', files.jpg.name), join(under, 'film', files.jpg.name));
+  copyIcons(under);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

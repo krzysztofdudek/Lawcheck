@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { HOME, HOST, PATH } from '../theme/address.mjs';
 import { cardProblems, pngProblems, twitterProblems } from '../theme/card.mjs';
 import { lostPageProblems } from '../theme/lost.mjs';
 import { AUTHOR, authorProblems, iconFileProblems, iconLinkProblems } from '../theme/seo.mjs';
@@ -8,11 +9,15 @@ import { visitProblems } from '../theme/visits.mjs';
 import { graphProblems, llmsProblems } from './check-data.mjs';
 import { dated, dateProblems, plain } from './words.mjs';
 
-const CANONICAL = 'https://lawcheck.dev/';
-
 const metaOf = (html, attribute, name) => [...html.matchAll(new RegExp(`<meta ${attribute}="${name}" content="([^"]*)"`, 'g'))].map((match) => match[1]);
 const count = (html, pattern) => (html.match(pattern) ?? []).length;
 const decode = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+// The docs site plays a chapter from film/ of the host, and the page shows its still from film/ under PATH.
+function chapterFileProblems(dir, { page, files }) {
+  const wanted = [...Object.values(files).map((file) => `film/${file.name}`), `${PATH.slice(1)}/film/${files.jpg.name}`];
+  return wanted.filter((path) => !existsSync(join(dir, path))).map((path) => `${path} of the chapter ${page} is missing`);
+}
 
 // The chapters of the tutorial are the ones film/published.json lists, or chapters.json of the folder LAWCHECK_FILM_DIR names; the section #tutorial stands in the page when there is at least one, and not at all when there is none. The docs site plays each chapter from this host, so every file of a chapter is served here.
 export function tutorialProblems(index, dir, chapters) {
@@ -27,11 +32,11 @@ export function tutorialProblems(index, dir, chapters) {
   const pages = chapters.map((chapter) => chapter.page);
   if (cards.join() !== pages.join()) out.push(`the tutorial shows the chapters [${cards.join(', ')}], and film/published.json lists [${pages.join(', ')}]`);
   for (const chapter of chapters) {
-    for (const file of Object.values(chapter.files)) if (!existsSync(join(dir, 'film', file.name))) out.push(`film/${file.name} of the chapter ${chapter.page} is missing`);
+    out.push(...chapterFileProblems(dir, chapter));
     const card = new RegExp(`<a id="tutorial-${chapter.page}"[^>]*>[\\s\\S]*?</a>`).exec(index)?.[0] ?? '';
     if (!new RegExp(`^<a id="tutorial-${chapter.page}"[^>]*\\bhref="[^"]*/${chapter.page}\\.html"`).test(card)) out.push(`the card of the chapter ${chapter.page} has no link to its page`);
     const still = /<img\b[^>]*>/.exec(card)?.[0] ?? '';
-    if (!still.includes(`src="/film/${chapter.files.jpg.name}"`)) out.push(`the card of the chapter ${chapter.page} does not show /film/${chapter.files.jpg.name}`);
+    if (!still.includes(`src="${PATH}/film/${chapter.files.jpg.name}"`)) out.push(`the card of the chapter ${chapter.page} does not show ${PATH}/film/${chapter.files.jpg.name}`);
     else if (!still.includes('loading="lazy"')) out.push(`the still of the chapter ${chapter.page} loads before it is scrolled to`);
   }
   if (/<(?:video|source|track)\b[^>]*\/film\//.test(index)) out.push('index.html loads a video or a track of a chapter');
@@ -105,11 +110,11 @@ function titleProblems(index) {
 function addressProblems(index) {
   const out = [];
   const canonical = [...index.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((match) => match[1]);
-  if (canonical.length !== 1 || canonical[0] !== CANONICAL) out.push(`the canonical address is ${JSON.stringify(canonical)}, not ${CANONICAL} once`);
+  if (canonical.length !== 1 || canonical[0] !== HOME) out.push(`the canonical address is ${JSON.stringify(canonical)}, not ${HOME} once`);
   for (const property of ['og:title', 'og:description', 'og:type', 'og:site_name', 'og:url']) {
     if (metaOf(index, 'property', property).length !== 1) out.push(`${property} is not there once`);
   }
-  if (metaOf(index, 'property', 'og:url')[0] !== CANONICAL) out.push(`og:url is not ${CANONICAL}`);
+  if (metaOf(index, 'property', 'og:url')[0] !== HOME) out.push(`og:url is not ${HOME}`);
   return out;
 }
 
@@ -157,8 +162,8 @@ function versionProblems(index, version) {
 
 function hostProblems(dir) {
   const out = [];
-  if (!(readIn(dir, 'robots.txt') ?? '').includes(`Sitemap: ${CANONICAL}sitemap.xml`)) out.push('robots.txt does not name the sitemap');
-  if (!(readIn(dir, 'sitemap.xml') ?? '').includes(`<loc>${CANONICAL}</loc>`)) out.push(`sitemap.xml does not hold ${CANONICAL}`);
+  if (!(readIn(dir, 'robots.txt') ?? '').includes(`Sitemap: ${HOST}sitemap.xml`)) out.push('robots.txt does not name the sitemap');
+  if (!(readIn(dir, 'sitemap.xml') ?? '').includes(`<loc>${HOME}</loc>`)) out.push(`sitemap.xml does not hold ${HOME}`);
   try {
     const vercel = JSON.parse(readIn(dir, 'vercel.json') ?? '');
     const docs = vercel.redirects?.some((redirect) => redirect.destination?.startsWith('https://docs.lawcheck.dev/'));
@@ -177,7 +182,7 @@ export function problems(dir, version, chapters = []) {
   const robots = metaOf(index, 'name', 'robots');
   if (robots.length !== 1 || !robots[0].includes('max-image-preview:large')) out.push(`robots is ${JSON.stringify(robots)}, not once with a large preview of the picture`);
   out.push(...tutorialProblems(index, dir, chapters), ...openProblems(index), ...versionProblems(index, version));
-  out.push(...lostPageProblems(readIn(dir, '404.html')), ...hostProblems(dir));
+  out.push(...lostPageProblems(readIn(dir, '404.html'), PATH), ...hostProblems(dir));
   out.push(...loadProblems(dir, 'index.html'), ...loadProblems(dir, '404.html'), ...sheetProblems(dir));
   return out;
 }
@@ -191,13 +196,30 @@ export function dayProblems(dir, index) {
   return out;
 }
 
+const ADDRESSED = /(?:\b(?:href|src|srcset|poster)="|url\(\s*['"]?)(\/(?!\/)[^"')\s]*)/g;
+
+const isOutside = (address) => address !== PATH && !address.startsWith(`${PATH}/`) && !address.startsWith(`${PATH}#`);
+
+// chrisdudek.com serves the page at PATH and passes on only what lies under it, so an address of the page that starts elsewhere answers there with a page of that site.
+export function pathProblems(dir, index) {
+  const out = [];
+  const copy = readIn(dir, `${PATH.slice(1)}/index.html`);
+  if (copy !== index) out.push(`${PATH.slice(1)}/index.html is ${copy === null ? 'missing' : 'not index.html'}`);
+  if (!existsSync(join(dir, PATH, 'og.png'))) out.push(`${PATH.slice(1)}/og.png is missing`);
+  for (const name of ['index.html', '404.html']) {
+    const addresses = [...(readIn(dir, name) ?? '').matchAll(ADDRESSED)].map((match) => match[1]);
+    for (const address of new Set(addresses.filter(isOutside))) out.push(`${name} names ${address}, outside ${PATH}`);
+  }
+  return out;
+}
+
 export function siteProblems(dir, facts) {
   const index = readIn(dir, 'index.html');
   if (index === null) return ['index.html is missing'];
-  const icons = [...iconLinkProblems(index, 'index.html'), ...iconFileProblems(dir)];
+  const icons = [...iconLinkProblems(index, 'index.html', PATH), ...iconFileProblems(dir), ...iconFileProblems(join(dir, PATH))];
   const page = [...twitterProblems(index, 'index.html'), ...authorProblems(index, 'index.html'), ...graphProblems(index)];
   const visits = [...visitProblems(index, 'index.html'), ...visitProblems(readIn(dir, '404.html') ?? '', '404.html')];
-  return [...icons, ...page, ...visits, ...dayProblems(dir, index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
+  return [...icons, ...pathProblems(dir, index), ...page, ...visits, ...dayProblems(dir, index), ...llmsProblems(readIn(dir, 'llms.txt'), facts)];
 }
 
 export const PHONE_WIDTHS = [320, 360, 390];
@@ -293,6 +315,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     'llms.txt with the pages of the documentation by task, a 404 page, robots.txt, sitemap.xml and vercel.json',
     tutorial,
     'every file it loads on its own host',
+    `the page a second time at ${PATH}, and every address of the page and of 404.html under it`,
     `no grid of more than one column at ${PHONE_WIDTHS.join(', ')} px`,
   ];
   console.log(`landing: PASS  ${dir} has\n${passed.map((one) => `  ${one}`).join('\n')}`);

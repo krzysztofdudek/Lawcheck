@@ -148,8 +148,8 @@ test('test 2500: the host of the landing page lets a browser keep the icons and 
   const { texts } = site();
   const icons = [...texts['index.html']!.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)].map((match) => match[1]!);
   assert.equal(icons.length, 4);
-  for (const path of [...icons, '/og.png']) assert.deepEqual(kept(path), ['public, max-age=86400, stale-while-revalidate=604800'], path);
-  assert.deepEqual(kept('/assets/x/mark.svg'), ['public, max-age=31536000, immutable']);
+  for (const path of [...icons, ...icons.map((icon) => icon.replace('/toolbox/lawcheck', '')), '/og.png', '/toolbox/lawcheck/og.png']) assert.deepEqual(kept(path), ['public, max-age=86400, stale-while-revalidate=604800'], path);
+  assert.deepEqual(kept('/toolbox/lawcheck/assets/x/mark.svg'), ['public, max-age=31536000, immutable']);
   for (const path of ['/', '/404.html', '/llms.txt', '/robots.txt', '/sitemap.xml']) assert.deepEqual(kept(path), [], path);
 });
 
@@ -274,10 +274,10 @@ test('test 1511: both sites serve favicon.ico at 16, 32 and 48 px, a PNG icon of
   assert.deepEqual(iconLinkProblems(head.replace('sizes="16x16 32x32 48x48"', 'sizes="16x16"'), 'p'), ['p: the icon /favicon.ico is not linked once as {"rel":"icon","href":"/favicon.ico","sizes":"16x16 32x32 48x48"}']);
   assert.equal(iconLinkProblems(head + head, 'p').length, 4);
   const config = read('site/.vitepress/config.ts');
-  assert.ok(config.includes('    ...iconHead(),\n'), 'the documentation links the icons from every page');
+  assert.ok(config.includes('    ...iconHead(BASE.slice(0, -1)),\n'), 'the documentation links the icons from every page');
   assert.ok(config.includes('    copyIcons(site.outDir);\n'), 'the documentation serves the icons');
   const { texts } = site();
-  for (const name of ['index.html', '404.html']) assert.deepEqual(iconLinkProblems(texts[name]!, name), [], `the landing page links the icons from ${name}`);
+  for (const name of ['index.html', '404.html']) assert.deepEqual(iconLinkProblems(texts[name]!, name, '/toolbox/lawcheck'), [], `the landing page links the icons from ${name}`);
 });
 
 test('test 1512: llms.txt of the landing page says what Lawcheck is, how to install it, which agents it works with and links the documentation, GitHub and npm, in the words the page shows; that of the documentation lists every page with its title, address and description; each fault planted is named (control)', () => {

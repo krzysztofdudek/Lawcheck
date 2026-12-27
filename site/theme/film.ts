@@ -33,7 +33,7 @@ export function chapters(): Chapter[] {
 export function chapterOf(page: string) {
   const chapter = chapters().find((entry) => entry.page === page);
   if (!chapter) return undefined;
-  const url = (file: ChapterFile) => `${LINK.landing}film/${file.name}`;
+  const url = (file: ChapterFile) => `${LINK.files}film/${file.name}`;
   const { mp4, vtt, jpg } = chapter.files;
   const of = { number: chapter.number, total: chapters().length, seconds: Math.round(chapter.seconds) };
   return { ...of, video: url(mp4), track: url(vtt), poster: url(jpg), transcript: chapter.transcript };

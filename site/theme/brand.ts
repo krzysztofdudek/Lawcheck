@@ -7,6 +7,7 @@ import { codeTheme } from '../../brand/code-theme.mjs';
 import { posterCss } from '../../brand/css.mjs';
 import tokens from '../../brand/tokens.json' with { type: 'json' };
 import manifest from '../../package.json' with { type: 'json' };
+import { HOME, HOST } from './address.mjs';
 
 export { manifest, tokens };
 
@@ -20,7 +21,7 @@ function docsHost(): string {
   return line[1]!;
 }
 
-export const CANONICAL = { landing: 'https://lawcheck.dev/', docs: `https://${docsHost()}/` };
+export const CANONICAL = { landing: HOME, docs: `https://${docsHost()}/` };
 
 // The landing page goes live only with the domain switch, so its links lead to the documentation's host after it.
 const DOCS_AFTER_SWITCH = 'https://docs.lawcheck.dev/';
@@ -28,6 +29,7 @@ const DOCS_AFTER_SWITCH = 'https://docs.lawcheck.dev/';
 // A preview serves the two sites on other hosts; only the links between them follow it, never a canonical address.
 export const LINK = {
   landing: process.env.LAWCHECK_LANDING_URL ?? CANONICAL.landing,
+  files: process.env.LAWCHECK_LANDING_URL ?? HOST,
   docs: process.env.LAWCHECK_DOCS_URL ?? DOCS_AFTER_SWITCH,
 };
 
@@ -61,7 +63,7 @@ export function dropEmptyIcons(outDir: string): void {
   if (statSync(icons, { throwIfNoEntry: false })?.size !== 0) return;
   for (const name of readdirSync(outDir, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.html'))) {
     const page = join(outDir, name);
-    writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="preload stylesheet" href="\/vp-icons\.css" as="style">/, ''));
+    writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="preload stylesheet" href="[^"]*\/vp-icons\.css" as="style">/, ''));
   }
   rmSync(icons);
 }

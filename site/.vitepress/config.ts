@@ -28,6 +28,8 @@ import { dressMarkdown, pageId, read } from './markdown.ts';
 import { mendTheme } from './mend-theme.ts';
 import { placeOf, type Place } from './place.ts';
 
+// site/build-docs.mjs sets it for the build under DOCS_PATH.
+const BASE = process.env.LAWCHECK_DOCS_BASE ?? '/';
 const LOST = 'This page is not in the documentation';
 const LOST_HOME = 'Documentation home';
 const BRAND = `lawcheck ${manifest.version}`;
@@ -75,7 +77,8 @@ function headTags(head: Head, trail: string[]): HeadConfig[] {
 
 export default defineConfig({
   srcDir: '../docs',
-  base: '/',
+  base: BASE,
+  outDir: `.vitepress/dist${BASE}`,
   lang: 'en',
   title: 'Lawcheck',
   titleTemplate: ':title | Lawcheck docs',
@@ -90,7 +93,7 @@ export default defineConfig({
   },
   markdown: { theme: codeThemeOfBrand, config: dressMarkdown },
   head: [
-    ...iconHead(),
+    ...iconHead(BASE.slice(0, -1)),
     ['meta', { name: 'theme-color', content: tokens.colors.poster.paper }],
     ['script', {}, FORGET_OLD_LOOK],
     ['script', {}, countVisits],
@@ -129,7 +132,7 @@ export default defineConfig({
     }
     if (problems.length > 0) throw new Error(`docs site: the head of a page is wrong\n${problems.join('\n')}`);
     const lost = join(site.outDir, '404.html');
-    const links = [{ href: '/', text: LOST_HOME }, { href: LINK.landing, text: 'lawcheck.dev' }, { href: GITHUB, text: 'GitHub' }];
+    const links = [{ href: BASE, text: LOST_HOME }, { href: LINK.landing, text: 'lawcheck.dev' }, { href: GITHUB, text: 'GitHub' }];
     const foot = /<footer[^]*?<\/footer>/.exec(readFileSync(join(site.outDir, 'index.html'), 'utf8'))![0];
     writeFileSync(lost, lostPage(readFileSync(lost, 'utf8'), { brand: 'Lawcheck', heading: LOST, text: 'Its address may have changed. The menu of the home page lists every page.', links, foot }));
     copyIcons(site.outDir);
