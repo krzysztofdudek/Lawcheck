@@ -39,6 +39,8 @@ main:focus { outline: none; }
 
 /* In a tall window the width holds the type too, so the page needs more than the bars' own height back. */
 @media (max-aspect-ratio: 6/5) { :root { --svh: calc((100svh - var(--cd-bar) - var(--cd-tool-bar) + var(--bar) - 60px) / 100); } }
+/* Inter here has optical sizes and the Inter of chrisdudek.com has none, so with them the bars' words would not stand where they stand there. */
+.cd-row, .cd-foot { font-optical-sizing: none; }
 
 /* The first screen. On a phone the headline and the three fields fill it, and the line that says what Lawcheck is comes next. */
 h1 { font-weight: 850; letter-spacing: -.045em; line-height: 1.09; font-size: min(10.5vw, calc(5.8 * var(--svh))); padding: clamp(6px, calc(3 * var(--svh)) - 12px, 14px) var(--side) clamp(9px, calc(3 * var(--svh)) - 9px, 18px); }

@@ -84,6 +84,8 @@ html { scroll-padding-top: 4.5rem; }
 
 /* The bar of the docs is VitePress's, which holds the search and the switch. It takes the values of the tool bar of chrisdudek.com. */
 .name { font: 800 calc(1.2 * var(--cd-size))/1 var(--cd-head); letter-spacing: -.02em; }
+/* Inter here has optical sizes and the Inter of chrisdudek.com has none, so with them the bars' words would not stand where they stand there. :root outweighs the shared styles, which stand later in the head of a page. */
+:root .cd-row, :root .cd-foot, .VPNavBar { font-optical-sizing: none; }
 .VPNav { background: var(--cd-tool-ground); color: var(--cd-tool-letters); box-shadow: 0 2px 0 var(--edge); }
 .VPNavBar .divider, .VPNavBar .content-body > ::before { display: none !important; }
 .VPNavBar .title { border: 0 !important; }
@@ -96,6 +98,8 @@ html { scroll-padding-top: 4.5rem; }
 .VPNavBar a.title:hover .name, .VPNavBarMenuLink:hover, .VPNavBarMenuLink[aria-current] { text-decoration: underline; text-decoration-thickness: .12em !important; text-underline-offset: .3em !important; }
 .VPNavBar a.title:focus-visible, .VPNavBar .VPNavBarMenuLink:focus-visible { outline-offset: -3px !important; }
 .VPNavBarMenuLink::after { display: none !important; }
+/* The font shorthand of the rules above turns optical sizes back on. */
+:root .VPNavBar * { font-optical-sizing: none !important; }
 
 /* Below 768 px: the name, "Docs", the search and the dots. The rest is behind the dots. */
 @media (max-width: 767px) {

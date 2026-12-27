@@ -124,7 +124,7 @@ It also names these, and fails when more than one screen in ten has one:
 - a field is more than 40 percent empty
 - a text is smaller than 14 pixels, or a button smaller than 44
 
-WebKit on Linux does not apply the optical sizes of Inter, so large text comes out wider there than in Safari, Chromium and Firefox. In WebKit on Linux the script therefore sets the optical size of every text in Inter to its letter size, between 14 and 32.
+WebKit on Linux does not apply the optical sizes of Inter, so large text comes out wider there than in Safari, Chromium and Firefox. In WebKit on Linux the script therefore sets the optical size of every text in Inter to its letter size, between 14 and 32. It leaves out the shared bars and the footer, which turn optical sizes off.
 
 It needs Playwright, which stays out of this repository. Install it in an empty folder and run the script from there:
 

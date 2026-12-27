@@ -16,8 +16,8 @@ const SHAPE = {
 // WebKit on Linux leaves Inter at its smallest optical size, so it draws large text wider than Safari and the other two browsers do.
 function setOpticalSizes() {
   for (const element of document.querySelectorAll('body, body *')) {
-    const { fontFamily, fontSize } = getComputedStyle(element);
-    if (/^["']?Inter/.test(fontFamily)) element.style.fontVariationSettings = `"opsz" ${Math.min(32, Math.max(14, parseFloat(fontSize)))}`;
+    const { fontFamily, fontSize, fontOpticalSizing } = getComputedStyle(element);
+    if (fontOpticalSizing !== 'none' && /^["']?Inter/.test(fontFamily)) element.style.fontVariationSettings = `"opsz" ${Math.min(32, Math.max(14, parseFloat(fontSize)))}`;
   }
 }
 
