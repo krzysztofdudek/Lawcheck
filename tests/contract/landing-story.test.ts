@@ -14,7 +14,7 @@ import { read } from './landing-bench.ts';
 const VERSION = (JSON.parse(read('package.json')) as { version: string }).version;
 
 test('test 2491: the build of the landing page stops at a place with no fact, at a fact with no place, at a page of the documentation that is not there, and when README.md no longer lists the languages or the pilot counts other sessions than it says (control)', () => {
-  assert.deepEqual(filled({ 'a.html': '<p>{{version}} {{doc:install}}</p>' }, { version: '1.2.3' }), { 'a.html': '<p>1.2.3 https://docs.lawcheck.dev/install.html</p>' });
+  assert.deepEqual(filled({ 'a.html': '<p>{{version}} {{doc:install}}</p>' }, { version: '1.2.3' }), { 'a.html': '<p>1.2.3 https://chrisdudek.com/toolbox/lawcheck/docs/install.html</p>' });
   assert.throws(() => filled({ 'a.html': '{{version}} {{pilot}}' }, { version: '1.2.3' }), { message: 'site/landing: a.html has the place {{pilot}}, and build.mjs has nothing for it' });
   assert.throws(() => filled({ 'a.html': '{{version}}' }, { version: '1.2.3', pilot: 'x' }), { message: 'site/landing: no page has a place for {{pilot}}' });
   assert.throws(() => filled({ 'a.html': '{{doc:pricing}}' }, {}), { message: 'site/landing: the page links to "pricing" in the documentation, which docs/topics.json does not name' });
@@ -107,7 +107,7 @@ test('test 2498: the landing page gives a search engine the day its words last c
   const { texts } = site();
   const { date } = dated();
   assert.deepEqual(dateProblems(texts['index.html']!, dated()), []);
-  assert.ok(!texts['sitemap.xml']!.includes('<loc>'), 'the sitemap of the host lists no page that redirects');
+  assert.ok(texts['toolbox/lawcheck/sitemap.xml']!.includes(`<url><loc>https://chrisdudek.com/toolbox/lawcheck</loc><lastmod>${date}</lastmod></url>`), 'the sitemap of the page gives the day its words changed');
   assert.ok(texts['index.html']!.includes(`"dateModified":"${date}"`));
   const said = (body: string): string => wordsOf(`<html><head><title>x</title></head><body>${body}</body></html>`);
   assert.equal(said('<h1>Your <b>rules</b>.</h1><p>One</p><style>a{}</style><script>b()</script>'), 'Your rules. One');

@@ -15,10 +15,12 @@ test('test 2510: the documentation is built under /toolbox/lawcheck/docs, and th
   assert.match(read('site/.vitepress/config.ts'), /const BASE = `\$\{DOCS_PATH\}\/`;/);
 });
 
-test('test 2511: the host of the documentation redirects no address of a page under /toolbox/lawcheck/docs out of that path, so chrisdudek.com reads each one there (control)', () => {
+test('test 2511: the host of the documentation redirects no address of a page under /toolbox/lawcheck/docs out of that path, so chrisdudek.com reads each one there, and sends every address outside it there by exactly one first rule (control)', () => {
   const topics = JSON.parse(read('docs/topics.json')) as Array<{ id: string }>;
   const { redirects } = vercelConfig(topics);
   const matching = (path: string) => redirects.filter(({ source }) => new RegExp(`^${source.replace(/\.html/g, '\\.html').replace(/:\w+(?=\()/g, '')}$`).test(path));
   for (const path of [UNDER, `${UNDER}/install.html`, `${UNDER}/sitemap.xml`, `${UNDER}/llms.txt`, `${UNDER}/assets/a.js`]) assert.deepEqual(matching(path), [], path);
   for (const redirect of redirects.filter(({ source }) => source.startsWith(UNDER))) assert.ok(redirect.destination.startsWith(UNDER), redirect.source);
+  for (const [path, to] of [['/', 'https://chrisdudek.com/toolbox/lawcheck/docs'], ['/index.html', 'https://chrisdudek.com/toolbox/lawcheck/docs'], ['/install', 'https://chrisdudek.com/toolbox/lawcheck/docs/:page.html'], ['/install.html', 'https://chrisdudek.com/toolbox/lawcheck/docs/:page.html'], ['/sitemap.xml', 'https://chrisdudek.com/toolbox/lawcheck/docs/:path'], ['/llms.txt', 'https://chrisdudek.com/toolbox/lawcheck/docs/:path'], ['/toolbox/lawcheck', 'https://chrisdudek.com/toolbox/lawcheck/docs/:path']]) assert.equal(matching(path!)[0]?.destination, to, path);
+  for (const path of ['/robots.txt', '/_vercel/insights/script.js']) assert.deepEqual(matching(path), [], path);
 });

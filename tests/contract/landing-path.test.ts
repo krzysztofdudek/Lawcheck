@@ -22,8 +22,8 @@ test('test 2507: the built landing page holds the page a second time at /toolbox
     const at = (file: string): Buffer => readFileSync(join(out, file));
     const index = at('index.html').toString();
     assert.deepEqual(at('toolbox/lawcheck/index.html'), at('index.html'));
-    for (const file of ['og.png', ...ICONS]) assert.deepEqual(at(`toolbox/lawcheck/${file}`), at(file), file);
-    for (const file of ['story.png', 'story-tall.png', 'llms.txt', 'robots.txt', 'sitemap.xml', '404.html', 'vercel.json']) assert.ok(at(file).length > 0, file);
+    for (const file of ['llms.txt', 'og.png', ...ICONS]) assert.deepEqual(at(`toolbox/lawcheck/${file}`), at(file), file);
+    for (const file of ['story.png', 'story-tall.png', 'llms.txt', 'robots.txt', 'toolbox/lawcheck/sitemap.xml', '404.html', 'vercel.json']) assert.ok(at(file).length > 0, file);
     assert.ok(fonts.every(({ to }) => to.startsWith('toolbox/lawcheck/assets/') && at(to).length > 0));
     assert.deepEqual(pathProblems(out, index), []);
 
@@ -32,7 +32,7 @@ test('test 2507: the built landing page holds the page a second time at /toolbox
     assert.deepEqual(pathProblems(out, outside), ['toolbox/lawcheck/index.html is not index.html', `index.html names /assets/x.png, outside ${PATH}`, `index.html names /, outside ${PATH}`]);
     writeFileSync(join(out, '404.html'), `<img src="${PATH}-old/x.png"><a href="https://docs.lawcheck.dev/">d</a>`);
     rmSync(join(out, 'toolbox'), { recursive: true });
-    assert.deepEqual(pathProblems(out, index).slice(0, 2), ['toolbox/lawcheck/index.html is missing', 'toolbox/lawcheck/og.png is missing']);
+    assert.deepEqual(pathProblems(out, index).slice(0, 2), ['toolbox/lawcheck/index.html is missing', 'toolbox/lawcheck/llms.txt is missing']);
     assert.ok(pathProblems(out, index).includes(`404.html names ${PATH}-old/x.png, outside ${PATH}`));
   });
 });
@@ -52,14 +52,16 @@ test('test 2508: the host of the landing page redirects and rewrites no address 
   for (const source of [PATH, `${PATH}/:path*`, '/toolbox/:path+', '/toolbox/:tool', '/:path*', '/(.*)']) assert.ok(matches({ source }, PATH), source);
 });
 
-test('test 2509: lawcheck.dev sends a reader of / to https://chrisdudek.com/toolbox/lawcheck with a temporary redirect, answers every other address it had as before, and lists no page in its sitemap (control)', () => {
+test('test 2509: lawcheck.dev sends a reader of / to https://chrisdudek.com/toolbox/lawcheck with a temporary redirect, sends /sitemap.xml to the sitemap under that path and each old path of the documentation to its page there, and answers every other address it had as before (control)', () => {
   const config = JSON.parse(read('site/landing/public/vercel.json')) as { redirects: Array<Rule & { destination: string; permanent: boolean }> };
   assert.deepEqual(config.redirects.filter((rule) => matches(rule, '/')), [{ source: '/', destination: 'https://chrisdudek.com/toolbox/lawcheck', permanent: false }]);
-  const served = ['story.png', 'story-tall.png', 'og.png', 'icon.svg', 'icon-192.png', 'apple-touch-icon.png', 'favicon.ico', 'film/x.mp4', 'llms.txt', 'robots.txt', 'sitemap.xml', '404.html', 'no-such-page'];
+  const served = ['story.png', 'story-tall.png', 'og.png', 'icon.svg', 'icon-192.png', 'apple-touch-icon.png', 'favicon.ico', 'film/x.mp4', 'llms.txt', 'robots.txt', '404.html', 'no-such-page'];
   for (const file of served) assert.deepEqual(config.redirects.filter((rule) => matches(rule, `/${file}`)), [], file);
   for (const old of ['/install', '/install.html', '/docs', '/docs/install', '/index', '/index.html']) {
     const [rule, ...others] = config.redirects.filter((one) => matches(one, old));
-    assert.ok(rule !== undefined && others.length === 0 && rule.permanent && rule.destination.startsWith('https://docs.lawcheck.dev/'), old);
+    assert.ok(rule !== undefined && others.length === 0 && rule.permanent && rule.destination.startsWith('https://chrisdudek.com/toolbox/lawcheck/docs'), old);
   }
-  assert.ok(!site().texts['sitemap.xml']!.includes('<loc>'));
+  assert.deepEqual(config.redirects.filter((rule) => matches(rule, '/sitemap.xml')), [{ source: '/sitemap.xml', destination: 'https://chrisdudek.com/toolbox/lawcheck/sitemap.xml', permanent: false }]);
+  assert.equal(site().texts['sitemap.xml'], undefined);
+  assert.ok(!site().texts['robots.txt']!.includes('Sitemap:'));
 });

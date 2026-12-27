@@ -128,10 +128,10 @@ test('test 1140: the redirect file of the landing sends /docs, /docs/ and /docs/
     }
     return undefined;
   };
-  assert.equal(land('/docs'), 'https://docs.lawcheck.dev/');
-  assert.equal(land('/docs/'), 'https://docs.lawcheck.dev/');
+  assert.equal(land('/docs'), 'https://chrisdudek.com/toolbox/lawcheck/docs');
+  assert.equal(land('/docs/'), 'https://chrisdudek.com/toolbox/lawcheck/docs');
   for (const page of pages) {
-    const target = page === 'index' ? 'https://docs.lawcheck.dev/' : `https://docs.lawcheck.dev/${page}.html`;
+    const target = page === 'index' ? 'https://chrisdudek.com/toolbox/lawcheck/docs' : `https://chrisdudek.com/toolbox/lawcheck/docs/${page}.html`;
     assert.equal(land(`/docs/${page}`), target, page);
     assert.equal(land(`/docs/${page}.html`), target, `${page}.html`);
   }
@@ -291,7 +291,7 @@ test('test 1512: llms.txt of the landing page says what Lawcheck is, how to inst
   assert.equal(page.split(JSON.stringify(shown.head.definition)).length - 1, 2, 'the data gives the sentence for the site and for the tool');
   assert.ok(text.includes('\n```\nnpm install --global lawcheck\n```\n'), text);
   for (const agent of ['Claude Code', 'Codex', 'Copilot CLI', 'Another agent']) assert.ok(text.includes(`\n### ${agent}\n`), agent);
-  for (const link of ['https://docs.lawcheck.dev/', 'https://github.com/krzysztofdudek/Lawcheck', 'https://www.npmjs.com/package/lawcheck', 'https://github.com/krzysztofdudek/Lawcheck/issues']) assert.ok(text.includes(`](${link})\n`), link);
+  for (const link of ['https://chrisdudek.com/toolbox/lawcheck/docs', 'https://github.com/krzysztofdudek/Lawcheck', 'https://www.npmjs.com/package/lawcheck', 'https://github.com/krzysztofdudek/Lawcheck/issues']) assert.ok(text.includes(`](${link})\n`), link);
   assert.deepEqual(llmsProblems(text.replace(/\n- \[Report a problem\][^\n]*/, ''), shown), ['llms.txt does not link Report a problem at https://github.com/krzysztofdudek/Lawcheck/issues']);
   assert.deepEqual(llmsProblems(text.replace('## Documentation: rules', '## Rules'), shown), ['llms.txt lists the documentation in 3 groups with pages, not in at least 4']);
   assert.deepEqual(llmsProblems(text.replace(/\n- \[npm\][^\n]*/, ''), shown), ['llms.txt does not link npm at https://www.npmjs.com/package/lawcheck']);
@@ -341,12 +341,12 @@ test('test 1513: the JSON-LD of the landing page names the WebSite, the WebPage,
   assert.deepEqual(graphProblems('<script type="application/ld+json">{</script>').length, 1);
   assert.deepEqual(graphProblems(''), ['index.html has 0 JSON-LD blocks, not one']);
 
-  const docsSite = { '@type': 'WebSite', '@id': 'https://docs.lawcheck.dev/#website' };
-  const article = { '@type': 'TechArticle', headline: 'Install', description: 'Lawcheck is one program.', url: 'https://docs.lawcheck.dev/install.html', inLanguage: 'en', isPartOf: { '@id': 'https://docs.lawcheck.dev/#website' }, about: { '@id': 'https://chrisdudek.com/toolbox/lawcheck#software' }, author: PERSON };
-  const page = (graph: unknown[]): string => `<html lang="en"><head><meta name="description" content="Lawcheck is one program."><link rel="canonical" href="https://docs.lawcheck.dev/install.html"><meta property="og:title" content="Install | Lawcheck docs">${ld(graph)}</head></html>`;
+  const docsSite = { '@type': 'WebSite', '@id': 'https://chrisdudek.com/toolbox/lawcheck/docs/#website' };
+  const article = { '@type': 'TechArticle', headline: 'Install', description: 'Lawcheck is one program.', url: 'https://chrisdudek.com/toolbox/lawcheck/docs/install.html', inLanguage: 'en', isPartOf: { '@id': 'https://chrisdudek.com/toolbox/lawcheck/docs/#website' }, about: { '@id': 'https://chrisdudek.com/toolbox/lawcheck#software' }, author: PERSON };
+  const page = (graph: unknown[]): string => `<html lang="en"><head><meta name="description" content="Lawcheck is one program."><link rel="canonical" href="https://chrisdudek.com/toolbox/lawcheck/docs/install.html"><meta property="og:title" content="Install | Lawcheck docs">${ld(graph)}</head></html>`;
   assert.deepEqual(articleProblems(page([docsSite, article]), 'install.html'), []);
   assert.deepEqual(articleProblems(page([docsSite, { ...article, headline: 'Setup', inLanguage: 'pl' }]), 'install.html'), ['install.html: the TechArticle\'s headline is "Setup", not "Install"', 'install.html: the TechArticle\'s inLanguage is "pl", not "en"']);
-  assert.deepEqual(articleProblems(page([{ ...docsSite, '@id': 'https://chrisdudek.com/toolbox/lawcheck#website' }, { ...article, about: { '@id': 'https://chrisdudek.com/toolbox/lawcheck' }, isPartOf: undefined }]), 'install.html'), ['install.html: the WebSite of the JSON-LD has the @id "https://chrisdudek.com/toolbox/lawcheck#website", not https://docs.lawcheck.dev/#website', 'install.html: the TechArticle is not part of the WebSite', 'install.html: the TechArticle is not about https://chrisdudek.com/toolbox/lawcheck#software']);
+  assert.deepEqual(articleProblems(page([{ ...docsSite, '@id': 'https://chrisdudek.com/toolbox/lawcheck#website' }, { ...article, about: { '@id': 'https://chrisdudek.com/toolbox/lawcheck' }, isPartOf: undefined }]), 'install.html'), ['install.html: the WebSite of the JSON-LD has the @id "https://chrisdudek.com/toolbox/lawcheck#website", not https://chrisdudek.com/toolbox/lawcheck/docs/#website', 'install.html: the TechArticle is not part of the WebSite', 'install.html: the TechArticle is not about https://chrisdudek.com/toolbox/lawcheck#software']);
   assert.deepEqual(articleProblems(page([docsSite]), 'install.html'), ['install.html: the JSON-LD has no TechArticle']);
   assert.deepEqual(articleProblems(page([docsSite, { ...article, author: { ...PERSON, url: 'https://github.com/krzysztofdudek' } }]), 'install.html'), ['install.html: the TechArticle: the author\'s url is "https://github.com/krzysztofdudek", not "https://chrisdudek.com"']);
 });
