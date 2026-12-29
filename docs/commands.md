@@ -44,7 +44,7 @@ Lawcheck stops a command with exit 2 in the cases below. The error names the nex
 | a number with a character other than a digit | `usage` |
 | a word after `init`, `prime` or `doctor`, which take flags alone | `usage` |
 | no command, or a command Lawcheck does not have; the message names the seven commands | `usage` |
-| a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor`; `doctor` prints the refusal, runs its ten checks and exits 2. With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
+| a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor` ([`doctor`](#doctor) still runs). With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
 | a run stopped by `SIGTERM`, `SIGINT` or `SIGHUP` | `stopped` |
 | an output that Lawcheck cannot write; the error goes to standard error | `file-unwritable` |
 
@@ -248,7 +248,7 @@ ok 7 - waiver-unused
 
 ### --base `<ref>`
 
-`--base` chooses which files are the change, and [`--law-from`](#law-from-ref) chooses which law judges them. `--base` takes a branch, a tag or a commit, the [base](concepts.md#base). It has a default: without the flag, Lawcheck takes `LAWCHECK_BASE`, then the variable that a CI service sets for the target branch of a pull request or for the commit before a push, then `base` in `.lawcheck/config.yaml`, then `origin/HEAD`. `--law-from` has no default: without it, the law in the checkout judges. [CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service) lists the variables. With none of these, a plain check on a machine counts every file as changed. In a CI job, a plain check with none of them stops with `base-unreachable`, unless you pass `--full`.
+`--base` takes a branch, a tag or a commit, the [base](concepts.md#base), and chooses which files are the change. [`--law-from`](#law-from-ref) chooses which law judges them. [The base](change.md#the-base) says what Lawcheck takes without the flag, and what a CI job with no base does.
 
 ### --law `<folder>`
 
@@ -258,7 +258,7 @@ ok 7 - waiver-unused
 
 `--law-from` judges the change by the law of another commit, such as the base. Lawcheck reads `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/` of that commit from git, and changes nothing in the checkout. The files it judges are those of the work tree. A change that takes a rule off a type and breaks that rule then fails ([A change to the law](ci.md#a-change-to-the-law)). In CI, using this flag is [your team's choice](ci.md#the-law-that-judges-a-change).
 
-A ref that names no commit, or a commit with no `.lawcheck/law.yaml` at the place of the root, stops the run with `law-from-unreachable`. A law of that commit that is not valid stops it with `law-invalid`, and the message names the ref. A check of named files does not take `--law-from`.
+A ref that names no commit, or a commit with no law at the place of the root, stops the run with `law-from-unreachable`, and a law that is not valid with `law-invalid`. Named files do not take `--law-from`.
 
 ### --review
 
@@ -304,7 +304,7 @@ usage: lawcheck explain (<path> [--tree | --uses] | --type <id> | --rule <id>) [
 
 For a file without a type, `explain` gives the reason. These are some of the reasons:
 
-- the file is not tracked, and `.gitignore` names it (git lists a tracked file even when `.gitignore` names it, and the file keeps its type);
+- the file is not tracked, and `.gitignore` names it;
 - no type's paths match it;
 - its content matches no type;
 - it is binary or a symbolic link;
@@ -313,7 +313,7 @@ For a file without a type, `explain` gives the reason. These are some of the rea
 
 When a pattern of `required` matches a file with no type, `explain` adds that `check` reports it as `untyped-file`.
 
-`explain` runs no rule and writes nothing. The one exception is the [companion](reviewer-rules.md#files-for-each-judged-file) of a reviewer rule, the module that names files for each judged file. `explain` runs it, because the state of that rule's reviews depends on the files the companion returns. It takes one subject: a path, `--type` or `--rule`.
+`explain` runs no rule and writes nothing. The one exception is the [companion](reviewer-rules.md#files-for-each-judged-file) of a reviewer rule, the module that names files for each judged file. `explain` runs it, because the state of the reviews depends on what it returns. It takes one subject: a path, `--type` or `--rule`.
 
 Run `explain` before you create a file, to see the law it will get.
 
@@ -335,7 +335,7 @@ src/core/report.ts
 
 The path names a file, a file that does not exist yet, a folder, or `.` for the current folder. For a new file, the first line ends with `(does not exist yet)`. `explain` takes one path and no pattern. It reads each `*`, `?`, `[`, `]`, `{` and `}` in the path as a plain character of a file name. When no file has that path, a last line says so. For a folder, `explain` counts its files of each type. On a file system that ignores case, `explain` answers for the spelling that git lists.
 
-On Linux and macOS, each name in the path may hold at most 255 bytes. The whole path on disk, with the folders above the root of the law, may hold at most 4,095 bytes. On Windows, the limits count UTF-16 units, as JavaScript counts the length of a string. Each name there may hold at most 255 of them, and the whole path at most 32,767. A name of 86 characters of three bytes each holds 258 bytes, so Windows takes it and Linux and macOS do not. A longer name or path ends the command with `usage`.
+Each name in the path may hold at most 255 bytes on Linux and macOS, and the whole path on disk 4,095. On Windows the limits are 255 and 32,767 UTF-16 units. A longer name or path ends the command with `usage`.
 
 ### --tree
 
@@ -500,7 +500,7 @@ usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 
 `doctor` says what is wrong with this setup, with one next step for each problem. It writes nothing. It works without a law, and outside git. It opens no connection unless you pass `--reviewer`, with one exception. With the provider `ollama` and a reviewer rule in the law, `doctor` asks the server for its version without the flag.
 
-On an environment that Lawcheck refuses, `doctor` first prints the refusal that every other command prints. Its ten checks follow below that line, and it exits 2. Only `--permission` in `NODE_OPTIONS` stops `doctor` at the refusal, with no check. A check that needs a failed check shows `skip` ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
+On an environment that Lawcheck refuses, `doctor` prints the refusal above its ten checks and exits 2. Only `--permission` in `NODE_OPTIONS` stops it with no check ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
 
 Run `doctor` after you install Lawcheck, after you change `.lawcheck/config.yaml`, and before you report a bug.
 
@@ -539,7 +539,7 @@ The `node` line names the version of Node that runs Lawcheck. A code file is one
 | `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 18 grammars, which it loads |
 | `reviewer` | the reviewer rules, and whether the reviewer can be called |
 
-The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It takes about as long, and it writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)). The lines are the same with `--base` and without it.
+The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)).
 
 Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `needs <check>`, when a check it needs did not pass. Lawcheck prints a `next:` line under each `note` and each `fail`.
 
@@ -549,11 +549,7 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 
 ### --reviewer
 
-`--reviewer` sends the reviewer one small test request, whose prompt asks for a pass. The `reviewer` check then fails in three cases:
-
-- `.lawcheck/config.yaml` sets no reviewer;
-- Lawcheck cannot reach the reviewer;
-- the answer is no pass.
+`--reviewer` sends the reviewer one small test request, whose prompt asks for a pass. The `reviewer` check then fails when `.lawcheck/config.yaml` sets no reviewer, when Lawcheck cannot reach it, or when the answer is no pass.
 
 ### --json
 
@@ -574,7 +570,7 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 usage: lawcheck guard [commit | push | ci --law own|base|both [--on github|gitlab|azure]] [--json]
 ```
 
-`guard` makes a git hook or a CI job run `lawcheck check`, and alone says what runs it. It writes a file only where none is. [Run the check by itself](guard.md) says what each form does.
+`guard` makes a git hook or a CI job run `lawcheck check` ([Run the check by itself](guard.md)).
 
 ### --law `<which>`
 
@@ -592,8 +588,8 @@ With `ci`, the service that runs your jobs: `github`, `gitlab` or `azure`.
 
 | Code | Meaning |
 |---|---|
-| 0 | the hook or the job was written, is there already, or its text was printed |
-| 2 | something is in the way, or the run could not be made |
+| 0 | written, there already, or printed |
+| 2 | something is in the way, or the run failed |
 
 ## --version
 
