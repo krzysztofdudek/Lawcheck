@@ -299,7 +299,7 @@ console.log(`unresolved uses: ${kinds.map(([kind, uses]) => `${kind} ${uses.leng
 $ cd "$ROOT" && lawcheck check --full --base HEAD --law "$KEEP/candidate" --json | node "$KEEP/uses.mjs"
 ```
 
-Each row names a type, the type it uses, and the counts of files and uses, with each use by file and line up to three files. `no type:` marks a use of a file with no type, `not read:` a type whose uses Lawcheck cannot read, and `untyped:` a code file that no type takes, counted by folder past 40, as other files always are. Binary and ignored files do not show.
+Each row names a type, the type it uses, and the counts of files and uses, with each use by file and line up to three files. `no type:` marks a use of a file with no type, `not read:` a type whose uses Lawcheck cannot read, and `untyped:` a code file that no type takes, counted by folder past 40, as other files always are. It shows no binary or ignored file.
 
 Lines that start with an error code mean the candidate is no valid law: fix the candidate.
 
@@ -328,7 +328,7 @@ src/db/lawcheck-probe.ts:1  error[forbidden-use]  db may not use api (src/api/or
 next: fix src/db/lawcheck-probe.ts:1
 ```
 
-A probe proves its restriction when its finding appears, with the code or the rule you expect. For a list and an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. With no finding, fix the law and try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. A type of named files, which takes no new one, and a type whose list names every type it could use get no probe.
+A probe proves its restriction when the finding you expect appears. For a list and an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. With no finding, fix the law and try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. A type of named files, which takes no new one, and a type whose list names every type it could use get no probe.
 
 ## Never
 

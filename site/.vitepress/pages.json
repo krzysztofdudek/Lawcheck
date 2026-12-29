@@ -64,7 +64,7 @@
   },
   "new-project": {
     "title": "Set up Lawcheck in a project with no code",
-    "description": "A coding agent asks four questions and writes a small law that grows with the code: a type for each part you name, and what each may use.",
+    "description": "A coding agent asks what the app is and writes a small law that grows with the code: a type for each part you name, and what each may use.",
     "related": ["agent-setup", "law", "guard"]
   },
   "claude-code": {
