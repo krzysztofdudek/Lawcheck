@@ -21,7 +21,7 @@ packages/web/src/page.ts:1  error[forbidden-use]  web may not use db (packages/d
 next: fix packages/web/src/page.ts:1
 ```
 
-Remove the import, or declare the package and allow the type in `may_use`. Ask your team before you widen `may_use`.
+Remove the import, or add the type to `may_use` once your team agrees. A declaration in `package.json` changes nothing here, since `may_use` judges a declared import too.
 
 A script that reads Lawcheck's output can also need a change:
 
