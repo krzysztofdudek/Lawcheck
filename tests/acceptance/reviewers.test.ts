@@ -265,7 +265,8 @@ test('test 2647: the key and the address of one reviewer reach no other, and no 
       LAWCHECK_REVIEWER_KEY_QUICK: 'quick-key-0123456789',
       LAWCHECK_REVIEWER_ENDPOINT_QUICK: 'http://127.0.0.1:1',
     };
-    await lawcheck(r, review, env, { expect: { stderr: calls(4, 'claude-code (quick)') } });
+    const asked = await lawcheck(r, review, env, { expect: { stderr: calls(4, 'claude-code (quick)') } });
+    assert.equal(asked.code, 0, asked.stdout);
     const started = JSON.parse(readFileSync(record, 'utf8')).env as Record<string, string>;
     assert.equal(started.LAWCHECK_REVIEWER_KEY_QUICK, undefined);
     assert.equal(started.LAWCHECK_REVIEWER_ENDPOINT_QUICK, undefined);
