@@ -306,6 +306,10 @@ test('test 2649: try asks the reviewer of its rule, and explain names it', async
       assert.ok(careFul.stdout.includes('judged by:  reviewer careful: anthropic, model careful-model'), careFul.stdout);
       const fallback = await lawcheck(r, ['explain', '--rule', 'clear-errors'], env);
       assert.ok(fallback.stdout.includes('judged by:  reviewer quick: openai-compatible, model quick-model'), fallback.stdout);
+      const asJson = JSON.parse((await lawcheck(r, ['explain', '--rule', 'plain-words', '--json'], env)).stdout);
+      assert.equal(asJson.reviewer.name, 'careful');
+      const usesOfRule = await lawcheck(r, ['explain', 'src/core/price.ts', '--uses', '--rule', 'plain-words'], env);
+      assert.ok(usesOfRule.stdout.includes('explain --uses takes the path of one file') && !usesOfRule.stdout.includes('--tree'), usesOfRule.stdout);
     }, named());
   });
 });

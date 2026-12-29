@@ -62,7 +62,8 @@ function askedOf(args: Arguments): Asked {
   const tree = args.flags.has('--tree');
   if (tree && (args.words.length !== 1 || given !== 1)) throw usage('explain --tree takes the path of one file');
   const uses = args.flags.has('--uses');
-  if (uses && (args.words.length !== 1 || given !== 1 || tree)) throw usage('explain --uses takes the path of one file, without --tree');
+  if (uses && tree) throw usage('explain takes --uses or --tree, not both');
+  if (uses && (args.words.length !== 1 || given !== 1)) throw usage('explain --uses takes the path of one file');
   if (given !== 1) throw usage('explain takes exactly one of a path, --type <id> and --rule <id>');
   return { path: args.words[0] ?? null, type, rule, tree, uses };
 }

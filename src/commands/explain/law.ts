@@ -56,7 +56,7 @@ async function reviewedCount(tools: RunningTools, opened: Opened, id: string, ty
 export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string): Promise<RuleAnswer> {
   const { law, kinds } = opened;
   const config = configOf(opened, id);
-  const { provider, model, from = {} } = config;
+  const { name, provider, model, from = {} } = config;
   const kind = ruleKind(kinds, id);
   const { typed } = typeAll(tools, opened);
   const onTypes: string[] = [];
@@ -70,7 +70,7 @@ export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string
     onTypes,
     files: bound.map((file) => file.path),
     reviewed: kind === 'reviewer' ? await reviewedCount(tools, opened, id, typed) : null,
-    reviewer: kind !== 'reviewer' || provider === null ? null : { provider, model, from },
+    reviewer: kind !== 'reviewer' || provider === null ? null : { ...(name === undefined ? {} : { name }), provider, model, from },
     judge: reviewerInForce(config),
   };
 }

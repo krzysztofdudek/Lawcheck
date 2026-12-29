@@ -78,7 +78,7 @@ export interface RuleAnswer {
   files: string[];
   // How many of the files have a verdict for their content, or null for a script rule.
   reviewed: number | null;
-  reviewer: { provider: string; model: string | null; from: Sources } | null;
+  reviewer: { name?: string; provider: string; model: string | null; from: Sources } | null;
   // The reviewer with its settings in words, or null when none is set.
   judge: string | null;
 }
