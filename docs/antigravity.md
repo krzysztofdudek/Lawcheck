@@ -44,7 +44,7 @@ The plugin checks no file. The agent runs `lawcheck check` itself, as the text o
 
 ## 5. Write the first law
 
-The plugin holds one skill, `setup`. A skill is a set of instructions that the agent follows for one task. This skill writes the first law of a repository with you. It changes nothing outside `.lawcheck/`, except a CI job you ask for. Antigravity CLI types a skill without the name of its plugin, so type `/setup`, or ask the agent for a law in your own words. [The setup skill](plugin.md#the-setup-skill) says what the skill does.
+The plugin holds one skill, `setup`. A skill is a set of instructions that the agent follows for one task. This skill writes the first law of a repository with you. It changes nothing outside `.lawcheck/`, except the git hook or the CI job you say yes to. Antigravity CLI types a skill without the name of its plugin, so type `/setup`, or ask the agent for a law in your own words. [The setup skill](plugin.md#the-setup-skill) says what the skill does.
 
 ## What this integration does not do
 

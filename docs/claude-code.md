@@ -48,7 +48,7 @@ In a repository with no law, type this in a session:
 /lawcheck:setup
 ```
 
-The command starts the setup skill of the plugin. A skill is a set of instructions that the agent follows for one task. The agent can also start this skill when you ask it for a law in your own words. It writes no law you did not ask for. The skill follows [Let a coding agent write the first law](agent-setup.md). It describes the folders as [types](concepts.md#type). It writes down which type uses which today. It asks you before it forbids a [use](concepts.md#use) that the code already makes. It changes nothing outside `.lawcheck/`, except a CI job you ask for. It commits nothing unless you ask.
+The command starts the setup skill of the plugin. A skill is a set of instructions that the agent follows for one task. The agent can also start this skill when you ask it for a law in your own words. It writes no law you did not ask for. The skill follows [Let a coding agent write the first law](agent-setup.md). It describes the folders as [types](concepts.md#type). It writes down which type uses which today. It asks you before it forbids a [use](concepts.md#use) that the code already makes. It changes nothing outside `.lawcheck/`, except the git hook or the CI job you say yes to. It commits nothing unless you ask.
 
 The skill writes down the code as it is. To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard), a skill that takes a change through design and architecture into the law.
 
