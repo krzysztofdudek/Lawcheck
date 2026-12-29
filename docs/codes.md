@@ -831,14 +831,15 @@ Lawcheck could not read the [uses](concepts.md#use) of a file. It cannot check t
 
 **Typical cause**
 
-A reader is the part of Lawcheck that parses one language and reports the uses of a file ([Languages and uses](languages.md)). A grammar is the file that tells a reader the syntax of one language. Lawcheck gives this code in two cases:
+A reader is the part of Lawcheck that parses one language and reports the uses of a file ([Languages and uses](languages.md)). A grammar is the file that tells a reader the syntax of one language. Lawcheck gives this code in three cases:
 
 - a grammar file of Lawcheck's installation is damaged or missing;
-- a reader fails on one file.
+- a reader fails on one file;
+- a file breaks the parser, which can then read no file. The error names the file Lawcheck was reading, though a file read before it can be the cause.
 
 **Fix**
 
-For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file. Until it is fixed, the user can leave the file out of the types whose `may_use` is in force or whose rules read its tree or uses.
+For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file, or a parser that broke. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file. Until it is fixed, the user can leave the file out of the types whose `may_use` is in force or whose rules read its tree or uses.
 
 **Example**
 

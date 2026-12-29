@@ -1207,3 +1207,13 @@ What it gives up: the code would not run as pnpm installs it, and Lawcheck judge
 
 It is a flag of its own, and plain `explain` is unchanged, because an agent reads `explain` before every change of a file. It reads the uses as `check` does, with every file of the repository typed, so its verdicts are the ones of a check of the file. It runs no rule.
 
+
+## 283. Lawcheck reads with Runes 1.3.2, and a broken parser is not a full one
+
+Lawcheck pins Runes 1.3.2. Two answers of the readers change: a Swift constant, function or member written with a capital letter is no longer unresolved in the file that declares it, and a comment line of a shell script with a parse error is no longer read as a command.
+
+Runes now gives the code of an abort, `ERUNTIMEABORTED`, also to a parser that trapped and was left damaged without running out of memory, as some 2,100 comment lines after an unfinished expression in a PHP file leave it. Such a parser reads no file after that. The cause of the error tells the two apart. An abort stays `memory-too-large`. A trap is `parser-failed`, which ends the run with exit 2, names the file the run was reading, and says that a file read before it can be the cause, since a parser can be left close to broken and fail on a harmless file.
+
+Why: Lawcheck would have said that the parser reached its 2048 MiB, which is false, and would have asked the user to leave out a file that may not be at fault.
+
+What it gives up: nothing, since the run ended on such a file before too.
