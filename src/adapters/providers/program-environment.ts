@@ -4,6 +4,9 @@ import { variable } from './env.js';
 
 export const LAWCHECK_VARIABLES = ['LAWCHECK_REVIEWER_ENDPOINT', 'LAWCHECK_REVIEWER_KEY', SIGNING_KEY];
 
+// The address and the key of one reviewer of `reviewers`.
+const NAMED_VARIABLE = /^LAWCHECK_REVIEWER_(ENDPOINT|KEY)_/;
+
 // A sign-in variable that holds a command which prints a key, not a key.
 const NOT_KEYS = ['COPILOT_PROVIDER_API_KEY_COMMAND'];
 
@@ -28,7 +31,10 @@ function hiddenFrom(program: string): string[] {
 
 export function programEnv(env: Env, program: string, platform: NodeJS.Platform = process.platform): Env {
   const hiddenNames = hiddenFrom(program);
-  const isHidden = (key: string) => hiddenNames.includes(platform === 'win32' ? key.toUpperCase() : key);
+  const isHidden = (key: string) => {
+    const name = platform === 'win32' ? key.toUpperCase() : key;
+    return hiddenNames.includes(name) || NAMED_VARIABLE.test(name);
+  };
   return Object.fromEntries(Object.entries(env).filter(([key]) => !isHidden(key)));
 }
 

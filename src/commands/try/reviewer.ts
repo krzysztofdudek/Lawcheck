@@ -6,7 +6,7 @@ import { plural } from '../../core/text/numbers.js';
 import type { TriedFinding, TriedRun } from '../../output/try.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { providerOf } from '../../steps/running/provider.js';
-import { callAll, NO_RECORD, preflight, remaining } from '../../steps/running/review-calls.js';
+import { callAll, labelOf, NO_RECORD, preflight, remaining } from '../../steps/running/review-calls.js';
 import type { Answered, Calls } from '../../steps/running/review-calls.js';
 import type { Ask } from '../../steps/running/portion/review-state.js';
 import { present } from '../../core/text/present.js';
@@ -71,13 +71,14 @@ export async function callRuns({ tools, warn }: CommandContext, trial: Trial): P
   const count = prompts.length * times;
   const cap = maxCalls ?? config.maxCalls;
   const provider = providerOf(tools, config, tools.env);
+  const group = { config, provider };
   // --times takes any number, so the calls are counted against the limit before a list of them is made.
-  const blocked = preflight({ provider, config, cap, count, again: 'lawcheck check' });
+  const blocked = preflight({ groups: [group], config, cap, count, again: 'lawcheck check' });
   if (blocked.length > 0) throw new Stop(blocked);
-  warn?.(`lawcheck: ${plural(count, 'reviewer call')} to ${config.provider}`);
+  warn?.(`lawcheck: ${plural(count, 'reviewer call')} to ${labelOf(config)}`);
   const attempts = attemptsOf(prompts, times);
-  const options = { cap, parallel: config.parallel, timeoutSeconds: config.timeout };
-  const calls = await callAll(tools, { asks: attempts.map(({ ask }) => ask), provider: present(provider), writer: NO_RECORD, options });
+  const groups = [{ config, provider: present(provider), asks: attempts.map(({ ask }) => ask) }];
+  const calls = await callAll(tools, { groups, writer: NO_RECORD, options: { cap } });
   if (calls.failed.length > 0) throw failedCalls(calls);
   const attemptOf = new Map(attempts.map((one) => [one.ask, one]));
   return { runs: calls.answered.map((answered) => triedRun(present(attemptOf.get(answered.ask)), answered, severity)), calls: calls.sent };

@@ -84,10 +84,10 @@ function namesHeld(opened: Opened): Opened {
 }
 
 export function openLaw(tools: RunTools, asked: LawAsked): Opened {
-  return namesHeld(opening(tools, asked));
+  return namesHeld(lawOpened(tools, asked));
 }
 
-function opening(tools: RunTools, asked: LawAsked): Opened {
+function lawOpened(tools: RunTools, asked: LawAsked): Opened {
   const { cwd, lawFrom = null, lawFolder = null, ruleFile = null, withContext = true, named } = asked;
   if (ruleFile !== null) return ofRuleFile(tools, cwd, ruleFile, lawFolder);
   if (lawFolder !== null) return ofFolder(tools, cwd, lawFolder, named);

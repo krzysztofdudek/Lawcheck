@@ -52,7 +52,8 @@ export function readRules(nodes: LawNodes, map: YAMLMap): Map<string, Rule> {
     if (!ID.test(id)) nodes.problem(line, `the rule id '${id}' is not kebab-case`);
     else if (isCode(id)) nodes.problem(line, `the rule id '${id}' is a code of Lawcheck`);
     if (!nodes.mapping(value, line, `rule '${id}'`)) continue;
-    const rule: Rule = { id, why: '', status: 'enforced', scope: 'files', scopeLine: null, line, context: null, contextLine: null, companion: null, reviewer: null };
+    const unset = { scopeLine: null, context: null, contextLine: null, companion: null, reviewer: null };
+    const rule: Rule = { id, why: '', status: 'enforced', scope: 'files', line, ...unset };
     let sawWhy = false;
     for (const item of value.items) {
       const field = nodes.field(item);

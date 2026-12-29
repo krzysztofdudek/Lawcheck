@@ -11,7 +11,7 @@ import type { ErrorItem } from '../../core/report/shapes.js';
 import { runnerOf } from '../../core/settings/runners.js';
 import type { ReviewerConfig, SettingProblem, Sources } from '../../core/settings/settings.js';
 import { decode } from '../../core/text/lines.js';
-import { count, mib } from '../../core/text/numbers.js';
+import { count, mib, plural } from '../../core/text/numbers.js';
 import type { RunTools } from './run-tools.js';
 import { throughLink } from './work-law.js';
 
@@ -106,16 +106,51 @@ export function loadConfigured(tools: RunTools, root: string, committed?: Commit
   return read;
 }
 
-export function reviewerInForce({ config, from }: Pick<Configured, 'config' | 'from'>): string | null {
-  if (config.provider === null) return null;
-  const overridden = Object.values(from).some((source) => source !== CONFIG);
-  const of = (key: keyof Sources): string => (overridden ? ` (${from[key]})` : '');
-  const parts = [`reviewer ${config.provider}${of('provider')}`];
-  if (config.model !== null) parts.push(`model ${config.model}${of('model')}`);
+type InForce = Pick<Configured, 'config' | 'from' | 'named'>;
+
+function isOverridden(from: Sources): boolean {
+  return Object.values(from).some((source) => source !== CONFIG);
+}
+
+// Whether any value of any reviewer in force came from a variable or config.local.yaml.
+export function overriddenBy({ from, named }: InForce): boolean {
+  return [from, ...[...(named?.values() ?? [])].map((config) => config.from ?? {})].some(isOverridden);
+}
+
+const SETTINGS = ['timeout', 'temperature', 'max_chars', 'parallel', 'max_calls'] as const;
+
+// The values of one reviewer beside the provider and the model, where another place than config.yaml set them.
+function valuesSet(config: ReviewerConfig, from: Sources, keys: readonly (typeof SETTINGS)[number][]): string[] {
   const { timeout, temperature, maxChars: max_chars, parallel, maxCalls: max_calls } = config;
   const values = { timeout, temperature, max_chars, parallel, max_calls };
-  for (const key of ['timeout', 'temperature', 'max_chars', 'parallel', 'max_calls'] as const) {
-    if (from[key] !== undefined && from[key] !== CONFIG) parts.push(`${key} ${values[key]} (${from[key]})`);
-  }
-  return parts.join(', ');
+  return keys.flatMap((key) => (from[key] !== undefined && from[key] !== CONFIG ? [`${key} ${values[key]} (${from[key]})`] : []));
+}
+
+function placed(from: Sources, key: keyof Sources): string {
+  return isOverridden(from) ? ` (${from[key]})` : '';
+}
+
+// The reviewer that judges one rule, in words: the line `judged by:` of explain.
+export function reviewerInForce(config: ReviewerConfig): string | null {
+  if (config.provider === null) return null;
+  const from = config.from ?? {};
+  const who = config.name === undefined ? `reviewer ${config.provider}` : `reviewer ${config.name}: ${config.provider}`;
+  const parts = [`${who}${placed(from, 'provider')}`];
+  if (config.model !== null) parts.push(`model ${config.model}${placed(from, 'model')}`);
+  return [...parts, ...valuesSet(config, from, SETTINGS)].join(', ');
+}
+
+// Every reviewer in force, for the config line of doctor. The shared limit stands once, at the end.
+export function reviewersInForce({ config, named }: InForce): string | null {
+  if (named === null) return reviewerInForce(config);
+  const all = [...named.values()];
+  const each = all.map((one) => {
+    const from = one.from ?? {};
+    const parts = [`${one.name} ${one.provider}${placed(from, 'provider')}`];
+    if (one.model !== null) parts.push(`model ${one.model}${placed(from, 'model')}`);
+    const set = valuesSet(one, from, SETTINGS.filter((key) => key !== 'max_calls'));
+    return `${[...parts, ...set].join(', ')}${one === config ? ' (default)' : ''}`;
+  });
+  const limit = valuesSet(config, config.from ?? {}, ['max_calls']);
+  return [`${plural(all.length, 'reviewer')}: ${each.join('; ')}`, ...limit].join(', ');
 }

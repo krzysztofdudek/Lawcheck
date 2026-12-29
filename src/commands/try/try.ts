@@ -1,7 +1,7 @@
 import type { TypeDef } from '../../core/law/law.js';
 import { ruleKind } from '../../core/law/rule-files.js';
 import { errorItem, Stop } from '../../core/report/errors.js';
-import { raiseStep } from '../../core/report/next-steps.js';
+import { raiseStep, settingName } from '../../core/report/next-steps.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
 import { comparePaths } from '../../core/text/order.js';
 import { waivable, waiversIn } from '../../core/waivers/waivers.js';
@@ -17,7 +17,7 @@ import { openLaw } from '../../steps/opening/open-law.js';
 import type { Opened } from '../../steps/opening/open-law.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { Faults } from '../../steps/running/portion/faults.js';
-import { reviewOf } from '../../steps/running/portion/review-state.js';
+import { configOf, reviewOf } from '../../steps/running/portion/review-state.js';
 import { eachReviewed } from '../../steps/running/review-passes.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { guardRunner, withRunners } from '../../steps/running/script-guard.js';
@@ -100,7 +100,7 @@ async function triedOf(options: TryOptions, context: CommandContext): Promise<Tr
   for (const run of runs) run.findings.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
   const files = targets.chosen === null ? opened.files : targets.chosen.map((file) => file.path);
   const given = { law: options.law, ruleFile: ruleFile?.given ?? null, types, inLaw: entry !== undefined, project: isProject };
-  return { rule: id, ...given, kind, status, why, files, times: times ?? 1, dryRun, runs, calls, maxChars: config.maxChars };
+  return { rule: id, ...given, kind, status, why, files, times: times ?? 1, dryRun, runs, calls, maxChars: configOf(opened, id).maxChars };
 }
 
 async function judged(context: CommandContext, trying: Trying, kind: 'script' | 'reviewer'): Promise<Outcome> {
@@ -143,22 +143,23 @@ async function byScript(tools: RunningTools, trying: Trying): Promise<Outcome> {
 
 async function promptsOf(tools: RunningTools, trying: Trying): Promise<Prompted[]> {
   const { options: { id }, opened, targets, view, waiversOf, modules, copy } = trying;
-  const { root, law, config, read, kinds } = opened;
+  const { root, law, config, named, read, kinds } = opened;
   const reviewers = new Map([[id, present(kinds.reviewers.get(id))]]);
   const prompts: Prompted[] = [];
   await eachReviewed(tools, { view, reviewers, modules, copy, files: targets.chosen ?? [] }, (portion, companions) => {
-    const run = { root, law, config, reviewers, read, companions };
+    const run = { root, law, config, named, reviewers, read, companions };
     for (const file of portion) prompts.push(reviewOf(run, { path: file.path, text: file.text, waivers: waiversOf(file) }, id).asked());
   });
   return prompts;
 }
 
 async function byReviewer(context: CommandContext, trying: Trying): Promise<Outcome> {
-  const { options: { id, times, maxCalls, dryRun }, opened: { config }, severity } = trying;
+  const { options: { id, times, maxCalls, dryRun }, opened, severity } = trying;
+  const config = configOf(opened, id);
   const prompts = await promptsOf(context.tools, trying);
   if (dryRun) return { runs: dryRuns(prompts, times ?? 1), calls: 0 };
   const tooLarge = prompts.filter(({ characters }) => characters > config.maxChars).map(({ ask, characters }) => {
-    const message = `the prompt for ${id} holds ${characters} characters; reviewer.max_chars is ${config.maxChars}`;
+    const message = `the prompt for ${id} holds ${characters} characters; ${settingName('max_chars', config.from)} is ${config.maxChars}`;
     const askTheUserToRaise = raiseStep('max_chars', config.from);
     const next = `try ${id} on a smaller file, or ${askTheUserToRaise}`;
     return errorItem('too-large-to-review', message, { file: ask.file, next });

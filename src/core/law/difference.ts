@@ -30,7 +30,8 @@ function ofRule(old: Rule | undefined, now: Rule): string[] {
   if (!same(old.context?.map((c) => c.path), now.context?.map((c) => c.path))) items.push(`changes the context of the rule ${now.id}`);
   if (old.companion?.path !== now.companion?.path) items.push(`changes the companion of the rule ${now.id}`);
   if (old.reviewer?.name !== now.reviewer?.name) {
-    items.push(`gives the rule ${now.id} to ${now.reviewer === null ? 'the default reviewer' : `the reviewer ${now.reviewer.name}`}`);
+    const to = now.reviewer === null ? 'the default reviewer' : `the reviewer ${now.reviewer.name}`;
+    items.push(`gives the rule ${now.id} to ${to}`);
   }
   return items;
 }
@@ -131,11 +132,13 @@ const SAYS_LOOSENS = [
   /^makes the rule \S+ judge the files of its types$/,
   /^(?:adds (?!!).* to ignored$|adds !.* to required$|takes (?!!).* off required$|takes !.* off ignored$)/,
 ];
-const MAY_LOOSEN =
-  /^(?:changes the (?:paths|content|language) of the type |moves the type |gives the rule |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/;
+const MAY_LOOSEN = [
+  /^(?:changes the (?:paths|content|language) of the type |moves the type |(?:changes|removes) \.lawcheck\/(?:law\.yaml$|rules\/))/,
+  /^gives the rule /,
+];
 // A type added under another may carry a may_use or waivers of its own, which its files take in place of the parent's.
 const ADDED_TYPE = /^adds the type /;
-const LOOSENS = [SAYS_LOOSENS, [MAY_LOOSEN], [ADDED_TYPE]];
+const LOOSENS = [SAYS_LOOSENS, MAY_LOOSEN, [ADDED_TYPE]];
 
 function rank(item: string): number {
   const at = LOOSENS.findIndex((patterns) => patterns.some((pattern) => pattern.test(item)));

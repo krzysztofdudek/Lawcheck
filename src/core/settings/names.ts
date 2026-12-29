@@ -85,7 +85,7 @@ interface Built {
   shared: Entry | null;
 }
 
-function configOf(name: string, line: number, entries: Entries, { problems, shared }: Built): ReviewerConfig | null {
+function settledName(name: string, line: number, entries: Entries, { problems, shared }: Built): ReviewerConfig | null {
   const merged = new Map(entries);
   merged.delete('max_calls');
   if (shared !== null) merged.set('max_calls', shared);
@@ -182,7 +182,7 @@ export function namedSettings(layers: NamedLayers, problems: SettingProblem[]): 
   const built = { problems, shared };
   const named = new Map<string, ReviewerConfig>();
   for (const [name, entries] of below) {
-    const one = configOf(name, config.get(name)?.line ?? 1, layered([entries, ...over]), built);
+    const one = settledName(name, config.get(name)?.line ?? 1, layered([entries, ...over]), built);
     if (one !== null) named.set(name, one);
   }
   const fallback = fallbackName(layers, problems);

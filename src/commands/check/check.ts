@@ -4,7 +4,7 @@ import { nextOf } from '../../core/judgement/next.js';
 import { rulesOfScope } from '../../core/law/law.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { errorItem, Stop, usage } from '../../core/report/errors.js';
-import { andThen } from '../../core/report/next-steps.js';
+import { andThen, settingName } from '../../core/report/next-steps.js';
 import type { Report } from '../../core/report/shapes.js';
 import { cleanMessage } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -21,13 +21,12 @@ import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { pairedWith, resolveCompanions } from '../../steps/running/portion/companions.js';
 import type { CompanionRun } from '../../steps/running/portion/companions.js';
 import { Faults, STEP } from '../../steps/running/portion/faults.js';
-import { providerOf } from '../../steps/running/provider.js';
-import { askReviewer } from '../../steps/running/review-ask.js';
+import { askReviewer, groupsOf } from '../../steps/running/review-ask.js';
 import type { ReviewsMade } from '../../steps/running/review-ask.js';
 import { passesWith, verdictRoom } from '../../steps/running/review-passes.js';
 import type { RulesTime } from '../../core/doors/rules.js';
 import type { Passes } from '../../core/doors/verdicts.js';
-import { reviewOf } from '../../steps/running/portion/review-state.js';
+import { configOf, reviewOf } from '../../steps/running/portion/review-state.js';
 import type { Ask, PortionReviews, ReviewRun } from '../../steps/running/portion/review-state.js';
 import { runProjectRules } from '../../steps/running/project-rules.js';
 import { rulesOfCommit } from '../../steps/running/rules-copy.js';
@@ -84,7 +83,7 @@ function changeOf({ base, full }: CheckOptions, { git, env }: RunningTools, { ro
 // Every step ends the run by throwing Stop, so the first fault met is the one the run reports. The steps also spend one budget of findings, so their order decides which file an error about it names.
 async function judgeFront(options: CheckOptions, context: CommandContext, front: Front): Promise<Report> {
   const { tools } = context;
-  const { root, law, config, kinds: { reviewers }, typed } = front;
+  const { root, law, config, named, kinds: { reviewers }, typed } = front;
   const change = changeOf(options, tools, front);
   const { base, changed } = change;
   const run = options.full ? typed : typed.filter((file) => changed.has(file.path));
@@ -92,7 +91,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const untyped = untypedFindings(law, options.full ? front.untyped : front.untyped.filter((path) => changed.has(path)));
   const budget = new FindingBudget();
 
-  const reviews: ReviewRun = { root, law, config, reviewers };
+  const reviews: ReviewRun = { root, law, config, named, reviewers };
   const roomOf = () => verdictRoom(tools, { ...front, reviews });
   const passes = once(() => passesWith(tools, reviews, roomOf));
   const { found, time, reading } = await judgeFiles(tools, front, { options, change, run, untyped, reviews, passes, budget });
@@ -112,7 +111,8 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const { hide } = tools;
   // The command the next line names judges the files of the change alone, unless --strict judges every file.
   const calls = found.asks.filter(({ file }) => options.strict || changed.has(file)).length;
-  report.next = nextOf(report, { config, calls, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
+  const fromOf = (rule: string | null) => (rule === null ? config : configOf(reviews, rule)).from;
+  report.next = nextOf(report, { config, fromOf, calls, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
   addNotes(tools, report, { options, front, change, settled });
   if (options.tap) report.results = resultsOfLaw(front, run);
   return report;
@@ -277,9 +277,9 @@ async function review(options: CheckOptions, { tools, warn }: CommandContext, to
     return { raw: [], builtIn: [...builtIn, ...missingReviews(asks, await passes(), budget)], sent: 0, passesRecorded: 0 };
   }
   const { env, hide } = tools;
-  const provider = providerOf(tools, reviews.config, env);
+  const groups = groupsOf(tools, reviews, asks, env);
   const again = reviewCommand(options, hide);
-  const made = await askReviewer(tools, { reviews, asks, provider, cap: capOf(options, reviews), env, again, roomOf, warn });
+  const made = await askReviewer(tools, { reviews, asks, groups, cap: capOf(options, reviews), env, again, roomOf, warn });
   return { raw: answersOf(made, budget), builtIn, sent: made.sent, passesRecorded: made.passesRecorded };
 }
 
@@ -309,7 +309,7 @@ interface ReviewStates {
 }
 
 function reviewStates(reviews: PortionReviews, { run, waiversOf, passes, again }: ToState, budget: FindingBudget): ReviewStates {
-  const { reviewers, config } = reviews;
+  const { reviewers } = reviews;
   const states: ReviewStates = { raw: [], builtIn: [], asks: [] };
   for (const { path: file, text, rules } of run) {
     const reviewed = { path: file, text, waivers: present(waiversOf.get(file)).waivers };
@@ -318,7 +318,9 @@ function reviewStates(reviews: PortionReviews, { run, waiversOf, passes, again }
       if (found.state === 'failed') takeFindings(states.raw, { file, rule, findings: found.findings }, budget);
       if (found.state === 'not-reviewed') states.asks.push(found.ask);
       if (found.state === 'too-large') {
-        const message = `the prompt for ${rule} holds ${found.characters} characters; reviewer.max_chars is ${config.maxChars}`;
+        const { maxChars, from } = configOf(reviews, rule);
+        const setting = settingName('max_chars', from);
+        const message = `the prompt for ${rule} holds ${found.characters} characters; ${setting} is ${maxChars}`;
         states.builtIn.push({ code: 'too-large-to-review', rule, file, message });
       }
     }
