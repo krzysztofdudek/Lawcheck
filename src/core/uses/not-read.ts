@@ -9,11 +9,13 @@ export function extensionOf(path: string): string {
 
 // Documents and data. A may_use list restricts what code uses, so such a file is not named as one whose uses nobody read. An ending that is not here keeps the warning, so a language no reader takes is never passed over in silence; .mdx and .proto are left out because such files name other files.
 const DATA = new Set(
-  '.json .json5 .jsonc .jsonl .ndjson .yaml .yml .toml .ini .cfg .conf .properties .csv .tsv .xml .plist .svg .md .markdown .txt .rst .adoc .sql .graphql .gql .lock .snap .map .po'.split(' '),
+  '.json .json5 .jsonc .jsonl .ndjson .yaml .yml .toml .ini .cfg .conf .properties .csv .tsv .xml .plist .svg .md .markdown .txt .rst .adoc .sql .graphql .gql .lock .snap .map .po .prisma'.split(' '),
 );
 
-export function isData(path: string): boolean {
-  return DATA.has(extensionOf(path).toLowerCase());
+// added holds the endings of 'data' of the law, in lower case.
+export function isData(path: string, added: string[] | null = null): boolean {
+  const ending = extensionOf(path).toLowerCase();
+  return DATA.has(ending) || (added?.includes(ending) ?? false);
 }
 
 export function notReadMessage(type: string, paths: string[]): string {

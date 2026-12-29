@@ -230,7 +230,7 @@ Lawcheck reads some files only in part, and gives the same warning for them:
 
 Under `--full`, these files are no [debt](concepts.md#debt), because nothing in them breaks the law. The debt line counts them apart, as `debt (not from this change): none, 36 files not read for uses`.
 
-Documents and data files get no warning, and no count holds them. Lawcheck tells them by these endings: `.json`, `.json5`, `.jsonc`, `.jsonl`, `.ndjson`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.csv`, `.tsv`, `.xml`, `.plist`, `.svg`, `.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.sql`, `.graphql`, `.gql`, `.lock`, `.snap`, `.map` and `.po`. Any other ending keeps the warning. So do `.mdx` and `.proto`, because such files name other files.
+Documents and data files get no warning, and no count holds them. Lawcheck tells them by these endings: `.json`, `.json5`, `.jsonc`, `.jsonl`, `.ndjson`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.csv`, `.tsv`, `.xml`, `.plist`, `.svg`, `.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.sql`, `.graphql`, `.gql`, `.lock`, `.snap`, `.map`, `.po` and `.prisma`. The key [`data`](law.md#data) of the law adds your own. Any other ending keeps the warning. So do `.mdx` and `.proto`, because such files name other files.
 
 Lawcheck reads the uses of a file of any size, as long as the run stays within its [memory and time](slow-check.md#the-limits-of-a-run).
 

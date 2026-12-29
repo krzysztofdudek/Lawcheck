@@ -83,6 +83,7 @@ export function lawDifference(before: Law, after: Law): string[] {
   return [
     ...ofFolders('required', before.required.patterns, after.required.patterns),
     ...ofFolders('ignored', before.ignored.patterns, after.ignored.patterns),
+    ...ofFolders('data', before.data ?? [], after.data ?? []),
     ...ofSigners(before.signers ?? new Map(), after.signers ?? new Map()),
     ...ofKeys('type', before.byId, after.byId),
     ...ofKeys('rule', before.rules, after.rules),

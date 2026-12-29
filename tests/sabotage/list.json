@@ -2166,5 +2166,13 @@
     "find": "? { parserBroke: true } : { parserFull: true }",
     "replace": "? { parserFull: true } : { parserFull: true }",
     "killedBy": "test 2762: a file that breaks the parser ends the run with parser-failed, which names it and says that a file read before it can be the cause"
+  },
+  {
+    "id": "looser-lost-files",
+    "promise": "test 2624",
+    "file": "src/core/law/looser.ts",
+    "find": "const all = [...moves.values(), ...lostMoves(typings)];",
+    "replace": "const all = [...moves.values()];",
+    "killedBy": "test 2624: files that no type takes any more are told with the type they had and what no longer holds, unless required or ignored says it"
   }
 ]

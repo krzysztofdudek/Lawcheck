@@ -1,7 +1,7 @@
 import { isMap, isScalar, isSeq, Scalar } from 'yaml';
 import type { Node as YamlNode, Pair, YAMLMap } from 'yaml';
 import { patternProblem } from './glob.js';
-import type { ContextItem, LawProblem } from './law.js';
+import type { ContextItem, LawProblem, Unknown } from './law.js';
 import { kindOf, unknownKey } from './nodes.js';
 import type { YamlNodes } from './nodes.js';
 
@@ -19,6 +19,7 @@ export interface PatternList {
 
 export class LawNodes {
   readonly problems: LawProblem[] = [];
+  readonly unknowns: Unknown[] = [];
   private readonly reportedKeys = new Set<Pair>();
 
   constructor(private readonly nodes: YamlNodes) {}
@@ -49,7 +50,12 @@ export class LawNodes {
   }
 
   unknown({ key, line }: Field, known: string[], where: string): void {
-    this.problem(line, unknownKey(key, known, where));
+    this.unknownValue(line, unknownKey(key, known, where), key);
+  }
+
+  unknownValue(line: number, message: string, unknown: string): void {
+    this.problem(line, message);
+    this.unknowns.push({ line, name: unknown });
   }
 
   mapping(value: YamlNode | null, line: number, what: string): value is YAMLMap {

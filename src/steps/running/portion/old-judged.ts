@@ -151,7 +151,7 @@ export async function judgeOldTexts(tools: OldTools & { rules: RulesDoor }, run:
     root, view: state.view, readers: tools.readers, today: { files, read, typed: run.typed }, runners, modules, signal: time.signal, budget,
     ...(copy === undefined ? {} : { copy }),
   };
-  const uses = new UsesOfRun(tools.readers, { ...state.viewOfUses, run: tasks, changed: new Set() });
+  const uses = new UsesOfRun(tools.readers, { ...state.viewOfUses, run: tasks, changed: new Set(), data: null });
   try {
     await inPortions({ record: tools.record, source: state.view }, tasks, (portion) => {
       return judgeOldPortion({ run, rules, uses, budget, collected }, portion, nowOf);

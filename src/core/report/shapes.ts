@@ -9,6 +9,8 @@ export interface ErrorItem {
   message: string;
   next?: string;
   command?: string;
+  // In place of the reason the code gives.
+  why?: string;
 }
 
 export interface Finding {

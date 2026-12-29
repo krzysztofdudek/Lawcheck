@@ -251,7 +251,7 @@ Some requirements are about no single file: a file must exist, or two lists must
 This law belongs to another repository. Its release script reads `LICENSE` and `docs/index.md`, and `docs/topics.json` lists the pages of `docs/`:
 
 ```yaml
-lawcheck: 0.1.0
+lawcheck: 0.2.0
 
 rules:
   key-files:

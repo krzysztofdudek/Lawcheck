@@ -17,10 +17,10 @@ import type { PortionFile } from './texts.js';
 type Restricted = Pick<TypedFile, 'path' | 'type'>;
 
 // The files of code under a may_use list that no reader takes, which their names tell.
-export function unreadOf<F extends Restricted>(readers: ReadersDoor, files: string[], judged: F[]): F[] {
+export function unreadOf<F extends Restricted>(readers: ReadersDoor, files: string[], judged: F[], data: string[] | null): F[] {
   const siblings = readers.siblingsOf(files);
   const isRead = ({ path, type }: F) => readers.readerOf(path, '', siblings, languageOf(type)?.language).reader;
-  return judged.filter((file) => listInForce(file.type) !== null && !isData(file.path) && !isRead(file));
+  return judged.filter((file) => listInForce(file.type) !== null && !isData(file.path, data) && !isRead(file));
 }
 
 export function usesToRead(readers: ReadersDoor, files: string[], judged: PortionFile[]): ToReadForUses[] {
@@ -54,6 +54,8 @@ export interface UsesAsked {
   // Every file the run judges, and those of them in the change.
   run: Restricted[];
   changed: Set<string>;
+  // The endings of 'data' of the law.
+  data: string[] | null;
 }
 
 // Judges the uses of a run by may_use, one portion after another.
@@ -66,9 +68,9 @@ export class UsesOfRun {
     private readonly readers: ReadersDoor,
     private readonly asked: UsesAsked,
   ) {
-    const { view, typed, run, changed } = asked;
+    const { view, typed, run, changed, data } = asked;
     this.typeOf = new Map(typed.map(({ path, type }) => [path, type]));
-    this.left = notRead(unreadOf(readers, view.files, run).map(({ path, type }) => ({ path, type, debt: !changed.has(path) })));
+    this.left = notRead(unreadOf(readers, view.files, run, data).map(({ path, type }) => ({ path, type, debt: !changed.has(path) })));
   }
 
   // Called before the rules of the portion run.

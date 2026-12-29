@@ -1207,6 +1207,24 @@ What it gives up: the code would not run as pnpm installs it, and Lawcheck judge
 
 It is a flag of its own, and plain `explain` is unchanged, because an agent reads `explain` before every change of a file. It reads the uses as `check` does, with every file of the repository typed, so its verdicts are the ones of a check of the file. It runs no rule.
 
+## 276. The law names the data files of its repository
+
+`data`, a key at the top of the law, adds endings to the built-in list of documents and data files, and `.prisma` joins that list. An ending of a language that Lawcheck reads is an error of the law, with its line. The key only adds. It stands in the law and not in the settings, because it decides what Lawcheck stays silent about, and a change of it is told with the other changes of the law.
+
+Why: a built-in list cannot know every data format, and a warning that can never be fixed in the code teaches its reader to skip warnings. Krzysztof said of the list on 2026-12-27 that it should be a list in the law and not fixed in the code.
+
+## 277. A law written for a newer Lawcheck says so
+
+When the number in `lawcheck:` is higher than the version that runs and the law holds a key, or a value of `status`, `scope` or `language`, that this version does not know, the errors are those unknown things alone, each saying that the law is written for that number, with the next step to update. The other problems of such a law are left out, since they can follow from the unknown ones. A newer law that can be read whole works as any other. A law that uses something newer than its number gets a note from `check` to raise it, because the message above is only true of a number that someone keeps.
+
+Why: an older Lawcheck called a key of a newer one a misspelling, and the fix it asked for was to take out what the law meant.
+
+## 278. A change that loosens the types of files is said
+
+When a change edits `.lawcheck/law.yaml`, `check` types the files of the work tree by the law of the base and by the new law. For files that move from one type to another it says which rules the new type lacks and what its files may use more. A type that the old list did not name is no wider use when every file it holds now was one the old list allowed, so splitting a type says nothing. Files that no type takes any more are named with the type they had, the rules and the list that no longer hold there, since they keep less than under any type; those the change adds to `ignored` are told as a change of the law, and those of `required` that the run reports as untyped are told there. Files that had no type are left out. When the law of the base cannot be read, a note says that the run cannot tell. It is a note and never fails a check. A move of a file under an unchanged law gives no note, since the law of the base gives it the same type.
+
+Why: a new type is the one way to loosen a law that the user was not asked about, and the list of the changes of the law names only the type that was added.
+
 ## 280. Antigravity CLI is a reviewer that is offered no tool, and a plugin
 
 Gemini CLI stopped serving free accounts, Google AI Pro and Ultra on 18 June 2026; they use Antigravity CLI, the program `agy`. Lawcheck gets the reviewer `antigravity-cli` and a plugin for `agy`. A review must never change files or run commands, so the reviewer ships only with a safety gate that passed: `tests/live/antigravity.ts` runs the real `agy` against a stand-in model, with an invented key and no account.

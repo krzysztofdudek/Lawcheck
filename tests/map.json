@@ -2052,7 +2052,8 @@
   ],
   "src/core/law/languages.ts": [
     "tests/acceptance/language-on-type.test.ts",
-    "tests/acceptance/new-languages.test.ts"
+    "tests/acceptance/new-languages.test.ts",
+    "tests/acceptance/law-data.test.ts"
   ],
   "src/core/law/law-nodes.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -2084,6 +2085,9 @@
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/law.test.ts"
+  ],
+  "src/core/law/looser.ts": [
+    "tests/acceptance/law-looser.test.ts"
   ],
   "src/core/law/may-use.ts": [
     "tests/acceptance/explain.test.ts",
@@ -2127,7 +2131,9 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/law.test.ts"
+    "tests/unit/law.test.ts",
+    "tests/acceptance/law-data.test.ts",
+    "tests/acceptance/law-newer.test.ts"
   ],
   "src/core/law/read-rules.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -2178,6 +2184,9 @@
     "tests/properties/contents.test.ts",
     "tests/unit/types.test.ts",
     "tests/unit/run-reads.test.ts"
+  ],
+  "src/core/law/versions.ts": [
+    "tests/acceptance/law-newer.test.ts"
   ],
   "src/core/report/codes.ts": [
     "tests/unit/codes.test.ts",
@@ -2491,7 +2500,8 @@
     "tests/acceptance/uses.test.ts",
     "tests/acceptance/uses-grammars.test.ts",
     "tests/unit/limit-and-counts.test.ts",
-    "tests/unit/uses.test.ts"
+    "tests/unit/uses.test.ts",
+    "tests/acceptance/law-data.test.ts"
   ],
   "src/core/uses/use.ts": [
     "tests/acceptance/explain.test.ts",
@@ -2568,7 +2578,8 @@
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
     "tests/acceptance/waivers.test.ts",
-    "tests/contract/plugin-copies.test.ts"
+    "tests/contract/plugin-copies.test.ts",
+    "tests/acceptance/law-looser.test.ts"
   ],
   "src/output/check.ts": [
     "tests/acceptance/cli.test.ts",

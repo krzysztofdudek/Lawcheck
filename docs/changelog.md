@@ -12,6 +12,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - `lawcheck explain --tree` ends with a line on what a rule reads of a node, and `lawcheck prime` names `lawcheck docs script-rules` for what a rule gets.
 - A reviewer for Antigravity CLI: `provider: antigravity-cli` judges your reviewer rules with `agy` 1.6.5 or later, which is offered no tool that reads, writes or runs anything, and the answer of a review is refused when `agy` reports any step but the prompt, the answer and an error. Each review is saved in your list of conversations in `agy`, and your MCP servers of `agy` start with it. It was tried on Linux with a signed-in Google account (`lawcheck docs providers`).
 - A plugin for Antigravity CLI: the agent gets the law at the start of a session, and `/setup` writes the first law. It was tried on Linux with a signed-in Google account, in print mode (`lawcheck docs antigravity`).
+- `data` at the top of the law adds your own endings to the list of data files, such as `data: [".avsc"]`, so `lawcheck check` no longer warns with `uses-not-read` for them (`lawcheck docs law`). `.prisma` is now on the built-in list.
+- A law that names a newer version in `lawcheck:` and holds a key or a value that your Lawcheck does not know now tells you to update, in `check`, `explain` and `doctor`.
+- `lawcheck check` prints a note when a law uses something newer than the number it names, and says which number to write. A law that says 0.1.0 and uses `scope` or `language` gets the note.
+- `lawcheck check` prints a note when a change of the law gives files to a type that lacks a rule of their old type, or lets them use more. The note does not fail the check (`lawcheck docs change`).
 
 ### Changed
 

@@ -9,14 +9,14 @@ const LONGEST_WHY = 200;
 function readStatus(nodes: LawNodes, field: Field, rule: Rule): void {
   const text = nodes.string(field.value, field.line, `'status' of rule '${rule.id}'`);
   if (text === 'enforced' || text === 'advisory') rule.status = text;
-  else if (text !== null) nodes.problem(field.line, `'status' of rule '${rule.id}' is '${text}'; it takes 'enforced' or 'advisory'`);
+  else if (text !== null) nodes.unknownValue(field.line, `'status' of rule '${rule.id}' is '${text}'; it takes 'enforced' or 'advisory'`, text);
 }
 
 function readScope(nodes: LawNodes, field: Field, rule: Rule): void {
   const text = nodes.string(field.value, field.line, `'scope' of rule '${rule.id}'`);
   rule.scopeLine = field.line;
   if (text === 'files' || text === 'project') rule.scope = text;
-  else if (text !== null) nodes.problem(field.line, `'scope' of rule '${rule.id}' is '${text}'; it takes 'files' or 'project'`);
+  else if (text !== null) nodes.unknownValue(field.line, `'scope' of rule '${rule.id}' is '${text}'; it takes 'files' or 'project'`, text);
 }
 
 function readWhy(nodes: LawNodes, field: Field, rule: Rule): void {

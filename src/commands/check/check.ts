@@ -184,7 +184,7 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
   const reading = new Map<string, Reads>();
   const clock = await withRunners(tools.rules, async ({ runners, time }) => {
     const rules = { view, reviewers, modules, copy, runners, signal: time.signal, faults, reading };
-    const uses = new UsesOfRun(tools.readers, { view, typed, run, changed });
+    const uses = new UsesOfRun(tools.readers, { view, typed, run, changed, data: front.law.data });
     const atFork = once(() => (base === null ? null : atBase(tools.git, root, base)));
     const kept = { found, faults, rules, ofRules, time, uses, atFork, untyped: [...judging.untyped] };
     const asked = { run: rules, record: tools.record, law: front.law, typed, rules: ofProject, budget: ofRules };

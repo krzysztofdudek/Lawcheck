@@ -12,7 +12,7 @@ import type { Files } from './old-findings-shared.ts';
 const LAW_PATH = '.lawcheck/law.yaml';
 const SHEBANG = '#!/usr/bin/env python3\n';
 
-const lawWith = (types: string, rules = '') => `lawcheck: 0.1.0\n${rules}types:\n${types}`;
+const lawWith = (types: string, rules = '') => `lawcheck: 0.2.0\n${rules}types:\n${types}`;
 const toolType = (language: string, more = '') => [
   '  tool:',
   '    about: The scripts people start by hand.',
