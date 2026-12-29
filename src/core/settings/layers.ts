@@ -75,7 +75,7 @@ function singleSettings(local: Layer | undefined, layers: Entries[], problems: S
       problems.push({ file: LOCAL_CONFIG, line, message: `${LOCAL_CONFIG} changes the reviewer '${name}', and ${CONFIG} names no reviewers` });
     }
     if (local.maxCalls !== null) {
-      problems.push({ file: LOCAL_CONFIG, line: local.maxCalls.line, message: `'max_calls' goes with 'reviewers', and ${CONFIG} has none; set reviewer.max_calls` });
+      problems.push({ file: LOCAL_CONFIG, line: local.maxCalls.line, message: `'max_calls' goes with 'reviewers', and ${CONFIG} has none; ask the user to set reviewer.max_calls` });
     }
   }
   const inForce = layered(layers);

@@ -73,12 +73,12 @@ export class ConfigReader {
   // Which keys of the top may stand beside each other. A local file may set max_calls alone, over a config that names reviewers.
   private together(lines: Map<string, number>): void {
     const named = lines.get('reviewers');
-    if (named !== undefined && lines.has('reviewer')) this.problem(named, "'reviewer' and 'reviewers' do not go together; keep one of them");
+    if (named !== undefined && lines.has('reviewer')) this.problem(named, "'reviewer' and 'reviewers' do not go together; ask the user to keep one of them");
     if (named !== undefined || this.local) return;
     for (const key of ['default_reviewer', 'max_calls']) {
       const line = lines.get(key);
       const way = key === 'max_calls' ? 'reviewer.max_calls' : 'no default_reviewer';
-      if (line !== undefined) this.problem(line, `'${key}' goes with 'reviewers', and the file has none; with one reviewer it takes ${way}`);
+      if (line !== undefined) this.problem(line, `'${key}' goes with 'reviewers', and the file has none; ask the user to take it out, since with one reviewer the file takes ${way}`);
     }
   }
 
@@ -169,7 +169,7 @@ export class ConfigReader {
     const address = name === null ? 'LAWCHECK_REVIEWER_ENDPOINT' : `LAWCHECK_REVIEWER_ENDPOINT_${variableSuffix(name)}`;
     if (key === 'keys') this.noKeys(`${section}.keys`, line);
     else if (key === 'endpoint') this.problem(line, `${section}.endpoint is not read: the address comes from the variable ${address}`);
-    else if (key === 'max_calls' && name !== null) this.problem(line, `${section}.max_calls is not read: the reviewers share one limit; write max_calls at the top of the file`);
+    else if (key === 'max_calls' && name !== null) this.problem(line, `${section}.max_calls is not read: the reviewers share one limit; ask the user to write max_calls at the top of the file`);
     else if (!(known as string[]).includes(key)) this.problem(line, unknownKey(key, [...known], `in '${section}'`));
     else {
       const entry = { value: this.nodes.resolve(pair.value), name: `${section}.${key}`, file: this.file, line, section: sectionLine };

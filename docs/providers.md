@@ -123,7 +123,7 @@ reviewer:
   provider: antigravity-cli
 ```
 
-`agy` 1.6.5 was tried on Linux, with a signed-in Google account and the default model of `agy`.
+The reviewer needs `agy` 1.6.5 or later. Nobody has run it on macOS or Windows yet.
 
 ## Over HTTP
 

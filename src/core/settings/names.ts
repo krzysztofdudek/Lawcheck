@@ -71,7 +71,7 @@ function oneModelForAll(layers: NamedLayers, below: Map<string, Entries>, proble
   if (first === undefined || other === undefined) return;
   const way = model.file === null ? REVIEWER_VARIABLES.provider : 'reviewer.provider';
   const who = `${first.name} and ${other.name}`;
-  problemAt(problems, model, `${model.name} gives one model, and the reviewers ${who} have different providers; set ${way} too`);
+  problemAt(problems, model, `${model.name} gives one model, and the reviewers ${who} have different providers; ask the user to set ${way} too`);
 }
 
 function settingNames(name: string, entries: Entries): Partial<Record<string, string>> {

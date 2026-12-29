@@ -88,12 +88,12 @@ test('test 2641: each rule reaches the reviewer it names, with its own address, 
 });
 
 const REFUSED: [string, string, Record<string, string>, string][] = [
-  ['reviewer and reviewers', `reviewer:\n  provider: ollama\n  model: m\n${TWO}`, {}, "'reviewer' and 'reviewers' do not go together; keep one of them"],
+  ['reviewer and reviewers', `reviewer:\n  provider: ollama\n  model: m\n${TWO}`, {}, "'reviewer' and 'reviewers' do not go together; ask the user to keep one of them"],
   ['default_reviewer alone', 'default_reviewer: quick\n', {}, "'default_reviewer' goes with 'reviewers', and the file has none"],
-  ['max_calls alone', 'max_calls: 3\n', {}, "'max_calls' goes with 'reviewers', and the file has none; with one reviewer it takes reviewer.max_calls"],
+  ['max_calls alone', 'max_calls: 3\n', {}, "'max_calls' goes with 'reviewers', and the file has none; ask the user to take it out, since with one reviewer the file takes reviewer.max_calls"],
   ['two names and no default', TWO.replace('default_reviewer: quick\n', ''), {}, "'default_reviewer' is required with two or more reviewers"],
   ['a default that is no name', TWO.replace('default_reviewer: quick', 'default_reviewer: quik'), {}, "default_reviewer takes one of quick, careful, not 'quik' (did you mean 'quick'?)"],
-  ['max_calls inside a name', TWO.replace('quick-model', 'quick-model\n    max_calls: 3'), {}, 'reviewers.quick.max_calls is not read: the reviewers share one limit; write max_calls at the top of the file'],
+  ['max_calls inside a name', TWO.replace('quick-model', 'quick-model\n    max_calls: 3'), {}, 'reviewers.quick.max_calls is not read: the reviewers share one limit; ask the user to write max_calls at the top of the file'],
   ['a name with no provider', 'reviewers:\n  quick:\n    model: m\n', {}, "the reviewer 'quick' has no provider; ask the user to set reviewers.quick.provider"],
   ['a name that is not kebab-case', 'reviewers:\n  Quick_One:\n    provider: ollama\n    model: m\n', {}, "the reviewer name 'Quick_One' is not kebab-case"],
   ['one plain address for two services', TWO, { LAWCHECK_REVIEWER_ENDPOINT: 'http://127.0.0.1:1' }, 'LAWCHECK_REVIEWER_ENDPOINT gives one address, and quick (openai-compatible) and careful (anthropic) call different services; set LAWCHECK_REVIEWER_ENDPOINT_QUICK or LAWCHECK_REVIEWER_ENDPOINT_CAREFUL instead'],
