@@ -100,7 +100,7 @@ test('test 251: S2-5, 30 rules that hang end as rule-crashed, each after its 30 
       write(s, D_PATH, D);
       const bound = Math.min(Math.ceil(ids.length / availableParallelism()) * 30_000, 600_000) + 60_000;
       const result = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RULES_RUN_MS' });
-      assert.deepEqual(errorLines(result.stdout), ids.map((id) => `.lawcheck/rules/${id}.mjs  error[rule-crashed]  passes 30 seconds on src/core/discount.ts`));
+      assert.deepEqual(errorLines(result.stdout), [...ids.map((id) => `.lawcheck/rules/${id}.mjs  error[rule-crashed]  passes 30 seconds on src/core/discount.ts`), 'src/core/discount.ts:2  error[no-console]  writes to the terminal with console.log']);
       assert.equal(result.code, 2);
       assert.ok(result.ms < bound, `${result.ms} ms for ${ids.length} rules of 30 seconds, ${availableParallelism()} at once, where ${bound} ms is the most`);
     },
