@@ -11,7 +11,7 @@ import { ruleView } from '../../steps/running/portion/script-view.js';
 import type { RunningTools } from '../../steps/running/running-tools.js';
 import { typeAll } from '../../steps/opening/work-files.js';
 import { eachReviewed, recordedPasses } from '../../steps/running/review-passes.js';
-import { reviewOf } from '../../steps/running/portion/review-state.js';
+import { configOf, reviewOf } from '../../steps/running/portion/review-state.js';
 import { chainOf, ruleItems } from './typed.js';
 import { present } from '../../core/text/present.js';
 
@@ -54,7 +54,9 @@ async function reviewedCount(tools: RunningTools, opened: Opened, id: string, ty
 }
 
 export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string): Promise<RuleAnswer> {
-  const { law, config: { provider, model }, from, kinds } = opened;
+  const { law, kinds } = opened;
+  const config = configOf(opened, id);
+  const { name, provider, model, from = {} } = config;
   const kind = ruleKind(kinds, id);
   const { typed } = typeAll(tools, opened);
   const onTypes: string[] = [];
@@ -68,7 +70,7 @@ export async function ruleAnswer(tools: RunningTools, opened: Opened, id: string
     onTypes,
     files: bound.map((file) => file.path),
     reviewed: kind === 'reviewer' ? await reviewedCount(tools, opened, id, typed) : null,
-    reviewer: kind !== 'reviewer' || provider === null ? null : { provider, model, from },
-    judge: reviewerInForce(opened),
+    reviewer: kind !== 'reviewer' || provider === null ? null : { ...(name === undefined ? {} : { name }), provider, model, from },
+    judge: reviewerInForce(config),
   };
 }

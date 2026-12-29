@@ -4,6 +4,43 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Before you upgrade
+
+- Lawcheck 0.2.0 stops on the keys this version adds: `data` at the top of the law, `reviewer` on a rule and `reviewers` in `.lawcheck/config.yaml`. Update Lawcheck on each machine and in CI before you write one of them.
+- In a repository with pnpm, an import of a package of the same repository that `package.json` does not declare is now judged by `may_use`. Before, it was read as a package from outside, so a forbidden use passed. `lawcheck check` can now stop a change that passed with 0.2.0: run it once on your repository after the upgrade, and remove a forbidden use, or widen `may_use` when your team agrees.
+- `lawcheck doctor` has a tenth check, `guard`, so update a program that expects nine checks from `lawcheck doctor --json`.
+
+### Added
+
+- `lawcheck guard` makes a git hook or a CI job run `lawcheck check`: `guard commit`, `guard push`, or `guard ci --law own|base|both`. It writes a file only where none is, and prints the lines to add when husky, lefthook, pre-commit or a hook of yours is there. It and `doctor` call a hook or a job a guard only when they know its shape, such as the one `guard` writes or a hook of plain lines. When they cannot tell about a line that names `lawcheck`, they say so and show it.
+- `lawcheck doctor`, in its new check `guard`, notes a repository where nothing runs `lawcheck check` by itself. `lawcheck init` says so too, and `lawcheck prime` lists `lawcheck guard` among what waits for your word.
+- `lawcheck explain <file> --uses` lists each use of a file: its line, where it leads, the type, whether `may_use` allows it, and the uses Lawcheck did not resolve. `--json` gives the same list.
+- A node of the syntax tree has `text`, `parent` and `child('<field>')` for script rules. `lawcheck explain --tree` ends with a line on what a rule reads of a node, and `lawcheck prime` names `lawcheck docs script-rules` for what a rule gets. Rules written without them work unchanged.
+- A script rule gets `readYaml(text)`, which reads YAML with the library Lawcheck ships and returns `{ data, error }`. A text that cannot be read is no crash of the rule.
+- `reviewers` in `.lawcheck/config.yaml` gives several models under names, and `reviewer: <name>` on a reviewer rule sends it to one of them. All names share one limit, `max_calls`, and each can have its own address and key in `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>` (`lawcheck docs config`). A config with one `reviewer:` works as before, and recorded passes stay valid.
+- A reviewer for Antigravity CLI: `provider: antigravity-cli` judges your reviewer rules with `agy` 1.6.5 or later, which is offered no tool that reads, writes or runs anything, and the answer of a review is refused when `agy` reports any step but the prompt, the answer and an error. Each review is saved in your list of conversations in `agy`, and your MCP servers of `agy` start with it. It was tried on Linux with a signed-in Google account (`lawcheck docs providers`).
+- A plugin for Antigravity CLI: the agent gets the law at the start of a session, and `/setup` writes the first law. It was tried on Linux with a signed-in Google account, in print mode (`lawcheck docs antigravity`).
+- `data` at the top of the law adds your own endings to the list of data files, such as `data: [".avsc"]`, so `lawcheck check` no longer warns with `uses-not-read` for them (`lawcheck docs law`). `.prisma` is now on the built-in list.
+- The setup works in a project with no code yet: the agent asks what the app is and which parts must not mix, and writes a small law that grows with the code (`lawcheck docs new-project`).
+- Every setup ends by asking who runs the check, and runs `lawcheck guard` only on your yes. The setup page also says to try a rule three ways beside one right file, and to say in each finding how to fix it.
+- `lawcheck check` prints a note when a change of the law gives files to a type that lacks a rule of their old type, or lets them use more. The note does not fail the check (`lawcheck docs change`).
+- The number in `lawcheck:` now counts. A law that names a newer version and holds a key or a value that your Lawcheck does not know tells you to update, in `check`, `explain` and `doctor`. `lawcheck check` prints a note when a law uses something newer than the number it names, and says which number to write, so a law that says 0.1.0 and uses `scope` or `language` gets the note.
+
+### Changed
+
+- Lawcheck now reads uses with Runes 1.3.2.
+- Lawcheck's website and documentation are at https://chrisdudek.com/toolbox/lawcheck. The SARIF file and `lawcheck docs changelog` give that address.
+- A script rule that crashes no longer hides what the other rules found. `lawcheck check` prints their findings, names the crashed rule and still exits with code 2. It prints nothing that the crashed rule found, calls no reviewer and writes no SARIF file. With `--json`, the findings of the others are in the new field `other_findings` of `lawcheck-error/1`, and `findings` stays empty. With `--tap`, the results of the other rules come before `Bail out!`.
+- Lawcheck now judges each file over 1 MiB as a portion of its own, and the rules run side by side on it until one of them asks for its syntax tree or its uses. A long file of data no longer makes the rules take turns. A script rule that collects something over several files can miss findings when the files to judge hold a file over 1 MiB beside shorter ones.
+
+### Fixed
+
+- `lawcheck check` prints errors first and never leaves one out. Before, it printed 50 findings in the order of their paths, so a run could fail and show only warnings. Warnings still stop when 50 findings are printed, with a count of the rest.
+- `lawcheck prime` no longer tells the agent to run a paid review when every reviewer rule is advisory.
+- A Swift constant, function or member written with a capital letter is no longer counted as an unresolved use in the file that declares it.
+- A comment in a shell script with a syntax error is no longer read as a command.
+- When a file breaks the parser, `lawcheck check` stops with `parser-failed` and says that a file read before can be the cause.
+
 ## [0.2.0] - 2026-12-23
 
 0.2.0 reads the law, the settings and the recorded passes of 0.1.0, so the upgrade needs no new review. Three things change without a setting: the plugin of your agent no longer checks your code, an old finding in a file you edit no longer fails the check, and a `may_use` list now also holds for stylesheets, pages, Swift and shell scripts. `lawcheck docs upgrade` leads you through the upgrade in seven steps. The first three come before the install.

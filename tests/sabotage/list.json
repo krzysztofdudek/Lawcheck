@@ -35,8 +35,8 @@
     "id": "runner-sqlite",
     "promise": "I-runner-1",
     "file": "src/adapters/processes/runner-program.ts",
-    "find": "`--allow-fs-read=${packageDir()}`, '--no-experimental-sqlite']",
-    "replace": "`--allow-fs-read=${packageDir()}`]",
+    "find": "`--allow-fs-read=${yamlLibrary().folder}`, '--no-experimental-sqlite']",
+    "replace": "`--allow-fs-read=${yamlLibrary().folder}`]",
     "killedBy": "R-98: a rule reads no SQLite database outside the root and writes none through node:sqlite, by any route to the module"
   },
   {
@@ -534,6 +534,38 @@
     "find": "'--ephemeral',",
     "replace": "'--persistent',",
     "killedBy": "test 406: the arguments: codex exec with its tools off, the model only when set, and the prompt on standard input"
+  },
+  {
+    "id": "agy-agent-no-tools",
+    "promise": "test 2680",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "tools: []\n",
+    "replace": "tools: [run_command]\n",
+    "killedBy": "test 2680: the arguments, the agent file and the settings file, byte for byte, and the prompt as one line of JSON"
+  },
+  {
+    "id": "agy-tool-step-passes",
+    "promise": "test 2681",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "return did === null ? null : tripped(did, from);",
+    "replace": "return null;",
+    "killedBy": "test 2681: the answer is the response of a successful result, and a tool step anywhere refuses it"
+  },
+  {
+    "id": "agy-unknown-step-passes",
+    "promise": "test 2690",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "['user_input', 'agent_response', 'error_message'];",
+    "replace": "['user_input', 'agent_response', 'error_message', 'finish', 'unknown'];",
+    "killedBy": "test 2690: a step of any type but the three of a review without a tool refuses the answer: finish, unknown and a type agy does not have"
+  },
+  {
+    "id": "agy-unreadable-line-passes",
+    "promise": "test 2691",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "if (event === null) return 'printed a line that cannot be read';",
+    "replace": "if (event === null) return null;",
+    "killedBy": "test 2691: an event of a type agy does not have, or a line that is no event, refuses the answer"
   },
   {
     "id": "gemini-policy-denies",
@@ -1691,8 +1723,8 @@
     "id": "new-url-of-a-folder",
     "promise": "test 2333",
     "file": "src/adapters/readers/resolution.ts",
-    "find": "return namesFolder(classified, candidates) ? [] : [",
-    "replace": "return namesFolder(classified, []) ? [] : [",
+    "find": "if (namesFolder(classified, candidates)) return [];",
+    "replace": "if (namesFolder(classified, [])) return [];",
     "killedBy": "test 2333: new URL uses the very file it names, a folder there is no use, a missing file is unresolved, and an import with a scheme lies outside"
   },
   {
@@ -1950,5 +1982,293 @@
     "find": "'--json', '--disable', 'plugins']",
     "replace": "'--json']",
     "killedBy": "test 2483: codex starts no MCP server of the user: the plugins are off, and a server of the configuration is switched off by name"
+  },
+  {
+    "id": "errors-first",
+    "promise": "test 2560",
+    "file": "src/output/check.ts",
+    "find": "return [...errors, ...warnings.slice(",
+    "replace": "return [...findings.slice(0, room), ...warnings.slice(",
+    "killedBy": "test 2560: every error is printed, and first, when warnings fill the 50 lines"
+  },
+  {
+    "id": "pnpm-undeclared-unseen",
+    "promise": "test 2562",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "(outside ? this.undeclared.find(candidates, path, view.language) : null) ?? first",
+    "replace": "first",
+    "killedBy": "test 2562: an import of a package of the repository that no package.json declares is a use under pnpm too, told by its lockfile or by packageManager"
+  },
+  {
+    "id": "pnpm-declared-range",
+    "promise": "test 2563",
+    "file": "src/adapters/readers/undeclared.ts",
+    "find": "return manifest !== null && declares(manifest, name);",
+    "replace": "return manifest === null;",
+    "killedBy": "test 2563: a package that package.json declares by a version range stays one from the registry under pnpm"
+  },
+  {
+    "id": "uses-verdict-always-allowed",
+    "promise": "test 2564",
+    "file": "src/core/uses/judge-uses.ts",
+    "find": "judging === null || permitted(judging, target) ? 'allowed' : 'forbidden'",
+    "replace": "'allowed'",
+    "killedBy": "test 2564: explain --uses lists each use with its line, where it leads, the type and the verdict, also those Lawcheck did not resolve"
+  },
+  {
+    "id": "prime-advisory-reviews",
+    "promise": "test 2567",
+    "file": "src/output/prime.ts",
+    "find": "const advisoryReviewers = reviewed.every(",
+    "replace": "const advisoryReviewers = reviewed.some(() => false) && reviewed.every(",
+    "killedBy": "test 2567: with only advisory reviewer rules prime asks for no paid review of its own, and says a missing review blocks nothing"
+  },
+  {
+    "id": "guard-hook-without-lawcheck",
+    "promise": "test 2712",
+    "file": "src/core/settings/hook-texts.ts",
+    "find": "`  ${run} check --base \"$base\" || ${failed}`",
+    "replace": "`  command -v ${run.split(' ')[0]} > /dev/null || exit 0; ${run} check --base \"$base\" || ${failed}`",
+    "killedBy": "test 2712: a second run writes nothing and says the hook runs already, and a missing Lawcheck fails the commit"
+  },
+  {
+    "id": "guard-overrides-user-hooks",
+    "promise": "test 2716",
+    "file": "src/steps/opening/guards.ts",
+    "find": "if (setting !== null && !setting.own) return",
+    "replace": "if (setting !== null && !setting.own && folder === '') return",
+    "killedBy": "test 2716: a hooks folder the user set is left in force, and the lines it gets run only in a repository with a law"
+  },
+  {
+    "id": "guard-writes-over",
+    "promise": "test 2733",
+    "file": "src/adapters/disk/new-file.ts",
+    "find": "fd = openSync(path, 'wx', executable ? 0o777 : 0o666);",
+    "replace": "fd = openSync(path, 'w', executable ? 0o777 : 0o666);",
+    "killedBy": "test 2733: a lawcheck.yml that runs no check is left as it is, and so is a folder that is a link"
+  },
+  {
+    "id": "pnpm-builtin-bound",
+    "promise": "test 2568",
+    "file": "src/adapters/readers/undeclared.ts",
+    "find": "|| isNodeBuiltin(hint.specifier)",
+    "replace": "|| isNodeBuiltin('')",
+    "killedBy": "test 2568: a builtin of Node stays one under pnpm, also when a member of the workspace has its name"
+  },
+  {
+    "id": "pnpm-any-folder-member",
+    "promise": "test 2569",
+    "file": "src/core/settings/pnpm-workspace.ts",
+    "find": "folder === '' || listed(",
+    "replace": "folder !== null || listed(",
+    "killedBy": "test 2569: under pnpm a package.json that is no member of the workspace by its globs takes no undeclared import"
+  },
+  {
+    "id": "pnpm-installed-name",
+    "promise": "test 2570",
+    "file": "src/adapters/readers/installed.ts",
+    "find": "return found.kind !== 'resolved' || found.resolvedFile !== entry;",
+    "replace": "return found.kind === 'ambiguous';",
+    "killedBy": "test 2570: under pnpm a name a member installs from outside is not the member of that name"
+  },
+  {
+    "id": "pnpm-probe-without-entry",
+    "promise": "test 2571",
+    "file": "src/adapters/readers/installed.ts",
+    "find": "path === own ? { ...manifest, exports: `./${ENTRY}` } :",
+    "replace": "path === '' ? manifest :",
+    "killedBy": "test 2571: under pnpm an undeclared import is judged in every shape of what members declare, offer and import"
+  },
+  {
+    "id": "pnpm-glob-folder",
+    "promise": "test 2572",
+    "file": "src/core/settings/pnpm-workspace.ts",
+    "find": "listed(`${folder}/package.json`)",
+    "replace": "listed(folder)",
+    "killedBy": "test 2572: the globs of pnpm-workspace.yaml name members as pnpm reads them, against the package.json of a folder"
+  },
+  {
+    "id": "pnpm-main-outside",
+    "promise": "test 2573",
+    "file": "src/adapters/readers/undeclared.ts",
+    "find": "return found.kind === 'resolved' ? found : null;",
+    "replace": "return found.kind === 'resolved' && found.resolvedFile.startsWith(inFolder(member, '')) ? found : null;",
+    "killedBy": "test 2573: under pnpm a member whose main lies outside its folder is judged by the file it names"
+  },
+  {
+    "id": "long-file-own-portion",
+    "promise": "test 2523",
+    "file": "src/steps/running/portion/texts.ts",
+    "find": "(!isLong && size <= HEAVY_BYTES && bytes + size <= PORTION.bytes)",
+    "replace": "(size <= HEAVY_BYTES * PORTION.bytes && bytes + size <= PORTION.bytes)",
+    "killedBy": "test 2523: a file over 1 MiB is a portion of its own, in the order of the files"
+  },
+  {
+    "id": "long-text-shares-runners",
+    "promise": "test 2520",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "isLong ? (chars * TEXT_BYTES_OF_CHAR) / RUNNER_BYTES_OF_CHAR : chars",
+    "replace": "isLong ? chars * TEXT_BYTES_OF_CHAR : chars",
+    "killedBy": "test 2520: rules that read only the text of a file over 1 MiB go through the runners of the files before and after it, and its step has its name"
+  },
+  {
+    "id": "long-tree-alone",
+    "promise": "test 2521",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "if (file.text.length > HEAVY_BYTES) await this.run.alone?.();",
+    "replace": "if (file.text.length < 0) await this.run.alone?.();",
+    "killedBy": "test 2521: when a rule asks for the tree or the uses of a file over 1 MiB, every runner but its own has ended before the file is parsed, and its own ends after the last rule"
+  },
+  {
+    "id": "long-near-memory-again",
+    "promise": "test 2522",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const stays = isLong && !held.frugal && !isNamed ? 0 : 1;",
+    "replace": "const stays = isLong && held.frugal && !isNamed ? 0 : 1;",
+    "killedBy": "test 2522: a run that comes near its memory at a file over 1 MiB ends every runner, and each rule judges the file again, alone in a new one"
+  },
+  {
+    "id": "long-text-few-copies",
+    "promise": "test 2524",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const most = isLong ? Math.min(fit, copies) : fit;",
+    "replace": "const most = isLong ? Math.max(fit, copies) : fit;",
+    "killedBy": "test 2524: the rules that judge a long text at once are so few that the copies of its lines the command sends them take at most half of what the run may hold"
+  },
+  {
+    "id": "long-near-memory-one-rule",
+    "promise": "test 1923",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const isNamed = this.isAlone && this.working.size === 1;",
+    "replace": "const isNamed = this.isAlone && this.working.size < 1;",
+    "killedBy": "test 1923: a file of many small statements over 8 MiB, which its own thread reads, ends the run with its name"
+  },
+  {
+    "id": "long-near-memory-last-rule",
+    "promise": "test 2525",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const isNamed = this.isAlone && this.working.size === 1;",
+    "replace": "const isNamed = this.working.size === 1;",
+    "killedBy": "test 2525: a rule still at work on a file over 1 MiB when the rules beside it have ended runs again as well once the run comes near its memory, so the step has its name"
+  },
+  {
+    "id": "crash-hides-findings",
+    "promise": "test 2528",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "if (step !== STEP.rules || error.code !== 'rule-crashed') this.stopAfter(step);",
+    "replace": "this.stopAfter(step);",
+    "killedBy": "test 2528: a script rule that crashes hides no finding of the other rules, and the run still ends with exit 2"
+  },
+  {
+    "id": "crashed-findings-kept",
+    "promise": "test 2531",
+    "file": "src/commands/check/check.ts",
+    "find": "dropFindingsOf(crashed, found);",
+    "replace": "dropFindingsOf(new Map(), found);",
+    "killedBy": "test 2531: a waiver of a crashed rule is not called unused, and the findings of the crashed rule from earlier portions are not printed"
+  },
+  {
+    "id": "yaml-copy-left-in-cache",
+    "promise": "test 2537",
+    "file": "src/runner/yaml.ts",
+    "find": "if (path.startsWith(folder)) delete load.cache[path];",
+    "replace": "if (path === '') delete load.cache[path];",
+    "killedBy": "test 2537: what a rule does to the YAML library, to how Node loads it, to process.argv or to what readYaml gave it changes nothing of what the next rule reads"
+  },
+  {
+    "id": "yaml-keys-compared-by-pairs",
+    "promise": "test 2539",
+    "file": "src/runner/yaml-read.ts",
+    "find": "uniqueKeys: false",
+    "replace": "uniqueKeys: true",
+    "killedBy": "test 2539: the keys of a large mapping are each looked at a few times and never compared pair by pair"
+  },
+  {
+    "id": "broken-parser-called-full",
+    "promise": "test 2762",
+    "file": "src/parser/found-in.ts",
+    "find": "? { parserBroke: true } : { parserFull: true }",
+    "replace": "? { parserFull: true } : { parserFull: true }",
+    "killedBy": "test 2762: a file that breaks the parser ends the run with parser-failed, which names it and says that a file read before it can be the cause"
+  },
+  {
+    "id": "reviewer-name-not-in-key",
+    "promise": "test 2644",
+    "file": "src/core/review/review-key.ts",
+    "find": "if (input.reviewer != null) parts.push(['reviewer', input.reviewer]);",
+    "replace": ";",
+    "killedBy": "test 2644: another model or default keeps every pass, and another name on a rule asks again"
+  },
+  {
+    "id": "reviewer-plain-address-over-named",
+    "promise": "test 2641",
+    "file": "src/core/settings/names.ts",
+    "find": "const usesPlain = setValue(env, own) === null && hasPlainAddress;",
+    "replace": "const usesPlain = hasPlainAddress;",
+    "killedBy": "test 2641: each rule reaches the reviewer it names, with its own address, key and model, and the default takes the rest"
+  },
+  {
+    "id": "reviewer-limit-by-name",
+    "promise": "test 2645",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "      this.asked = group;\n",
+    "replace": "      this.asked = group;\n      this.sent = 0;\n",
+    "killedBy": "test 2645: the limit of calls is one for all reviewers, and a call sent again takes none of another"
+  },
+  {
+    "id": "reviewer-limit-under-law-from",
+    "promise": "test 2652",
+    "file": "src/core/settings/layers.ts",
+    "find": "inForce.set('max_calls', limit);",
+    "replace": "inForce.delete('max_calls');",
+    "killedBy": "test 2652: under --law-from the machine's limit for all names holds over a commit with one reviewer"
+  },
+  {
+    "id": "reviewer-plain-key-any-address",
+    "promise": "test 2653",
+    "file": "src/core/settings/names.ts",
+    "find": "return JSON.stringify([provider, address]);",
+    "replace": "return JSON.stringify([provider]);",
+    "killedBy": "test 2653: two names of one provider at two addresses are two places, so the plain key goes to neither"
+  },
+  {
+    "id": "looser-lost-files",
+    "promise": "test 2624",
+    "file": "src/core/law/looser.ts",
+    "find": "const all = [...moves.values(), ...lostMoves(typings)];",
+    "replace": "const all = [...moves.values()];",
+    "killedBy": "test 2624: files that no type takes any more are told with the type they had and what no longer holds, unless required or ignored says it"
+  },
+  {
+    "id": "guard-azure-goes-on",
+    "promise": "test 2744",
+    "file": "src/core/settings/job-texts.ts",
+    "find": "'  - script: |',\n    '      set -e',",
+    "replace": "'  - script: |',",
+    "killedBy": "test 2744: the block of each job for both laws stops by itself when the first check fails, that of GitHub in bash -e and the others in a shell without -e"
+  },
+  {
+    "id": "guard-folder-by-part",
+    "promise": "test 2741",
+    "file": "src/core/settings/guard-shapes.ts",
+    "find": "walk.on ||= where === prefix &&",
+    "replace": "walk.on ||= where?.includes(prefix) === true &&",
+    "killedBy": "test 2741: what guard writes and prints for a hook is read as running the check, under its own folder only"
+  },
+  {
+    "id": "guard-stage-unread",
+    "promise": "test 2743",
+    "file": "src/core/settings/guard-shapes.ts",
+    "find": "!yamlList(stages).map(stageOf).includes(hook))",
+    "replace": "yamlList(stages).length === 0)",
+    "killedBy": "test 2743: a hook of pre-commit counts for the stages it names, and one of lefthook for its own key"
+  },
+  {
+    "id": "guard-snippet-needs-base",
+    "promise": "test 2743",
+    "file": "src/core/settings/hook-texts.ts",
+    "find": "else ${command} check; fi`",
+    "replace": "fi`",
+    "killedBy": "test 2743: the one command printed for lefthook and pre-commit checks without the base branch, and keeps the failure of the check"
   }
 ]

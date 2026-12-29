@@ -181,3 +181,155 @@ test('test 88: debt, every finding and unresolved use of L outside the change', 
     assert.equal(json.code, 0);
   });
 });
+
+function makePnpm(dir: string, root: string, app: string): string {
+  git(dir, 'init', '-q', '-b', 'main');
+  write(dir, 'package.json', root);
+  write(dir, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  write(dir, 'packages/app/package.json', app);
+  write(dir, 'packages/db/package.json', '{"name":"@x/db","version":"1.0.0","main":"src/index.ts"}\n');
+  write(dir, 'packages/db/src/index.ts', 'export const db = 1;\n');
+  write(dir, 'packages/app/src/a.ts', "import { db } from '@x/db';\nexport const a = db;\n");
+  write(dir, '.lawcheck/law.yaml', 'lawcheck: 0.2.0\ntypes:\n  app:\n    paths: [packages/app/**]\n    may_use: []\n  db:\n    paths: [packages/db/**]\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'pnpm');
+  return dir;
+}
+
+const PNPM_FINDING = 'packages/app/src/a.ts:1  error[forbidden-use]  app may not use db (packages/db/src/index.ts); its may_use is []';
+
+test('test 2562: an import of a package of the repository that no package.json declares is a use under pnpm too, told by its lockfile or by packageManager', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+    assert.deepEqual(findingLines((await lawcheck(repo, ['check', '--full'])).stdout), [PNPM_FINDING]);
+    rmSync(join(repo, 'pnpm-lock.yaml'));
+    write(repo, 'package.json', '{"name":"root","private":true,"packageManager":"pnpm@10.0.0"}\n');
+    assert.deepEqual(findingLines((await lawcheck(repo, ['check', '--full'])).stdout), [PNPM_FINDING]);
+  });
+});
+
+test('test 2563: a package that package.json declares by a version range stays one from the registry under pnpm', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app","dependencies":{"@x/db":"^1.0.0"}}\n');
+    write(repo, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+    const run = await lawcheck(repo, ['check', '--full']);
+    assert.deepEqual([run.code, findingLines(run.stdout)], [0, []]);
+  });
+});
+
+async function pnpmFindings(repo: string): Promise<string[]> {
+  write(repo, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+  return findingLines((await lawcheck(repo, ['check', '--full'])).stdout);
+}
+
+test('test 2568: a builtin of Node stays one under pnpm, also when a member of the workspace has its name', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/db/package.json', '{"name":"events","main":"src/index.ts"}\n');
+    write(repo, 'packages/app/src/a.ts', "import { db } from 'events';\nexport const a = db;\n");
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});
+
+test('test 2569: under pnpm a package.json that is no member of the workspace by its globs takes no undeclared import', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/db/fixtures/debug/package.json', '{"name":"debug","main":"index.ts"}\n');
+    write(repo, 'packages/db/fixtures/debug/index.ts', 'export const db = 1;\n');
+    write(repo, 'packages/app/src/a.ts', "import { db } from 'debug';\nexport const a = db;\n");
+    git(repo, 'add', '-A');
+    assert.deepEqual(await pnpmFindings(repo), []);
+    write(repo, 'pnpm-workspace.yaml', 'onlyBuiltDependencies: []\n');
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});
+
+test('test 2570: under pnpm a name a member installs from outside is not the member of that name', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/web/package.json', '{"name":"@x/web","dependencies":{"@x/db":"^7.0.0"}}\n');
+    git(repo, 'add', '-A');
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});
+
+// How another member, web, declares the three members db, and whether pnpm then links the member or installs a package of that name. A range is linked only with linkWorkspacePackages and a version that satisfies it, and catalog: stands for the range of the catalog.
+const DECLARED: [string, { spec: (folder: string) => string; linking?: boolean } | null, boolean][] = [
+  ['nobody', null, true],
+  ['workspace:*', { spec: () => 'workspace:*' }, true],
+  ['link:', { spec: (folder) => `link:../${folder}` }, true],
+  ['file:', { spec: (folder) => `file:../${folder}` }, true],
+  ['a range the member satisfies, linked', { spec: () => '^1.0.0', linking: true }, true],
+  ['a range the member does not satisfy', { spec: () => '^7.0.0', linking: true }, false],
+  ['a range the member satisfies, not linked', { spec: () => '^1.0.0' }, false],
+  ['catalog:, linked', { spec: () => 'catalog:', linking: true }, true],
+  ['catalog:, not linked', { spec: () => 'catalog:' }, false],
+];
+
+// What each member offers, what is imported of it, and the file that import reaches when the member is linked; null when it reaches none.
+const IMPORTED: [string, object, string, string | null][] = [
+  ['root', { main: 'src/index.ts' }, '@x/root', 'src/index.ts'],
+  ['root', { main: 'src/index.ts' }, '@x/root/src/other', 'src/other.ts'],
+  ['sub', { exports: { './sub': './src/other.ts' } }, '@x/sub', null],
+  ['sub', { exports: { './sub': './src/other.ts' } }, '@x/sub/sub', 'src/other.ts'],
+  ['none', {}, '@x/none', null],
+  ['none', {}, '@x/none/src/other', 'src/other.ts'],
+];
+
+const IMPORTERS = ['packages/app/src/a.ts', 'src/root.ts'];
+
+function makeShapes(dir: string, declared: (typeof DECLARED)[number][1]): string {
+  const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+  const linking = declared?.linking === true ? 'linkWorkspacePackages: true\n' : '';
+  const catalog = ['root', 'sub', 'none'].map((name) => `  '@x/${name}': ^1.0.0\n`).join('');
+  write(repo, 'pnpm-workspace.yaml', `packages:\n  - packages/*\n${linking}catalog:\n${catalog}`);
+  for (const [name, offers] of IMPORTED) {
+    write(repo, `packages/${name}/package.json`, `${JSON.stringify({ name: `@x/${name}`, version: '1.0.0', ...offers })}\n`);
+    for (const file of name === 'root' ? ['index', 'other'] : ['other']) write(repo, `packages/${name}/src/${file}.ts`, 'export const v = 1;\n');
+  }
+  const dependencies = declared === null ? {} : Object.fromEntries(['root', 'sub', 'none'].map((name) => [`@x/${name}`, declared.spec(name)]));
+  write(repo, 'packages/web/package.json', `${JSON.stringify({ name: '@x/web', dependencies })}\n`);
+  const code = IMPORTED.map(([, , specifier], at) => `import { v as v${at} } from '${specifier}';\n`).join('');
+  for (const file of IMPORTERS) write(repo, file, code);
+  write(repo, '.lawcheck/law.yaml', 'lawcheck: 0.2.0\ntypes:\n  app:\n    paths: [packages/app/**, src/**]\n    may_use: []\n  member:\n    paths: ["packages/{db,root,sub,none}/**"]\n');
+  git(repo, 'add', '-A');
+  return repo;
+}
+
+test('test 2571: under pnpm an undeclared import is judged in every shape of what members declare, offer and import', async () => {
+  for (const [shape, declared, linked] of DECLARED) {
+    await inTemp(async (dir) => {
+      const expected = IMPORTERS.flatMap((file) =>
+        IMPORTED.flatMap(([name, , , target], at) => (!linked || target === null ? [] : [`${file}:${at + 1}  packages/${name}/${target}`])),
+      );
+      const found = (await pnpmFindings(makeShapes(dir, declared))).map((line) => line.replace(/ {2}error.*member \((.*)\); its.*/, '  $1'));
+      assert.deepEqual(found, expected, shape);
+    });
+  }
+});
+
+test('test 2572: the globs of pnpm-workspace.yaml name members as pnpm reads them, against the package.json of a folder', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'pnpm-workspace.yaml', 'packages:\n  - packages/app\n  - packages/db/**\n');
+    assert.deepEqual(await pnpmFindings(repo), [PNPM_FINDING]);
+    write(repo, 'packages/test/package.json', '{"name":"@x/test","main":"index.ts"}\n');
+    write(repo, 'packages/test/index.ts', 'export const db = 1;\n');
+    write(repo, 'packages/app/src/a.ts', "import { db } from '@x/test';\nexport const a = db;\n");
+    write(repo, 'pnpm-workspace.yaml', "packages:\n  - packages/*\n  - '!**/test/**'\n");
+    git(repo, 'add', '-A');
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});
+
+test('test 2573: under pnpm a member whose main lies outside its folder is judged by the file it names', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/db/package.json', '{"name":"@x/db","main":"../shared/db.ts"}\n');
+    write(repo, 'packages/shared/db.ts', 'export const db = 1;\n');
+    write(repo, '.lawcheck/law.yaml', 'lawcheck: 0.2.0\ntypes:\n  app:\n    paths: [packages/app/**]\n    may_use: []\n  db:\n    paths: [packages/db/**, packages/shared/**]\n');
+    git(repo, 'add', '-A');
+    assert.deepEqual(await pnpmFindings(repo), ['packages/app/src/a.ts:1  error[forbidden-use]  app may not use db (packages/shared/db.ts); its may_use is []']);
+  });
+});

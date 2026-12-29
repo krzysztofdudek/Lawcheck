@@ -184,3 +184,16 @@ test('test 1747: prime says the same for 2 types and for 139 but for the counts,
   }
   assert.equal(texts[1], texts[0]!.replace('The law here: 2 types, 1 rule.', 'The law here: 139 types, 18 rules.'));
 });
+
+test('test 2567: with only advisory reviewer rules prime asks for no paid review of its own, and says a missing review blocks nothing', async () => {
+  await withR(async (r) => {
+    write(r, '.lawcheck/law.yaml', read(r, '.lawcheck/law.yaml').replace('    context: ["docs/errors.md"]\n', '    context: ["docs/errors.md"]\n    status: advisory\n'));
+    const text = (await lawcheck(r, ['prime'])).stdout;
+    assert.ok(text.includes('\n- not-reviewed: every reviewer rule here is advisory, so a missing review is a warning and blocks nothing. Each file costs one call to the reviewer: ask the user first, then run lawcheck check --review\n'), text);
+    assert.ok(!text.includes(REVIEW), text);
+    write(r, '.lawcheck/config.yaml', 'base: main\n');
+    const none = (await lawcheck(r, ['prime'])).stdout;
+    assert.ok(none.includes('every reviewer rule here is advisory'), none);
+    assert.ok(!none.includes('CI fail'), none);
+  });
+});

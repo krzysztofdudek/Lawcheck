@@ -114,7 +114,7 @@ Without these keys, Lawcheck takes the defaults:
 
 - a run sends at most 100 calls, 4 at a time;
 - a call has 60 seconds, or 300 seconds with `ollama`;
-- with `claude-code`, `codex`, `gemini-cli` or `copilot-cli`, a call has 300 seconds. Lawcheck makes one call at a time to these programs.
+- with `claude-code`, `codex`, `gemini-cli`, `copilot-cli` or `antigravity-cli`, a call has 300 seconds. Lawcheck makes one call at a time to these programs.
 
 `--max-calls <n>` replaces `max_calls` for one run. This change needs 2 calls, so `--max-calls 1` shows the refusal:
 

@@ -112,7 +112,7 @@ function outputProblems(ended: Ended, document: unknown): Problem[] {
 }
 
 // Decision 18 of design/decisions.md: before its calls the tool writes one line to standard error with the number of calls and the provider, in fixed words.
-const CALLS_LINE = /^(lawcheck: \d+ reviewer calls? to (anthropic|openai|google|openai-compatible|ollama|claude-code|codex|gemini-cli|copilot-cli)\n)?$/;
+const CALLS_LINE = /^(lawcheck: \d+ reviewer calls? to (anthropic|openai|google|openai-compatible|ollama|claude-code|codex|gemini-cli|copilot-cli|antigravity-cli)\n)?$/;
 
 function contractStderr(start: Start): RegExp | null {
   if (start.kind !== 'cli') return null;

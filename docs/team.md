@@ -18,6 +18,10 @@ types:
     rules: [clear-errors]
 ```
 
+## Run the check before each commit
+
+[`lawcheck guard commit`](guard.md) writes a hook into `.githooks/`, which you commit. Each teammate runs `lawcheck guard commit` once in their clone, since git copies no hook setting.
+
 ## 1. Give everyone one reviewer
 
 Commit `.lawcheck/config.yaml` with the provider and the model:

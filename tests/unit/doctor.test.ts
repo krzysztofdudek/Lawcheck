@@ -69,7 +69,7 @@ test('commands-slice §8: a skipped check names the first check it waits for', a
     const checks = await runChecks({ cwd: dir, env: {}, base: null, reviewer: false });
     assert.deepEqual(
       checks.map((c) => `${c.state} ${c.id} ${c.state === 'skip' ? c.message : ''}`.trim()),
-      ['ok node', 'fail git', 'skip law needs git', 'skip config needs git', 'skip types needs law', 'skip base needs git', 'skip law-change needs base', 'skip readers needs types', 'skip reviewer needs law'],
+      ['ok node', 'fail git', 'skip law needs git', 'skip config needs git', 'skip types needs law', 'skip base needs git', 'skip law-change needs base', 'skip guard needs git', 'skip readers needs types', 'skip reviewer needs law'],
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -383,6 +383,6 @@ test('R-39: a repository git cannot read fails the check that needed it, in the 
       assert.deepEqual([failed.state, failed.next], ['fail', next], id);
       assert.match((failed as { message: string }).message, /^git cannot read this repository: fatal: /, id);
     }
-    assert.deepEqual(checks.map((c) => `${c.id} ${(c as { state: string }).state}`), ['node ok', 'git ok', 'law fail', 'config ok', 'types skip', 'base fail', 'law-change skip', 'readers skip', 'reviewer skip']);
+    assert.deepEqual(checks.map((c) => `${c.id} ${(c as { state: string }).state}`), ['node ok', 'git ok', 'law fail', 'config ok', 'types skip', 'base fail', 'law-change skip', 'guard skip', 'readers skip', 'reviewer skip']);
   });
 });

@@ -5,7 +5,7 @@ import type { ReviewerKey } from './settings.js';
 
 export interface Entry {
   value: YamlNode | null;
-  // reviewer.<key> in a file, the variable's name in the environment.
+  // reviewer.<key>, reviewers.<name>.<key> or max_calls in a file, the variable's name in the environment.
   name: string;
   file: string | null;
   line: number | null;

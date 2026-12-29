@@ -44,7 +44,7 @@ Lawcheck stops a command with exit 2 in the cases below. The error names the nex
 | a number with a character other than a digit | `usage` |
 | a word after `init`, `prime` or `doctor`, which take flags alone | `usage` |
 | no command, or a command Lawcheck does not have; the message names the seven commands | `usage` |
-| a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor`; `doctor` prints the refusal, runs its nine checks and exits 2. With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
+| a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor` ([`doctor`](#doctor) still runs). With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
 | a run stopped by `SIGTERM`, `SIGINT` or `SIGHUP` | `stopped` |
 | an output that Lawcheck cannot write; the error goes to standard error | `file-unwritable` |
 
@@ -81,6 +81,7 @@ $ lawcheck init
 lawcheck: created .lawcheck/law.yaml and .lawcheck/.gitignore
 
 Nothing is checked yet: the law has no types.
+Nothing runs lawcheck check by itself yet: once the law has types, run lawcheck guard.
 next: describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)
 ```
 
@@ -150,7 +151,7 @@ The text ends with what the agent may do unasked. For a law with no reviewer rul
 ```output
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language. What a rule gets: lawcheck docs script-rules.
 
 More: lawcheck docs
 ```
@@ -247,7 +248,7 @@ ok 7 - waiver-unused
 
 ### --base `<ref>`
 
-`--base` chooses which files are the change, and [`--law-from`](#law-from-ref) chooses which law judges them. `--base` takes a branch, a tag or a commit, the [base](concepts.md#base). It has a default: without the flag, Lawcheck takes `LAWCHECK_BASE`, then the variable that a CI service sets for the target branch of a pull request or for the commit before a push, then `base` in `.lawcheck/config.yaml`, then `origin/HEAD`. `--law-from` has no default: without it, the law in the checkout judges. [CI and git hooks](ci.md#_5-give-the-base-on-another-ci-service) lists the variables. With none of these, a plain check on a machine counts every file as changed. In a CI job, a plain check with none of them stops with `base-unreachable`, unless you pass `--full`.
+`--base` chooses which files are the change, and [`--law-from`](#law-from-ref) chooses which law judges them. It has a default: without the flag, Lawcheck takes `LAWCHECK_BASE`, then what [The base](change.md#the-base) lists. `--law-from` has no default.
 
 ### --law `<folder>`
 
@@ -257,11 +258,11 @@ ok 7 - waiver-unused
 
 `--law-from` judges the change by the law of another commit, such as the base. Lawcheck reads `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/` of that commit from git, and changes nothing in the checkout. The files it judges are those of the work tree. A change that takes a rule off a type and breaks that rule then fails ([A change to the law](ci.md#a-change-to-the-law)). In CI, using this flag is [your team's choice](ci.md#the-law-that-judges-a-change).
 
-A ref that names no commit, or a commit with no `.lawcheck/law.yaml` at the place of the root, stops the run with `law-from-unreachable`. A law of that commit that is not valid stops it with `law-invalid`, and the message names the ref. A check of named files does not take `--law-from`.
+A ref that names no commit, or a commit with no law at the place of the root, stops the run with `law-from-unreachable`, and a law that is not valid with `law-invalid`. A check of named files does not take `--law-from`.
 
 ### --review
 
-With `--review`, Lawcheck asks the reviewer about each pair of a file and a reviewer rule that has no verdict and no cached failure. Lawcheck records each pass in `.lawcheck/verdicts` ([Reviewer rules](reviewer-rules.md)). Before the first call, it prints `lawcheck: N reviewer calls to <provider>` on standard error.
+`--review` asks the reviewer about each pair of a file and a reviewer rule with no verdict and no cached failure, and records each pass in `.lawcheck/verdicts` ([Reviewer rules](reviewer-rules.md)). Before the first call, it prints `lawcheck: N reviewer calls to <provider>` on standard error ([per name](config.md#several-reviewers)).
 
 ### --again
 
@@ -277,7 +278,7 @@ With `--review`, Lawcheck asks the reviewer about each pair of a file and a revi
 
 ### --json
 
-`--json` prints the document `lawcheck-check/0`, with every finding. The text output prints 50 findings and the count of the rest.
+`--json` prints the document `lawcheck-check/0`, with every finding. The text output prints every error first, then warnings up to 50 findings in all.
 
 ### Exit codes of check
 
@@ -290,7 +291,7 @@ With `--review`, Lawcheck asks the reviewer about each pair of a file and a revi
 ## explain
 
 ```text
-usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
+usage: lawcheck explain (<path> [--tree | --uses] | --type <id> | --rule <id>) [--json]
 ```
 
 `explain` says why a file has the law it has. For a file, it prints:
@@ -303,7 +304,7 @@ usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
 
 For a file without a type, `explain` gives the reason. These are some of the reasons:
 
-- the file is not tracked, and `.gitignore` names it (git lists a tracked file even when `.gitignore` names it, and the file keeps its type);
+- the file is not tracked, and `.gitignore` names it;
 - no type's paths match it;
 - its content matches no type;
 - it is binary or a symbolic link;
@@ -312,9 +313,9 @@ For a file without a type, `explain` gives the reason. These are some of the rea
 
 When a pattern of `required` matches a file with no type, `explain` adds that `check` reports it as `untyped-file`.
 
-`explain` runs no rule and writes nothing. The one exception is the [companion](reviewer-rules.md#files-for-each-judged-file) of a reviewer rule, the module that names files for each judged file. `explain` runs it, because the state of that rule's reviews depends on the files the companion returns. It takes one subject: a path, `--type` or `--rule`.
+`explain` runs no rule and writes nothing. The one exception is the [companion](reviewer-rules.md#files-for-each-judged-file) of a reviewer rule, the module that names files for each judged file. `explain` runs it, because the state of the reviews depends on what it returns. It takes one subject: a path, `--type` or `--rule`.
 
-Run `explain` before you create a file, to see the law the file will get. Run it on a file you have, to find why it has its type.
+Run `explain` before you create a file, to see the law it will get.
 
 ```text
 $ lawcheck explain src/core/report.ts
@@ -334,15 +335,19 @@ src/core/report.ts
 
 The path names a file, a file that does not exist yet, a folder, or `.` for the current folder. For a new file, the first line ends with `(does not exist yet)`. `explain` takes one path and no pattern. It reads each `*`, `?`, `[`, `]`, `{` and `}` in the path as a plain character of a file name. When no file has that path, a last line says so. For a folder, `explain` counts its files of each type. On a file system that ignores case, `explain` answers for the spelling that git lists.
 
-On Linux and macOS, each name in the path may hold at most 255 bytes. The whole path on disk, with the folders above the root of the law, may hold at most 4,095 bytes. On Windows, the limits count UTF-16 units, as JavaScript counts the length of a string. Each name there may hold at most 255 of them, and the whole path at most 32,767. A name of 86 characters of three bytes each holds 258 bytes, so Windows takes it and Linux and macOS do not. A longer name or path ends the command with `usage`.
+Each name in the path may hold at most 255 bytes on Linux and macOS, and the whole path on disk 4,095. On Windows the limits are 255 and 32,767 UTF-16 units. A longer name or path ends the command with `usage`.
 
 ### --tree
 
 `--tree` prints the syntax tree of one file, as a script rule gets it from `await file.tree()` ([Script rules](script-rules.md#the-syntax-tree) has an example). The first line names the file, its language, the count of nodes and the count of named nodes. A named node is any node of the tree other than a keyword or a punctuation mark, such as `const` or `;`.
 
-Each line below the first is a named node, indented under its parent, with its field, its type and its line. A node with no named node below it also shows its text. The output stops at 12 levels, and a line there says how many named nodes lie below. It also stops at 200 nodes, and its last line says how many follow. With `--json`, the document holds every node.
+Each line below the first is a named node, indented under its parent, with its field, its type and its line. A node with no named node below it also shows its text. The output stops at 12 levels and at 200 nodes, and a line says how many more there are. With `--json`, the document holds every node.
 
 The tree depends on the file's path and text, so `--tree` also prints the tree of a file that git does not track and of a file with no type. It reads the law only for a file with no ending, for the [`language`](law.md#language) of its type. A file with no tree gets one line with the reason, `no-reader` or `reader-failed`, and exit 0. A folder, a file that does not exist, a symbolic link and a binary file end the command with `usage`.
+
+### --uses
+
+`--uses` lists [the uses of one file](languages.md#the-uses-of-one-file).
 
 ### --type `<id>`
 
@@ -401,7 +406,7 @@ src/cli/main.ts:1  error[no-console]  writes to the terminal with console.log
 
 ### `<rule>`
 
-`<rule>` is the id of a rule of the law. A code of Lawcheck, such as `forbidden-use`, ends `try` with `usage`, because only `check` judges those codes.
+`<rule>` is the id of a rule of the law. A code of Lawcheck, such as `forbidden-use`, ends `try` with `usage`: only `check` judges those codes.
 
 ### `<path or pattern>...`
 
@@ -413,7 +418,7 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --rule-file `<file>`
 
-`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Script rules](script-rules.md#trying-a-rule)).
+`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Write a script rule](write-a-script-rule.md)).
 
 ### --project
 
@@ -425,7 +430,7 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --times `<n>`
 
-`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. The number n must be at least 1. With n of 2 or more, the first line counts the answers that fail and the answers that pass. Each file gets a line per answer, such as `src/core/refund.ts  answer 2 of 3: fail`.
+`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. The number n must be at least 1. [Trying a reviewer rule](reviewer-rules.md#trying-a-reviewer-rule) says what the output shows.
 
 ### --dry-run
 
@@ -495,7 +500,7 @@ usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 
 `doctor` says what is wrong with this setup, with one next step for each problem. It writes nothing. It works without a law, and outside git. It opens no connection unless you pass `--reviewer`, with one exception. With the provider `ollama` and a reviewer rule in the law, `doctor` asks the server for its version without the flag.
 
-On an environment that Lawcheck refuses, `doctor` first prints the refusal that every other command prints. Its nine checks follow below that line, and it exits 2. Only `--permission` in `NODE_OPTIONS` stops `doctor` at the refusal, with no check. A check that needs a failed check shows `skip` ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
+On an environment that Lawcheck refuses, `doctor` prints the refusal of every other command, then its ten checks, and exits 2. Only `--permission` in `NODE_OPTIONS` stops `doctor` at the refusal, with no check. A check that needs a failed check shows `skip` ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
 
 Run `doctor` after you install Lawcheck, after you change `.lawcheck/config.yaml`, and before you report a bug.
 
@@ -504,7 +509,7 @@ $ lawcheck doctor --base main
 ```
 
 ```output
-lawcheck: PASS  9 checks
+lawcheck: PASS  10 checks, 1 note
 
 ok  node  Node 24.11.0; Lawcheck needs 24 or later
 ok  git  a git work tree, and the law's root is its top
@@ -513,11 +518,13 @@ ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536
 ok  types  3 of 4 code files have a type
 ok  base  main, from --base; the change holds 1 file
 ok  law-change  the change does not touch the law
+note  guard  nothing runs lawcheck check by itself, so a breach shows only when somebody runs it
+  next: ask the user, then run lawcheck guard
 ok  readers  no type has may_use, so no use is read; the 18 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 
-The `node` line names the version of Node that runs Lawcheck. A code file is one whose uses Lawcheck can read. Here the rule file has no type. The nine checks run in this order:
+The `node` line names the version of Node that runs Lawcheck. A code file is one whose uses Lawcheck can read. Here the rule file has no type. The ten checks run in this order:
 
 | Check | What it looks at |
 |---|---|
@@ -528,10 +535,11 @@ The `node` line names the version of Node that runs Lawcheck. A code file is one
 | `types` | how many code files and how many others have a type, how many are ignored, and a type overlap |
 | `base` | the base, where it came from, and how many files the change holds |
 | `law-change` | whether the change touches the law |
+| `guard` | whether a hook or a CI job runs `lawcheck check` by itself, a note when none does ([Run the check by itself](guard.md)); it shows `skip` for a law with no types |
 | `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 18 grammars, which it loads |
 | `reviewer` | the reviewer rules, and whether the reviewer can be called |
 
-The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It takes about as long, and it writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)). The lines are the same with `--base` and without it.
+The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It takes about as long, and it writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)).
 
 Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `needs <check>`, when a check it needs did not pass. Lawcheck prints a `next:` line under each `note` and each `fail`.
 
@@ -541,11 +549,7 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 
 ### --reviewer
 
-`--reviewer` sends the reviewer one small test request, whose prompt asks for a pass. The `reviewer` check then fails in three cases:
-
-- `.lawcheck/config.yaml` sets no reviewer;
-- Lawcheck cannot reach the reviewer;
-- the answer is no pass.
+`--reviewer` sends the reviewer one small test request, whose prompt asks for a pass. The `reviewer` check then fails when `.lawcheck/config.yaml` sets no reviewer, when Lawcheck cannot reach it, or when the answer is no pass.
 
 ### --json
 
@@ -559,6 +563,33 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 | 2 | a check failed, or `NODE_OPTIONS` holds `--permission` |
 
 `doctor` never exits 1.
+
+## guard
+
+```text
+usage: lawcheck guard [commit | push | ci --law own|base|both [--on github|gitlab|azure]] [--json]
+```
+
+`guard` makes a git hook or a CI job run `lawcheck check` ([Run the check by itself](guard.md)).
+
+### --law `<which>`
+
+With `ci`, the law that judges a pull request: `own`, `base` or `both`.
+
+### --on `<name>`
+
+With `ci`, the service that runs your jobs: `github`, `gitlab` or `azure`.
+
+### --json
+
+`--json` prints the document `lawcheck-guard/0`.
+
+### Exit codes of guard
+
+| Code | Meaning |
+|---|---|
+| 0 | written, there already, or printed |
+| 2 | something is in the way, or the run failed |
 
 ## --version
 
@@ -581,6 +612,7 @@ usage: lawcheck <command> [<arguments>] [--json]
   try  runs one rule on chosen files and records nothing
   docs  prints the reference, one topic at a time
   doctor  says what is wrong with this setup
+  guard  makes a git hook or a CI job run lawcheck check
 ```
 
 Next: [The law file](law.md)

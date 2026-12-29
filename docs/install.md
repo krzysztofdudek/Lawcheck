@@ -31,7 +31,7 @@ On a Node older than 24, npm and pnpm install Lawcheck and print a warning. Lawc
 - under Bun;
 - from Plug'n'Play.
 
-In those setups, every command but `--version`, `--help`, `docs` and `doctor` stops with `unsupported-environment` and exit 2. The first line of the error names the cause. Its `next:` line names the fix. `lawcheck doctor` prints the same first line, with its nine checks below it, and exits 2.
+In those setups, every command but `--version`, `--help`, `docs` and `doctor` stops with `unsupported-environment` and exit 2. The first line of the error names the cause. Its `next:` line names the fix. `lawcheck doctor` prints the same first line, with its ten checks below it, and exits 2.
 
 ## Install globally
 
@@ -54,7 +54,7 @@ Add Lawcheck as a development dependency. You then start it through the package 
 
 With `--no-install`, npx runs the copy installed in the project. It downloads nothing. A plain `npx lawcheck` downloads a copy when the project has none.
 
-On the first day after a release, Yarn 4.15.0 and later refuse to install the new version. On that day, pnpm 11 and later install the version before it. [Settings](config.md#runner) gives the line that lets the new version through.
+On the first day after a release, Yarn 4.15.0 and later refuse to install the new version. On that day, `pnpm add` with pnpm 11 and later installs the version before it, and `pnpm install --frozen-lockfile` fails when the lockfile holds the new one. [Settings](config.md#runner) gives the line that lets the new version through.
 
 ## The runner setting
 
@@ -83,7 +83,7 @@ $ lawcheck doctor
 ```
 
 ```output
-lawcheck: FAIL  9 checks, 1 problem
+lawcheck: FAIL  10 checks, 1 problem
 
 ok  node  Node 24.22.3; Lawcheck needs 24 or later
 ok  git  a git work tree
@@ -93,11 +93,12 @@ skip  config  needs law
 skip  types  needs law
 skip  base  needs law
 skip  law-change  needs base
+skip  guard  needs law
 skip  readers  needs types
 skip  reviewer  needs law
 ```
 
-The `node` and `git` lines say that Lawcheck can run on this machine. The `node` line shows your own version. With no law in the repository, `doctor` skips the six checks below the `law` line. It exits 2. After `lawcheck init`, the first line starts with `lawcheck: PASS  9 checks`.
+The `node` and `git` lines say that Lawcheck can run on this machine. The `node` line shows your own version. With no law in the repository, `doctor` skips the seven checks below the `law` line. It exits 2. After `lawcheck init`, the first line starts with `lawcheck: PASS  10 checks`.
 
 ## Remove it
 

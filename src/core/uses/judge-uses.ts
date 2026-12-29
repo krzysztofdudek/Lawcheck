@@ -2,7 +2,8 @@ import type { TypeDef } from '../law/law.js';
 import { allows, listInForce } from '../law/may-use.js';
 import type { InForce } from '../law/may-use.js';
 import type { Unresolved } from '../report/shapes.js';
-import type { Use } from './use.js';
+import { comparePaths } from '../text/order.js';
+import type { Answer, Reason, Use } from './use.js';
 
 export type Target = { kind: 'typed'; type: TypeDef } | { kind: 'untyped' } | { kind: 'binary' };
 
@@ -101,4 +102,50 @@ export function judgeUses(path: string, type: TypeDef, uses: Use[], targetOf: Ta
     out.forbidden.push({ file: path, line, message: breach.message });
   }
   return out;
+}
+
+export type Verdict = 'allowed' | 'forbidden' | 'unresolved';
+
+export interface ListedUse {
+  line: number;
+  answer: Answer['kind'];
+  what: string;
+  // The file of the repository the use reaches, and its type.
+  file: string | null;
+  target: Target['kind'] | null;
+  type: string | null;
+  verdict: Verdict;
+  reason: Reason | null;
+  candidates: { file: string; type: string | null }[];
+}
+
+const typeOfTarget = (target: Target): string | null => (target.kind === 'typed' ? target.type.id : null);
+
+function listedOne(judging: Judging | null, { line, answer, outsideName }: Use, targetOf: TargetOf): ListedUse {
+  const base = { line, answer: answer.kind, file: null, target: null, type: null, reason: null, candidates: [] };
+  if (answer.kind === 'outside') return { ...base, what: outsideName ?? '', verdict: 'allowed' };
+  if (answer.kind === 'file') {
+    const target = targetOf(answer.file);
+    const verdict = judging === null || permitted(judging, target) ? 'allowed' : 'forbidden';
+    return { ...base, what: answer.file, file: answer.file, target: target.kind, type: typeOfTarget(target), verdict };
+  }
+  const candidates = answer.candidates.map((file) => ({ file, type: typeOfTarget(targetOf(file)) }));
+  if (answer.kind === 'ambiguous') {
+    const forbidden = judging !== null && everyForbidden(judging, answer.candidates) !== null;
+    return { ...base, what: answer.what, verdict: forbidden ? 'forbidden' : 'unresolved', candidates };
+  }
+  return { ...base, what: answer.what, verdict: 'unresolved', reason: answer.reason, candidates };
+}
+
+// Every use of a file with the verdict may_use gives it, for explain --uses. A file of no type has no list, so nothing forbids its uses. A use of the file by itself is no use of another.
+export function listUses(path: string, type: TypeDef | null, uses: Use[], targetOf: TargetOf): ListedUse[] {
+  const inForce = type === null ? null : listInForce(type);
+  const judging: Judging | null = type === null || inForce === null ? null : { path, type, inForce, targetOf };
+  const listed = new Map<string, ListedUse>();
+  for (const use of uses) {
+    if (use.answer.kind === 'file' && use.answer.file === path) continue;
+    const one = listedOne(judging, use, targetOf);
+    listed.set(`${one.line}\0${one.answer}\0${one.what}`, one);
+  }
+  return [...listed.values()].sort((a, b) => a.line - b.line || comparePaths(a.what, b.what));
 }

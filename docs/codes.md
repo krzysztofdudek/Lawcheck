@@ -20,6 +20,7 @@ Five terms recur below. The root is the folder that holds `.lawcheck/`. A rule b
 | `usage` | exit 2 | the command line breaks its usage line | the tool does only what its usage line says |
 | `unsupported-environment` | exit 2 | Lawcheck runs where it is not supported; the first line names the cause | Lawcheck answers only where its rules and readers are known to run |
 | `not-initialized` | exit 2 | no `.lawcheck/law.yaml` here or above | without a law there is nothing to check the code against |
+| `hook-in-the-way` | exit 2 | `guard` finds a hook, a job or a hook tool where it would write | Lawcheck changes no hook and no job that is there, since that could switch one off |
 | `already-initialized` | exit 2 | `init` finds a law here, above or below | a second law would split one repository's rules between two files |
 | `no-git` | exit 2 | git cannot give the files and the change here | the files and the change come from git |
 | `law-invalid` | exit 2 | Lawcheck cannot read or parse the law, or the law breaks its rules | a misspelled key changes the law without a word |
@@ -169,6 +170,40 @@ error[not-initialized]  no .lawcheck/law.yaml in this directory or any above it
 next: write .lawcheck/law.yaml at the root of the code to check, then run lawcheck check
 ```
 
+## hook-in-the-way
+
+**Meaning**
+
+`lawcheck guard` finds a hook, a job or a hook tool where it would write. It writes nothing and sets nothing.
+
+**Typical cause**
+
+The repository uses husky, lefthook or pre-commit, has a hook in `.git/hooks` or in the folder of `core.hooksPath`, or has a `.github/workflows/lawcheck.yml` that runs no check.
+
+**Fix**
+
+Add the lines the `next:` line prints to the file it names, before any line that exits. A tool such as husky gets the lines in its own file.
+
+**Example**
+
+```text
+$ lawcheck guard commit
+lawcheck: ERROR  1 error
+
+error[hook-in-the-way]  husky runs the hooks of this repository, so Lawcheck wrote nothing
+  why:  Lawcheck changes no hook and no job that is there, since that could switch one off
+
+next: add these lines to .husky/pre-commit, after what it holds:
+
+base=origin/work
+git rev-parse --verify --quiet "$base^{commit}" > /dev/null || base=HEAD
+if git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then
+  lawcheck check --base "$base" || exit 1
+else
+  lawcheck check || exit 1
+fi
+```
+
 ## already-initialized
 
 **Meaning**
@@ -247,6 +282,8 @@ The law holds one of these:
 **Fix**
 
 Edit the law at the line the error names. `lawcheck docs law` lists every key. When `.lawcheck/law.yaml` is not a file, move that folder or link away. Then put the law in a file of that name.
+
+When the law has a higher number in `lawcheck:` than the Lawcheck that runs and holds a key or a value that it does not know, the message says so, and the `next:` line says to update Lawcheck ([The law file](law.md#lawcheck)).
 
 **Example**
 
@@ -713,7 +750,16 @@ next: reinstall Lawcheck, then run lawcheck check
 
 **Meaning**
 
-A script rule failed to give its findings, or the companion of a reviewer rule failed to give its paths. Lawcheck stops the run. The error names the file of the rule or of the companion, the judged file and the cause. For a throw, the cause is the first line of what the rule threw, cut at 4,096 characters with the count of the rest, as in `… (cut: 96,178 more characters)`, or "an error with no message". A finding whose message is no string names the value, as in "returns a finding whose message is the number 42, not a string".
+A script rule failed to give its findings, or the companion of a reviewer rule failed to give its paths. When a companion fails, Lawcheck stops the run. When a script rule fails in `check`, the other rules still run: Lawcheck prints what they found, names each crashed rule and exits with code 2. It prints nothing that the crashed rule found, and calls no reviewer. With `--json`, the findings of the other rules are in `other_findings` of the [error document](json.md#lawcheck-error-1). Any other error that ends the run, such as `rules-too-slow`, leaves no findings. The error names the file of the rule or of the companion, the judged file and the cause. For a throw, the cause is the first line of what the rule threw, cut at 4,096 characters with the count of the rest, as in `… (cut: 96,178 more characters)`, or "an error with no message". A finding whose message is no string names the value, as in "returns a finding whose message is the number 42, not a string".
+
+A rule may throw a value that JavaScript cannot turn into text. An object with no prototype is one: it has no method that gives its text. The message of `rule-crashed` then holds the error that JavaScript raises when it tries. A proxy object can answer that try by throwing a value that is not an error, such as a string. In that case the message reads `a value with no string form`.
+
+A call can leave work running, such as a timer. The rule's process can then end, or go 30 seconds without an answer. The message of that crash depends on the last call that answered:
+
+- When that call left work running, the message ends with the words "after a call that left work running" and names no judged file. The work may come from an earlier call, so the file judged at that moment is not the cause.
+- When that call left nothing running, the message names the file judged at that moment. An earlier call may have left work that ended before then.
+
+The same rule crashes with the same message when it judges one file and when it judges many.
 
 **Typical cause**
 
@@ -752,6 +798,14 @@ lawcheck: ERROR  1 error
 
 .lawcheck/rules/no-console.mjs  error[rule-crashed]  throws on src/core/discount.ts: broken
   why:  a broken rule says nothing about the code
+
+the other rules: 1 warning in 2 changed files (against main), 1 waiver
+note: the law changed in this change; lawcheck check --full --base main shows what it finds in the rest of the code
+note: this change edits the law that judges it: changes .lawcheck/rules/no-console.mjs
+note: this change adds 1 waiver: no-console at src/core/discount.ts:4
+
+src/core/discount.ts:3  warning[no-todo]  TODO without an issue number
+  why:  A TODO without an issue number gets forgotten.
 
 next: fix .lawcheck/rules/no-console.mjs, then run lawcheck check
 ```
@@ -822,14 +876,15 @@ Lawcheck could not read the [uses](concepts.md#use) of a file. It cannot check t
 
 **Typical cause**
 
-A reader is the part of Lawcheck that parses one language and reports the uses of a file ([Languages and uses](languages.md)). A grammar is the file that tells a reader the syntax of one language. Lawcheck gives this code in two cases:
+A reader is the part of Lawcheck that parses one language and reports the uses of a file ([Languages and uses](languages.md)). A grammar is the file that tells a reader the syntax of one language. Lawcheck gives this code in three cases:
 
 - a grammar file of Lawcheck's installation is damaged or missing;
-- a reader fails on one file.
+- a reader fails on one file;
+- a file breaks the parser, which can then read no file. The error names the file Lawcheck was reading, though a file read before it can be the cause.
 
 **Fix**
 
-For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file. Until it is fixed, the user can leave the file out of the types whose `may_use` is in force or whose rules read its tree or uses.
+For a damaged or missing grammar, install Lawcheck again, such as with `npm install --save-dev lawcheck`. A new install does not help a reader that fails on one file, or a parser that broke. Report that failure at https://github.com/krzysztofdudek/Lawcheck/issues with the file. Until it is fixed, the user can leave the file out of the types whose `may_use` is in force or whose rules read its tree or uses.
 
 **Example**
 

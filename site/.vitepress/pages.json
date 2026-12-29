@@ -62,6 +62,11 @@
     "description": "Tell your coding agent to run lawcheck docs agent-setup. It describes your files as types and asks you before it forbids a use that the code already makes.",
     "related": ["types-for-a-project", "adopt-in-an-existing-repository", "plugin"]
   },
+  "new-project": {
+    "title": "Set up Lawcheck in a project with no code",
+    "description": "A coding agent asks what the app is and writes a small law that grows with the code: a type for each part you name, and what each may use.",
+    "related": ["agent-setup", "law", "guard"]
+  },
   "claude-code": {
     "title": "Lawcheck in Claude Code: architecture rules",
     "description": "The Lawcheck plugin for Claude Code tells the agent at the start of every session how to work with your architecture rules. Install it and set up the gate.",
@@ -70,6 +75,11 @@
   "codex-cli": {
     "title": "Lawcheck in Codex CLI: architecture rules",
     "description": "The Lawcheck plugin for Codex CLI tells the agent at the start of every session how to work with your law. Install it, and let a git hook or CI check.",
+    "related": ["ci", "agent-setup", "commands"]
+  },
+  "antigravity": {
+    "title": "Architecture rules in Antigravity CLI",
+    "description": "The Lawcheck plugin for Antigravity CLI tells the agent at the start of a session how to work with your law. Install it in a terminal, then add a gate.",
     "related": ["ci", "agent-setup", "commands"]
   },
   "copilot-cli": {
@@ -86,6 +96,11 @@
     "title": "Gemini CLI and other coding agents",
     "description": "One line in the instructions file of Gemini CLI or another coding agent tells it to run lawcheck prime, which prints how to work with your law.",
     "related": ["agent-setup", "commands", "other-tools"]
+  },
+  "guard": {
+    "title": "Run lawcheck check by itself: hooks and CI",
+    "description": "One command writes the git hook or the CI job that runs lawcheck check, so a breach of the law stops a commit, a push or a pull request on its own.",
+    "related": ["ci", "team", "commands"]
   },
   "ci": {
     "title": "Run Lawcheck in CI and git hooks",
@@ -143,8 +158,8 @@
     "related": ["write-a-reviewer-rule", "files", "team"]
   },
   "providers": {
-    "title": "Reviewers and keys: the nine providers",
-    "description": "The nine providers that can run the model of a reviewer rule, from Anthropic and OpenAI to Ollama on your own machine, and where the key of each goes.",
+    "title": "Reviewers and keys: the ten providers",
+    "description": "The ten providers that can run the model of a reviewer rule, from Anthropic and OpenAI to Ollama on your own machine, and where the key of each goes.",
     "related": ["config", "write-a-reviewer-rule", "questions"]
   },
   "languages": {
@@ -198,8 +213,8 @@
     "related": ["install", "questions", "languages"]
   },
   "upgrade": {
-    "title": "Upgrade Lawcheck from 0.1.0 to 0.2.0",
-    "description": "Take a repository from Lawcheck 0.1.0 to 0.2.0: decide how strict the gate stays, install the new version, update the plugin, and see the old findings.",
+    "title": "Upgrade Lawcheck from 0.2.0 to 0.3.0",
+    "description": "Take a repository from Lawcheck 0.2.0 to 0.3.0: see what can stop a change that passed, upgrade every machine and CI, and switch on what is new.",
     "related": ["changelog", "change", "ci"]
   }
 }

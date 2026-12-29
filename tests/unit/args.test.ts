@@ -59,5 +59,5 @@ test('commands-slice §2: every command has a usage whose first line names it, a
   for (const command of COMMANDS) assert.match(USAGE[command].split('\n')[0]!, new RegExp(`^usage: lawcheck ${command} `));
   const lines = PROGRAM_USAGE.split('\n');
   assert.equal(lines[0], 'usage: lawcheck <command> [<arguments>] [--json]');
-  assert.deepEqual(lines.slice(1, 8).map((line) => line.trim().split('  ')[0]), [...COMMANDS]);
+  assert.deepEqual(lines.slice(1, 9).map((line) => line.trim().split('  ')[0]), [...COMMANDS]);
 });

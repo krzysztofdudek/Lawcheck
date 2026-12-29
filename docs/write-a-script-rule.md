@@ -69,6 +69,8 @@ A second rule imports `./lib/lines.mjs` in the same way. [Script rules](script-r
 
 A rule can read the file's [syntax tree](script-rules.md#the-syntax-tree) in place of its lines. The tree shows the code as the grammar of its language reads it, such as calls, names and comments. Before you write a rule that reads the tree, run `lawcheck explain <path> --tree` on a file of the rule's language. The command prints the node types and fields of that language's grammar. They differ between languages.
 
+Write a message that says how to fix the finding, since it is what the reader acts on. Where a rule can name the one good shape, let it demand that shape: a list of bad ones misses the next. A rule that needs a second file takes `scope: project` ([A rule about the whole project](#_14-write-a-rule-about-the-whole-project)).
+
 ## 4. See the files the rule binds
 
 A rule [binds](concepts.md#rule) the files of the types that list it.
@@ -103,6 +105,8 @@ src/core/price.ts:2  error[no-fetch]  calls fetch outside the api layer
 ```
 
 `src/api/orders.ts` calls `fetch()` too. It gets no finding, since `api` does not list the rule.
+
+The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused.
 
 ## 6. Check the code
 
@@ -249,7 +253,7 @@ Some requirements are about no single file: a file must exist, or two lists must
 This law belongs to another repository. Its release script reads `LICENSE` and `docs/index.md`, and `docs/topics.json` lists the pages of `docs/`:
 
 ```yaml
-lawcheck: 0.1.0
+lawcheck: 0.2.0
 
 rules:
   key-files:

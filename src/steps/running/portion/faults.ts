@@ -34,7 +34,8 @@ export class Faults {
     const known = this.byRule.get(step) ?? new Map<string, ErrorItem>();
     this.byRule.set(step, known);
     if (!known.has(rule)) known.set(rule, error);
-    this.stopAfter(step);
+    // A rule that crashed leaves the later steps to run, so the findings of the others are still printed.
+    if (step !== STEP.rules || error.code !== 'rule-crashed') this.stopAfter(step);
   }
 
   stopAfter(step: Step): void {
@@ -68,6 +69,16 @@ export class Faults {
     const refused = withOneCause(this.errorsAt(STEP.companions));
     if (refused.length > 0 && thrown?.step !== STEP.companions) throw new Stop(refused);
     if (thrown !== null) throw thrown.error;
+  }
+
+  // Ends like end, but for script rules that crashed with nothing else wrong: it gives those back, to be reported beside the findings of the others.
+  endBesideCrashes(rules: FindingBudget): Map<string, ErrorItem> {
+    const known = this.byRule.get(STEP.rules);
+    const alone = [...(known?.values() ?? [])].every(({ code }) => code === 'rule-crashed');
+    const isSound = this.thrown === null && !rules.passed() && this.errorsAt(STEP.companions).length === 0;
+    if (known !== undefined && alone && isSound) return known;
+    this.end(rules);
+    return new Map();
   }
 
   private errorsAt(step: Step): ErrorItem[] {

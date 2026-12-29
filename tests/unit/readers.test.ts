@@ -55,7 +55,7 @@ test("dependency-slice §3.5: a use's answer is Runes' answer for all its candid
     { line: 1, answer: { kind: 'file', file: 'b.ts' } },
     { line: 2, answer: { kind: 'ambiguous', what: 'ambiguous', candidates: ['x/one.ts', 'y/two.ts'] } },
     { line: 3, answer: { kind: 'ambiguous', what: 'ambiguous-unnamed', candidates: [] } },
-    { line: 4, answer: { kind: 'outside' } },
+    { line: 4, answer: { kind: 'outside' }, outsideName: 'outside' },
     { line: 5, answer: { kind: 'none', what: 'unfollowed', reason: 'unfollowed', candidates: [] } },
     { line: 6, answer: { kind: 'none', what: 'unowned', reason: 'unowned', candidates: ['gen/out.ts'] } },
     { line: 7, answer: { kind: 'none', what: 'unknown-reason', reason: null, candidates: [] } },

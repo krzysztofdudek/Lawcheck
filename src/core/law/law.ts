@@ -20,6 +20,8 @@ export interface Rule {
   context: ContextItem[] | null;
   contextLine: number | null;
   companion: ContextItem | null;
+  // The name under `reviewers` of the config that judges this rule; null for the default.
+  reviewer: { name: string; line: number } | null;
 }
 
 export interface TypeDef {
@@ -44,6 +46,9 @@ export interface Folders {
 }
 
 export interface Law {
+  version: string;
+  // The endings of 'data', in lower case, or null without the key.
+  data: string[] | null;
   rules: Map<string, Rule>;
   types: TypeDef[];
   byId: Map<string, TypeDef>;
@@ -56,6 +61,12 @@ export interface LawProblem {
   line: number;
   message: string;
   tooLarge?: boolean;
+}
+
+// A key or value that this Lawcheck does not know, which a newer one may.
+export interface Unknown {
+  line: number;
+  name: string;
 }
 
 // Those of the rules that have the scope. A rule tried from a file may have no entry in the law, and then it judges files.

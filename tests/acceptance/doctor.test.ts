@@ -42,10 +42,10 @@ test('test 131: doctor in S with a base, and its JSON', async () => {
     const document = JSON.parse(json.stdout);
     assert.equal(document.schema, 'lawcheck-doctor/0');
     assert.equal(document.result, 'pass');
-    assert.deepEqual(document.checks.map((c: { id: string }) => c.id), ['node', 'git', 'law', 'config', 'types', 'base', 'law-change', 'readers', 'reviewer']);
+    assert.deepEqual(document.checks.map((c: { id: string }) => c.id), ['node', 'git', 'law', 'config', 'types', 'base', 'law-change', 'guard', 'readers', 'reviewer']);
     for (const check of document.checks) {
-      assert.equal(check.state, 'ok');
-      assert.equal(check.next, null);
+      assert.equal(check.state, check.id === 'guard' ? 'note' : 'ok');
+      assert.equal(check.next === null, check.id !== 'guard');
     }
     assert.equal(json.code, 0);
   });
@@ -54,7 +54,7 @@ test('test 131: doctor in S with a base, and its JSON', async () => {
 test('test 132: doctor in S without a base', async () => {
   await withSample(async (s) => {
     const result = await doctor(s);
-    assert.equal(result.stdout.split('\n')[0], 'lawcheck: PASS  9 checks, 1 note');
+    assert.equal(result.stdout.split('\n')[0], 'lawcheck: PASS  10 checks, 2 notes');
     assert.equal(line(result.stdout, 'base'), 'note  base  no base: no --base, LAWCHECK_BASE, CI variable, base in .lawcheck/config.yaml or origin/HEAD, so a plain check counts every file as changed');
     assert.equal(nextAfter(result.stdout, 'base'), '  next: pass --base <branch>, or set LAWCHECK_BASE');
     assert.equal(line(result.stdout, 'law-change'), 'ok  law-change  no base, so a plain check judges every file');
@@ -107,7 +107,7 @@ test('test 134: doctor with a law that cannot be read', async () => {
   await withSample(
     async (s) => {
       const result = await doctor(s, ['--base', 'main']);
-      assert.equal(result.stdout.split('\n')[0], 'lawcheck: FAIL  9 checks, 1 problem');
+      assert.equal(result.stdout.split('\n')[0], 'lawcheck: FAIL  10 checks, 1 problem');
       assert.equal(line(result.stdout, 'law'), "fail  law  .lawcheck/law.yaml:8  unknown key 'statuss' in rule 'no-todo' (did you mean 'status'?)");
       assert.equal(nextAfter(result.stdout, 'law'), '  next: fix .lawcheck/law.yaml, then run lawcheck doctor again');
       for (const id of ['node', 'git', 'config', 'base', 'law-change']) assert.match(line(result.stdout, id), /^ok {2}/, id);
@@ -120,7 +120,7 @@ test('test 134: doctor with a law that cannot be read', async () => {
       assert.equal(document.result, 'fail');
       assert.deepEqual(
         document.checks.map((c: { state: string }) => c.state),
-        ['ok', 'ok', 'fail', 'ok', 'skip', 'ok', 'ok', 'skip', 'skip'],
+        ['ok', 'ok', 'fail', 'ok', 'skip', 'ok', 'ok', 'skip', 'skip', 'skip'],
       );
       assert.equal(json.code, 2);
     },
@@ -341,7 +341,7 @@ test('test 140: the usage of the program and of each command', async () => {
     assert.equal(help.stdout.split('\n')[0], 'usage: lawcheck <command> [<arguments>] [--json]');
     assert.equal(help.code, 0);
     const firsts = block('usage-first-lines');
-    assert.equal(firsts.length, 7);
+    assert.equal(firsts.length, 8);
     for (const first of firsts) {
       const command = first.split(' ')[2]!;
       const result = await lawcheck(dir, [command, '--help']);

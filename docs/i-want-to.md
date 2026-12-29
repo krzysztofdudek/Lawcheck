@@ -11,6 +11,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [remove Lawcheck](install.md#remove-it)
 - [see a first finding in my own repository](quick-start.md#_1-start-the-law)
 - [let my coding agent write the first law of my repository](agent-setup.md)
+- [set up a law in a project that has no code yet](new-project.md)
 - [fix the line a failing check names](quick-start.md#_5-check)
 - [learn the words these pages use](concepts.md)
 - [choose between Lawcheck and a tool I already use](other-tools.md)
@@ -57,7 +58,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [write a rule in plain words that a model judges](write-a-reviewer-rule.md#_1-write-the-rule-file)
 - [choose a reviewer and set its key](write-a-reviewer-rule.md#_3-choose-a-reviewer)
 - [judge with a model on my own machine](write-a-reviewer-rule.md#_3-choose-a-reviewer)
-- [judge with Claude Code, Codex, Gemini CLI or Copilot CLI and no API key](providers.md#the-programs)
+- [judge with Claude Code, Codex, Gemini CLI, Copilot CLI or Antigravity CLI and no API key](providers.md#the-programs)
 - [see what a review will cost before it runs](write-a-reviewer-rule.md#_6-see-the-cost-of-a-try)
 - [tune the wording of a rule on a few files](write-a-reviewer-rule.md#_7-try-the-rule-on-the-file)
 - [check that a rule gets the same answer each time](write-a-reviewer-rule.md#_8-ask-the-same-question-twice)
@@ -65,6 +66,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [handle a file too large to review, or a rule the model cannot judge](write-a-reviewer-rule.md#if-it-goes-wrong)
 - [give the reviewer another file with each file it judges](law.md#context)
 - [know whether the recorded passes hold after I change the model](reviewer-rules.md#verdicts)
+- [send one rule to a stronger model](reviewer-rules.md#a-rule-with-its-own-reviewer)
 - [fix a reviewer that cannot be reached](codes.md#reviewer-unreachable)
 
 ## A law for existing code
@@ -82,6 +84,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [tell the agent how to work with the law at the start of each session](claude-code.md#_3-start-a-session)
 - [use Lawcheck with Codex](codex-cli.md#_1-install-lawcheck)
 - [use Lawcheck with GitHub Copilot CLI](copilot-cli.md#_1-install-lawcheck)
+- [use Lawcheck with Antigravity CLI](antigravity.md#_1-install-lawcheck)
 - [use Lawcheck with Cursor](cursor.md#_2-add-the-plugin)
 - [use Lawcheck with Gemini CLI or another agent](other-agents.md#_1-add-one-line-to-the-instructions-file)
 - [see what the agent leaves to my word](other-agents.md#_2-see-what-the-agent-reads)
@@ -132,14 +135,14 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [find the line a law or settings error names](codes.md#law-invalid)
 - [run Lawcheck where it refuses to start](support.md#the-environments-lawcheck-refuses)
 - [see which part of my setup is broken](commands.md#doctor)
+- [run the check by itself before each commit, push or in CI](guard.md)
 - [find a short answer to a common question](questions.md)
 
 ## Upgrade
 
-- [upgrade from 0.1.0](upgrade.md#_1-decide-how-strict-the-gate-stays)
-- [keep a check that fails on old findings in the files I edit](upgrade.md#_1-decide-how-strict-the-gate-stays)
-- [find the rules and scripts that an upgrade breaks](upgrade.md#_3-look-through-your-rules-and-scripts)
-- [upgrade from an alpha version](upgrade.md#from-an-alpha-version)
+- [upgrade from 0.2.0](upgrade.md)
+- [find what an upgrade can newly fail](upgrade.md#_1-see-what-can-stop-a-change-that-passed)
+- [upgrade from 0.1.0 or an alpha version](upgrade.md#from-010)
 - [see what each version changed](changelog.md)
 
 Next: [The first type and the first rule](first-law.md)

@@ -24,12 +24,13 @@
         }
       }
     },
+    "other_findings": { "type": "array", "items": { "type": "object" } },
     "calls_made": { "type": "integer", "minimum": 1 },
     "next": {
       "type": "object",
       "additionalProperties": false,
       "required": ["command", "text"],
-      "properties": { "command": { "type": ["string", "null"] }, "text": { "type": "string", "minLength": 1 } }
+      "properties": { "command": { "type": ["string", "null"] }, "text": { "type": "string", "minLength": 1 }, "lines": { "type": "array", "items": { "type": "string" } } }
     }
   }
 }

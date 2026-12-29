@@ -9,15 +9,10 @@ import { ownLine } from './own-line.js';
 import type { Parse } from './parse-plan.js';
 import { hasNoModule, pageCodeNamesFiles } from './read-in-part.js';
 import type { Runes } from './runes.js';
+import { Undeclared } from './undeclared.js';
+import type { Undeclarable } from './undeclared.js';
 import { ISSUES, readerFailure, ReadStopped, Unreadable } from './unreadable.js';
 import type { UnreadableConfig } from '../../core/doors/readers.js';
-
-interface Project {
-  root: string;
-  ownerOf: (path: string) => string | undefined;
-  view: FileView;
-  runes: Runes;
-}
 
 type Reach = ReturnType<Runes['buildCsharpReachability']>;
 type Scopes = ReturnType<Runes['buildCsharpProjectScopes']>;
@@ -63,11 +58,14 @@ export class Resolution {
   private scopes: Scopes | undefined;
   private resolver: ReturnType<Runes['makeResolver']> | undefined;
   private pathToFile: PathToFile | undefined;
+  private readonly undeclared: Undeclared;
 
   constructor(
-    private readonly project: Project,
+    private readonly project: Undeclarable,
     private readonly names: RunNames,
-  ) {}
+  ) {
+    this.undeclared = new Undeclared(project, names);
+  }
 
   usesOf({ path, view }: Parse, { csharp, detected }: UsesInFile): Use[] {
     const lineOf = ownLine(view.content);
@@ -75,8 +73,12 @@ export class Resolution {
     this.resolver ??= this.newResolver();
     const { resolver } = this;
     return found.flatMap(({ line, candidates }) => {
-      const classified = resolver.classifyUse(candidates, path, view.language);
-      return namesFolder(classified, candidates) ? [] : [{ line: lineOf(line), answer: answerOf(classified, candidates) }];
+      const first = resolver.classifyUse(candidates, path, view.language);
+      const outside = first.kind !== 'resolved' && first.kind !== 'ambiguous' && first.reason === 'outside';
+      const classified = (outside ? this.undeclared.find(candidates, path, view.language) : null) ?? first;
+      if (namesFolder(classified, candidates)) return [];
+      const answer = answerOf(classified, candidates);
+      return [{ line: lineOf(line), answer, ...(answer.kind === 'outside' ? { outsideName: targetName(candidates[0]) } : {}) }];
     });
   }
 
@@ -92,11 +94,13 @@ export class Resolution {
     if (this.reach !== undefined) this.reach = this.newReach();
     this.pathToFile = undefined;
     this.resolver = undefined;
+    this.undeclared.letGo();
   }
 
   // The resolver of Runes keeps the names it was asked for, and a name cut from a text keeps the whole text in memory. What was read of the settings holds no text of a judged file and stays.
   letGo(): void {
     this.resolver = undefined;
+    this.undeclared.letGo();
   }
 
   private newReach(): Reach {

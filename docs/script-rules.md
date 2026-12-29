@@ -16,7 +16,7 @@ export function check({ files }) {
 
 ## The argument of check
 
-`check` gets one object with the keys `files` and `repo`.
+`check` gets one object with the keys `files`, `repo` and `readYaml`.
 
 | Key | Value |
 |---|---|
@@ -29,6 +29,7 @@ export function check({ files }) {
 | `tree()` | a promise of the file's [syntax tree](#the-syntax-tree) |
 | `uses()` | a promise of the file's [uses](#the-uses), the ones that `may_use` judges |
 | `repo.filesOf(typeId)` | the sorted paths of every file of that type and its subtypes, returned directly and not as a promise; an unknown id throws |
+| `readYaml(text)` | the data of a YAML text, or why it cannot be read ([Reading YAML](#reading-yaml)) |
 
 To ask what kind a file is, call `file.is('library')`. A comparison such as `type === 'library'` is false for a file of a subtype of `library`, so a rule written that way stops finding what it looks for once someone adds a subtype.
 
@@ -37,6 +38,10 @@ Lawcheck reads the tree and the uses only when the rule calls `tree()` or `uses(
 In `path`, Lawcheck writes a backslash, a line feed, a carriage return and a byte that is not UTF-8 as `\\`, `\n`, `\r` and `\xHH`. A `path` written that way no longer names the file on disk, so read the file's text from `text`.
 
 A final line end adds no empty line to `lines`. For an empty file, `lines` is an empty list.
+
+## Reading YAML
+
+`readYaml(text)` reads one YAML document with the `yaml` library that Lawcheck ships, and returns `{ data, error }`, not a promise. `data` is the value of the text, with mappings as objects and sequences as arrays. When the text cannot be read, `data` is null and `error` is `{ message, line }`, the line counted from 1 or null. Otherwise `error` is null. A text with a second document, or with more aliases than the library allows, cannot be read. A `text` that is no string throws. A helper in `.lawcheck/rules/lib/` gets `readYaml` as an argument.
 
 ## The syntax tree
 
@@ -50,8 +55,8 @@ export async function check({ files: [file] }) {
   const stack = [root];
   while (stack.length > 0) {
     const node = stack.pop();
-    const callee = node.type === 'call_expression' ? node.children.find((child) => child.field === 'function') : undefined;
-    if (callee && file.text.slice(callee.start, callee.end) === 'eval') findings.push({ line: node.line, message: 'eval runs text as code' });
+    const callee = node.type === 'call_expression' ? node.child('function') : null;
+    if (callee?.text === 'eval') findings.push({ line: node.line, message: 'eval runs text as code' });
     stack.push(...node.children);
   }
   return findings;
@@ -83,13 +88,14 @@ src/run.ts  typescript  20 nodes, 12 named
         function: identifier  line 2  "eval"
         arguments: arguments  line 2
           identifier  line 2  "note"
+In a rule: node.text is the text of a node, node.child('<field>') its child in that field, node.parent the node above it.
 ```
 
 `explain --tree` prints only the named nodes. A named node is any node other than a keyword or a punctuation mark, such as a call or a string. A keyword or a punctuation mark, such as `const` or `;`, is not named. Each line below the first is one named node, under its parent. The line shows the node's field and a colon, then its type and its line. The field is the name that the parent gives the node, such as `function`, and some nodes have none. A node with no named node below it also shows its text, cut at 40 characters.
 
-The rule above follows this tree. It takes the child in the field `function` of a `call_expression`. The `comment` holds `eval(y)` as text, so the rule reports nothing there.
+The rule above follows this tree. It takes `node.child('function')` of a `call_expression` and reads its `text`. The `comment` holds `eval(y)` as text, so the rule reports nothing there.
 
-`explain --tree` stops at 12 levels and at 200 nodes. It says how many named nodes it left out. With `--json`, it gives every node, named or not, with the keys below. In place of `children`, each node in that output has `parent`: the index of its parent in the list, or null for the root. To see the tree of one construct, write it in a small file and explain that file. Git need not track the file. For a file with no tree, `explain --tree` prints the reason that the key `absent` gives below.
+`explain --tree` stops at 12 levels, saying how many named nodes lie below, and at 200 nodes, saying how many follow. With `--json`, it gives every node, named or not, with the keys below. In place of `children`, each node in that output has `parent`: the index of its parent in the list, or null for the root. To see the tree of one construct, explain a small file that holds it. Git need not track the file. For a file with no tree, `explain --tree` prints the reason that the key `absent` gives below.
 
 `await file.tree()` gives an object with three keys:
 
@@ -110,6 +116,11 @@ Each node has these keys:
 | `line` | the line of `start`, counted from 1, as in `lines` and in a finding |
 | `column` | the column of `start` in its line, counted from 0 in UTF-16 code units, as JavaScript counts a string |
 | `children` | the node's children, in the order of the text |
+| `text` | the text of the node, which is `text.slice(start, end)` of the file |
+| `parent` | the node above it, or null for the root |
+| `child(field)` | the first child whose `field` is `field`, or null |
+
+`Object.keys`, `{ ...node }` and `JSON.stringify` leave out `text`, `parent` and `child`.
 
 A node of type `ERROR` holds text that the grammar cannot read. Where the text lacks a token, such as a closing bracket, the parser can add an empty node: its `start` equals its `end`.
 
@@ -128,7 +139,7 @@ An absent tree stops nothing. The rule decides what to report for that file.
 
 ### The grammars
 
-The node types and fields come from the language's grammar. Lawcheck ships the grammars of Runes 1.3.1:
+The node types and fields come from the language's grammar. Lawcheck ships the grammars of Runes 1.3.2:
 
 | `language` | Version of the grammar |
 |---|---|
@@ -213,7 +224,7 @@ Give one finding for each breach. A rule that gives one finding for the whole fi
 
 Lawcheck calls `check` once for each file of the run whose type, or a type above it, lists the rule. It makes the calls in path order, one call at a time. A [plain `lawcheck check`](concepts.md#plain-check) passes the rule the files of the [change](concepts.md#change). With `--full`, Lawcheck passes it every file that the rule binds, changed or not. Keep no state in a rule from one call to the next. For example, a rule that counts the files it has seen reaches one count in a plain check and another with `--full`. Its findings then differ between the two.
 
-When the files to judge hold more than 8 MiB of code, the rules judge one portion of them after another. A portion is the next files in path order that together hold at most 8 MiB, and a larger file is a portion of its own. A rule still gets its files in path order and one at a time. It may get them in more than one [runner](#the-runner), and what it keeps in a variable may be gone for the next portion. So a rule that collects something from all files, such as one that looks for a name exported twice, misses findings in such a check.
+The rules judge the files portion by portion. A portion is the next files in path order that together hold at most 8 MiB, and each file over 1 MiB is a portion of its own. A rule may get its files in more than one [runner](#the-runner), and what it keeps in a variable may be gone for the next portion. So a rule that collects something from all files, such as one that looks for a name exported twice, misses findings that span portions.
 
 In a check with a base, Lawcheck calls the rule once more for each changed file in which it found something, with the text that file had at the base. `path`, `type`, `is()`, `tree()`, `uses()` and `repo.filesOf()` then answer for the base. These calls run in rule runners of their own, so nothing that the rule keeps in a variable reaches them. A rule that can [read files itself](change.md#when-the-old-text-cannot-be-compared) would see the files of today beside the old text, so all its findings in the changed files count as new. Take what the rule needs from `text`, `tree()`, `uses()` and `repo.filesOf()`, or keep it in a module of `.lawcheck/rules/lib/`, to have its old findings count as debt.
 
@@ -223,15 +234,16 @@ Lawcheck does not load a rule that has no file to judge in the run. A rule [abou
 
 Lawcheck runs script rules in Node processes. This page calls such a process the rule runner. Lawcheck's own folder is the folder where the `lawcheck` package is installed. The rule runner starts in this state:
 
-- Node's flag `--permission` limits its reads to the root and to Lawcheck's own folder;
+- Node's flag `--permission` limits its reads to the root, to Lawcheck's own folder and to the folder of its `yaml` library;
 - `process.env` is empty, because the rule runner gets none of the caller's variables;
 - its working directory is the root.
 
-A check starts one rule runner. The runner takes one rule after another, and each rule judges all its files of the [portion](#calls) there, in order. For the next portion Lawcheck uses the same runners again. While rules still wait, Lawcheck starts more runners, never more than the machine has processors. On Linux and Windows a second runner also needs at least 896 MiB that the system can give as the check starts, and each further runner 320 MiB more, so a machine with little free memory runs its rules one at a time. `lawcheck try` runs its rule in a runner of its own.
+A check starts one rule runner. It takes one rule after another, and each rule judges its files of the [portion](#calls) there, in order. The same runners take the next portion. When a rule asks for the tree or the uses of a file over 1 MiB, the other rules stop and judge the file again after it, so what they print shows twice. While rules still wait, Lawcheck starts more runners, never more than the machine has processors. On Linux and Windows a second runner also needs at least 896 MiB that the system can give as the check starts, and each further runner 320 MiB more, so a machine with little free memory runs its rules one at a time. `lawcheck try` runs its rule in a runner of its own.
 
 A runner takes the next rule only when the rule before it left nothing that the next one could meet. A rule that leaves any of these is the last rule of its runner, and the next rule gets a fresh one: a timer or other work still running, a changed global or built-in object, a changed export of a built-in module, a variable in `process.env`, another working directory, a listener on the process object, a loaded CommonJS module, or a printed line. Lawcheck looks for such a change in these places: the globals, the process object, `Buffer` and each built-in module the rule imported, and the functions, their prototypes and the plain objects that those hold, where a global that Node defines through a getter counts by its getter alone; the methods of `console`; the functions of standard output and standard error and of each prototype the two inherit from, such as a replaced function that writes to one; a callback that takes the uncaught exceptions of the process; a hook that the rule adds for the loading of modules; and whether source maps are on. A change anywhere else stays in the runner, and the next rule of that runner meets it. No ordinary rule makes one. These are the ones known:
 
 - a property set on a method of a built-in prototype, such as `Array.prototype.push`;
+- a prototype given to the cache of loaded modules, where the next rule then finds modules;
 - a change to an object two levels inside a built-in module, such as `util.inspect.defaultOptions` or `fs.promises`;
 - a value set through a setter, such as `events.defaultMaxListeners` or `process.exitCode`;
 - a property set on a class inside a built-in object, such as `Intl.NumberFormat.prototype` or `WebAssembly.Memory.prototype`;
@@ -241,7 +253,7 @@ A runner takes the next rule only when the rule before it left nothing that the 
 
 Each rule loads its own copies of the modules it imports. Two rules that import the same helper each get that helper with its own state. An import whose URL already has a query or a fragment, such as `./helper.mjs?v=2`, has a copy for each rule too, and so does an import that ends with another rule's id, such as `./other.mjs?rule=other`. To keep the copies apart, the URL of a rule's module and of each file it imports ends with `?rule=<id>`, so `import.meta.url` holds that ending. `fileURLToPath(import.meta.url)`, `import.meta.dirname`, `import.meta.filename` and `new URL('./x', import.meta.url)` give the same paths as without it.
 
-When a rule ends with anything but findings in a runner that other rules used, Lawcheck runs that rule once more in a runner of its own and reports the result of that run. This covers a throw, a wrong return, a failure in the background and a runner that ended. So `rule-crashed` names the rule that crashes alone, in the words below, and the other rules of the check are judged as usual. A rule that passes its 30 seconds is not run again.
+When a rule ends with anything but findings in a runner that other rules used, Lawcheck runs that rule once more in a runner of its own and reports the result of that run. This covers a throw, a wrong return, a failure in the background and a runner that ended. So `rule-crashed` names the rule that crashes alone, in the words below, and the other rules of the check are judged as usual and their findings printed ([rule-crashed](#rule-crashed)). A rule that passes its 30 seconds is not run again.
 
 Lawcheck writes what the rule prints, on either stream, to its own standard error. It drops what a rule prints in that second run, because you have read it from the first. A print waits until Lawcheck has taken it, so the rule runner holds none of what the rule prints, however much that is. The time a print waits counts toward the rule's 30 seconds. Lawcheck exits once its caller has taken every line from that stream, so a caller that reads it late loses none. A run that a signal, `memory-too-large` or `step-too-slow` ends does not wait for that.
 
@@ -284,6 +296,8 @@ Lawcheck stops the run with `path-unsupported` when the path of the root, or of 
 
 ## rule-crashed
 
+`lawcheck check` still prints what the other rules found, and nothing of the crashed rule ([rule-crashed](codes.md#rule-crashed)).
+
 Lawcheck reports `rule-crashed` and exits with code 2 when the rule:
 
 - does not load, or exports no function `check`;
@@ -301,14 +315,7 @@ For every other kind of crash in the list above, the message of `rule-crashed` n
 
 When the rule throws, rejects or fails in the background, the message of `rule-crashed` holds the first line of what the rule threw. It shows at most 4,096 characters of that line, the same limit as a finding's message. A longer line is cut there, and the message ends with the count of the characters left out, as in `… (cut: 96,178 more characters)`. When the first line is empty, the message holds the first line that has text. An error with no message reads "an error with no message". A thrown object that is not an error but holds a string `message`, such as `{ code: 'E_X', message: 'no config' }`, gives that message.
 
-A rule may throw a value that JavaScript cannot turn into text. An object with no prototype is one: it has no method that gives its text. The message of `rule-crashed` then holds the error that JavaScript raises when it tries. A proxy object can answer that try by throwing a value that is not an error, such as a string. In that case the message reads `a value with no string form`.
-
-A call can leave work running, such as a timer. The rule's process can then end, or go 30 seconds without an answer. The message of that crash depends on the last call that answered:
-
-- When that call left work running, the message ends with the words "after a call that left work running" and names no judged file. The work may come from an earlier call, so the file judged at that moment is not the cause.
-- When that call left nothing running, the message names the file judged at that moment. An earlier call may have left work that ended before then.
-
-The same rule crashes with the same message when it judges one file and when it judges many.
+[rule-crashed](codes.md#rule-crashed) says what the message holds for a value with no text, and after a call that left work running.
 
 When Node cannot start the rule runner at all, Lawcheck stops with `runner-failed` and names no rule. The message holds Node's own error line. To fix it, reinstall Lawcheck.
 
@@ -319,8 +326,6 @@ $ lawcheck try no-todo src/core/tax.ts
 $ lawcheck try no-todo
 ```
 
-With a file named, `lawcheck try` runs the rule on that file. Without one, it runs the rule on every file it binds.
-
-`lawcheck try --rule-file <file>` runs a script rule that no law holds, such as `lawcheck try --rule-file drafts/no-raw-sql.mjs --types api,worker`. The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused. `lawcheck docs first-law` shows how to write a rule and try it, step by step.
+`lawcheck try <rule> <file>` runs a rule on one file, and without a file on every file it binds. `lawcheck try --rule-file <file> --types <ids>` runs a script rule that no law holds. [Write a script rule](write-a-script-rule.md) and [The commands](commands.md) say more.
 
 Next: [Reviewer rules](reviewer-rules.md)

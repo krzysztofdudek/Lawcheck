@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Writes the first Lawcheck law of this repository from the code as it is, and asks the user before it forbids a use the code already makes. Use it when the user asks for a Lawcheck law, or for Lawcheck to be set up in this repository; the user can also type /lawcheck:setup.
+description: Writes the first Lawcheck law of this repository from the code as it is, or from your answers when there is none yet, and asks the user before it forbids a use the code already makes. Use it when the user asks for a Lawcheck law, or for Lawcheck to be set up in this repository; the user can also type /lawcheck:setup.
 ---
 
 # Set up Lawcheck
@@ -23,6 +23,7 @@ Every message to the user follows the page's part "The words for the user". The 
 | The user | Do |
 |---|---|
 | types `/lawcheck:setup` alone, or asks for a law, with no law here | the page, all of it |
+| asks for that in a repository with no code yet | the page, which sends you to `lawcheck docs new-project` |
 | types `/lawcheck:setup` alone, or asks for a law, and a law is already here | say that the law stands and that `lawcheck prime` says how to change it, and stop |
 | asks for advice on the architecture, a redesign, or a law that the code should reach | say in one sentence that this skill writes down the code as it is, and that the skill Drawing Board (https://github.com/krzysztofdudek/DrawingBoard) takes a redesign through architecture into the law; when the user asked for a first law too, do the page and put the sentence under **Next step** |
 
@@ -33,6 +34,7 @@ The final message offers nothing more: no advice and no other run of the skill. 
 ## In Claude Code
 
 - Ask the user with the question tool, one decision per question, with the options and what each changes. The rules with findings share one question, with one answer per rule, and each broken written rule gets the three ways of the page's part "A boundary the code already breaks". Ask the question of step 3 alone, before `lawcheck init`. Send all the questions of step 10 in one call. When step 10 has more questions than the tool takes in one call, write them all in your message as one numbered list instead, and end the turn.
+- **Who runs the check** is one more question of step 10, with the options: both, the hook alone, CI alone, neither.
 - Where the question tool is missing, as in a session started with `claude -p`, a person still reads your message and answers in the next prompt. Ask the questions of step 3 or 10 in your message, put nothing after them, and end the turn. Never skip them because the session looks non-interactive: skip them only when the user said that no one will answer.
 - Write a candidate, a rule you are trying and each probe with the shell, into the folder of the page's part "Measure a law that is not in force", never into the repository.
 - Name a type by its id and say what its files do. Give who may use whom as sentences, never as YAML.

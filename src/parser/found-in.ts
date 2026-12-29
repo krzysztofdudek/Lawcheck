@@ -21,6 +21,8 @@ export interface Parts {
   failed?: string;
   // The parser reached the 2 GiB its WebAssembly memory can hold. It is of no use after that, for any file.
   parserFull?: true;
+  // A trap left the parser damaged without running out of memory. It is of no use after that either.
+  parserBroke?: true;
 }
 
 interface ParsingHost {
@@ -44,9 +46,11 @@ function find(by: Extractors, parsed: ParsedFile, { uses, declarations }: Asked,
   if (uses) parts.uses = { detected: null, csharp: extract };
 }
 
-// The code Runes gives an abort of the parser's runtime, which is how the runtime ends at the limit of its memory.
-function isParserFull(error: unknown): boolean {
-  return error instanceof Error && Reflect.get(error, 'code') === 'ERUNTIMEABORTED';
+// Runes gives one code to a runtime that is of no use any more: after an abort, which is how it ends at the limit of its memory, and after a trap that left it damaged, whose cause is no abort.
+function parserEnd(error: unknown): Pick<Parts, 'parserFull' | 'parserBroke'> {
+  if (!(error instanceof Error && Reflect.get(error, 'code') === 'ERUNTIMEABORTED')) return {};
+  const { cause } = error;
+  return cause instanceof Error && !cause.message.startsWith('Aborted(') ? { parserBroke: true } : { parserFull: true };
 }
 
 function reason(error: unknown): string {
@@ -70,6 +74,6 @@ export async function partsIn(host: ParsingHost, by: Extractors, job: Omit<Parse
   try {
     return await host.withParsedFile(path, content, take, beside);
   } catch (error) {
-    return { tree: null, failed: reason(error), ...(isParserFull(error) ? { parserFull: true } : {}) };
+    return { tree: null, failed: reason(error), ...parserEnd(error) };
   }
 }

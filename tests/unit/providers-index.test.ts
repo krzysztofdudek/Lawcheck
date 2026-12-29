@@ -28,7 +28,7 @@ test('test 64: the endpoint: http or https, trailing slashes removed, empty coun
 
 test('reviewer-slice §6: the provider is chosen by name, and none without one', () => {
   assert.equal(createProvider(DEFAULT_CONFIG, {}), null);
-  for (const name of ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama', 'claude-code', 'codex', 'gemini-cli', 'copilot-cli'] as const) {
+  for (const name of ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama', 'claude-code', 'codex', 'gemini-cli', 'copilot-cli', 'antigravity-cli'] as const) {
     const provider = createProvider({ ...DEFAULT_CONFIG, provider: name, model: 'm' }, {});
     assert.equal(typeof provider!.ready, 'function');
     assert.equal(typeof provider!.ask, 'function');

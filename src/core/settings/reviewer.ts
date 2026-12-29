@@ -21,6 +21,7 @@ class ReviewerSettings {
   constructor(
     private readonly seen: Entries,
     private readonly problems: SettingProblem[],
+    private readonly name: string | null,
   ) {}
 
   read(): ReviewerConfig {
@@ -71,7 +72,7 @@ class ReviewerSettings {
     const { provider } = this.config;
     if (provider === null || PROGRAM_PROVIDERS[provider] !== undefined) return;
     const entry = this.seen.get('provider')!;
-    const where = entry.file === null ? `a model in ${REVIEWER_VARIABLES.model}, since ${entry.name} names the provider` : 'reviewer.model';
+    const where = entry.file === null ? `a model in ${REVIEWER_VARIABLES.model}, since ${entry.name} names the provider` : this.name === null ? 'reviewer.model' : `reviewers.${this.name}.model`;
     this.problem(entry, `the provider '${provider}' needs ${where}`, entry.section);
   }
 
@@ -99,8 +100,8 @@ class ReviewerSettings {
   }
 }
 
-export function reviewerSettings(seen: Entries, problems: SettingProblem[]): ReviewerSettled {
-  const config = new ReviewerSettings(seen, problems).read();
+export function reviewerSettings(seen: Entries, problems: SettingProblem[], name: string | null = null): ReviewerSettled {
+  const config = new ReviewerSettings(seen, problems, name).read();
   if (problems.length > 0) return { problems };
   const from: Sources = {};
   for (const [key, entry] of seen) from[key] = entry.file ?? entry.name;

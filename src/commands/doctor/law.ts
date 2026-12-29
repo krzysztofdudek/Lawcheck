@@ -7,7 +7,7 @@ import { MEMORY_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LAW } from '../../core/report/paths.js';
 import { runnerLine } from '../../core/settings/runners.js';
 import { count, mib, MiB, plural } from '../../core/text/numbers.js';
-import { configErrors, configText, reviewerInForce } from '../../steps/opening/configured.js';
+import { configErrors, configText, overriddenBy, reviewerNameErrors, reviewersInForce } from '../../steps/opening/configured.js';
 import { belowPart, lawsBelow, notInitialized, WRITE_BY_HAND } from '../../steps/opening/root.js';
 import { isLawIgnored, ruleFileErrors, typingErrors } from '../../steps/opening/work-files.js';
 import { lawErrors } from '../../steps/opening/work-law.js';
@@ -64,10 +64,13 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
   const root = present(found.root);
   const read = configErrors(tools, root);
   if ('errors' in read) return failOf(read.errors, tools.hide);
+  const unnamed = found.law === null ? [] : reviewerNameErrors(found.law, read, present(found.kinds).scripts);
+  if (unnamed.length > 0) return failOf(unnamed, tools.hide);
   found.config = read.config;
+  found.named = read.named;
   found.baseSetting = read.baseSetting;
-  const overridden = Object.values(read.from).some((source) => source !== CONFIG);
-  const reviewer = reviewerInForce(read) ?? 'no reviewer set';
+  const overridden = overriddenBy(read);
+  const reviewer = reviewersInForce(read) ?? 'no reviewer set';
   const memory = memoryPart(tools.machine, read.memory);
   const text = configText(tools.disk, root);
   if (text === null) return ok(`no .lawcheck/config.yaml; ${overridden ? reviewer : 'every setting has its default'}${memory}`);
@@ -80,7 +83,8 @@ export function configRow({ tools, programAt }: Inputs, found: Found): Row {
   }
   const runner = program === undefined ? '' : `; runner ${named}, ${program} at ${at}`;
   // With a value from a variable or config.local.yaml, each value names its place, so the line does not open with the name of one file.
-  return ok(`${overridden ? '' : '.lawcheck/config.yaml: '}${reviewer}${runner}${memory}`);
+  // With names, the line opens with their number, and the places stand by the values that came from elsewhere.
+  return ok(`${overridden || read.named !== null ? '' : '.lawcheck/config.yaml: '}${reviewer}${runner}${memory}`);
 }
 
 // Ignored files stand apart, and so do files no reader takes by their names, so the first number says how much of the code has a type.

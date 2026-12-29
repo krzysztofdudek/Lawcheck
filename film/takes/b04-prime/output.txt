@@ -15,9 +15,10 @@ Only on the user's word
 - widening may_use
 - adding a pattern to ignored, or taking one from required
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
+- lawcheck guard commit, push or ci
 
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language. What a rule gets: lawcheck docs script-rules.
 
 More: lawcheck docs

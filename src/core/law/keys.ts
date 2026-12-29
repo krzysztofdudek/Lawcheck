@@ -1,5 +1,5 @@
-export const TOP_KEYS = ['lawcheck', 'required', 'ignored', 'rules', 'types', 'signers'];
-export const RULE_KEYS = ['why', 'status', 'scope', 'context', 'companion'];
+export const TOP_KEYS = ['lawcheck', 'required', 'ignored', 'data', 'rules', 'types', 'signers'];
+export const RULE_KEYS = ['why', 'status', 'scope', 'context', 'companion', 'reviewer'];
 export const TYPE_KEYS = ['about', 'paths', 'content', 'rules', 'types', 'may_use', 'waivers', 'language'];
 
 export const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;

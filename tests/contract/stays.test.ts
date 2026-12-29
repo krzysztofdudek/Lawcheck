@@ -15,7 +15,7 @@ function run(dir: string, body: string, env: NodeJS.ProcessEnv = {}): { code: nu
   writeFileSync(file, `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\n${body}\n`);
   const { NODE_TEST_CONTEXT: _, ...inherited } = process.env;
   const args = ['--test', `--import=${harness('tool.ts')}`, `--test-reporter=${harness('reporter.ts')}`, file];
-  const result = spawnSync(process.execPath, args, { cwd: dir, env: { ...inherited, ...env }, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, args, { cwd: dir, env: { ...inherited, LAWCHECK_TIE: '', ...env }, encoding: 'utf8' });
   return { code: result.status, out: result.stdout };
 }
 

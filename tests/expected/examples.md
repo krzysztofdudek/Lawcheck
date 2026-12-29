@@ -215,6 +215,7 @@ config.local.yaml
 lawcheck: created .lawcheck/law.yaml and .lawcheck/.gitignore
 
 Nothing is checked yet: the law has no types.
+Nothing runs lawcheck check by itself yet: once the law has types, run lawcheck guard.
 next: describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)
 ```
 
@@ -333,7 +334,7 @@ rule no-todo  script  advisory
 
 <!-- example: doctor-pass -->
 ```
-lawcheck: PASS  9 checks
+lawcheck: PASS  10 checks, 1 note
 
 ok  node  Node 24.22.1; Lawcheck needs 24 or later
 ok  git  a git work tree, and the law's root is its top
@@ -342,16 +343,20 @@ ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536
 ok  types  4 of 6 code files have a type
 ok  base  main, from --base; the change holds 0 files
 ok  law-change  the change does not touch the law
+note  guard  nothing runs lawcheck check by itself, so a breach shows only when somebody runs it
+  next: ask the user, then run lawcheck guard
 ok  readers  no type has may_use, so no use is read; the 18 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 
 <!-- example: doctor-note -->
 ```
-lawcheck: PASS  9 checks, 1 note
+lawcheck: PASS  10 checks, 2 notes
 ok  base  main, from --base; the change holds 1 file
 note  law-change  the change touches the law: .lawcheck/law.yaml; a plain check judges only the files that changed
   next: lawcheck check --full --base main  (lists what the law finds in the rest of the code, as debt)
+note  guard  nothing runs lawcheck check by itself, so a breach shows only when somebody runs it
+  next: ask the user, then run lawcheck guard
 ```
 
 <!-- example: check-changed-file -->
@@ -366,10 +371,11 @@ note: this change edits the law that judges it: edits .lawcheck/law.yaml without
 usage: lawcheck init [--json]
 usage: lawcheck prime [--json]
 usage: lawcheck check [--full] [--strict] [--base <ref>] [--law <folder> | --law-from <ref>] [--review [--again] [--max-calls <n>]] [--sarif <file>] [--json | --tap]
-usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
+usage: lawcheck explain (<path> [--tree | --uses] | --type <id> | --rule <id>) [--json]
 usage: lawcheck try <rule> [<path or pattern>... | --types <ids>] [--law <folder>] [--times <n>] [--dry-run] [--max-calls <n>] [--json]
 usage: lawcheck docs [<topic>] [--json]
 usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
+usage: lawcheck guard [commit | push | ci --law own|base|both [--on github|gitlab|azure]] [--json]
 ```
 
 <!-- example: prime-s -->
@@ -389,10 +395,11 @@ Only on the user's word
 - a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
 - deleting a rule, or changing its status, its scope or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
+- lawcheck guard commit, push or ci
 
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language. What a rule gets: lawcheck docs script-rules.
 
 More: lawcheck docs
 ```

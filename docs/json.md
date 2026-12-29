@@ -136,6 +136,7 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 |---|---|
 | `result` | always `error` |
 | `findings` | always an empty list. A program that reads `findings` alone has to read `result` too, or it takes a broken law for a pass |
+| `other_findings` | present only when a script rule crashed and `check` went on ([rule-crashed](codes.md#rule-crashed)): what the other rules found, each item as `findings` of `lawcheck-check/0`. It may be empty |
 | `errors` | every error, sorted by file and line |
 | `errors.code` | the code ([Codes](codes.md)) |
 | `errors.file` | the file, or null where there is no place |
@@ -146,6 +147,7 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 | `next` | the next step for the first error |
 | `next.command` | the command alone, where the step is one command, else null |
 | `next.text` | the step in words |
+| `next.lines` | what to paste, one line each; present only where the step has lines to paste, as for `hook-in-the-way` |
 
 ## lawcheck-init/0
 
@@ -171,11 +173,11 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 
 ## lawcheck-explain/0
 
-`explain` prints this document, with exit 0. `subject` says which of the five forms follows: `file`, `directory`, `type`, `rule` or `tree`.
+`explain` prints this document, with exit 0. `subject` says which of the six forms follows: `file`, `directory`, `type`, `rule`, `tree` or `uses`.
 
 | Field | Value |
 |---|---|
-| `subject` | `file`, `directory`, `type`, `rule` or `tree` |
+| `subject` | `file`, `directory`, `type`, `rule`, `tree` or `uses` |
 
 For a file, these fields follow `schema` and `subject`:
 
@@ -248,6 +250,7 @@ For a rule, these fields follow `schema` and `subject`:
 | `companion` | the path of its `companion`, or null |
 | `reviewed` | for a reviewer rule, how many of its files have a verdict; null for a script rule |
 | `reviewer` | for a reviewer rule, the reviewer in force; null for a script rule and with no reviewer set |
+| `reviewer.name` | its name under [`reviewers`](config.md#several-reviewers); absent with one `reviewer` |
 | `reviewer.provider` | the provider |
 | `reviewer.model` | the model, or null when a program runs its own default |
 | `reviewer.from` | for each key of the `reviewer` section that a place sets, that place: `.lawcheck/config.yaml`, `.lawcheck/config.local.yaml` or the name of a variable |
@@ -271,7 +274,28 @@ For a tree, from `explain <path> --tree --json`, these fields follow `schema` an
 | `nodes.column` | the column of `start` in its line, counted from 0 in UTF-16 code units |
 | `nodes.parent` | the index of the node's parent in `nodes`, or null for the root |
 
-A script rule can walk `await file.tree()` from the root, each node before its children. It then meets the nodes of `nodes`, in the same order. Each node has the same keys, with `children` in place of `parent`.
+A script rule can walk `await file.tree()` from the root, each node before its children. It then meets the nodes of `nodes`, in the same order. Each node of a rule has the same keys, with `children` in place of `parent`, and also `text`, `parent` and `child` ([Script rules](script-rules.md#the-syntax-tree)).
+
+For the uses of a file, from `explain <path> --uses --json`, these fields follow `schema` and `subject`:
+
+| Field | Value |
+|---|---|
+| `path` | the path from the root |
+| `type` | the id of its type, or null |
+| `may_use` | the list in force, as for a file, or null |
+| `read` | true when a reader reads the file |
+| `language` | the reader's language, or null when no reader reads the file, and for a `.vue` or `.svelte` file with no script block |
+| `uses` | one item per use, in the order of the lines |
+| `uses.line` | the line of the use |
+| `uses.answer` | `file`, `outside`, `ambiguous` or `none` |
+| `uses.what` | the file it reaches, or the name the code writes |
+| `uses.file` | the file of the repository it reaches, or null |
+| `uses.type` | the type of that file, or null |
+| `uses.verdict` | `allowed`, `forbidden` or `unresolved` |
+| `uses.reason` | `unfollowed`, `unowned` or null, for a use with no file |
+| `uses.candidates` | the files a use may name, or an empty list |
+| `uses.candidates.file` | one such file |
+| `uses.candidates.type` | its type, or null |
 
 ## lawcheck-try/0
 
@@ -331,7 +355,7 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 | Field | Value |
 |---|---|
 | `result` | `pass` when no check failed, else `fail` |
-| `checks` | the nine checks, in their order ([The commands](commands.md)) |
+| `checks` | the ten checks, in their order ([The commands](commands.md)) |
 | `checks.id` | the check, such as `node` |
 | `checks.state` | `ok`, `note`, `fail` or `skip` |
 | `checks.message` | what the check found |
@@ -339,6 +363,24 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 | `checks.next` | the next step for a `note` or `fail`, or null |
 | `checks.next.command` | the command alone, such as `lawcheck init`, where the step is one, else null |
 | `checks.next.text` | the step in words |
+
+## lawcheck-guard/0
+
+`lawcheck guard --json` prints this document. A `hook-in-the-way` is a `lawcheck-error/1` whose `next.lines` holds the lines to add.
+
+| Field | Meaning |
+|---|---|
+| `place` | `commit`, `push` or `ci`, or `null` for `guard` alone |
+| `state` | `off`, `on`, `written` when a file was written or git was set, or `shown` when the job was only printed |
+| `wrote` | the files that were written |
+| `set` | `core.hooksPath=.githooks` when the command set it, else `null` |
+| `places` | with `guard` alone, one entry for each of `commit`, `push` and `ci` |
+| `places.place` | the place of one entry |
+| `places.on` | whether it runs the check |
+| `places.file` | the file that runs it or may run it, or `null` |
+| `places.unsure` | the line from which nobody can tell whether it runs the check, or `null` |
+| `text` | the text output of the command |
+| `next` | `command` and `text` of the step to take, or `null` |
 
 ## SARIF 2.1.0
 

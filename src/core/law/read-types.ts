@@ -107,7 +107,7 @@ export class TypeReader {
     const text = this.nodes.string(value, line, what);
     if (text === null) return;
     if (LANGUAGES.includes(text)) type.language = text;
-    else this.problem(line, `${what} is '${text}'${text.length < 4 ? '' : nearPart(text, LANGUAGES)}; it takes ${LANGUAGES.join(', ')}`);
+    else this.nodes.unknownValue(line, `${what} is '${text}'${text.length < 4 ? '' : nearPart(text, LANGUAGES)}; it takes ${LANGUAGES.join(', ')}`, text);
   }
 
   // Each id once, in the order given; every mention is noted, so each one that names nothing is told at its own line.

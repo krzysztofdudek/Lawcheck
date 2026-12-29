@@ -12,7 +12,7 @@ const LAW_PATH = '.lawcheck/law.yaml';
 const PROJECT = '    scope: project\n';
 
 const KEY_FILES: Files = {
-  [LAW_PATH]: `lawcheck: 0.1.0
+  [LAW_PATH]: `lawcheck: 0.2.0
 
 rules:
   key-files:

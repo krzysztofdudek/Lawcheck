@@ -11,6 +11,9 @@ reviewer:
 | Key | Value | Default |
 |---|---|---|
 | `reviewer` | a mapping of the keys below | none: no reviewer |
+| `reviewers` | a mapping of names to reviewers, in place of `reviewer` ([Several reviewers](#several-reviewers)) | none |
+| `default_reviewer` | with `reviewers`: the name that judges a rule that names none | the only name |
+| `max_calls` | with `reviewers`: the most requests one run sends to all of them | 100 |
 | `runner` | `global`, `npx`, `pnpm`, `yarn` or `bun` | `global` |
 | `base` | a branch, a tag or a commit: the [base](concepts.md#base) of a check | none |
 | `memory` | a whole number of MiB, at least 512: the memory a run may hold | 1536 |
@@ -23,16 +26,16 @@ Write it as one line, such as `base: origin/develop`, in a repository whose chan
 
 ## reviewer
 
-The five providers that call a model over HTTP are `anthropic`, `openai`, `google`, `openai-compatible` and `ollama`. The other four are programs that Lawcheck starts: `claude-code`, `codex`, `gemini-cli` and `copilot-cli`.
+The five providers that call a model over HTTP are `anthropic`, `openai`, `google`, `openai-compatible` and `ollama`. The other five are programs that Lawcheck starts: `claude-code`, `codex`, `gemini-cli`, `copilot-cli` and `antigravity-cli`.
 
 | Key | Value | Default |
 |---|---|---|
-| `provider` | `anthropic`, `openai`, `google`, `openai-compatible`, `ollama`, `claude-code`, `codex`, `gemini-cli` or `copilot-cli` (`lawcheck docs providers`) | none: no reviewer |
-| `model` | a non-empty string of at most 256 characters with no control character | required for the five HTTP providers; without it the four programs run their own default |
-| `timeout` | an integer of seconds, from 1 to 86400, for one call | 60; 300 for `ollama` and the four programs |
-| `temperature` | a number, at least 0 | none is sent, so the model runs at its own; 0 for `ollama`; the four programs take none |
+| `provider` | `anthropic`, `openai`, `google`, `openai-compatible`, `ollama`, `claude-code`, `codex`, `gemini-cli`, `copilot-cli` or `antigravity-cli` (`lawcheck docs providers`) | none: no reviewer |
+| `model` | a non-empty string of at most 256 characters with no control character | required for the five HTTP providers; without it the five programs run their own default |
+| `timeout` | an integer of seconds, from 1 to 86400, for one call | 60; 300 for `ollama` and the five programs |
+| `temperature` | a number, at least 0 | none is sent, so the model runs at its own; 0 for `ollama`; the five programs take none |
 | `max_chars` | an integer, at least 1: the largest prompt sent, in characters | 50000 |
-| `parallel` | an integer, at least 1: requests in flight at once | 4; 1 for the four programs |
+| `parallel` | an integer, at least 1: requests in flight at once | 4; 1 for the five programs |
 | `max_calls` | an integer, at least 0: the most requests one run sends, a request sent again included | 100 |
 
 This file sets every key:
@@ -58,6 +61,61 @@ reviewer:
   model: your-model-id
   timeout: 600
 ```
+
+## Several reviewers
+
+`reviewers` gives several reviewers, each under a name, for a repository whose rules need different models. A [reviewer rule](reviewer-rules.md#a-rule-with-its-own-reviewer) names one in the law. A rule that names none goes to `default_reviewer`.
+
+```yaml
+reviewers:
+  quick:
+    provider: ollama
+    model: your-local-model
+  careful:
+    provider: claude-code
+    model: your-model-id
+
+default_reviewer: quick
+max_calls: 100
+```
+
+A name is written like a rule id, such as `quick` or `long-context`. Each name takes the keys of `reviewer` except `max_calls`. With one name, `default_reviewer` may be left out. With two or more it is required. `max_calls` at the top is one limit for the whole run, shared by all names.
+
+`reviewer` and `reviewers` in one file are `config-invalid`. So are `default_reviewer` and a `max_calls` at the top without `reviewers`, and a name with no provider. A rule that names a reviewer the config does not have stops `lawcheck check` with `law-invalid`, also without `--review`.
+
+`check --review` prints one line for each reviewer it asks, and asks them one after another, in the order of the config:
+
+```text
+lawcheck: 12 reviewer calls to ollama (quick)
+lawcheck: 3 reviewer calls to claude-code (careful)
+```
+
+`doctor --reviewer` sends one test request to each name that a reviewer rule uses, and its `reviewer` check names each of them.
+
+A pass is held with the name its rule had, or with none. Changing the model or the provider under a name, or the default, keeps every pass. After you write, change or remove `reviewer` on a rule, `check --review` asks again for each of its files that has no pass under the new name, also when that name is the default's. A rule put back as it was counts its earlier passes again, as long as `.lawcheck/verdicts` holds them.
+
+Lawcheck 0.2.0 does not read `reviewers` and stops with `config-invalid`. Update Lawcheck on every machine and in CI before you write names.
+
+### Names on one machine
+
+One machine either has one reviewer for everything, or changes a name:
+
+| Where | What it does with `reviewers` |
+|---|---|
+| `reviewers.<name>` in `.lawcheck/config.local.yaml` | changes that name, key by key; a `provider` there takes no `model` and no `temperature` from below |
+| `max_calls` in `.lawcheck/config.local.yaml` | changes the shared limit |
+| `reviewer` in `.lawcheck/config.local.yaml`, or a variable such as `LAWCHECK_REVIEWER_PROVIDER` | stands over every name |
+
+A machine or a CI job whose variables name a provider and a model therefore keeps working after a repository moves to names. One that sets only an address, a key or a model may stop when the names differ in provider or address ([Addresses and keys by name](#addresses-and-keys-by-name)). `LAWCHECK_REVIEWER_MAX_CALLS`, or `reviewer.max_calls` of the local file, is the shared limit. A `model` given this way without a `provider` is `config-invalid` when the names differ in provider. `config.local.yaml` can add no name and cannot set `default_reviewer`, because the law must hold on every machine.
+
+### Addresses and keys by name
+
+Two variables take a name at the end, in capitals with `_` for `-`: `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>`, such as `LAWCHECK_REVIEWER_KEY_LONG_CONTEXT`. For that name they stand over the plain ones.
+
+- The plain `LAWCHECK_REVIEWER_ENDPOINT` serves the names without one of their own. When those names use more than one HTTP provider, it is `config-invalid`, because one address cannot serve two services.
+- The plain `LAWCHECK_REVIEWER_KEY` goes to the names that would send it only while they all call one service at one address. `ollama`, a program, a name with a key of its own and a name that sends its provider's own variable would not send it, so they do not count. When the others differ, none of them gets it, and each needs its `LAWCHECK_REVIEWER_KEY_<NAME>` or the provider's own variable.
+
+Lawcheck hides every such key in its output and passes none of these variables to a program.
 
 ## memory
 
@@ -104,7 +162,7 @@ reviewer:
   endpoint: https://example.com/v1
 ```
 
-The third case is a temperature for one of the four programs. Each program runs at its own temperature:
+The third case is a temperature for one of the five programs. Each program runs at its own temperature:
 
 ```text
 reviewer:
@@ -144,7 +202,7 @@ Yarn 4.15.0 and later hold back a package published less than a day ago. Lawchec
 npmPreapprovedPackages: [lawcheck, "@chrisdudek/runes"]
 ```
 
-pnpm 11 and later also hold back a package published less than a day ago. They do not stop the install. `pnpm add --save-dev lawcheck` installs the newest version that is at least a day old. On the first day after a release, you therefore get the release before it. pnpm holds Runes back in the same way. With this line in `pnpm-workspace.yaml`, pnpm installs both new versions on that first day:
+pnpm 11 and later also hold back a package published less than a day ago. They do not stop `pnpm add`: `pnpm add --save-dev lawcheck` installs the newest version that is at least a day old. On the first day after a release, you therefore get the release before it. pnpm holds Runes back in the same way. `pnpm install --frozen-lockfile`, as CI often runs it, does stop on that day when the lockfile holds the new release. With this line in `pnpm-workspace.yaml`, pnpm installs both new versions on that first day:
 
 ```text
 minimumReleaseAgeExclude: [lawcheck, "@chrisdudek/runes"]
@@ -204,6 +262,7 @@ Under `--law-from`, Lawcheck takes `.lawcheck/config.yaml` from the commit. The 
 | the seven variables of [On one machine](#on-one-machine), such as `LAWCHECK_REVIEWER_PROVIDER` | takes each as the value of its key of the `reviewer` section, over both config files |
 | `LAWCHECK_REVIEWER_ENDPOINT` | sends the requests of the HTTP providers to this address, which `openai-compatible` needs: `http:` or `https:`, with no user, password, query or fragment |
 | `LAWCHECK_REVIEWER_KEY` | sends it as the key of `openai-compatible`, and of `anthropic`, `openai` and `google` when their own variable is unset or `LAWCHECK_REVIEWER_ENDPOINT` is set |
+| `LAWCHECK_REVIEWER_ENDPOINT_<NAME>`, `LAWCHECK_REVIEWER_KEY_<NAME>` | the address and the key of one reviewer of `reviewers` ([Addresses and keys by name](#addresses-and-keys-by-name)) |
 | `LAWCHECK_SIGNING_KEY` | signs each pass that `check --review` records, when the law names signers ([Signed passes](reviewer-rules.md#signed-passes)); Lawcheck hides it as a key and passes it to no program |
 | `ANTHROPIC_API_KEY` | sends it as the key of `anthropic`, and passes it to `claude` |
 | `OPENAI_API_KEY` | sends it as the key of `openai`, and passes it to `codex` |
@@ -211,7 +270,7 @@ Under `--law-from`, Lawcheck takes `.lawcheck/config.yaml` from the commit. The 
 | `ANTHROPIC_AUTH_TOKEN` | passes it to `claude` |
 | `CLAUDE_CODE_OAUTH_TOKEN` | passes it to `claude` |
 | `CODEX_API_KEY` | passes it to `codex` |
-| `GEMINI_API_KEY` | passes it to `gemini` |
+| `GEMINI_API_KEY` | passes it to `gemini` and to `agy` |
 | `COPILOT_GITHUB_TOKEN` | passes it to `copilot` |
 | `GH_TOKEN` | passes it to `copilot` |
 | `GITHUB_TOKEN` | passes it to `copilot` |
@@ -223,7 +282,7 @@ Under `--law-from`, Lawcheck takes `.lawcheck/config.yaml` from the commit. The 
 | `NODE_OPTIONS` | refuses every command when it holds `--permission`, under which Lawcheck cannot read its own files |
 | `TMPDIR` | makes the folder of a reviewer program there; `TEMP` on Windows |
 
-Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-in variables of its own rows in the table, and none of the other rows. Lawcheck passes `LAWCHECK_REVIEWER_KEY` and `LAWCHECK_REVIEWER_ENDPOINT` to no program.
+Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-in variables of its own rows in the table, and none of the other rows. Lawcheck passes `LAWCHECK_REVIEWER_KEY`, `LAWCHECK_REVIEWER_ENDPOINT` and the ones with a name to no program.
 
 ## Limits
 
@@ -240,9 +299,10 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 | One step of a run, such as reading one file | 30 seconds | `step-too-slow` |
 | The memory of a run | `memory`, or 1,536 MiB; less on a small machine ([memory](#memory)) | `memory-too-large` |
 | The memory the system has left | 128 MiB | `memory-too-large` |
-| A reviewer prompt | `reviewer.max_chars` | `too-large-to-review` |
-| The reviewer requests of one run | `reviewer.max_calls`, or `--max-calls <n>` for one run | `too-many-reviews` |
+| A reviewer prompt | `max_chars` of its reviewer | `too-large-to-review` |
+| The reviewer requests of one run | `reviewer.max_calls`, or `max_calls` with `reviewers`, or `--max-calls <n>` for one run | `too-many-reviews` |
 | A reviewer's reply | 4 MiB | `reviewer-unreachable` |
-| The findings `check` and `try` print as text | 50; `--json` lists all | none |
+| The findings `check` prints as text | every error, and warnings up to 50 findings in all; `--json` lists all | none |
+| The findings `try` prints as text | 50; `--json` lists all | none |
 
 Next: [Script rules](script-rules.md)

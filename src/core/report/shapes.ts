@@ -9,6 +9,10 @@ export interface ErrorItem {
   message: string;
   next?: string;
   command?: string;
+  // In place of the reason the code gives.
+  why?: string;
+  // What is to be pasted, printed under the next line, one line each.
+  lines?: string[];
 }
 
 export interface Finding {
@@ -94,4 +98,6 @@ export interface Report {
   law?: string | null;
   // Set for check --tap alone, in the order of its lines.
   results?: ResultLine[];
+  // The script rules that crashed. The run then ends with exit 2, and the rest of the report is what the other rules found.
+  crashes?: { rule: string; error: ErrorItem }[];
 }

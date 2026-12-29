@@ -66,6 +66,9 @@ Two runs in one process share nothing when each has its own `Keys` and its own c
 | `src/commands/doctor/environment.ts`, `src/commands/doctor/law.ts`, `src/commands/doctor/change.ts`, `src/commands/doctor/readers.ts`, `src/commands/doctor/reviewer.ts` | the checks of Node and git, of the law and the settings, of the change, of the readers and of the reviewer |
 | `src/commands/init/init.ts`, `src/commands/init/law-text.ts` | the command `init`, and the law it writes |
 | `src/commands/prime/prime.ts`, `src/commands/docs/docs.ts` | the commands `prime` and `docs` |
+| `src/commands/guard/guard.ts`, `src/commands/guard/hooks.ts`, `src/commands/guard/ci.ts` | the command `guard`, the hook it writes or refuses, and the job |
+| `src/commands/guard/repository.ts` | the base and the start of Lawcheck they use |
+| `src/commands/doctor/guards.ts` | the check of what runs `lawcheck check` by itself |
 
 The first files of `src/core/` hold code that reads no disk, starts no process and looks at no clock:
 
@@ -96,6 +99,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/settings/runners.ts` | the `runner` setting and the command each runner starts |
 | `src/core/settings/read-config.ts`, `src/core/settings/values.ts` | the entries of one config file, and their values |
 | `src/core/settings/layers.ts`, `src/core/settings/reviewer.ts` | the variables over `config.local.yaml` over `config.yaml`, and the check of the values in force |
+| `src/core/settings/names.ts` | the reviewers of `reviewers`: their layers by name, the default, and the address and key that go to each (decision 279) |
 | `src/core/uses/use.ts` | what a use is |
 | `src/core/uses/judge-uses.ts`, `src/core/uses/not-read.ts` | the findings and unresolved uses that `may_use` gives, and the files whose uses are not read |
 | `src/core/waivers/waivers.ts` | the waiver comments, the findings they cover, and the waivers a change adds |
@@ -190,6 +194,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/adapters/verdicts/writer.ts`, `src/adapters/verdicts/lock.ts`, `src/adapters/verdicts/local-folder.ts` | adds a pass to `.lawcheck/verdicts` and the merge line to `.lawcheck/.gitattributes`, under a lock in `.lawcheck/.local` |
 | `src/adapters/verdicts/failures.ts`, `src/adapters/verdicts/errors.ts` | the failure cache, and the errors of reading and writing |
 | `src/adapters/providers/index.ts` | the choice of a provider by name; each provider has a file of its own beside it |
+| `src/adapters/providers/antigravity-cli.ts` | the reviewer `agy`: the agent and the settings that leave it no tool, and the refusal of a tool step |
 | `src/adapters/providers/http.ts`, `src/adapters/providers/env.ts` | the HTTP request, and the endpoint and the key from the environment |
 | `src/adapters/providers/program.ts`, `src/adapters/providers/program-call.ts` | a provider that is a program, and one call of it |
 | `src/adapters/providers/program-environment.ts`, `src/adapters/providers/program-answer.ts` | the variables a program gets, and what its output says |
@@ -202,6 +207,9 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit, and the names its errors have |
 | `src/steps/opening/file-rule.ts` | the rule that `--rule-file` names, beside the `lib/` of the law that judges |
 | `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
+| `src/steps/opening/guards.ts` | the hooks and the CI files that run `lawcheck check`, and where one could go |
+| `src/core/settings/hook-texts.ts`, `src/core/settings/job-texts.ts` | the hooks, the lines to paste, the workflow and the jobs that `lawcheck guard` writes and prints |
+| `src/core/settings/known-lines.ts`, `src/core/settings/guard-shapes.ts` | whether a hook or a CI file is one of the known shapes that run the check |
 | `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
 | `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
 | `src/steps/opening/change.ts`, `src/steps/opening/ci.ts` | the base and the files of the change, and the base a CI service names |
@@ -263,7 +271,7 @@ Three things stay as they are when a run has several portions. The error a run r
 
 ## The plugin
 
-The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it as it stands at the tag of the last release ([decision 242](decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)). It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. It has one hook: `plugin/hooks/hooks.json` maps the session start to `plugin/hooks/lawcheck-hook.mjs`, which hands the agent the output of `lawcheck prime`. `codex.json` and `copilot.json` beside it map the same event in Codex and in Copilot CLI. It has one skill, `plugin/skills/setup/`, which writes a first law with the user ([decision 255](decisions.md#255-the-setup-skill-writes-the-first-law-and-nothing-else)). The plugin checks no file and keeps none; the gate of the repository judges the code ([decision 243](decisions.md#243-the-plugin-has-one-hook-the-session-start-and-the-gate-of-the-repository-checks-the-code)).
+The Claude Code plugin lives in `plugin/`, and `.claude-plugin/marketplace.json` publishes it as it stands at the tag of the last release ([decision 242](decisions.md#242-the-marketplace-names-the-plugin-of-the-last-release-by-its-tag)). It ships without the tool and starts the `lawcheck` that the repository's `runner` setting names. It has one hook: `plugin/hooks/hooks.json` maps the session start to `plugin/hooks/lawcheck-hook.mjs`, which hands the agent the output of `lawcheck prime`. `codex.json` and `copilot.json` beside it map the same event in Codex and in Copilot CLI, and `plugin/hooks.json` at the root maps it in Antigravity CLI ([decision 280](decisions.md#280-antigravity-cli-is-a-reviewer-that-is-offered-no-tool-and-a-plugin)). It has one skill, `plugin/skills/setup/`, which writes a first law with the user ([decision 255](decisions.md#255-the-setup-skill-writes-the-first-law-and-nothing-else)). The plugin checks no file and keeps none; the gate of the repository judges the code ([decision 243](decisions.md#243-the-plugin-has-one-hook-the-session-start-and-the-gate-of-the-repository-checks-the-code)).
 
 `.lawcheck/law.yaml` has two types for its code. `plugin-program` is the program that the agent starts: it reads the arguments and the input, and prints one answer. `plugin-part` is every folder below `plugin/hooks/`, and no part may use the program:
 

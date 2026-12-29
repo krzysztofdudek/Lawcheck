@@ -1,8 +1,10 @@
 import { blocking, fixNext } from '../core/judgement/next.js';
 import { scopeOf } from '../core/report/shapes.js';
-import type { Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
+import type { ErrorItem, Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
 import { plain } from '../core/text/escapes.js';
 import { digits, plural } from '../core/text/numbers.js';
+import { errorHead, renderErrors } from './errors.js';
+import { nextOfErrors } from './next.js';
 import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Printing, Shown } from './safe.js';
 
@@ -135,27 +137,53 @@ function findingLines(findings: Finding[], seen: Set<string>, shown: Shown): str
   });
 }
 
+// Every error is printed, and first; warnings fill what is left of the limit.
+function withinLimit(findings: Finding[], room: number): Finding[] {
+  const errors = findings.filter(({ severity }) => severity === 'error');
+  const warnings = findings.filter(({ severity }) => severity !== 'error');
+  return [...errors, ...warnings.slice(0, Math.max(0, room - errors.length))];
+}
+
 function reportText(report: Report, counts: Counts, next: Next | null, shown: Shown): string {
   const { findings, notRead = NONE_LEFT } = report;
   const debt = [...report.debt, ...notRead.findings];
   const lines = [headline(report, counts, shown)];
   if (report.note) lines.push(report.note);
   const limit = 50;
-  const total = findings.length + debt.length;
-  const more = `... ${plural(total - limit, 'more finding')} (--json lists all)`;
+  const own = withinLimit(findings, limit);
+  const old = report.mode === 'full' ? withinLimit(debt, limit - own.length) : [];
+  const cut = findings.length - own.length + (report.mode === 'full' ? debt.length - old.length : 0);
+  const more = `... ${plural(cut, 'more warning')} (--json lists all)`;
+  const cutOwn = findings.length > own.length;
   const seen = new Set<string>();
-  if (findings.length > 0) lines.push('', ...findingLines(findings.slice(0, limit), seen, shown));
-  if (findings.length > limit) lines.push(more);
+  if (own.length > 0) lines.push('', ...findingLines(own, seen, shown));
+  if (cutOwn) lines.push(more);
   if (report.mode === 'full') {
-    lines.push('', debtHeading(report, counts), ...findingLines(debt.slice(0, Math.max(0, limit - findings.length)), seen, shown));
-    if (findings.length <= limit && total > limit) lines.push(more);
+    lines.push('', debtHeading(report, counts), ...findingLines(old, seen, shown));
+    if (!cutOwn && cut > 0) lines.push(more);
   }
   if (next !== null) lines.push('', `next: ${plain(next.text)}`);
   return lines.join('\n') + '\n';
 }
 
+function renderCrashed(report: Report, errors: ErrorItem[], { json, hide }: Printing): string {
+  const { notRead = NONE_LEFT } = report;
+  if (json) {
+    const others = [...report.findings, ...report.debt, ...notRead.findings].map(findingDocument);
+    return renderErrors(errors, { json, hide, command: 'check', others });
+  }
+  const shown = shownWith(hide);
+  // With nothing from the other rules to show, the run says what a run that ends at an error says.
+  const said = [report.findings, report.debt, notRead.findings, report.waivers, report.unresolved ?? []];
+  if (said.every((list) => list.length === 0)) return renderErrors(errors, { json, hide, command: 'check' });
+  const next = { command: null, text: nextOfErrors(errors, 'check', hide) };
+  const rest = reportText(report, countsOf(report), next, shown).replace(/^lawcheck: (PASS|FAIL) {2}/, 'the other rules: ');
+  return [...errorHead(errors, shown), '', rest].join('\n');
+}
+
 export function renderReport(report: Report, { json, hide }: Printing): string {
   const [first] = blocking(report);
+  if (report.crashes !== undefined) return renderCrashed(report, report.crashes.map(({ error }) => error), { json, hide });
   const next = report.next !== undefined ? report.next : first === undefined ? null : { command: null, text: fixNext(first, hide) };
   const counts = countsOf(report);
   return json ? reportDocument(report, counts, next) : reportText(report, counts, next, shownWith(hide));

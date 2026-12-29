@@ -4,6 +4,9 @@ import { variable } from './env.js';
 
 export const LAWCHECK_VARIABLES = ['LAWCHECK_REVIEWER_ENDPOINT', 'LAWCHECK_REVIEWER_KEY', SIGNING_KEY];
 
+// The address and the key of one reviewer of `reviewers`.
+const NAMED_VARIABLE = /^LAWCHECK_REVIEWER_(ENDPOINT|KEY)_/;
+
 // A sign-in variable that holds a command which prints a key, not a key.
 const NOT_KEYS = ['COPILOT_PROVIDER_API_KEY_COMMAND'];
 
@@ -20,15 +23,21 @@ export const SIGN_IN_VARIABLES: Record<string, string[]> = {
     'COPILOT_PROVIDER_API_KEY_COMMAND',
     'COPILOT_PROVIDER_BEARER_TOKEN',
   ],
+  agy: ['GEMINI_API_KEY'],
 };
 
 function hiddenFrom(program: string): string[] {
-  return [...LAWCHECK_VARIABLES, ...Object.entries(SIGN_IN_VARIABLES).flatMap(([name, variables]) => (name === program ? [] : variables))];
+  const own = SIGN_IN_VARIABLES[program] ?? [];
+  const others = Object.values(SIGN_IN_VARIABLES).flat().filter((name) => !own.includes(name));
+  return [...LAWCHECK_VARIABLES, ...others];
 }
 
 export function programEnv(env: Env, program: string, platform: NodeJS.Platform = process.platform): Env {
   const hiddenNames = hiddenFrom(program);
-  const isHidden = (key: string) => hiddenNames.includes(platform === 'win32' ? key.toUpperCase() : key);
+  const isHidden = (key: string) => {
+    const name = platform === 'win32' ? key.toUpperCase() : key;
+    return hiddenNames.includes(name) || NAMED_VARIABLE.test(name);
+  };
   return Object.fromEntries(Object.entries(env).filter(([key]) => !isHidden(key)));
 }
 

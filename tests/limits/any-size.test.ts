@@ -114,7 +114,7 @@ test('test 1924: explain --tree prints a leaf as large as its file by its start'
     const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n' });
     large(repo, 'leaf.ts', ['// ', 'é'.repeat(10e6), '\n']);
     const leaf = await run(repo, ['explain', 'leaf.ts', '--tree'], { budget: 'LIMITS_RUN_MS' });
-    assert.equal(leaf.stdout, `leaf.ts  typescript  2 nodes, 2 named\n  program  line 1\n    comment  line 1  "// ${'é'.repeat(37)}..."\n`);
+    assert.equal(leaf.stdout, `leaf.ts  typescript  2 nodes, 2 named\n  program  line 1\n    comment  line 1  "// ${'é'.repeat(37)}..."\nIn a rule: node.text is the text of a node, node.child('<field>') its child in that field, node.parent the node above it.\n`);
   });
 });
 
@@ -164,17 +164,20 @@ test('test 1940: a run that ends for its memory waits for none of its threads, w
 });
 
 test('test 2145: a file that stops a run at memory: 512 passes at 1024, and the next line says to ask the user for more', async () => {
-  await withSample(async (s) => {
+  const at = (memory: number, holds: (result: Awaited<ReturnType<typeof run>>) => void) => withSample(async (s) => {
     setRule(s, 'no-console', TREE);
-    large(s, A, ['a;'.repeat(1_100_000)]);
-    write(s, '.lawcheck/config.yaml', 'memory: 512\n');
-    const stops = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
-    assert.deepEqual([stops.code, errorLines(stops.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 512 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
-    assert.ok(onAnyMachine(stops.stdout).endsWith(`, or to ${RAISED}, then run lawcheck check again\n`), stops.stdout);
-    write(s, '.lawcheck/config.yaml', 'memory: 1024\n');
-    const passes = await run(s, CHECK, { budget: 'LIMITS_RUN_MS' });
-    assert.deepEqual([passes.code, errorLines(passes.stdout)], [1, [`${A}  error[no-console]  program 1100000`]]);
+    large(s, A, ['a;'.repeat(900_000)]);
+    write(s, '.lawcheck/config.yaml', `memory: ${memory}\n`);
+    holds(await run(s, CHECK, { budget: 'LIMITS_RUN_MS' }));
   });
+  // Side by side, since one run after the other passes the budget of a test on a runner of CI.
+  await Promise.all([
+    at(512, (stops) => {
+      assert.deepEqual([stops.code, errorLines(stops.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 512 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
+      assert.ok(onAnyMachine(stops.stdout).endsWith(`, or to ${RAISED}, then run lawcheck check again\n`), stops.stdout);
+    }),
+    at(1024, (passes) => assert.deepEqual([passes.code, errorLines(passes.stdout)], [1, [`${A}  error[no-console]  program 900000`]])),
+  ]);
 });
 
 test('test 2126: a command that Node ends because its JavaScript is out of memory ends as memory-too-large, and not as a fault of Lawcheck', async () => {

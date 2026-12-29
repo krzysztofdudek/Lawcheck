@@ -27,8 +27,8 @@ test('test 235: S2-1, 125,000 and 200,000 findings from one rule give the full r
       write(s, 'src/core/many.ts', `// ${count} 1\n`);
       const text = await run(s, ['check', '--base', 'main'], { budget: 'LIMITS_RUN_MS' });
       assert.equal(text.stdout.split('\n')[0], `lawcheck: FAIL  ${count} errors in 1 changed file (against main)`);
-      assert.equal(errorLines(text.stdout).length, 50);
-      assert.ok(text.stdout.includes(`\n... ${count - 50} more findings (--json lists all)\n`), String(count));
+      assert.equal(errorLines(text.stdout).length, count);
+      assert.ok(!text.stdout.includes(' more findings '), String(count));
       assert.equal(text.code, 1);
       const json = await run(s, ['check', '--base', 'main', '--json'], { budget: 'LIMITS_RUN_MS' });
       const document = JSON.parse(json.stdout);

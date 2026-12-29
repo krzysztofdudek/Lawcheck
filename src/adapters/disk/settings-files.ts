@@ -47,5 +47,5 @@ export function readSettings(root: string, env: Variables, committed?: string | 
     if ('problems' in read) return read;
     texts.push({ file, text: read.text });
   }
-  return settle(texts, env);
+  return settle(texts, env, committed !== undefined);
 }

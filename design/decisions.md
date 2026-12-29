@@ -818,7 +818,7 @@ Not taken: to carry the green parts of one commit over to the next when nothing 
 
 ## 245. A run judges its files in portions
 
-A run takes the files it judges in path order and cuts them into portions of 8 MiB of their size on disk. A file larger than that is a portion of its own. For each portion the run reads the texts, runs the script rules and the companions, judges the uses, reads the waivers and takes the state of each review. Then it lets the texts, the trees, the uses and the companion files go. For the whole run it keeps the paths with their types, the names that Java, Kotlin, C#, Ruby and Rust files declare, and the findings. The 8 MiB are a constant and no setting.
+A run takes the files it judges in path order and cuts them into portions of 8 MiB of their size on disk. A file over 1 MiB is a portion of its own. For each portion the run reads the texts, runs the script rules and the companions, judges the uses, reads the waivers and takes the state of each review. Then it lets the texts, the trees, the uses and the companion files go. For the whole run it keeps the paths with their types, the names that Java, Kotlin, C#, Ruby and Rust files declare, and the findings. The 8 MiB are a constant and no setting.
 
 What it changes in earlier decisions:
 
@@ -834,7 +834,7 @@ Why: a run held every text, most trees and notes on every use until its end, so 
 
 The lines of a file still come to the runner with its text at each call. Made in the runner when a rule first read them, they saved no time in checks of every file of guava and t3code, and the runner that held the most rose from about 148 to 206 MB on guava and from about 130 to 225 MB on t3code.
 
-A file has no limit of its own but the longest text Node can hold (536,870,888 bytes). Three things bound a hostile one. The memory of the run is read every 5 ms, and the error names the file when that file took more than a quarter of the limit. The read of one file ends after 30 seconds, counted for a file over 8 MiB by the command itself, because a command that waits for a thread looks alive. And the longer a file, the fewer runners judge it at once, since each holds the text and the tree of its own: half of the spare memory is shared out at 160 MiB for a runner and 512 bytes for each character of the longest file of the portion, and past 1 MiB one runner judges at a time and ends with the portion. 512 bytes is what a runner held for a file of statements of two characters whose tree a rule walks, the most nodes a text was found to have.
+A file has no limit of its own but the longest text Node can hold (536,870,888 bytes). Three things bound a hostile one. The memory of the run is read every 5 ms, and the error names the file when that file took more than a quarter of the limit. The read of one file ends after 30 seconds, counted for a file over 8 MiB by the command itself, because a command that waits for a thread looks alive. And the longer a file, the fewer runners judge it at once, since each holds the text and the tree of its own: half of the spare memory is shared out at 160 MiB for a runner and 512 bytes for each character of the longest file of the portion, and past 1 MiB one runner judges at a time and ends with the portion, from the moment a rule asks for the tree or the uses. The rules beside it then give up and run again after it. Until that moment its rules run side by side, and each character counts 48 bytes, because a text of lines of two characters took a runner 47 bytes for each and the command 37 while it sent them. The copies the command sends at once take at most half of what the run may hold, so 3 rules judge a file of 4.5 MB at once, 2 a file of 8 MiB, and one a longer file. One runner at a time made `check --full` of 6,794 files, 18 of them long and most of those data, take 1.8 times as long as 0.1.0. An error on memory still names the file, because a long file is a portion of its own and all its rules hold that one file. When such a run comes near its memory before a rule has asked for the tree, the rules at work give up and run again alone, so the error names the rule too. 512 bytes is what a runner held for a file of statements of two characters whose tree a rule walks, the most nodes a text was found to have.
 
 The limits hold in a small container too. Without a setting a run may hold 1,536 MiB, or the memory of the machine less 256 MiB where that is less, which leaves room for the first process of Lawcheck and a runner. It was 85 percent, and a run at 1 GiB was then killed before it could say why. The limit of a container, and of a cgroup above the process, counts as the memory of the machine. The guard does not wait for memory the run gives back once the system has less than 64 MiB left. V8 copies the list of a file's lines as it grows, up to a gigabyte in one step that nothing can end, so a file whose list would not fit ends the run before the list is made. A runner makes the nodes of a tree for a rule at about 7 MiB a millisecond, and at 1 GiB the system killed about half of the runs before the watch could end them. So the nodes are counted first, and a tree that would take more than the system has left, at 320 bytes a node, is not sent. A runner holds 250 to 310 for each node of a large tree. Where a tree took more than half of what was left, the next rule gets a runner of its own, because the first one keeps the room. A run that ends for its memory waits for none of its threads: it puts a shell that exits with 2 in its own place, because the threads took a hundred megabytes more in the 15 ms after the error was printed, and the system killed the run. Node aborts when the shell cannot be started, so the run looks for `/bin/sh` first, and without it, or where Node may start no program, it ends like any other run. And a thread that runs out of the JavaScript heap Node gives it ends the run with `memory-too-large`, because `reader-failed` would let a rule pass the file.
 
@@ -1162,3 +1162,133 @@ Krzysztof asked on 2026-12-27 for the site and the pages of its tools to read as
 - **The tool's own end stays** above the footer, as a `section`, because the page has one `footer`.
 
 This ends the bar of the landing page with "Start", and the link "About Lawcheck" in the bar of the documentation. What it gives up: a change of the shared bars reaches these pages only when the files are copied again and a release or a deploy builds them. The headline of the landing page is a little smaller on a low, wide window, by what the two bars take.
+
+## 270. A crashed script rule hides no finding of the other rules
+
+A script rule that ends as `rule-crashed` stops only itself. The run reads the uses, the waivers and the reviews as usual, prints what the other rules found, names each crashed rule as an error and ends with exit 2. It drops everything the crashed rule found, since what it found before the crash depends on where the portions were cut. It reports no `waiver-unused` for it. It calls no reviewer, and with `--sarif` writes no file, because a file without the findings of the crashed rule would close its alerts as fixed. With `--json` the document stays `lawcheck-error/1` with an empty `findings`, and the findings of the others stand in `other_findings`, so a program that reads `findings` alone behaves as before. Any other error, a companion that crashes and `rules-too-slow` included, ends the run as before, without findings.
+
+Why: one broken rule, also an advisory one, left a large project with no finding at all.
+
+## 271. A node of the tree has its text, its parent and its child by field on its class
+
+`text`, `parent` and `child(field)` are getters of one frozen class of nodes, with a setter each that sets a key of the node's own. A rule written before them keeps what it did: `Object.keys`, a spread and `JSON.stringify` of a node give the keys they gave, and a rule that sets `node.parent` itself still may. A rule about the whole project gets the text of a file with its tree. The text is a slice made at each read, so a tree holds no copy of it. Each node holds two references more, about 16 bytes. `NODE_BYTES`, the estimate of a tree a runner may hold, stays 320.
+
+Why: 28 rules of one project searched the children for a field by hand, 18 cut the text by hand, and a plain `parent` property would have made every node a cycle that `JSON.stringify` cannot write.
+
+## 272. A rule reads YAML with the library Lawcheck ships, and a text that is no YAML is an answer
+
+`check` and `companion` get `readYaml(text)`, which returns `{ data, error }` and throws only for a value that is no string. The runner loads the `yaml` of Lawcheck from the folder the tool resolved and lets the runner read, since a package manager may hoist or link it out of Lawcheck's folder, and the permission model gives a runner no way to look for a package through a link. The runner loads it once, when it starts and before any rule, and takes it out of Node's cache of modules, so that what a rule leaves there, in how Node loads a module or in `process.argv` does not reach the library the next rule reads with. This keeps a rule from meeting the leftovers of another; it is no defence against a hostile rule, which shares the process with the next. A copy loaded for each rule was tried: it met a prototype a rule had given the cache, and cost each rule about 25 ms. The runner looks for a key written twice itself, in one pass, and it is an error as before: the library compares the keys of a mapping pair by pair, which takes seconds for 10,000 of them.
+
+Why: a rule cannot load `yaml` from a project that has none, and projects matched YAML with text patterns instead. A rule reads files it did not write, so a broken one is a finding it can report, not a crash.
+
+## 273. A check prints every error, and errors first
+
+The text of a check held 50 findings in the order of their paths and cut the rest. With 60 warnings in early paths and 2 errors in later ones, a run exited with 1, printed no error, and its only trace of one was the `next:` line. Errors now come first in the change and in the debt, and none is ever cut. Warnings fill what is left of 50 findings, and one line counts the warnings left out. The JSON, SARIF and TAP outputs are unchanged, and so is `try`.
+
+What it gives up: a run with hundreds of errors prints hundreds of lines.
+
+## 274. A package of the repository that nothing declares is a use under pnpm too
+
+pnpm links a package of the repository only into a project that declares it, so Runes reads an import of an undeclared one as a package from outside. In a repository with `pnpm-lock.yaml` no `may_use` list saw such an import, and a forbidden use passed with no unresolved use. npm and yarn link every package of the workspace, so the same repository with their lockfile failed.
+
+Such an import now counts as a use of the member's file. It applies to an import that would otherwise be read as one from outside, in a repository that uses pnpm, and only when all of this holds:
+
+- the name is a member of the pnpm workspace by the globs of `pnpm-workspace.yaml`, and the importing file belongs to a member too. With no `packages` listed, the root is the only member;
+- the name is no built-in module of Node, which Node loads itself;
+- no member that declares the name takes it from elsewhere: from the registry, as by a version range that pnpm does not link to the member or a `catalog:` entry that is one, or by `link:` or `file:` from another folder. The name then stands for that package too.
+
+The globs name members as pnpm reads them, against the `package.json` of a folder. Which declaration links the member is Runes' answer, asked of a view where the member offers an entry of its own, so a member with only a subpath export, or with no entry at all, is read the same way. A member whose entry lies outside its folder is judged by the file the entry names.
+
+What it gives up: the code would not run as pnpm installs it, and Lawcheck judges it as a use all the same.
+
+## 275. `explain --uses` lists what a file uses
+
+`lawcheck explain <file> --uses` prints each use of the file with its line, where it leads, the type and the verdict of `may_use`, also the uses Lawcheck did not resolve. A `check` shows only the forbidden ones, so an agent had no way to see what Lawcheck saw.
+
+It is a flag of its own, and plain `explain` is unchanged, because an agent reads `explain` before every change of a file. It reads the uses as `check` does, with every file of the repository typed, so its verdicts are the ones of a check of the file. It runs no rule.
+
+## 276. The law names the data files of its repository
+
+`data`, a key at the top of the law, adds endings to the built-in list of documents and data files, and `.prisma` joins that list. An ending of a language that Lawcheck reads is an error of the law, with its line. The key only adds. It stands in the law and not in the settings, because it decides what Lawcheck stays silent about, and a change of it is told with the other changes of the law.
+
+Why: a built-in list cannot know every data format, and a warning that can never be fixed in the code teaches its reader to skip warnings. Krzysztof said of the list on 2026-12-27 that it should be a list in the law and not fixed in the code.
+
+## 277. A law written for a newer Lawcheck says so
+
+When the number in `lawcheck:` is higher than the version that runs and the law holds a key, or a value of `status`, `scope` or `language`, that this version does not know, the errors are those unknown things alone, each saying that the law is written for that number, with the next step to update. The other problems of such a law are left out, since they can follow from the unknown ones. A newer law that can be read whole works as any other. A law that uses something newer than its number gets a note from `check` to raise it, because the message above is only true of a number that someone keeps.
+
+Why: an older Lawcheck called a key of a newer one a misspelling, and the fix it asked for was to take out what the law meant.
+
+## 278. A change that loosens the types of files is said
+
+When a change edits `.lawcheck/law.yaml`, `check` types the files of the work tree by the law of the base and by the new law. For files that move from one type to another it says which rules the new type lacks and what its files may use more. A type that the old list did not name is no wider use when every file it holds now was one the old list allowed, so splitting a type says nothing. Files that no type takes any more are named with the type they had, the rules and the list that no longer hold there, since they keep less than under any type; those the change adds to `ignored` are told as a change of the law, and those of `required` that the run reports as untyped are told there. Files that had no type are left out. When the law of the base cannot be read, a note says that the run cannot tell. It is a note and never fails a check. A move of a file under an unchanged law gives no note, since the law of the base gives it the same type.
+
+Why: a new type is the one way to loosen a law that the user was not asked about, and the list of the changes of the law names only the type that was added.
+
+## 279. Several reviewers under names
+
+`.lawcheck/config.yaml` may hold `reviewers`, a mapping of names to the settings of `reviewer` without `max_calls`, with `default_reviewer` and `max_calls` beside it. A reviewer rule may name one with `reviewer`; a rule that names none goes to the default. The law holds only the name, never a provider or a model.
+
+- **One shared limit.** `max_calls` stands at the top. A limit for each name would be a second thing to add up, and the largest or the sum of several would be a number nobody can read.
+- **The default is written** when there are two or more names, because the order of a file must not decide who judges.
+- **A name the config does not hold** stops every command that opens the law, `check` without `--review` too; `prime` does not stop, and prints the law's summary as if the name were there. CI calls no model, and would otherwise let the mistake through.
+- **One machine** may change a name in `config.local.yaml` but can add none, because the law must hold on every machine. A single local `reviewer` and the variables of 0.2.0 stand over every name, so a machine or a job whose variables name a provider and a model keeps working in a repository that moved to names. One that sets only an address, a key or a model may stop there, when the names differ in provider or address. A model given that way without a provider is refused when the names differ in provider.
+- **Passes stay valid.** A line of the verdicts file does not change. The review key gets the name only when the rule writes one, so another model under a name, or another default, invalidates nothing, and after `reviewer` is written, changed or removed on a rule, only a pass recorded under the new name counts.
+- **No service gets what is meant for another.** A name has its own address and key in `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>`. The plain address serves the names without one while they call one service, and is refused when they call two. The plain key goes to the names that would get it only while they all call one service at one address; otherwise each needs its own variable.
+
+Why: a team wants a cheap model for most rules and a stronger one for a few, and the single `reviewer` could give only one of them. What it gives up: a config with names is refused by 0.2.0, so every Lawcheck of the repository is updated before the names are written.
+
+## 280. Antigravity CLI is a reviewer that is offered no tool, and a plugin
+
+Gemini CLI stopped serving free accounts, Google AI Pro and Ultra on 18 June 2026; they use Antigravity CLI, the program `agy`. Lawcheck gets the reviewer `antigravity-cli` and a plugin for `agy`. A review must never change files or run commands, so the reviewer ships only with a safety gate that passed: `tests/live/antigravity.ts` runs the real `agy` against a stand-in model, with an invented key and no account.
+
+The gate passed on `agy` 1.6.5. What holds what:
+
+- **The agent file** (`.agents/agents/lawcheck-review.md` in the empty folder of the call, `tools: []`, no default components, no MCP, no customizations). The request offers one tool, `manage_task`, and a call that asks for a write or a command ends as an unknown tool. It loads in a new folder with no question about trust, and a missing one is refused before anything is sent.
+- **The settings of the call** (`--settings`, `toolPermission: strict`, a `deny` of every read, write, command, address and MCP tool). Alone they leave the tools offered and deny each call, also over a user's settings that allow everything.
+- **The empty folder** stops no write: with neither file above, `agy` writes files, in the folder and outside it, and refuses only a command. It keeps the repository's own agent files and hooks away from the call, and nothing more.
+- **The tripwire.** Lawcheck reads the event stream and accepts three step types, `user_input`, `agent_response` and `error_message`; any other step, and any step that names a tool, ends the program and refuses the answer. An event other than `init`, `step_update` and `result`, and a line that is no event, refuse the answer too: a signed-in account and a signed-out one printed neither. The list is of what may pass because `agy` 1.6.5 reports a call of `finish` as the step type `finish` and one of `ask_question` as `unknown`, both with no tool name, which a list of what may not pass let through. It comes after the step was reported, so it refuses an answer and undoes nothing; the two locks above are what stop the change.
+
+The reviewer refuses an `agy` older than 1.6.5, the version the gate ran on: on 1.2.16 an agent with `tools: []` still tried a command (antigravity-cli issue 1015). Two effects stay, and the page names them: each review is saved in the user's list of conversations, and the user's own MCP servers start with it. `init.tools` lists every tool whatever the agent has, so Lawcheck does not read it; the gate calls each of those names and each must be refused. The version is read only from a line of `agy --version` that holds a version and nothing else, so a notice beside it cannot stand for it. `doctor` does not ask `agy` whether it is signed in.
+
+The plugin is the folder of the other plugins with `.antigravity-plugin/plugin.json` and `hooks.json` at its root, which Claude Code, Codex and Copilot CLI do not read (each was run with the file there and got the text of `prime` once). `agy` starts the hook in the plugin's folder, so the hook takes `cwd`, else the first of `workspacePaths`, and says nothing without both.
+
+Tried on 29 December 2026 on Linux with a signed-in account and its default model: 19 of 20 verdicts as expected (the twentieth failed a multiplication by a quantity nothing held to a whole number), one call took 4 to 11 seconds, a review reported only `user_input` and `agent_response`, also with the plugin installed, the session start arrived as a `system_message` step, and `/setup` in print mode wrote a law that passed, with `--dangerously-skip-permissions`, after allow rules could not cover its shell commands. So the README, the documentation's first page and the landing page name Antigravity CLI. Not tried: an interactive session, an install from the repository's address, macOS and Windows. Entering Google's list of plugins is left for later.
+
+## 281. `lawcheck guard` makes a hook or a CI job run the check
+
+A law that nothing runs stays unchecked: a hook or a job is the only way it is checked without somebody thinking of it, and an agent asked to write one copied it from the pages by hand. One command now writes it: `lawcheck guard commit`, `push`, or `ci --law own|base|both`, and `lawcheck guard` alone says what runs the check.
+
+- **It never changes a file that is there.** It writes a file only where none is. husky, lefthook, pre-commit, a hooks folder of the user or the machine, a hook that is there: it writes nothing, exits 2 with `hook-in-the-way` and prints the lines to add.
+- **A hook judges the branch, not the commit**: everything since the base, as the files lie on disk. The base is the one the settings or `origin/HEAD` give when the command runs, else `origin/` and the current branch. Before a commit, a repository without it judges against its last commit, and one with no commit judges every file.
+- **Guarded is said of known shapes only.** A hook or a job runs the check when it is what `lawcheck guard` writes or prints, now or as the pages show it, or a hook file of nothing but plain lines, one of them the check. A CI job counts with the triggers and keys of the known job. Any other file that names `lawcheck` is `not known`, and `guard` and `doctor` show its line: Lawcheck sees it and cannot tell whether it holds, so the user looks. A file that does not name it is `off`. A reader of shell and YAML in general was built and reviewed twice, and each review found new ways past it: a here-document, a `trap`, a job that starts by hand. The price is that a working setup of one's own, such as an npm script or a check inside a condition, is `not known` too.
+- **Each job stops by itself** at the first check that fails, since some runners go on to the next line.
+- **A missing Lawcheck fails the hook.** The hook has no "skip if absent" line, and never passes `--review`, so it never pays for a model.
+- **`--law` has no default.** Which law judges a pull request stays the team's choice ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
+- **Only GitHub gets a file**, since its jobs are files of their own. GitLab and Azure keep every job in one file, so Lawcheck prints the job.
+- **A hook does not come with a clone.** `guard commit` in the clone switches the committed hook on, `doctor` notes when it is off, and a CI job needs no setting.
+- **`doctor` gives a note and never a failure**, since a repository may be guarded by something Lawcheck cannot see.
+
+Why: the owner asked for setup to offer the guard, because it is the only way the law is checked. What it gives up: a repository with a hook tool gets lines to paste, not a change.
+
+## 282. Setup writes a small law where there is no code, and every setup asks who runs the check
+
+The setup measures the code that is there, so with none it had nothing to measure and nothing to ask. A law written far ahead of the code is mostly empty types and rules that guess wrong, while the boundaries between parts hold.
+
+- **Where git lists no code**, the agent asks one message of four questions and writes one type for each part the user names, about five at most, with `required` over the source folder and a `may_use` list on each. It writes no script rule and no reviewer rule unless asked, and no ready shape of layers. The law is proved like any other, outside the repository.
+- **It is a page of its own**, `docs/new-project.md`, which the setup page sends to, because the setup page stands at the most `lawcheck docs` prints.
+- **Every setup ends with one question, who runs the check**, and runs `lawcheck guard` only on a yes. "I don't mind" is no yes, since `guard` writes outside `.lawcheck/`. The page recommends the hook before each commit and both laws in CI, and the choice of the law stays the user's ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
+
+This changes [decision 255](#255-the-setup-skill-writes-the-first-law-and-nothing-else) and [decision 258](#258-the-setup-skill-leaves-to-a-linter-what-the-linter-stops) in one way: the setup still writes only the law by itself, and outside `.lawcheck/` it changes only what `lawcheck guard` writes after the user's yes.
+
+Why: the owner asked for setup to work in a new project, and to offer the guard, because a law that nothing runs is not checked. What it gives up: every setup asks one question more.
+
+## 283. Lawcheck reads with Runes 1.3.2, and a broken parser is not a full one
+
+Lawcheck pins Runes 1.3.2. Two answers of the readers change: a Swift constant, function or member written with a capital letter is no longer unresolved in the file that declares it, and a comment line of a shell script with a parse error is no longer read as a command.
+
+Runes now gives the code of an abort, `ERUNTIMEABORTED`, also to a parser that trapped and was left damaged without running out of memory, as some 2,100 comment lines after an unfinished expression in a PHP file leave it. Such a parser reads no file after that. The cause of the error tells the two apart. An abort stays `memory-too-large`. A trap is `parser-failed`, which ends the run with exit 2, names the file the run was reading, and says that a file read before it can be the cause, since a parser can be left close to broken and fail on a harmless file.
+
+Why: Lawcheck would have said that the parser reached its 2048 MiB, which is false, and would have asked the user to leave out a file that may not be at fault.
+
+What it gives up: nothing, since the run ended on such a file before too.

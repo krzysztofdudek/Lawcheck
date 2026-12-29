@@ -1,13 +1,24 @@
 import type { Settled } from '../../core/judgement/settle.js';
 import { rulesOfScope } from '../../core/law/law.js';
+import { raiseOf } from '../../core/law/versions.js';
 import { LAW, touchesLaw } from '../../core/report/paths.js';
 import { namedAs } from '../../core/rule-answers/outcome-error.js';
 import type { NameOf } from '../../core/rule-answers/outcome-error.js';
 import type { Report } from '../../core/report/shapes.js';
-import { addedWaiversLine, olderLine, projectNotRunLine, settledLines, judgedByFolderLine, lawChangedLine, lawEditedLine } from '../../output/check-notes.js';
+import {
+  addedWaiversLine,
+  olderLine,
+  projectNotRunLine,
+  settledLines,
+  judgedByFolderLine,
+  lawChangedLine,
+  lawEditedLine,
+  looserLines,
+  raiseLine,
+} from '../../output/check-notes.js';
 import { shownWith } from '../../output/safe.js';
 import type { Change } from '../../steps/opening/change.js';
-import { lawChanges } from '../../steps/opening/law-changes.js';
+import { lawChanges, looserThanBase } from '../../steps/opening/law-changes.js';
 import { namesIn, stepAsNamed } from '../../steps/opening/folder-law.js';
 import { unseenRepositories } from '../../steps/opening/other-repositories.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
@@ -44,20 +55,32 @@ function projectLines(report: Report, { chosen, law, kinds }: Front, base: strin
   return line === null ? [] : [line];
 }
 
-export function addNotes(tools: RunTools, report: Report, { options, front, change: { base, changed }, settled }: Noted): void {
-  const { root, law, files, listed, chosen, elsewhere } = front;
+// What the run says of the law itself: which law judged, and what the change does to it.
+function lawNotes(tools: RunTools, report: Report, { options, front, change: { base, fork, changed } }: Noted): string[] {
+  const { root, law, files } = front;
   const { full, lawFrom, law: folder } = options;
-  const notes: string[] = [];
-  report.lawChanged = base !== null && [...changed].some(touchesLaw);
-  if (folder !== null) notes.push(judgedByFolderLine(shownWith(tools.hide)(folder)));
-  if (folder === null && base !== null && report.lawChanged) {
-    const told = lawChanges(tools, { root, base, files, changed });
-    if (!full && lawFrom === null) notes.push(lawChangedLine(options.base));
-    if (told.length > 0) {
-      report.lawChanges = told;
-      notes.push(lawEditedLine(told, lawFrom));
-    }
+  if (folder !== null) return [judgedByFolderLine(shownWith(tools.hide)(folder))];
+  const raise = lawFrom === null ? raiseOf(law) : null;
+  const notes = raise === null ? [] : [raiseLine(raise, law.version)];
+  if (base === null || !report.lawChanged) return notes;
+  const told = lawChanges(tools, { root, base, files, changed });
+  if (!full && lawFrom === null) notes.push(lawChangedLine(options.base));
+  if (told.length > 0) {
+    report.lawChanges = told;
+    notes.push(lawEditedLine(told, lawFrom));
   }
+  // Under --law-from the law of the base judges, and its required folders say nothing of the new ones.
+  const reports = (path: string) => lawFrom === null && (full || changed.has(path));
+  const looser = fork === null || !changed.has(LAW) ? null : looserThanBase(tools, { root, fork, files, read: front.read, reports });
+  return looser === null ? notes : [...notes, ...looserLines(looser, shownWith(tools.hide))];
+}
+
+export function addNotes(tools: RunTools, report: Report, noted: Noted): void {
+  const { options, front, change: { base, changed }, settled } = noted;
+  const { root, law, listed, chosen, elsewhere } = front;
+  const { lawFrom, law: folder } = options;
+  report.lawChanged = base !== null && [...changed].some(touchesLaw);
+  const notes = lawNotes(tools, report, noted);
   const addedLine = addedWaiversLine(report.waivers, shownWith(tools.hide));
   if (addedLine !== null) notes.push(addedLine);
   notes.push(...settledLines(settled, shownWith(tools.hide)).map((line) => (folder === null ? line : namedAs(line, namesIn(folder)))));

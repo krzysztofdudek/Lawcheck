@@ -13,6 +13,7 @@ The law file holds at most 1 MiB, 10,000 rules and 1,000 types, subtypes include
 | `lawcheck` | top | `MAJOR.MINOR.PATCH`, required |
 | `required` | top | patterns of files that must have a type |
 | `ignored` | top | patterns of files that the law leaves out |
+| `data` | top | endings of data files |
 | `rules` | top | rule id to rule |
 | `types` | top | type id to root type |
 | `signers` | top | signer name to public key |
@@ -21,6 +22,7 @@ The law file holds at most 1 MiB, 10,000 rules and 1,000 types, subtypes include
 | `scope` | rule | `files` or `project` |
 | `context` | rule | paths |
 | `companion` | rule | a path |
+| `reviewer` | rule | a name under `reviewers` of the config |
 | `about` | type | one line |
 | `paths` | type | patterns, required |
 | `content` | type | a regular expression |
@@ -43,7 +45,7 @@ In YAML, an anchor such as `&base` marks a value. An alias such as `*base` stand
 
 Lawcheck stops with `law-invalid` when a type holds itself through an alias. For example, a subtype `again: *source` under `source: &source` makes `source` hold itself.
 
-The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `may_use`, `waivers` and `language`:
+The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `reviewer`, `may_use`, `waivers` and `language`:
 
 ```yaml
 lawcheck: 0.1.0
@@ -77,7 +79,15 @@ types:
 
 ## lawcheck
 
-`lawcheck` holds the version of the law's format, such as `0.1.0`. Lawcheck checks only that the value has the form `MAJOR.MINOR.PATCH`. It does not compare the value with its own version. `lawcheck init` writes the number of the Lawcheck that runs it, without the part after `-` of an alpha version. A law with an older number needs no edit.
+`lawcheck` holds the version of the law's format, such as `0.1.0`. The value has the form `MAJOR.MINOR.PATCH`, and it names the first Lawcheck that can read the whole law. `lawcheck init` writes the number of the Lawcheck that runs it, without the part after `-` of an alpha version. A law with an older number needs no edit.
+
+A law with a higher number than the Lawcheck that runs it works as any other when that Lawcheck can read all of it. When the law holds a key or a value that the Lawcheck does not know, `check`, `explain` and `doctor` stop with `law-invalid` and say to update: `this Lawcheck, 0.3.0, does not know 'scope'; the law is written for 0.4.0`.
+
+That message needs a true number. When a law uses something newer than its number, `lawcheck check` says so in a note and names the version to write. These came after 0.1.0: `scope`, `language` and a `/` or a `**` inside a brace of a pattern in 0.2.0, and `data` in 0.3.0.
+
+## data
+
+`data` adds endings to the built-in list of documents and data files, for which Lawcheck never gives [`uses-not-read`](languages.md#uses-not-read). Each item is a dot and an ending, such as `data: [".avsc", ".hbs"]`, in any case of its letters. An ending of a language that Lawcheck reads, such as `.ts`, is `law-invalid`, and so is a value that is no single ending, such as `.d.ts`. Lawcheck 0.2.0 and older stop on the key.
 
 ## required
 
@@ -206,9 +216,15 @@ On a script rule, `companion` is `law-invalid`. On a reviewer rule, `companion` 
 - a path that git does not list;
 - the path of a binary file.
 
+### reviewer
+
+`reviewer` is the name of one of the [reviewers](config.md#several-reviewers) of `.lawcheck/config.yaml`, such as `reviewer: careful`. Only a reviewer rule takes it. Without it, the default reviewer judges the rule. The law holds the name alone, never a provider or a model. On a script rule, `reviewer` is `law-invalid`. A name the config does not hold is `law-invalid` too: `check`, with or without `--review`, stops on it, as do the other commands that judge by the law or show it. `prime` does not: it prints the law's summary as if the name were there.
+
 ## types
 
 `types` maps each type id to its type.
+
+To find why a file you have has its type, run `lawcheck explain <path>` on it.
 
 ### about
 

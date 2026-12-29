@@ -9,14 +9,14 @@ const LONGEST_WHY = 200;
 function readStatus(nodes: LawNodes, field: Field, rule: Rule): void {
   const text = nodes.string(field.value, field.line, `'status' of rule '${rule.id}'`);
   if (text === 'enforced' || text === 'advisory') rule.status = text;
-  else if (text !== null) nodes.problem(field.line, `'status' of rule '${rule.id}' is '${text}'; it takes 'enforced' or 'advisory'`);
+  else if (text !== null) nodes.unknownValue(field.line, `'status' of rule '${rule.id}' is '${text}'; it takes 'enforced' or 'advisory'`, text);
 }
 
 function readScope(nodes: LawNodes, field: Field, rule: Rule): void {
   const text = nodes.string(field.value, field.line, `'scope' of rule '${rule.id}'`);
   rule.scopeLine = field.line;
   if (text === 'files' || text === 'project') rule.scope = text;
-  else if (text !== null) nodes.problem(field.line, `'scope' of rule '${rule.id}' is '${text}'; it takes 'files' or 'project'`);
+  else if (text !== null) nodes.unknownValue(field.line, `'scope' of rule '${rule.id}' is '${text}'; it takes 'files' or 'project'`, text);
 }
 
 function readWhy(nodes: LawNodes, field: Field, rule: Rule): void {
@@ -37,6 +37,9 @@ function readField(nodes: LawNodes, field: Field, rule: Rule): void {
   } else if (key === 'companion') {
     const path = nodes.string(value, line, `'companion' of rule '${rule.id}'`);
     if (path !== null) rule.companion = { path, line };
+  } else if (key === 'reviewer') {
+    const name = nodes.string(value, line, `'reviewer' of rule '${rule.id}'`);
+    if (name !== null) rule.reviewer = { name, line };
   } else {
     nodes.unknown(field, RULE_KEYS, `in rule '${rule.id}'`);
   }
@@ -49,7 +52,8 @@ export function readRules(nodes: LawNodes, map: YAMLMap): Map<string, Rule> {
     if (!ID.test(id)) nodes.problem(line, `the rule id '${id}' is not kebab-case`);
     else if (isCode(id)) nodes.problem(line, `the rule id '${id}' is a code of Lawcheck`);
     if (!nodes.mapping(value, line, `rule '${id}'`)) continue;
-    const rule: Rule = { id, why: '', status: 'enforced', scope: 'files', scopeLine: null, line, context: null, contextLine: null, companion: null };
+    const unset = { scopeLine: null, context: null, contextLine: null, companion: null, reviewer: null };
+    const rule: Rule = { id, why: '', status: 'enforced', scope: 'files', line, ...unset };
     let sawWhy = false;
     for (const item of value.items) {
       const field = nodes.field(item);

@@ -6,9 +6,19 @@ import type { Claims, Page } from '../contract/docs-blocks.ts';
 export const claims: Claims = {
   'block 1 under "uses-not-read"': SCENARIO,
   'block 2 under "uses-not-read"': SCENARIO,
+  'block 1 under "The uses of one file"': SCENARIO,
 };
 
 export async function scenario(page: Page): Promise<void> {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, {
+      '.lawcheck/law.yaml': 'lawcheck: 0.2.0\ntypes:\n  app:\n    paths: ["app/**"]\n    may_use: [lib]\n  lib:\n    paths: ["lib/**"]\n  db:\n    paths: ["db/**"]\n',
+      'app/a.ts': "import fs from 'node:fs';\nimport { l } from '../lib/l.js';\nimport { d } from '../db/d.js';\nimport g from './gone.js';\n",
+      'lib/l.ts': 'export const l = 1;\n',
+      'db/d.ts': 'export const d = 1;\n',
+    });
+    shows((await lawcheck(repo, ['explain', 'app/a.ts', '--uses'])).stdout, page.text('block 1 under "The uses of one file"'));
+  });
   await inTemp(async (dir) => {
     const repo = newRepository(dir, {
       '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n\ntypes:\n  domain:\n    paths: ["domain/**"]\n    may_use: []\n',

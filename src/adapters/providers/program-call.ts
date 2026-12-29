@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Asked } from '../../core/review/provider.js';
 import type { Env } from '../processes/find-program.js';
 import type { Lifetime } from '../processes/lifetime.js';
@@ -25,9 +25,12 @@ export interface ProgramCall {
   binary: string;
   args: (aside: string | null) => string[];
   files?: Record<string, string>;
+  workFiles?: Record<string, string>;
   prompt: string;
   env: Env;
   read: (ended: Ended) => Asked;
+  // Sees each line of standard output as it comes; a failure it returns ends the program at once.
+  watch?: (line: string) => Asked | null;
   // The time this call may take, which after an earlier call is less than the limit a failure names.
   limitMs: number;
   timeoutSeconds: number;
@@ -41,15 +44,23 @@ interface Folders {
   aside: string | null;
 }
 
-function foldersOf({ name, files }: ProgramCall, lifetime: Lifetime): Folders | Failed {
+function callFiles(folder: string, files: Record<string, string>): void {
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, file)), { recursive: true });
+    writeFileSync(join(folder, file), text);
+  }
+}
+
+function foldersOf({ name, files, workFiles }: ProgramCall, lifetime: Lifetime): Folders | Failed {
   const made: string[] = [];
   try {
     const work = lifetime.guardedFolder(`lawcheck-${name}-`);
     made.push(work);
+    callFiles(work, workFiles ?? {});
     if (files === undefined) return { work, aside: null };
     const aside = lifetime.guardedFolder(`lawcheck-${name}-aside-`);
     made.push(aside);
-    for (const [file, text] of Object.entries(files)) writeFileSync(join(aside, file), text);
+    callFiles(aside, files);
     return { work, aside };
   } catch (error) {
     for (const folder of made) lifetime.releaseFolder(folder);
@@ -77,6 +88,7 @@ class RunningCall {
   private closed = false;
   private cleaned = false;
   private settled = false;
+  private unread = Buffer.alloc(0);
 
   constructor(
     private readonly call: ProgramCall,
@@ -127,11 +139,27 @@ class RunningCall {
     this.outBytes += chunk.byteLength;
     if (this.outBytes <= MAX_REPLY_BYTES) {
       this.out.push(chunk);
+      this.watch(chunk);
       return;
     }
     this.tooLarge = true;
     this.out = [];
     this.kill('SIGKILL');
+  }
+
+  private watch(chunk: Buffer): void {
+    const { watch } = this.call;
+    if (watch === undefined || this.settled) return;
+    // A line is cut only at its newline, which no character of several bytes holds, so each is decoded whole.
+    this.unread = Buffer.concat([this.unread, chunk]);
+    for (let at = this.unread.indexOf('\n'); at >= 0; at = this.unread.indexOf('\n')) {
+      const stop = watch(this.unread.toString('utf8', 0, at));
+      this.unread = this.unread.subarray(at + 1);
+      if (stop === null) continue;
+      this.settle(stop);
+      this.kill('SIGKILL');
+      return;
+    }
   }
 
   private outOfTime(): void {

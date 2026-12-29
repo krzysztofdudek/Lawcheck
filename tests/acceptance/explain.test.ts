@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { withFake } from './fake-reviewer.ts';
-import { F, F_PATH, F_PRIME, LAW, lawcheck, PRICING, read, REVIEWER_CONFIG, run, setRule, withR, withSample, withU, write } from './helpers.ts';
+import { F, F_PATH, F_PRIME, git, inTemp, LAW, lawcheck, PRICING, read, REVIEWER_CONFIG, run, setRule, withR, withSample, withU, write } from './helpers.ts';
 import { explain, same } from './explain-bench.ts';
 
 const PRICE = exampleText('explain-price');
@@ -317,5 +317,62 @@ test('S5-16: explain of a path with glob characters that no file has says it sel
       assert.ok(!present.stdout.includes('pattern:'), present.stdout);
     }
     assert.equal(JSON.parse((await explain(s, 'src/core/*.ts', '--json')).stdout).exists, false);
+  });
+});
+
+function usesRepo(dir: string): string {
+  git(dir, 'init', '-q', '-b', 'main');
+  write(dir, '.lawcheck/law.yaml', 'lawcheck: 0.2.0\ntypes:\n  app:\n    paths: [app/**]\n    may_use: [lib]\n  lib:\n    paths: [lib/**]\n  db:\n    paths: [db/**]\n');
+  write(dir, 'app/a.ts', "import fs from 'node:fs';\nimport { l } from '../lib/l.js';\nimport { d } from '../db/d.js';\nimport g from './gone.js';\nimport { d as e } from '../db/d.js';\n");
+  write(dir, 'lib/l.ts', 'export const l = 1;\n');
+  write(dir, 'db/d.ts', 'export const d = 1;\n');
+  write(dir, 'loose.ts', "import { d } from './db/d.js';\n");
+  write(dir, 'notes.txt', 'none\n');
+  write(dir, '.gitignore', 'built.ts\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'uses');
+  return dir;
+}
+
+test('test 2564: explain --uses lists each use with its line, where it leads, the type and the verdict, also those Lawcheck did not resolve', async () => {
+  await inTemp(async (dir) => {
+    const repo = usesRepo(dir);
+    await same(repo, ['app/a.ts', '--uses'], [
+      'app/a.ts',
+      '  type:  app  (app)',
+      '  may use:  lib',
+      '  uses:',
+      '    1  node:fs  outside the repository  allowed',
+      '    2  lib/l.ts  lib  allowed',
+      '    3  db/d.ts  db  forbidden',
+      '    4  ./gone.js  unresolved: unfollowed',
+      '    5  db/d.ts  db  forbidden',
+      '',
+    ].join('\n'));
+    await same(repo, ['loose.ts', '--uses'], 'loose.ts\n  type:  none, so may_use restricts none of its uses\n  uses:\n    1  db/d.ts  db  allowed\n');
+    await same(repo, ['notes.txt', '--uses'], 'notes.txt\n  type:  none, so may_use restricts none of its uses\n  uses:  not read: Lawcheck has no reader for this file\n');
+  });
+});
+
+test('test 2565: explain --uses --json holds the same uses as the text', async () => {
+  await inTemp(async (dir) => {
+    const run = await explain(usesRepo(dir), 'app/a.ts', '--uses', '--json');
+    const document = JSON.parse(run.stdout);
+    assert.deepEqual([document.schema, document.subject, document.path, document.type, document.read, document.language], ['lawcheck-explain/0', 'uses', 'app/a.ts', 'app', true, 'typescript']);
+    assert.deepEqual(document.may_use, { types: ['lib'], from: null });
+    assert.deepEqual(document.uses[3], { line: 4, answer: 'none', what: './gone.js', file: null, type: null, verdict: 'unresolved', reason: 'unfollowed', candidates: [] });
+    assert.deepEqual(document.uses.map((u: any) => u.verdict), ['allowed', 'allowed', 'forbidden', 'unresolved', 'forbidden']);
+  });
+});
+
+test('test 2566: explain --uses ends with usage for a file that is missing, ignored by git, a folder, or given with another subject', async () => {
+  await inTemp(async (dir) => {
+    const repo = usesRepo(dir);
+    write(repo, 'built.ts', 'export const b = 1;\n');
+    for (const args of [['gone.ts', '--uses'], ['built.ts', '--uses'], ['app', '--uses'], ['--uses', '--type', 'app'], ['app/a.ts', '--uses', '--tree']]) {
+      const run = await explain(repo, ...args);
+      assert.equal(run.code, 2, args.join(' '));
+      assert.match(run.stdout, /error\[usage\]/, args.join(' '));
+    }
   });
 });

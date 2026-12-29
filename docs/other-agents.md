@@ -2,7 +2,7 @@
 
 Gemini CLI and other coding agents work with Lawcheck through one line in their instructions file. That line tells the agent to run `lawcheck prime` at the start of every session. The text that `lawcheck prime` prints is the primer. The primer says how to work with the [law](concepts.md#law) and names no type and no rule of it. It tells the agent to run `lawcheck explain <path>` before it changes a file, and `lawcheck check` after each change.
 
-Lawcheck has a plugin for Claude Code, Codex and GitHub Copilot CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With every agent, Lawcheck checks an edit only when the agent runs `lawcheck check`.
+Lawcheck has a plugin for Claude Code, Codex, GitHub Copilot CLI and Antigravity CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md), [Lawcheck in Antigravity CLI](antigravity.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With every agent, Lawcheck checks an edit only when the agent runs `lawcheck check`.
 
 The outputs below come from a repository with this law. Its [script rule](concepts.md#script-rule) `no-console` is the rule of [The first type and the first rule](first-law.md):
 
@@ -55,10 +55,11 @@ Only on the user's word
 - a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
 - deleting a rule, or changing its status, its scope or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
+- lawcheck guard commit, push or ci
 
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language. What a rule gets: lawcheck docs script-rules.
 
 More: lawcheck docs
 ```
@@ -109,7 +110,7 @@ In a repository with no law, tell the agent this line:
 Run `lawcheck docs agent-setup` and follow it.
 ```
 
-The agent describes the folders as types, writes down which type uses which today, and asks you before it forbids a use that the code already makes. It changes nothing outside `.lawcheck/`, except a CI job you ask for. It commits nothing unless you ask ([Let a coding agent write the first law](agent-setup.md)).
+The agent describes the folders as types, writes down which type uses which today, and asks you before it forbids a use that the code already makes. It changes nothing outside `.lawcheck/`, except the git hook or the CI job you say yes to. It commits nothing unless you ask ([Let a coding agent write the first law](agent-setup.md)).
 
 ## If it goes wrong
 

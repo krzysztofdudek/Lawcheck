@@ -18,7 +18,7 @@ import { count, mib } from '../../core/text/numbers.js';
 import type { LawAt } from './commit-law.js';
 import { loadConfigured } from './configured.js';
 import type { RunTools } from './run-tools.js';
-import { lawTooLarge, throughLink } from './work-law.js';
+import { problemItems, lawTooLarge, throughLink } from './work-law.js';
 
 const MANIFESTS = ['package.json', '.lawcheck/package.json'];
 
@@ -88,19 +88,16 @@ export function filesInForm(found: FolderFile[], nameOf: NameOf): Map<string, Bu
   return files;
 }
 
-function lawOf(bytes: Buffer, linked: boolean, nameOf: NameOf): Law {
+function lawOf(bytes: Buffer, linked: boolean, nameOf: NameOf, running: string): Law {
   const file = nameOf(LAW);
   if (bytes.length > LAW_BYTES) {
     const message = `the law holds ${count(bytes.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold`;
     throw new Stop([lawTooLarge(1, message, file)]);
   }
-  const { law, problems } = parseLaw(decode(bytes));
-  if (law !== null) return law;
+  const parsed = parseLaw(decode(bytes));
+  if (parsed.law !== null) return parsed.law;
   if (linked) throw new Stop(asNamed([lawInvalid(null, throughLink(file))], nameOf));
-  const items = problems.map(({ line, message, tooLarge }) => {
-    return tooLarge ? lawTooLarge(line, message, file) : lawInvalid(line, message);
-  });
-  throw new Stop(asNamed(items, nameOf));
+  throw new Stop(asNamed(problemItems(parsed, running, { file }), nameOf));
 }
 
 export function lawFromFolder(tools: RunTools, root: string, cwd: string, folder: string): LawAt {
@@ -116,7 +113,7 @@ export function lawFromFolder(tools: RunTools, root: string, cwd: string, folder
   } catch (error) {
     throw new Stop([readError(nameOf(LAW), error)]);
   }
-  const law = lawOf(bytes, disk.isLink(full, 'law.yaml'), nameOf);
+  const law = lawOf(bytes, disk.isLink(full, 'law.yaml'), nameOf, tools.ownFiles.version());
   const files = filesInForm(disk.folderFiles(full, 'rules'), nameOf);
   files.set(LAW, bytes);
   return { ref: folder, law, ...loadConfigured(tools, root), files, manifests: manifestsNow(tools, root), nameOf };

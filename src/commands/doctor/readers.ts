@@ -107,7 +107,7 @@ async function usesRow(inputs: Inputs, found: Found): Promise<Row> {
   if (failure !== null) return fail(failure.message, stepTo(present(failure.next)));
   const grammars = `the ${count} grammars load`;
   if (!hasMayUse(present(found.law))) return ok(`no type has may_use, so no use is read; ${grammars}`);
-  const unread = unreadOf(readers, found.files, found.typed);
+  const unread = unreadOf(readers, found.files, found.typed, present(found.law).data);
   const { tried, inPart, configs } = await triedUses(inputs, found);
   const said = `${unread.length > 0 ? unreadPart(unread) : `${readPart(tried)}; ${grammars}`}${inPartPart(inPart)}`;
   if (configs.length > 0) return configsRow(configs, said);

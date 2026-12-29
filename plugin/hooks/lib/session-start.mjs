@@ -10,7 +10,9 @@ const GOES_ON = ['resume', 'compact'];
 
 export async function sessionStart(input, run) {
   const { host } = run;
-  const root = findRoot(startDir(input));
+  const dir = startDir(input, host);
+  if (dir === null) return {};
+  const root = findRoot(dir);
   if (root === null) return host.context(say.noLaw(host.setup));
   const runner = runnerAt(root);
   if ('bad' in runner) return host.context(say.badRunner(cutPoints(runner.bad, 40)));

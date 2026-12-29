@@ -24,6 +24,7 @@ test('test 951: explain --tree prints the named nodes of a file with their field
       '        function: identifier  line 2  "eval"',
       '        arguments: arguments  line 2',
       '          identifier  line 2  "note"',
+      "In a rule: node.text is the text of a node, node.child('<field>') its child in that field, node.parent the node above it.",
       '',
     ].join('\n');
     await same(repo, ['src/run.ts', '--tree'], expected);
@@ -102,11 +103,11 @@ test('test 953: explain --tree stops at a depth and a count of lines and says wh
     });
     const deep = await explain(repo, 'src/deep.ts', '--tree');
     assert.equal(deep.code, 0);
-    const lines = deep.stdout.slice(0, -1).split('\n');
+    const lines = deep.stdout.slice(0, -1).split('\n').slice(0, -1);
     assert.equal(lines.at(-1), `${' '.repeat(24)}array  line 1  ... 7 named nodes below`);
     assert.equal(Math.max(...lines.slice(1).map((line) => line.length - line.trimStart().length)), 24);
     const long = await explain(repo, 'src/long.ts', '--tree');
-    const longLines = long.stdout.slice(0, -1).split('\n');
+    const longLines = long.stdout.slice(0, -1).split('\n').slice(0, -1);
     assert.equal(longLines[0], 'src/long.ts  typescript  2701 nodes, 1501 named');
     assert.equal(longLines.length, 202);
     assert.equal(longLines.at(-1), '  ... 1301 more named nodes; --json gives every node');
@@ -117,7 +118,7 @@ test('test 953: explain --tree stops at a depth and a count of lines and says wh
     assert.ok(nodes.every((node: any, at: number) => (at === 0 ? node.parent === null : node.parent < at)));
     const sum = await explain(repo, 'src/sum.ts', '--tree');
     assert.equal(sum.code, 0);
-    assert.ok(sum.stdout.split('\n').length <= 203, sum.stdout.slice(0, 500));
+    assert.ok(sum.stdout.split('\n').length <= 204, sum.stdout.slice(0, 500));
     const all = await explain(repo, 'src/wide.ts', '--tree', '--json');
     assert.equal(all.code, 0, all.stdout.slice(0, 500));
     assert.equal(JSON.parse(all.stdout).nodes.length, 1 + 21 * statements);

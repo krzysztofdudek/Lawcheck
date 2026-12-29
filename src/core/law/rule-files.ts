@@ -80,6 +80,7 @@ class KindsReader {
     this.kinds.scripts.add(rule.id);
     if (rule.context !== null) this.invalid(present(rule.contextLine), `the script rule '${rule.id}' takes no 'context'; only a reviewer rule does`);
     if (rule.companion !== null) this.invalid(rule.companion.line, `the script rule '${rule.id}' takes no 'companion'; only a reviewer rule does`);
+    if (rule.reviewer !== null) this.invalid(rule.reviewer.line, `the script rule '${rule.id}' takes no 'reviewer'; only a reviewer rule does`);
   }
 
   private reviewer(rule: Rule, prose: string): void {

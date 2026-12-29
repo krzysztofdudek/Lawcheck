@@ -34,6 +34,8 @@ Lawcheck reads seventeen languages under nineteen ids. TypeScript with JSX has a
 
 Lawcheck reads a `.vue` or `.svelte` file through its script block, as TypeScript or JavaScript. Such a file with a relative `<script src>` uses the file that this attribute names. The readers skip a script inside an HTML comment. A `.vue` or `.svelte` file with no script uses nothing.
 
+An import of a package of the same repository is a use of that package even when no `package.json` declares it. This holds under pnpm too, where such an import would not run.
+
 A reader reports each of these forms as a use:
 
 - an import, or an `export ... from`;
@@ -95,6 +97,25 @@ A commit therefore cannot bring a cache in. When Lawcheck cannot write the folde
 `lawcheck check` writes the cache, when it reads the uses of a file of the group. `doctor`, `try` and `explain` read it and never write it. Until a check wrote it, each `try` of a rule that calls `file.uses()` parses every file of the group again.
 
 To clear the cache, delete `.lawcheck/.local/readers/`. The next run parses every file of each group it reads.
+
+## The uses of one file
+
+`lawcheck explain <file> --uses` lists each use of the file, with its line, where it leads, the type of that file and what `may_use` says:
+
+```text
+app/a.ts
+  type:  app  (app)
+  may use:  lib
+  uses:
+    1  node:fs  outside the repository  allowed
+    2  lib/l.ts  lib  allowed
+    3  db/d.ts  db  forbidden
+    4  ./gone.js  unresolved: unfollowed
+```
+
+A use that leaves the repository is always `allowed`, because `may_use` restricts only files of the repository. A file with no type says `no type`, and a binary file says `binary`. A use that may name several files lists them, and it is `forbidden` only when `may_use` forbids each of them. A file with no type has no list, so nothing forbids its uses. A use of the file by itself is left out.
+
+A file that no reader takes gets one line that says so, and exit 0. A folder, a missing file, a file that git ignores, a symbolic link and a binary file end the command with `usage`. The command reads the whole repository, as `check` does, and runs no rule.
 
 ## Unresolved uses
 
@@ -209,7 +230,7 @@ Lawcheck reads some files only in part, and gives the same warning for them:
 
 Under `--full`, these files are no [debt](concepts.md#debt), because nothing in them breaks the law. The debt line counts them apart, as `debt (not from this change): none, 36 files not read for uses`.
 
-Documents and data files get no warning, and no count holds them. Lawcheck tells them by these endings: `.json`, `.json5`, `.jsonc`, `.jsonl`, `.ndjson`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.csv`, `.tsv`, `.xml`, `.plist`, `.svg`, `.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.sql`, `.graphql`, `.gql`, `.lock`, `.snap`, `.map` and `.po`. Any other ending keeps the warning. So do `.mdx` and `.proto`, because such files name other files.
+Documents and data files get no warning, and no count holds them. Lawcheck tells them by these endings: `.json`, `.json5`, `.jsonc`, `.jsonl`, `.ndjson`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.csv`, `.tsv`, `.xml`, `.plist`, `.svg`, `.md`, `.markdown`, `.txt`, `.rst`, `.adoc`, `.sql`, `.graphql`, `.gql`, `.lock`, `.snap`, `.map`, `.po` and `.prisma`. The key [`data`](law.md#data) of the law adds your own. Any other ending keeps the warning. So do `.mdx` and `.proto`, because such files name other files.
 
 Lawcheck reads the uses of a file of any size, as long as the run stays within its [memory and time](slow-check.md#the-limits-of-a-run).
 

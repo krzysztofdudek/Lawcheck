@@ -178,6 +178,7 @@ The second note says what the change does to the law that judges it. A pull requ
 - a `may_use` list that lets a type use more, such as `widens may_use of the type library by command`, or `widens may_use of the type library to any file` when no list is left in force;
 - a type whose waivers Lawcheck reads again, such as `reads waivers in the type library`;
 - a pattern added to `required` or `ignored`, or taken off one, such as `adds src/gen/** to ignored`;
+- an ending added to `data` or taken off it, such as `adds .avsc to data`;
 - a signer added or removed, or the key of a signer changed, such as `adds the signer mallory`;
 - a type moved under another parent, or to the top of `types`;
 - a file of `.lawcheck/rules/`, or `.lawcheck/config.yaml`, added, removed or changed. The note names such a file by its path and not by what it does.
@@ -198,6 +199,12 @@ Next come the items that may loosen the law, since their words don't say which w
 - a `.lawcheck/law.yaml` that changed where Lawcheck can't read one of its two versions.
 
 A type added comes after them, since a type under another can have its own `may_use` or `waivers`. Every other item comes last. That includes `changes may_use of the type library` and `changes the waivers of the type library`, which Lawcheck writes only for a change that lets the type use or waive nothing more.
+
+A new type, or a changed `paths`, can give files to a type that keeps less than the one they had. Every line of the note above can then look harmless. So when a change edits `.lawcheck/law.yaml`, `check` types every file twice, by the law of the base and by the new one. It prints one note for each pair of types where the new one lacks a rule of the old one, or lets the files use more, such as `note: the type pure takes src/core/price.ts, which the law of the base gave to library: it lacks the rule no-console and may also use command`.
+
+A file that had a type and has none now keeps none of its rules and no list, and the note says so: `note: no type takes tools/t.ts now, which the law of the base gave to other: the rule soft and the may_use list no longer hold there`. It does not name a file that the change adds to `ignored`, or a file of `required` that the run already reports as `untyped-file`.
+
+A file that the law of the base gave no type is not named. When Lawcheck cannot read the law of the base, a note says that it cannot tell. The note blocks nothing.
 
 In `--json`, `scope.law_changes` lists every item. The note never changes the exit code of the run, whatever it lists. `lawcheck docs ci` gives a job that checks the change a second time with the law of the base.
 

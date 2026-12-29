@@ -55,7 +55,7 @@ export class UsesOfRun {
   ) {
     const { root, files, bytes, ownerOf, names } = input;
     this.host = runes.createHost(input.grammarDir ?? GRAMMARS);
-    this.resolution = new Resolution({ root, ownerOf, view: listedFileView(files, (path) => decode(bytes(path))), runes }, names);
+    this.resolution = new Resolution({ root, files, ownerOf, view: listedFileView(files, (path) => decode(bytes(path))), runes }, names);
   }
 
   async read(read: ToReadForUses[], how: HowToRead = {}): Promise<ReadOutcome> {

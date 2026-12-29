@@ -37,6 +37,7 @@ export interface ParseAnswer {
   uses?: Uint8Array<ArrayBuffer>;
   failed?: string;
   parserFull?: true;
+  parserBroke?: true;
 }
 
 export function readParseStart(data: unknown): ParseStart {
