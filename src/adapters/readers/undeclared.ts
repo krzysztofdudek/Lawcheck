@@ -61,6 +61,8 @@ interface Workspace {
   holds: (folder: string) => boolean;
   // The folders of its members that hold a package.json.
   members: string[];
+  // The folder of each member by its name, the first of two with one name.
+  named: Map<string, string>;
 }
 
 type Resolver = ReturnType<Runes['makeResolver']>;
@@ -84,7 +86,7 @@ export class Undeclared {
     const name = PACKAGE.exec(hint.specifier)?.[1];
     if (name === undefined || !this.usesPnpm()) return null;
     const workspace = this.workspaceOf(from);
-    const member = workspace?.members.find((folder) => nameIn(this.manifestAt(inFolder(folder, MANIFEST))) === name);
+    const member = workspace?.named.get(name);
     if (workspace === null || member === undefined) return null;
     if (this.isInstalled(first, workspace, { ...hint, specifier: name }, language)) return null;
     this.resolver ??= this.newResolver();
@@ -104,10 +106,19 @@ export class Undeclared {
       const under = (folder: string) => root === '' || folder === root || folder.startsWith(`${root}/`);
       const holds = (folder: string) => under(folder) && isMember(folder.slice(root === '' ? 0 : root.length + 1));
       const manifests = files.filter((path) => lastPart(path) === MANIFEST);
-      this.workspaces.set(root, (workspace = { holds, members: manifests.map(manifestFolder).filter(holds) }));
+      this.workspaces.set(root, (workspace = this.listing(holds, manifests.map(manifestFolder).filter(holds))));
     }
     const own = above.find((folder) => view.isFile(inFolder(folder, MANIFEST))) ?? root;
     return workspace.holds(own) ? workspace : null;
+  }
+
+  private listing(holds: Workspace['holds'], members: string[]): Workspace {
+    const named = new Map<string, string>();
+    for (const folder of members) {
+      const name = nameIn(this.manifestAt(inFolder(folder, MANIFEST)));
+      if (name !== null && !named.has(name)) named.set(name, folder);
+    }
+    return { holds, members, named };
   }
 
   // Whether a member that declares the name gets it from outside the repository: then the name also stands for an installed package.
