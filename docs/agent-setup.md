@@ -261,9 +261,9 @@ Never write "probe", "candidate" or `lawcheck doctor` to the user. Write "a test
 A candidate is a law whose findings you count without keeping it. It lies in a folder of its own, outside the repository, and `--law` judges the code by it ([A law from a folder](change.md#a-law-from-a-folder)). The law in force stays as it is, so never copy a candidate over `.lawcheck/law.yaml`.
 
 1. Make a folder in the system's temporary directory with `mktemp -d`, and note the path it prints. Each shell command may start a new shell, so write it into each command that needs it, as `KEEP=<path>`. Do the same with `ROOT`, the full path of the folder that holds `.lawcheck/`.
-2. Save the script below in that folder as `uses.mjs`, once.
+2. Save the script below there as `uses.mjs`.
 3. Write the candidate into that folder as `candidate/law.yaml`. When it has rules, put their files into `candidate/rules/`.
-4. Run the command below. It counts the uses that the candidate forbids.
+4. Run the command below, which counts the forbidden uses.
 
 ```js
 let text = '';
@@ -301,7 +301,7 @@ $ cd "$ROOT" && lawcheck check --full --base HEAD --law "$KEEP/candidate" --json
 
 Each row names a type, the type it uses, and the counts of files and uses, with each use by file and line up to three files. `no type:` marks a use of a file with no type, `not read:` a type whose uses Lawcheck cannot read, and `untyped:` a code file that no type takes, counted by folder past 40, as other files always are. It shows no binary or ignored file.
 
-Lines that start with an error code mean the candidate is no valid law: fix the candidate.
+A line with an error code means the candidate is no valid law.
 
 ## A boundary the code already breaks
 
@@ -313,7 +313,7 @@ A list has no advisory status. A new use it forbids is an error, and the uses th
 
 ## Prove each restriction bites
 
-Use a copy of the repository in the folder of the measurement, never the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. For a root below the top of the repository, work in the same folder of the copy.
+Use a copy of the repository in the folder of the measurement, never the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. Below the top, use the same folder of the copy.
 
 For each type with a `may_use` list, write one probe file into the copy, in that type's folder, that uses one type its list does not name. For each rule, break it there in up to three ways the language allows, and write one right file beside them, which must pass. For a rule about the whole project, break the copy instead, such as by deleting `LICENSE` there, and run `lawcheck try <id> --law "$ROOT/.lawcheck"` in it: a check of named files does not run such a rule. Then check each other probe in the copy, by the law of the repository:
 
