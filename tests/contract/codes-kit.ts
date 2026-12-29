@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, cpSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Fake } from '../acceptance/fake-reviewer.ts';
 import { D, D_PATH, F, F_PATH, git, LAW, makeR, makeSample, newRepository, SAMPLE, write } from '../acceptance/helpers.ts';
@@ -65,6 +65,13 @@ export interface Case {
 }
 
 export const CLEANUP: (() => void)[] = [];
+
+// A doctor case follows the last next line of the report, so a case about another row keeps the guard row quiet.
+export function guarded(s: string): string {
+  write(s, '.git/hooks/pre-commit', '#!/bin/sh\nlawcheck check || exit 1\n');
+  chmodSync(join(s, '.git/hooks/pre-commit'), 0o755);
+  return s;
+}
 
 export function repair(s: string): void {
   git(s, 'reset', '-q', '--hard');

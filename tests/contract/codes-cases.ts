@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path';
 import { openai } from '../acceptance/fake-reviewer.ts';
 import { D, D_PATH, E, E_PATH, F, F_PATH, git, LAW, makeCopy, makeR, makeSample, makeU, newRepository, REVIEWER_CONFIG, setRule, U_LAW, write } from '../acceptance/helpers.ts';
 import { sparse, textHead } from '../limits/support.ts';
-import { CALL, CHECK, CLEANUP, CS, type Case, HELD, MANY, REVIEW, alone, bigDeclarations, inS, repair, reviewer, waiver } from './codes-kit.ts';
+import { CALL, CHECK, CLEANUP, CS, type Case, HELD, MANY, REVIEW, alone, bigDeclarations, inS, repair, reviewer, waiver, guarded } from './codes-kit.ts';
 import { FRONT_CASES } from './codes-front-cases.ts';
 
 // Every run of the case is then the built program, also in a file that runs the tool inside.
@@ -205,7 +205,7 @@ export const REVIEW_CASES: Case[] = [
     id: 'doctor, the change touches the law',
     code: null,
     setup: (dir) => {
-      const s = makeSample(dir);
+      const s = guarded(makeSample(dir));
       write(s, '.lawcheck/law.yaml', LAW + '# a comment\n');
       return { cwd: s, argv: ['doctor', '--base', 'main'], report: 'doctor', leads: 'check' };
     },

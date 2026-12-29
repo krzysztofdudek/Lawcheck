@@ -42,10 +42,10 @@ test('test 131: doctor in S with a base, and its JSON', async () => {
     const document = JSON.parse(json.stdout);
     assert.equal(document.schema, 'lawcheck-doctor/0');
     assert.equal(document.result, 'pass');
-    assert.deepEqual(document.checks.map((c: { id: string }) => c.id), ['node', 'git', 'law', 'config', 'types', 'base', 'law-change', 'readers', 'reviewer']);
+    assert.deepEqual(document.checks.map((c: { id: string }) => c.id), ['node', 'git', 'law', 'config', 'types', 'base', 'law-change', 'guard', 'readers', 'reviewer']);
     for (const check of document.checks) {
-      assert.equal(check.state, 'ok');
-      assert.equal(check.next, null);
+      assert.equal(check.state, check.id === 'guard' ? 'note' : 'ok');
+      assert.equal(check.next === null, check.id !== 'guard');
     }
     assert.equal(json.code, 0);
   });
@@ -120,7 +120,7 @@ test('test 134: doctor with a law that cannot be read', async () => {
       assert.equal(document.result, 'fail');
       assert.deepEqual(
         document.checks.map((c: { state: string }) => c.state),
-        ['ok', 'ok', 'fail', 'ok', 'skip', 'ok', 'ok', 'skip', 'skip'],
+        ['ok', 'ok', 'fail', 'ok', 'skip', 'ok', 'ok', 'skip', 'skip', 'skip'],
       );
       assert.equal(json.code, 2);
     },
