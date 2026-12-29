@@ -1,15 +1,16 @@
 import type { Law } from '../../core/law/law.js';
-import { kindsAt, lawAt } from './commit-law.js';
+import { kindsAt, lawAt, saidOf } from './commit-law.js';
 import type { LawAt } from './commit-law.js';
 import { localConfigOfChange, packagesOfChange } from './commit-rules.js';
-import { loadConfigured } from './configured.js';
+import { Stop } from '../../core/report/errors.js';
+import { loadConfigured, reviewerNameErrors } from './configured.js';
 import type { Configured } from './configured.js';
 import { findRoot, locate, realFolder, requireGit } from './root.js';
 import type { RunTools } from './run-tools.js';
 import { loadRuleFiles, workFiles } from './work-files.js';
 import type { RuleFiles } from './work-files.js';
 import { loadLaw } from './work-law.js';
-import { kindsInFolder, lawFromFolder } from './folder-law.js';
+import { asNamed, kindsInFolder, lawFromFolder } from './folder-law.js';
 import { kindsOfRule, lawWithRule } from './file-rule.js';
 import type { FileRule } from './file-rule.js';
 
@@ -46,17 +47,18 @@ function ofCommit(tools: RunTools, root: string, ref: string): Opened {
   const work = workFiles(tools, root);
   localConfigOfChange(tools, root, work.listed);
   packagesOfChange(work.listed, ref);
-  const { config, from, baseSetting, memory } = at;
-  return { root, at, law: at.law, config, from, baseSetting, memory, ...work, kinds: kindsAt(at, work.files, work.read) };
+  const { config, from, named, baseSetting, memory } = at;
+  const kinds = kindsAt(at, work.files, work.read);
+  return { root, at, law: at.law, config, from, named, baseSetting, memory, ...work, kinds };
 }
 
 // A law from a folder needs none in the repository, and then the current folder is the root, as for init.
-function ofFolder(tools: RunTools, cwd: string, folder: string, named: LawAsked['named']): Opened {
+function ofFolder(tools: RunTools, cwd: string, folder: string, judge: LawAsked['named']): Opened {
   const root = findRoot(tools.disk, cwd) ?? realFolder(tools.disk, cwd);
   requireGit(tools.git, root);
   const at = lawFromFolder(tools, root, cwd, folder);
-  named?.(at.law);
-  const work = workFiles(tools, root);
+  judge?.(at.law);
+  const work = { ...workFiles(tools, root), named: at.named };
   const { law, config, from, baseSetting, memory, nameOf = (path) => path } = at;
   const kinds = kindsInFolder(at, nameOf, work.files, work.read);
   return { root, at, law, config, from, memory, baseSetting, cacheWrites: false, ...work, kinds };
@@ -68,11 +70,24 @@ function ofRuleFile(tools: RunTools, cwd: string, rule: FileRule, folder: string
   const base = folder === null ? { law: loadLaw(tools, root), ...loadConfigured(tools, root) } : lawFromFolder(tools, root, cwd, folder);
   const at = lawWithRule(tools, { root, cwd }, base, { ...rule, law: folder });
   const work = workFiles(tools, root);
-  const { law, config, from, baseSetting, memory } = at;
-  return { root, at, law, config, from, memory, baseSetting, cacheWrites: false, ...work, kinds: kindsOfRule(rule) };
+  const { law, config, from, named, baseSetting, memory } = at;
+  return { root, at, law, config, from, named, memory, baseSetting, cacheWrites: false, ...work, kinds: kindsOfRule(rule) };
+}
+
+// Law and config together, so that a name the config does not hold stops every command that opens the law.
+function namesHeld(opened: Opened): Opened {
+  const { law, kinds, at } = opened;
+  const said = at?.nameOf === undefined && at !== null ? saidOf(at.ref) : '';
+  const errors = reviewerNameErrors(law, opened, kinds.scripts, said);
+  if (errors.length > 0) throw new Stop(at?.nameOf === undefined ? errors : asNamed(errors, at.nameOf));
+  return opened;
 }
 
 export function openLaw(tools: RunTools, asked: LawAsked): Opened {
+  return namesHeld(lawOpened(tools, asked));
+}
+
+function lawOpened(tools: RunTools, asked: LawAsked): Opened {
   const { cwd, lawFrom = null, lawFolder = null, ruleFile = null, withContext = true, named } = asked;
   if (ruleFile !== null) return ofRuleFile(tools, cwd, ruleFile, lawFolder);
   if (lawFolder !== null) return ofFolder(tools, cwd, lawFolder, named);

@@ -1225,6 +1225,19 @@ When a change edits `.lawcheck/law.yaml`, `check` types the files of the work tr
 
 Why: a new type is the one way to loosen a law that the user was not asked about, and the list of the changes of the law names only the type that was added.
 
+## 279. Several reviewers under names
+
+`.lawcheck/config.yaml` may hold `reviewers`, a mapping of names to the settings of `reviewer` without `max_calls`, with `default_reviewer` and `max_calls` beside it. A reviewer rule may name one with `reviewer`; a rule that names none goes to the default. The law holds only the name, never a provider or a model.
+
+- **One shared limit.** `max_calls` stands at the top. A limit for each name would be a second thing to add up, and the largest or the sum of several would be a number nobody can read.
+- **The default is written** when there are two or more names, because the order of a file must not decide who judges.
+- **A name the config does not hold** stops every command that opens the law, `check` without `--review` too; `prime` does not stop, and prints the law's summary as if the name were there. CI calls no model, and would otherwise let the mistake through.
+- **One machine** may change a name in `config.local.yaml` but can add none, because the law must hold on every machine. A single local `reviewer` and the variables of 0.2.0 stand over every name, so a machine or a job whose variables name a provider and a model keeps working in a repository that moved to names. One that sets only an address, a key or a model may stop there, when the names differ in provider or address. A model given that way without a provider is refused when the names differ in provider.
+- **Passes stay valid.** A line of the verdicts file does not change. The review key gets the name only when the rule writes one, so another model under a name, or another default, invalidates nothing, and after `reviewer` is written, changed or removed on a rule, only a pass recorded under the new name counts.
+- **No service gets what is meant for another.** A name has its own address and key in `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>`. The plain address serves the names without one while they call one service, and is refused when they call two. The plain key goes to the names that would get it only while they all call one service at one address; otherwise each needs its own variable.
+
+Why: a team wants a cheap model for most rules and a stronger one for a few, and the single `reviewer` could give only one of them. What it gives up: a config with names is refused by 0.2.0, so every Lawcheck of the repository is updated before the names are written.
+
 ## 280. Antigravity CLI is a reviewer that is offered no tool, and a plugin
 
 Gemini CLI stopped serving free accounts, Google AI Pro and Ultra on 18 June 2026; they use Antigravity CLI, the program `agy`. Lawcheck gets the reviewer `antigravity-cli` and a plugin for `agy`. A review must never change files or run commands, so the reviewer ships only with a safety gate that passed: `tests/live/antigravity.ts` runs the real `agy` against a stand-in model, with an invented key and no account.

@@ -19,6 +19,19 @@ A good rule file says what must hold, what to report and which cases the rule al
 
 The reviewer judges one file against one rule in each call. In that call, it sees the context files and the files that the rule's [companion](#files-for-each-judged-file) returns for that file. It sees no other file of the repository.
 
+## A rule with its own reviewer
+
+A repository with [several reviewers](config.md#several-reviewers) can send a rule to one of them by name, such as a stronger model for a rule about security:
+
+```text
+rules:
+  no-secrets-logged:
+    why: A log line never holds a secret.
+    reviewer: careful
+```
+
+The review hash holds the name when the rule writes one. After you write, change or remove `reviewer`, each file of the rule needs a review, unless it already has a pass under the new name. Changing the model or provider under a name asks for none.
+
 ## Files for each judged file
 
 `context` sends the same files with every file the reviewer judges. A rule that pairs each file with another one, such as a test with the spec it covers, names a companion instead. A companion is a JavaScript module (an ES module) in `.lawcheck/rules/lib/`. It exports a function `companion`, which returns the files to send with one judged file. The law names the module with the key `companion`:
@@ -105,7 +118,8 @@ A [verdict](concepts.md#verdict) is the reviewer's answer, pass or fail, for one
 - the path and text of each context file, and of each file that the companion returned;
 - the path and text of the companion's module;
 - the path and text of the judged file;
-- the waived lines that the prompt names.
+- the waived lines that the prompt names;
+- the name in `reviewer`, when the rule writes one.
 
 A change to any of these parts gives a new review hash. Lawcheck then finds no pass for the file and rule, and the file needs a new review. A new waiver changes the review hash, because the waiver is part of the text of the file.
 

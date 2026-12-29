@@ -1,5 +1,5 @@
 import { errorItem, Stop } from '../../core/report/errors.js';
-import { raiseStep, thenRun } from '../../core/report/next-steps.js';
+import { raiseStep, settingName, thenRun } from '../../core/report/next-steps.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
 import { checkAnswer } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
@@ -44,34 +44,48 @@ export interface Calls {
 
 export interface CallOptions {
   cap: number;
-  parallel: number;
-  timeoutSeconds?: number;
   resendDelayMs?: number;
 }
 
-export interface Preflight {
+// One reviewer of a run, with the asks it gets.
+export interface Group {
+  config: ReviewerConfig;
   provider: Provider | null;
+  asks: Ask[];
+}
+
+export interface Preflight {
+  groups: Pick<Group, 'config' | 'provider'>[];
+  // The reviewer whose settings name the shared limit.
   config: ReviewerConfig;
   cap: number;
   count: number;
   again: string;
 }
 
-export function preflight({ provider, config, cap, count, again }: Preflight): ErrorItem[] {
+// The name of a reviewer as the lines of a run show it.
+export function labelOf({ provider, name }: ReviewerConfig): string {
+  return name === undefined ? String(provider) : `${provider} (${name})`;
+}
+
+export function preflight({ groups, config, cap, count, again }: Preflight): ErrorItem[] {
   const errors: ErrorItem[] = [];
   const add = (code: Failed['code'] | 'reviewer-not-configured' | 'too-many-reviews', message: string, next: string) => errors.push(errorItem(code, message, { next }));
-  if (provider === null) {
+  if (groups.some(({ provider }) => provider === null)) {
     const next = thenRun('ask the user to set reviewer.provider and reviewer.model in .lawcheck/config.yaml', again);
     add('reviewer-not-configured', 'no reviewer.provider is set in .lawcheck/config.yaml', next);
   }
   if (count > cap) {
     // A limit that is not the setting's came from --max-calls, which raising the setting does not change.
-    const step = cap === config.maxCalls ? raiseStep('max_calls', config.from) : "raising reviewer.max_calls or --max-calls is the user's decision";
+    const setting = settingName('max_calls', config.from);
+    const step = cap === config.maxCalls ? raiseStep('max_calls', config.from) : `raising ${setting} or --max-calls is the user's decision`;
     const next = `${count} reviewer calls are needed and the limit is ${cap}; ${step}`;
     add('too-many-reviews', `this run needs ${count} reviewer calls and may send ${cap}`, next);
   }
-  const problem = provider?.ready() ?? null;
-  if (problem !== null) add('reviewer-unreachable', `${config.provider} cannot be called: ${problem}`, thenRun(present(provider).fix(), again));
+  for (const { config: one, provider } of groups) {
+    const problem = provider?.ready() ?? null;
+    if (problem !== null) add('reviewer-unreachable', `${labelOf(one)} cannot be called: ${problem}`, thenRun(present(provider).fix(), again));
+  }
   return errors;
 }
 
@@ -80,8 +94,8 @@ export function remaining(findings: AnswerFinding[], waived: Set<number>): Answe
 }
 
 export interface CallJob {
-  asks: Ask[];
-  provider: Provider;
+  // Asked one after another, each with its own provider, parallel and timeout; the limit of calls is for all of them.
+  groups: (Omit<Group, 'provider'> & { provider: Provider })[];
   writer: Recorder;
   options: CallOptions;
 }
@@ -95,6 +109,8 @@ class CallLoop {
   private sent = 0;
   private started = 0;
   private stopped = false;
+  private asked: CallJob['groups'][number] | null = null;
+  private next = 0;
 
   constructor(
     private readonly tools: CallTools,
@@ -102,27 +118,38 @@ class CallLoop {
   ) {}
 
   async run(): Promise<Calls> {
-    const { asks, writer, options } = this.job;
-    await Promise.all(Array.from({ length: Math.min(options.parallel, asks.length) }, () => this.work()));
+    const { groups, writer } = this.job;
+    for (const group of groups) {
+      if (this.stopped) break;
+      this.asked = group;
+      this.next = 0;
+      await Promise.all(Array.from({ length: Math.min(group.config.parallel, group.asks.length) }, () => this.work()));
+    }
     await writer.done();
     if (this.unread.length > 0) throw new Stop(this.unread, this.sent);
     return { answered: this.answered, failed: this.failed, sent: this.sent };
   }
 
   private async work(): Promise<void> {
-    const { asks } = this.job;
-    while (!this.stopped && this.started < asks.length) await this.review(present(asks[this.started++]));
+    const { asks } = present(this.asked);
+    while (!this.stopped && this.next < asks.length) {
+      this.started++;
+      await this.review(present(asks[this.next++]));
+    }
   }
 
+  // A call is sent again only while every ask not yet started, of this reviewer and of those after it, still has its call.
   private mayResend(): boolean {
-    const { started, job: { asks, options } } = this;
+    const { started, job: { groups, options } } = this;
+    const asks = groups.flatMap((group) => group.asks);
     return this.sent + (this.stopped ? 0 : asks.length - started) < options.cap;
   }
 
   private async request(prompt: string): Promise<Asked> {
-    const { provider, options } = this.job;
+    const { options } = this.job;
+    const { provider, config } = present(this.asked);
     const { machine } = this.tools;
-    const deadline = machine.now() + (options.timeoutSeconds ?? Infinity) * 1000;
+    const deadline = machine.now() + config.timeout * 1000;
     this.sent++;
     const asked = await provider.ask(prompt);
     if (!('failure' in asked) || asked.resend === false || !this.mayResend()) return asked;

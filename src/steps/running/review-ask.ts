@@ -3,11 +3,11 @@ import { VerdictsFull } from '../../core/doors/verdicts.js';
 import type { Signer, VerdictWriting } from '../../core/doors/verdicts.js';
 import { fileUnwritable, Stop } from '../../core/report/errors.js';
 import { SIGNING_KEY } from '../../core/review/masking.js';
-import type { Provider } from '../../core/review/provider.js';
 import { plural } from '../../core/text/numbers.js';
 import type { RunTools } from '../opening/run-tools.js';
-import { callAll, preflight } from './review-calls.js';
-import type { Calls } from './review-calls.js';
+import { callAll, labelOf, preflight } from './review-calls.js';
+import type { Calls, Group } from './review-calls.js';
+import { providerOf } from './provider.js';
 import { signerOf } from './review-signer.js';
 import type { Ask, ReviewRun } from './portion/review-state.js';
 import { present } from '../../core/text/present.js';
@@ -15,7 +15,7 @@ import { present } from '../../core/text/present.js';
 export interface ReviewsAsked {
   reviews: ReviewRun;
   asks: Ask[];
-  provider: Provider | null;
+  groups: Group[];
   cap: number;
   env: RunTools['env'];
   // The command that makes these reviews, for the next steps.
@@ -23,6 +23,17 @@ export interface ReviewsAsked {
   // What the files of the tree need of a verdicts file that is full.
   roomOf: () => Promise<string>;
   warn?: (line: string) => void;
+}
+
+// The reviewers the asks go to, in the order of the config, each with a provider of its own.
+type Reviewers = Pick<ReviewRun, 'config' | 'named'>;
+
+export function groupsOf(tools: Parameters<typeof providerOf>[0], { config, named }: Reviewers, asks: Ask[], env: RunTools['env']): Group[] {
+  const all = named === null ? [config] : [...named.values()];
+  return all.flatMap((one) => {
+    const own = asks.filter((ask) => ask.config === one);
+    return own.length === 0 ? [] : [{ config: one, provider: providerOf(tools, one, env), asks: own }];
+  });
 }
 
 type Doors = Pick<RunTools, 'record' | 'hide' | 'verdicts' | 'machine'>;
@@ -48,17 +59,17 @@ async function readyWriter(tools: Doors, { reviews, asks, roomOf }: ReviewsAsked
 
 // Asks the reviewer for every review given and records the answers. All that can be known to stand in the way is found before the first call, since a call is paid for.
 export async function askReviewer(tools: Doors, asked: ReviewsAsked): Promise<ReviewsMade> {
-  const { reviews, asks, provider, cap, env, again, roomOf, warn } = asked;
+  const { reviews, asks, groups, cap, env, again, roomOf, warn } = asked;
   const { law, config } = reviews;
   const signing = signerOf(tools.verdicts, law.signers, env[SIGNING_KEY] ?? '', again);
-  const blocked = preflight({ provider, config, cap, count: asks.length, again });
+  const blocked = preflight({ groups, config, cap, count: asks.length, again });
   if ('problem' in signing) throw new Stop([...blocked, signing.problem]);
   if (blocked.length > 0) throw new Stop(blocked);
   const writer = await readyWriter(tools, asked, signing.signer);
-  warn?.(`lawcheck: ${plural(asks.length, 'reviewer call')} to ${config.provider}`);
-  const options = { cap, parallel: config.parallel, timeoutSeconds: config.timeout };
+  for (const group of groups) warn?.(`lawcheck: ${plural(group.asks.length, 'reviewer call')} to ${labelOf(group.config)}`);
+  const ready = groups.map((group) => ({ ...group, provider: present(group.provider) }));
   try {
-    const calls = await callAll(tools, { asks, provider: present(provider), writer, options });
+    const calls = await callAll(tools, { groups: ready, writer, options: { cap } });
     return { ...calls, passesRecorded: writer.added };
   } catch (error) {
     if (!(error instanceof Unwritable)) throw error;

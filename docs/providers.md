@@ -127,6 +127,8 @@ reviewer:
 
 ## Over HTTP
 
+A repository with [several reviewers](config.md#several-reviewers) can give each name an address of its own, `LAWCHECK_REVIEWER_ENDPOINT_<NAME>`, and a key, `LAWCHECK_REVIEWER_KEY_<NAME>`.
+
 With `LAWCHECK_REVIEWER_ENDPOINT` set, Lawcheck sends the requests of all five HTTP providers to the address in that variable, in place of their own. The variable holds an `http:` or `https:` address. Lawcheck refuses an address with a user, a password, a query or a fragment. Lawcheck drops the `/` at the end of the address, if there is one. Then it adds the path of the provider:
 
 - `openai` and `openai-compatible` add `/chat/completions`. A server that answers under `/v1` takes an address that ends with `/v1`;

@@ -35,8 +35,17 @@ export function forCommand(text: string, command: string): string {
   return `${text.slice(0, at)}then run lawcheck ${command} again${rest.startsWith(';') ? rest : ''}`;
 }
 
+// A symbol, so that what lists the places of the settings, and --json, pass over the names.
+export const SETTING_NAMES: unique symbol = Symbol('setting names');
+export type SettingNames = Partial<Record<string, string>>;
+
 // For each reviewer setting in force, the file or the variable that set it; a setting with no entry has its default.
-export type SettingPlaces = Partial<Record<string, string>>;
+export type SettingPlaces = Partial<Record<string, string>> & { [SETTING_NAMES]?: SettingNames };
+
+// The setting of a key as a file writes it: reviewer.<key> for the single reviewer, another name for a reviewer with a name.
+export function settingName(key: string, from: SettingPlaces | undefined): string {
+  return from?.[SETTING_NAMES]?.[key] ?? `reviewer.${key}`;
+}
 
 export interface Place {
   // Who takes a step on the setting: the files are the user's, and so are the limits of calls and of a prompt's size, which are money; another variable is the reader's own.
@@ -50,7 +59,7 @@ export function placeOfSetting(key: string, from: SettingPlaces | undefined, not
     const costsMoney = key === 'max_calls' || key === 'max_chars';
     return { ask: costsMoney ? 'ask the user to ' : '', name: `${set}${note}` };
   }
-  return { ask: 'ask the user to ', name: `reviewer.${key}${note} in ${set ?? CONFIG}` };
+  return { ask: 'ask the user to ', name: `${settingName(key, from)}${note} in ${set ?? CONFIG}` };
 }
 
 export function raiseStep(key: string, from: SettingPlaces | undefined, note = ''): string {

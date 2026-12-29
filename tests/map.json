@@ -346,7 +346,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/config.test.ts"
+    "tests/unit/config.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/adapters/git/blobs.ts": [
     "tests/acceptance/law-change.test.ts",
@@ -795,7 +796,8 @@
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
     "tests/unit/providers-index.test.ts",
-    "tests/acceptance/antigravity.test.ts"
+    "tests/acceptance/antigravity.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/adapters/providers/ollama.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -857,7 +859,8 @@
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
     "tests/unit/providers-program.test.ts",
-    "tests/acceptance/antigravity.test.ts"
+    "tests/acceptance/antigravity.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/adapters/providers/program.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -1440,7 +1443,8 @@
     "tests/acceptance/stability.test.ts",
     "tests/security/key-everywhere.test.ts",
     "tests/security/key-forms.test.ts",
-    "tests/security/secrets.test.ts"
+    "tests/security/secrets.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/app/run.ts": [
     "tests/unit/run.test.ts",
@@ -1528,7 +1532,8 @@
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
     "tests/unit/check.test.ts",
-    "tests/acceptance/crash-beside.test.ts"
+    "tests/acceptance/crash-beside.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/commands/check/front.ts": [
     "tests/acceptance/changes.test.ts",
@@ -1672,7 +1677,8 @@
     "tests/environments/git-faults.test.ts",
     "tests/environments/refusal.test.ts",
     "tests/unit/doctor.test.ts",
-    "tests/unit/limit-and-counts.test.ts"
+    "tests/unit/limit-and-counts.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/commands/doctor/readers.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -1695,7 +1701,8 @@
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
     "tests/environments/refusal.test.ts",
-    "tests/unit/doctor.test.ts"
+    "tests/unit/doctor.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/commands/doctor/rows.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -1706,7 +1713,8 @@
     "tests/environments/ci-shapes.test.ts",
     "tests/environments/git-faults.test.ts",
     "tests/environments/refusal.test.ts",
-    "tests/unit/doctor.test.ts"
+    "tests/unit/doctor.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/commands/explain/absent.ts": [
     "tests/acceptance/explain.test.ts",
@@ -1760,7 +1768,8 @@
     "tests/limits/internals.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/explain.test.ts"
+    "tests/unit/explain.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/commands/explain/tree.ts": [
     "tests/acceptance/explain-tree.test.ts",
@@ -1838,7 +1847,8 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/limits/findings.test.ts",
     "tests/limits/sizes.test.ts",
-    "tests/unit/try.test.ts"
+    "tests/unit/try.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/commands/try/script.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -1870,7 +1880,8 @@
     "tests/limits/sizes.test.ts",
     "tests/unit/try.test.ts",
     "tests/acceptance/law-from-a-folder.test.ts",
-    "tests/acceptance/rule-from-a-file.test.ts"
+    "tests/acceptance/rule-from-a-file.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/doors/disk.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -2002,7 +2013,8 @@
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/reviewer.test.ts",
-    "tests/unit/output.test.ts"
+    "tests/unit/output.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/judgement/old-findings.ts": [
     "tests/acceptance/old-findings.test.ts",
@@ -2026,7 +2038,8 @@
     "tests/acceptance/reviewer-companion.test.ts",
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
-    "tests/unit/lawchange.test.ts"
+    "tests/unit/lawchange.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/law/glob.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -2048,7 +2061,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/law.test.ts"
+    "tests/unit/law.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/law/languages.ts": [
     "tests/acceptance/language-on-type.test.ts",
@@ -2084,7 +2098,8 @@
     "tests/acceptance/reviewer-verdicts.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/law.test.ts"
+    "tests/unit/law.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/law/looser.ts": [
     "tests/acceptance/law-looser.test.ts"
@@ -2148,7 +2163,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/law.test.ts"
+    "tests/unit/law.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/law/read-types.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -2175,7 +2191,8 @@
     "tests/unit/setup-files.test.ts",
     "tests/unit/setup-rules.test.ts",
     "tests/unit/setup-base.test.ts",
-    "tests/unit/setup-targets.test.ts"
+    "tests/unit/setup-targets.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/law/typing.ts": [
     "tests/acceptance/changes.test.ts",
@@ -2186,7 +2203,8 @@
     "tests/unit/run-reads.test.ts"
   ],
   "src/core/law/versions.ts": [
-    "tests/acceptance/law-newer.test.ts"
+    "tests/acceptance/law-newer.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/report/codes.ts": [
     "tests/unit/codes.test.ts",
@@ -2233,7 +2251,8 @@
     "tests/unit/cli.test.ts",
     "tests/unit/doctor.test.ts",
     "tests/unit/limit-and-counts.test.ts",
-    "tests/unit/output.test.ts"
+    "tests/unit/output.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/report/paths.ts": [
     "tests/contract/docs-inventory.test.ts",
@@ -2292,7 +2311,8 @@
     "tests/acceptance/waiver-key.test.ts",
     "tests/limits/reviews.test.ts",
     "tests/limits/reviews-locks.test.ts",
-    "tests/unit/verdicts.test.ts"
+    "tests/unit/verdicts.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/review/spans.ts": [
     "tests/acceptance/reviewer.test.ts",
@@ -2358,7 +2378,8 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts",
-    "tests/unit/limit-and-counts.test.ts"
+    "tests/unit/limit-and-counts.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/settings/read-config.ts": [
     "tests/acceptance/base.test.ts",
@@ -2374,7 +2395,8 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts",
-    "tests/unit/limit-and-counts.test.ts"
+    "tests/unit/limit-and-counts.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/settings/reviewer.ts": [
     "tests/acceptance/base.test.ts",
@@ -2389,7 +2411,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/config.test.ts"
+    "tests/unit/config.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/settings/runners.ts": [
     "tests/acceptance/prime.test.ts",
@@ -2413,7 +2436,8 @@
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts",
     "tests/unit/limit-and-counts.test.ts",
-    "tests/acceptance/antigravity.test.ts"
+    "tests/acceptance/antigravity.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/settings/values.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -2427,7 +2451,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
-    "tests/unit/config.test.ts"
+    "tests/unit/config.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/core/text/escapes.ts": [
     "tests/acceptance/hostile.test.ts",
@@ -3009,7 +3034,8 @@
     "tests/acceptance/reviewer-companion.test.ts",
     "tests/acceptance/reviewer-signers.test.ts",
     "tests/acceptance/reviewer-order.test.ts",
-    "tests/unit/lawchange.test.ts"
+    "tests/unit/lawchange.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/steps/opening/commit-rules.ts": [
     "tests/acceptance/law-change.test.ts",
@@ -3038,7 +3064,8 @@
     "tests/unit/setup-files.test.ts",
     "tests/unit/setup-rules.test.ts",
     "tests/unit/setup-base.test.ts",
-    "tests/unit/setup-targets.test.ts"
+    "tests/unit/setup-targets.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/steps/opening/environment.ts": [
     "tests/environments/refusal.test.ts",
@@ -3098,7 +3125,8 @@
     "tests/acceptance/try-faults.test.ts",
     "tests/unit/check.test.ts",
     "tests/acceptance/law-from-a-folder.test.ts",
-    "tests/acceptance/rule-from-a-file.test.ts"
+    "tests/acceptance/rule-from-a-file.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/steps/opening/other-repositories.ts": [
     "tests/acceptance/targets.test.ts",
@@ -3228,7 +3256,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/reviewer.test.ts",
     "tests/unit/review.test.ts",
-    "tests/unit/run-reads.test.ts"
+    "tests/unit/run-reads.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/steps/running/portion/script-rules.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -3299,7 +3328,8 @@
     "tests/acceptance/reviewer-order.test.ts",
     "tests/acceptance/reviewer.test.ts",
     "tests/limits/reviews.test.ts",
-    "tests/limits/reviews-locks.test.ts"
+    "tests/limits/reviews-locks.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/steps/running/review-calls.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -3312,7 +3342,8 @@
     "tests/acceptance/guard-ids.test.ts",
     "tests/acceptance/reviewer.test.ts",
     "tests/unit/review.test.ts",
-    "tests/unit/run-reads.test.ts"
+    "tests/unit/run-reads.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ],
   "src/steps/running/review-passes.ts": [
     "tests/acceptance/reviewer-law.test.ts",
@@ -3456,5 +3487,21 @@
     "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts",
     "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/names.ts": [
+    "tests/acceptance/base.test.ts",
+    "tests/acceptance/http-providers.test.ts",
+    "tests/acceptance/http-answers.test.ts",
+    "tests/acceptance/http-keys.test.ts",
+    "tests/acceptance/paths.test.ts",
+    "tests/acceptance/reviewer-law.test.ts",
+    "tests/acceptance/reviewer-verdicts.test.ts",
+    "tests/acceptance/reviewer-companion.test.ts",
+    "tests/acceptance/reviewer-signers.test.ts",
+    "tests/acceptance/reviewer-order.test.ts",
+    "tests/limits/sizes.test.ts",
+    "tests/properties/law.test.ts",
+    "tests/unit/config.test.ts",
+    "tests/acceptance/reviewers.test.ts"
   ]
 }

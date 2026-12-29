@@ -8,8 +8,21 @@ import { lateBy } from '../harness/time.ts';
 
 type Job = Parameters<typeof callAll>[1];
 
-const call = (asks: Job['asks'], provider: Job['provider'], writer: Job['writer'], options: Job['options']) => callAll(tools, { asks, provider, writer, options });
-const preflight = preflightOf;
+type Asks = Job['groups'][number]['asks'];
+type Provider = Job['groups'][number]['provider'];
+type Options = { cap: number; parallel: number; timeoutSeconds?: number; resendDelayMs?: number };
+
+// One reviewer of a run, as a config with one `reviewer` gives it.
+function jobOf(asks: Asks, provider: Provider, writer: Job['writer'], { cap, parallel, timeoutSeconds = DEFAULT_CONFIG.timeout, resendDelayMs }: Options): Job {
+  const config = { ...DEFAULT_CONFIG, parallel, timeout: timeoutSeconds };
+  return { groups: [{ config, provider, asks }], writer, options: { cap, ...(resendDelayMs === undefined ? {} : { resendDelayMs }) } };
+}
+
+const call = (asks: Asks, provider: Provider, writer: Job['writer'], options: Options) => callAll(tools, jobOf(asks, provider, writer, options));
+
+type Checked = Omit<Parameters<typeof preflightOf>[0], 'groups'> & { provider: Parameters<typeof preflightOf>[0]['groups'][number]['provider'] };
+
+const preflight = ({ provider, ...rest }: Checked) => preflightOf({ groups: [{ config: rest.config, provider }], ...rest });
 
 const PASS = '{"verdict":"pass","findings":[]}';
 const FAIL = '{"verdict":"fail","findings":[{"line":1,"message":"m"}]}';
@@ -101,7 +114,7 @@ test('test 403: resends: after 2 seconds for a 429, at once for no answer, never
 test('test 411: a resend fits in the timeout of the first request, and gets only the time left', async () => {
   const seen: (number | undefined)[] = [];
   const machine = heldClock(tools.machine);
-  const call = (asked: Job['asks'], provider: Job['provider'], writer: Job['writer'], options: Job['options']) => callAll({ ...tools, machine }, { asks: asked, provider, writer, options });
+  const call = (asked: Asks, provider: Provider, writer: Job['writer'], options: Options) => callAll({ ...tools, machine }, jobOf(asked, provider, writer, options));
   const slow = (resend: 'after-2s' | 'at-once', ms: number) => ({
     ready: () => null,
     fix: () => '',

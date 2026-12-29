@@ -47,10 +47,10 @@ function present(name: string): string | null {
   return value === undefined || value === '' ? null : value;
 }
 
-const PROGRAMS = ['claude-code', 'codex', 'copilot-cli'];
+const PROGRAMS = ['claude-code', 'codex', 'copilot-cli', 'antigravity-cli'];
 const provider = present('LAWCHECK_STABILITY_PROVIDER') ?? 'openai-compatible';
 if (provider !== 'openai-compatible' && provider !== 'ollama' && !PROGRAMS.includes(provider)) {
-  stop(2, 'LAWCHECK_STABILITY_PROVIDER takes openai-compatible, ollama, claude-code, codex or copilot-cli');
+  stop(2, 'LAWCHECK_STABILITY_PROVIDER takes openai-compatible, ollama, claude-code, codex, copilot-cli or antigravity-cli');
 }
 const endpoint = PROGRAMS.includes(provider) ? null : present('LAWCHECK_REVIEWER_ENDPOINT');
 const model = present('LAWCHECK_STABILITY_MODEL');

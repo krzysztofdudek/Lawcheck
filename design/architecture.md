@@ -99,6 +99,7 @@ The first files of `src/core/` hold code that reads no disk, starts no process a
 | `src/core/settings/runners.ts` | the `runner` setting and the command each runner starts |
 | `src/core/settings/read-config.ts`, `src/core/settings/values.ts` | the entries of one config file, and their values |
 | `src/core/settings/layers.ts`, `src/core/settings/reviewer.ts` | the variables over `config.local.yaml` over `config.yaml`, and the check of the values in force |
+| `src/core/settings/names.ts` | the reviewers of `reviewers`: their layers by name, the default, and the address and key that go to each (decision 279) |
 | `src/core/uses/use.ts` | what a use is |
 | `src/core/uses/judge-uses.ts`, `src/core/uses/not-read.ts` | the findings and unresolved uses that `may_use` gives, and the files whose uses are not read |
 | `src/core/waivers/waivers.ts` | the waiver comments, the findings they cover, and the waivers a change adds |

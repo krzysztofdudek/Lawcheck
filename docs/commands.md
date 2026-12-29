@@ -262,7 +262,7 @@ A ref that names no commit, or a commit with no law at the place of the root, st
 
 ### --review
 
-With `--review`, Lawcheck asks the reviewer about each pair of a file and a reviewer rule that has no verdict and no cached failure. Lawcheck records each pass in `.lawcheck/verdicts` ([Reviewer rules](reviewer-rules.md)). Before the first call, it prints `lawcheck: N reviewer calls to <provider>` on standard error.
+`--review` asks the reviewer about each pair of a file and a reviewer rule with no verdict and no cached failure, and records each pass in `.lawcheck/verdicts` ([Reviewer rules](reviewer-rules.md)). Before the first call, it prints `lawcheck: N reviewer calls to <provider>` on standard error ([per name](config.md#several-reviewers)).
 
 ### --again
 
@@ -500,7 +500,7 @@ usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 
 `doctor` says what is wrong with this setup, with one next step for each problem. It writes nothing. It works without a law, and outside git. It opens no connection unless you pass `--reviewer`, with one exception. With the provider `ollama` and a reviewer rule in the law, `doctor` asks the server for its version without the flag.
 
-On an environment that Lawcheck refuses, `doctor` prints the refusal above its ten checks and exits 2. Only `--permission` in `NODE_OPTIONS` stops it with no check ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
+On an environment that Lawcheck refuses, `doctor` prints the refusal of every other command, then its ten checks, and exits 2. Only `--permission` in `NODE_OPTIONS` stops `doctor` at the refusal, with no check. A check that needs a failed check shows `skip` ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
 
 Run `doctor` after you install Lawcheck, after you change `.lawcheck/config.yaml`, and before you report a bug.
 

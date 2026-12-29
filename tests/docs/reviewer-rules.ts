@@ -14,6 +14,7 @@ const READ = 'tests/acceptance/docs.test.ts > test 129: every page holds what se
 
 export const claims: Claims = {
   'block 1 under "The rule file"': READ,
+  'block 1 under "A rule with its own reviewer"': 'tests/acceptance/reviewers.test.ts > test 2641: each rule reaches the reviewer it names, with its own address, key and model, and the default takes the rest',
   'block 1 under "Files for each judged file"': SCENARIO,
   'block 2 under "Files for each judged file"': SCENARIO,
   'block 1 under "The answer"': SCENARIO,

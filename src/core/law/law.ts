@@ -20,6 +20,8 @@ export interface Rule {
   context: ContextItem[] | null;
   contextLine: number | null;
   companion: ContextItem | null;
+  // The name under `reviewers` of the config that judges this rule; null for the default.
+  reviewer: { name: string; line: number } | null;
 }
 
 export interface TypeDef {
