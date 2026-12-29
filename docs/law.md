@@ -13,6 +13,7 @@ The law file holds at most 1 MiB, 10,000 rules and 1,000 types, subtypes include
 | `lawcheck` | top | `MAJOR.MINOR.PATCH`, required |
 | `required` | top | patterns of files that must have a type |
 | `ignored` | top | patterns of files that the law leaves out |
+| `data` | top | endings of data files |
 | `rules` | top | rule id to rule |
 | `types` | top | type id to root type |
 | `signers` | top | signer name to public key |
@@ -78,6 +79,10 @@ types:
 ## lawcheck
 
 `lawcheck` holds the version of the law's format, such as `0.1.0`. Lawcheck checks only that the value has the form `MAJOR.MINOR.PATCH`. It does not compare the value with its own version. `lawcheck init` writes the number of the Lawcheck that runs it, without the part after `-` of an alpha version. A law with an older number needs no edit.
+
+## data
+
+`data` adds endings to the built-in list of documents and data files, for which Lawcheck never gives [`uses-not-read`](languages.md#uses-not-read). Each item is a dot and an ending, such as `data: [".avsc", ".hbs"]`, in any case of its letters. An ending of a language that Lawcheck reads, such as `.ts`, is `law-invalid`, and so is a value that is no single ending, such as `.d.ts`. Lawcheck 0.2.0 and older stop on the key.
 
 ## required
 

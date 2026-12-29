@@ -178,6 +178,7 @@ The second note says what the change does to the law that judges it. A pull requ
 - a `may_use` list that lets a type use more, such as `widens may_use of the type library by command`, or `widens may_use of the type library to any file` when no list is left in force;
 - a type whose waivers Lawcheck reads again, such as `reads waivers in the type library`;
 - a pattern added to `required` or `ignored`, or taken off one, such as `adds src/gen/** to ignored`;
+- an ending added to `data` or taken off it, such as `adds .avsc to data`;
 - a signer added or removed, or the key of a signer changed, such as `adds the signer mallory`;
 - a type moved under another parent, or to the top of `types`;
 - a file of `.lawcheck/rules/`, or `.lawcheck/config.yaml`, added, removed or changed. The note names such a file by its path and not by what it does.

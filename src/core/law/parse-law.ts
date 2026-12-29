@@ -4,6 +4,7 @@ import { LAW_RULES, LAW_TYPES } from '../report/limits.js';
 import { count } from '../text/numbers.js';
 import { compileList } from './glob.js';
 import { ID, KEY_TEXT, TOP_KEYS } from './keys.js';
+import { READ_ENDINGS } from './languages.js';
 import { LawNodes } from './law-nodes.js';
 import type { Field } from './law-nodes.js';
 import type { Folders, Law, LawProblem, Rule, TypeDef } from './law.js';
@@ -45,6 +46,7 @@ class LawReader {
   private required = NO_FOLDERS;
   private ignored = NO_FOLDERS;
   private signers: Map<string, string> | null = null;
+  private data: string[] | null = null;
 
   constructor(private readonly nodes: LawNodes) {
     this.typeReader = new TypeReader(nodes);
@@ -64,8 +66,8 @@ class LawReader {
     if (!sawVersion) this.nodes.problem(1, "the law has no key 'lawcheck'");
     this.unknownNames();
     if (problems.length > 0) return { law: null, problems };
-    const { rules, types, required, ignored, signers } = this;
-    return { law: { rules, types, byId: this.typeReader.byId, required, ignored, signers }, problems: [] };
+    const { data, rules, types, required, ignored, signers } = this;
+    return { law: { data, rules, types, byId: this.typeReader.byId, required, ignored, signers }, problems: [] };
   }
 
   private readField(field: Field): void {
@@ -74,6 +76,7 @@ class LawReader {
     else if (key === 'required') this.required = this.folders(field);
     else if (key === 'ignored') this.ignored = this.folders(field);
     else if (key === 'signers') this.signers = this.readSigners(field);
+    else if (key === 'data') this.data = this.readData(field);
     else if (key !== 'rules' && key !== 'types') this.nodes.unknown(field, TOP_KEYS, 'at the top of the law');
     else if (!this.nodes.mapping(value, line, `'${key}'`)) return;
     else if (key === 'rules' && !this.tooMany(line, value.items.length, LAW_RULES, key)) this.rules = readRules(this.nodes, value);
@@ -89,6 +92,16 @@ class LawReader {
   private readVersion({ line, value }: Field): void {
     const version = this.nodes.string(value, line, "'lawcheck'");
     if (version !== null && !VERSION.test(version)) this.nodes.problem(line, `'lawcheck' is '${version}'; it takes MAJOR.MINOR.PATCH`);
+  }
+
+  private readData({ line, value }: Field): string[] | null {
+    const items = this.nodes.strings(value, line, "'data'");
+    if (items === null) return null;
+    for (const { text, line: at } of items) {
+      if (!/^\.[^./\\]+$/.test(text)) this.nodes.problem(at, `'data' takes endings such as '.avsc', and '${text}' is none`);
+      else if (READ_ENDINGS.includes(text.toLowerCase())) this.nodes.problem(at, `'data' names '${text}', an ending of a language Lawcheck reads`);
+    }
+    return items.map(({ text }) => text.toLowerCase());
   }
 
   private folders({ key, line, value }: Field): Folders {

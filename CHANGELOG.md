@@ -4,6 +4,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `data` at the top of the law adds your own endings to the list of data files, such as `data: [".avsc"]`, so `lawcheck check` no longer warns with `uses-not-read` for them (`lawcheck docs law`). `.prisma` is now on the built-in list.
+
 ## [0.2.0] - 2026-12-23
 
 0.2.0 reads the law, the settings and the recorded passes of 0.1.0, so the upgrade needs no new review. Three things change without a setting: the plugin of your agent no longer checks your code, an old finding in a file you edit no longer fails the check, and a `may_use` list now also holds for stylesheets, pages, Swift and shell scripts. `lawcheck docs upgrade` leads you through the upgrade in seven steps. The first three come before the install.

@@ -1,4 +1,4 @@
-export const TOP_KEYS = ['lawcheck', 'required', 'ignored', 'rules', 'types', 'signers'];
+export const TOP_KEYS = ['lawcheck', 'required', 'ignored', 'data', 'rules', 'types', 'signers'];
 export const RULE_KEYS = ['why', 'status', 'scope', 'context', 'companion'];
 export const TYPE_KEYS = ['about', 'paths', 'content', 'rules', 'types', 'may_use', 'waivers', 'language'];
 

@@ -1162,3 +1162,9 @@ Krzysztof asked on 2026-12-27 for the site and the pages of its tools to read as
 - **The tool's own end stays** above the footer, as a `section`, because the page has one `footer`.
 
 This ends the bar of the landing page with "Start", and the link "About Lawcheck" in the bar of the documentation. What it gives up: a change of the shared bars reaches these pages only when the files are copied again and a release or a deploy builds them. The headline of the landing page is a little smaller on a low, wide window, by what the two bars take.
+
+## 276. The law names the data files of its repository
+
+`data`, a key at the top of the law, adds endings to the built-in list of documents and data files, and `.prisma` joins that list. An ending of a language that Lawcheck reads is an error of the law, with its line. The key only adds. It stands in the law and not in the settings, because it decides what Lawcheck stays silent about, and a change of it is told with the other changes of the law.
+
+Why: a built-in list cannot know every data format, and a warning that can never be fixed in the code teaches its reader to skip warnings. Krzysztof said of the list on 2026-12-27 that it should be a list in the law and not fixed in the code.

@@ -44,6 +44,8 @@ export interface Folders {
 }
 
 export interface Law {
+  // The endings of 'data', in lower case, or null without the key.
+  data: string[] | null;
   rules: Map<string, Rule>;
   types: TypeDef[];
   byId: Map<string, TypeDef>;
