@@ -18,7 +18,21 @@ export interface Typings {
   after: { law: Law; typed: TypedFile[] };
 }
 
-function wider(old: TypeDef, now: TypeDef, { before, after }: Typings, oldType: Map<string, TypeDef>): string[] | 'any' {
+// The types the law of the base gave the files that a type or one below it holds now. Kept for each id, since many types share the ids of a list.
+function heldOnce({ before, after }: Typings): (id: string) => (TypeDef | undefined)[] {
+  const oldType = new Map(before.typed.map(({ path, type }) => [path, type]));
+  const found = new Map<string, (TypeDef | undefined)[]>();
+  return (id) => {
+    let held = found.get(id);
+    if (held === undefined) {
+      held = [...new Set(after.typed.filter((file) => allows([id], file.type)).map(({ path }) => oldType.get(path)))];
+      found.set(id, held);
+    }
+    return held;
+  };
+}
+
+function wider(old: TypeDef, now: TypeDef, { before, after }: Typings, heldOf: ReturnType<typeof heldOnce>): string[] | 'any' {
   const was = listInForce(old)?.list;
   if (was === undefined) return [];
   const is = listInForce(now)?.list;
@@ -27,8 +41,8 @@ function wider(old: TypeDef, now: TypeDef, { before, after }: Typings, oldType: 
   return is.filter((id) => {
     if (reached(before.law.byId.get(id)) || reached(after.law.byId.get(id))) return false;
     // A type split off a listed one holds files the old list already reached.
-    const held = after.typed.filter((file) => allows([id], file.type));
-    return held.length === 0 || held.some(({ path }) => !reached(oldType.get(path)));
+    const held = heldOf(id);
+    return held.length === 0 || held.some((type) => !reached(type));
   });
 }
 
@@ -36,7 +50,7 @@ function wider(old: TypeDef, now: TypeDef, { before, after }: Typings, oldType: 
 export function looserMoves(typings: Typings): Looser[] {
   const { before, after } = typings;
   const oldOf = new Map(before.typed.map((file) => [file.path, file]));
-  const oldType = new Map(before.typed.map(({ path, type }) => [path, type]));
+  const heldOf = heldOnce(typings);
   const moves = new Map<string, Looser>();
   const judged = new Map<string, Pick<Looser, 'lacks' | 'more'>>();
   for (const { path, type, rules } of after.typed) {
@@ -46,7 +60,7 @@ export function looserMoves(typings: Typings): Looser[] {
     let found = judged.get(key);
     if (found === undefined) {
       const lacks = old.rules.filter((rule) => !rules.includes(rule) && after.law.rules.has(rule));
-      judged.set(key, (found = { lacks, more: wider(old.type, type, typings, oldType) }));
+      judged.set(key, (found = { lacks, more: wider(old.type, type, typings, heldOf) }));
     }
     if (found.lacks.length === 0 && found.more.length === 0) continue;
     const move = moves.get(key) ?? { to: type.id, from: old.type.id, files: [], ...found };
