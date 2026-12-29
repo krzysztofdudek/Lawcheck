@@ -6,7 +6,7 @@ export type Files = Record<string, string>;
 
 export const lawOf = (rules: Record<string, string>, types: string): string => {
   const list = Object.entries(rules).map(([id, more]) => `  ${id}:\n    why: It holds.\n${more}`);
-  return `lawcheck: 0.1.0\nrules:\n${list.join('')}types:\n${types}`;
+  return `lawcheck: 0.2.0\nrules:\n${list.join('')}types:\n${types}`;
 };
 
 export const typeOf = (id: string, paths: string, rules: string[], more = ''): string =>

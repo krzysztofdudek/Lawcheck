@@ -202,6 +202,8 @@ test('R-126: a use that reaches a file that cannot be read fails only the file t
 
 test('R-127: a use that reaches a file that cannot be read leaves the resolver nothing half built, so a later file of the same read that reaches it too fails as it does alone, whichever rule asks first', async () => {
   const files: Record<string, string> = {
+    // Under pnpm Lawcheck itself reads every package.json for a name Runes calls outside, which would fail the later file whatever the resolver kept; a lockfile that sorts first ends that search.
+    'a/pnpm-lock.yaml': '',
     'pkgs/b/index.ts': 'export const s = 1;\n',
     'pkgs/b/package.json': '{ "name": "shared", "main": "index.ts" }',
     'pkgs/z/index.ts': 'export const o = 1;\n',
