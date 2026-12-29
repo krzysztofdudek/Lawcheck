@@ -63,7 +63,7 @@ $ lawcheck check --full
 
 ## 3. Prove it
 
-Make a folder outside the repository with `mktemp -d`, run `git init` in it, and copy the folder `.lawcheck/` into it. For each boundary, write there one file that breaks it, one right file beside it, and the files they use. Write one file in a folder no type takes. Then check each:
+Make a folder outside the repository with `mktemp -d`, run `git init` in it, and copy the folder `.lawcheck/` into it. For each boundary, write there one file that breaks it, one right file beside it, and the files they use. Write one file in a folder under the source folder that no type takes. Then check each:
 
 ```text
 $ lawcheck check src/rules/breaks.ts
