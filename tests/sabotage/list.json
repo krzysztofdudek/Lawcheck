@@ -1990,5 +1990,29 @@
     "find": "const advisoryReviewers = reviewed.every(",
     "replace": "const advisoryReviewers = reviewed.some(() => false) && reviewed.every(",
     "killedBy": "test 2567: with only advisory reviewer rules prime asks for no paid review of its own, and says a missing review blocks nothing"
+  },
+  {
+    "id": "guard-hook-without-lawcheck",
+    "promise": "test 2712",
+    "file": "src/commands/guard/texts.ts",
+    "find": "`  ${run} check --base \"$base\" || ${failed}`",
+    "replace": "`  command -v ${run.split(' ')[0]} > /dev/null || exit 0; ${run} check --base \"$base\" || ${failed}`",
+    "killedBy": "test 2712: a second run writes nothing and says the hook runs already, and a missing Lawcheck fails the commit"
+  },
+  {
+    "id": "guard-overrides-user-hooks",
+    "promise": "test 2716",
+    "file": "src/steps/opening/guards.ts",
+    "find": "if (setting !== null && !setting.own) return",
+    "replace": "if (setting !== null && !setting.own && folder === '') return",
+    "killedBy": "test 2716: a hooks folder the user set is left in force, and the lines it gets run only in a repository with a law"
+  },
+  {
+    "id": "guard-writes-over",
+    "promise": "test 2733",
+    "file": "src/adapters/disk/new-file.ts",
+    "find": "fd = openSync(path, 'wx', executable ? 0o777 : 0o666);",
+    "replace": "fd = openSync(path, 'w', executable ? 0o777 : 0o666);",
+    "killedBy": "test 2733: a lawcheck.yml that runs no check is left as it is, and so is a folder that is a link"
   }
 ]
