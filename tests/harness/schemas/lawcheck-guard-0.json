@@ -15,8 +15,8 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["place", "on", "file"],
-        "properties": { "place": { "enum": ["commit", "push", "ci"] }, "on": { "type": "boolean" }, "file": { "type": ["string", "null"] } }
+        "required": ["place", "on", "file", "unsure"],
+        "properties": { "place": { "enum": ["commit", "push", "ci"] }, "on": { "type": "boolean" }, "file": { "type": ["string", "null"] }, "unsure": { "type": ["string", "null"] } }
       }
     },
     "text": { "type": "string", "minLength": 1 },

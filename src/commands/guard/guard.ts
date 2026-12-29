@@ -45,11 +45,14 @@ function rowsOf({ tools }: CommandContext, repository: Repository): Row[] {
   const hooks = (['pre-commit', 'pre-push'] as const).map((hook, index): Row => {
     const state = hookState(tools, repository, hook);
     const place = index === 0 ? 'commit' : 'push';
-    if (state.state === 'off') return { place, on: false, file: null, idle: false };
-    return { place, on: state.state === 'on', file: state.file, idle: state.state === 'idle' };
+    if (state.state === 'off') return { place, on: false, file: state.unsure?.file ?? null, idle: false, unsure: state.unsure?.line ?? null };
+    return { place, on: state.state === 'on', file: state.file, idle: state.state === 'idle', unsure: null };
   });
   const ci = ciState(tools.disk, repository);
-  return [...hooks, { place: 'ci', on: ci.state === 'on', file: ci.state === 'on' ? ci.file : null, idle: false }];
+  const job: Row = ci.state === 'on'
+    ? { place: 'ci', on: true, file: ci.file, idle: false, unsure: null }
+    : { place: 'ci', on: false, file: ci.unsure?.file ?? null, idle: false, unsure: ci.unsure?.line ?? null };
+  return [...hooks, job];
 }
 
 function said(context: CommandContext, { place, law, on }: Asked): Said {

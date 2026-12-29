@@ -8,15 +8,18 @@ export interface Row {
   // The file that runs the check, or one that would and is not run.
   file: string | null;
   idle: boolean;
+  // The line of the file from which nobody can tell whether it runs the check.
+  unsure: string | null;
 }
 
 export type Said =
   | { kind: 'rows'; rows: Row[] }
   | { kind: 'already'; place: Place; file: string }
+  // add and the undo name each file as a shell in the folder of the command takes it.
   | { kind: 'idle'; file: string; fix: string }
   // A hook written, or git told where the hooks are, or both.
-  | { kind: 'hooked'; place: 'commit' | 'push'; wrote: string[]; set: boolean; there: string; add: string[]; executable: string | null }
-  | { kind: 'job'; laws: string; file: string; branch: string }
+  | { kind: 'hooked'; place: 'commit' | 'push'; wrote: string[]; typed: string[]; set: boolean; there: string; add: string[]; executable: string | null }
+  | { kind: 'job'; laws: string; file: string; typed: string; branch: string }
   | { kind: 'shown'; into: string; lines: string[] };
 
 const EACH: Record<Place, string> = { commit: 'each commit', push: 'each push', ci: 'each pull request' };
@@ -41,22 +44,23 @@ function nextOfRows(rows: Row[]): string | null {
 function rowLines(rows: Row[]): string[] {
   const on = rows.filter((row) => row.on);
   const first = on.length === 0 ? 'nothing runs lawcheck check by itself here' : `lawcheck check runs by itself here ${listed(on.map(({ place }) => WHEN[place]))}`;
-  const lines = rows.map(({ place, on: runs, file, idle }) => {
-    const state = runs ? `on   (${file})` : `off${idle ? `  (${file} runs lawcheck check, and git in this clone does not run it)` : ''}`;
+  const lines = rows.map(({ place, on: runs, file, idle, unsure }) => {
+    const why = idle ? `  (${file} runs lawcheck check, and git in this clone does not run it)` : '';
+    const state = unsure === null ? (runs ? `on   (${file})` : `off${why}`) : `not known  (${file}: ${unsure})`;
     return `${place.padEnd(8)}${state}`;
   });
   return [`lawcheck: ${first}`, '', ...lines];
 }
 
-function added(add: string[], wrote: string[]): string | null {
+function added(add: string[]): string | null {
   if (add.length === 0) return null;
-  const hooks = wrote.filter((file) => add.includes(file) && !file.endsWith('.gitattributes'));
+  const hooks = add.filter((file) => !/\.gitattributes'?$/.test(file));
   const plain = add.filter((file) => !hooks.includes(file));
   const steps = [...(plain.length === 0 ? [] : [`git add ${plain.join(' ')}`]), ...(hooks.length === 0 ? [] : [`git add --chmod=+x ${hooks.join(' ')}`])];
   return `${steps.join(', ')}, then commit ${add.length === 1 ? 'it' : 'them'}`;
 }
 
-function undoOf({ wrote, set }: Extract<Said, { kind: 'hooked' }>): string {
+function undoOf({ typed: wrote, set }: Extract<Said, { kind: 'hooked' }>): string {
   const unset = `git config --local --unset ${HOOKS_PATH}`;
   const remove = wrote.length === 0 ? '' : `delete ${listed(wrote)}`;
   return set ? [unset, ...(remove === '' ? [] : [remove])].join(', and ') : remove;
@@ -74,8 +78,8 @@ function hookedLines(said: Extract<Said, { kind: 'hooked' }>): string[] {
 function nextSaid(said: Said): string | null {
   if (said.kind === 'rows') return nextOfRows(said.rows);
   if (said.kind === 'idle') return said.fix;
-  if (said.kind === 'hooked') return added(said.add, said.wrote);
-  return said.kind === 'job' ? `commit ${said.file}` : null;
+  if (said.kind === 'hooked') return added(said.add);
+  return said.kind === 'job' ? `commit ${said.typed}` : null;
 }
 
 function bodyOf(said: Said): string[] {
@@ -89,7 +93,7 @@ function bodyOf(said: Said): string[] {
     `wrote ${said.file}`,
     '',
     `GitHub blocks a merge on it only when the branch rules of ${said.branch} require the check named check.`,
-    `undo: delete ${said.file}`,
+    `undo: delete ${said.typed}`,
   ];
 }
 
@@ -119,7 +123,7 @@ export function guardJson(said: Said): string {
     state: stateOf(said),
     wrote: said.kind === 'hooked' ? said.wrote : said.kind === 'job' ? [said.file] : [],
     set: said.kind === 'hooked' && said.set ? `${HOOKS_PATH}=.githooks` : null,
-    ...(said.kind === 'rows' ? { places: said.rows.map(({ place, on, file }) => ({ place, on, file })) } : {}),
+    ...(said.kind === 'rows' ? { places: said.rows.map(({ place, on, file, unsure }) => ({ place, on, file, unsure })) } : {}),
     text: guardText(said),
     next: next === null ? null : { command, text: next },
   });

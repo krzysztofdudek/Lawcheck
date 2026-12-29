@@ -63,6 +63,7 @@ export function githubWorkflow(job: Job): string {
     '          MERGE_BASE: ${{ github.event.merge_group.base_sha }}',
     '          BEFORE: ${{ github.event.before }}',
     '        run: |',
+    '          set -e',
     '          case "$EVENT" in',
     '            pull_request) base="origin/$BASE_REF" ;;',
     '            merge_group) base="$MERGE_BASE" ;;',
@@ -109,12 +110,15 @@ export function gitlabJob(job: Job): string[] {
     '  script:',
     ...[fetch, ...installed(job)].map((line) => `    - ${line}`),
     '    - |',
+    '      set -e',
     ...scriptOf(job, GITLAB_BASE).map((line) => `      ${line}`),
   ];
 }
 
+// Azure Repos starts a pipeline for a pull request only through a branch policy, and its script step goes on after a line that fails.
 export function azureJob(job: Job): string[] {
   return [
+    '# Azure Repos: add this pipeline as a build validation policy of the target branch.',
     'pool:',
     '  vmImage: ubuntu-latest',
     'steps:',
@@ -124,6 +128,7 @@ export function azureJob(job: Job): string[] {
     '    inputs:',
     "      version: '24.x'",
     '  - script: |',
+    '      set -e',
     ...[...installed(job), ...scriptOf(job, AZURE_BASE)].map((line) => `      ${line}`),
   ];
 }

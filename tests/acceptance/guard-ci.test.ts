@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
-import { append, CLI, git, inTemp, lawcheck, newRepository, NO_CONSOLE, read, ROOT, write } from './helpers.ts';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+import { append, CLI, git, GIT_ENV, inTemp, lawcheck, newRepository, NO_CONSOLE, read, ROOT, write } from './helpers.ts';
 import { withPath, LAW, BREACH, PRE_COMMIT, shim, repository, commit, guard, switchOn, head } from './guard-shared.ts';
 
 const CI_PAGE = readFileSync(join(ROOT, 'docs', 'ci.md'), 'utf8');
@@ -102,7 +102,7 @@ test('test 2734: GitLab and Azure get the job printed and nothing written, and t
     const run = await guard(gitlab, ['ci', '--law', 'both']);
     assert.equal(run.code, 0);
     assert.equal(head(run.stdout), 'lawcheck: wrote nothing; add this job to .gitlab-ci.yml');
-    assert.match(run.stdout, /\n {4}- \|\n {6}base="origin\/\$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"\n/);
+    assert.match(run.stdout, /\n {4}- \|\n {6}set -e\n {6}base="origin\/\$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"\n/);
     assert.equal(git(gitlab, 'status', '--porcelain'), '');
     const azure = repository(join(dir, 'az'));
     git(azure, 'remote', 'add', 'origin', 'https://dev.azure.com/org/project/_git/repo');
@@ -129,4 +129,66 @@ test('test 2740: the doctor row is a note with nothing, ok with a hook and a job
     const init = await lawcheck(empty, ['init']);
     assert.match(init.stdout, /\nNothing runs lawcheck check by itself yet: once the law has types, run lawcheck guard\.\nnext: /);
     assert.equal(await row(empty), 'skip  guard  the law has no types yet');
+  }));
+
+// The block a job runs, with the lines of its one list of steps joined, as a shell without -e gets it.
+function blockOf(text: string, start: RegExp): string {
+  const lines = text.split('\n');
+  const from = lines.findIndex((line) => start.test(line));
+  assert.ok(from >= 0, text);
+  const depth = lines[from + 1]!.length - lines[from + 1]!.trimStart().length;
+  const end = lines.findIndex((line, i) => i > from && line !== '' && !line.startsWith(' '.repeat(depth)));
+  return lines.slice(from + 1, end < 0 ? undefined : end).map((line) => line.slice(depth)).join('\n');
+}
+
+const BLOCKS: [service: string, start: RegExp][] = [['github', /run: \|$/], ['gitlab', /- \|$/], ['azure', /- script: \|$/]];
+
+test('test 2744: the block of each job for both laws stops by itself when the first check fails, in a shell without -e', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir, {});
+    // The first check fails and the one by the law of the base passes.
+    write(dir, 'bin/lawcheck', '#!/bin/sh\ncase "$*" in *--law-from*) exit 0 ;; esac\nexit 1\n');
+    write(dir, 'bin/npm', '#!/bin/sh\nexit 0\n');
+    for (const name of ['lawcheck', 'npm']) chmodSync(join(dir, 'bin', name), 0o755);
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    for (const [service, start] of BLOCKS) {
+      const run = await guard(repo, ['ci', '--law', 'both', '--on', service], service === 'github' ? ['.github/workflows/lawcheck.yml', '.github/'] : []);
+      const text = service === 'github' ? read(repo, '.github/workflows/lawcheck.yml') : run.stdout;
+      write(dir, `${service}.sh`, `${blockOf(text, start)}\n`);
+      const env = { ...GIT_ENV, PATH: `${join(dir, 'bin')}${delimiter}${GIT_ENV.PATH ?? ''}`, EVENT: 'pull_request', BASE_REF: 'main', SYSTEM_PULLREQUEST_TARGETBRANCH: 'refs/heads/main', CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'main' };
+      if (service === 'github') rmSync(join(repo, '.github'), { recursive: true });
+      const ran = spawnSync('sh', [join(dir, `${service}.sh`)], { cwd: repo, env, encoding: 'utf8' });
+      assert.equal(ran.status, 1, `${service}: ${ran.stdout}${ran.stderr}`);
+    }
+  }));
+
+test('test 2745: doctor and guard say that it is not known where a line may or may not run the check, show the line, and never say ok', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir, { '.husky/pre-commit': 'if [ -n "$CI" ]; then\n  lawcheck check\nfi\n' });
+    const alone = await guard(repo);
+    assert.match(alone.stdout, /^commit  not known  \(\.husky\/pre-commit: lawcheck check|^commit  not known  \(\.husky\/pre-commit: /m);
+    const doctor = await lawcheck(repo, ['doctor']);
+    assert.match(doctor.stdout, /^note  guard  it is not known whether \.husky\/pre-commit runs lawcheck check, by the line: /m);
+    const commit = await guard(repo, ['commit']);
+    assert.equal(commit.code, 2);
+    assert.match(commit.stdout, /it is not known whether it runs lawcheck check already, by the line: /);
+  }));
+
+test('test 2746: a hook of git that does not name lefthook does not make its file run, and a lefthook file with the hook already gets the lines that go under it', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir, { 'lefthook.yml': 'pre-commit:\n  commands:\n    lawcheck:\n      run: lawcheck check\n' });
+    write(repo, '.git/hooks/pre-commit', '#!/bin/sh\necho mine\n');
+    chmodSync(join(repo, '.git/hooks/pre-commit'), 0o755);
+    assert.match((await guard(repo)).stdout, /^commit  off  \(lefthook\.yml runs lawcheck check, and git in this clone does not run it\)/m);
+    write(repo, 'lefthook.yml', 'pre-commit:\n  commands:\n    lint:\n      run: eslint .\n');
+    const added = await guard(repo, ['commit']);
+    assert.match(added.stdout, /add this command under commands of pre-commit in lefthook\.yml:\n\n {4}lawcheck:\n {6}run: /);
+  }));
+
+test('test 2747: from a folder below the top, the next command and the undo name each file as that folder reaches it, quoted', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir, { 'my docs/a.md': '# A\n' });
+    const run = await switchOn(join(repo, 'my docs'));
+    assert.match(run.stdout, /^next: git add \.\.\/\.githooks\/\.gitattributes, git add --chmod=\+x \.\.\/\.githooks\/pre-commit, then commit them$/m);
+    assert.match(run.stdout, /delete \.\.\/\.githooks\/pre-commit and \.\.\/\.githooks\/\.gitattributes$/m);
   }));

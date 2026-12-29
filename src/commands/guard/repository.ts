@@ -10,7 +10,7 @@ import type { Judged, Launcher } from './texts.js';
 export function repositoryAt({ cwd, tools }: CommandContext): Repository {
   const root = locate(tools, cwd);
   requireGit(tools.git, root);
-  return repositoryOf(tools, root);
+  return repositoryOf(tools, root, cwd);
 }
 
 export function launcherOf({ tools: { disk } }: CommandContext, { top, root }: Repository): Launcher {

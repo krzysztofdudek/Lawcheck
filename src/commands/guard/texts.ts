@@ -1,5 +1,6 @@
 import { isRunner, RUNNER_COMMANDS, runnerLine } from '../../core/settings/runners.js';
-import type { Hook, HookTool, Repository } from '../../steps/opening/guards.js';
+import { shWord } from '../../core/settings/shell-words.js';
+import type { Hook, HookTool } from '../../steps/opening/guards.js';
 
 // What a hook or a job starts Lawcheck with.
 export interface Launcher {
@@ -20,10 +21,6 @@ export function namesLawcheck(manifest: Record<string, unknown>): boolean {
     const list = manifest[key];
     return typeof list === 'object' && list !== null && Object.hasOwn(list, 'lawcheck');
   });
-}
-
-export function shWord(word: string): string {
-  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 }
 
 export interface Judged {
@@ -83,10 +80,19 @@ function toolCommand({ launcher, base, prefix }: Judged): string {
   return prefix === '' ? check : `cd ${shWord(prefix)} && ${check}`;
 }
 
-export function toolLines(tool: HookTool, hook: Hook, judged: Judged): string[] {
+// What a lefthook file holds under the hook already: nothing, a map of commands or a list of jobs.
+export type Held = 'nothing' | 'hook' | 'commands' | 'jobs';
+
+function lefthookLines(hook: Hook, command: string, held: Held): string[] {
+  if (held === 'jobs') return ['    - name: lawcheck', `      run: ${command}`];
+  const lines = [`${hook}:`, '  commands:', '    lawcheck:', `      run: ${command}`];
+  return held === 'nothing' ? lines : lines.slice(held === 'hook' ? 1 : 2);
+}
+
+export function toolLines(tool: HookTool, hook: Hook, judged: Judged, held: Held = 'nothing'): string[] {
   if (tool === 'husky') return pastedLines(hook, judged);
   const command = toolCommand(judged);
-  if (tool === 'lefthook') return [`${hook}:`, '  commands:', '    lawcheck:', `      run: ${command}`];
+  if (tool === 'lefthook') return lefthookLines(hook, command, held);
   const entry = judged.prefix === '' ? command : `sh -c ${shWord(command)}`;
   return [
     '  - repo: local',

@@ -3,12 +3,12 @@ import { errorItem, fileUnwritable, codeOf, Stop } from '../../core/report/error
 import { thenAgain } from '../../core/report/next-steps.js';
 import { named } from '../../core/text/escapes.js';
 import type { Said } from '../../output/guard.js';
-import { hookState, OWN_FOLDER, shownIn } from '../../steps/opening/guards.js';
+import { hookState, OWN_FOLDER, shownIn, textAt, typed } from '../../steps/opening/guards.js';
 import type { Hook, HookState, Repository, Spot } from '../../steps/opening/guards.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { judgedBy } from './repository.js';
 import { ATTRIBUTES_TEXT, hookScript, pastedLines, toolLines } from './texts.js';
-import type { Judged } from './texts.js';
+import type { Held, Judged } from './texts.js';
 
 const PLACE_OF: Record<Hook, 'commit' | 'push'> = { 'pre-commit': 'commit', 'pre-push': 'push' };
 
@@ -40,25 +40,40 @@ export function requireFolder({ tools: { disk } }: CommandContext, top: string, 
   throw standsInTheWay(`${named(folder)} is ${standing.link ? 'a symbolic link' : 'no folder'}, so Lawcheck wrote nothing`, thenAgain(`ask the user to make ${named(folder)} a folder`, 'guard'), []);
 }
 
-const TOOL_NEXT: Record<'husky' | 'lefthook' | 'pre-commit', (file: string, hook: Hook) => string> = {
-  husky: (file) => `add these lines to ${file}, after what it holds:`,
-  lefthook: (file, hook) => `add this command under ${hook} in ${file}:`,
-  'pre-commit': (file) => `add this hook to the list under repos in ${file}:`,
+function held({ tools: { disk } }: CommandContext, { top }: Repository, hook: Hook, file: string): Held {
+  const lines = (textAt(disk, join(top, file)) ?? '').split('\n');
+  const start = lines.findIndex((line) => line.startsWith(`${hook}:`));
+  if (start < 0) return 'nothing';
+  const end = lines.findIndex((line, index) => index > start && /^[\w-]+:/.test(line));
+  const part = lines.slice(start + 1, end < 0 ? lines.length : end);
+  if (part.some((line) => /^ +jobs:/.test(line))) return 'jobs';
+  return part.some((line) => /^ +commands:/.test(line)) ? 'commands' : 'hook';
+}
+
+const UNDER: Record<Held, (file: string, hook: Hook) => string> = {
+  nothing: (file) => `add these lines to ${file}:`,
+  hook: (file, hook) => `add these lines under ${hook} in ${file}:`,
+  commands: (file, hook) => `add this command under commands of ${hook} in ${file}:`,
+  jobs: (file, hook) => `add this job under jobs of ${hook} in ${file}:`,
 };
 
-function hookThere(context: CommandContext, repository: Repository, hook: Hook, spot: Exclude<Spot, { kind: 'write' }>): Stop {
+function hookThere(context: CommandContext, repository: Repository, hook: Hook, spot: Exclude<Spot, { kind: 'write' }>, unsure: string | null): Stop {
   const judged: Judged = judgedBy(context, repository);
+  const file = named(typed(repository, spot.file));
+  const doubt = unsure === null ? '' : `; it is not known whether it runs lawcheck check already, by the line: ${unsure}`;
   if (spot.kind === 'husky' || spot.kind === 'lefthook' || spot.kind === 'pre-commit') {
-    return standsInTheWay(`${spot.kind} runs the hooks of this repository, so Lawcheck wrote nothing`, TOOL_NEXT[spot.kind](spot.file, hook), toolLines(spot.kind, hook, judged));
+    const part = spot.kind === 'lefthook' ? held(context, repository, hook, spot.file) : 'nothing';
+    const next = spot.kind === 'husky' ? `add these lines to ${file}, after what it holds:` : spot.kind === 'lefthook' ? UNDER[part](file, hook) : `add this hook to the list under repos in ${file}:`;
+    return standsInTheWay(`${spot.kind} runs the hooks of this repository, so Lawcheck wrote nothing${doubt}`, next, toolLines(spot.kind, hook, judged, part));
   }
   const exists = context.tools.disk.isThere(join(repository.top, spot.file));
   const script = pastedLines(hook, judged);
   const lines = spot.kind === 'theirs' ? onlyWithLaw(repository.prefix, script) : script;
-  const next = exists ? `add these lines to ${named(spot.file)}, after what it holds and before any line that exits:` : `write these lines to ${named(spot.file)} and make it executable:`;
+  const next = exists ? `add these lines to ${file}, after what it holds and before any line that exits:` : `write these lines to ${file} and make it executable:`;
   const message = spot.kind === 'theirs'
     ? `core.hooksPath is ${named(spot.folder)} for you or this machine, and setting it for this repository would switch those hooks off, so Lawcheck wrote nothing`
     : `${named(dirname(spot.file))} holds the hooks git runs here, so Lawcheck wrote nothing`;
-  return standsInTheWay(message, next, exists ? lines : ['#!/bin/sh', ...lines]);
+  return standsInTheWay(`${message}${doubt}`, next, exists ? lines : ['#!/bin/sh', ...lines]);
 }
 
 // A hook of a folder that serves every repository of the user must leave the others alone.
@@ -88,20 +103,21 @@ function writeHook(context: CommandContext, repository: Repository, hook: Hook, 
   const wrote: string[] = [];
   const script = hookScript(hook, judgedBy(context, repository));
   if (!writeNewFile(context, { full: spot.full, content: script, shown: spot.file, executable: true })) {
-    throw hookThere(context, repository, hook, { kind: 'file', file: spot.file });
+    throw hookThere(context, repository, hook, { kind: 'file', file: spot.file }, null);
   }
   wrote.push(spot.file);
   const attributes = `${OWN_FOLDER}/.gitattributes`;
   if (inOwn && writeNewFile(context, { full: join(top, attributes), content: ATTRIBUTES_TEXT, shown: attributes })) wrote.push(attributes);
   if (spot.configure) configure(context, repository, wrote);
   const add = wrote.filter((file) => !file.startsWith('/') && !file.startsWith('.git/') && !context.tools.git.ignoresPath(top, file));
-  return { kind: 'hooked', place: PLACE_OF[hook], wrote, set: spot.configure, there: spot.file, add, executable: null };
+  const shown = (files: string[]): string[] => files.map((file) => typed(repository, file));
+  return { kind: 'hooked', place: PLACE_OF[hook], wrote, typed: shown(wrote), set: spot.configure, there: spot.file, add: shown(add), executable: null };
 }
 
 function switchOn(context: CommandContext, repository: Repository, hook: Hook, state: Extract<HookState, { state: 'idle' }>): Said {
   configure(context, repository, []);
-  const executable = context.tools.disk.isRunnable(state.full) ? null : shownIn(repository.top, state.full);
-  return { kind: 'hooked', place: PLACE_OF[hook], wrote: [], set: true, there: state.file, add: [], executable };
+  const executable = context.tools.disk.isRunnable(state.full) ? null : typed(repository, shownIn(repository.top, state.full));
+  return { kind: 'hooked', place: PLACE_OF[hook], wrote: [], typed: [], set: true, there: state.file, add: [], executable };
 }
 
 export function guardHook(context: CommandContext, repository: Repository, hook: Hook): Said {
@@ -109,6 +125,6 @@ export function guardHook(context: CommandContext, repository: Repository, hook:
   if (state.state === 'on') return { kind: 'already', place: PLACE_OF[hook], file: state.file };
   if (state.state === 'idle' && state.configure) return switchOn(context, repository, hook, state);
   if (state.state === 'idle') return { kind: 'idle', file: state.file, fix: state.fix };
-  if (state.spot.kind !== 'write') throw hookThere(context, repository, hook, state.spot);
+  if (state.spot.kind !== 'write') throw hookThere(context, repository, hook, state.spot, state.unsure?.line ?? null);
   return writeHook(context, repository, hook, state.spot);
 }

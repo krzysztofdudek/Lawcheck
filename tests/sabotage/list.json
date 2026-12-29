@@ -2062,5 +2062,29 @@
     "find": "return found.kind === 'resolved' ? found : null;",
     "replace": "return found.kind === 'resolved' && found.resolvedFile.startsWith(inFolder(member, '')) ? found : null;",
     "killedBy": "test 2573: under pnpm a member whose main lies outside its folder is judged by the file it names"
+  },
+  {
+    "id": "guard-azure-goes-on",
+    "promise": "test 2744",
+    "file": "src/commands/guard/workflow.ts",
+    "find": "'  - script: |',\n    '      set -e',",
+    "replace": "'  - script: |',",
+    "killedBy": "test 2744: the block of each job for both laws stops by itself when the first check fails, in a shell without -e"
+  },
+  {
+    "id": "guard-folder-by-part",
+    "promise": "test 2741",
+    "file": "src/core/settings/shell-check.ts",
+    "find": "if (walk.folder !== prefix) return",
+    "replace": "if (!walk.folder.includes(prefix)) return",
+    "killedBy": "test 2741: a shell text runs the check for a law only when a line really runs it there and its failure counts, and a doubt is said as one"
+  },
+  {
+    "id": "guard-stage-unread",
+    "promise": "test 2743",
+    "file": "src/core/settings/check-files.ts",
+    "find": "!listOf(stages).map(stageOf).includes(hook))",
+    "replace": "listOf(stages).length === 0)",
+    "killedBy": "test 2743: a hook of pre-commit counts for the stages it names, and one of lefthook for its own key"
   }
 ]

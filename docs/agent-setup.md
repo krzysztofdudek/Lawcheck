@@ -223,7 +223,7 @@ On a yes to **Who runs the check**, run `lawcheck guard commit`, `lawcheck guard
 
 Check that all four hold:
 
-- `lawcheck check --full --base HEAD` exits 0;
+- `lawcheck check --full --base HEAD` exits 0, with no `--base` before a first commit;
 - `lawcheck doctor` exits 0;
 - `git status --short` lists files under `.lawcheck/` and nothing else, apart from what `lawcheck guard` wrote and what the user's install of Lawcheck changed;
 - the temporary folder of the measurement is deleted, with `rm -r` and its path.

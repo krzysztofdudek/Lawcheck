@@ -375,7 +375,8 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 | `places` | with `guard` alone, one entry for each of `commit`, `push` and `ci` |
 | `places.place` | the place of one entry |
 | `places.on` | whether it runs the check |
-| `places.file` | the file that runs it, or `null` |
+| `places.file` | the file that runs it or may run it, or `null` |
+| `places.unsure` | the line from which nobody can tell whether it runs the check, or `null` |
 | `text` | the text output of the command |
 | `next` | `command` and `text` of the step to take, or `null` |
 

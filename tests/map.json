@@ -3378,6 +3378,19 @@
   ],
   "src/steps/opening/guards.ts": [
     "tests/acceptance/guard-ci.test.ts",
-    "tests/acceptance/guard.test.ts"
+    "tests/acceptance/guard.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/shell-check.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/shell-words.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/check-files.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
   ]
 }

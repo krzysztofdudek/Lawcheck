@@ -128,7 +128,7 @@ interface Way {
 const HOOK = '#!/bin/sh\necho mine\n';
 const WAYS: Way[] = [
   { name: 'husky', files: { '.husky/pre-commit': 'npm test\n' }, message: 'husky runs the hooks of this repository, so Lawcheck wrote nothing', lines: 'next: add these lines to .husky/pre-commit, after what it holds:' },
-  { name: 'lefthook', files: { 'lefthook.yml': 'pre-commit:\n  commands: {}\n' }, message: 'lefthook runs the hooks of this repository, so Lawcheck wrote nothing', lines: 'next: add this command under pre-commit in lefthook.yml:' },
+  { name: 'lefthook', files: { 'lefthook.yml': 'pre-commit:\n  commands: {}\n' }, message: 'lefthook runs the hooks of this repository, so Lawcheck wrote nothing', lines: 'next: add this command under commands of pre-commit in lefthook.yml:' },
   { name: 'pre-commit', files: { '.pre-commit-config.yaml': 'repos: []\n' }, message: 'pre-commit runs the hooks of this repository, so Lawcheck wrote nothing', lines: 'next: add this hook to the list under repos in .pre-commit-config.yaml:' },
   { name: 'a hook of .git/hooks', files: {}, setup: (repo) => executable(repo, '.git/hooks/post-checkout'), message: '.git/hooks holds the hooks git runs here, so Lawcheck wrote nothing', lines: 'next: write these lines to .git/hooks/pre-commit and make it executable:' },
   { name: 'a folder of the repository', files: {}, setup: (repo) => { executable(repo, 'tools/pre-commit'); git(repo, 'config', 'core.hooksPath', 'tools'); }, message: 'tools holds the hooks git runs here, so Lawcheck wrote nothing', lines: 'next: add these lines to tools/pre-commit, after what it holds and before any line that exits:' },
@@ -245,7 +245,7 @@ test('test 2721: a tool whose file runs the check but is not installed is named 
     const cases: [string, Record<string, string>, string, string][] = [
       ['husky', { '.husky/pre-commit': 'npm run law\n', 'package.json': '{"scripts":{"law":"lawcheck check"}}\n' }, '.husky/pre-commit', 'npm install'],
       ['lefthook', { 'lefthook.yml': 'pre-commit:\n  commands:\n    law:\n      run: npx --no-install lawcheck check\n' }, 'lefthook.yml', 'lefthook install'],
-      ['pre-commit', { '.pre-commit-config.yaml': 'repos:\n  - repo: local\n    hooks:\n      - id: law\n        entry: lawcheck check\n' }, '.pre-commit-config.yaml', 'pre-commit install'],
+      ['pre-commit', { '.pre-commit-config.yaml': 'repos:\n  - repo: local\n    hooks:\n      - id: law\n        entry: lawcheck check\n        pass_filenames: false\n' }, '.pre-commit-config.yaml', 'pre-commit install'],
     ];
     for (const [name, files, file, install] of cases) {
       const repo = repository(join(dir, name), files);

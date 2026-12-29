@@ -539,7 +539,7 @@ The `node` line names the version of Node that runs Lawcheck. A code file is one
 | `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 18 grammars, which it loads |
 | `reviewer` | the reviewer rules, and whether the reviewer can be called |
 
-The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)).
+The `readers` check reads the uses of the files whose `may_use` list is in force, as `check --full` does. It takes about as long, and it writes no reader cache. When a reader consults a configuration file that does not parse, such as a `tsconfig.json` with a single-quoted key, the check shows `note`. One line under it names each such file ([A configuration file a reader cannot read](languages.md#a-configuration-file-a-reader-cannot-read)).
 
 Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `needs <check>`, when a check it needs did not pass. Lawcheck prints a `next:` line under each `note` and each `fail`.
 

@@ -17,6 +17,8 @@ A commit hook and a CI job together cover most cases. A hook stops a breach befo
 
 ## What guards the law now
 
+A hook or a job counts only when a line of it runs `lawcheck check` for this law and a failure of it counts. A mention in an `echo`, a comment or a name does not, and neither does a check followed by `|| true`. Where Lawcheck cannot tell, such as for a check inside a condition, `guard` and `doctor` say that it is not known and show the line.
+
 ```text
 $ lawcheck guard
 ```
@@ -50,6 +52,7 @@ next: git add .githooks/.gitattributes, git add --chmod=+x .githooks/pre-commit,
 
 - The hook judges the branch and not the commit: everything since the base, as the files lie on disk. A breach three commits back stops the next commit too.
 - The base is the one `.lawcheck/config.yaml` or `origin/HEAD` gives when you run the command, else `origin/` and the current branch. A repository without it judges a commit against its last commit, and before the first commit it judges every file.
+- The push hook checks the same: the files of the working tree, not the commits that are pushed. While `origin` has no base branch yet, it judges every file, so old findings stop the first push.
 - A hook never asks the reviewer, so it never pays for a model.
 - A missing Lawcheck stops the commit. The hook has no line that skips the check.
 - Git starts the hook with its own `sh` on Windows too. `.githooks/.gitattributes` keeps the line ends of the hook as LF.
@@ -86,7 +89,7 @@ $ lawcheck guard ci --law both
 | `base` | a breach of the law of the branch it goes into | a pull request that breaks a rule it adds |
 | `both` | both of those | nothing of them, at the cost of a second run |
 
-On GitHub, Lawcheck writes `.github/workflows/lawcheck.yml`, the workflow of [CI and git hooks](ci.md). GitHub blocks a merge on it only when the branch rules require the check named `check`. GitLab and Azure Pipelines keep every job in one file, so Lawcheck prints the job to add and writes nothing. Lawcheck takes the service from `--on`, else from `.gitlab-ci.yml`, `azure-pipelines.yml` or `.github/`, else from the host of `origin`.
+On GitHub, Lawcheck writes `.github/workflows/lawcheck.yml`, the workflow of [CI and git hooks](ci.md). GitHub blocks a merge on it only when the branch rules require the check named `check`. GitLab and Azure Pipelines keep every job in one file, so Lawcheck prints the job to add and writes nothing. Azure Repos runs that job for a pull request only through a branch policy of build validation, which you set on the target branch. Lawcheck takes the service from `--on`, else from `.gitlab-ci.yml`, `azure-pipelines.yml` or `.github/`, else from the host of `origin`.
 
 ## The question of a setup
 

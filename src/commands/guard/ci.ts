@@ -3,7 +3,7 @@ import { usage, Stop, errorItem } from '../../core/report/errors.js';
 import { thenRun } from '../../core/report/next-steps.js';
 import { named } from '../../core/text/escapes.js';
 import type { Said } from '../../output/guard.js';
-import { ciState, WORKFLOWS } from '../../steps/opening/guards.js';
+import { ciState, typed, WORKFLOWS } from '../../steps/opening/guards.js';
 import type { Repository } from '../../steps/opening/guards.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { standsInTheWay, requireFolder, writeNewFile } from './hooks.js';
@@ -62,7 +62,7 @@ function writeWorkflow(context: CommandContext, repository: Repository, job: Job
     const message = `${file} is there and does not run lawcheck check here, so Lawcheck wrote nothing`;
     throw standsInTheWay(message, `save this as ${named(other)}:`, text.trimEnd().split('\n'));
   }
-  return { kind: 'job', laws: LAWS_SAID[job.law], file, branch: job.branch };
+  return { kind: 'job', laws: LAWS_SAID[job.law], file, typed: typed(repository, file), branch: job.branch };
 }
 
 export function guardCi(context: CommandContext, repository: Repository, law: Law, on: Service | null): Said {
