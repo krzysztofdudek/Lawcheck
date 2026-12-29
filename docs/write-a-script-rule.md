@@ -69,6 +69,8 @@ A second rule imports `./lib/lines.mjs` in the same way. [Script rules](script-r
 
 A rule can read the file's [syntax tree](script-rules.md#the-syntax-tree) in place of its lines. The tree shows the code as the grammar of its language reads it, such as calls, names and comments. Before you write a rule that reads the tree, run `lawcheck explain <path> --tree` on a file of the rule's language. The command prints the node types and fields of that language's grammar. They differ between languages.
 
+Write a message that says how to fix the finding, since it is what the reader acts on. Where a rule can name the one good shape, let it demand that shape: a list of bad ones misses the next. A rule that needs a second file takes `scope: project` ([A rule about the whole project](#_14-write-a-rule-about-the-whole-project)).
+
 ## 4. See the files the rule binds
 
 A rule [binds](concepts.md#rule) the files of the types that list it.

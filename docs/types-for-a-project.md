@@ -237,6 +237,28 @@ The `matched` line names the pattern and the content that gave the file the type
 
 [The law file](law.md) describes every key of a type and every form of a pattern.
 
+## A type for the entry of a module
+
+Where every module has one file that others may use, give that file a type of its own, and the rest of the module another. A `may_use` list then allows the entry and forbids what lies behind it:
+
+```yaml
+types:
+  billing-entry:
+    about: What other modules may use of billing.
+    paths: ["src/billing/index.ts"]
+    may_use: [billing-entry, billing]
+  billing:
+    about: The rest of billing.
+    paths: ["src/billing/**", "!src/billing/index.ts"]
+    may_use: [billing, billing-entry]
+  orders:
+    about: Orders, which may use billing through its entry alone.
+    paths: ["src/orders/**"]
+    may_use: [orders, billing-entry]
+```
+
+With `required` set, `lawcheck doctor` counts the code files that have no type.
+
 ## If it goes wrong
 
 - Lawcheck prints `type-overlap` for two subtypes that match one file, such as `api` and `core`: add a `!` pattern to one of them, as [Leave the tests out of source](#_8-leave-the-tests-out-of-source) does.

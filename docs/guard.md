@@ -87,3 +87,11 @@ $ lawcheck guard ci --law both
 | `both` | both of those | nothing of them, at the cost of a second run |
 
 On GitHub, Lawcheck writes `.github/workflows/lawcheck.yml`, the workflow of [CI and git hooks](ci.md). GitHub blocks a merge on it only when the branch rules require the check named `check`. GitLab and Azure Pipelines keep every job in one file, so Lawcheck prints the job to add and writes nothing. Lawcheck takes the service from `--on`, else from `.gitlab-ci.yml`, `azure-pipelines.yml` or `.github/`, else from the host of `origin`.
+
+## The question of a setup
+
+A coding agent that writes a first law ends by asking this, in its own words and the user's language:
+
+> **Who runs the check**: nothing does it by itself yet. I recommend before each commit and in CI on each pull request. In CI the change is judged by its own law and by the law of the main branch, so nobody loosens the law together with the code that needs it: the looser law is merged first, the code after. Shall I set up both? You can also have only one, or none.
+
+With no remote there is no CI to set up yet, so it offers the hook alone, and names `lawcheck guard ci --law both` as a later step. When `lawcheck guard` alone shows that a hook or a job runs the check already, it says which, and offers only what is missing. A choice of the user about the law replaces `both`.

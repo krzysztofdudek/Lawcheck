@@ -33,6 +33,7 @@ const LIST = [
   '  write-a-reviewer-rule  Write a reviewer rule',
   '  adopt-in-an-existing-repository  Bring a law into an existing repository',
   '  agent-setup  Let a coding agent write the first law',
+  '  new-project  Set up Lawcheck before there is code',
   '  claude-code  Lawcheck in Claude Code',
   '  codex-cli  Lawcheck in Codex',
   '  copilot-cli  Lawcheck in GitHub Copilot CLI',
