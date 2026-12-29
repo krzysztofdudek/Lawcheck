@@ -76,7 +76,6 @@ function singleSettings(local: Layer | undefined, layers: Entries[], problems: S
     if (local.maxCalls !== null) {
       problems.push({ file: LOCAL_CONFIG, line: local.maxCalls.line, message: `'max_calls' goes with 'reviewers', and ${CONFIG} has none; set reviewer.max_calls` });
     }
-    if (problems.length > 0) return { problems };
   }
   return reviewerSettings(layered(layers), problems);
 }
