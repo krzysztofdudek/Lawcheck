@@ -62,18 +62,27 @@ function eventOf(line: string): Record<string, unknown> | null {
   }
 }
 
-// An agent with no tools still names the one a model asks for, so the step itself is what shows the attempt.
-function toolOf(event: Record<string, unknown>): string | null {
-  const step = event['event'] === 'step_update' ? fieldsOf(event['step_update']) : null;
-  if (step === null || (step['step_type'] !== 'tool' && step['tool_name'] === undefined && step['tool_info'] === undefined)) return null;
-  const name = step['tool_name'];
-  return typeof name === 'string' && name !== '' ? name : 'with no name';
+// The step types a review without a tool makes. agy 1.6.5 reports a call of finish or of ask_question as a type of its own with no tool
+// name, so a type that is not listed here is refused, whatever it is.
+const HARMLESS_STEPS: unknown[] = ['user_input', 'agent_response', 'error_message'];
+
+function shown(text: unknown, hide: Hide): string {
+  return typeof text === 'string' && text !== '' ? [...hide(text)].slice(0, SHOWN_NAME).join('') : 'with no name';
 }
 
-function tripped(tool: string, hide: Hide, from: SettingPlaces | undefined): Asked {
+// What the step did that a review never needs, or null for a harmless one.
+function refusedStep(event: Record<string, unknown>, hide: Hide): string | null {
+  if (event['event'] !== 'step_update') return null;
+  const step = fieldsOf(event['step_update']);
+  if (step !== null && (step['tool_name'] !== undefined || step['tool_info'] !== undefined)) return `started the tool ${shown(step['tool_name'], hide)}`;
+  const type = step?.['step_type'];
+  return HARMLESS_STEPS.includes(type) ? null : `reported a step of the type ${shown(type, hide)}`;
+}
+
+function tripped(did: string, from: SettingPlaces | undefined): Asked {
   const { ask, name } = placeOfSetting('provider', from);
   return {
-    failure: `agy started the tool ${[...hide(tool)].slice(0, SHOWN_NAME).join('')}, which a review never needs, so its answer is not used`,
+    failure: `agy ${did}, which a review never needs, so its answer is not used`,
     resend: false,
     fix: `${ask === '' ? 'ask the user to ' : ask}change ${name} to another reviewer, and report this at ${ISSUES}`,
   };
@@ -82,8 +91,8 @@ function tripped(tool: string, hide: Hide, from: SettingPlaces | undefined): Ask
 export function antigravityWatch(hide: Hide, from?: SettingPlaces): (line: string) => Asked | null {
   return (line) => {
     const event = eventOf(line);
-    const tool = event === null ? null : toolOf(event);
-    return tool === null ? null : tripped(tool, hide, from);
+    const did = event === null ? null : refusedStep(event, hide);
+    return did === null ? null : tripped(did, from);
   };
 }
 
@@ -116,12 +125,15 @@ function newerThan(version: number[], needed: number[]): boolean {
   return at < 0 || (version[at] ?? 0) > (needed[at] ?? 0);
 }
 
+// Only a line that holds a version and nothing else counts, so a number in a notice beside it is never read as the program's own.
+const VERSION_LINE = /^(?:agy )?v?(\d+\.\d+\.\d+)$/;
+
 export function antigravityVersion(printed: string): Prepared {
-  const found = /(\d+)\.(\d+)\.(\d+)/.exec(printed);
   const fix = 'ask the user to run agy update';
-  if (found === null) return { failure: 'agy --version printed no version', resend: false, fix };
-  if (newerThan(found.slice(1).map(Number), NEEDED_VERSION.split('.').map(Number))) return { args: [] };
-  return { failure: `antigravity-cli needs agy ${NEEDED_VERSION} or later, and this is ${found[0]}`, resend: false, fix };
+  const [version, ...others] = printed.split('\n').flatMap((line) => VERSION_LINE.exec(line.trim())?.[1] ?? []);
+  if (version === undefined || others.length > 0) return { failure: 'agy --version does not say which version it is', resend: false, fix };
+  if (newerThan(version.split('.').map(Number), NEEDED_VERSION.split('.').map(Number))) return { args: [] };
+  return { failure: `antigravity-cli needs agy ${NEEDED_VERSION} or later, and this is ${version}`, resend: false, fix };
 }
 
 export function antigravityCli(config: ReviewerConfig, env: Env, run: OfRun): Provider {

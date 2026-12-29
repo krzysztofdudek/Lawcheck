@@ -34,6 +34,18 @@ test('test 2681: the answer is the response of a successful result, and a tool s
   assert.equal(agy.antigravityWatch(hide)(good), null);
 });
 
+test('test 2690: a step of any type but the three of a review without a tool refuses the answer: finish, unknown and a type agy does not have', () => {
+  const good = result({ status: 'SUCCESS', response: 'yes' });
+  const refused = (type: string) => ({ ...TRIPPED('x'), failure: `agy reported a step of the type ${type}, which a review never needs, so its answer is not used` });
+  for (const type of ['finish', 'unknown', 'invented_by_this_test']) {
+    assert.deepEqual(read(`${step(type)}\n${good}`), refused(type));
+    assert.deepEqual(agy.antigravityWatch(hide)(step(type)), refused(type));
+  }
+  assert.deepEqual(read(`${JSON.stringify({ event: 'step_update', step_update: {} })}\n${good}`), refused('with no name'));
+  assert.deepEqual(read(`${JSON.stringify({ event: 'step_update' })}\n${good}`), refused('with no name'));
+  for (const type of ['user_input', 'agent_response', 'error_message']) assert.equal(agy.antigravityWatch(hide)(step(type)), null, type);
+});
+
 test('test 2681: no result, an error status and a missing sign-in are failures with the words of agy', () => {
   const told = 'ask the user to do what agy says, such as signing in or setting reviewer.model in .lawcheck/config.yaml to a model agy has';
   assert.deepEqual(read(step('user_input')), { failure: 'agy ended without an answer', resend: false, fix: told });
@@ -48,7 +60,10 @@ test('test 2682: an agy older than the one the safety gate ran on is refused', (
   assert.equal(agy.NEEDED_VERSION, '1.6.5');
   for (const version of ['1.6.5\n', '1.6.6', '1.10.0', '2.0.0']) assert.deepEqual(agy.antigravityVersion(version), { args: [] });
   for (const version of ['1.2.16', '1.6.4', '0.9.9']) assert.deepEqual(agy.antigravityVersion(version), { failure: `antigravity-cli needs agy 1.6.5 or later, and this is ${version}`, resend: false, fix });
-  assert.deepEqual(agy.antigravityVersion('dev build'), { failure: 'agy --version printed no version', resend: false, fix });
+  const unclear = { failure: 'agy --version does not say which version it is', resend: false, fix };
+  for (const printed of ['dev build', '', 'update 1.7.0 is available', '1.2.16\n1.7.0']) assert.deepEqual(agy.antigravityVersion(printed), unclear, printed);
+  assert.deepEqual(agy.antigravityVersion('A new version 1.9.0 is available: run agy update\n1.2.16\n'), { failure: 'antigravity-cli needs agy 1.6.5 or later, and this is 1.2.16', resend: false, fix });
+  assert.deepEqual(agy.antigravityVersion('notice 0.1.0\r\nagy v1.6.5\r\n'), { args: [] });
 });
 
 test('test 2683: agy gets GEMINI_API_KEY, which gemini gets too, and no other sign-in variable', () => {

@@ -547,9 +547,17 @@
     "id": "agy-tool-step-passes",
     "promise": "test 2681",
     "file": "src/adapters/providers/antigravity-cli.ts",
-    "find": "return tool === null ? null : tripped(tool, hide, from);",
+    "find": "return did === null ? null : tripped(did, from);",
     "replace": "return null;",
     "killedBy": "test 2681: the answer is the response of a successful result, and a tool step anywhere refuses it"
+  },
+  {
+    "id": "agy-unknown-step-passes",
+    "promise": "test 2690",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "['user_input', 'agent_response', 'error_message'];",
+    "replace": "['user_input', 'agent_response', 'error_message', 'finish', 'unknown'];",
+    "killedBy": "test 2690: a step of any type but the three of a review without a tool refuses the answer: finish, unknown and a type agy does not have"
   },
   {
     "id": "gemini-policy-denies",

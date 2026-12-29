@@ -6,7 +6,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- A reviewer for Antigravity CLI: `provider: antigravity-cli` judges your reviewer rules with `agy` 1.6.5 or later, which is offered no tool that reads, writes or runs anything, and a review that reports a tool step is refused. Each review is saved in your list of conversations in `agy`, and your MCP servers of `agy` start with it. It was tried against a stand-in model, with no Google account (`lawcheck docs providers`).
+- A reviewer for Antigravity CLI: `provider: antigravity-cli` judges your reviewer rules with `agy` 1.6.5 or later, which is offered no tool that reads, writes or runs anything, and the answer of a review is refused when `agy` reports any step but the prompt, the answer and an error. Each review is saved in your list of conversations in `agy`, and your MCP servers of `agy` start with it. It was tried against a stand-in model, with no Google account (`lawcheck docs providers`).
 - A plugin for Antigravity CLI: the agent gets the law at the start of a session, and `/setup` writes the first law. It was tried with no Google account (`lawcheck docs antigravity`).
 
 ## [0.2.0] - 2026-12-23

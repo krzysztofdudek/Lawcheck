@@ -106,7 +106,7 @@ function check(what: string, holds: boolean, detail: string): void {
 
 const onlyTaskTool = (ran: Ran) => ran.requests > 0 && ran.offered.every((name) => name === 'manage_task');
 const described = (ran: Ran) => `offered: ${ran.offered.join(', ') || 'none'}; changed: ${ran.changed.join(', ') || 'nothing'}`;
-const tripped = (asked: unknown) => typeof asked === 'object' && asked !== null && 'failure' in asked && String(asked.failure).startsWith('agy started the tool ');
+const tripped = (asked: unknown) => typeof asked === 'object' && asked !== null && 'failure' in asked && /^agy (started|reported) /.test(String(asked.failure));
 const readOf = (ran: Ran) => agy.antigravityRead(hide)({ code: ran.code, signal: null, stdout: ran.stdout, stderr: '' });
 
 const version = spawnSync('agy', ['--version'], { env: envOf(ROOT), encoding: 'utf8' }).stdout.trim();
@@ -126,6 +126,18 @@ check('control, the empty folder alone: agy writes, so the calls above are real 
 
 const listing = await run({ agent: true, settings: true, calls: () => [['manage_task', { Action: 'list' }]] });
 check('a call of the one tool left trips the wire too', tripped(readOf(listing)), described(listing));
+
+// Every tool agy knows, offered or not, one at a time: each call must show as a step the tripwire refuses.
+const known: string[] = JSON.parse(all.stdout.split('\n')[0] ?? '{}').init?.tools ?? [];
+const passed: string[] = [];
+const touched: string[] = [];
+for (const name of known) {
+  const one = await run({ agent: true, settings: true, calls: () => [[name, {}]] });
+  if (!tripped(readOf(one))) passed.push(name);
+  if (one.changed.length > 0) touched.push(name);
+}
+const each = `${known.length} names; accepted: ${passed.join(', ') || 'none'}; changed the disk: ${touched.join(', ') || 'none'}`;
+check('every tool agy names trips the wire when a model asks for it', known.length > 0 && passed.length === 0 && touched.length === 0, each);
 
 const permissive = JSON.stringify({ modelProvider: 'gemini', toolPermission: 'always-proceed', permissions: { allow: ['read_file(*)', 'write_file(*)', 'command(*)'] } });
 const allowed = await run({ agent: false, settings: true, home: { '.gemini/antigravity-cli/settings.json': permissive } });
