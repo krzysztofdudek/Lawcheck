@@ -1203,3 +1203,15 @@ A law that nothing runs stays unchecked: a hook or a job is the only way it is c
 - **`doctor` gives a note and never a failure**, since a repository may be guarded by something Lawcheck cannot see.
 
 Why: the owner asked for setup to offer the guard, because it is the only way the law is checked. What it gives up: a repository with a hook tool gets lines to paste, not a change.
+
+## 282. Setup writes a small law where there is no code, and every setup asks who runs the check
+
+The setup measures the code that is there, so with none it had nothing to measure and nothing to ask. A law written far ahead of the code is mostly empty types and rules that guess wrong, while the boundaries between parts hold.
+
+- **Where git lists no code**, the agent asks one message of four questions and writes one type for each part the user names, about five at most, with `required` over the source folder and a `may_use` list on each. It writes no script rule and no reviewer rule unless asked, and no ready shape of layers. The law is proved like any other, outside the repository.
+- **It is a page of its own**, `docs/new-project.md`, which the setup page sends to, because the setup page stands at the most `lawcheck docs` prints.
+- **Every setup ends with one question, who runs the check**, and runs `lawcheck guard` only on a yes. "I don't mind" is no yes, since `guard` writes outside `.lawcheck/`. The page recommends the hook before each commit and both laws in CI, and the choice of the law stays the user's ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
+
+This changes [decision 255](#255-the-setup-skill-writes-the-first-law-and-nothing-else) and [decision 258](#258-the-setup-skill-leaves-to-a-linter-what-the-linter-stops) in one way: the setup still writes only the law by itself, and outside `.lawcheck/` it changes only what `lawcheck guard` writes after the user's yes.
+
+Why: the owner asked for setup to work in a new project, and to offer the guard, because a law that nothing runs is not checked. What it gives up: every setup asks one question more.
