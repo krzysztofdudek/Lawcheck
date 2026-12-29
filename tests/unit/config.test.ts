@@ -116,6 +116,7 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
     assert.deepEqual(readSettings(root, {}), {
       config: { ...DEFAULT_CONFIG, provider: 'openai', model: 'm', temperature: 0.5, timeout: 10, maxCalls: 3 },
       from: { provider: '.lawcheck/config.yaml', model: '.lawcheck/config.yaml', temperature: '.lawcheck/config.yaml', timeout: '.lawcheck/config.yaml', max_calls: '.lawcheck/config.yaml' },
+      named: null,
       base: null,
       memory: null,
     });
@@ -123,6 +124,7 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
     assert.deepEqual(readSettings(root, { LAWCHECK_REVIEWER_PARALLEL: '2', LAWCHECK_REVIEWER_MAX_CHARS: '' }), {
       config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', model: null, timeout: 10, parallel: 2, maxCalls: 7 },
       from: { provider: LOCAL, timeout: '.lawcheck/config.yaml', max_calls: LOCAL, parallel: 'LAWCHECK_REVIEWER_PARALLEL' },
+      named: null,
       base: null,
       memory: null,
     });
@@ -130,11 +132,12 @@ test('test 1390: each key comes from its variable, then config.local.yaml, then 
     assert.deepEqual(readSettings(root, env), {
       config: { provider: 'ollama', model: 'e', temperature: 0.25, timeout: 5, maxChars: 9, parallel: 4, maxCalls: 0 },
       from: { provider: 'LAWCHECK_REVIEWER_PROVIDER', model: 'LAWCHECK_REVIEWER_MODEL', temperature: 'LAWCHECK_REVIEWER_TEMPERATURE', timeout: 'LAWCHECK_REVIEWER_TIMEOUT', max_chars: 'LAWCHECK_REVIEWER_MAX_CHARS', max_calls: 'LAWCHECK_REVIEWER_MAX_CALLS' },
+      named: null,
       base: null,
       memory: null,
     });
     // The text of another commit stands in for the config.yaml on disk.
-    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL }, base: null, memory: null });
+    assert.deepEqual(readSettings(root, {}, null), { config: { ...DEFAULT_CONFIG, provider: 'copilot-cli', timeout: 300, parallel: 1, maxCalls: 7 }, from: { provider: LOCAL, max_calls: LOCAL }, named: null, base: null, memory: null });
     for (const [variable, value, message] of [
       ['LAWCHECK_REVIEWER_PROVIDER', 'copilot', /^the provider 'copilot' is unknown/],
       ['LAWCHECK_REVIEWER_MODEL', ' ', /^LAWCHECK_REVIEWER_MODEL takes a non-empty string/],
