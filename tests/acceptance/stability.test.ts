@@ -196,7 +196,7 @@ test('test 410: the measurement through ollama, codex and copilot-cli', async ()
     }
     const refused = await stability({ LAWCHECK_STABILITY_PROVIDER: 'gemini-cli', LAWCHECK_STABILITY_OUT: join(dir, 'none.json') });
     assert.equal(refused.code, 2);
-    assert.equal(refused.stderr, 'stability: LAWCHECK_STABILITY_PROVIDER takes openai-compatible, ollama, claude-code, codex or copilot-cli\n');
+    assert.equal(refused.stderr, 'stability: LAWCHECK_STABILITY_PROVIDER takes openai-compatible, ollama, claude-code, codex, copilot-cli or antigravity-cli\n');
     assert.ok(!existsSync(join(dir, 'none.json')));
   });
 });

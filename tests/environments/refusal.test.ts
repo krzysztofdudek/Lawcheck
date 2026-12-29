@@ -33,7 +33,7 @@ const COMMANDS: [string, string[]][] = [
 
 type Go = (argv: string[]) => Promise<Run>;
 
-// Every command refuses alike; doctor leads with the same line and still runs its nine rows, the row named failing with the refusal.
+// Every command refuses alike; doctor leads with the same line and still runs its ten rows, the row named failing with the refusal.
 async function refusedEverywhere(go: Go, message: string, next: string, row: 'node' | 'git'): Promise<void> {
   for (const [command, argv] of COMMANDS) {
     const run = await go(argv);
@@ -50,7 +50,7 @@ async function refusedEverywhere(go: Go, message: string, next: string, row: 'no
   const doctor = await go(['doctor']);
   const lines = doctor.stdout.split('\n');
   assert.equal(lines[0], `lawcheck: ERROR  ${message}`);
-  assert.equal(lines.filter((line) => /^(ok|note|fail|skip)  [a-z-]+  /.test(line)).length, 9, doctor.stdout);
+  assert.equal(lines.filter((line) => /^(ok|note|fail|skip)  [a-z-]+  /.test(line)).length, 10, doctor.stdout);
   const at = lines.indexOf(`fail  ${row}  ${message}`);
   assert.ok(at > 0, doctor.stdout);
   assert.equal(lines[at + 1], `  next: ${next.replace('then run lawcheck check', 'then run lawcheck doctor again')}`);
