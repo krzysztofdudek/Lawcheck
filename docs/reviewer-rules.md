@@ -30,7 +30,7 @@ rules:
     reviewer: careful
 ```
 
-The review hash holds the name when the rule writes one. Writing, changing or removing `reviewer` therefore asks for a new review of every file of the rule. Changing the model or provider under a name asks for none.
+The review hash holds the name when the rule writes one. After you write, change or remove `reviewer`, each file of the rule needs a review, unless it already has a pass under the new name. Changing the model or provider under a name asks for none.
 
 ## Files for each judged file
 

@@ -90,7 +90,7 @@ lawcheck: 12 reviewer calls to ollama (quick)
 lawcheck: 3 reviewer calls to claude-code (careful)
 ```
 
-A pass names no reviewer. Changing the model or the provider under a name, or the default, keeps every pass. Writing, changing or removing `reviewer` on a rule makes the passes of that rule count no more, also when the name is the default's, so `check --review` asks again for those files.
+A pass is held with the name its rule had, or with none. Changing the model or the provider under a name, or the default, keeps every pass. After you write, change or remove `reviewer` on a rule, `check --review` asks again for each of its files that has no pass under the new name, also when that name is the default's. A rule put back as it was counts its earlier passes again, as long as `.lawcheck/verdicts` holds them.
 
 Lawcheck 0.2.0 does not read `reviewers` and stops with `config-invalid`. Update Lawcheck on every machine and in CI before you write names.
 
@@ -104,14 +104,14 @@ One machine either has one reviewer for everything, or changes a name:
 | `max_calls` in `.lawcheck/config.local.yaml` | changes the shared limit |
 | `reviewer` in `.lawcheck/config.local.yaml`, or a variable such as `LAWCHECK_REVIEWER_PROVIDER` | stands over every name |
 
-A machine or a CI job set up with the variables of 0.2.0 therefore keeps working after a repository moves to names. `LAWCHECK_REVIEWER_MAX_CALLS`, or `reviewer.max_calls` of the local file, is the shared limit. A `model` given this way without a `provider` is `config-invalid` when the names differ in provider. `config.local.yaml` can add no name and cannot set `default_reviewer`, because the law must hold on every machine.
+A machine or a CI job whose variables name a provider and a model therefore keeps working after a repository moves to names. One that sets only an address, a key or a model may stop when the names differ in provider or address ([Addresses and keys by name](#addresses-and-keys-by-name)). `LAWCHECK_REVIEWER_MAX_CALLS`, or `reviewer.max_calls` of the local file, is the shared limit. A `model` given this way without a `provider` is `config-invalid` when the names differ in provider. `config.local.yaml` can add no name and cannot set `default_reviewer`, because the law must hold on every machine.
 
 ### Addresses and keys by name
 
 Two variables take a name at the end, in capitals with `_` for `-`: `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>`, such as `LAWCHECK_REVIEWER_KEY_LONG_CONTEXT`. For that name they stand over the plain ones.
 
 - The plain `LAWCHECK_REVIEWER_ENDPOINT` serves the names without one of their own. When those names use more than one HTTP provider, it is `config-invalid`, because one address cannot serve two services.
-- The plain `LAWCHECK_REVIEWER_KEY` goes to the names that have no key of their own only while they all call one service at one address. When they do not, none of them gets it, and each needs its `LAWCHECK_REVIEWER_KEY_<NAME>` or the provider's own variable.
+- The plain `LAWCHECK_REVIEWER_KEY` goes to the names that would send it only while they all call one service at one address. `ollama`, a program, a name with a key of its own and a name that sends its provider's own variable would not send it, so they do not count. When the others differ, none of them gets it, and each needs its `LAWCHECK_REVIEWER_KEY_<NAME>` or the provider's own variable.
 
 Lawcheck hides every such key in its output and passes none of these variables to a program.
 
