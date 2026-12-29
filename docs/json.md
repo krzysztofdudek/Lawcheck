@@ -291,7 +291,9 @@ For the uses of a file, from `explain <path> --uses --json`, these fields follow
 | `uses.type` | the type of that file, or null |
 | `uses.verdict` | `allowed`, `forbidden` or `unresolved` |
 | `uses.reason` | `unfollowed`, `unowned` or null, for a use with no file |
-| `uses.candidates` | the files a use may name, each with `file` and `type`, or an empty list |
+| `uses.candidates` | the files a use may name, or an empty list |
+| `uses.candidates.file` | one such file |
+| `uses.candidates.type` | its type, or null |
 
 ## lawcheck-try/0
 
@@ -370,8 +372,10 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 | `state` | `off`, `on`, `written` when a file was written or git was set, or `shown` when the job was only printed |
 | `wrote` | the files that were written |
 | `set` | `core.hooksPath=.githooks` when the command set it, else `null` |
-| `places` | with `guard` alone, one entry for each of `commit`, `push` and `ci`: `place`, `on` and `file`, the file that runs the check, else `null` |
-| `places[].place`, `places[].on`, `places[].file` | the fields of one entry |
+| `places` | with `guard` alone, one entry for each of `commit`, `push` and `ci` |
+| `places.place` | the place of one entry |
+| `places.on` | whether it runs the check |
+| `places.file` | the file that runs it, or `null` |
 | `text` | the text output of the command |
 | `next` | `command` and `text` of the step to take, or `null` |
 

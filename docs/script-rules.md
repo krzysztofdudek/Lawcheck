@@ -89,7 +89,7 @@ src/run.ts  typescript  20 nodes, 12 named
 
 The rule above follows this tree. It takes the child in the field `function` of a `call_expression`. The `comment` holds `eval(y)` as text, so the rule reports nothing there.
 
-`explain --tree` stops at 12 levels and at 200 nodes. It says how many named nodes it left out. With `--json`, it gives every node, named or not, with the keys below. In place of `children`, each node in that output has `parent`: the index of its parent in the list, or null for the root. To see the tree of one construct, write it in a small file and explain that file. Git need not track the file. For a file with no tree, `explain --tree` prints the reason that the key `absent` gives below.
+`explain --tree` stops at 12 levels, saying how many named nodes lie below, and at 200 nodes, saying how many follow. With `--json`, it gives every node, named or not, with the keys below. In place of `children`, each node in that output has `parent`: the index of its parent in the list, or null for the root. To see the tree of one construct, explain a small file that holds it. Git need not track the file. For a file with no tree, `explain --tree` prints the reason that the key `absent` gives below.
 
 `await file.tree()` gives an object with three keys:
 

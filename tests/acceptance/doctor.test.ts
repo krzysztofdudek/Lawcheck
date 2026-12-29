@@ -341,7 +341,7 @@ test('test 140: the usage of the program and of each command', async () => {
     assert.equal(help.stdout.split('\n')[0], 'usage: lawcheck <command> [<arguments>] [--json]');
     assert.equal(help.code, 0);
     const firsts = block('usage-first-lines');
-    assert.equal(firsts.length, 7);
+    assert.equal(firsts.length, 8);
     for (const first of firsts) {
       const command = first.split(' ')[2]!;
       const result = await lawcheck(dir, [command, '--help']);

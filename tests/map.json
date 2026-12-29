@@ -2245,6 +2245,9 @@
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts"
   ],
+  "src/core/settings/pnpm-workspace.ts": [
+    "tests/acceptance/languages.test.ts"
+  ],
   "src/core/settings/layers.ts": [
     "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/base.test.ts",
@@ -2375,6 +2378,9 @@
     "tests/acceptance/paths.test.ts",
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
+  ],
+  "src/core/uses/node-builtins.ts": [
+    "tests/acceptance/languages.test.ts"
   ],
   "src/core/uses/judge-uses.ts": [
     "tests/acceptance/explain.test.ts",
@@ -3330,5 +3336,35 @@
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts",
     "tests/unit/readers.test.ts"
+  ],
+  "src/adapters/git/hooks.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/doctor/guards.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/ci.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/guard.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/hooks.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/repository.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/texts.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/workflow.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/output/guard.ts": [
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/steps/opening/guards.ts": [
+    "tests/acceptance/guard.test.ts"
   ]
 }
