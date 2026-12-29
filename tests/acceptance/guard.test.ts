@@ -21,7 +21,8 @@ const RULES = { '.lawcheck/law.yaml': LAW, '.lawcheck/rules/no-console.mjs': NO_
 const BREACH = 'console.log(a);\n';
 const PRE_COMMIT = '.githooks/pre-commit';
 const ATTRIBUTES = '.githooks/.gitattributes';
-const HOOK_FILES = [PRE_COMMIT, ATTRIBUTES, '.githooks/'];
+const CONFIG = '.git/config';
+const HOOK_FILES = [PRE_COMMIT, ATTRIBUTES, '.githooks/', CONFIG];
 
 // The lawcheck of the PATH of a hook: the built program, as a shim that a runner of global finds.
 function shim(dir: string, name = 'lawcheck'): string {
@@ -48,7 +49,7 @@ const commit = (repo: string, bin: string): { status: number | null; output: str
 };
 
 const guard = (cwd: string, args: string[] = [], writes: (string | RegExp)[] = []): Promise<Run> => lawcheck(cwd, ['guard', ...args], {}, { expect: { writes } });
-const switchOn = (cwd: string, place = 'commit'): Promise<Run> => guard(cwd, [place], place === 'commit' ? HOOK_FILES : ['.githooks/pre-push', ATTRIBUTES, '.githooks/']);
+const switchOn = (cwd: string, place = 'commit'): Promise<Run> => guard(cwd, [place], place === 'commit' ? HOOK_FILES : ['.githooks/pre-push', ATTRIBUTES, '.githooks/', CONFIG]);
 
 const head = (text: string): string => text.split('\n')[0]!;
 const hooksPath = (repo: string): string => spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], { cwd: repo, env: GIT_ENV, encoding: 'utf8' }).stdout.trim();
@@ -156,7 +157,7 @@ test('test 2714: in a second clone doctor notes the hook git does not read, and 
     git(dir, 'clone', '-q', repo, clone);
     const doctor = await lawcheck(clone, ['doctor']);
     assert.match(doctor.stdout, /^note  guard  \.githooks\/pre-commit runs lawcheck check, and git in this clone does not run it\n  next: ask the user, then run lawcheck guard commit$/m);
-    const run = await guard(clone, ['commit']);
+    const run = await guard(clone, ['commit'], [CONFIG]);
     assert.equal(run.stdout, `lawcheck: each commit now runs lawcheck check\nset git's core.hooksPath to .githooks in this clone; ${PRE_COMMIT} was there\nundo: git config --local --unset core.hooksPath\n`);
     assert.equal(git(clone, 'status', '--porcelain'), '');
     append(clone, 'src/core/a.ts', BREACH);
@@ -390,7 +391,8 @@ test('test 2731: the step of the written workflow, run as GitHub runs it for a p
     git(clone, 'commit', '-q', '-am', 'breach');
     const workflow = read(clone, WORKFLOW);
     const step = workflow.slice(workflow.indexOf('run: |\n') + 7).split('\n').map((line) => line.slice(10)).join('\n');
-    const run = spawnSync('sh', ['-e', '-c', step], { cwd: clone, env: { ...withPath(bin), EVENT: 'pull_request', BASE_REF: 'main' }, encoding: 'utf8' });
+    write(dir, 'step.sh', step);
+    const run = spawnSync('sh', ['-e', join(dir, 'step.sh')], { cwd: clone, env: { ...withPath(bin), EVENT: 'pull_request', BASE_REF: 'main' }, encoding: 'utf8' });
     assert.equal(run.status, 1, `${run.stdout}${run.stderr}`);
     assert.match(run.stdout, /no-console/);
   }));
