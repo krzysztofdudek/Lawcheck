@@ -11,7 +11,7 @@ import { fileJson, fileText } from '../../output/explain-file.js';
 import type { FileAnswer, Review } from '../../output/explain-file.js';
 import { folderJson, folderText, ruleJson, ruleText, typeJson, typeText } from '../../output/explain-law.js';
 import { treeJson, treeText } from '../../output/explain-tree.js';
-import { usesJson, usesText } from '../../output/explain-uses.js';
+import { listedJson, listedText } from '../../output/explain-uses.js';
 import { textFlag } from '../../steps/opening/args.js';
 import type { Arguments } from '../../steps/opening/args.js';
 import { isBehindLink, kindOfNamed, namedPath, otherRepositoryReason } from '../../steps/opening/named-path.js';
@@ -47,7 +47,7 @@ export async function explain(args: Arguments, context: CommandContext): Promise
     const { json, tools: { hide } } = context;
     if (asked.uses) {
       const found = await usesAnswer(context, present(asked.path));
-      return { code: 0, stdout: json ? usesJson(found) : usesText(found, hide) };
+      return { code: 0, stdout: json ? listedJson(found) : listedText(found, hide) };
     }
     if (!asked.tree) return { code: 0, stdout: await lawPart(asked, context) };
     const answer = await treeAnswer(context, present(asked.path));

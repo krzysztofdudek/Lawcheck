@@ -136,7 +136,7 @@ function findingLines(findings: Finding[], seen: Set<string>, shown: Shown): str
 }
 
 // Every error is printed, and first; warnings fill what is left of the limit.
-function printed(findings: Finding[], room: number): Finding[] {
+function withinLimit(findings: Finding[], room: number): Finding[] {
   const errors = findings.filter(({ severity }) => severity === 'error');
   const warnings = findings.filter(({ severity }) => severity !== 'error');
   return [...errors, ...warnings.slice(0, Math.max(0, room - errors.length))];
@@ -148,8 +148,8 @@ function reportText(report: Report, counts: Counts, next: Next | null, shown: Sh
   const lines = [headline(report, counts, shown)];
   if (report.note) lines.push(report.note);
   const limit = 50;
-  const own = printed(findings, limit);
-  const old = report.mode === 'full' ? printed(debt, limit - own.length) : [];
+  const own = withinLimit(findings, limit);
+  const old = report.mode === 'full' ? withinLimit(debt, limit - own.length) : [];
   const cut = findings.length - own.length + (report.mode === 'full' ? debt.length - old.length : 0);
   const more = `... ${plural(cut, 'more warning')} (--json lists all)`;
   const cutOwn = findings.length > own.length;

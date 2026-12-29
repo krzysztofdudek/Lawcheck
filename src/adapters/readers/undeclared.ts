@@ -16,7 +16,7 @@ const MANIFEST = 'package.json';
 const FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 const PACKAGE = /^(@[^/]+\/[^/]+|[^./#@][^/:]*)(\/|$)/;
 
-const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+const lastPart = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
 function manifestOf(text: string | undefined): object | null {
   if (text === undefined) return null;
@@ -30,11 +30,15 @@ function manifestOf(text: string | undefined): object | null {
 }
 
 function declares(manifest: object, name: string): boolean {
-  return Object.entries(manifest).some(([field, deps]: [string, unknown]) => FIELDS.includes(field) && typeof deps === 'object' && deps !== null && Object.hasOwn(deps, name));
+  return Object.entries(manifest).some(([field, deps]: [string, unknown]) => {
+    return FIELDS.includes(field) && typeof deps === 'object' && deps !== null && Object.hasOwn(deps, name);
+  });
 }
 
 function namesPnpm(manifest: object | null): boolean {
-  return Object.entries(manifest ?? {}).some(([field, value]: [string, unknown]) => field === 'packageManager' && typeof value === 'string' && value.startsWith('pnpm@'));
+  return Object.entries(manifest ?? {}).some(([field, value]: [string, unknown]) => {
+    return field === 'packageManager' && typeof value === 'string' && value.startsWith('pnpm@');
+  });
 }
 
 // Under pnpm, Runes binds a package of the repository only for a project that declares it, so an import that nothing declares reads as one from outside and no may_use list sees it. Such an import is asked again of a view with neither the lockfile nor the field that names pnpm.
@@ -62,7 +66,8 @@ export class Undeclared {
 
   private usesPnpm(): boolean {
     const { files, view } = this.project;
-    return (this.pnpm ??= files.some((path) => nameOf(path) === LOCK || (nameOf(path) === MANIFEST && namesPnpm(manifestOf(view.read(path))))));
+    const usedBy = (path: string) => lastPart(path) === LOCK || (lastPart(path) === MANIFEST && namesPnpm(manifestOf(view.read(path))));
+    return (this.pnpm ??= files.some(usedBy));
   }
 
   private isDeclared(name: string, from: string): boolean {
@@ -77,10 +82,10 @@ export class Undeclared {
 
   private newResolver(): ReturnType<Runes['makeResolver']> {
     const { root, files, view, ownerOf, runes } = this.project;
-    const listed = files.filter((path) => nameOf(path) !== LOCK);
+    const listed = files.filter((path) => lastPart(path) !== LOCK);
     const unnamed = listedFileView(listed, (path) => {
       const text = view.read(path);
-      if (nameOf(path) !== MANIFEST) return text;
+      if (lastPart(path) !== MANIFEST) return text;
       const manifest = manifestOf(text);
       return manifest === null || !namesPnpm(manifest) ? text : JSON.stringify({ ...manifest, packageManager: undefined });
     });

@@ -28,7 +28,7 @@ function useLine(use: ListedUse, shown: Shown): string {
   return `    ${use.line}  ${shown(use.what)}${targetPart(use, shown)}  ${verdict}`;
 }
 
-export function usesText({ path, type, chain, ignored, read, language, uses }: UsesOfFile, hide: Hide): string {
+export function listedText({ path, type, chain, ignored, read, language, uses }: UsesOfFile, hide: Hide): string {
   const shown = shownWith(hide);
   const lines = [shown(path)];
   if (type === null) lines.push(`  type:  none, so may_use restricts none of its uses${ignored ? ' (lawcheck explain says why)' : ''}`);
@@ -39,7 +39,11 @@ export function usesText({ path, type, chain, ignored, read, language, uses }: U
   return lines.join('\n') + '\n';
 }
 
-export function usesJson({ path, type, read, language, uses }: UsesOfFile): string {
+function listedDocument({ line, answer, what, file, type, verdict, reason, candidates }: ListedUse): object {
+  return { line, answer, what, file, type, verdict, reason, candidates };
+}
+
+export function listedJson({ path, type, read, language, uses }: UsesOfFile): string {
   return documentOf({
     schema: 'lawcheck-explain/0',
     subject: 'uses',
@@ -48,6 +52,6 @@ export function usesJson({ path, type, read, language, uses }: UsesOfFile): stri
     may_use: mayUseJson(type),
     read,
     language,
-    uses: uses.map(({ line, answer, what, file, type: of, verdict, reason, candidates }) => ({ line, answer, what, file, type: of, verdict, reason, candidates })),
+    uses: uses.map(listedDocument),
   });
 }

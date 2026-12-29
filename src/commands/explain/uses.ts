@@ -14,7 +14,7 @@ import { bytesOf, typeAll } from '../../steps/opening/work-files.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { chainOf } from './typed.js';
 
-function requirePlainFile(disk: DiskDoor, root: string, path: string, word: string): void {
+function requireReadable(disk: DiskDoor, root: string, path: string, word: string): void {
   const kind = kindOfNamed(disk, root, path, word);
   if (kind === null) throw usage(`the file '${word}' does not exist, so it has no uses`);
   if (kind === 'folder') throw usage(`explain --uses takes a file, and '${word}' is a folder`);
@@ -26,7 +26,7 @@ export async function usesAnswer({ cwd, tools }: CommandContext, word: string): 
   const opened = openLaw(tools, { cwd });
   const { root, law, listed, files, read } = opened;
   const path = namedPath({ tools, root, cwd, listed, word });
-  requirePlainFile(tools.disk, root, path, word);
+  requireReadable(tools.disk, root, path, word);
   if (!listed.has(path)) throw usage(`git ignores '${word}', so Lawcheck never reads it`);
   const bytes = bytesOf(read, path);
   if (isBinary(bytes)) throw usage(`'${word}' is binary, so Lawcheck reads no uses of it`);
@@ -34,8 +34,10 @@ export async function usesAnswer({ cwd, tools }: CommandContext, word: string): 
   const { typed } = typeAll(tools, opened);
   const typeOf = new Map(typed.map((file) => [file.path, file.type]));
   const type = typeOf.get(path) ?? null;
-  const reader = tools.readers.readerOf(path, text, tools.readers.siblingsOf(files), type === null ? null : (languageOf(type)?.language ?? null));
-  const known = { path, type, chain: type === null ? [] : chainOf(type), ignored: law.ignored.matches(path) || walkPath(law.types, path, text).stop.length > 1 };
+  const declared = type === null ? null : (languageOf(type)?.language ?? null);
+  const reader = tools.readers.readerOf(path, text, tools.readers.siblingsOf(files), declared);
+  const ignored = law.ignored.matches(path) || walkPath(law.types, path, text).stop.length > 1;
+  const known = { path, type, chain: type === null ? [] : chainOf(type), ignored };
   if (!reader.reader) return { ...known, read: false, language: null, uses: [] };
   const open = tools.readers.open({ root, files, read, typed, cacheWrites: false });
   open.expectUses([path]);
