@@ -94,4 +94,6 @@ export interface Report {
   law?: string | null;
   // Set for check --tap alone, in the order of its lines.
   results?: ResultLine[];
+  // The script rules that crashed. The run then ends with exit 2, and the rest of the report is what the other rules found.
+  crashes?: { rule: string; error: ErrorItem }[];
 }

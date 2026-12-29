@@ -1162,3 +1162,9 @@ Krzysztof asked on 2026-12-27 for the site and the pages of its tools to read as
 - **The tool's own end stays** above the footer, as a `section`, because the page has one `footer`.
 
 This ends the bar of the landing page with "Start", and the link "About Lawcheck" in the bar of the documentation. What it gives up: a change of the shared bars reaches these pages only when the files are copied again and a release or a deploy builds them. The headline of the landing page is a little smaller on a low, wide window, by what the two bars take.
+
+## 270. A crashed script rule hides no finding of the other rules
+
+A script rule that ends as `rule-crashed` stops only itself. The run reads the uses, the waivers and the reviews as usual, prints what the other rules found, names each crashed rule as an error and ends with exit 2. It drops everything the crashed rule found, since what it found before the crash depends on where the portions were cut. It reports no `waiver-unused` for it. It calls no reviewer, and with `--sarif` writes no file, because a file without the findings of the crashed rule would close its alerts as fixed. With `--json` the document stays `lawcheck-error/1` with an empty `findings`, and the findings of the others stand in `other_findings`, so a program that reads `findings` alone behaves as before. Any other error, a companion that crashes and `rules-too-slow` included, ends the run as before, without findings.
+
+Why: one broken rule, also an advisory one, left a large project with no finding at all.

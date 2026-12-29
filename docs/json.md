@@ -136,6 +136,7 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 |---|---|
 | `result` | always `error` |
 | `findings` | always an empty list. A program that reads `findings` alone has to read `result` too, or it takes a broken law for a pass |
+| `other_findings` | present only when a script rule crashed and `check` went on ([rule-crashed](codes.md#rule-crashed)): what the other rules found, each item as `findings` of `lawcheck-check/0`. It may be empty |
 | `errors` | every error, sorted by file and line |
 | `errors.code` | the code ([Codes](codes.md)) |
 | `errors.file` | the file, or null where there is no place |

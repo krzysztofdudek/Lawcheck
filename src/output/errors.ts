@@ -23,6 +23,8 @@ export interface PrintingErrors extends Printing {
   limit?: number;
   // The reviewer calls made before the errors ended the run.
   calls?: number;
+  // The findings of the rules that did not crash, as the JSON of a check gives them.
+  others?: object[];
 }
 
 function errorLines(errors: ErrorItem[], limit: number, shown: Shown): string[] {
@@ -40,7 +42,13 @@ function errorLines(errors: ErrorItem[], limit: number, shown: Shown): string[] 
   return lines;
 }
 
-export function renderErrors(input: ErrorItem[], { json, hide, command, limit = Infinity, calls = 0 }: PrintingErrors): string {
+// The first line and the errors, for a report that goes on with the findings of other rules.
+export function errorHead(errors: ErrorItem[], shown: Shown): string[] {
+  const sorted = sortErrors(errors);
+  return [`lawcheck: ERROR  ${plural(sorted.length, 'error')}`, '', ...errorLines(sorted, Infinity, shown)];
+}
+
+export function renderErrors(input: ErrorItem[], { json, hide, command, limit = Infinity, calls = 0, others }: PrintingErrors): string {
   const errors = sortErrors(input);
   const next = nextOfErrors(errors, command, hide);
   if (json) {
@@ -50,6 +58,7 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       result: 'error',
       errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
       findings: [],
+      ...(others === undefined ? {} : { other_findings: others }),
       ...(calls === 0 ? {} : { calls_made: calls }),
       next: { command: commandIn(next, errors[0]?.command), text: next },
     });

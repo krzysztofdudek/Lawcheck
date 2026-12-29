@@ -2006,5 +2006,21 @@
     "find": "const isNamed = this.isAlone && this.working.size === 1;",
     "replace": "const isNamed = this.working.size === 1;",
     "killedBy": "test 2525: a rule still at work on a file over 1 MiB when the rules beside it have ended runs again as well once the run comes near its memory, so the step has its name"
+  },
+  {
+    "id": "crash-hides-findings",
+    "promise": "test 2528",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "if (step !== STEP.rules || error.code !== 'rule-crashed') this.stopAfter(step);",
+    "replace": "this.stopAfter(step);",
+    "killedBy": "test 2528: a script rule that crashes hides no finding of the other rules, and the run still ends with exit 2"
+  },
+  {
+    "id": "crashed-findings-kept",
+    "promise": "test 2531",
+    "file": "src/commands/check/check.ts",
+    "find": "dropFindingsOf(crashed, found);",
+    "replace": "dropFindingsOf(new Map(), found);",
+    "killedBy": "test 2531: a waiver of a crashed rule is not called unused, and the findings of the crashed rule from earlier portions are not printed"
   }
 ]

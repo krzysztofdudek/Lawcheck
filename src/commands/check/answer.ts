@@ -23,7 +23,8 @@ function sarifOf(report: Report, { cwd, tools, version }: CommandContext): strin
 
 export function printedReport(report: Report, sarif: string | null, context: CommandContext): Result {
   const { cwd, json, tools: { disk, record, hide } } = context;
-  if (sarif !== null) {
+  // A file with no finding of a crashed rule would tell code scanning that its open alerts were fixed.
+  if (sarif !== null && report.crashes === undefined) {
     record.step('writing the SARIF file');
     const cause = writeGiven(disk, cwd, sarif, sarifOf(report, context));
     if (cause !== null) {
@@ -32,5 +33,6 @@ export function printedReport(report: Report, sarif: string | null, context: Com
   }
   record.step('writing the report');
   const stdout = report.results === undefined ? renderReport(report, { json, hide }) : renderTap(report, report.results, hide);
+  if (report.crashes !== undefined) return { code: 2, stdout };
   return { code: blocking(report).length > 0 ? 1 : 0, stdout };
 }

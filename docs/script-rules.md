@@ -241,7 +241,7 @@ A runner takes the next rule only when the rule before it left nothing that the 
 
 Each rule loads its own copies of the modules it imports. Two rules that import the same helper each get that helper with its own state. An import whose URL already has a query or a fragment, such as `./helper.mjs?v=2`, has a copy for each rule too, and so does an import that ends with another rule's id, such as `./other.mjs?rule=other`. To keep the copies apart, the URL of a rule's module and of each file it imports ends with `?rule=<id>`, so `import.meta.url` holds that ending. `fileURLToPath(import.meta.url)`, `import.meta.dirname`, `import.meta.filename` and `new URL('./x', import.meta.url)` give the same paths as without it.
 
-When a rule ends with anything but findings in a runner that other rules used, Lawcheck runs that rule once more in a runner of its own and reports the result of that run. This covers a throw, a wrong return, a failure in the background and a runner that ended. So `rule-crashed` names the rule that crashes alone, in the words below, and the other rules of the check are judged as usual. A rule that passes its 30 seconds is not run again.
+When a rule ends with anything but findings in a runner that other rules used, Lawcheck runs that rule once more in a runner of its own and reports the result of that run. This covers a throw, a wrong return, a failure in the background and a runner that ended. So `rule-crashed` names the rule that crashes alone, in the words below, and the other rules of the check are judged as usual and their findings printed ([rule-crashed](#rule-crashed)). A rule that passes its 30 seconds is not run again.
 
 Lawcheck writes what the rule prints, on either stream, to its own standard error. It drops what a rule prints in that second run, because you have read it from the first. A print waits until Lawcheck has taken it, so the rule runner holds none of what the rule prints, however much that is. The time a print waits counts toward the rule's 30 seconds. Lawcheck exits once its caller has taken every line from that stream, so a caller that reads it late loses none. A run that a signal, `memory-too-large` or `step-too-slow` ends does not wait for that.
 
@@ -283,6 +283,8 @@ A rule file is code of the repository. It runs with your rights, as the tests do
 Lawcheck stops the run with `path-unsupported` when the path of the root, or of Lawcheck's own folder, holds a `*`. Node's permission model reads that `*` as a wildcard, and a rule could then read the folders beside the root. Outside Windows, a backslash in either path stops the run too, because the rule runner cannot load a rule from a path with a backslash.
 
 ## rule-crashed
+
+A script rule that crashes hides no finding of the other rules. `lawcheck check` prints what they found, then exits with code 2. The crashed rule gives no finding, also for the files it judged before it crashed. With `--json`, the findings of the others are in `other_findings` of the [error document](json.md#lawcheck-error-1). Any other error that ends the run, such as `rules-too-slow`, leaves no findings.
 
 Lawcheck reports `rule-crashed` and exits with code 2 when the rule:
 

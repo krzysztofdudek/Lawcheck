@@ -24,6 +24,7 @@
         }
       }
     },
+    "other_findings": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "rule", "severity", "blocking", "debt", "scope", "file", "type", "message", "amount", "before", "why"], "properties": {"code": {"$ref": "#/definitions/id"}, "rule": {"anyOf": [{"$ref": "#/definitions/id"}, {"type": "null"}]}, "severity": {"enum": ["error", "warning"]}, "blocking": {"type": "boolean"}, "debt": {"type": "boolean"}, "scope": {"enum": ["project", "file"]}, "file": {"$ref": "#/definitions/path"}, "line": {"$ref": "#/definitions/line"}, "type": {"type": "string"}, "message": {"type": "string"}, "amount": {"type": ["number", "null"]}, "before": {"type": ["number", "null"]}, "why": {"type": "string"}}}},
     "calls_made": { "type": "integer", "minimum": 1 },
     "next": {
       "type": "object",
@@ -31,5 +32,6 @@
       "required": ["command", "text"],
       "properties": { "command": { "type": ["string", "null"] }, "text": { "type": "string", "minLength": 1 } }
     }
-  }
+  },
+  "definitions": {"count": {"type": "integer", "minimum": 0}, "line": {"type": "integer", "minimum": 1}, "id": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}, "next": {"type": "object", "additionalProperties": false, "required": ["command", "text"], "properties": {"command": {"type": ["string", "null"]}, "text": {"type": "string", "minLength": 1}}}}
 }
