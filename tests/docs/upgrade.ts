@@ -4,32 +4,16 @@ import { git, inTemp, lawcheck, newRepository, ROOT, write } from '../acceptance
 import { blocksOf, SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
 
-const STRICT = '1. Decide how strict the gate stays';
-const PLUGIN = '5. Update the plugin';
-const OLD = '6. See the old findings';
+const PNPM = '1. See what can stop a change that passed';
+const PLUGIN = '2. Install 0.3.0 everywhere';
 
-export const claims: Claims = Object.fromEntries(
-  [
-    ...[1, 2, 3, 4, 5].map((n) => `block ${n} under "${STRICT}"`),
-    `block 1 under "${PLUGIN}"`,
-    ...[1, 2].map((n) => `block ${n} under "${OLD}"`),
-  ].map((key) => [key, SCENARIO]),
-);
+export const claims: Claims = Object.fromEntries([`block 1 under "${PNPM}"`, `block 2 under "${PNPM}"`, `block 1 under "${PLUGIN}"`].map((key) => [key, SCENARIO]));
 
-const ADOPT = 'docs/adopt-in-an-existing-repository.md';
-const REPORT = 'src/core/report.ts';
-const TAX = "export function tax(cents: number): number {\n  console.warn('tax', cents);\n  return Math.round(cents * 0.2);\n}\n";
-const SECOND_CALL = "\nexport const loud = () => console.log('loud');\n";
+const PAGE = 'packages/web/src/page.ts';
+const LAW = 'lawcheck: 0.2.0\ntypes:\n  web:\n    paths: ["packages/web/src/**"]\n    may_use: [web]\n  db:\n    paths: ["packages/db/src/**"]\n';
 
 const read = (path: string): string => readFileSync(`${ROOT}/${path}`, 'utf8');
 const argv = (block: string): string[] => block.replace(/^\$ lawcheck /, '').split(' ');
-
-// The page says the repository has the law and the rule of another page, so the scenario takes both from there.
-function adopted(key: string): string {
-  const block = blocksOf(read(ADOPT)).find((b) => b.key === key);
-  assert.ok(block, `${ADOPT} has ${key}`);
-  return `${block.text}\n`;
-}
 
 function marketplaceCommands(): string {
   const marketplace = JSON.parse(read('.claude-plugin/marketplace.json')) as { name: string; plugins: { name: string; source: { path: string } }[] };
@@ -40,28 +24,20 @@ function marketplaceCommands(): string {
 
 export async function scenario(page: Page): Promise<void> {
   assert.equal(page.text(`block 1 under "${PLUGIN}"`), marketplaceCommands());
-  const [report, plain, passes, named, fails] = [1, 2, 3, 4, 5].map((n) => page.text(`block ${n} under "${STRICT}"`)) as [string, string, string, string, string];
-  const [before] = report.split('\n\nexport const unit');
+  const [command, output] = [1, 2].map((n) => page.text(`block ${n} under "${PNPM}"`)) as [string, string];
   await inTemp(async (dir) => {
     const repo = newRepository(dir, {
-      '.lawcheck/law.yaml': adopted('block 1 under "9. Make the rule enforced"'),
-      '.lawcheck/rules/no-console.mjs': adopted('block 1 under "3. Write the rule"'),
-      [REPORT]: `${before}\n`,
-      'src/core/tax.ts': TAX,
+      '.lawcheck/law.yaml': LAW,
+      'package.json': '{ "name": "shop", "private": true, "packageManager": "pnpm@10.0.0" }\n',
+      'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+      'packages/web/package.json': '{ "name": "@shop/web" }\n',
+      'packages/db/package.json': '{ "name": "@shop/db", "main": "src/index.ts" }\n',
+      'packages/db/src/index.ts': 'export const rows = 1;\n',
+      [PAGE]: 'export const page = 1;\n',
     });
-    git(repo, 'checkout', '-q', '-b', 'unit');
-    write(repo, REPORT, `${report}\n`);
-    const shows = async (command: string, code: number, output: string): Promise<void> => {
-      const run = await lawcheck(repo, argv(command));
-      assert.deepEqual([run.code, run.stdout], [code, `${output}\n`], command);
-    };
-    await shows(plain, 0, passes);
-    await shows(named, 1, fails);
-    await shows(page.text(`block 1 under "${OLD}"`), 0, page.text(`block 2 under "${OLD}"`));
-    const strict = await lawcheck(repo, ['check', '--strict', '--base', 'main']);
-    assert.deepEqual([strict.code, strict.stdout.split('\n')[0]], [1, 'lawcheck: FAIL  1 changed file (against main), 2 errors in debt']);
-    write(repo, REPORT, `${report}\n${SECOND_CALL}`);
-    const second = await lawcheck(repo, argv(plain));
-    assert.deepEqual([second.code, second.stdout.split('\n')[0]], [1, 'lawcheck: FAIL  1 error in 1 changed file (against main), 1 finding in debt']);
+    git(repo, 'checkout', '-q', '-b', 'change');
+    write(repo, PAGE, "import { rows } from '@shop/db';\nexport const page = rows;\n");
+    const run = await lawcheck(repo, argv(command));
+    assert.deepEqual([run.code, run.stdout], [1, `${output}\n`], command);
   });
 }
