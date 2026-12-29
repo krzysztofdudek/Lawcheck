@@ -236,6 +236,6 @@ Lawcheck reads the uses of a file of any size, as long as the run stays within i
 
 ## parser-failed
 
-Lawcheck stops the run with `parser-failed` and exit 2 in two cases: it cannot load a grammar, or a reader fails on a file.
+Lawcheck stops the run with `parser-failed` and exit 2 in three cases: it cannot load a grammar, a reader fails on a file, or a file breaks the parser ([parser-failed](codes.md#parser-failed)).
 
 Next: [Waivers](waivers.md)

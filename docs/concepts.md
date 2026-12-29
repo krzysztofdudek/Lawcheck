@@ -32,7 +32,7 @@ Example: the rule `no-console`, with `why: Only the command layer writes to the 
 
 ## Script rule
 
-A script rule is a JavaScript module, `.lawcheck/rules/<id>.mjs`. Its function `check` receives the files and returns their findings. It needs no model and no key. Lawcheck runs it in a Node process, the rule runner. The rule runner may read files in two places: below the root of the law, and in Lawcheck's own folder. Lawcheck's own folder is the folder where the `lawcheck` package is installed. The rule runner may read no other file.
+A script rule is a JavaScript module, `.lawcheck/rules/<id>.mjs`. Its function `check` receives the files and returns their findings. It needs no model and no key. Lawcheck runs it in a Node process, the rule runner. The rule runner may read files in three places: below the root of the law, in Lawcheck's own folder, and in the folder of its `yaml` library. Lawcheck's own folder is the folder where the `lawcheck` package is installed. The rule runner may read no other file.
 
 Example: `.lawcheck/rules/no-console.mjs` returns `{ line: 1, message: 'writes to the terminal with console.log' }` for a file whose first line calls `console.log`.
 
@@ -78,7 +78,8 @@ A verdict is the answer of the reviewer, pass or fail, for one file and one revi
 - the file;
 - the text of the rule;
 - the `why` of the rule;
-- a file of the rule's `context`.
+- a file of the rule's `context`;
+- the name in `reviewer`, when the rule writes one.
 
 Example: the pass of `clear-errors` for one file, as a key and the rule id:
 

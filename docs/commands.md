@@ -1,6 +1,6 @@
 # The commands
 
-Lawcheck has seven commands and two flags that stand alone, `--version` and `--help`. For each command, this page gives its usage line, what it reads and writes, its flags, its exit codes and one run. `lawcheck <command> --help` prints the usage of one command in the terminal.
+Lawcheck has eight commands and two flags that stand alone, `--version` and `--help`. For each command, this page gives its usage line, what it reads and writes, its flags, its exit codes and one run. `lawcheck <command> --help` prints the usage of one command in the terminal.
 
 The runs below come from one repository. Its `main` holds five files:
 
@@ -43,7 +43,7 @@ Lawcheck stops a command with exit 2 in the cases below. The error names the nex
 | a flag the command does not take, a flag given twice, or a flag without its value | `usage` |
 | a number with a character other than a digit | `usage` |
 | a word after `init`, `prime` or `doctor`, which take flags alone | `usage` |
-| no command, or a command Lawcheck does not have; the message names the seven commands | `usage` |
+| no command, or a command Lawcheck does not have; the message names the eight commands | `usage` |
 | a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor` ([`doctor`](#doctor) still runs). With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
 | a run stopped by `SIGTERM`, `SIGINT` or `SIGHUP` | `stopped` |
 | an output that Lawcheck cannot write; the error goes to standard error | `file-unwritable` |
