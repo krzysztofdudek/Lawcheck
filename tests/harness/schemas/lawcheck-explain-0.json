@@ -5,7 +5,7 @@
   "required": ["schema", "subject"],
   "properties": {
     "schema": { "const": "lawcheck-explain/0" },
-    "subject": { "enum": ["file", "directory", "type", "rule", "tree"] }
+    "subject": { "enum": ["file", "directory", "type", "rule", "tree", "uses"] }
   },
   "oneOf": [
     {
@@ -136,6 +136,46 @@
               }
             }
           ]
+        }
+      }
+    },
+    {
+      "properties": { "subject": { "const": "uses" } },
+      "additionalProperties": false,
+      "required": ["schema", "subject", "path", "type", "may_use", "read", "language", "uses"],
+      "properties": {
+        "schema": true,
+        "subject": true,
+        "path": { "type": "string", "minLength": 1 },
+        "type": { "type": ["string", "null"] },
+        "may_use": { "$ref": "#/definitions/mayUse" },
+        "read": { "type": "boolean" },
+        "language": { "type": ["string", "null"] },
+        "uses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["line", "answer", "what", "file", "type", "verdict", "reason", "candidates"],
+            "properties": {
+              "line": { "type": "integer", "minimum": 1 },
+              "answer": { "enum": ["file", "outside", "ambiguous", "none"] },
+              "what": { "type": "string" },
+              "file": { "type": ["string", "null"] },
+              "type": { "type": ["string", "null"] },
+              "verdict": { "enum": ["allowed", "forbidden", "unresolved"] },
+              "reason": { "enum": ["unfollowed", "unowned", null] },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["file", "type"],
+                  "properties": { "file": { "type": "string" }, "type": { "type": ["string", "null"] } }
+                }
+              }
+            }
+          }
         }
       }
     },

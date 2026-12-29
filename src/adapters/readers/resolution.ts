@@ -76,7 +76,9 @@ export class Resolution {
       const first = resolver.classifyUse(candidates, path, view.language);
       const outside = first.kind !== 'resolved' && first.kind !== 'ambiguous' && first.reason === 'outside';
       const classified = (outside ? this.undeclared.find(candidates, path, view.language) : null) ?? first;
-      return namesFolder(classified, candidates) ? [] : [{ line: lineOf(line), answer: answerOf(classified, candidates) }];
+      if (namesFolder(classified, candidates)) return [];
+      const answer = answerOf(classified, candidates);
+      return [{ line: lineOf(line), answer, ...(answer.kind === 'outside' ? { outsideName: targetName(candidates[0]) } : {}) }];
     });
   }
 

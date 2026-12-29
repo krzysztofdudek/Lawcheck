@@ -290,7 +290,7 @@ With `--review`, Lawcheck asks the reviewer about each pair of a file and a revi
 ## explain
 
 ```text
-usage: lawcheck explain (<path> [--tree] | --type <id> | --rule <id>) [--json]
+usage: lawcheck explain (<path> [--tree | --uses] | --type <id> | --rule <id>) [--json]
 ```
 
 `explain` says why a file has the law it has. For a file, it prints:
@@ -343,6 +343,26 @@ On Linux and macOS, each name in the path may hold at most 255 bytes. The whole 
 Each line below the first is a named node, indented under its parent, with its field, its type and its line. A node with no named node below it also shows its text. The output stops at 12 levels, and a line there says how many named nodes lie below. It also stops at 200 nodes, and its last line says how many follow. With `--json`, the document holds every node.
 
 The tree depends on the file's path and text, so `--tree` also prints the tree of a file that git does not track and of a file with no type. It reads the law only for a file with no ending, for the [`language`](law.md#language) of its type. A file with no tree gets one line with the reason, `no-reader` or `reader-failed`, and exit 0. A folder, a file that does not exist, a symbolic link and a binary file end the command with `usage`.
+
+### --uses
+
+`--uses` lists each use of one file: its line, where it leads, the type of that file and what `may_use` says.
+
+```text
+$ lawcheck explain app/a.ts --uses
+app/a.ts
+  type:  app  (app)
+  may use:  lib
+  uses:
+    1  node:fs  outside the repository  allowed
+    2  lib/l.ts  lib  allowed
+    3  db/d.ts  db  forbidden
+    4  ./gone.js  unresolved: unfollowed
+```
+
+A use that leaves the repository is always `allowed`, because `may_use` restricts only files of the repository. A use of a file with no type says `no type`, and one of a binary file says `binary`. A use that may name several files lists them, and it is `forbidden` only when `may_use` forbids each of them. Lawcheck did not resolve a use marked `unresolved`; [Unresolved uses](languages.md#unresolved-uses) says why that happens. A file with no type has no list, so nothing forbids its uses. A use of the file by itself is left out.
+
+A file that no reader takes gets one line saying so, and exit 0. A folder, a file that does not exist, a file that git ignores, a symbolic link and a binary file end the command with `usage`. `--uses` reads the whole repository, as `check` does, and runs no rule.
 
 ### --type `<id>`
 

@@ -1974,5 +1974,13 @@
     "find": "|| this.isDeclared(name, from)",
     "replace": "|| false",
     "killedBy": "test 2563: a package that package.json declares by a version range stays one from the registry under pnpm"
+  },
+  {
+    "id": "uses-verdict-always-allowed",
+    "promise": "test 2564",
+    "file": "src/core/uses/judge-uses.ts",
+    "find": "judging === null || permitted(judging, target) ? 'allowed' : 'forbidden'",
+    "replace": "'allowed'",
+    "killedBy": "test 2564: explain --uses lists each use with its line, where it leads, the type and the verdict, also those Lawcheck did not resolve"
   }
 ]

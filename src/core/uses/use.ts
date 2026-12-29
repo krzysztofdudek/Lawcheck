@@ -9,4 +9,6 @@ export type Answer =
 export interface Use {
   line: number;
   answer: Answer;
+  // What a use that leaves the repository names; the answer of every other kind says its own place.
+  outsideName?: string;
 }

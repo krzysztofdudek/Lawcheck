@@ -4,6 +4,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `lawcheck explain <file> --uses` lists each use of a file: its line, where it leads, the type, whether `may_use` allows it, and the uses Lawcheck did not resolve. `--json` gives the same list.
+
 ### Fixed
 
 - `lawcheck check` prints errors first and never leaves one out. Before, it printed 50 findings in the order of their paths, so a run could fail and show only warnings. Warnings still stop at 50 lines, with a count of the rest.

@@ -1176,3 +1176,10 @@ pnpm links a package of the repository only into a project that declares it, so 
 Such an import now counts as a use of the package's file. It applies to an import that would otherwise be read as one from outside, in a repository that uses pnpm, when no `package.json` above the file declares the name. A package declared by a version range is still the one of the registry when pnpm would install it from there.
 
 What it gives up: the code would not run as pnpm installs it, and Lawcheck judges it as a use all the same.
+
+## 275. `explain --uses` lists what a file uses
+
+`lawcheck explain <file> --uses` prints each use of the file with its line, where it leads, the type and the verdict of `may_use`, also the uses Lawcheck did not resolve. A `check` shows only the forbidden ones, so an agent had no way to see what Lawcheck saw.
+
+It is a flag of its own, and plain `explain` is unchanged, because an agent reads `explain` before every change of a file. It reads the uses as `check` does, with every file of the repository typed, so its verdicts are the ones of a check of the file. It runs no rule.
+

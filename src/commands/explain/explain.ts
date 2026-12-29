@@ -11,6 +11,7 @@ import { fileJson, fileText } from '../../output/explain-file.js';
 import type { FileAnswer, Review } from '../../output/explain-file.js';
 import { folderJson, folderText, ruleJson, ruleText, typeJson, typeText } from '../../output/explain-law.js';
 import { treeJson, treeText } from '../../output/explain-tree.js';
+import { usesJson, usesText } from '../../output/explain-uses.js';
 import { textFlag } from '../../steps/opening/args.js';
 import type { Arguments } from '../../steps/opening/args.js';
 import { isBehindLink, kindOfNamed, namedPath, otherRepositoryReason } from '../../steps/opening/named-path.js';
@@ -27,6 +28,7 @@ import { absentAnswer } from './absent.js';
 import { companionsFor } from './companions.js';
 import { folderAnswer, ruleAnswer, typeAnswer } from './law.js';
 import { treeAnswer } from './tree.js';
+import { usesAnswer } from './uses.js';
 import { matchedBy, ruleItems, usesOfType } from './typed.js';
 import { BEHIND, idList, ignoredReason, underRequired, untypedAnswer } from './untyped.js';
 import { present } from '../../core/text/present.js';
@@ -36,12 +38,17 @@ interface Asked {
   type: string | null;
   rule: string | null;
   tree: boolean;
+  uses: boolean;
 }
 
 export async function explain(args: Arguments, context: CommandContext): Promise<Answer> {
   return stopped(async () => {
     const asked = askedOf(args);
     const { json, tools: { hide } } = context;
+    if (asked.uses) {
+      const found = await usesAnswer(context, present(asked.path));
+      return { code: 0, stdout: json ? usesJson(found) : usesText(found, hide) };
+    }
     if (!asked.tree) return { code: 0, stdout: await lawPart(asked, context) };
     const answer = await treeAnswer(context, present(asked.path));
     return { code: 0, stdout: json ? treeJson(answer) : treeText(answer, hide) };
@@ -54,8 +61,10 @@ function askedOf(args: Arguments): Asked {
   const given = args.words.length + (type === null ? 0 : 1) + (rule === null ? 0 : 1);
   const tree = args.flags.has('--tree');
   if (tree && (args.words.length !== 1 || given !== 1)) throw usage('explain --tree takes the path of one file');
+  const uses = args.flags.has('--uses');
+  if (uses && (args.words.length !== 1 || given !== 1 || tree)) throw usage('explain --uses takes the path of one file, without --tree');
   if (given !== 1) throw usage('explain takes exactly one of a path, --type <id> and --rule <id>');
-  return { path: args.words[0] ?? null, type, rule, tree };
+  return { path: args.words[0] ?? null, type, rule, tree, uses };
 }
 
 function requireNamed({ type, rule }: Asked, law: Law): void {

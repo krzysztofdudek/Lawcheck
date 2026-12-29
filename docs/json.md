@@ -171,11 +171,11 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 
 ## lawcheck-explain/0
 
-`explain` prints this document, with exit 0. `subject` says which of the five forms follows: `file`, `directory`, `type`, `rule` or `tree`.
+`explain` prints this document, with exit 0. `subject` says which of the six forms follows: `file`, `directory`, `type`, `rule`, `tree` or `uses`.
 
 | Field | Value |
 |---|---|
-| `subject` | `file`, `directory`, `type`, `rule` or `tree` |
+| `subject` | `file`, `directory`, `type`, `rule`, `tree` or `uses` |
 
 For a file, these fields follow `schema` and `subject`:
 
@@ -272,6 +272,25 @@ For a tree, from `explain <path> --tree --json`, these fields follow `schema` an
 | `nodes.parent` | the index of the node's parent in `nodes`, or null for the root |
 
 A script rule can walk `await file.tree()` from the root, each node before its children. It then meets the nodes of `nodes`, in the same order. Each node has the same keys, with `children` in place of `parent`.
+
+For the uses of a file, from `explain <path> --uses --json`, these fields follow `schema` and `subject`:
+
+| Field | Value |
+|---|---|
+| `path` | the path from the root |
+| `type` | the id of its type, or null |
+| `may_use` | the list in force, as for a file, or null |
+| `read` | true when a reader reads the file |
+| `language` | the reader's language, or null when no reader reads the file, and for a `.vue` or `.svelte` file with no script block |
+| `uses` | one item per use, in the order of the lines |
+| `uses.line` | the line of the use |
+| `uses.answer` | `file`, `outside`, `ambiguous` or `none` |
+| `uses.what` | the file it reaches, or the name the code writes |
+| `uses.file` | the file of the repository it reaches, or null |
+| `uses.type` | the type of that file, or null |
+| `uses.verdict` | `allowed`, `forbidden` or `unresolved` |
+| `uses.reason` | `unfollowed`, `unowned` or null, for a use with no file |
+| `uses.candidates` | the files a use may name, each with `file` and `type`, or an empty list |
 
 ## lawcheck-try/0
 
