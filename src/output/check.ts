@@ -163,6 +163,9 @@ function renderCrashed(report: Report, errors: ErrorItem[], { json, hide }: Prin
     return renderErrors(errors, { json, hide, command: 'check', others });
   }
   const shown = shownWith(hide);
+  // With nothing from the other rules to show, the run says what a run that ends at an error says.
+  const said = [report.findings, report.debt, notRead.findings, report.waivers, report.unresolved ?? []];
+  if (said.every((list) => list.length === 0)) return renderErrors(errors, { json, hide, command: 'check' });
   const next = { command: null, text: nextOfErrors(errors, 'check', hide) };
   const rest = reportText(report, countsOf(report), next, shown).replace(/^lawcheck: (PASS|FAIL) {2}/, 'the other rules: ');
   return [...errorHead(errors, shown), '', rest].join('\n');

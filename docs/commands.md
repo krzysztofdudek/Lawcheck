@@ -150,7 +150,7 @@ The text ends with what the agent may do unasked. For a law with no reviewer rul
 ```output
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language. What a rule gets: lawcheck docs script-rules.
 
 More: lawcheck docs
 ```
@@ -414,6 +414,8 @@ The paths name the files to run the rule on, from the current folder: files, fol
 ### --rule-file `<file>`
 
 `--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Script rules](script-rules.md#trying-a-rule)).
+
+The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused.
 
 ### --project
 

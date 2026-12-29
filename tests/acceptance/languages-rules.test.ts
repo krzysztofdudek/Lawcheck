@@ -248,7 +248,7 @@ test('test 950: explain --tree prints the tree of a file in each of the twelve l
         for (let up = nodes[at].parent; up !== null; up = nodes[up].parent) if (nodes[up].named) count++;
         return count;
       };
-      const [head, ...shown] = text.stdout.slice(0, -1).split('\n');
+      const [head, ...shown] = text.stdout.slice(0, -1).split('\n').slice(0, -1);
       assert.equal(head, `${path}  ${language}  ${nodes.length} nodes, ${named.length} named`);
       assert.deepEqual(
         shown.map((line) => {

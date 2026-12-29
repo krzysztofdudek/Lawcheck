@@ -41,25 +41,7 @@ A final line end adds no empty line to `lines`. For an empty file, `lines` is an
 
 ## Reading YAML
 
-`readYaml(text)` reads one YAML document, returned directly and not as a promise. It reads with the `yaml` library that Lawcheck ships, so the repository needs none of its own. To pass it to a helper in `.lawcheck/rules/lib/`, hand it over as an argument.
-
-It returns `{ data, error }`:
-
-| Case | `data` | `error` |
-|---|---|---|
-| the text is YAML | its value: mappings as objects, sequences as arrays | null |
-| the text is empty | null | null |
-| the text cannot be read | null | `{ message, line }`: what is wrong, and the line of the first fault, counted from 1, or null |
-
-A text with more than one document cannot be read, and neither can one that repeats aliases past the library's limit. Neither is a crash of the rule. A `text` that is no string throws.
-
-```js
-export function check({ files: [file], readYaml }) {
-  const { data, error } = readYaml(file.text);
-  if (error !== null) return [{ ...(error.line === null ? {} : { line: error.line }), message: error.message }];
-  return typeof data?.name === 'string' ? [] : [{ message: 'the file names no name' }];
-}
-```
+`readYaml(text)` reads one YAML document with the `yaml` library that Lawcheck ships, and returns `{ data, error }`, not a promise. `data` is the value of the text, with mappings as objects and sequences as arrays. When the text cannot be read, `data` is null and `error` is `{ message, line }`, the line counted from 1 or null. Otherwise `error` is null. A text with a second document, or with more aliases than the library allows, cannot be read. A `text` that is no string throws. A helper in `.lawcheck/rules/lib/` gets `readYaml` as an argument.
 
 ## The syntax tree
 
@@ -138,7 +120,7 @@ Each node has these keys:
 | `parent` | the node above it, or null for the root |
 | `child(field)` | the first child whose `field` is `field`, or null |
 
-`text`, `parent` and `child` are not listed among the keys of a node, so `Object.keys`, a copy with `{ ...node }` and `JSON.stringify` give the keys above them alone.
+`Object.keys`, `{ ...node }` and `JSON.stringify` leave out `text`, `parent` and `child`.
 
 A node of type `ERROR` holds text that the grammar cannot read. Where the text lacks a token, such as a closing bracket, the parser can add an empty node: its `start` equals its `end`.
 
@@ -313,7 +295,7 @@ Lawcheck stops the run with `path-unsupported` when the path of the root, or of 
 
 ## rule-crashed
 
-A script rule that crashes hides no finding of the other rules. `lawcheck check` prints what they found, then exits with code 2. The crashed rule gives no finding, also for the files it judged before it crashed. With `--json`, the findings of the others are in `other_findings` of the [error document](json.md#lawcheck-error-1). Any other error that ends the run, such as `rules-too-slow`, leaves no findings.
+`lawcheck check` still prints what the other rules found, and nothing of the crashed rule ([rule-crashed](codes.md#rule-crashed)).
 
 Lawcheck reports `rule-crashed` and exits with code 2 when the rule:
 
@@ -332,26 +314,12 @@ For every other kind of crash in the list above, the message of `rule-crashed` n
 
 When the rule throws, rejects or fails in the background, the message of `rule-crashed` holds the first line of what the rule threw. It shows at most 4,096 characters of that line, the same limit as a finding's message. A longer line is cut there, and the message ends with the count of the characters left out, as in `… (cut: 96,178 more characters)`. When the first line is empty, the message holds the first line that has text. An error with no message reads "an error with no message". A thrown object that is not an error but holds a string `message`, such as `{ code: 'E_X', message: 'no config' }`, gives that message.
 
-A rule may throw a value that JavaScript cannot turn into text. An object with no prototype is one: it has no method that gives its text. The message of `rule-crashed` then holds the error that JavaScript raises when it tries. A proxy object can answer that try by throwing a value that is not an error, such as a string. In that case the message reads `a value with no string form`.
-
-A call can leave work running, such as a timer. The rule's process can then end, or go 30 seconds without an answer. The message of that crash depends on the last call that answered:
-
-- When that call left work running, the message ends with the words "after a call that left work running" and names no judged file. The work may come from an earlier call, so the file judged at that moment is not the cause.
-- When that call left nothing running, the message names the file judged at that moment. An earlier call may have left work that ended before then.
-
-The same rule crashes with the same message when it judges one file and when it judges many.
+[rule-crashed](codes.md#rule-crashed) says what the message holds for a value with no text, and after a call that left work running.
 
 When Node cannot start the rule runner at all, Lawcheck stops with `runner-failed` and names no rule. The message holds Node's own error line. To fix it, reinstall Lawcheck.
 
 ## Trying a rule
 
-```text
-$ lawcheck try no-todo src/core/tax.ts
-$ lawcheck try no-todo
-```
-
-With a file named, `lawcheck try` runs the rule on that file. Without one, it runs the rule on every file it binds.
-
-`lawcheck try --rule-file <file>` runs a script rule that no law holds, such as `lawcheck try --rule-file drafts/no-raw-sql.mjs --types api,worker`. The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused. `lawcheck docs first-law` shows how to write a rule and try it, step by step.
+`lawcheck try <rule> <file>` runs a rule on one file, and without a file on every file it binds. `lawcheck try --rule-file <file> --types <ids>` runs a script rule that no law holds. [Write a script rule](write-a-script-rule.md) and [The commands](commands.md) say more.
 
 Next: [Reviewer rules](reviewer-rules.md)
