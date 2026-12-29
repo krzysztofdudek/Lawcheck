@@ -333,6 +333,7 @@
 14af57b93e8217841976fa859f0116de comments-say-why
 14cc28d01ed676c23aecc82a4ba3333a next-keeps-the-users-word
 14d179cdb6a789dc6a6f987666f3be44 comments-say-why
+14dd8ee03db3f75c5ce662e66986de07 docs-state-facts
 14ddd867d19ae9c915b1f81fdad18179 next-keeps-the-users-word
 14ddf8e4ac5cf56dfcc534efc5190162 errors-name-the-fix
 14e2573c3f895400f7bd737cca49fce4 comments-say-why
@@ -824,6 +825,7 @@
 323bc9c36eb4b26ccbe652e87dd9e9e1 errors-name-the-fix
 324c8819abdf77befab21425fddf9427 comments-say-why
 327c39da0a8fade56550cc5eb8d1df36 comments-say-why
+32900afe7e076ed8182dd094c465ee00 docs-state-facts
 329d6d3f60025edb31b7ce88922eefcc docs-state-facts
 329dd08b465e8df173ef998b65e9b785 docs-state-facts
 32a9c3ff733b7fe625cf0ba578ca3835 next-keeps-the-users-word
@@ -3332,6 +3334,7 @@ c53356ef7360cbeea6ec50de6b3992b2 errors-name-the-fix
 c546474bc0871adf65a900eb66dd0cc4 comments-say-why
 c54f3d56c21ceb4cfeed9c5d171ac107 docs-state-facts
 c570f774afae93f20ab83b6ee1c1af50 comments-say-why
+c572961247c232eac048b00c4c5d0176 docs-state-facts
 c584bdfdd253222dc7c0372ae1aee45c next-keeps-the-users-word
 c589f2c28eae65fb4b91b781dae86bd1 comments-say-why
 c5a8490c0650c6bf9dac571b15efa067 comments-say-why
@@ -3987,6 +3990,7 @@ ed3b006834a0bff908e59e7df1bda059 comments-say-why
 ed5fcc83df1a9cd2f2c635d3f52429cf comments-say-why
 ed873d035bc366b774a2ef1f96c378f8 next-keeps-the-users-word
 ed8cf7e23cbe599f5e8f9cce5e0802a2 errors-name-the-fix
+ed94ff61ef7367aea541fbaa640b543c docs-state-facts
 ed9d6180bfdd86278de9e01b44478feb next-keeps-the-users-word
 edb9c68e591b89e91fd4f83c01dac99d next-keeps-the-users-word
 edbc6f807bbb55f36a0a558413ded40a docs-state-facts
