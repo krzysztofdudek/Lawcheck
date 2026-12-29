@@ -1471,7 +1471,8 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/contents.test.ts",
     "tests/properties/git-states.test.ts",
-    "tests/unit/check.test.ts"
+    "tests/unit/check.test.ts",
+    "tests/acceptance/crash-beside.test.ts"
   ],
   "src/commands/check/front.ts": [
     "tests/acceptance/changes.test.ts",
@@ -2708,7 +2709,8 @@
     "tests/security/runner.test.ts",
     "tests/unit/runner.test.ts",
     "tests/unit/runner-errors.test.ts",
-    "tests/unit/runner-shared.test.ts"
+    "tests/unit/runner-shared.test.ts",
+    "tests/acceptance/rule-helpers.test.ts"
   ],
   "src/runner/error-text.ts": [
     "tests/acceptance/rule-results.test.ts",
@@ -2994,7 +2996,8 @@
   "src/steps/running/portion/faults.ts": [
     "tests/acceptance/changes.test.ts",
     "tests/acceptance/language-on-type.test.ts",
-    "tests/unit/run-portions.test.ts"
+    "tests/unit/run-portions.test.ts",
+    "tests/acceptance/crash-beside.test.ts"
   ],
   "src/steps/running/portion/review-state.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -3321,5 +3324,31 @@
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts",
     "tests/unit/readers.test.ts"
+  ],
+  "src/runner/tree-node.ts": [
+    "tests/acceptance/rule-helpers.test.ts",
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner-errors.test.ts",
+    "tests/unit/runner-shared.test.ts",
+    "tests/unit/runner.test.ts"
+  ],
+  "src/runner/yaml.ts": [
+    "tests/acceptance/rule-helpers.test.ts",
+    "tests/acceptance/rule-results.test.ts",
+    "tests/acceptance/rules.test.ts",
+    "tests/environments/refusal.test.ts",
+    "tests/environments/shapes.test.ts",
+    "tests/limits/findings.test.ts",
+    "tests/properties/rules.test.ts",
+    "tests/security/runner.test.ts",
+    "tests/unit/runner-errors.test.ts",
+    "tests/unit/runner-shared.test.ts",
+    "tests/unit/runner.test.ts"
   ]
 }
