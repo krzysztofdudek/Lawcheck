@@ -135,8 +135,6 @@ usage: lawcheck prime [--json]
 - it reads no [use](concepts.md#use);
 - it calls no reviewer.
 
-When every reviewer rule of the law is advisory, the text says that a missing review blocks nothing, and that the agent asks you before it runs a paid review.
-
 With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
 
 Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without the number of types and rules, then the errors. An extra word after `prime` ends it with `usage`.
@@ -279,7 +277,7 @@ With `--review`, Lawcheck asks the reviewer about each pair of a file and a revi
 
 ### --json
 
-`--json` prints the document `lawcheck-check/0`, with every finding. The text output prints errors first, in the order of their paths, and never leaves one out. Warnings fill what is left of 50 lines, and one line says how many are left out.
+`--json` prints the document `lawcheck-check/0`, with every finding. The text output prints every error first, then warnings up to 50 lines in all.
 
 ### Exit codes of check
 
@@ -316,7 +314,7 @@ When a pattern of `required` matches a file with no type, `explain` adds that `c
 
 `explain` runs no rule and writes nothing. The one exception is the [companion](reviewer-rules.md#files-for-each-judged-file) of a reviewer rule, the module that names files for each judged file. `explain` runs it, because the state of that rule's reviews depends on the files the companion returns. It takes one subject: a path, `--type` or `--rule`.
 
-Run `explain` before you create a file, to see the law the file will get. Run it on a file you have, to find why it has its type.
+Run `explain` before you create a file, to see the law it will get.
 
 ```text
 $ lawcheck explain src/core/report.ts
@@ -342,29 +340,13 @@ On Linux and macOS, each name in the path may hold at most 255 bytes. The whole 
 
 `--tree` prints the syntax tree of one file, as a script rule gets it from `await file.tree()` ([Script rules](script-rules.md#the-syntax-tree) has an example). The first line names the file, its language, the count of nodes and the count of named nodes. A named node is any node of the tree other than a keyword or a punctuation mark, such as `const` or `;`.
 
-Each line below the first is a named node, indented under its parent, with its field, its type and its line. A node with no named node below it also shows its text. The output stops at 12 levels, and a line there says how many named nodes lie below. It also stops at 200 nodes, and its last line says how many follow. With `--json`, the document holds every node.
+Each line below the first is a named node, indented under its parent, with its field, its type and its line. A node with no named node below it also shows its text. The output stops at 12 levels and at 200 nodes, and a line says how many more there are. With `--json`, the document holds every node.
 
 The tree depends on the file's path and text, so `--tree` also prints the tree of a file that git does not track and of a file with no type. It reads the law only for a file with no ending, for the [`language`](law.md#language) of its type. A file with no tree gets one line with the reason, `no-reader` or `reader-failed`, and exit 0. A folder, a file that does not exist, a symbolic link and a binary file end the command with `usage`.
 
 ### --uses
 
-`--uses` lists each use of one file: its line, where it leads, the type of that file and what `may_use` says.
-
-```text
-$ lawcheck explain app/a.ts --uses
-app/a.ts
-  type:  app  (app)
-  may use:  lib
-  uses:
-    1  node:fs  outside the repository  allowed
-    2  lib/l.ts  lib  allowed
-    3  db/d.ts  db  forbidden
-    4  ./gone.js  unresolved: unfollowed
-```
-
-A use that leaves the repository is always `allowed`, because `may_use` restricts only files of the repository. A use of a file with no type says `no type`, and one of a binary file says `binary`. A use that may name several files lists them, and it is `forbidden` only when `may_use` forbids each of them. Lawcheck did not resolve a use marked `unresolved`; [Unresolved uses](languages.md#unresolved-uses) says why that happens. A file with no type has no list, so nothing forbids its uses. A use of the file by itself is left out.
-
-A file that no reader takes gets one line saying so, and exit 0. A folder, a file that does not exist, a file that git ignores, a symbolic link and a binary file end the command with `usage`. `--uses` reads the whole repository, as `check` does, and runs no rule.
+`--uses` lists [the uses of one file](languages.md#the-uses-of-one-file).
 
 ### --type `<id>`
 

@@ -98,6 +98,25 @@ A commit therefore cannot bring a cache in. When Lawcheck cannot write the folde
 
 To clear the cache, delete `.lawcheck/.local/readers/`. The next run parses every file of each group it reads.
 
+## The uses of one file
+
+`lawcheck explain <file> --uses` lists each use of the file, with its line, where it leads, the type of that file and what `may_use` says:
+
+```text
+app/a.ts
+  type:  app  (app)
+  may use:  lib
+  uses:
+    1  node:fs  outside the repository  allowed
+    2  lib/l.ts  lib  allowed
+    3  db/d.ts  db  forbidden
+    4  ./gone.js  unresolved: unfollowed
+```
+
+A use that leaves the repository is always `allowed`, because `may_use` restricts only files of the repository. A file with no type says `no type`, and a binary file says `binary`. A use that may name several files lists them, and it is `forbidden` only when `may_use` forbids each of them. A file with no type has no list, so nothing forbids its uses. A use of the file by itself is left out.
+
+A file that no reader takes gets one line that says so, and exit 0. A folder, a missing file, a file that git ignores, a symbolic link and a binary file end the command with `usage`. The command reads the whole repository, as `check` does, and runs no rule.
+
 ## Unresolved uses
 
 A reader resolves a use to the file that the use names. A use that the readers cannot resolve to a single file is unresolved. The readers report some uses as outside the repository, such as a use of the standard library or of an installed package. Lawcheck does not count those uses.

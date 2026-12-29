@@ -136,7 +136,7 @@ export function facts() {
     ],
     example: exampleOf({ law: block('lawcheck: 0.1.0'), script: block('export async function check'), code: block('import { toReply }'), output: block('$ lawcheck check') }),
     old: [debt('$ lawcheck check --full'), debt('lawcheck: PASS')].join('\n'),
-    work: readme(fragments.paragraph('README.md', 'Documentation, licence and author', 'I build software with coding agents')),
+    work: readme(fragments.paragraph('README.md', 'Documentation, license and author', 'I build software with coding agents')),
     needs: readme(fragments.paragraph('README.md', 'Start in five steps', 'Lawcheck needs')),
     gate: limit('The plugin checks no file'),
     missed: limit('Lawcheck does not read every form of use'),
