@@ -1,7 +1,7 @@
-export const COMMANDS = ['init', 'prime', 'check', 'explain', 'try', 'docs', 'doctor'] as const;
+export const COMMANDS = ['init', 'prime', 'check', 'explain', 'try', 'docs', 'doctor', 'guard'] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
-type Value = 'ref' | 'digits' | 'id' | 'path';
+type Value = 'ref' | 'digits' | 'id' | 'path' | 'word';
 type Flags = Record<string, 'switch' | Value>;
 
 const FLAGS: Record<CommandName, Flags> = {
@@ -12,6 +12,7 @@ const FLAGS: Record<CommandName, Flags> = {
   try: { '--law': 'path', '--rule-file': 'path', '--types': 'id', '--project': 'switch', '--times': 'digits', '--dry-run': 'switch', '--max-calls': 'digits', '--json': 'switch' },
   docs: { '--json': 'switch' },
   doctor: { '--base': 'ref', '--reviewer': 'switch', '--json': 'switch' },
+  guard: { '--law': 'word', '--on': 'word', '--json': 'switch' },
 };
 
 export interface Arguments {
@@ -25,7 +26,7 @@ export type Read = { arguments: Arguments } | { problem: string; command: Comman
 const LIST = COMMANDS.join(', ');
 
 function what(kind: Value): string {
-  return kind === 'ref' ? 'a ref' : kind === 'digits' ? 'a number' : kind === 'path' ? 'a path' : 'an id';
+  return kind === 'ref' ? 'a ref' : kind === 'digits' ? 'a number' : kind === 'path' ? 'a path' : kind === 'word' ? 'a word' : 'an id';
 }
 
 function valueProblem(word: string, kind: Value, value: string | undefined): string | null {

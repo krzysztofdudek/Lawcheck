@@ -67,6 +67,7 @@ function theUsers({ reviewers, mayUse, folders = false }: PrimerCase): string[] 
     ...(mayUse || folders ? ['- adding a pattern to ignored, or taking one from required'] : []),
     ...(reviewers ? ['- lawcheck check --review --again, or --max-calls above reviewer.max_calls'] : []),
     '- any edit of .lawcheck/verdicts or of .lawcheck/config.yaml',
+    '- lawcheck guard commit, push or ci',
     '',
   ];
 }

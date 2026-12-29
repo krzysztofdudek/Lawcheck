@@ -9,7 +9,7 @@ export const INVARIANTS: Record<string, string> = {
   'harness-4': 'Standard error is empty unless the test says what it expects there.',
   'harness-5': 'The code internal fails the test unless the test names it; docs/codes.md calls internal a fault of Lawcheck.',
   'harness-6': 'The run ends inside the test\'s time budget, and afterwards no process of the run is alive.',
-  'harness-7': 'git status, HEAD and the index are the same before and after, unless the command writes by contract (init, check --review), and then only the files the contract names change.',
+  'harness-7': 'git status, HEAD and the index are the same before and after, unless the command writes by contract (init, check --review, guard), and then only the files the contract names change.',
   'harness-8': 'The test\'s temporary folder is the only place that changed.',
   'harness-count': 'A test makes at least one assertion, and a test that starts the tool compares at least one of its outputs.',
 };
@@ -112,6 +112,7 @@ const EXIT: Record<string, (document: any) => number[]> = {
   'lawcheck-prime/0': () => [0],
   'lawcheck-explain/0': () => [0],
   'lawcheck-docs/0': () => [0],
+  'lawcheck-guard/0': () => [0],
 };
 
 const count = (items: any[], keep: (item: any) => boolean) => items.filter(keep).length;

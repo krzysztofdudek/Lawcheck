@@ -1242,6 +1242,34 @@ The plugin is the folder of the other plugins with `.antigravity-plugin/plugin.j
 
 Tried on 29 December 2026 on Linux with a signed-in account and its default model: 19 of 20 verdicts as expected (the twentieth failed a multiplication by a quantity nothing held to a whole number), one call took 4 to 11 seconds, a review reported only `user_input` and `agent_response`, also with the plugin installed, the session start arrived as a `system_message` step, and `/setup` in print mode wrote a law that passed, with `--dangerously-skip-permissions`, after allow rules could not cover its shell commands. So the README, the documentation's first page and the landing page name Antigravity CLI. Not tried: an interactive session, an install from the repository's address, macOS and Windows. Entering Google's list of plugins is left for later.
 
+## 281. `lawcheck guard` makes a hook or a CI job run the check
+
+A law that nothing runs stays unchecked: a hook or a job is the only way it is checked without somebody thinking of it, and an agent asked to write one copied it from the pages by hand. One command now writes it: `lawcheck guard commit`, `push`, or `ci --law own|base|both`, and `lawcheck guard` alone says what runs the check.
+
+- **It never changes a file that is there.** It writes a file only where none is. husky, lefthook, pre-commit, a hooks folder of the user or the machine, a hook that is there: it writes nothing, exits 2 with `hook-in-the-way` and prints the lines to add.
+- **A hook judges the branch, not the commit**: everything since the base, as the files lie on disk. The base is the one the settings or `origin/HEAD` give when the command runs, else `origin/` and the current branch. Before a commit, a repository without it judges against its last commit, and one with no commit judges every file.
+- **Guarded is said of known shapes only.** A hook or a job runs the check when it is what `lawcheck guard` writes or prints, now or as the pages show it, or a hook file of nothing but plain lines, one of them the check. A CI job counts with the triggers and keys of the known job. Any other file that names `lawcheck` is `not known`, and `guard` and `doctor` show its line: Lawcheck sees it and cannot tell whether it holds, so the user looks. A file that does not name it is `off`. A reader of shell and YAML in general was built and reviewed twice, and each review found new ways past it: a here-document, a `trap`, a job that starts by hand. The price is that a working setup of one's own, such as an npm script or a check inside a condition, is `not known` too.
+- **Each job stops by itself** at the first check that fails, since some runners go on to the next line.
+- **A missing Lawcheck fails the hook.** The hook has no "skip if absent" line, and never passes `--review`, so it never pays for a model.
+- **`--law` has no default.** Which law judges a pull request stays the team's choice ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
+- **Only GitHub gets a file**, since its jobs are files of their own. GitLab and Azure keep every job in one file, so Lawcheck prints the job.
+- **A hook does not come with a clone.** `guard commit` in the clone switches the committed hook on, `doctor` notes when it is off, and a CI job needs no setting.
+- **`doctor` gives a note and never a failure**, since a repository may be guarded by something Lawcheck cannot see.
+
+Why: the owner asked for setup to offer the guard, because it is the only way the law is checked. What it gives up: a repository with a hook tool gets lines to paste, not a change.
+
+## 282. Setup writes a small law where there is no code, and every setup asks who runs the check
+
+The setup measures the code that is there, so with none it had nothing to measure and nothing to ask. A law written far ahead of the code is mostly empty types and rules that guess wrong, while the boundaries between parts hold.
+
+- **Where git lists no code**, the agent asks one message of four questions and writes one type for each part the user names, about five at most, with `required` over the source folder and a `may_use` list on each. It writes no script rule and no reviewer rule unless asked, and no ready shape of layers. The law is proved like any other, outside the repository.
+- **It is a page of its own**, `docs/new-project.md`, which the setup page sends to, because the setup page stands at the most `lawcheck docs` prints.
+- **Every setup ends with one question, who runs the check**, and runs `lawcheck guard` only on a yes. "I don't mind" is no yes, since `guard` writes outside `.lawcheck/`. The page recommends the hook before each commit and both laws in CI, and the choice of the law stays the user's ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
+
+This changes [decision 255](#255-the-setup-skill-writes-the-first-law-and-nothing-else) and [decision 258](#258-the-setup-skill-leaves-to-a-linter-what-the-linter-stops) in one way: the setup still writes only the law by itself, and outside `.lawcheck/` it changes only what `lawcheck guard` writes after the user's yes.
+
+Why: the owner asked for setup to work in a new project, and to offer the guard, because a law that nothing runs is not checked. What it gives up: every setup asks one question more.
+
 ## 283. Lawcheck reads with Runes 1.3.2, and a broken parser is not a full one
 
 Lawcheck pins Runes 1.3.2. Two answers of the readers change: a Swift constant, function or member written with a capital letter is no longer unresolved in the file that declares it, and a comment line of a shell script with a parse error is no longer read as a command.

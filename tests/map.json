@@ -3405,5 +3405,56 @@
   "src/adapters/providers/antigravity-cli.ts": [
     "tests/acceptance/antigravity.test.ts",
     "tests/unit/antigravity-cli.test.ts"
+  ],
+  "src/adapters/git/hooks.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/doctor/guards.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/ci.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/guard.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/hooks.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/commands/guard/repository.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/output/guard.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts"
+  ],
+  "src/steps/opening/guards.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/guard-shapes.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/known-lines.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/hook-texts.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/job-texts.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts",
+    "tests/unit/check-shapes.test.ts"
   ]
 }

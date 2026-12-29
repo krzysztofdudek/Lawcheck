@@ -1,4 +1,4 @@
-import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, lstatSync, realpathSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
 import { onDisk } from '../../core/text/names.js';
@@ -29,6 +29,17 @@ export function isSeen(path: string): boolean {
     return true;
   } catch {
     // lstat throws for a missing path and for one it may not look at, and the caller takes both as nothing there.
+    return false;
+  }
+}
+
+// On Windows, where no file has an executable bit, any file that is there answers yes, which is how Git for Windows takes a hook.
+export function isRunnable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    // access throws for a missing file and for one git may not start, and git runs neither.
     return false;
   }
 }

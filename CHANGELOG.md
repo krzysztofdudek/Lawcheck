@@ -16,6 +16,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - A law that names a newer version in `lawcheck:` and holds a key or a value that your Lawcheck does not know now tells you to update, in `check`, `explain` and `doctor`.
 - `lawcheck check` prints a note when a law uses something newer than the number it names, and says which number to write. A law that says 0.1.0 and uses `scope` or `language` gets the note.
 - `lawcheck check` prints a note when a change of the law gives files to a type that lacks a rule of their old type, or lets them use more. The note does not fail the check (`lawcheck docs change`).
+- `lawcheck guard` makes a git hook or a CI job run `lawcheck check`: `guard commit`, `guard push`, or `guard ci --law own|base|both`. It writes a file only where none is, and prints the lines to add when husky, lefthook, pre-commit or a hook of yours is there. It and `doctor` call a hook or a job a guard only when they know its shape, such as the one `guard` writes or a hook of plain lines. When they cannot tell about a line that names `lawcheck`, they say so and show it.
+- `lawcheck doctor` has a check `guard`, which notes a repository where nothing runs `lawcheck check` by itself. `lawcheck init` says so too, and `lawcheck prime` lists `lawcheck guard` among what waits for your word.
+- The setup works in a project with no code yet: the agent asks what the app is and which parts must not mix, and writes a small law that grows with the code (`lawcheck docs new-project`).
+- Every setup ends by asking who runs the check, and runs `lawcheck guard` only on your yes. The setup page also says to try a rule three ways beside one right file, and to say in each finding how to fix it.
 
 ### Changed
 

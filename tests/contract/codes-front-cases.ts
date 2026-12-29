@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { copySample, D, D_PATH, E, E_PATH, F, F_PATH, git, LAW, makeCopy, makeR, makeSample, makeU, REVIEWER_CONFIG, REVIEWER_LAW, setRule, write } from '../acceptance/helpers.ts';
-import { CHECK, CLEANUP, type Case, EXPLAIN, REVIEW, SIGNER_D, SIGNER_X, TRY, inS, installLaw, lawIn, withLaw } from './codes-kit.ts';
+import { CHECK, CLEANUP, type Case, EXPLAIN, REVIEW, SIGNER_D, SIGNER_X, TRY, guarded, inS, installLaw, lawIn, withLaw } from './codes-kit.ts';
 
 export const FRONT_CASES: Case[] = [
   { id: 'usage, docs, a topic that does not exist', code: 'usage', setup: (dir) => ({ cwd: makeSample(dir), argv: ['docs', 'codez'], exit: 2 }) },
@@ -36,6 +36,15 @@ export const FRONT_CASES: Case[] = [
     id: 'already-initialized',
     code: 'already-initialized',
     setup: (dir) => ({ cwd: makeSample(dir), argv: ['init'], leads: 'doctor' }),
+  },
+  {
+    id: 'hook-in-the-way',
+    code: 'hook-in-the-way',
+    setup: (dir) => {
+      const s = makeSample(dir);
+      write(s, '.husky/pre-commit', 'npm test\n');
+      return { cwd: s, argv: ['guard', 'commit'] };
+    },
   },
   {
     id: 'no-git, check',
@@ -115,7 +124,7 @@ export const FRONT_CASES: Case[] = [
   {
     id: 'base-unreachable, doctor',
     code: 'base-unreachable',
-    setup: (dir) => ({ cwd: makeSample(dir), argv: ['doctor', '--base', 'nope'], report: 'doctor', follow: { supply: ['--base', 'main'] } }),
+    setup: (dir) => ({ cwd: guarded(makeSample(dir)), argv: ['doctor', '--base', 'nope'], report: 'doctor', follow: { supply: ['--base', 'main'] } }),
   },
   {
     id: 'base-unreachable, shallow clone, base fetched at depth 1 and passed',

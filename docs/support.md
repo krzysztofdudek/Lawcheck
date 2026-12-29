@@ -35,7 +35,7 @@ On the first day after a release, `pnpm add` of Lawcheck with pnpm 11 and later 
 
 ## The environments Lawcheck refuses
 
-Every command but `--version`, `--help`, `docs` and `doctor` stops with the code `unsupported-environment` and exit 2 ([unsupported-environment](codes.md#unsupported-environment)). `doctor` does not stop. It prints the same first line, runs its nine checks and exits 2, because its `node` or `git` check fails with that message. With an old Node, `doctor` runs its other checks as usual. With an old git, each check that needs git shows `skip`. So does each check that needs one of those checks. The `law`, `config` and `base` checks then say `needs git`.
+Every command but `--version`, `--help`, `docs` and `doctor` stops with the code `unsupported-environment` and exit 2 ([unsupported-environment](codes.md#unsupported-environment)). `doctor` does not stop. It prints the same first line, runs its ten checks and exits 2, because its `node` or `git` check fails with that message. With an old Node, `doctor` runs its other checks as usual. With an old git, each check that needs git shows `skip`. So does each check that needs one of those checks. The `law`, `config` and `base` checks then say `needs git`.
 
 | Environment | Message | Fix |
 |---|---|---|

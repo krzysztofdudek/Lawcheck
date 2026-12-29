@@ -17,6 +17,7 @@ lawcheck: created .lawcheck/law.yaml and .lawcheck/.gitignore
 note: the law covers only the files below packages/api/
 
 Nothing is checked yet: the law has no types.
+Nothing runs lawcheck check by itself yet: once the law has types, run lawcheck guard.
 next: describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)
 ```
 

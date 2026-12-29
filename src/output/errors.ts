@@ -12,6 +12,10 @@ import type { Printing, Shown } from './safe.js';
 export const TAP_VERSION = 'TAP version 14';
 
 // TAP 14 reads # as the start of a directive and \ as its escape.
+type Pasted = { lines?: readonly string[] };
+
+const pasteOf = (errors: readonly ErrorItem[]): Pasted => (errors[0]?.lines === undefined ? {} : { lines: errors[0].lines });
+
 export function tapEscaped(text: string): string {
   return text.replace(/[\\#]/g, '\\$&');
 }
@@ -60,14 +64,15 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       findings: [],
       ...(others === undefined ? {} : { other_findings: others }),
       ...(calls === 0 ? {} : { calls_made: calls }),
-      next: { command: commandIn(next, errors[0]?.command), text: next },
+      next: { command: commandIn(next, errors[0]?.command), text: next, ...pasteOf(errors) },
     });
   }
   const shown = shownWith(hide);
   const refused = errors.find((e) => e.code === 'unsupported-environment');
   const counted = `${plural(errors.length, 'error')}${calls === 0 ? '' : `, ${plural(calls, 'reviewer call')}`}`;
   const first = `lawcheck: ERROR  ${refused === undefined ? counted : shown(refused.message)}`;
-  return [first, '', ...errorLines(errors, limit, shown), '', `next: ${plain(next)}`].join('\n') + '\n';
+  const pasted = (errors[0]?.lines ?? []).map(plain);
+  return [first, '', ...errorLines(errors, limit, shown), '', `next: ${plain(next)}`, ...pasted].join('\n') + '\n';
 }
 
 // No rule has a result when the run gives no conclusion, so the first error stands alone.

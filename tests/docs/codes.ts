@@ -3,7 +3,7 @@ import type { Claims } from '../contract/docs-blocks.ts';
 // The Example of a code is compared with the output of the first case of that code, in the test of codes.test.ts that runs the case.
 const CODES = 'tests/contract/codes.test.ts > ';
 const BY: Record<string, string[]> = {
-  'check-slice §6: usage, not-initialized, already-initialized, no-git and unsupported-environment, in text and in JSON, and the commands their next lines name': ['usage', 'not-initialized', 'already-initialized', 'no-git', 'unsupported-environment'],
+  'check-slice §6: usage, not-initialized, already-initialized, no-git and unsupported-environment, in text and in JSON, and the commands their next lines name': ['usage', 'not-initialized', 'already-initialized', 'hook-in-the-way', 'no-git', 'unsupported-environment'],
   'check-slice §6: law-invalid, config-invalid, rule-missing-file, rule-file-without-entry and type-overlap, in text and in JSON, and the commands their next lines name': ['law-invalid', 'config-invalid', 'rule-missing-file', 'rule-file-without-entry', 'type-overlap'],
   'check-slice §6: base-unreachable, rule-crashed, parser-failed, internal, link-outside-root, path-unsupported and runner-failed, in text and in JSON, and the commands their next lines name': ['base-unreachable', 'rule-crashed', 'parser-failed', 'internal', 'link-outside-root', 'path-unsupported', 'runner-failed'],
   'check-slice §6: the reviewer codes, in text and in JSON, and the commands their next lines name': ['reviewer-not-configured', 'too-many-reviews', 'reviewer-unreachable', 'reviewer-bad-answer', 'not-a-signer', 'not-reviewed', 'too-large-to-review'],

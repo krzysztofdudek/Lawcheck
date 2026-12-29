@@ -11,6 +11,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [remove Lawcheck](install.md#remove-it)
 - [see a first finding in my own repository](quick-start.md#_1-start-the-law)
 - [let my coding agent write the first law of my repository](agent-setup.md)
+- [set up a law in a project that has no code yet](new-project.md)
 - [fix the line a failing check names](quick-start.md#_5-check)
 - [learn the words these pages use](concepts.md)
 - [choose between Lawcheck and a tool I already use](other-tools.md)
@@ -133,6 +134,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [find the line a law or settings error names](codes.md#law-invalid)
 - [run Lawcheck where it refuses to start](support.md#the-environments-lawcheck-refuses)
 - [see which part of my setup is broken](commands.md#doctor)
+- [run the check by itself before each commit, push or in CI](guard.md)
 - [find a short answer to a common question](questions.md)
 
 ## Upgrade

@@ -3,6 +3,7 @@ import { blobAt, blobById, blobsAt, blobsById, sizesOf, treeAt } from './blobs.j
 import { changedPaths, markedPaths } from './change.js';
 import { convertedPaths } from './converted.js';
 import type { Git } from './git.js';
+import { currentBranch, hooksFolder, hooksSetting, remoteAddress, setHooksFolder } from './hooks.js';
 import { trackedLinks } from './links.js';
 import { nestedReason, nestedRepositories, repositoryHolding } from './nested.js';
 import { fetchCommand, gitNext, lawLeftOut } from './next-steps.js';
@@ -41,5 +42,10 @@ export function gitDoor(git: Git): GitDoor {
     lawLeftOut: (cwd, law) => lawLeftOut(git, cwd, law),
     fetchCommand: (root, fetch) => fetchCommand(git, root, fetch),
     gitNext,
+    hooksSetting: (root) => hooksSetting(git, root),
+    hooksFolder: (root) => hooksFolder(git, root),
+    setHooksFolder: (root, folder) => setHooksFolder(git, root, folder),
+    currentBranch: (root) => currentBranch(git, root),
+    remoteAddress: (root, remote) => remoteAddress(git, root, remote),
   };
 }

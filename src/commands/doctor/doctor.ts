@@ -8,6 +8,7 @@ import { environmentRefusal, gitNow } from '../../steps/opening/environment.js';
 import { damagedRepository, findRoot } from '../../steps/opening/root.js';
 import type { Answer, CommandContext } from '../../steps/running/command.js';
 import { baseRow, lawChangeRow } from './change.js';
+import { guardRow } from './guards.js';
 import { gitRow, nodeRow } from './environment.js';
 import { configRow, lawRow, typesRow } from './law.js';
 import { readersRow } from './readers.js';
@@ -31,6 +32,7 @@ const CHECKS: readonly Listed[] = [
   { id: 'types', needs: ['law'], step: typesRow },
   { id: 'base', needs: ['git', LAW_FILE], step: baseRow },
   { id: 'law-change', needs: ['base'], step: lawChangeRow },
+  { id: 'guard', needs: ['git', 'law'], step: guardRow },
   { id: 'readers', needs: ['types'], step: readersRow },
   { id: 'reviewer', needs: ['law', 'config'], step: reviewerRow },
 ];

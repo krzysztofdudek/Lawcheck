@@ -11,6 +11,8 @@ export interface ErrorItem {
   command?: string;
   // In place of the reason the code gives.
   why?: string;
+  // What is to be pasted, printed under the next line, one line each.
+  lines?: string[];
 }
 
 export interface Finding {

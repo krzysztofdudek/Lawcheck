@@ -24,6 +24,7 @@ const EDITS = new Set(['2. Describe the folders as types', '6. Add a type for th
 const CORE = '      core:\n        about: The business logic.\n        paths: ["src/core/**"]\n';
 
 export const claims: Claims = Object.fromEntries(STEPS.flatMap((step) => (EDITS.has(step) ? [`block 1 under "${step}"`] : [`block 1 under "${step}"`, `block 2 under "${step}"`])).map((key) => [key, SCENARIO]));
+claims['block 1 under "A type for the entry of a module"'] = 'tests/acceptance/new-project.test.ts > test 2753: the guide to types gives the entry of a module a type of its own, and its law allows the entry and forbids what lies behind it';
 
 const FILES: Record<string, string> = {
   'scripts/release.mjs': "console.log('release');\n",
