@@ -64,7 +64,7 @@ interface At {
 
 const inner = (walk: Walk): Read[] => walk.blocks.at(-1)?.found ?? walk.found;
 const written = ({ walk, command }: At): string => (walk.lines[command.line] ?? command.words.join(' ')).trim();
-const counted = ({ walk, index }: At): boolean | null => failureCounts(walk.commands, index, walk.errexit);
+const countsAt = ({ walk, index }: At): boolean | null => failureCounts(walk.commands, index, walk.errexit);
 
 const VALUED = new Set(['--base', '--law-from', '--sarif', '--max-calls']);
 const PLAIN = new Set(['--full', '--strict', '--review', '--again', '--json', '--tap']);
@@ -91,7 +91,7 @@ function callRead(at: At, args: string[]): Read {
   if (walk.folder === null) return unknown;
   const where = place(walk.law, walk.folder);
   if (where !== 'here') return where === 'below' ? unknown : NONE;
-  const counts = counted(at);
+  const counts = countsAt(at);
   if (counts === false) return NONE;
   const asked = ['!', 'if', 'while'].includes(command.words[0] ?? '');
   const sure = counts === true && !asked && !walk.left && reached(walk.commands, index) && wholeCheck(args);
@@ -113,7 +113,7 @@ function lawTest({ prefix }: Law, words: string[]): boolean {
   return [`if [ -f ${law} ]`, `if test -f ${law}`].includes(words.join(' '));
 }
 
-function kindOf(words: string[]): Block['kind'] | null {
+function blockKind(words: string[]): Block['kind'] | null {
   const word = words[0] ?? '';
   if (word === 'if') return 'if';
   if (word === 'while') return words[1] === 'read' ? 'loop' : 'other';
@@ -122,9 +122,10 @@ function kindOf(words: string[]): Block['kind'] | null {
 }
 
 function open(walk: Walk, words: string[]): void {
-  const kind = kindOf(words);
+  const kind = blockKind(words);
   if (kind === null) return;
-  walk.blocks.push({ kind, lawThere: kind === 'if' && lawTest(walk.law, words), found: [], branches: [], folder: walk.folder, errexit: walk.errexit });
+  const lawThere = kind === 'if' && lawTest(walk.law, words);
+  walk.blocks.push({ kind, lawThere, found: [], branches: [], folder: walk.folder, errexit: walk.errexit });
 }
 
 // What an if says: the call of the law's own test, or one that every branch makes.
@@ -149,7 +150,7 @@ function close(at: At): void {
     walk.folder = block.folder;
     walk.errexit = block.errexit;
   }
-  if (['||', '&&', '|', '&'].includes(command.after) && counted(at) !== true) read = doubted(read, line);
+  if (['||', '&&', '|', '&'].includes(command.after) && countsAt(at) !== true) read = doubted(read, line);
   inner(walk).push(read);
 }
 
@@ -166,7 +167,7 @@ function within(at: At, text: string, errexit: boolean): Read {
   const { walk, index } = at;
   const read = readScript({ text, errexit, folder: walk.folder }, walk.law, walk.seen);
   if (read.state === 'none') return read;
-  const counts = counted(at);
+  const counts = countsAt(at);
   if (counts === false) return NONE;
   return counts === true && !walk.left && reached(walk.commands, index) ? read : doubted(read, written(at));
 }
@@ -226,10 +227,13 @@ function step(at: At): void {
 
 export function readScript(script: Script, law: Law, seen: Set<string> = new Set()): Read {
   const shebang = /^#!.*/.exec(script.text)?.[0];
-  if (shebang !== undefined && !/\b(ba|da|k|z)?sh\b/.test(shebang)) return script.text.includes('lawcheck') ? { state: 'unknown', line: shebang } : NONE;
+  if (shebang !== undefined && !/\b(ba|da|k|z)?sh\b/.test(shebang)) {
+    return script.text.includes('lawcheck') ? { state: 'unknown', line: shebang } : NONE;
+  }
   const errexit = script.errexit || /\s-[a-z]*e/.test(shebang ?? '');
   const commands = shellCommands(script.text);
-  const walk: Walk = { law, commands, lines: script.text.split('\n'), folder: script.folder, errexit, left: false, blocks: [], found: [], seen };
+  const lines = script.text.split('\n');
+  const walk: Walk = { law, commands, lines, folder: script.folder, errexit, left: false, blocks: [], found: [], seen };
   commands.forEach((command, index) => step({ walk, command, index }));
   const unclosed = walk.blocks.flatMap((block) => block.found.map((read) => doubted(read, script.text.trim())));
   return best([...walk.found, ...unclosed]);

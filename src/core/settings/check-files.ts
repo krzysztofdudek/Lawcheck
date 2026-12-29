@@ -65,7 +65,8 @@ function workflowSteps(file: Node, law: Law): Read[] {
       const text = textOf(step.run);
       if (text === null || step['continue-on-error'] === true) return [];
       const shell = textOf(step.shell);
-      const maybe = never ?? statedKey(job, ['if']) ?? statedKey(step, ['if']) ?? (shell === null || /^(ba)?sh$/.test(shell) ? null : `shell: ${shell}`);
+      const strange = shell === null || /^(ba)?sh$/.test(shell) ? null : `shell: ${shell}`;
+      const maybe = never ?? statedKey(job, ['if']) ?? statedKey(step, ['if']) ?? strange;
       const stated = { text, folder: statedFolder(step['working-directory'] ?? folder(job) ?? folder(file)), errexit: true, maybe };
       return [statedRead(stated, law)];
     });

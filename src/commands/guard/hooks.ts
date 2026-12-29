@@ -124,7 +124,8 @@ function writeHook(context: CommandContext, repository: Repository, hook: Hook, 
   if (spot.configure) configure(context, repository, wrote);
   const add = wrote.filter((file) => !file.startsWith('/') && !file.startsWith('.git/') && !context.tools.git.ignoresPath(top, file));
   const shown = (files: string[]): string[] => files.map((file) => typed(repository, file));
-  return { kind: 'hooked', place: PLACE_OF[hook], wrote, typed: shown(wrote), set: spot.configure, there: spot.file, add: shown(add), executable: null };
+  const names = { wrote, typed: shown(wrote), add: shown(add) };
+  return { kind: 'hooked', place: PLACE_OF[hook], ...names, set: spot.configure, there: spot.file, executable: null };
 }
 
 function switchOn(context: CommandContext, repository: Repository, hook: Hook, state: Extract<HookState, { state: 'idle' }>): Said {
