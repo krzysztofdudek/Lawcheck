@@ -77,7 +77,7 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 - Write the type `law-code` at once, as in the example of step 5, also when the law has no rule yet. It takes the rule files of the law, and gets no list.
 - Put the code files under `required`, by folder and extension, such as `src/**/*.ts`. A code file there that no type takes is then `untyped-file` ([The law file](law.md#required)). The law starts with no `untyped-file` finding. So leave out of `required` an image or a JSON file that no type takes, and a folder whose type names single files.
 
-Try to give a type to nine in ten code files, which the `types` line of `lawcheck doctor` counts ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Step 5 names the files left: never run `lawcheck explain` on one file after another.
+Try to type nine in ten code files, which the `types` line of `lawcheck doctor` counts ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Step 5 names the files left: never run `lawcheck explain` on one file after another.
 
 ## 5. Measure the uses between types
 
