@@ -36,6 +36,7 @@ const LIST = [
   '  claude-code  Lawcheck in Claude Code',
   '  codex-cli  Lawcheck in Codex',
   '  copilot-cli  Lawcheck in GitHub Copilot CLI',
+  '  antigravity  Lawcheck in Antigravity CLI',
   '  cursor  Lawcheck in Cursor',
   '  other-agents  Other coding agents',
   '  ci  CI and git hooks',

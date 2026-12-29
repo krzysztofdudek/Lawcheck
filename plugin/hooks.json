@@ -1,0 +1,1 @@
+{"lawcheck":{"SessionStart":[{"type":"command","command":"node ./hooks/lawcheck-hook.mjs session-start --host antigravity","timeout":30}]}}

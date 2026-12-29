@@ -7,5 +7,6 @@ export const claims: Claims = {
   'block 1 under "ollama"': READ,
   'block 2 under "ollama"': READ,
   'block 1 under "codex"': READ,
+  'block 1 under "antigravity-cli"': READ,
   'block 1 under "Checking the setup"': READ,
 };

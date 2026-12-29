@@ -169,6 +169,7 @@
     "tests/limits/hook-fit.test.ts"
   ],
   "plugin/hooks/lib/hosts.mjs": [
+    "tests/acceptance/plugin-antigravity.test.ts",
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
@@ -685,6 +686,10 @@
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts"
   ],
+  "src/adapters/providers/antigravity-cli.ts": [
+    "tests/acceptance/antigravity.test.ts",
+    "tests/unit/antigravity-cli.test.ts"
+  ],
   "src/adapters/providers/anthropic.ts": [
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -766,6 +771,7 @@
     "tests/unit/providers-http.test.ts"
   ],
   "src/adapters/providers/index.ts": [
+    "tests/acceptance/antigravity.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -813,6 +819,7 @@
     "tests/unit/providers-program.test.ts"
   ],
   "src/adapters/providers/program-call.ts": [
+    "tests/acceptance/antigravity.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -825,6 +832,7 @@
     "tests/unit/providers-program.test.ts"
   ],
   "src/adapters/providers/program-environment.ts": [
+    "tests/acceptance/antigravity.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -837,6 +845,7 @@
     "tests/unit/providers-program.test.ts"
   ],
   "src/adapters/providers/program.ts": [
+    "tests/acceptance/antigravity.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
     "tests/acceptance/http-keys.test.ts",
@@ -2297,6 +2306,7 @@
     "tests/unit/config.test.ts"
   ],
   "src/core/settings/settings.ts": [
+    "tests/acceptance/antigravity.test.ts",
     "tests/acceptance/base.test.ts",
     "tests/acceptance/http-providers.test.ts",
     "tests/acceptance/http-answers.test.ts",
@@ -3182,6 +3192,7 @@
     "tests/limits/signals.test.ts"
   ],
   "plugin/hooks/lib/session-start.mjs": [
+    "tests/acceptance/plugin-antigravity.test.ts",
     "tests/acceptance/plugin.test.ts",
     "tests/acceptance/plugin-session.test.ts",
     "tests/acceptance/plugin-notices.test.ts",
