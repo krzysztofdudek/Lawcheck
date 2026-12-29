@@ -135,6 +135,8 @@ usage: lawcheck prime [--json]
 - it reads no [use](concepts.md#use);
 - it calls no reviewer.
 
+When every reviewer rule of the law is advisory, the text says that a missing review blocks nothing, and that the agent asks you before it runs a paid review.
+
 With a `runner` setting other than `global`, the first line says how to start Lawcheck in this repository.
 
 Without a law, `prime` prints two lines that say so. With a law that is not valid, it prints the primer without the number of types and rules, then the errors. An extra word after `prime` ends it with `usage`.

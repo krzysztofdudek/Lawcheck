@@ -31,7 +31,7 @@ Yarn 1 prints lines of its own around the output of `yarn run`. To read `--json`
 
 Yarn 4.15.0 and later hold back a package published less than a day ago. On the first day after a release, `yarn add` of Lawcheck ends with `YN0016` and `quarantined`. [Settings](config.md) gives the line of `.yarnrc.yml` that lets the install through. It also says which Yarn 4 versions reject that line.
 
-pnpm 11 and later do not stop the install on the first day. On that day, `pnpm add` of Lawcheck installs the release before the new one. [Settings](config.md) gives the line of `pnpm-workspace.yaml` that takes the new release.
+On the first day after a release, `pnpm add` of Lawcheck with pnpm 11 and later installs the release before the new one, and `pnpm install --frozen-lockfile` fails when the lockfile holds the new one. [Settings](config.md) gives the line of `pnpm-workspace.yaml` that takes the new release.
 
 ## The environments Lawcheck refuses
 

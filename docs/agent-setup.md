@@ -157,7 +157,7 @@ Write the rule as `<id>.mjs` in the folder of the measurement, and try it there:
 - A rule about code, such as a call, an import or a construct, reads the file's syntax tree with `await file.tree()` ([Script rules](script-rules.md#the-syntax-tree)). Before you write a rule that reads the syntax tree, run `lawcheck explain <path> --tree` on a real file of that language, and write the rule from the node types and fields it prints, since they differ between languages.
 - A rule about packages or modules from outside reads the imports ([an example](write-a-script-rule.md#_15-list-the-outside-modules-a-file-may-use)). `may_use` cannot name them.
 - A rule such as "the file `LICENSE` must exist" or "these two lists agree" is about the whole project ([an example](write-a-script-rule.md#_14-write-a-rule-about-the-whole-project)). Try it with `--project` in place of `--types`. Its entry in the law holds `scope: project`, and no type lists it.
-- A rule about text, such as a header or a licence line, may read `file.lines`.
+- A rule about text, such as a header or a license line, may read `file.lines`.
 
 This rule finds a call of `console` in the files it judges, and not the word in a comment:
 

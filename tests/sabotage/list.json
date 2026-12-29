@@ -1982,5 +1982,13 @@
     "find": "judging === null || permitted(judging, target) ? 'allowed' : 'forbidden'",
     "replace": "'allowed'",
     "killedBy": "test 2564: explain --uses lists each use with its line, where it leads, the type and the verdict, also those Lawcheck did not resolve"
+  },
+  {
+    "id": "prime-advisory-reviews",
+    "promise": "test 2567",
+    "file": "src/output/prime.ts",
+    "find": "const advisoryReviewers = reviewed.every(",
+    "replace": "const advisoryReviewers = reviewed.some(() => false) && reviewed.every(",
+    "killedBy": "test 2567: with only advisory reviewer rules prime asks for no paid review of its own, and says a missing review blocks nothing"
   }
 ]

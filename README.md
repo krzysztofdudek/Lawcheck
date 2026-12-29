@@ -154,7 +154,7 @@ Sometimes one line has to break a rule. A [waiver](docs/waivers.md) beside that 
 - A pull request can edit its own law. In CI, your team chooses which law judges it: the change's own, the base's or both (`lawcheck docs ci`).
 - Lawcheck does not read every form of use. It misses an `import()` of a variable, `importlib.import_module`, reflection, and a Java call written by its full name with no import, such as `com.shop.Util.run()`. It neither judges nor counts a use it does not read. `lawcheck docs languages` lists the forms for each language.
 
-## Documentation, licence and author
+## Documentation, license and author
 
 - Set it up: [break a first rule by hand](docs/quick-start.md), [let your agent write the first law](docs/agent-setup.md), [bring rules into old code](docs/adopt-in-an-existing-repository.md), [check pull requests in CI](docs/ci.md).
 - Write a rule: [forbid one layer to use another](docs/forbid-a-use.md), [write a script rule](docs/write-a-script-rule.md), [write a rule in plain words](docs/write-a-reviewer-rule.md), [fix a rule that finds too much](docs/false-alarm.md).

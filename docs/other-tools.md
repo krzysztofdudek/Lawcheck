@@ -107,7 +107,7 @@ Lawcheck sends code only to a model you ask to judge a reviewer rule, with `--re
 
 A script rule is code of your own repository. When Lawcheck runs one, the rule can read any file under the [root](concepts.md#law) of the law ([Script rules](script-rules.md)). A script rule cannot open a network connection.
 
-Lawcheck needs no account. Its licence is MIT.
+Lawcheck needs no account. Its license is MIT.
 
 Lawcheck writes no annotation into the pull request by itself. A review bot comments on the lines of the pull request. So does an architecture tool that prints annotations: `deptrac` prints them by default in GitHub Actions ([deptrac's page on formatters](https://deptrac.github.io/deptrac/formatters/), read on 2026-11-24). For Lawcheck, `lawcheck docs ci-findings` has a script that turns `--json` into GitHub annotations, and a step that uploads the file of `check --sarif` to GitHub code scanning. A CI job shows its findings in the log. When the pull request edits the law that judges it, the log holds a note that says so. `--json` prints the findings as one document for a script of your own.
 

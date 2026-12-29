@@ -54,7 +54,7 @@ Add Lawcheck as a development dependency. You then start it through the package 
 
 With `--no-install`, npx runs the copy installed in the project. It downloads nothing. A plain `npx lawcheck` downloads a copy when the project has none.
 
-On the first day after a release, Yarn 4.15.0 and later refuse to install the new version. On that day, pnpm 11 and later install the version before it. [Settings](config.md#runner) gives the line that lets the new version through.
+On the first day after a release, Yarn 4.15.0 and later refuse to install the new version. On that day, `pnpm add` with pnpm 11 and later installs the version before it, and `pnpm install --frozen-lockfile` fails when the lockfile holds the new one. [Settings](config.md#runner) gives the line that lets the new version through.
 
 ## The runner setting
 

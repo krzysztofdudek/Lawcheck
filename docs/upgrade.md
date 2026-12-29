@@ -167,7 +167,7 @@ From alpha.4 or older, Lawcheck also reports [uses](concepts.md#use) that your v
 ## If it goes wrong
 
 - `lawcheck --version` still prints `0.1.0`: the command started the other copy. Upgrade the copy that the `runner` setting names, or start Lawcheck with the command of that setting, as in `npx --no-install lawcheck --version`.
-- On the first day after the release, Yarn 4.15.0 and later refuse the install, and pnpm 11 and later install the version before it ([Settings](config.md#runner)).
+- On the first day after the release, Yarn 4.15.0 and later refuse the install, `pnpm add` with pnpm 11 and later installs the version before it, and `pnpm install --frozen-lockfile` fails when the lockfile holds the new one ([Settings](config.md#runner)).
 - CI finds something else than your machine: the job runs the version of the committed lockfile. Commit `package.json` and the lockfile.
 - A check stops with `config-invalid` on the key `base` or `memory`, or with `law-invalid` on `scope`, on `language` or on a `/` inside a brace: a machine still runs 0.1.0. Upgrade it.
 - A change passes and you expected an error on an old line: that is [step 1](#_1-decide-how-strict-the-gate-stays).
