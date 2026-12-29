@@ -112,6 +112,7 @@ const EXIT: Record<string, (document: any) => number[]> = {
   'lawcheck-prime/0': () => [0],
   'lawcheck-explain/0': () => [0],
   'lawcheck-docs/0': () => [0],
+  'lawcheck-guard/0': () => [0],
 };
 
 const count = (items: any[], keep: (item: any) => boolean) => items.filter(keep).length;

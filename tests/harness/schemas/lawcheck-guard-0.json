@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "lawcheck-guard/0, from docs/json.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "place", "state", "wrote", "set", "text", "next"],
+  "properties": {
+    "schema": { "const": "lawcheck-guard/0" },
+    "place": { "enum": ["commit", "push", "ci", null] },
+    "state": { "enum": ["off", "on", "written", "shown"] },
+    "wrote": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "set": { "type": ["string", "null"] },
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["place", "on", "file"],
+        "properties": { "place": { "enum": ["commit", "push", "ci"] }, "on": { "type": "boolean" }, "file": { "type": ["string", "null"] } }
+      }
+    },
+    "text": { "type": "string", "minLength": 1 },
+    "next": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["command", "text"],
+          "properties": { "command": { "type": ["string", "null"] }, "text": { "type": "string", "minLength": 1 } }
+        }
+      ]
+    }
+  }
+}
