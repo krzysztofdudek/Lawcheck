@@ -38,6 +38,12 @@ export interface TrackedLink {
   bytes: Buffer;
 }
 
+// core.hooksPath as git would use it: own says that this repository sets it, not the user, the machine or the environment.
+export interface HooksSetting {
+  value: string;
+  own: boolean;
+}
+
 export interface GitDoor {
   // What git --version prints, or null when it ends with a failure.
   version(cwd: string): string | null;
@@ -74,4 +80,11 @@ export interface GitDoor {
   lawLeftOut(cwd: string, law: string): LeftOut | null;
   fetchCommand(root: string, fetch: Fetch): string | null;
   gitNext(dir: string, problem: string): { next: string; command?: string } | undefined;
+  hooksSetting(root: string): HooksSetting | null;
+  // The folder git takes hooks from, as git prints it, relative to the folder it was asked in.
+  hooksFolder(root: string): string;
+  // Sets core.hooksPath of the repository; answers what git printed when it could not.
+  setHooksFolder(root: string, folder: string): string | null;
+  currentBranch(root: string): string | null;
+  remoteAddress(root: string, remote: string): string | null;
 }

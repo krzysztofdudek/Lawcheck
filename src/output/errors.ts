@@ -51,14 +51,15 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
       findings: [],
       ...(calls === 0 ? {} : { calls_made: calls }),
-      next: { command: commandIn(next, errors[0]?.command), text: next },
+      next: { command: commandIn(next, errors[0]?.command), text: [next, ...(errors[0]?.lines ?? [])].join('\n') },
     });
   }
   const shown = shownWith(hide);
   const refused = errors.find((e) => e.code === 'unsupported-environment');
   const counted = `${plural(errors.length, 'error')}${calls === 0 ? '' : `, ${plural(calls, 'reviewer call')}`}`;
   const first = `lawcheck: ERROR  ${refused === undefined ? counted : shown(refused.message)}`;
-  return [first, '', ...errorLines(errors, limit, shown), '', `next: ${plain(next)}`].join('\n') + '\n';
+  const pasted = (errors[0]?.lines ?? []).map(plain);
+  return [first, '', ...errorLines(errors, limit, shown), '', `next: ${plain(next)}`, ...pasted].join('\n') + '\n';
 }
 
 // No rule has a result when the run gives no conclusion, so the first error stands alone.

@@ -59,7 +59,9 @@ export interface DiskDoor {
   onceReader(root: string): Read;
   readSettings(root: string, env: Variables, committed?: string | null): Settings;
   makeFolder(path: string): void;
-  createFile(path: string, content: string): boolean;
+  createFile(path: string, content: string, executable?: boolean): boolean;
+  // Whether git would start the file as a hook.
+  isRunnable(path: string): boolean;
   writeOver(path: string, content: string): string | null;
   writeCopy(root: string, files: [string, Uint8Array | string][]): FolderCopy;
 }

@@ -2,6 +2,7 @@ import { check } from '../commands/check/check.js';
 import { docs } from '../commands/docs/docs.js';
 import { doctor } from '../commands/doctor/doctor.js';
 import { explain } from '../commands/explain/explain.js';
+import { guard } from '../commands/guard/guard.js';
 import { init } from '../commands/init/init.js';
 import { prime } from '../commands/prime/prime.js';
 import { tryRule } from '../commands/try/try.js';
@@ -25,7 +26,7 @@ export interface Given extends Omit<CommandContext, 'json' | 'tools'> {
   keys: Keys;
 }
 
-const COMMANDS: Record<CommandName, Command> = { init, prime, check, explain, try: tryRule, docs, doctor };
+const COMMANDS: Record<CommandName, Command> = { init, prime, check, explain, try: tryRule, docs, doctor, guard };
 
 export function toolsOf(doors: Doors, keys: Keys): RunningTools {
   const tools: RunningTools = {

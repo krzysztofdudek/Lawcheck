@@ -9,6 +9,8 @@ export interface ErrorItem {
   message: string;
   next?: string;
   command?: string;
+  // What is to be pasted, printed under the next line, one line each.
+  lines?: string[];
 }
 
 export interface Finding {

@@ -98,6 +98,16 @@ export class Git {
     return { status: result.status, stdout: bufferOver(result.stdout), stderr: bufferOver(result.stderr) };
   }
 
+  // git with the settings the user's own git has, for a command that reads or writes a setting and starts no program. run() would hide core.hooksPath.
+  plain(root: string, args: string[]): GitResult {
+    const program = this.located();
+    this.record.step(`running git ${args.join(' ')}`);
+    const result = this.start({ program, root, args, env: { ...this.env, GIT_OPTIONAL_LOCKS: '0' } });
+    if (result.error) throw refusalOf(args, result.error);
+    if (result.status === null) throw new GitFailed(`git ${args[0]} ended by the signal ${result.signal}`);
+    return { status: result.status, stdout: bufferOver(result.stdout), stderr: bufferOver(result.stderr) };
+  }
+
   output(root: string, args: string[], extra: Env = {}, input?: Buffer): Buffer {
     const result = this.run(root, args, extra, input);
     if (result.status !== 0) throw failure(args, result);

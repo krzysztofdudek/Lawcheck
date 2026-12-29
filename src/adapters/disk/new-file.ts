@@ -4,10 +4,10 @@ export function makeFolder(path: string): void {
   mkdirSync(path, { recursive: true });
 }
 
-export function createFile(path: string, content: string): boolean {
+export function createFile(path: string, content: string, executable = false): boolean {
   let fd: number;
   try {
-    fd = openSync(path, 'wx');
+    fd = openSync(path, 'wx', executable ? 0o777 : 0o666);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
     throw error;

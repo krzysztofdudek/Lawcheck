@@ -7,6 +7,7 @@ export const PROGRAM_USAGE = [
   '  try  runs one rule on chosen files and records nothing',
   '  docs  prints the reference, one topic at a time',
   '  doctor  says what is wrong with this setup',
+  '  guard  makes a git hook or a CI job run lawcheck check',
   '',
 ].join('\n');
 
@@ -87,6 +88,19 @@ export const USAGE = {
     "Prints the tool's reference. Without a topic, lists the topics.",
     '',
     '  --json  print one JSON document',
+    '',
+  ].join('\n'),
+  guard: [
+    'usage: lawcheck guard [commit | push | ci --law own|base|both [--on github|gitlab|azure]] [--json]',
+    '',
+    'Makes lawcheck check run by itself. Alone, it says what runs it here and writes nothing. It never changes a file that is there.',
+    '',
+    '  commit         a git hook before each commit',
+    '  push           a git hook before each push',
+    '  ci             a job in CI',
+    '  --law <which>  with ci, the law that judges a pull request: own, base or both',
+    '  --on <name>    with ci, the service that runs your jobs: github, gitlab or azure',
+    '  --json         print one JSON document',
     '',
   ].join('\n'),
   doctor: [

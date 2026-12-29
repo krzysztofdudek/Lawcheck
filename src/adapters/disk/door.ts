@@ -28,6 +28,7 @@ export function diskDoor(folders: Folders): DiskDoor {
     readSettings,
     makeFolder,
     createFile,
+    isRunnable: place.isRunnable,
     writeOver,
     writeCopy: (root, files) => writeCopy(root, folders, files),
   };
