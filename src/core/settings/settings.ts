@@ -1,3 +1,6 @@
+import { SETTING_NAMES } from '../report/next-steps.js';
+import type { SettingNames } from '../report/next-steps.js';
+
 export const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama', 'claude-code', 'codex', 'gemini-cli', 'copilot-cli'] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
 
@@ -8,7 +11,8 @@ export const PROGRAM_PROVIDERS: Partial<Record<ProviderName, string>> = {
   'copilot-cli': 'copilot',
 };
 
-export const TOP_KEYS = ['reviewer', 'runner', 'base', 'memory'];
+export const TOP_KEYS = ['reviewer', 'reviewers', 'default_reviewer', 'max_calls', 'runner', 'base', 'memory'];
+export const LOCAL_KEYS = ['reviewer', 'reviewers', 'max_calls'];
 export const REVIEWER_KEYS = ['provider', 'model', 'timeout', 'temperature', 'max_chars', 'parallel', 'max_calls'] as const;
 export type ReviewerKey = (typeof REVIEWER_KEYS)[number];
 
@@ -22,8 +26,15 @@ export const REVIEWER_VARIABLES: Record<ReviewerKey, string> = {
   max_calls: 'LAWCHECK_REVIEWER_MAX_CALLS',
 };
 
-// Where each value in force came from: a file, or the name of a variable. A key with no entry has its default.
-export type Sources = Partial<Record<ReviewerKey, string>>;
+// The variables that give one name its address and its key. key is null when no Lawcheck key goes to that name; keyName is what a next step then names.
+export interface NameVariables {
+  endpoint: string;
+  key: string | null;
+  keyName: string;
+}
+
+// Where each value in force came from: a file, or the name of a variable. A key with no entry has its default. Under SETTING_NAMES, for a reviewer with a name, the setting that a next step names for each key.
+export type Sources = Partial<Record<ReviewerKey, string>> & { [SETTING_NAMES]?: SettingNames };
 
 export interface ReviewerConfig {
   provider: ProviderName | null;
@@ -36,6 +47,9 @@ export interface ReviewerConfig {
   maxCalls: number;
   // Where each value was set, so that a next step names the place that wins.
   from?: Sources;
+  // Absent for the single reviewer, which has no name.
+  name?: string;
+  variables?: NameVariables;
 }
 
 export const DEFAULT_CONFIG: ReviewerConfig = {
@@ -61,10 +75,11 @@ export interface SettingProblem {
   next?: string;
 }
 
-// memory is what a run may hold, in MiB, or null for the default.
+// memory is what a run may hold, in MiB, or null for the default. config is the reviewer that judges a rule that names none, and named holds every reviewer of `reviewers`, or null for the single `reviewer`.
 export interface Settled {
   config: ReviewerConfig;
   from: Sources;
+  named: Map<string, ReviewerConfig> | null;
   base: string | null;
   memory: number | null;
 }

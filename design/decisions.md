@@ -1180,3 +1180,16 @@ Why: an older Lawcheck called a key of a newer one a misspelling, and the fix it
 When a change edits `.lawcheck/law.yaml`, `check` types the files of the work tree by the law of the base and by the new law. For files that move from one type to another it says which rules the new type lacks and what its files may use more. A type that the old list did not name is no wider use when every file it holds now was one the old list allowed, so splitting a type says nothing. Files that had no type are left out. When the law of the base cannot be read, a note says that the run cannot tell. It is a note and never fails a check. A move of a file under an unchanged law gives no note, since the law of the base gives it the same type.
 
 Why: a new type is the one way to loosen a law that the user was not asked about, and the list of the changes of the law names only the type that was added.
+
+## 279. Several reviewers under names
+
+`.lawcheck/config.yaml` may hold `reviewers`, a mapping of names to the settings of `reviewer` without `max_calls`, with `default_reviewer` and `max_calls` beside it. A reviewer rule may name one with `reviewer`; a rule that names none goes to the default. The law holds only the name, never a provider or a model.
+
+- **One shared limit.** `max_calls` stands at the top. A limit for each name would be a second thing to add up, and the largest or the sum of several would be a number nobody can read.
+- **The default is written** when there are two or more names, because the order of a file must not decide who judges.
+- **A name the config does not hold** stops every command that opens the law, `check` without `--review` too. CI calls no model, and would otherwise let the mistake through.
+- **One machine** may change a name in `config.local.yaml` but can add none, because the law must hold on every machine. A single local `reviewer` and the variables of 0.2.0 stand over every name, so a machine or a job set up for 0.2.0 keeps working in a repository that moved to names. A model given that way without a provider is refused when the names differ in provider.
+- **Passes stay valid.** A line of the verdicts file does not change. The review key gets the name only when the rule writes one, so another model under a name, or another default, invalidates nothing, and writing or changing `reviewer` on a rule invalidates that rule's passes.
+- **No service gets what is meant for another.** A name has its own address and key in `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>`. The plain address serves the names without one while they call one service, and is refused when they call two. The plain key goes to the names that would get it only while they all call one service at one address; otherwise each needs its own variable.
+
+Why: a team wants a cheap model for most rules and a stronger one for a few, and the single `reviewer` could give only one of them. What it gives up: a config with names is refused by 0.2.0, so every Lawcheck of the repository is updated before the names are written.
