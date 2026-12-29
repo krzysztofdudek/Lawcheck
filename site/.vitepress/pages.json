@@ -213,8 +213,8 @@
     "related": ["install", "questions", "languages"]
   },
   "upgrade": {
-    "title": "Upgrade Lawcheck from 0.1.0 to 0.2.0",
-    "description": "Take a repository from Lawcheck 0.1.0 to 0.2.0: decide how strict the gate stays, install the new version, update the plugin, and see the old findings.",
+    "title": "Upgrade Lawcheck from 0.2.0 to 0.3.0",
+    "description": "Take a repository from Lawcheck 0.2.0 to 0.3.0: see what can stop a change that passed, upgrade every machine and CI, and switch on what is new.",
     "related": ["changelog", "change", "ci"]
   }
 }

@@ -140,10 +140,9 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 
 ## Upgrade
 
-- [upgrade from 0.1.0](upgrade.md#_1-decide-how-strict-the-gate-stays)
-- [keep a check that fails on old findings in the files I edit](upgrade.md#_1-decide-how-strict-the-gate-stays)
-- [find the rules and scripts that an upgrade breaks](upgrade.md#_3-look-through-your-rules-and-scripts)
-- [upgrade from an alpha version](upgrade.md#from-an-alpha-version)
+- [upgrade from 0.2.0](upgrade.md)
+- [find what an upgrade can newly fail](upgrade.md#_1-see-what-can-stop-a-change-that-passed)
+- [upgrade from 0.1.0 or an alpha version](upgrade.md#from-010)
 - [see what each version changed](changelog.md)
 
 Next: [The first type and the first rule](first-law.md)
