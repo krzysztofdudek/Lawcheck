@@ -58,10 +58,10 @@ function ofFolder(tools: RunTools, cwd: string, folder: string, judge: LawAsked[
   requireGit(tools.git, root);
   const at = lawFromFolder(tools, root, cwd, folder);
   judge?.(at.law);
-  const work = workFiles(tools, root);
-  const { law, config, from, named, baseSetting, memory, nameOf = (path) => path } = at;
+  const work = { ...workFiles(tools, root), named: at.named };
+  const { law, config, from, baseSetting, memory, nameOf = (path) => path } = at;
   const kinds = kindsInFolder(at, nameOf, work.files, work.read);
-  return { root, at, law, config, from, named, memory, baseSetting, cacheWrites: false, ...work, kinds };
+  return { root, at, law, config, from, memory, baseSetting, cacheWrites: false, ...work, kinds };
 }
 
 function ofRuleFile(tools: RunTools, cwd: string, rule: FileRule, folder: string | null): Opened {

@@ -141,8 +141,8 @@ class CallLoop {
   // A call is sent again only while every ask not yet started, of this reviewer and of those after it, still has its call.
   private mayResend(): boolean {
     const { started, job: { groups, options } } = this;
-    const all = groups.reduce((sum, { asks }) => sum + asks.length, 0);
-    return this.sent + (this.stopped ? 0 : all - started) < options.cap;
+    const asks = groups.flatMap((group) => group.asks);
+    return this.sent + (this.stopped ? 0 : asks.length - started) < options.cap;
   }
 
   private async request(prompt: string): Promise<Asked> {
