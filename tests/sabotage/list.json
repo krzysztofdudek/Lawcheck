@@ -35,8 +35,8 @@
     "id": "runner-sqlite",
     "promise": "I-runner-1",
     "file": "src/adapters/processes/runner-program.ts",
-    "find": "`--allow-fs-read=${packageDir()}`, '--no-experimental-sqlite']",
-    "replace": "`--allow-fs-read=${packageDir()}`]",
+    "find": "`--allow-fs-read=${yamlLibrary().folder}`, '--no-experimental-sqlite']",
+    "replace": "`--allow-fs-read=${yamlLibrary().folder}`]",
     "killedBy": "R-98: a rule reads no SQLite database outside the root and writes none through node:sqlite, by any route to the module"
   },
   {

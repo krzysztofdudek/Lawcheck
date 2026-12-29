@@ -762,6 +762,14 @@ lawcheck: ERROR  1 error
 .lawcheck/rules/no-console.mjs  error[rule-crashed]  throws on src/core/discount.ts: broken
   why:  a broken rule says nothing about the code
 
+the other rules: 1 warning in 2 changed files (against main), 1 waiver
+note: the law changed in this change; lawcheck check --full --base main shows what it finds in the rest of the code
+note: this change edits the law that judges it: changes .lawcheck/rules/no-console.mjs
+note: this change adds 1 waiver: no-console at src/core/discount.ts:4
+
+src/core/discount.ts:3  warning[no-todo]  TODO without an issue number
+  why:  A TODO without an issue number gets forgotten.
+
 next: fix .lawcheck/rules/no-console.mjs, then run lawcheck check
 ```
 

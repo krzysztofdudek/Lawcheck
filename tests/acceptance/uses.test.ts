@@ -204,8 +204,8 @@ test('test 86: a waiver of forbidden-use, unused, and of a code that cannot be w
     assert.equal(run.stdout.split('\n')[0], 'lawcheck: FAIL  1 error, 1 warning in 1 changed file (against main), 1 waiver');
     const found = findingLines(run.stdout);
     assert.equal(found.length, 2, run.stdout);
-    assert.ok(found[0]!.startsWith('src/core/report.ts:1  warning[waiver-unused]'), run.stdout);
-    assert.ok(found[1]!.startsWith('src/core/report.ts:3  error[forbidden-use]'), run.stdout);
+    assert.ok(found[0]!.startsWith('src/core/report.ts:3  error[forbidden-use]'), run.stdout);
+    assert.ok(found[1]!.startsWith('src/core/report.ts:1  warning[waiver-unused]'), run.stdout);
     assert.equal(run.code, 1);
   });
   await withU(async (u) => {
