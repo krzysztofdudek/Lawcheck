@@ -248,7 +248,7 @@ ok 7 - waiver-unused
 
 ### --base `<ref>`
 
-`--base` takes a branch, a tag or a commit, the [base](concepts.md#base), and chooses which files are the change. [`--law-from`](#law-from-ref) chooses which law judges them. [The base](change.md#the-base) says what Lawcheck takes without the flag, and what a CI job with no base does.
+`--base` chooses which files are the change, and [`--law-from`](#law-from-ref) chooses which law judges them. It has a default: without the flag, Lawcheck takes `LAWCHECK_BASE`, then what [The base](change.md#the-base) lists. `--law-from` has no default.
 
 ### --law `<folder>`
 

@@ -4,7 +4,7 @@ Your coding agent can write the first [law](concepts.md#law) of your repository.
 
 The rest is for the agent. Do the steps in order.
 
-The outputs below come from a repository with a `README.md` and five code files:
+The outputs come from a repository of a `README.md` and five code files:
 
 - `src/api/orders.ts` imports `src/core/price.ts` and `src/db/orders.ts`;
 - `src/api/refunds.ts` imports `src/core/price.ts`;
@@ -211,7 +211,7 @@ Do what [Prove each restriction bites](#prove-each-restriction-bites) says, for 
 
 Write one message, as [The words for the user](#the-words-for-the-user) says. Give the parts **The law** and **Debt** of the final message of step 11. Then give the open decisions of steps 7 and 8, numbered. Each question gives its options, what each option changes, and the one you recommend. A boundary question offers the three ways of [A boundary the code already breaks](#a-boundary-the-code-already-breaks), never only yes or no.
 
-The last part is **Who runs the check**, in every setup, worded as [the question of a setup](guard.md#the-question-of-a-setup) says (`lawcheck docs guard`).
+The last part is **Who runs the check**, in every setup, worded as [the question of a setup](guard.md#the-question-of-a-setup) says (`lawcheck docs guard`). In it, ask the user which law judges a change in CI: the change's own law, the law of the base, or both, and recommend both ([why](ci.md#the-law-that-judges-a-change)). The choice is the user's, so take none by default.
 
 Put no next step and no offer after the questions. End your turn, and wait for the answers.
 
@@ -305,7 +305,7 @@ Lines that start with an error code mean the candidate is no valid law: fix the 
 
 ## A boundary the code already breaks
 
-A `may_use` list has no advisory status. A new use it forbids is an error, and the uses the code already makes are debt. So for each use the user may want to forbid, give three ways, and let the user choose:
+A list has no advisory status. A new use it forbids is an error, and the uses the code already makes are debt. So for each use the user may want to forbid, give three ways, and let the user choose:
 
 - **Keep it allowed.** The list keeps the type it uses, as the code does today. Nothing fails. Nothing stops a new use of the same kind, either.
 - **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them. The old uses stay until someone removes them, also when a change edits those files. Give the count of those files. This way fits a written rule, however many files break it: it stops new uses from the first day and fails no old one.
@@ -342,6 +342,6 @@ A probe proves its restriction when the finding you expect appears. For a list a
 ## If it goes wrong
 
 - The measurement prints `type-overlap`: two types of one level take the same file. Narrow one of them with a `!` pattern ([Types for an existing project](types-for-a-project.md)).
-- The table lacks a row you expected: the uses are unresolved, or the files are in a language with no reader. The last line of the table and the `not read:` lines say which.
+- A row is missing: see the `not read:` and `unresolved uses:` lines of the table.
 
 Next: [Lawcheck in Claude Code](claude-code.md)
