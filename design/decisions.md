@@ -1168,3 +1168,11 @@ This ends the bar of the landing page with "Start", and the link "About Lawcheck
 The text of a check held 50 findings in the order of their paths and cut the rest. With 60 warnings in early paths and 2 errors in later ones, a run exited with 1, printed no error, and its only trace of one was the `next:` line. Errors now come first in the change and in the debt, and none is ever cut. Warnings fill what is left of 50 lines, and one line counts the warnings left out. The JSON, SARIF and TAP outputs are unchanged, and so is `try`.
 
 What it gives up: a run with hundreds of errors prints hundreds of lines.
+
+## 274. A package of the repository that nothing declares is a use under pnpm too
+
+pnpm links a package of the repository only into a project that declares it, so Runes reads an import of an undeclared one as a package from outside. In a repository with `pnpm-lock.yaml` no `may_use` list saw such an import, and a forbidden use passed with no unresolved use. npm and yarn link every package of the workspace, so the same repository with their lockfile failed.
+
+Such an import now counts as a use of the package's file. It applies to an import that would otherwise be read as one from outside, in a repository that uses pnpm, when no `package.json` above the file declares the name. A package declared by a version range is still the one of the registry when pnpm would install it from there.
+
+What it gives up: the code would not run as pnpm installs it, and Lawcheck judges it as a use all the same.

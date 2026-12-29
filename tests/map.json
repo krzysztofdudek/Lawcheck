@@ -1140,6 +1140,9 @@
     "tests/unit/readers-rules.test.ts",
     "tests/unit/readers-trees.test.ts"
   ],
+  "src/adapters/readers/undeclared.ts": [
+    "tests/acceptance/languages.test.ts"
+  ],
   "src/adapters/readers/whole-tree.ts": [
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",

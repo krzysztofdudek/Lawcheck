@@ -181,3 +181,39 @@ test('test 88: debt, every finding and unresolved use of L outside the change', 
     assert.equal(json.code, 0);
   });
 });
+
+function makePnpm(dir: string, root: string, app: string): string {
+  git(dir, 'init', '-q', '-b', 'main');
+  write(dir, 'package.json', root);
+  write(dir, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  write(dir, 'packages/app/package.json', app);
+  write(dir, 'packages/db/package.json', '{"name":"@x/db","version":"1.0.0","main":"src/index.ts"}\n');
+  write(dir, 'packages/db/src/index.ts', 'export const db = 1;\n');
+  write(dir, 'packages/app/src/a.ts', "import { db } from '@x/db';\nexport const a = db;\n");
+  write(dir, '.lawcheck/law.yaml', 'lawcheck: 0.2.0\ntypes:\n  app:\n    paths: [packages/app/**]\n    may_use: []\n  db:\n    paths: [packages/db/**]\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'pnpm');
+  return dir;
+}
+
+const PNPM_FINDING = 'packages/app/src/a.ts:1  error[forbidden-use]  app may not use db (packages/db/src/index.ts); its may_use is []';
+
+test('test 2562: an import of a package of the repository that no package.json declares is a use under pnpm too, told by its lockfile or by packageManager', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+    assert.deepEqual(findingLines((await lawcheck(repo, ['check', '--full'])).stdout), [PNPM_FINDING]);
+    rmSync(join(repo, 'pnpm-lock.yaml'));
+    write(repo, 'package.json', '{"name":"root","private":true,"packageManager":"pnpm@10.0.0"}\n');
+    assert.deepEqual(findingLines((await lawcheck(repo, ['check', '--full'])).stdout), [PNPM_FINDING]);
+  });
+});
+
+test('test 2563: a package that package.json declares by a version range stays one from the registry under pnpm', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app","dependencies":{"@x/db":"^1.0.0"}}\n');
+    write(repo, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+    const run = await lawcheck(repo, ['check', '--full']);
+    assert.deepEqual([run.code, findingLines(run.stdout)], [0, []]);
+  });
+});

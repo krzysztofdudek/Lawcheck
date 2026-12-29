@@ -34,6 +34,8 @@ Lawcheck reads seventeen languages under nineteen ids. TypeScript with JSX has a
 
 Lawcheck reads a `.vue` or `.svelte` file through its script block, as TypeScript or JavaScript. Such a file with a relative `<script src>` uses the file that this attribute names. The readers skip a script inside an HTML comment. A `.vue` or `.svelte` file with no script uses nothing.
 
+An import of a package of the same repository is a use of that package even when no `package.json` declares it. This holds under pnpm too, where such an import would not run.
+
 A reader reports each of these forms as a use:
 
 - an import, or an `export ... from`;

@@ -7,6 +7,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - `lawcheck check` prints errors first and never leaves one out. Before, it printed 50 findings in the order of their paths, so a run could fail and show only warnings. Warnings still stop at 50 lines, with a count of the rest.
+- An import of a package of the same repository that `package.json` does not declare is judged by `may_use` in a repository with pnpm too. Before, it was read as a package from outside, so a forbidden use passed.
 
 ## [0.2.0] - 2026-12-23
 

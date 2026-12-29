@@ -1950,5 +1950,29 @@
     "find": "'--json', '--disable', 'plugins']",
     "replace": "'--json']",
     "killedBy": "test 2483: codex starts no MCP server of the user: the plugins are off, and a server of the configuration is switched off by name"
+  },
+  {
+    "id": "errors-first",
+    "promise": "test 2560",
+    "file": "src/output/check.ts",
+    "find": "return [...errors, ...warnings.slice(",
+    "replace": "return [...findings.slice(0, room), ...warnings.slice(",
+    "killedBy": "test 2560: every error is printed, and first, when warnings fill the 50 lines"
+  },
+  {
+    "id": "pnpm-undeclared-unseen",
+    "promise": "test 2562",
+    "file": "src/adapters/readers/resolution.ts",
+    "find": "(outside ? this.undeclared.find(candidates, path, view.language) : null) ?? first",
+    "replace": "first",
+    "killedBy": "test 2562: an import of a package of the repository that no package.json declares is a use under pnpm too, told by its lockfile or by packageManager"
+  },
+  {
+    "id": "pnpm-declared-range",
+    "promise": "test 2563",
+    "file": "src/adapters/readers/undeclared.ts",
+    "find": "|| this.isDeclared(name, from)",
+    "replace": "|| false",
+    "killedBy": "test 2563: a package that package.json declares by a version range stays one from the registry under pnpm"
   }
 ]

@@ -224,7 +224,7 @@ test('test 1412: lawcheck check --help names what --base takes when it is left o
   });
 });
 
-test('test 45: at most 50 finding lines of warnings', async () => {
+test('test 45: at most 50 finding lines', async () => {
   await withSample(async (s) => {
     write(s, 'src/core/many.ts', '// TODO\n'.repeat(60));
     const plain = await check(s);
