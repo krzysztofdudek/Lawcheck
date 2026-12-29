@@ -4,6 +4,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Lawcheck now judges each file over 1 MiB as a portion of its own, and the rules run side by side on it until one of them asks for its syntax tree or its uses. A long file of data no longer makes the rules take turns. A script rule that collects something over several files can miss findings when the files to judge hold a file over 1 MiB beside shorter ones.
+
 ## [0.2.0] - 2026-12-23
 
 0.2.0 reads the law, the settings and the recorded passes of 0.1.0, so the upgrade needs no new review. Three things change without a setting: the plugin of your agent no longer checks your code, an old finding in a file you edit no longer fails the check, and a `may_use` list now also holds for stylesheets, pages, Swift and shell scripts. `lawcheck docs upgrade` leads you through the upgrade in seven steps. The first three come before the install.
