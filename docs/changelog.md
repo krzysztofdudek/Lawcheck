@@ -7,7 +7,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Before you upgrade
 
 - Lawcheck 0.2.0 stops on the keys this version adds: `data` at the top of the law, `reviewer` on a rule and `reviewers` in `.lawcheck/config.yaml`. Update Lawcheck on each machine and in CI before you write one of them.
-- In a repository with pnpm, an import of a package of the same repository that `package.json` does not declare is now judged by `may_use`. Before, it was read as a package from outside, so a forbidden use passed. `lawcheck check` can now stop a change that passed with 0.2.0: run it once on your repository after the upgrade, and fix the use or declare the package.
+- In a repository with pnpm, an import of a package of the same repository that `package.json` does not declare is now judged by `may_use`. Before, it was read as a package from outside, so a forbidden use passed. `lawcheck check` can now stop a change that passed with 0.2.0: run it once on your repository after the upgrade, and remove a forbidden use, or widen `may_use` when your team agrees.
 - `lawcheck doctor` has a tenth check, `guard`, so update a program that expects nine checks from `lawcheck doctor --json`.
 
 ### Added
