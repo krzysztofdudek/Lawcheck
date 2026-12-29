@@ -101,6 +101,8 @@ const CI: Ci[] = [
   ...['workflow_dispatch', 'push', '{push: {tags: ["v*"]}}', '{pull_request: {paths: [src/**]}}'].map((on): Ci => ['unknown', 'github', '', workflow(`      - run: ${CALL}`, on)]),
   ['unknown', 'github', '', workflow(`      - run: ${CALL}`, 'pull_request', 'defaults:\n  run:\n    shell: bash {0}\n')],
   ['unknown', 'github', '', workflow(`      - run: lawcheck check --base HEAD`)],
+  ['unknown', 'github', '', workflow(`      - run: ${CALL}`, '{pull_request: {branches: [release]}}')],
+  ['unknown', 'github', '', step('    env:\n      LAWCHECK_BASE: HEAD')],
   ['runs', 'gitlab', '', `law:\n  script:\n    - ${CALL}\n    - npm test\n`],
   ...['allow_failure: true', 'when: manual', 'when: never', 'rules:\n    - when: never', 'only: [tags]'].map((more): Ci => ['unknown', 'gitlab', '', `law:\n  ${more}\n  script: ${CALL}\n`]),
   ['unknown', 'gitlab', '', `.law:\n  script: ${CALL}\n`],
@@ -110,6 +112,7 @@ const CI: Ci[] = [
   ['unknown', 'azure', '', `steps:\n  - script: |\n      ${CALL}\n      npm test\n`],
   ['unknown', 'azure', '', `steps:\n  - script: ${CALL}\n    continueOnError: true\n`],
   ['unknown', 'azure', '', `pr: none\nsteps:\n  - script: ${CALL}\n`],
+  ['unknown', 'azure', '', `pr: [nope]\nsteps:\n  - script: ${CALL}\n`],
   ['unknown', 'azure', '', `steps: [\n  ${CALL}`],
   ['none', 'azure', '', `steps:\n  - script: npm test\n`],
 ];

@@ -135,7 +135,7 @@ const folderSaid = (value: unknown): string | null => (value === undefined ? '' 
 function pullRequests(on: unknown): boolean {
   if (on === 'pull_request' || yamlList(on).includes('pull_request')) return true;
   const events = nodeOf(on);
-  return 'pull_request' in events && only(nodeOf(events.pull_request), ['branches']);
+  return 'pull_request' in events && only(nodeOf(events.pull_request), []);
 }
 
 const WORKFLOW_KEYS = ['name', 'run-name', 'on', 'permissions', 'env', 'concurrency', 'defaults', 'jobs'];
@@ -187,8 +187,8 @@ function azureOn(value: unknown, law: Law): boolean {
     const run: Run = { place: 'ci', folder: folderSaid(node.workingDirectory), errexit: false };
     return only(node, AZURE_STEP) && readShell(script, law, run).state === 'runs';
   }
-  // A filter of pull requests by their files may leave one out.
-  if (!only(node, AZURE_GROUP) || (node.pr !== undefined && !Array.isArray(node.pr))) return false;
+  // Any filter of pull requests may leave one out.
+  if (!only(node, AZURE_GROUP) || node.pr !== undefined) return false;
   return [node.steps, node.jobs, node.stages].flatMap(yamlList).some((one) => azureOn(one, law));
 }
 
@@ -197,7 +197,9 @@ export type CiKind = 'github' | 'gitlab' | 'azure';
 const CI_ON: Record<CiKind, (file: Node, law: Law) => boolean> = { github: githubOn, gitlab: gitlabOn, azure: azureOn };
 
 export function ciRead(kind: CiKind, text: string, law: Law): Read {
-  return readAs(CI_ON[kind](yamlFile(text), law), text, law);
+  // A base set for the job takes the place of the one of its change, wherever the file sets it.
+  const based = codeLines(text).some((line) => line.includes('LAWCHECK_BASE'));
+  return readAs(!based && CI_ON[kind](yamlFile(text), law), text, law);
 }
 
 // The command of a tool: one that guard prints, or one plain check of the law at the top.
