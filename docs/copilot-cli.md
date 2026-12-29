@@ -56,4 +56,4 @@ The plugin holds one skill, `lawcheck:setup`. A skill is a set of instructions t
 - The agent gets the message that `lawcheck prime` did not run because `lawcheck was not found`. The plugin starts Lawcheck with the command of the `runner` setting, and it found no Lawcheck there. By default that command is `lawcheck` on your `PATH`. Install Lawcheck as [Install Lawcheck](#_1-install-lawcheck) says, then start a new session.
 - The agent said it was done, and the code breaks the law. The plugin checks no file. Set up the gate of [CI and git hooks](ci.md).
 
-Next: [Lawcheck in Cursor](cursor.md)
+Next: [Lawcheck in Antigravity CLI](antigravity.md)

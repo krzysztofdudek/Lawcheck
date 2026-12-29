@@ -4,6 +4,11 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A reviewer for Antigravity CLI: `provider: antigravity-cli` judges your reviewer rules with `agy` 1.6.5 or later, which is offered no tool that reads, writes or runs anything, and a review that reports a tool step is refused. Each review is saved in your list of conversations in `agy`, and your MCP servers of `agy` start with it. It was tried against a stand-in model, with no Google account (`lawcheck docs providers`).
+- A plugin for Antigravity CLI: the agent gets the law at the start of a session, and `/setup` writes the first law. It was tried with no Google account (`lawcheck docs antigravity`).
+
 ## [0.2.0] - 2026-12-23
 
 0.2.0 reads the law, the settings and the recorded passes of 0.1.0, so the upgrade needs no new review. Three things change without a setting: the plugin of your agent no longer checks your code, an old finding in a file you edit no longer fails the check, and a `may_use` list now also holds for stylesheets, pages, Swift and shell scripts. `lawcheck docs upgrade` leads you through the upgrade in seven steps. The first three come before the install.

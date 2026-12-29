@@ -1162,3 +1162,20 @@ Krzysztof asked on 2026-12-27 for the site and the pages of its tools to read as
 - **The tool's own end stays** above the footer, as a `section`, because the page has one `footer`.
 
 This ends the bar of the landing page with "Start", and the link "About Lawcheck" in the bar of the documentation. What it gives up: a change of the shared bars reaches these pages only when the files are copied again and a release or a deploy builds them. The headline of the landing page is a little smaller on a low, wide window, by what the two bars take.
+
+## 280. Antigravity CLI is a reviewer that is offered no tool, and a plugin
+
+Gemini CLI stopped serving free accounts, Google AI Pro and Ultra on 18 June 2026; they use Antigravity CLI, the program `agy`. Lawcheck gets the reviewer `antigravity-cli` and a plugin for `agy`. A review must never change files or run commands, so the reviewer ships only with a safety gate that passed: `tests/live/antigravity.ts` runs the real `agy` against a stand-in model, with an invented key and no account.
+
+The gate passed on `agy` 1.6.5. What holds what:
+
+- **The agent file** (`.agents/agents/lawcheck-review.md` in the empty folder of the call, `tools: []`, no default components, no MCP, no customizations). The request offers one tool, `manage_task`, and a call that asks for a write or a command ends as an unknown tool. It loads in a new folder with no question about trust, and a missing one is refused before anything is sent.
+- **The settings of the call** (`--settings`, `toolPermission: strict`, a `deny` of every read, write, command, address and MCP tool). Alone they leave the tools offered and deny each call, also over a user's settings that allow everything.
+- **The empty folder** stops no write: with neither file above, `agy` writes files, in the folder and outside it, and refuses only a command. It keeps the repository's own agent files and hooks away from the call, and nothing more.
+- **The tripwire.** Lawcheck reads the event stream, and any tool step ends the program and refuses the answer. It comes after the step was reported, so it refuses an answer and undoes nothing; the two locks above are what stop the change.
+
+The reviewer refuses an `agy` older than 1.6.5, the version the gate ran on: on 1.2.16 an agent with `tools: []` still tried a command (antigravity-cli issue 1015). Two effects stay, and the page names them: each review is saved in the user's list of conversations, and the user's own MCP servers start with it. `init.tools` lists every tool whatever the agent has, so Lawcheck does not read it. `agy login --status` reports no sign-in for a user with an API key, so `doctor` does not ask it.
+
+The plugin is the folder of the other plugins with `.antigravity-plugin/plugin.json` and `hooks.json` at its root, which Claude Code, Codex and Copilot CLI do not read (each was run with the file there and got the text of `prime` once). `agy` starts the hook in the plugin's folder, so the hook takes `cwd`, else the first of `workspacePaths`, and says nothing without both.
+
+Not tried, because it needs a Google account: whether a signed-in account behaves as a key does, whether a real model gives a usable verdict, and whether the agent follows the text of the session start and `/setup`. So the README and the landing page do not name Antigravity yet. Entering Google's list of plugins is left for later.
