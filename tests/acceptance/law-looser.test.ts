@@ -72,12 +72,12 @@ test('test 2624: files that no type takes any more are told with the type they h
   });
   await withSample(async (s) => {
     edit(s, 'lawcheck: 0.1.0\n', 'lawcheck: 0.1.0\nignored: ["src/core/**"]\n');
-    assert.ok(!(await check(s)).stdout.includes('no type takes'));
+    assert.ok(!(await check(s)).stdout.includes('note: no type takes'));
   });
   await withSample(async (s) => {
     edit(s, 'lawcheck: 0.1.0\n', 'lawcheck: 0.1.0\nrequired: ["src/core/**"]\n');
     lose(s);
-    assert.ok((await check(s)).stdout.includes('no type takes'), 'an unchanged file is not reported by required in a plain check');
-    assert.ok(!(await check(s, '--base', 'main', '--full')).stdout.includes('no type takes'));
+    assert.ok((await check(s)).stdout.includes('note: no type takes'), 'an unchanged file is not reported by required in a plain check');
+    assert.ok(!(await check(s, '--base', 'main', '--full')).stdout.includes('note: no type takes'));
   });
 });
