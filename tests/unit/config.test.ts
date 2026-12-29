@@ -43,11 +43,11 @@ test('reviewer-slice §6: the defaults and every key', () => {
 
 test('reviewer-slice §6: each config-invalid message', () => {
   const cases: [string, number, RegExp][] = [
-    [BASE.replace('openai-compatible', 'gemini'), 2, /^the provider 'gemini' is unknown; this version has anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli$/],
+    [BASE.replace('openai-compatible', 'gemini'), 2, /^the provider 'gemini' is unknown; this version has anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, antigravity-cli$/],
     [BASE.replace('openai-compatible', 'codx'), 2, /^the provider 'codx' is unknown \(did you mean 'codex'\?\)/],
     [BASE.replace('openai-compatible', 'claude-cod'), 2, /^the provider 'claude-cod' is unknown \(did you mean 'claude-code'\?\)/],
     [BASE.replace('openai-compatible', 'mistral'), 2, /^the provider 'mistral' is unknown; this version has/],
-    [BASE.replace('openai-compatible', '12'), 2, /^reviewer\.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, not 12$/],
+    [BASE.replace('openai-compatible', '12'), 2, /^reviewer\.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, antigravity-cli, not 12$/],
     [BASE.replace('reviewer:', 'reviewr:'), 1, /^unknown key 'reviewr' at the top of the config \(did you mean 'reviewer'\?\)$/],
     [BASE + 'keys: { anthropic: x }\n', 4, /^keys holds a key, and a key never goes into a committed file; set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment$/],
     [BASE + '  keys: x\n', 4, /^reviewer\.keys holds a key, and a key never goes into a committed file/],

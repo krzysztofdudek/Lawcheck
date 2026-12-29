@@ -536,6 +536,22 @@
     "killedBy": "test 406: the arguments: codex exec with its tools off, the model only when set, and the prompt on standard input"
   },
   {
+    "id": "agy-agent-no-tools",
+    "promise": "test 2680",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "tools: []\n",
+    "replace": "tools: [run_command]\n",
+    "killedBy": "test 2680: the arguments, the agent file and the settings file, byte for byte, and the prompt as one line of JSON"
+  },
+  {
+    "id": "agy-tool-step-passes",
+    "promise": "test 2681",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "return tool === null ? null : tripped(tool, hide, from);",
+    "replace": "return null;",
+    "killedBy": "test 2681: the answer is the response of a successful result, and a tool step anywhere refuses it"
+  },
+  {
     "id": "gemini-policy-denies",
     "promise": "test 407",
     "file": "src/adapters/providers/gemini-cli.ts",

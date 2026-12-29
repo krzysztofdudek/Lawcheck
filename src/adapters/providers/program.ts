@@ -28,6 +28,9 @@ export interface Program {
   args: (aside: string | null, extra: string[]) => string[];
   read: (ended: Ended) => Asked;
   aside?: Record<string, string>;
+  workFiles?: Record<string, string>;
+  input?: (prompt: string) => string;
+  watch?: (line: string) => Asked | null;
   find?: (env: Env) => string | null;
   prepare?: (list: (args: string[]) => Promise<Asked>) => Promise<Prepared>;
 }
@@ -48,16 +51,20 @@ class Calls {
     const { lifetime, timeoutSeconds, from } = this.run;
     lifetime.startListing();
     const deadline = Date.now() + Math.min(timeoutSeconds, seconds) * 1000;
-    const call = (args: ProgramCall['args'], text: string, read: ProgramCall['read']): Promise<Asked> => {
+    type Own = Pick<ProgramCall, 'args' | 'prompt' | 'read' | 'watch'>;
+    const call = ({ args, prompt: text, read, watch }: Own): Promise<Asked> => {
       const limitMs = deadline - Date.now();
-      const { name, aside: files } = program;
-      return callProgram({ name, binary, args, files, prompt: text, env: this.env, read, limitMs, timeoutSeconds, from }, lifetime);
+      const { name, aside: files, workFiles } = program;
+      const one = { name, binary, args, files, workFiles, prompt: text, env: this.env, read, watch };
+      return callProgram({ ...one, limitMs, timeoutSeconds, from }, lifetime);
     };
-    if (program.prepare !== undefined) this.prepared ??= program.prepare((args) => call(() => args, '', this.readList));
+    const list = (args: string[]) => call({ args: () => args, prompt: '', read: this.readList });
+    if (program.prepare !== undefined) this.prepared ??= program.prepare(list);
     const done = (await this.prepared) ?? { args: [] };
     if ('failure' in done) return done;
     if (deadline <= Date.now()) return noAnswerInTime(program.name, timeoutSeconds, from);
-    return call((aside) => program.args(aside, done.args), prompt, program.read);
+    const text = program.input?.(prompt) ?? prompt;
+    return call({ args: (aside) => program.args(aside, done.args), prompt: text, read: program.read, watch: program.watch });
   }
 
   private readonly readList = (ended: Ended): Asked => {
