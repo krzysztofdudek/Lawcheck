@@ -4,6 +4,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `lawcheck check` prints errors first and never leaves one out. Before, it printed 50 findings in the order of their paths, so a run could fail and show only warnings. Warnings still stop at 50 lines, with a count of the rest.
+
 ## [0.2.0] - 2026-12-23
 
 0.2.0 reads the law, the settings and the recorded passes of 0.1.0, so the upgrade needs no new review. Three things change without a setting: the plugin of your agent no longer checks your code, an old finding in a file you edit no longer fails the check, and a `may_use` list now also holds for stylesheets, pages, Swift and shell scripts. `lawcheck docs upgrade` leads you through the upgrade in seven steps. The first three come before the install.

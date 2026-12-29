@@ -243,6 +243,7 @@ Lawcheck counts an empty variable as unset. Each reviewer program gets the sign-
 | A reviewer prompt | `reviewer.max_chars` | `too-large-to-review` |
 | The reviewer requests of one run | `reviewer.max_calls`, or `--max-calls <n>` for one run | `too-many-reviews` |
 | A reviewer's reply | 4 MiB | `reviewer-unreachable` |
-| The findings `check` and `try` print as text | 50; `--json` lists all | none |
+| The findings `check` prints as text | every error, and warnings up to 50 lines in all; `--json` lists all | none |
+| The findings `try` prints as text | 50; `--json` lists all | none |
 
 Next: [Script rules](script-rules.md)

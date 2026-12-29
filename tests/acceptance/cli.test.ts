@@ -224,27 +224,27 @@ test('test 1412: lawcheck check --help names what --base takes when it is left o
   });
 });
 
-test('test 45: at most 50 finding lines', async () => {
+test('test 45: at most 50 finding lines of warnings', async () => {
   await withSample(async (s) => {
-    write(s, 'src/core/many.ts', 'console.log(1);\n'.repeat(60));
+    write(s, 'src/core/many.ts', '// TODO\n'.repeat(60));
     const plain = await check(s);
     const plainLines = plain.stdout.split('\n');
     assert.equal(findingLines(plain.stdout).length, 50);
     const last = plainLines.indexOf(findingLines(plain.stdout)[49]!);
-    assert.equal(plainLines[last + 1], '... 10 more findings (--json lists all)');
+    assert.equal(plainLines[last + 1], '... 10 more warnings (--json lists all)');
     const json = JSON.parse((await check(s, '--base', 'main', '--json')).stdout);
     assert.equal(json.findings.length, 60);
     const full = await check(s, '--full', '--base', 'main');
     const fullLines = full.stdout.split('\n');
     assert.equal(findingLines(full.stdout).length, 50);
     const fiftieth = fullLines.indexOf(findingLines(full.stdout)[49]!);
-    assert.equal(fullLines[fiftieth + 1], '... 13 more findings (--json lists all)');
+    assert.equal(fullLines[fiftieth + 1], '... 13 more warnings (--json lists all)');
     const heading = fullLines.indexOf('debt (not from this change): 3 findings in 3 files');
     assert.ok(heading > fiftieth, full.stdout);
     assert.ok(!/^\S+  (error|warning)\[/.test(fullLines[heading + 1] ?? ''), full.stdout);
   });
   await withSample(async (s) => {
-    write(s, 'src/core/many.ts', 'console.log(1);\n'.repeat(49));
+    write(s, 'src/core/many.ts', '// TODO\n'.repeat(49));
     const run = await check(s, '--full', '--base', 'main');
     const out = run.stdout.split('\n');
     const found = findingLines(run.stdout);
@@ -253,7 +253,33 @@ test('test 45: at most 50 finding lines', async () => {
     const heading = out.indexOf('debt (not from this change): 3 findings in 3 files');
     assert.ok(heading > out.indexOf(found[48]!));
     assert.equal(out[heading + 1], 'src/core/price.ts:2  warning[no-console]  writes to the terminal with console.log');
-    assert.equal(out[heading + 2], '... 2 more findings (--json lists all)');
+    assert.equal(out[heading + 2], '  why:  Only the command layer writes to the terminal.');
+    assert.equal(out[heading + 3], '... 2 more warnings (--json lists all)');
+  });
+});
+
+test('test 2560: every error is printed, and first, when warnings fill the 50 lines', async () => {
+  await withSample(async (s) => {
+    for (let i = 10; i < 70; i++) write(s, `src/cli/a${i}.ts`, '// TODO\n');
+    write(s, 'src/core/zz.ts', 'console.log(1);\nconsole.log(2);\n');
+    const run = await check(s);
+    assert.equal(run.code, 1);
+    const found = findingLines(run.stdout);
+    assert.equal(found.length, 50);
+    assert.deepEqual(found.slice(0, 2).map((line) => line.split('  ')[0]), ['src/core/zz.ts:1', 'src/core/zz.ts:2']);
+    assert.match(run.stdout, /^\.\.\. 12 more warnings \(--json lists all\)$/m);
+  });
+});
+
+test('test 2561: more than 50 errors are all printed, under --full with --strict too, and no warning is printed beside them', async () => {
+  await withSample(async (s) => {
+    write(s, 'src/core/many.ts', 'console.log(1);\n'.repeat(60));
+    write(s, 'src/cli/todo.ts', '// TODO\n');
+    const run = await check(s, '--full', '--strict', '--base', 'main');
+    const found = findingLines(run.stdout);
+    assert.equal(found.filter((line) => line.includes('  error[')).length, 61);
+    assert.equal(found.filter((line) => line.includes('  warning[')).length, 0);
+    assert.match(run.stdout, /^\.\.\. 3 more warnings \(--json lists all\)$/m);
   });
 });
 

@@ -30,9 +30,9 @@ test('check-slice §6: without a base the first line says every file counts as c
 });
 
 test('check-slice §6: one more finding takes the singular', () => {
-  const findings = Array.from({ length: 51 }, (_, i) => finding('a.ts', i + 1));
+  const findings = Array.from({ length: 51 }, (_, i) => ({ ...finding('a.ts', i + 1), severity: 'warning' }) as never);
   const text = renderReport({ mode: 'change', base: 'main', changed: 1, findings, debt: [], waivers: [] }, false);
-  assert.ok(text.includes('\n... 1 more finding (--json lists all)\n'));
+  assert.ok(text.includes('\n... 1 more warning (--json lists all)\n'));
 });
 
 test('check-slice §6: a whole-file finding has no line in JSON, and a passing run has no next', () => {

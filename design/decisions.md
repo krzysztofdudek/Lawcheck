@@ -1162,3 +1162,9 @@ Krzysztof asked on 2026-12-27 for the site and the pages of its tools to read as
 - **The tool's own end stays** above the footer, as a `section`, because the page has one `footer`.
 
 This ends the bar of the landing page with "Start", and the link "About Lawcheck" in the bar of the documentation. What it gives up: a change of the shared bars reaches these pages only when the files are copied again and a release or a deploy builds them. The headline of the landing page is a little smaller on a low, wide window, by what the two bars take.
+
+## 273. A check prints every error, and errors first
+
+The text of a check held 50 findings in the order of their paths and cut the rest. With 60 warnings in early paths and 2 errors in later ones, a run exited with 1, printed no error, and its only trace of one was the `next:` line. Errors now come first in the change and in the debt, and none is ever cut. Warnings fill what is left of 50 lines, and one line counts the warnings left out. The JSON, SARIF and TAP outputs are unchanged, and so is `try`.
+
+What it gives up: a run with hundreds of errors prints hundreds of lines.
