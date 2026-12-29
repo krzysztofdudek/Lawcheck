@@ -13,11 +13,12 @@ import {
   judgedByFolderLine,
   lawChangedLine,
   lawEditedLine,
+  looserLines,
   raiseLine,
 } from '../../output/check-notes.js';
 import { shownWith } from '../../output/safe.js';
 import type { Change } from '../../steps/opening/change.js';
-import { lawChanges } from '../../steps/opening/law-changes.js';
+import { lawChanges, looserThanBase } from '../../steps/opening/law-changes.js';
 import { namesIn, stepAsNamed } from '../../steps/opening/folder-law.js';
 import { unseenRepositories } from '../../steps/opening/other-repositories.js';
 import type { RunTools } from '../../steps/opening/run-tools.js';
@@ -55,7 +56,7 @@ function projectLines(report: Report, { chosen, law, kinds }: Front, base: strin
 }
 
 // What the run says of the law itself: which law judged, and what the change does to it.
-function lawNotes(tools: RunTools, report: Report, { options, front, change: { base, changed } }: Noted): string[] {
+function lawNotes(tools: RunTools, report: Report, { options, front, change: { base, fork, changed } }: Noted): string[] {
   const { root, law, files } = front;
   const { full, lawFrom, law: folder } = options;
   if (folder !== null) return [judgedByFolderLine(shownWith(tools.hide)(folder))];
@@ -68,7 +69,8 @@ function lawNotes(tools: RunTools, report: Report, { options, front, change: { b
     report.lawChanges = told;
     notes.push(lawEditedLine(told, lawFrom));
   }
-  return notes;
+  const looser = fork === null || !changed.has(LAW) ? null : looserThanBase(tools, { root, fork, files, read: front.read });
+  return looser === null ? notes : [...notes, ...looserLines(looser, shownWith(tools.hide))];
 }
 
 export function addNotes(tools: RunTools, report: Report, noted: Noted): void {

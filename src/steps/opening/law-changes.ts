@@ -3,6 +3,10 @@ import type { GitDoor } from '../../core/doors/git.js';
 import type { StepRecordDoor } from '../../core/doors/machine.js';
 import { lawDifference } from '../../core/law/difference.js';
 import type { Law } from '../../core/law/law.js';
+import { looserMoves } from '../../core/law/looser.js';
+import type { Looser } from '../../core/law/looser.js';
+import { typeFiles } from '../../core/law/typing.js';
+import type { Read } from '../../core/law/typing.js';
 import { parseLaw } from '../../core/law/parse-law.js';
 import { CONFIG, LAW, RULES_DIR } from '../../core/report/paths.js';
 import { named } from '../../core/text/escapes.js';
@@ -63,6 +67,26 @@ export function lawChanges({ git, disk, record }: RunTools, { root, base, files,
     items.push(...ofFile(path, { before: entry === undefined ? null : git.blobById(root, entry.id), after: now(path) }));
   }
   return [...items, ...ofFile(CONFIG, { before: git.blobAt(root, fork, CONFIG), after: now(CONFIG) })];
+}
+
+export interface Retyped {
+  root: string;
+  fork: string;
+  files: string[];
+  read: Read;
+}
+
+// Null when there is nothing to compare: the base held no law, or the law of the change does not parse, which ends the run elsewhere.
+export function looserThanBase({ git, disk, record }: RunTools, { root, fork, files, read }: Retyped): Looser[] | 'unreadable' | null {
+  const bytes = git.blobAt(root, fork, LAW);
+  const now = disk.fileNow(join(root, LAW));
+  if (bytes === null || now === null || bytes.equals(now)) return null;
+  const before = lawIfValid(record, bytes);
+  if (before === null) return 'unreadable';
+  const after = lawIfValid(record, now);
+  if (after === null) return null;
+  const typing = (law: Law) => typeFiles(files, law, { read, binaryAt: read.startsBinary, step: (path) => record.step(`typing ${path}`) }).typed;
+  return looserMoves({ before: { law: before, typed: typing(before) }, after: { law: after, typed: typing(after) } });
 }
 
 export function atBase(git: GitDoor, root: string, base: string): ((paths: string[]) => Map<string, Buffer | null>) | null {

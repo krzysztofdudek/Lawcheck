@@ -1174,3 +1174,9 @@ Why: a built-in list cannot know every data format, and a warning that can never
 When the number in `lawcheck:` is higher than the version that runs and the law holds a key, or a value of `status`, `scope` or `language`, that this version does not know, the errors are those unknown things alone, each saying that the law is written for that number, with the next step to update. The other problems of such a law are left out, since they can follow from the unknown ones. A newer law that can be read whole works as any other. A law that uses something newer than its number gets a note from `check` to raise it, because the message above is only true of a number that someone keeps.
 
 Why: an older Lawcheck called a key of a newer one a misspelling, and the fix it asked for was to take out what the law meant.
+
+## 278. A change that loosens the types of files is said
+
+When a change edits `.lawcheck/law.yaml`, `check` types the files of the work tree by the law of the base and by the new law. For files that move from one type to another it says which rules the new type lacks and what its files may use more. A type that the old list did not name is no wider use when every file it holds now was one the old list allowed, so splitting a type says nothing. Files that had no type are left out. When the law of the base cannot be read, a note says that the run cannot tell. It is a note and never fails a check. A move of a file under an unchanged law gives no note, since the law of the base gives it the same type.
+
+Why: a new type is the one way to loosen a law that the user was not asked about, and the list of the changes of the law names only the type that was added.

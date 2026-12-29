@@ -1997,6 +1997,9 @@
     "tests/properties/law.test.ts",
     "tests/unit/law.test.ts"
   ],
+  "src/core/law/looser.ts": [
+    "tests/acceptance/law-looser.test.ts"
+  ],
   "src/core/law/may-use.ts": [
     "tests/acceptance/explain.test.ts",
     "tests/acceptance/explain-tree.test.ts",
@@ -2479,7 +2482,8 @@
     "tests/acceptance/law-from.test.ts",
     "tests/acceptance/law-from-imports.test.ts",
     "tests/acceptance/waivers.test.ts",
-    "tests/contract/plugin-copies.test.ts"
+    "tests/contract/plugin-copies.test.ts",
+    "tests/acceptance/law-looser.test.ts"
   ],
   "src/output/check.ts": [
     "tests/acceptance/cli.test.ts",

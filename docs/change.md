@@ -200,6 +200,10 @@ Next come the items that may loosen the law, since their words don't say which w
 
 A type added comes after them, since a type under another can have its own `may_use` or `waivers`. Every other item comes last. That includes `changes may_use of the type library` and `changes the waivers of the type library`, which Lawcheck writes only for a change that lets the type use or waive nothing more.
 
+A new type, or a changed `paths`, can give files to a type that keeps less than the one they had. Every line of the note above can then look harmless. So when a change edits `.lawcheck/law.yaml`, `check` types every file twice, by the law of the base and by the new one. It prints one note for each pair of types where the new one lacks a rule of the old one, or lets the files use more, such as `note: the type pure takes src/core/price.ts, which the law of the base gave to library: it lacks the rule no-console and may also use command`.
+
+A file that the law of the base gave no type is not named. When Lawcheck cannot read the law of the base, a note says that it cannot tell. The note blocks nothing.
+
 In `--json`, `scope.law_changes` lists every item. The note never changes the exit code of the run, whatever it lists. `lawcheck docs ci` gives a job that checks the change a second time with the law of the base.
 
 ## The law of the base
