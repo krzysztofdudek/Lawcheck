@@ -91,8 +91,6 @@ rule no-fetch  script  enforced
 
 To try a rule before the law holds it, name its file with [`--rule-file`](commands.md#rule-file-file), such as `lawcheck try --rule-file drafts/no-fetch.mjs --types core`. To try it together with a changed law, add `--law <folder>` ([A law from a folder](change.md#a-law-from-a-folder)). Without a path, `lawcheck try` runs a script rule on every file it binds: here, the two files of `core`. A rule that no type lists binds no file. `try` then needs a path. Without one, it stops with the error [`usage`](codes.md#usage) before it runs the rule. `no-fetch` binds two files, so run `try` without a path:
 
-The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused.
-
 ```text
 $ lawcheck try no-fetch
 ```
@@ -105,6 +103,8 @@ src/core/price.ts:2  error[no-fetch]  calls fetch outside the api layer
 ```
 
 `src/api/orders.ts` calls `fetch()` too. It gets no finding, since `api` does not list the rule.
+
+The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused.
 
 ## 6. Check the code
 
