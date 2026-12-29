@@ -253,7 +253,7 @@ test('test 1766: a key, a provider that is no string and a temperature for a pro
   const fixed = 'ask the user to fix .lawcheck/config.yaml, then run lawcheck check';
   const cases = [
     ['reviewer:\n  keys: sk-secret\n', "reviewer.keys holds a key, and a key never goes into a committed file; set LAWCHECK_REVIEWER_KEY, or the provider's own ANTHROPIC_API_KEY, OPENAI_API_KEY or GOOGLE_API_KEY, in the environment", 'ask the user to take reviewer.keys out of .lawcheck/config.yaml, then run lawcheck check'],
-    ['reviewer:\n  provider: 5\n', 'reviewer.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, not 5', fixed],
+    ['reviewer:\n  provider: 5\n', 'reviewer.provider takes one of anthropic, openai, google, openai-compatible, ollama, claude-code, codex, gemini-cli, copilot-cli, antigravity-cli, not 5', fixed],
     ['reviewer:\n  provider: codex\n  temperature: 0\n', 'reviewer.temperature does not go with the provider codex, which runs at its own; take it out', fixed],
   ];
   await withR(async (r) => {
