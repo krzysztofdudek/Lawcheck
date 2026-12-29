@@ -25,11 +25,11 @@ When `prime` prints how to work here, a law already governs this folder. Tell th
 
 Change no file outside `.lawcheck/`, except for what `lawcheck guard` writes after the user's yes in step 10. Commit and push nothing unless the user asks.
 
-The shell commands of this page are for a POSIX shell, such as bash. On Windows, run them in Git Bash or WSL, not in PowerShell: PowerShell has no `mktemp`, and its `cp` is another command.
+The commands of this page are for a POSIX shell, such as bash. On Windows, run them in Git Bash or WSL, not in PowerShell: PowerShell has no `mktemp`, and its `cp` is another command.
 
-Each `lawcheck check --full` of this page is a deliberate audit of the whole code. It is no step for each later change, and no step of CI.
+Each `lawcheck check --full` here audits the whole code once. It is no step of CI.
 
-Try to ask in two messages, those of steps 3 and 10, each with numbered questions, since each message makes the user wait. A user who wants to go through the law rule by rule gets as many as that takes.
+Try to ask in two messages, those of steps 3 and 10. This is advice: each further message makes the user wait and answer again, and a user who wants to go through the law rule by rule gets as many as that takes.
 
 ## 2. Read what is written down
 
@@ -51,9 +51,9 @@ The root is the folder that holds `.lawcheck/`. Count the package manifests that
 
 The question gives the options that fit, with what each changes:
 
-- **One law at the top.** One check covers every package. A `may_use` list can forbid a use between two packages.
-- **One law in each package.** Each package has its own check, for packages with separate owners. No restriction crosses between packages. A check at the top of the repository stops with `not-initialized` ([A monorepo](monorepo.md)).
-- **One law in one folder**, such as `backend/`. Lawcheck judges no file outside that folder.
+- **One law at the top.** One check covers every package, and a list can forbid a use between two.
+- **One law in each package**, for separate owners. No restriction crosses between packages, and a check at the top stops with `not-initialized` ([A monorepo](monorepo.md)).
+- **One law in one folder**, such as `backend/`. No file outside it is judged.
 
 After the answer, run `lawcheck init` in each folder the user chose, and do steps 4 to 11 for each law. When the user said that no one will answer, put one law at the top.
 
@@ -77,7 +77,7 @@ Run `lawcheck init`, then replace the whole text of `.lawcheck/law.yaml` with yo
 - Write the type `law-code` at once, as in the example of step 5, also when the law has no rule yet. It takes the rule files of the law, and gets no list.
 - Put the code files under `required`, by folder and extension, such as `src/**/*.ts`. A code file there that no type takes is then `untyped-file` ([The law file](law.md#required)). The law starts with no `untyped-file` finding. So leave out of `required` an image or a JSON file that no type takes, and a folder whose type names single files.
 
-Try to give a type to nine in ten code files, which the `types` line of `lawcheck doctor` counts ([Languages and uses](languages.md)). This is advice too. Step 5 names the files left: never run `lawcheck explain` on one file after another.
+Try to give a type to nine in ten code files, which the `types` line of `lawcheck doctor` counts ([Languages and uses](languages.md)). This is advice too: no list and no rule judges a file without a type. Step 5 names the files left: never run `lawcheck explain` on one file after another.
 
 ## 5. Measure the uses between types
 
@@ -137,7 +137,7 @@ In the example repository, `required` is `["src/**"]`, and the lists are `[api, 
 
 ## 7. Find the written rules the code breaks
 
-A row of the table that a rule of step 2 forbids shows a written rule that the code breaks. Each broken rule is one question of step 10, with all its rows. The user decides whether the code keeps that use, not you. Take the rule's file, line and words, and the files and lines of its rows.
+A row that a rule of step 2 forbids is a written rule the code breaks. Each such rule is one question of step 10, with its file, line and words and all its rows. The user decides, not you.
 
 When both sides of a written rule lie in one type, the table cannot show a breach. Split that type as step 4 says, and measure again. Never tell the user that the law cannot hold a written rule before you did this.
 
@@ -147,7 +147,7 @@ A use that the rule's own exception allows breaks nothing: ask only about the ot
 
 Write a [script rule](script-rules.md) only for a rule of step 2 that a script can judge, such as "no `console.log` in the core". No quote, no rule. A habit that every file keeps, a folder layout or a test layout is no written rule, and a correct new change breaks a rule made from it. A written rule counts whether or not the code keeps it today, and its findings go to the question of step 10.
 
-Two kinds of written rule need no script, since the law holds them already:
+Before that, look whether the law holds the written rule already. Two kinds need no script:
 
 - "Never import from the copies in `.repos/`": while no type takes that folder, a use of it by a type with a list is a `forbidden-use`.
 - "The server never uses the client's code": the lists hold it when the two are types.
@@ -299,21 +299,21 @@ console.log(`unresolved uses: ${kinds.map(([kind, uses]) => `${kind} ${uses.leng
 $ cd "$ROOT" && lawcheck check --full --base HEAD --law "$KEEP/candidate" --json | node "$KEEP/uses.mjs"
 ```
 
-Each row names the type of the file, the type it uses, and the count of files and uses. A row with three files or fewer lists each use by file and line. A use of a file with no type shows as `no type:` and the file. A line `not read:` names a type whose files Lawcheck cannot read for uses. A line `untyped:` names a code file that no type takes. Past 40 of them, it counts them by folder, as it always does for other files, such as notes. It shows no binary file and no file under `ignored`.
+Each row names a type, the type it uses, and the counts of files and uses, with each use by file and line up to three files. `no type:` marks a use of a file with no type, `not read:` a type whose uses Lawcheck cannot read, and `untyped:` a code file that no type takes, counted by folder past 40, as other files always are. Binary and ignored files do not show.
 
 Lines that start with an error code mean the candidate is no valid law: fix the candidate.
 
 ## A boundary the code already breaks
 
-A `may_use` list has no advisory status: a new use it forbids is an error, and the uses the code already makes are debt. So for each use the user may want to forbid, give three ways, and let the user choose:
+A `may_use` list has no advisory status. A new use it forbids is an error, and the uses the code already makes are debt. So for each use the user may want to forbid, give three ways, and let the user choose:
 
 - **Keep it allowed.** The list keeps the type it uses, as the code does today. Nothing fails. Nothing stops a new use of the same kind, either.
-- **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them. The old uses stay until someone removes them, also when a change edits those files. Give the count of those files. This way fits a written rule, however many files break it.
+- **Forbid it now.** Take the type off the list. The files that use it become debt: `lawcheck check --full` lists them. The old uses stay until someone removes them, also when a change edits those files. Give the count of those files. This way fits a written rule, however many files break it: it stops new uses from the first day and fails no old one.
 - **Make the exception visible.** Give the files that break the boundary a subtype of their own, with their paths written out. The subtype's `may_use` list still allows the use, so these files may also add new ones, and none shows as debt. Its `about` says that files leave this type and none join it. The rest of the type gets the boundary right away. `lawcheck explain --type <id>` shows how many files are still in the exception. This way fits files that are meant to keep the use.
 
 ## Prove each restriction bites
 
-Prove each restriction in a copy of the repository in the folder of the measurement, never in the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. For a root below the top of the repository, work in the same folder of the copy.
+Use a copy of the repository in the folder of the measurement, never the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. For a root below the top of the repository, work in the same folder of the copy.
 
 For each type with a `may_use` list, write one probe file into the copy, in that type's folder, that uses one type its list does not name. For each rule, break it there in up to three ways the language allows, and write one right file beside them, which must pass. For a rule about the whole project, break the copy instead, such as by deleting `LICENSE` there, and run `lawcheck try <id> --law "$ROOT/.lawcheck"` in it: a check of named files does not run such a rule. Then check each other probe in the copy, by the law of the repository:
 
@@ -328,7 +328,7 @@ src/db/lawcheck-probe.ts:1  error[forbidden-use]  db may not use api (src/api/or
 next: fix src/db/lawcheck-probe.ts:1
 ```
 
-A probe proves its restriction when its finding appears, with the code or the rule you expect. The check then exits 1, or 0 for a rule with `status: advisory`, whose finding is a warning. With no finding, fix the law and try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. A type of named files, which takes no new one, and a type whose list names every type it could use get no probe.
+A probe proves its restriction when its finding appears, with the code or the rule you expect. For a list and an enforced rule the check then exits 1. For a rule with `status: advisory` the finding is a warning and the check exits 0, and the finding is the proof. With no finding, fix the law and try again. With Lawcheck installed through `npx`, run it in the copy by the full path of `node_modules/.bin/lawcheck` in the repository. A type of named files, which takes no new one, and a type whose list names every type it could use get no probe.
 
 ## Never
 
