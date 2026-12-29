@@ -45,6 +45,7 @@ function namesPnpm(manifest: object | null): boolean {
 export class Undeclared {
   private resolver: ReturnType<Runes['makeResolver']> | null = null;
   private pnpm: boolean | undefined;
+  private readonly manifests = new Map<string, object | null>();
 
   constructor(
     private readonly project: Undeclarable,
@@ -65,8 +66,8 @@ export class Undeclared {
   }
 
   private usesPnpm(): boolean {
-    const { files, view } = this.project;
-    const usedBy = (path: string) => lastPart(path) === LOCK || (lastPart(path) === MANIFEST && namesPnpm(manifestOf(view.read(path))));
+    const { files } = this.project;
+    const usedBy = (path: string) => lastPart(path) === LOCK || (lastPart(path) === MANIFEST && namesPnpm(this.manifestAt(path)));
     return (this.pnpm ??= files.some(usedBy));
   }
 
@@ -74,10 +75,16 @@ export class Undeclared {
     const folders = from.split('/').slice(0, -1);
     for (let depth = folders.length; depth >= 0; depth--) {
       const path = [...folders.slice(0, depth), MANIFEST].join('/');
-      const manifest = manifestOf(this.project.view.read(path));
+      const manifest = this.manifestAt(path);
       if (manifest !== null && declares(manifest, name)) return true;
     }
     return false;
+  }
+
+  private manifestAt(path: string): object | null {
+    let manifest = this.manifests.get(path);
+    if (manifest === undefined) this.manifests.set(path, (manifest = manifestOf(this.project.view.read(path))));
+    return manifest;
   }
 
   private newResolver(): ReturnType<Runes['makeResolver']> {
