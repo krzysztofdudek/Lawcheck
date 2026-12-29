@@ -126,7 +126,7 @@ export class ConfigReader {
   }
 
   private readDefault(value: YamlNode | null, line: number): void {
-    if (this.local) this.problem(line, `default_reviewer is not read from ${LOCAL_CONFIG}: which reviewer judges is the law's, the same on every machine; set it in ${CONFIG}`);
+    if (this.local) this.problem(line, `default_reviewer is not read from ${LOCAL_CONFIG}: which reviewer judges is the law's, the same on every machine; ask the user to set it in ${CONFIG}`);
     else this.fallback = { value, name: 'default_reviewer', file: this.file, line, section: line };
   }
 

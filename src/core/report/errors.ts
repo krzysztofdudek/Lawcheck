@@ -84,6 +84,7 @@ export function heapFull(what: string, file: string | null): ErrorItem {
   return errorItem('memory-too-large', `the run passed the memory Node gives its JavaScript while ${what}`, { file, next });
 }
 
+// withoutFile and moreMemory of next-steps.ts write leaving a file out of the check, and raising memory, as the user's decision: "ask the user to …".
 // A parser has a limit of its own, which no setting moves.
 export function parserFull(what: string, file: string): ErrorItem {
   const message = `the parser reached the 2048 MiB of memory it can use while ${what}`;

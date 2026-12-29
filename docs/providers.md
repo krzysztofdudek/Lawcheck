@@ -123,7 +123,7 @@ reviewer:
   provider: antigravity-cli
 ```
 
-`agy` 1.6.5 was tried on Linux with a signed-in Google account and its default model. It judged 20 pairs of a file and a rule, 13 small JavaScript files against three rules. 19 verdicts were the expected ones. The twentieth failed a file for multiplying a price by a quantity that nothing held to a whole number.
+`agy` 1.6.5 was tried on Linux, with a signed-in Google account and the default model of `agy`.
 
 ## Over HTTP
 

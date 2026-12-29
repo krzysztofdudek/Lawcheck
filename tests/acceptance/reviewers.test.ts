@@ -94,7 +94,7 @@ const REFUSED: [string, string, Record<string, string>, string][] = [
   ['two names and no default', TWO.replace('default_reviewer: quick\n', ''), {}, "'default_reviewer' is required with two or more reviewers"],
   ['a default that is no name', TWO.replace('default_reviewer: quick', 'default_reviewer: quik'), {}, "default_reviewer takes one of quick, careful, not 'quik' (did you mean 'quick'?)"],
   ['max_calls inside a name', TWO.replace('quick-model', 'quick-model\n    max_calls: 3'), {}, 'reviewers.quick.max_calls is not read: the reviewers share one limit; write max_calls at the top of the file'],
-  ['a name with no provider', 'reviewers:\n  quick:\n    model: m\n', {}, "the reviewer 'quick' has no provider; set reviewers.quick.provider"],
+  ['a name with no provider', 'reviewers:\n  quick:\n    model: m\n', {}, "the reviewer 'quick' has no provider; ask the user to set reviewers.quick.provider"],
   ['a name that is not kebab-case', 'reviewers:\n  Quick_One:\n    provider: ollama\n    model: m\n', {}, "the reviewer name 'Quick_One' is not kebab-case"],
   ['one plain address for two services', TWO, { LAWCHECK_REVIEWER_ENDPOINT: 'http://127.0.0.1:1' }, 'LAWCHECK_REVIEWER_ENDPOINT gives one address, and quick (openai-compatible) and careful (anthropic) call different services; set LAWCHECK_REVIEWER_ENDPOINT_QUICK or LAWCHECK_REVIEWER_ENDPOINT_CAREFUL instead'],
   ['one model for two providers', TWO, { LAWCHECK_REVIEWER_MODEL: 'm' }, 'LAWCHECK_REVIEWER_MODEL gives one model, and the reviewers quick and careful have different providers; set LAWCHECK_REVIEWER_PROVIDER too'],

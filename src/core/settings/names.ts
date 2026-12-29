@@ -90,7 +90,7 @@ function settledName(name: string, line: number, entries: Entries, { problems, s
   merged.delete('max_calls');
   if (shared !== null) merged.set('max_calls', shared);
   if (!merged.has('provider')) {
-    problems.push({ file: CONFIG, line, message: `the reviewer '${name}' has no provider; set reviewers.${name}.provider` });
+    problems.push({ file: CONFIG, line, message: `the reviewer '${name}' has no provider; ask the user to set reviewers.${name}.provider` });
     return null;
   }
   const found: SettingProblem[] = [];
@@ -162,7 +162,7 @@ function fallbackName(layers: NamedLayers, problems: SettingProblem[]): string |
   const { fallback } = layers;
   if (fallback === null) {
     if (names.length === 1) return names[0] ?? null;
-    const message = `'default_reviewer' is required with two or more reviewers, since the order of a file does not decide who judges; name one of ${names.join(', ')}`;
+    const message = `'default_reviewer' is required with two or more reviewers, since the order of a file does not decide who judges; ask the user to name one of ${names.join(', ')}`;
     problems.push({ file: CONFIG, line: layers.config.values().next().value?.line ?? 1, message });
     return null;
   }
