@@ -1974,5 +1974,13 @@
     "find": "      this.asked = group;\n",
     "replace": "      this.asked = group;\n      this.sent = 0;\n",
     "killedBy": "test 2645: the limit of calls is one for all reviewers, and a call sent again takes none of another"
+  },
+  {
+    "id": "looser-lost-files",
+    "promise": "test 2624",
+    "file": "src/core/law/looser.ts",
+    "find": "const all = [...moves.values(), ...lostMoves(typings)];",
+    "replace": "const all = [...moves.values()];",
+    "killedBy": "test 2624: files that no type takes any more are told with the type they had and what no longer holds, unless required or ignored says it"
   }
 ]
