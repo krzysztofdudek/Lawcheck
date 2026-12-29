@@ -1,119 +1,184 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ciRead, lefthookRead, preCommitRead } from '../../dist/core/settings/check-files.js';
-import { readScript } from '../../dist/core/settings/shell-check.js';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ciRead, lefthookRead, preCommitRead, readShell } from '../../dist/core/settings/guard-shapes.js';
+import { hookScript, pastedLines, toolCommand, toolLines } from '../../dist/core/settings/hook-texts.js';
+import { azureJob, githubWorkflow, gitlabJob, LAWS } from '../../dist/core/settings/job-texts.js';
 
 type State = 'runs' | 'unknown' | 'none';
+type Hook = 'pre-commit' | 'pre-push';
 
 const at = (prefix: string, scripts: Record<string, string> = {}) => ({ prefix, scripts });
 const CALL = 'lawcheck check --base origin/main';
+const shell = (text: string, prefix = '', place: Hook | 'ci' = 'pre-commit') => readShell(text, at(prefix, { law: CALL, lint: 'eslint .' }), { place, folder: '', errexit: false }).state;
 
 // What a plain sh makes of a hook, without -e unless the row says so.
-const SHELL: [State, string, string, string?][] = [
+const SHELL: [State, string, string][] = [
   ['runs', '', CALL],
   ['runs', '', `npm test\n${CALL}\n`],
   ['runs', '', `${CALL} || exit 1\nnpm test`],
   ['runs', '', `${CALL} || exit $?\nnpm test`],
   ['runs', '', `set -e\n${CALL}\nnpm test`],
   ['runs', '', `#!/bin/sh -e\n${CALL}\nnpm test`],
+  ['runs', '', `. "$(dirname -- "$0")/_/husky.sh"\nnpx lint-staged\n${CALL}`],
   ['runs', '', `npx --no-install lawcheck check`],
+  ['runs', '', `npx lawcheck check --base "origin/main" --strict`],
   ['runs', '', `pnpm exec lawcheck check`],
-  ['runs', '', `./node_modules/.bin/lawcheck check`],
-  ['runs', '', `sh -c '${CALL}'`],
-  ['runs', '', `npm run law`],
-  ['runs', '', `cd docs\ncd ..\n${CALL}`],
-  ['runs', '', `(cd docs && npm test)\n${CALL}`],
-  ['runs', '', `${CALL} && echo fine`],
-  ['runs', '', `if git rev-parse -q --verify main; then\n  ${CALL} || exit 1\nelse\n  lawcheck check || exit 1\nfi`],
-  ['runs', '', `if [ -f .lawcheck/law.yaml ]; then\n  ${CALL} || exit 1\nfi\nnpm test`],
-  ['runs', '', `while read -r a b c d; do\n  case "$a" in refs/tags/*) continue ;; esac\n  ${CALL} || exit $?\ndone`],
-  ['runs', 'app', `cd app && ${CALL}`],
-  ['runs', 'app', `cd app || exit 1\n${CALL}`],
-  ['runs', 'app', `(\n  top=$(git rev-parse --show-toplevel)\n  cd "$top"/app || exit 1\n  ${CALL} || exit 1\n) || exit 1\nnpm test`],
-  ['runs', 'my app', `cd 'my app' && ${CALL}`],
-  ['none', '', `echo "${CALL}"`],
-  ['none', '', `echo run ${CALL}`],
+  ['runs', '', `yarn lawcheck check`],
+  ['runs', '', `# a comment\n\n${CALL} # and one here`],
+  ['none', '', ''],
   ['none', '', `# ${CALL}`],
-  ['none', '', `npm test # ${CALL}`],
-  ['none', '', `git commit -m "${CALL}"`],
-  ['none', '', `${CALL} || true`],
-  ['none', '', `${CALL} || :\nnpm test`],
-  ['none', '', `${CALL} || echo ignored`],
-  ['none', '', `lawcheck explain src`],
+  ['none', '', `npm test\n`],
   ['none', '', `npm run lint`],
-  ['none', 'app', CALL],
-  ['none', 'app', `cd application && ${CALL}`],
-  ['none', 'app', `cd webapp\n${CALL}`],
-  ['none', '', `cd web && ${CALL}`],
-  ['unknown', '', `${CALL}\nnpm test`],
-  ['unknown', '', `set -e\nset +e\n${CALL}\nnpm test`],
-  ['unknown', '', `${CALL} | tee log`],
-  ['unknown', '', `${CALL} &`],
-  ['unknown', '', `! ${CALL}`],
-  ['unknown', '', `if ${CALL}; then\n  echo ok\nfi`],
-  ['unknown', '', `if [ -n "$CI" ]; then\n  ${CALL} || exit 1\nfi`],
-  ['unknown', '', `for d in a b; do\n  ${CALL} || exit 1\ndone`],
-  ['unknown', '', `check() {\n  ${CALL}\n}`],
-  ['unknown', '', `[ -n "$SKIP" ] && exit 0\n${CALL}`],
-  ['unknown', '', `exit 0\n${CALL}`],
-  ['unknown', '', `test -d src && ${CALL}`],
-  ['unknown', '', `npm test || ${CALL}`],
-  ['unknown', '', `cd "$DIR" && ${CALL}`],
-  ['unknown', '', `lawcheck check src/a.ts`],
-  ['unknown', '', `lawcheck check --law ../other`],
-  ['unknown', '', `docker run image ${CALL}`],
-  ['unknown', 'app', `cd app/src && ${CALL}`],
+  ...[
+    `echo "${CALL}"`, `echo run ${CALL}`, `npm test # ${CALL}`, `git commit -m "${CALL}"`, `${CALL} || true`, `${CALL} || :\nnpm test`,
+    `${CALL} || echo ignored`, `${CALL} || exit 0`, `lawcheck explain src`, `npm run law`, `sh -c '${CALL}'`, `cd app && ${CALL}`,
+    `cd web && ${CALL}`, `${CALL}\nnpm test`, `set -e\nset +e\n${CALL}`, `set -e\nset +o errexit\n${CALL}\nnpm test`, `exec true\n${CALL}`,
+    `trap 'exit 0' EXIT\n${CALL}`, `exit 0\n${CALL}`, `[ -n "$SKIP" ] && exit 0\n${CALL}`, `cat <<EOF\n${CALL}\nEOF`, `echo "\n${CALL}\n"`,
+    `${CALL} | tee log`, `${CALL} &`, `! ${CALL}`, `if ${CALL}; then\n  echo ok\nfi`, `if [ -n "$CI" ]; then\n  ${CALL} || exit 1\nfi`,
+    `for d in a b; do\n  ${CALL} || exit 1\ndone`, `check() {\n  ${CALL}\n}`, `test -d src && ${CALL}`, `npm test || ${CALL}`,
+    `cd "$DIR"\n${CALL}`, `lawcheck check src/a.ts`, `lawcheck check --law ../other`, `docker run image ${CALL}`, `#!/usr/bin/env node\n${CALL}`,
+    `echo a \\\n${CALL}`,
+  ].map((text): [State, string, string] => ['unknown', '', text]),
+  ['unknown', 'app', CALL],
+  ['unknown', 'app', `cd application && ${CALL}`],
+  ['unknown', 'app', `cd webapp\n${CALL}`],
 ];
 
-test('test 2741: a shell text runs the check for a law only when a line really runs it there and its failure counts, and a doubt is said as one', () => {
-  for (const [state, prefix, text] of SHELL) assert.equal(readScript({ text, folder: '', errexit: false }, at(prefix, { law: CALL, lint: 'eslint .' })).state, state, `${prefix}: ${text}`);
+test('test 2741: a hook file runs the check for a law only as a known shape or among plain lines, and another that names it is not known', () => {
+  for (const [state, prefix, text] of SHELL) assert.equal(shell(text, prefix), state, `${prefix}: ${text}`);
+  // The commit itself is a base only before a commit.
+  assert.deepEqual((['pre-commit', 'pre-push', 'ci'] as const).map((place) => shell('lawcheck check --base HEAD', '', place)), ['runs', 'unknown', 'unknown']);
 });
 
-const workflow = (step: string, on = 'pull_request'): string => `name: ci\non: ${on}\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n${step}\n`;
+const judged = (prefix: string) => ({ launcher: { command: 'npx --no-install lawcheck', runner: 'npx' as const }, base: 'origin/main', prefix });
 
-const CI: [State, 'github' | 'gitlab' | 'azure', string, string][] = [
-  ['runs', 'github', '', workflow(`      - run: ${CALL}`)],
-  ['runs', 'github', '', workflow(`      - run: ${CALL}\n      - run: npm test\n        working-directory: web`)],
-  ['runs', 'github', 'app', workflow(`      - run: ${CALL}\n        working-directory: app`)],
-  ['none', 'github', 'app', workflow(`      - run: ${CALL}\n        working-directory: application`)],
-  ['none', 'github', '', workflow(`      - name: run ${CALL}\n        run: npm test`)],
-  ['none', 'github', '', workflow(`      - run: ${CALL}\n        continue-on-error: true`)],
-  ['unknown', 'github', '', workflow(`      - run: ${CALL}\n        if: github.actor == 'me'`)],
-  ['unknown', 'github', '', workflow(`      - run: ${CALL}`, 'workflow_dispatch')],
+test('test 2741: what guard writes and prints for a hook is read as running the check, under its own folder only', () => {
+  for (const hook of ['pre-commit', 'pre-push'] as const) {
+    for (const prefix of ['', 'my app']) {
+      const written = hookScript(hook, judged(prefix));
+      const pasted = `npm test\n${pastedLines(hook, judged(prefix)).join('\n')}\nnpm test`;
+      for (const text of [written, pasted]) {
+        assert.equal(shell(text, prefix, hook), 'runs', text);
+        assert.equal(shell(text, prefix === '' ? 'other' : 'my', hook), 'unknown', text);
+        assert.equal(shell(`exit 0\n${text}`, prefix, hook), 'unknown', text);
+      }
+      const lefthook = toolLines('lefthook', hook, judged(prefix)).join('\n');
+      assert.equal(lefthookRead(lefthook, hook, at(prefix)).state, 'runs', lefthook);
+      const preCommit = ['repos:', ...toolLines('pre-commit', hook, judged(prefix))].join('\n');
+      assert.equal(preCommitRead(preCommit, hook, at(prefix)).state, 'runs', preCommit);
+      assert.equal(preCommitRead(`exclude: .*\n${preCommit}`, hook, at(prefix)).state, 'runs');
+      assert.equal(preCommitRead(preCommit.replace('        always_run: true\n', '').replace(/\n {8}always_run: true$/, ''), hook, at(prefix)).state, 'unknown');
+    }
+  }
+});
+
+const job = (law: (typeof LAWS)[number]) => ({ law, launcher: judged('').launcher, branch: 'main', prefix: '', install: ['npm install'], installInLaw: false });
+const workflow = (step: string, on = 'pull_request', more = ''): string => `name: ci\non: ${on}\n${more}jobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n${step}\n`;
+const step = (more = ''): string => workflow(`      - run: ${CALL}\n${more}`);
+
+test('test 2742: the job guard prints for each service and law is read as running the check', () => {
+  for (const law of LAWS) {
+    assert.equal(ciRead('github', githubWorkflow(job(law)), at('')).state, 'runs', law);
+    assert.equal(ciRead('gitlab', gitlabJob(job(law)).join('\n'), at('')).state, 'runs', law);
+    assert.equal(ciRead('azure', azureJob(job(law)).join('\n'), at('')).state, 'runs', law);
+    assert.equal(ciRead('azure', azureJob(job(law)).join('\n').replace('      set -e\n', ''), at('')).state, law === 'own' ? 'runs' : 'unknown', law);
+  }
+});
+
+type Ci = [State, 'github' | 'gitlab' | 'azure', string, string];
+
+const CI: Ci[] = [
+  ['runs', 'github', '', step()],
+  ['runs', 'github', '', workflow(`      - run: ${CALL}\n      - run: npm test\n        working-directory: web`, '[push, pull_request]')],
+  ['runs', 'github', 'app', step('        working-directory: app')],
+  ['unknown', 'github', 'app', step('        working-directory: application')],
+  ['unknown', 'github', '', workflow(`      - name: run ${CALL}\n        run: npm test`)],
+  ...['        continue-on-error: true', '        continue-on-error: ${{ true }}', "        if: github.actor == 'me'", '        shell: bash {0}'].map((more): Ci => ['unknown', 'github', '', step(more)]),
+  ...['workflow_dispatch', 'push', '{push: {tags: ["v*"]}}', '{pull_request: {paths: [src/**]}}'].map((on): Ci => ['unknown', 'github', '', workflow(`      - run: ${CALL}`, on)]),
+  ['unknown', 'github', '', workflow(`      - run: ${CALL}`, 'pull_request', 'defaults:\n  run:\n    shell: bash {0}\n')],
+  ['unknown', 'github', '', workflow(`      - run: lawcheck check --base HEAD`)],
   ['runs', 'gitlab', '', `law:\n  script:\n    - ${CALL}\n    - npm test\n`],
-  ['none', 'gitlab', '', `law:\n  allow_failure: true\n  script: ${CALL}\n`],
+  ...['allow_failure: true', 'when: manual', 'when: never', 'rules:\n    - when: never', 'only: [tags]'].map((more): Ci => ['unknown', 'gitlab', '', `law:\n  ${more}\n  script: ${CALL}\n`]),
   ['unknown', 'gitlab', '', `.law:\n  script: ${CALL}\n`],
+  ['unknown', 'gitlab', '', `before_script: [set +e]\nlaw:\n  script: ${CALL}\n`],
   ['runs', 'azure', '', `steps:\n  - script: ${CALL}\n`],
   ['runs', 'azure', '', `steps:\n  - script: |\n      set -e\n      ${CALL}\n      npm test\n`],
   ['unknown', 'azure', '', `steps:\n  - script: |\n      ${CALL}\n      npm test\n`],
-  ['none', 'azure', '', `steps:\n  - script: ${CALL}\n    continueOnError: true\n`],
+  ['unknown', 'azure', '', `steps:\n  - script: ${CALL}\n    continueOnError: true\n`],
+  ['unknown', 'azure', '', `pr: none\nsteps:\n  - script: ${CALL}\n`],
   ['unknown', 'azure', '', `steps: [\n  ${CALL}`],
+  ['none', 'azure', '', `steps:\n  - script: npm test\n`],
 ];
 
-test('test 2742: a job of GitHub, GitLab or Azure is read step by step, each with its own folder and its own rule of failure', () => {
+test('test 2742: a job of GitHub, GitLab or Azure counts with the keys of the known job only', () => {
   for (const [state, kind, prefix, text] of CI) assert.equal(ciRead(kind, text, at(prefix)).state, state, `${kind} ${prefix}: ${text}`);
 });
 
-const local = (more: string): string => `repos:\n  - repo: local\n    hooks:\n      - id: lawcheck\n        entry: ${CALL}\n        language: system\n${more}`;
+const local = (more: string, entry = CALL): string => `repos:\n  - repo: local\n    hooks:\n      - id: lawcheck\n        entry: ${entry}\n        language: system\n${more}`;
+const WHOLE = '        pass_filenames: false\n        always_run: true\n';
 
 test('test 2743: a hook of pre-commit counts for the stages it names, and one of lefthook for its own key', () => {
   const stages: [State, State, string][] = [
-    ['runs', 'runs', '        pass_filenames: false\n'],
-    ['none', 'runs', '        pass_filenames: false\n        stages: [pre-push]\n'],
-    ['none', 'runs', '        pass_filenames: false\n        stages: [push]\n'],
-    ['runs', 'none', '        pass_filenames: false\n        stages: [commit]\n'],
+    ['runs', 'runs', WHOLE],
+    ['unknown', 'runs', `${WHOLE}        stages: [pre-push]\n`],
+    ['unknown', 'runs', `${WHOLE}        stages: [push]\n`],
+    ['runs', 'unknown', `${WHOLE}        stages: [commit]\n`],
+    ['unknown', 'unknown', `${WHOLE}        stages: [manual]\n`],
     ['unknown', 'unknown', ''],
-    ['unknown', 'unknown', '        pass_filenames: false\n        files: ^src/\n'],
+    ['unknown', 'unknown', '        pass_filenames: false\n'],
+    ['unknown', 'unknown', `${WHOLE}        files: ^src/\n`],
   ];
   for (const [commit, push, more] of stages) {
-    assert.deepEqual(['pre-commit', 'pre-push'].map((hook) => preCommitRead(local(more), hook, at('')).state), [commit, push], more);
+    assert.deepEqual((['pre-commit', 'pre-push'] as const).map((hook) => preCommitRead(local(more), hook, at('')).state), [commit, push], more);
   }
   const lefthook: [State, string, string][] = [
     ['runs', '', `pre-commit:\n  commands:\n    law:\n      run: ${CALL}\n`],
     ['runs', 'app', `pre-commit:\n  jobs:\n    - run: ${CALL}\n      root: app/\n`],
-    ['none', '', `pre-push:\n  commands:\n    law:\n      run: ${CALL}\n`],
-    ['none', '', `pre-commit:\n  commands:\n    law:\n      run: ${CALL} || true\n`],
+    ['unknown', '', `pre-push:\n  commands:\n    law:\n      run: ${CALL}\n`],
+    ['unknown', '', `pre-commit:\n  commands:\n    law:\n      run: ${CALL} || true\n`],
     ['unknown', '', `pre-commit:\n  commands:\n    law:\n      run: ${CALL}\n      glob: "*.ts"\n`],
+    ['unknown', '', `pre-commit:\n  skip: true\n  commands:\n    law:\n      run: ${CALL}\n`],
   ];
-  for (const [state, prefix, text] of lefthook) assert.equal(lefthookRead('lefthook.yml', text, 'pre-commit', at(prefix)).state, state, text);
+  for (const [state, prefix, text] of lefthook) assert.equal(lefthookRead(text, 'pre-commit', at(prefix)).state, state, text);
+});
+
+const page = (name: string): string => {
+  const text = readFileSync(new URL('../../docs/ci.md', import.meta.url), 'utf8');
+  return new RegExp(`<!-- example: ${name} -->\n\`\`\`\\w+\n([\\s\\S]*?)\`\`\``).exec(text)?.[1] ?? assert.fail(name);
+};
+
+test('test 2741: the hooks and the jobs as the CI page shows them are read as running the check', () => {
+  assert.equal(shell(page('pre-commit-hook')), 'runs');
+  assert.equal(shell(page('pre-push-hook'), '', 'pre-push'), 'runs');
+  assert.equal(shell('lawcheck check --base main\n'), 'runs');
+  assert.equal(shell('lawcheck check --base main || exit 1\n'), 'runs');
+  const whole = page('ci-workflow');
+  assert.equal(ciRead('github', whole, at('')).state, 'runs');
+  const last = whole.trimEnd().split('\n').slice(0, -5);
+  for (const law of ['ci-law-own', 'ci-law-base']) {
+    const lines = page(law).trimEnd().split('\n').map((line) => `          ${line}`);
+    assert.equal(ciRead('github', [...last, ...lines, ''].join('\n'), at('')).state, 'runs', law);
+  }
+});
+
+test('test 2743: the one command printed for lefthook and pre-commit checks without the base branch, and keeps the failure of the check', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'lawcheck-snippet-'));
+  const run = (hook: Hook, program: string) => {
+    const command = toolCommand(hook, { launcher: { command: program, runner: 'global' }, base: 'no/such-base', prefix: '' });
+    return spawnSync('sh', ['-c', command], { cwd: repo, encoding: 'utf8' });
+  };
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: repo });
+    assert.equal(run('pre-commit', 'echo').stdout, 'check\n');
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '--no-verify', '-m', 'one'], { cwd: repo });
+    assert.equal(run('pre-commit', 'echo').stdout, 'check --base HEAD\n');
+    assert.equal(run('pre-push', 'echo').stdout, 'check\n');
+    for (const hook of ['pre-commit', 'pre-push'] as const) assert.equal(run(hook, 'false').status, 1, hook);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

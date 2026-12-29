@@ -166,12 +166,12 @@ test('test 2745: doctor and guard say that it is not known where a line may or m
   inTemp(async (dir) => {
     const repo = repository(dir, { '.husky/pre-commit': 'if [ -n "$CI" ]; then\n  lawcheck check\nfi\n' });
     const alone = await guard(repo);
-    assert.match(alone.stdout, /^commit  not known  \(\.husky\/pre-commit: lawcheck check|^commit  not known  \(\.husky\/pre-commit: /m);
+    assert.match(alone.stdout, /^commit  not known  \(\.husky\/pre-commit: lawcheck check\)$/m);
     const doctor = await lawcheck(repo, ['doctor']);
-    assert.match(doctor.stdout, /^note  guard  it is not known whether \.husky\/pre-commit runs lawcheck check, by the line: /m);
+    assert.match(doctor.stdout, /^note  guard  Lawcheck sees a line in \.husky\/pre-commit and cannot tell whether it runs the check, so look at it: lawcheck check$/m);
     const commit = await guard(repo, ['commit']);
     assert.equal(commit.code, 2);
-    assert.match(commit.stdout, /it is not known whether it runs lawcheck check already, by the line: /);
+    assert.match(commit.stdout, /Lawcheck sees this line in it and cannot tell whether it runs the check, so look at it: lawcheck check/);
   }));
 
 test('test 2746: a hook of git that does not name lefthook does not make its file run, and a lefthook file with the hook already gets the lines that go under it', () =>

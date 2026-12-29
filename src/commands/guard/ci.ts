@@ -8,8 +8,8 @@ import type { Repository } from '../../steps/opening/guards.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { standsInTheWay, requireFolder, writeNewFile } from './hooks.js';
 import { hookBase, installLines, launcherOf } from './repository.js';
-import { azureJob, githubWorkflow, gitlabJob } from './workflow.js';
-import type { Job, Law, Service } from './workflow.js';
+import { azureJob, githubWorkflow, gitlabJob } from '../../core/settings/job-texts.js';
+import type { Job, Law, Service } from '../../core/settings/job-texts.js';
 
 const WHY_LAW = [
   '  own: the law as the pull request leaves it; misses one that loosens the law and breaks the old one',

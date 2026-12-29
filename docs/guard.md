@@ -17,7 +17,13 @@ A commit hook and a CI job together cover most cases. A hook stops a breach befo
 
 ## What guards the law now
 
-A hook or a job counts only when a line of it runs `lawcheck check` for this law and a failure of it counts. A mention in an `echo`, a comment or a name does not, and neither does a check followed by `|| true`. Where Lawcheck cannot tell, such as for a check inside a condition, `guard` and `doctor` say that it is not known and show the line.
+Lawcheck counts a hook or a job as running the check only when it knows its shape:
+
+- the hook, the lines or the job that `lawcheck guard` writes or prints, also as [the CI page](ci.md) shows them
+- a git or husky hook of plain lines only, one of them `lawcheck check`, with or without `npx`, `pnpm exec` or `yarn`
+- in CI, such a job with the triggers and settings of the printed one
+
+A file in another shape that names `lawcheck` is `not known`, and `guard` and `doctor` show the line. It may well run the check, for instance through an npm script or inside a condition. Lawcheck cannot tell, so look at the line yourself. A file that never names `lawcheck` is `off`.
 
 ```text
 $ lawcheck guard

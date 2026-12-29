@@ -1,6 +1,12 @@
-import { isRunner, RUNNER_COMMANDS, runnerLine } from '../../core/settings/runners.js';
-import { shWord } from '../../core/settings/shell-words.js';
-import type { Hook, HookTool } from '../../steps/opening/guards.js';
+import { isRunner, RUNNER_COMMANDS, runnerLine } from './runners.js';
+
+export type Hook = 'pre-commit' | 'pre-push';
+
+export type HookTool = 'husky' | 'lefthook' | 'pre-commit';
+
+export function shWord(word: string): string {
+  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+}
 
 // What a hook or a job starts Lawcheck with.
 export interface Launcher {
@@ -74,10 +80,18 @@ export function pastedLines(hook: Hook, { launcher, base, prefix }: Judged): str
   return ['(', ...[...enter, ...lines].map((line) => `  ${line}`), ') || exit 1'];
 }
 
-// One command for a tool that wants one, run by a shell that the tool starts.
-function toolCommand({ launcher, base, prefix }: Judged): string {
-  const check = `${launcher.command} check --base ${shWord(base)}`;
-  return prefix === '' ? check : `cd ${shWord(prefix)} && ${check}`;
+// One line for a tool that wants one command: it falls back as the hook does while the base is not there.
+export function toolCommand(hook: Hook, { launcher: { command }, base, prefix }: Judged): string {
+  const enter = prefix === '' ? [] : [`cd ${shWord(prefix)} || exit 1`];
+  const head = hook === 'pre-commit' ? [`${HAS_BASE} || base=HEAD`] : [];
+  const check = `if ${HAS_BASE}; then ${command} check --base "$base"; else ${command} check; fi`;
+  return [...enter, `base=${shWord(base)}`, ...head, check].join('; ');
+}
+
+// The lines that go after what a hook of a folder for every repository holds: they leave the others alone.
+export function onlyWithLaw(prefix: string, lines: string[]): string[] {
+  const law = `${prefix === '' ? '' : `${prefix}/`}.lawcheck/law.yaml`;
+  return [`if [ -f '${law.replaceAll("'", `'\\''`)}' ]; then`, ...lines.map((line) => `  ${line}`), 'fi'];
 }
 
 // What a lefthook file holds under the hook already: nothing, a map of commands or a list of jobs.
@@ -91,15 +105,14 @@ function lefthookLines(hook: Hook, command: string, held: Held): string[] {
 
 export function toolLines(tool: HookTool, hook: Hook, judged: Judged, held: Held = 'nothing'): string[] {
   if (tool === 'husky') return pastedLines(hook, judged);
-  const command = toolCommand(judged);
+  const command = toolCommand(hook, judged);
   if (tool === 'lefthook') return lefthookLines(hook, command, held);
-  const entry = judged.prefix === '' ? command : `sh -c ${shWord(command)}`;
   return [
     '  - repo: local',
     '    hooks:',
     '      - id: lawcheck',
     '        name: lawcheck',
-    `        entry: ${entry}`,
+    `        entry: sh -c ${shWord(command)}`,
     '        language: system',
     '        pass_filenames: false',
     '        always_run: true',

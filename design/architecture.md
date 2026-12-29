@@ -67,7 +67,7 @@ Two runs in one process share nothing when each has its own `Keys` and its own c
 | `src/commands/init/init.ts`, `src/commands/init/law-text.ts` | the command `init`, and the law it writes |
 | `src/commands/prime/prime.ts`, `src/commands/docs/docs.ts` | the commands `prime` and `docs` |
 | `src/commands/guard/guard.ts`, `src/commands/guard/hooks.ts`, `src/commands/guard/ci.ts` | the command `guard`, the hook it writes or refuses, and the job |
-| `src/commands/guard/texts.ts`, `src/commands/guard/workflow.ts`, `src/commands/guard/repository.ts` | the hook and the lines to paste, the workflow and the jobs, and the base and the start of Lawcheck they use |
+| `src/commands/guard/repository.ts` | the base and the start of Lawcheck they use |
 | `src/commands/doctor/guards.ts` | the check of what runs `lawcheck check` by itself |
 
 The first files of `src/core/` hold code that reads no disk, starts no process and looks at no clock:
@@ -206,9 +206,8 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/opening/file-rule.ts` | the rule that `--rule-file` names, beside the `lib/` of the law that judges |
 | `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
 | `src/steps/opening/guards.ts` | the hooks and the CI files that run `lawcheck check`, and where one could go |
-| `src/core/settings/shell-check.ts`, `src/core/settings/shell-commands.ts`, `src/core/settings/shell-words.ts` | whether a shell text runs `lawcheck check` for a law, and whether its failure counts |
-| `src/core/settings/check-files.ts` | the same for the files of CI services, lefthook and pre-commit |
-| `src/core/text/folders.ts` | a folder below the top, from a folder and a path written in it |
+| `src/core/settings/hook-texts.ts`, `src/core/settings/job-texts.ts` | the hooks, the lines to paste, the workflow and the jobs that `lawcheck guard` writes and prints |
+| `src/core/settings/known-lines.ts`, `src/core/settings/guard-shapes.ts` | whether a hook or a CI file is one of the known shapes that run the check |
 | `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
 | `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
 | `src/steps/opening/change.ts`, `src/steps/opening/ci.ts` | the base and the files of the change, and the base a CI service names |

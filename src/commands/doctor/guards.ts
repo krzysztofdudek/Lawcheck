@@ -11,7 +11,7 @@ const WHEN = { 'pre-commit': 'before each commit', 'pre-push': 'before each push
 function nothingSaid(states: (HookState | CiState)[]): string {
   const unsure = states.flatMap((state) => (state.state === 'off' && state.unsure !== null ? [state.unsure] : []))[0];
   if (unsure === undefined) return 'nothing runs lawcheck check by itself, so a breach shows only when somebody runs it';
-  return `it is not known whether ${unsure.file} runs lawcheck check, by the line: ${unsure.line}`;
+  return `Lawcheck sees a line in ${unsure.file} and cannot tell whether it runs the check, so look at it: ${unsure.line}`;
 }
 
 // A repository may be guarded by something Lawcheck cannot see, such as a job kept elsewhere, so nothing here fails.

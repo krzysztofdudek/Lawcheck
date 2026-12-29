@@ -3364,14 +3364,6 @@
     "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
-  "src/commands/guard/texts.ts": [
-    "tests/acceptance/guard-ci.test.ts",
-    "tests/acceptance/guard.test.ts"
-  ],
-  "src/commands/guard/workflow.ts": [
-    "tests/acceptance/guard-ci.test.ts",
-    "tests/acceptance/guard.test.ts"
-  ],
   "src/output/guard.ts": [
     "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
@@ -3381,24 +3373,22 @@
     "tests/acceptance/guard.test.ts",
     "tests/unit/check-shapes.test.ts"
   ],
-  "src/core/settings/shell-check.ts": [
+  "src/core/settings/guard-shapes.ts": [
     "tests/acceptance/guard-ci.test.ts",
     "tests/unit/check-shapes.test.ts"
   ],
-  "src/core/settings/shell-words.ts": [
+  "src/core/settings/known-lines.ts": [
     "tests/acceptance/guard-ci.test.ts",
     "tests/unit/check-shapes.test.ts"
   ],
-  "src/core/settings/check-files.ts": [
+  "src/core/settings/hook-texts.ts": [
     "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts",
     "tests/unit/check-shapes.test.ts"
   ],
-  "src/core/settings/shell-commands.ts": [
+  "src/core/settings/job-texts.ts": [
     "tests/acceptance/guard-ci.test.ts",
-    "tests/unit/check-shapes.test.ts"
-  ],
-  "src/core/text/folders.ts": [
-    "tests/acceptance/guard-ci.test.ts",
+    "tests/acceptance/guard.test.ts",
     "tests/unit/check-shapes.test.ts"
   ]
 }

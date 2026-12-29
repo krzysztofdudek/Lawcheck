@@ -10,8 +10,8 @@ import { stopped } from '../../steps/running/stopped.js';
 import { guardCi, lawNeeded } from './ci.js';
 import { guardHook } from './hooks.js';
 import { repositoryAt } from './repository.js';
-import { LAWS, SERVICES } from './workflow.js';
-import type { Law, Service } from './workflow.js';
+import { LAWS, SERVICES } from '../../core/settings/job-texts.js';
+import type { Law, Service } from '../../core/settings/job-texts.js';
 
 const PLACES: Place[] = ['commit', 'push', 'ci'];
 

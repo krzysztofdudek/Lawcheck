@@ -240,12 +240,12 @@ test('test 2720: the lines pasted into a hook of .git/hooks before the first com
     assert.match(stopped.output, /no-console/);
   }));
 
-test('test 2721: a tool whose file runs the check but is not installed is named with its install command, and a script of the project counts', () =>
+test('test 2721: a tool whose file runs the check but is not installed is named with its install command, and a script of the project is not known', () =>
   inTemp(async (dir) => {
     const cases: [string, Record<string, string>, string, string][] = [
-      ['husky', { '.husky/pre-commit': 'npm run law\n', 'package.json': '{"scripts":{"law":"lawcheck check"}}\n' }, '.husky/pre-commit', 'npm install'],
+      ['husky', { '.husky/pre-commit': 'lawcheck check\n' }, '.husky/pre-commit', 'npm install'],
       ['lefthook', { 'lefthook.yml': 'pre-commit:\n  commands:\n    law:\n      run: npx --no-install lawcheck check\n' }, 'lefthook.yml', 'lefthook install'],
-      ['pre-commit', { '.pre-commit-config.yaml': 'repos:\n  - repo: local\n    hooks:\n      - id: law\n        entry: lawcheck check\n        pass_filenames: false\n' }, '.pre-commit-config.yaml', 'pre-commit install'],
+      ['pre-commit', { '.pre-commit-config.yaml': 'repos:\n  - repo: local\n    hooks:\n      - id: law\n        entry: lawcheck check\n        language: system\n        pass_filenames: false\n        always_run: true\n' }, '.pre-commit-config.yaml', 'pre-commit install'],
     ];
     for (const [name, files, file, install] of cases) {
       const repo = repository(join(dir, name), files);
@@ -256,6 +256,8 @@ test('test 2721: a tool whose file runs the check but is not installed is named 
     const husky = join(dir, 'husky', 'repo');
     git(husky, 'config', 'core.hooksPath', '.husky/_');
     assert.equal((await guard(husky, ['commit'])).stdout, 'lawcheck: each commit runs lawcheck check already, by .husky/pre-commit\n');
+    const script = repository(join(dir, 'script'), { '.husky/pre-commit': 'npm run law\n', 'package.json': '{"scripts":{"law":"lawcheck check"}}\n' });
+    assert.match((await guard(script)).stdout, /^commit  not known  \(\.husky\/pre-commit: npm run law\)$/m);
   }));
 
 test('test 2722: a package.json that names lawcheck starts it through npx, and the runner setting says otherwise', () =>

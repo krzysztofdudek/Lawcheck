@@ -7,8 +7,8 @@ import { hookState, OWN_FOLDER, shownIn, textAt, typed } from '../../steps/openi
 import type { Hook, HookState, HookTool, Repository, Spot } from '../../steps/opening/guards.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { judgedBy } from './repository.js';
-import { ATTRIBUTES_TEXT, hookScript, pastedLines, toolLines } from './texts.js';
-import type { Held, Judged } from './texts.js';
+import { ATTRIBUTES_TEXT, hookScript, onlyWithLaw, pastedLines, toolLines } from '../../core/settings/hook-texts.js';
+import type { Held, Judged } from '../../core/settings/hook-texts.js';
 
 const PLACE_OF: Record<Hook, 'commit' | 'push'> = { 'pre-commit': 'commit', 'pre-push': 'push' };
 
@@ -72,7 +72,7 @@ function toolNext(tool: HookTool, { hook, file, part }: { hook: Hook; file: stri
 function hookThere(context: CommandContext, repository: Repository, { hook, spot, unsure }: There): Stop {
   const judged: Judged = judgedBy(context, repository);
   const file = named(typed(repository, spot.file));
-  const doubt = unsure === null ? '' : `; it is not known whether it runs lawcheck check already, by the line: ${unsure}`;
+  const doubt = unsure === null ? '' : `; Lawcheck sees this line in it and cannot tell whether it runs the check, so look at it: ${unsure}`;
   if (spot.kind === 'husky' || spot.kind === 'lefthook' || spot.kind === 'pre-commit') {
     const part = spot.kind === 'lefthook' ? held(context, repository, hook, spot.file) : 'nothing';
     const said = `${spot.kind} runs the hooks of this repository, so Lawcheck wrote nothing${doubt}`;
@@ -87,12 +87,6 @@ function hookThere(context: CommandContext, repository: Repository, { hook, spot
     ? `core.hooksPath is ${named(spot.folder)} for you or this machine, and setting it for this repository would switch those hooks off, so Lawcheck wrote nothing`
     : `${named(dirname(spot.file))} holds the hooks git runs here, so Lawcheck wrote nothing`;
   return standsInTheWay(`${message}${doubt}`, next, exists ? lines : ['#!/bin/sh', ...lines]);
-}
-
-// A hook of a folder that serves every repository of the user must leave the others alone.
-function onlyWithLaw(prefix: string, lines: string[]): string[] {
-  const law = `${prefix === '' ? '' : `${prefix}/`}.lawcheck/law.yaml`;
-  return [`if [ -f '${law.replaceAll("'", `'\\''`)}' ]; then`, ...lines.map((line) => `  ${line}`), 'fi'];
 }
 
 // The files of .lawcheck's own folder of hooks, which git is told to read in this clone.

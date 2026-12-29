@@ -1994,7 +1994,7 @@
   {
     "id": "guard-hook-without-lawcheck",
     "promise": "test 2712",
-    "file": "src/commands/guard/texts.ts",
+    "file": "src/core/settings/hook-texts.ts",
     "find": "`  ${run} check --base \"$base\" || ${failed}`",
     "replace": "`  command -v ${run.split(' ')[0]} > /dev/null || exit 0; ${run} check --base \"$base\" || ${failed}`",
     "killedBy": "test 2712: a second run writes nothing and says the hook runs already, and a missing Lawcheck fails the commit"
@@ -2066,7 +2066,7 @@
   {
     "id": "guard-azure-goes-on",
     "promise": "test 2744",
-    "file": "src/commands/guard/workflow.ts",
+    "file": "src/core/settings/job-texts.ts",
     "find": "'  - script: |',\n    '      set -e',",
     "replace": "'  - script: |',",
     "killedBy": "test 2744: the block of each job for both laws stops by itself when the first check fails, in a shell without -e"
@@ -2074,17 +2074,25 @@
   {
     "id": "guard-folder-by-part",
     "promise": "test 2741",
-    "file": "src/core/settings/shell-check.ts",
-    "find": "if (folder === prefix) return",
-    "replace": "if (folder.includes(prefix)) return",
-    "killedBy": "test 2741: a shell text runs the check for a law only when a line really runs it there and its failure counts, and a doubt is said as one"
+    "file": "src/core/settings/guard-shapes.ts",
+    "find": "walk.on ||= where === prefix &&",
+    "replace": "walk.on ||= where?.includes(prefix) === true &&",
+    "killedBy": "test 2741: what guard writes and prints for a hook is read as running the check, under its own folder only"
   },
   {
     "id": "guard-stage-unread",
     "promise": "test 2743",
-    "file": "src/core/settings/check-files.ts",
+    "file": "src/core/settings/guard-shapes.ts",
     "find": "!yamlList(stages).map(stageOf).includes(hook))",
     "replace": "yamlList(stages).length === 0)",
     "killedBy": "test 2743: a hook of pre-commit counts for the stages it names, and one of lefthook for its own key"
+  },
+  {
+    "id": "guard-snippet-needs-base",
+    "promise": "test 2743",
+    "file": "src/core/settings/hook-texts.ts",
+    "find": "else ${command} check; fi`",
+    "replace": "fi`",
+    "killedBy": "test 2743: the one command printed for lefthook and pre-commit checks without the base branch, and keeps the failure of the check"
   }
 ]

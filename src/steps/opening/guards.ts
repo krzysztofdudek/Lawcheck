@@ -1,16 +1,13 @@
 import { isAbsolute, join, posix, relative, resolve } from 'node:path';
-import { ciRead, lefthookRead, preCommitRead } from '../../core/settings/check-files.js';
-import type { CiKind } from '../../core/settings/check-files.js';
-import { NONE, readScript } from '../../core/settings/shell-check.js';
-import type { Read } from '../../core/settings/shell-check.js';
-import { shWord } from '../../core/settings/shell-words.js';
 import type { DiskDoor } from '../../core/doors/disk.js';
+import { ciRead, lefthookRead, NONE, preCommitRead, readShell } from '../../core/settings/guard-shapes.js';
+import type { CiKind, Read } from '../../core/settings/guard-shapes.js';
+import { shWord } from '../../core/settings/hook-texts.js';
+import type { Hook, HookTool } from '../../core/settings/hook-texts.js';
 import type { RunTools } from './run-tools.js';
 
 // What runs lawcheck check by itself in a repository: a git hook, a hook tool, or a job in CI.
-export type Hook = 'pre-commit' | 'pre-push';
-
-export type HookTool = 'husky' | 'lefthook' | 'pre-commit';
+export type { Hook, HookTool };
 
 export interface Repository {
   // The top of the work tree and the folder of the law, which is prefix below it.
@@ -128,13 +125,14 @@ interface Asked {
 }
 
 // A hook file of git or husky is a shell text that starts at the top of the work tree.
-function inShell(text: string | null, { repository }: Asked, errexit = false): Read {
-  return text === null ? NONE : readScript({ text, folder: '', errexit }, repository);
+function inShell(text: string | null, { repository, hook }: Asked, errexit = false): Read {
+  return text === null ? NONE : readShell(text, repository, { place: hook, folder: '', errexit });
 }
 
-function toolRead(text: string, { repository, hook }: Asked, { tool, file }: Tooled): Read {
-  if (tool === 'husky') return inShell(text, { repository, hook }, true);
-  return tool === 'lefthook' ? lefthookRead(file, text, hook, repository) : preCommitRead(text, hook, repository);
+function toolRead(text: string, asked: Asked, { tool }: Tooled): Read {
+  const { repository, hook } = asked;
+  if (tool === 'husky') return inShell(text, asked, true);
+  return tool === 'lefthook' ? lefthookRead(text, hook, repository) : preCommitRead(text, hook, repository);
 }
 
 const unsureOf = (read: Read, file: string): Unsure | null => (read.state === 'unknown' ? { file, line: read.line } : null);

@@ -1,4 +1,4 @@
-import type { Launcher } from './texts.js';
+import type { Launcher } from './hook-texts.js';
 
 export const LAWS = ['own', 'base', 'both'] as const;
 export type Law = (typeof LAWS)[number];
@@ -20,7 +20,7 @@ export interface Job {
 
 const LAW_OF_BASE = 'if git cat-file -e "$base:./.lawcheck/law.yaml" 2> /dev/null; then';
 
-function checkLines({ law, launcher: { command } }: Job): string[] {
+export function checkLines({ law, launcher: { command } }: Job): string[] {
   const own = `${command} check --base "$base"`;
   const base = `${command} check --base "$base" --law-from "$base"`;
   if (law === 'own') return [own];
@@ -86,11 +86,11 @@ function installed({ prefix, install, installInLaw }: Job): string[] {
   return installInLaw ? [...enter, ...install] : [...install, ...enter];
 }
 
-const GITLAB_BASE = 'origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME';
-const AZURE_BASE = 'origin/${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}';
+export const GITLAB_BASE = 'origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME';
+export const AZURE_BASE = 'origin/${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}';
 
 // A service that sets the target branch gives Lawcheck the base of the change by itself; --law-from has no default.
-function scriptOf({ law, launcher: { command } }: Job, base: string): string[] {
+export function scriptOf({ law, launcher: { command } }: Job, base: string): string[] {
   const own = `${command} check`;
   const fromBase = `${command} check --law-from "$base"`;
   if (law === 'own') return [own];

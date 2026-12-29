@@ -4,8 +4,8 @@ import { packageOf, repositoryOf, textAt } from '../../steps/opening/guards.js';
 import type { Repository } from '../../steps/opening/guards.js';
 import { locate, requireGit } from '../../steps/opening/root.js';
 import type { CommandContext } from '../../steps/running/command.js';
-import { launcherFor, namesLawcheck } from './texts.js';
-import type { Judged, Launcher } from './texts.js';
+import { launcherFor, namesLawcheck } from '../../core/settings/hook-texts.js';
+import type { Judged, Launcher } from '../../core/settings/hook-texts.js';
 
 export function repositoryAt({ cwd, tools }: CommandContext): Repository {
   const root = locate(tools, cwd);
