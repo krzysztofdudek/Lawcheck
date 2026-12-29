@@ -2,7 +2,7 @@
 
 Your coding agent can write the first [law](concepts.md#law) of your repository. It asks you before it forbids a [use](concepts.md#use) that the code already makes. Tell your coding agent: "Run `lawcheck docs agent-setup` and follow it." With the plugin for [Claude Code](plugin.md#the-setup-skill) or [Copilot CLI](copilot-cli.md#_5-write-the-first-law), type `/lawcheck:setup` to start the setup skill. With the plugin for [Codex](codex-cli.md#_5-write-the-first-law), type `$lawcheck:setup`. The law the setup skill writes can forbid correct new code, or leave out a boundary that your project wrote down. Read each type, list and rule it writes before you commit `.lawcheck/`. The agent describes the folders of your repository as [types](concepts.md#type), and writes down which type uses which today. It changes nothing outside `.lawcheck/`, except the hook or CI job you say yes to. It commits nothing unless you ask. It ends with a law that `lawcheck check` passes, and with a count of the old code that breaks that law. To redesign the code, use [Drawing Board](https://github.com/krzysztofdudek/DrawingBoard), a skill that takes a change through design and architecture into the law.
 
-The rest of this page is for the agent. Do the steps in order.
+The rest is for the agent. Do the steps in order.
 
 The outputs below come from a repository with a `README.md` and five code files:
 
