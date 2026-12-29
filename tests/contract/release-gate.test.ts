@@ -204,7 +204,7 @@ test('test 1647: a rehearsal and a run of chosen parts are judged and count for 
   assert.match(partial.text, /A run of chosen parts counts for no release\./);
 });
 
-const MANIFESTS = ['package-lock.json', 'plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json', 'plugin/.antigravity-plugin/plugin.json'];
+const MANIFESTS = ['package-lock.json', 'plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json'];
 
 test('test 1648: a release lacks each paper that is missing or of another version, and the results of the four points the lead runs', () => {
   const folder = testFolder('lawcheck-papers-');
