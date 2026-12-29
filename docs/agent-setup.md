@@ -313,7 +313,7 @@ A list has no advisory status. A new use it forbids is an error, and the uses th
 
 ## Prove each restriction bites
 
-Use a copy of the repository in the folder of the measurement, never the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. Below the top, use the same folder of the copy.
+Use a copy of the repository in the folder of the measurement, never the user's files. Make the copy once, with `git clone --quiet "$(git rev-parse --show-toplevel)" "$KEEP/copy"`. In a root below the top, use that folder of the copy.
 
 For each type with a `may_use` list, write one probe file into the copy, in that type's folder, that uses one type its list does not name. For each rule, break it there in up to three ways the language allows, and write one right file beside them, which must pass. For a rule about the whole project, break the copy instead, such as by deleting `LICENSE` there, and run `lawcheck try <id> --law "$ROOT/.lawcheck"` in it: a check of named files does not run such a rule. Then check each other probe in the copy, by the law of the repository:
 
