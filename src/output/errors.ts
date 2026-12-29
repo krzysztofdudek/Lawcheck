@@ -12,6 +12,8 @@ import type { Printing, Shown } from './safe.js';
 export const TAP_VERSION = 'TAP version 14';
 
 // TAP 14 reads # as the start of a directive and \ as its escape.
+const pasteOf = (errors: readonly ErrorItem[]): { lines?: readonly string[] } => (errors[0]?.lines === undefined ? {} : { lines: errors[0].lines });
+
 export function tapEscaped(text: string): string {
   return text.replace(/[\\#]/g, '\\$&');
 }
@@ -51,7 +53,7 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
       findings: [],
       ...(calls === 0 ? {} : { calls_made: calls }),
-      next: { command: commandIn(next, errors[0]?.command), text: next, ...(errors[0]?.lines === undefined ? {} : { lines: errors[0].lines }) },
+      next: { command: commandIn(next, errors[0]?.command), text: next, ...pasteOf(errors) },
     });
   }
   const shown = shownWith(hide);

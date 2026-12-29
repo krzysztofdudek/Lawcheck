@@ -3338,33 +3338,43 @@
     "tests/unit/readers.test.ts"
   ],
   "src/adapters/git/hooks.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/doctor/guards.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/guard/ci.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/guard/guard.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/guard/hooks.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/guard/repository.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/guard/texts.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/commands/guard/workflow.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/output/guard.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ],
   "src/steps/opening/guards.ts": [
+    "tests/acceptance/guard-ci.test.ts",
     "tests/acceptance/guard.test.ts"
   ]
 }
