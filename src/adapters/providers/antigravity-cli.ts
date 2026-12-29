@@ -57,7 +57,7 @@ function eventOf(line: string): Record<string, unknown> | null {
   try {
     return fieldsOf(JSON.parse(line));
   } catch {
-    // A line that is no JSON is no event; a run that ends without a result fails on its own.
+    // The caller says what a line that is no JSON means.
     return null;
   }
 }
@@ -70,8 +70,14 @@ function shown(text: unknown, hide: Hide): string {
   return typeof text === 'string' && text !== '' ? [...hide(text)].slice(0, SHOWN_NAME).join('') : 'with no name';
 }
 
-// What the step did that a review never needs, or null for a harmless one.
-function refusedStep(event: Record<string, unknown>, hide: Hide): string | null {
+const EVENTS: unknown[] = ['init', 'step_update', 'result'];
+
+// What the line shows that a review never needs, or null for a harmless one.
+function refusedLine(line: string, hide: Hide): string | null {
+  if (line.trim() === '') return null;
+  const event = eventOf(line);
+  if (event === null) return 'printed a line that cannot be read';
+  if (!EVENTS.includes(event['event'])) return `reported an event of the type ${shown(event['event'], hide)}`;
   if (event['event'] !== 'step_update') return null;
   const step = fieldsOf(event['step_update']);
   if (step !== null && (step['tool_name'] !== undefined || step['tool_info'] !== undefined)) return `started the tool ${shown(step['tool_name'], hide)}`;
@@ -90,8 +96,7 @@ function tripped(did: string, from: SettingPlaces | undefined): Asked {
 
 export function antigravityWatch(hide: Hide, from?: SettingPlaces): (line: string) => Asked | null {
   return (line) => {
-    const event = eventOf(line);
-    const did = event === null ? null : refusedStep(event, hide);
+    const did = refusedLine(line, hide);
     return did === null ? null : tripped(did, from);
   };
 }

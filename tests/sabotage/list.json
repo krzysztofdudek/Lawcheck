@@ -560,6 +560,14 @@
     "killedBy": "test 2690: a step of any type but the three of a review without a tool refuses the answer: finish, unknown and a type agy does not have"
   },
   {
+    "id": "agy-unreadable-line-passes",
+    "promise": "test 2691",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "if (event === null) return 'printed a line that cannot be read';",
+    "replace": "if (event === null) return null;",
+    "killedBy": "test 2691: an event of a type agy does not have, or a line that is no event, refuses the answer"
+  },
+  {
     "id": "gemini-policy-denies",
     "promise": "test 407",
     "file": "src/adapters/providers/gemini-cli.ts",

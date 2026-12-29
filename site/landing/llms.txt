@@ -42,6 +42,14 @@ When a session starts, the plugin tells the agent how to work with the law. {{ll
 {{llms:copilot}}
 ```
 
+### Antigravity CLI
+
+When a session starts, the plugin tells the agent how to work with the law. {{llms:antigravity-note}}
+
+```
+{{llms:antigravity}}
+```
+
 ### Another agent
 
 Any other agent gets one line in its instructions file.
@@ -52,7 +60,7 @@ Any other agent gets one line in its instructions file.
 
 ## Let the agent write the first law
 
-Type this in Claude Code or Copilot CLI. In Codex, type `$lawcheck:setup`. Tell an agent without the plugin: Run `lawcheck docs agent-setup` and follow it. Read the law before you commit it.
+Type this in Claude Code or Copilot CLI. In Codex, type `$lawcheck:setup`. In Antigravity CLI, type `/setup`. Tell an agent without the plugin: Run `lawcheck docs agent-setup` and follow it. Read the law before you commit it.
 
 ```
 {{llms:setup}}
@@ -90,6 +98,7 @@ Run `lawcheck check --base origin/main` in the job of the pull request, with the
 - [Lawcheck in Claude Code]({{doc:claude-code}})
 - [Lawcheck in Codex]({{doc:codex-cli}})
 - [Lawcheck in GitHub Copilot CLI]({{doc:copilot-cli}})
+- [Lawcheck in Antigravity CLI]({{doc:antigravity}})
 - [Other coding agents]({{doc:other-agents}})
 - [CI and git hooks]({{doc:ci}}): the hook and the whole job of a pull request
 

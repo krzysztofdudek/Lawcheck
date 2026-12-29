@@ -101,6 +101,7 @@ A [reviewer rule](reviewer-rules.md) is written in prose, such as "each error a 
 - [Claude Code](claude-code.md): when a session starts, the plugin tells the agent how to work with the law. The agent asks `lawcheck explain <path>` what holds for a file, and runs `lawcheck check` itself.
 - [Codex](codex-cli.md): the same plugin, with the same text when a session starts.
 - [GitHub Copilot CLI](copilot-cli.md): the same plugin, with the same text when a session starts.
+- [Antigravity CLI](antigravity.md): a plugin of its own format, with the same text when a session starts.
 - [Any other agent](other-agents.md): one line in its instructions file tells the agent to run `lawcheck prime`. That command prints how to work with the law and the commands that check the code.
 - [A git hook](ci.md#git-hooks): `lawcheck check` stops a commit or a push that breaks the law.
 - [CI](ci.md): `lawcheck check --base origin/main` judges the files of the pull request. It needs no key and no network, unless you set the job up to review rules written in prose.
@@ -114,7 +115,7 @@ claude plugin install lawcheck@lawcheck-marketplace
 lawcheck init
 ```
 
-Start a new agent session after you install the plugin, so the agent gets its instructions. `lawcheck init` creates an empty law. In your own repository, type `/lawcheck:setup` and the agent describes your folders as types ([Let a coding agent write the first law](agent-setup.md)). To practise on a new repository by hand, `lawcheck docs quick-start` takes you to a first finding. Codex and Copilot CLI install the same plugin with their own two commands ([Codex](codex-cli.md), [GitHub Copilot CLI](copilot-cli.md)).
+Start a new agent session after you install the plugin, so the agent gets its instructions. `lawcheck init` creates an empty law. In your own repository, type `/lawcheck:setup` and the agent describes your folders as types ([Let a coding agent write the first law](agent-setup.md)). To practise on a new repository by hand, `lawcheck docs quick-start` takes you to a first finding. Codex and Copilot CLI install the same plugin with their own two commands ([Codex](codex-cli.md), [GitHub Copilot CLI](copilot-cli.md)). Antigravity CLI installs it with one command ([Antigravity CLI](antigravity.md)).
 
 The quick start ends on a rule about which layer may import which. For a first rule about the text of a file, such as no `console.log` in one folder, read [The first type and the first rule](first-law.md) or run `lawcheck docs first-law`.
 

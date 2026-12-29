@@ -4,7 +4,9 @@ The Lawcheck plugin for Antigravity CLI tells the agent how to work with your [l
 
 `agy` can also be the [reviewer](providers.md#antigravity-cli) of your reviewer rules, with or without the plugin.
 
-The plugin and the reviewer were tried with `agy` 1.6.5 against a stand-in model, with no Google account. No session with a signed-in account has run them. This page therefore does not say whether a real model follows the text of the session start.
+The plugin and the reviewer were tried with `agy` 1.6.5 on Linux, with a signed-in Google account, in print mode (`agy -p`). The plugin was installed from a folder of a checkout. The text of the session start reached the session. `/setup`, with every permission granted, wrote a law of three types that `lawcheck check` passed, on a repository of 13 files. It asked no question there.
+
+No interactive session was tried, and no install from the address below. This page therefore does not say whether an agent asks `lawcheck explain` before it changes a file.
 
 ## 1. Install Lawcheck
 
@@ -50,7 +52,7 @@ The plugin holds one skill, `setup`. A skill is a set of instructions that the a
 - It writes nothing to you itself. It asks the agent to tell you, and the agent may put the message in its own words.
 - It has no settings.
 - It is not in Google's list of plugins. You install it from the Lawcheck repository on GitHub.
-- No session of `agy` has run the plugin or the reviewer on macOS or Windows, so this page does not say whether they run there.
+- No session of Antigravity CLI has run the plugin on macOS or Windows, so this page does not say whether it runs there. The reviewer was not tried there either.
 
 ## If it goes wrong
 

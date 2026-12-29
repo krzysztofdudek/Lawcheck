@@ -77,7 +77,7 @@
         <p class="aside">The agent describes your folders from the code as it is. It starts from the rules you already have in <code>CLAUDE.md</code>, <code>AGENTS.md</code> and your linter config.</p>
         <div>{{setup}}
           <div class="hint"><p>The agent asks you before it forbids a use the code already makes. Read the law before you commit it.</p>
-          <p>In Codex, type <code>$lawcheck:setup</code>. Tell an agent without the plugin: Run <code>lawcheck docs agent-setup</code> and follow it. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
+          <p>In Codex, type <code>$lawcheck:setup</code>. In Antigravity CLI, type <code>/setup</code>. Tell an agent without the plugin: Run <code>lawcheck docs agent-setup</code> and follow it. To write the law by hand, follow the <a href="{{doc:quick-start}}">quick start</a>.</p></div></div></li>
       <li><h3>Check before every commit</h3>
         <p class="aside">These commands make a git hook. When the check fails, git makes no commit, and your agent reads which line broke which rule.</p>
         <p class="aside">Put the name of your main branch in place of <code>main</code>. When git knows no such branch, the hook blocks every commit.</p>
@@ -144,7 +144,7 @@
   <section class="field rule" id="where" aria-labelledby="where-title">
     <h2 id="where-title">Where it runs.</h2>
     <dl class="facts way">
-      <div><dt>In your agent</dt><dd><a href="{{doc:claude-code}}">Claude Code</a>, <a href="{{doc:codex-cli}}">Codex</a> and <a href="{{doc:copilot-cli}}">GitHub Copilot CLI</a> have a plugin. <a href="{{doc:other-agents}}">Any other agent</a> gets one line in its instructions file.</dd></div>
+      <div><dt>In your agent</dt><dd><a href="{{doc:claude-code}}">Claude Code</a>, <a href="{{doc:codex-cli}}">Codex</a>, <a href="{{doc:copilot-cli}}">GitHub Copilot CLI</a> and <a href="{{doc:antigravity}}">Antigravity CLI</a> have a plugin. <a href="{{doc:other-agents}}">Any other agent</a> gets one line in its instructions file.</dd></div>
       <div><dt>In a git hook</dt><dd>A failed check stops the commit. Your agent reads which line broke which rule.</dd></div>
       <div><dt>In CI</dt><dd><a href="{{doc:ci}}">The job</a> checks what a pull request changes, and the rules about the whole project. It needs no key and calls no model.</dd></div>
     </dl>
@@ -186,7 +186,7 @@
       <details><summary><h3>Does Lawcheck call an AI model?</h3></summary><p>Only for rules in plain words, and only when you ask for it, as with <code>lawcheck check --review</code>. Lawcheck saves each pass in a file that you commit. When such a rule covers a changed file and no pass is saved, the check fails, unless the rule is <code>advisory</code>. Imports, other uses and script rules need no model, no key and no network.</p></details>
       <details><summary><h3>Does my code leave my computer?</h3></summary><p>Only for rules in plain words. Lawcheck then sends the file it judges, and the files your rule adds to it, to the provider you picked. With Ollama it stays on your own computer by default.</p></details>
       <details><summary><h3>What does Lawcheck cost?</h3></summary><p>Nothing. It is free and open source under the {{license}}. If you add rules in plain words, you pay the provider of the model you picked, or you run a local Ollama.</p></details>
-      <details><summary><h3>Which coding agents does it work with?</h3></summary><p>Claude Code, Codex and GitHub Copilot CLI have a plugin. Any other agent that reads an instructions file gets one line: “{{other}}”</p></details>
+      <details><summary><h3>Which coding agents does it work with?</h3></summary><p>Claude Code, Codex, GitHub Copilot CLI and Antigravity CLI have a plugin. Any other agent that reads an instructions file gets one line: “{{other}}”</p></details>
       <details><summary><h3>Which programming languages does it read?</h3></summary><p>Lawcheck reads {{languages}} languages: {{language-names}}. One law can hold code in several of them.</p></details>
       <details><summary><h3>How do I check architecture rules in CI?</h3></summary><p>Run <code>lawcheck check --base origin/main</code> in the job of the pull request, with the whole git history fetched. It judges the files that the branch changes and the rules about the whole project, and it exits with 1 when the change breaks a rule. <a href="{{doc:ci}}">The docs have the whole job.</a></p></details>
       <details><summary><h3>Can I use it on an old code base?</h3></summary><p>Yes. The check fails on what a change brings, and older breaches are debt, which does not fail it. Some rules can fail on an older breach too: a rule in plain words and a script that reads files itself judge a changed file whole, and a rule about the whole project judges all of it.</p></details>

@@ -119,11 +119,13 @@ export function facts() {
       'Claude Code': command('docs/plugin.md', 'The Claude Code plugin', 'claude plugin'),
       Codex: command('docs/codex-cli.md', '2. Add the plugin', 'codex plugin'),
       'Copilot CLI': command('docs/copilot-cli.md', '2. Add the plugin', 'copilot plugin'),
+      'Antigravity CLI': command('docs/antigravity.md', '2. Add the plugin', 'agy plugin'),
       'Another agent': command('docs/other-agents.md', '1. Add one line to the instructions file', 'Run `lawcheck prime`').map((line) => line.replace(/`/g, '')),
     } as Record<string, string[]>,
     notes: {
       Codex: `${sentencesOf(fragments.item('docs/codex-cli.md', NOT_DONE, 'Codex runs the plugin'))[0]} ${untried('docs/codex-cli.md', 'Codex')}`,
       'Copilot CLI': untried('docs/copilot-cli.md', 'Copilot CLI'),
+      'Antigravity CLI': untried('docs/antigravity.md', 'Antigravity CLI'),
       'Another agent': 'Put this line into the instructions file of your agent. It needs no plugin.',
     } as Record<string, string>,
     check: CHECK,

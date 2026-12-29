@@ -25,7 +25,7 @@ test('test 2680: the arguments, the agent file and the settings file, byte for b
 
 test('test 2681: the answer is the response of a successful result, and a tool step anywhere refuses it', () => {
   const good = result({ status: 'SUCCESS', response: 'yes\n' });
-  assert.deepEqual(read(`${step('user_input')}\n${step('agent_response')}\nnot json\n${good}\n`), { answer: 'yes\n' });
+  assert.deepEqual(read(`${step('user_input')}\n${step('agent_response')}\n\n${good}\n`), { answer: 'yes\n' });
   for (const tool of [step('tool', { tool_name: 'run_command', state: 'ACTIVE' }), step('tool', { tool_name: 'run_command', state: 'ERROR' }), step('other', { tool_name: 'run_command' })]) {
     assert.deepEqual(read(`${tool}\n${good}\n`), TRIPPED('run_command'));
     assert.deepEqual(agy.antigravityWatch(hide)(tool), TRIPPED('run_command'));
@@ -44,6 +44,23 @@ test('test 2690: a step of any type but the three of a review without a tool ref
   assert.deepEqual(read(`${JSON.stringify({ event: 'step_update', step_update: {} })}\n${good}`), refused('with no name'));
   assert.deepEqual(read(`${JSON.stringify({ event: 'step_update' })}\n${good}`), refused('with no name'));
   for (const type of ['user_input', 'agent_response', 'error_message']) assert.equal(agy.antigravityWatch(hide)(step(type)), null, type);
+});
+
+test('test 2691: an event of a type agy does not have, or a line that is no event, refuses the answer', () => {
+  const good = result({ status: 'SUCCESS', response: 'yes' });
+  const refused = (did: string) => ({ ...TRIPPED('x'), failure: `agy ${did}, which a review never needs, so its answer is not used` });
+  const cases = [
+    [JSON.stringify({ event: 'invented_by_this_test' }), 'reported an event of the type invented_by_this_test'],
+    [JSON.stringify({ type: 'step_update' }), 'reported an event of the type with no name'],
+    ['not json', 'printed a line that cannot be read'],
+    ['{"event":"step_up', 'printed a line that cannot be read'],
+    ['[1]', 'printed a line that cannot be read'],
+  ] as const;
+  for (const [line, did] of cases) {
+    assert.deepEqual(read(`${line}\n${good}`), refused(did), line);
+    assert.deepEqual(agy.antigravityWatch(hide)(line), refused(did), line);
+  }
+  for (const line of ['', '\r', JSON.stringify({ event: 'init' }), good]) assert.equal(agy.antigravityWatch(hide)(line), null, line);
 });
 
 test('test 2681: no result, an error status and a missing sign-in are failures with the words of agy', () => {

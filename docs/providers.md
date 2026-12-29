@@ -107,7 +107,7 @@ The program uses its own sign-in, or one of the variables `COPILOT_GITHUB_TOKEN`
 
 ## antigravity-cli
 
-Lawcheck runs `agy`, the program of Antigravity CLI. It needs `agy` 1.6.5 or later, and refuses an older one. It gives the program an agent with no tools, which the program loads from the empty folder that the review runs in. It also gives it settings for this call that deny every read of a file, write of a file, command, web address and MCP tool. Lawcheck accepts three types of step from `agy`: the prompt, the answer of the model and an error. A step of any other type, such as a tool call, ends the review with `reviewer-unreachable`, and its answer is not used. The empty folder alone stops nothing: without the agent and the settings, `agy` writes files.
+Lawcheck runs `agy`, the program of Antigravity CLI. It needs `agy` 1.6.5 or later, and refuses an older one. It gives the program an agent with no tools, which the program loads from the empty folder that the review runs in. It also gives it settings for this call that deny every read of a file, write of a file, command, web address and MCP tool. Lawcheck accepts three types of step from `agy`: the prompt, the answer of the model and an error. A step of any other type, such as a tool call, ends the review with `reviewer-unreachable`, and its answer is not used. So does an event of a type other than the start, a step and the result, and a line of output that is no event. The empty folder alone stops nothing: without the agent and the settings, `agy` writes files.
 
 The agent offers the model one tool, `manage_task`, which lists and ends the background tasks of the session. A review starts no such task.
 
@@ -123,7 +123,7 @@ reviewer:
   provider: antigravity-cli
 ```
 
-`agy` was tried against a stand-in model, with no Google account. No signed-in account and no real model has judged a file with it.
+`agy` 1.6.5 was tried on Linux with a signed-in Google account and its default model. It judged 20 pairs of a file and a rule, 13 small JavaScript files against three rules. 19 verdicts were the expected ones. The twentieth failed a file for multiplying a price by a quantity that nothing held to a whole number.
 
 ## Over HTTP
 
