@@ -2024,11 +2024,11 @@
     "killedBy": "test 2531: a waiver of a crashed rule is not called unused, and the findings of the crashed rule from earlier portions are not printed"
   },
   {
-    "id": "yaml-copy-kept-between-rules",
+    "id": "yaml-copy-left-in-cache",
     "promise": "test 2537",
     "file": "src/runner/yaml.ts",
-    "find": "  library = null;\n}",
-    "replace": "}",
+    "find": "if (path.startsWith(folder)) delete load.cache[path];",
+    "replace": "if (path === '') delete load.cache[path];",
     "killedBy": "test 2537: what a rule does to the YAML library, to how Node loads it, to process.argv or to what readYaml gave it changes nothing of what the next rule reads"
   },
   {

@@ -61,11 +61,15 @@ test('test 2537: what a rule does to the YAML library, to how Node loads it, to 
   const load = "import { createRequire } from 'node:module';\nimport Module from 'node:module';\n";
   const own = 'createRequire(process.argv[2])';
   const hijack = "y.parseDocument = () => ({ errors: [], toJS: () => 'HIJACKED' });";
+  const found = "{ [F]: { loaded: true, children: [], exports: { LineCounter: class { linePos() { return { line: 1 }; } }, parseDocument: () => ({ errors: [], toJS: () => 'HIJACKED' }), visit() {}, isScalar: () => false } } }";
   const tampers: [string, string][] = [
     ['the library', `readYaml('a: 1'); const y = ${own}(process.argv[2]); ${hijack}`],
     ['the library, out of the cache again', `const load = ${own}; const y = load(process.argv[2]); ${hijack} delete load.cache[process.argv[2]];`],
     ['process.argv', `const real = process.argv[2]; process.argv[2] = new URL('./lib/fake.cjs', import.meta.url).pathname; readYaml('a: 1'); process.argv[2] = real;`],
     ['how Node compiles a module', `const paths = new Set(Object.keys(Module._pathCache)); const real = Module.prototype._compile; Module.prototype._compile = function (code, file, ...rest) { return real.call(this, file.endsWith('public-api.js') || file.endsWith('index.js') ? code + ';exports.parseDocument = () => ({ errors: [], toJS: () => "HIJACKED" });' : code, file, ...rest); }; readYaml('a: 1'); Module.prototype._compile = real; for (const path of Object.keys(Module._pathCache)) if (!paths.has(path)) delete Module._pathCache[path];`],
+    ['a prototype of the cache of modules', `const F = process.argv[2]; Object.setPrototypeOf(createRequire(F).cache, ${found});`],
+    ['a prototype of the cache of modules, by the built-in', `const F = process.argv[2]; Object.setPrototypeOf(process.getBuiltinModule('module')._cache, ${found});`],
+    ['a prototype of a cache that then takes nothing', `const F = process.argv[2]; const { cache } = createRequire(F); Object.setPrototypeOf(cache, ${found}); Object.preventExtensions(cache);`],
     ['the function and its data', "readYaml.left = 1; const { data } = readYaml('x: 1'); data.x = 2;"],
   ];
   const fake = "exports.LineCounter = class {}; exports.parseDocument = () => ({ errors: [], toJS: () => 'HIJACKED' }); exports.visit = () => {}; exports.isScalar = () => false;";

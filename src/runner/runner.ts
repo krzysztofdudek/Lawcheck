@@ -10,7 +10,7 @@ import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBeh
 import { countReadsOfLoaders, countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
 import { oversized, withoutExtras } from './returned.js';
 import { clean, record, watchBuiltins } from './trace.js';
-import { forgetYaml, readYaml } from './yaml.js';
+import { loadYaml, readYaml } from './yaml.js';
 import type { YamlRead } from './yaml-read.js';
 
 type RuleFile = CallFile & ReturnType<typeof readersOf> & { is(typeId: string): boolean };
@@ -42,6 +42,7 @@ for (const name of Object.keys(process.env)) delete process.env[name];
 // Node makes a pipe of standard output and standard error blocking on Windows only; elsewhere a print that does not fit in the pipe waits in the runner, so a rule that prints faster than the tool relays piles up gigabytes there, out of the memory guard's sight.
 for (const stream of [process.stdout, process.stderr]) Reflect.get(stream, '_handle')?.setBlocking?.(true);
 
+if (process.argv[2] !== undefined) loadYaml(process.argv[2]);
 closeNetwork();
 keepTimersReferenced();
 countAsyncWaits();
@@ -119,7 +120,6 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
   loaded = false;
   reported = false;
   forgetAsks();
-  forgetYaml();
   record();
   startLoad(rule);
   limits = given;
