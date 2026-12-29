@@ -65,17 +65,19 @@ test('test 2537: what a rule does to the YAML library, to how Node loads it, to 
     ['the library', `readYaml('a: 1'); const y = ${own}(process.argv[2]); ${hijack}`],
     ['the library, out of the cache again', `const load = ${own}; const y = load(process.argv[2]); ${hijack} delete load.cache[process.argv[2]];`],
     ['process.argv', `const real = process.argv[2]; process.argv[2] = new URL('./lib/fake.cjs', import.meta.url).pathname; readYaml('a: 1'); process.argv[2] = real;`],
-    ['how Node compiles a module', `const real = Module.prototype._compile; Module.prototype._compile = function (code, file, ...rest) { return real.call(this, file.endsWith('public-api.js') || file.endsWith('index.js') ? code + ';exports.parseDocument = () => ({ errors: [], toJS: () => "HIJACKED" });' : code, file, ...rest); }; readYaml('a: 1'); Module.prototype._compile = real;`],
+    ['how Node compiles a module', `const paths = new Set(Object.keys(Module._pathCache)); const real = Module.prototype._compile; Module.prototype._compile = function (code, file, ...rest) { return real.call(this, file.endsWith('public-api.js') || file.endsWith('index.js') ? code + ';exports.parseDocument = () => ({ errors: [], toJS: () => "HIJACKED" });' : code, file, ...rest); }; readYaml('a: 1'); Module.prototype._compile = real; for (const path of Object.keys(Module._pathCache)) if (!paths.has(path)) delete Module._pathCache[path];`],
     ['the function and its data', "readYaml.left = 1; const { data } = readYaml('x: 1'); data.x = 2;"],
   ];
   const fake = "exports.LineCounter = class {}; exports.parseDocument = () => ({ errors: [], toJS: () => 'HIJACKED' }); exports.visit = () => {}; exports.isScalar = () => false;";
   for (const [name, tamper] of tampers) {
     const tampering = `${load}export function check({ readYaml }) { ${tamper} return [{ message: String(process.pid) }]; }\n`;
     await withRules({ 'one.mjs': reads, 'two.mjs': tampering, 'three.mjs': reads, 'lib/fake.cjs': fake }, async (_root, task) => {
-      const outcomes = await runRules(['one', 'two', 'three'].map((rule) => task(rule)), 1);
-      const [first, , last] = outcomes.map((outcome) => messages(outcome)[0]!);
-      assert.equal(first!.split(' ')[1], '{"x":1}', name);
-      assert.equal(last!.split(' ')[1], '{"x":1}', `${name}: ${JSON.stringify(outcomes[1])}`);
+      for (const order of [['one', 'two', 'three'], ['two', 'one', 'three']]) {
+        const outcomes = await runRules(order.map((rule) => task(rule)), 1);
+        for (const [at, rule] of order.entries()) {
+          if (rule !== 'two') assert.equal(messages(outcomes[at]!)[0]!.split(' ')[1], '{"x":1}', `${name}, ${order.join(' ')}: ${JSON.stringify(outcomes)}`);
+        }
+      }
     });
   }
 });
