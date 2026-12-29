@@ -10,7 +10,7 @@ const ok = (argv: string[]) => {
 };
 const bad = (argv: string[]) => assert.ok('problem' in readArguments(argv), argv.join(' '));
 
-test('commands-slice §2: no command and an unknown command name the seven commands', () => {
+test('commands-slice §2: no command and an unknown command name the eight commands', () => {
   for (const argv of [[], ['fix'], ['--json']]) {
     const read = readArguments(argv);
     assert.ok('problem' in read);
