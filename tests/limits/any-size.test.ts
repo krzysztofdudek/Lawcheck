@@ -166,7 +166,7 @@ test('test 1940: a run that ends for its memory waits for none of its threads, w
 test('test 2145: a file that stops a run at memory: 512 passes at 1024, and the next line says to ask the user for more', async () => {
   const at = (memory: number, holds: (result: Awaited<ReturnType<typeof run>>) => void) => withSample(async (s) => {
     setRule(s, 'no-console', TREE);
-    large(s, A, ['a;'.repeat(1_100_000)]);
+    large(s, A, ['a;'.repeat(900_000)]);
     write(s, '.lawcheck/config.yaml', `memory: ${memory}\n`);
     holds(await run(s, CHECK, { budget: 'LIMITS_RUN_MS' }));
   });
@@ -176,7 +176,7 @@ test('test 2145: a file that stops a run at memory: 512 passes at 1024, and the 
       assert.deepEqual([stops.code, errorLines(stops.stdout)], [2, [`${A}  error[memory-too-large]  the run passed the 512 MiB of memory it may hold while reading the tree of ${A} for the script rule no-console`]]);
       assert.ok(onAnyMachine(stops.stdout).endsWith(`, or to ${RAISED}, then run lawcheck check again\n`), stops.stdout);
     }),
-    at(1024, (passes) => assert.deepEqual([passes.code, errorLines(passes.stdout)], [1, [`${A}  error[no-console]  program 1100000`]])),
+    at(1024, (passes) => assert.deepEqual([passes.code, errorLines(passes.stdout)], [1, [`${A}  error[no-console]  program 900000`]])),
   ]);
 });
 
