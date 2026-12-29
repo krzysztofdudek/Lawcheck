@@ -94,8 +94,8 @@
     ]
   },
   "setup": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "result": "green",
-    "hash": "ac90b5e976f983579c89180d39a72c9a3c5eadaf5c73910e0cf6c646fb1ed4d6"
+    "hash": "5b4ee38955bbc3fbbc12433ff62b845e44739080e7ac312f4e2dde4e6083ac24"
   }
 }
