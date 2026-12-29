@@ -17,7 +17,7 @@ import { memoryCase, OWN_FILE_BYTES, PORTION_BYTES, runBound } from '../../dist/
 import { mayWait, MemoryReads, watchMemory } from '../../dist/watches.js';
 import { inTemp, newRepository } from '../acceptance/helpers.ts';
 import { later } from '../harness/time.ts';
-import { file, filesOf, record, rules } from './runner-bench.ts';
+import { file, filesOf, HELD, noTree, record, rules, withThreeRules } from './runner-bench.ts';
 
 const MiB = 1024 * 1024;
 const GiB = 1024 * MiB;
@@ -169,32 +169,16 @@ test('test 1938: a file that grows past its limit while it is read is file-too-l
   });
 });
 
-test('test 1939: a file over 1 MiB is judged by one runner that starts for it and ends after it, and only its step has the name of its file', async () => {
-  await inTemp(async (dir) => {
-    const ids = ['one', 'two', 'three'];
-    const rule = "export async function check() { await new Promise((done) => setTimeout(done, 250)); return [{ message: String(process.pid) }]; }\n";
-    const root = newRepository(dir, Object.fromEntries(ids.map((id) => [`.lawcheck/rules/${id}.mjs`, rule])));
-    const steps: string[] = [];
-    mock.method(record, 'step', (_what: string, file = '') => void steps.push(file));
-    const runners = rules.open(3);
-    const judgedBy = async (text: string) => {
-      const files = [{ ...file('a.ts', []), text }];
-      const outcomes = await runners.judge(ids.map((id) => ({ run: { root, rule: id, ruleFile: join(root, `.lawcheck/rules/${id}.mjs`), files, filesOf } })));
-      return new Set(outcomes.map((outcome) => ('findings' in outcome ? outcome.findings[0]?.message : 'no finding')));
-    };
-    try {
-      const before = await judgedBy('x'.repeat(MiB));
-      assert.deepEqual([...new Set(steps.splice(0))], ['']);
-      const heavy = await judgedBy('x'.repeat(MiB + 1));
-      assert.deepEqual([...new Set(steps.splice(0))], ['a.ts']);
-      const after = await judgedBy('x');
-      assert.ok(before.size > 1, 'the rules of a shorter file share the runners');
-      assert.equal(heavy.size, 1);
-      assert.equal(new Set([...before, ...heavy, ...after]).size, before.size + 1 + after.size);
-    } finally {
-      mock.restoreAll();
-      await runners.close();
-    }
+test('test 1939: a file over 1 MiB whose tree the rules ask for is judged by one runner that ends after it, and only its step has the name of its file', async () => {
+  await withThreeRules(`await file.tree(); ${HELD}`, async ({ judgedBy, steps }) => {
+    const before = await judgedBy('x'.repeat(MiB), noTree);
+    assert.deepEqual([...new Set(steps.splice(0))], ['']);
+    const heavy = await judgedBy('x'.repeat(MiB + 1), noTree);
+    assert.deepEqual([...new Set(steps.splice(0))], ['a.ts']);
+    const after = await judgedBy('x', noTree);
+    assert.ok(before.size > 1, 'the rules of a shorter file share the runners');
+    assert.equal(heavy.size, 1);
+    assert.equal(new Set([...before, ...heavy, ...after]).size, before.size + after.size);
   });
 });
 

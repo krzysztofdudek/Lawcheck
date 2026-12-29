@@ -7,6 +7,14 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `lawcheck explain <file> --uses` lists each use of a file: its line, where it leads, the type, whether `may_use` allows it, and the uses Lawcheck did not resolve. `--json` gives the same list.
+- A node of the syntax tree has `text`, `parent` and `child('<field>')` for script rules. Rules written without them work unchanged.
+- A script rule gets `readYaml(text)`, which reads YAML with the library Lawcheck ships and returns `{ data, error }`. A text that cannot be read is no crash of the rule.
+- `lawcheck explain --tree` ends with a line on what a rule reads of a node, and `lawcheck prime` names `lawcheck docs script-rules` for what a rule gets.
+
+### Changed
+
+- A script rule that crashes no longer hides what the other rules found. `lawcheck check` prints their findings, names the crashed rule and still exits with code 2. It prints nothing that the crashed rule found, calls no reviewer and writes no SARIF file. With `--json`, the findings of the others are in the new field `other_findings` of `lawcheck-error/1`, and `findings` stays empty. With `--tap`, the results of the other rules come before `Bail out!`.
+- Lawcheck now judges each file over 1 MiB as a portion of its own, and the rules run side by side on it until one of them asks for its syntax tree or its uses. A long file of data no longer makes the rules take turns. A script rule that collects something over several files can miss findings when the files to judge hold a file over 1 MiB beside shorter ones.
 
 ### Fixed
 

@@ -1,8 +1,10 @@
 import { blocking, fixNext } from '../core/judgement/next.js';
 import { scopeOf } from '../core/report/shapes.js';
-import type { Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
+import type { ErrorItem, Finding, Next, Report, Unresolved } from '../core/report/shapes.js';
 import { plain } from '../core/text/escapes.js';
 import { digits, plural } from '../core/text/numbers.js';
+import { errorHead, renderErrors } from './errors.js';
+import { nextOfErrors } from './next.js';
 import { documentOf, shownPlace, shownWith } from './safe.js';
 import type { Printing, Shown } from './safe.js';
 
@@ -164,8 +166,24 @@ function reportText(report: Report, counts: Counts, next: Next | null, shown: Sh
   return lines.join('\n') + '\n';
 }
 
+function renderCrashed(report: Report, errors: ErrorItem[], { json, hide }: Printing): string {
+  const { notRead = NONE_LEFT } = report;
+  if (json) {
+    const others = [...report.findings, ...report.debt, ...notRead.findings].map(findingDocument);
+    return renderErrors(errors, { json, hide, command: 'check', others });
+  }
+  const shown = shownWith(hide);
+  // With nothing from the other rules to show, the run says what a run that ends at an error says.
+  const said = [report.findings, report.debt, notRead.findings, report.waivers, report.unresolved ?? []];
+  if (said.every((list) => list.length === 0)) return renderErrors(errors, { json, hide, command: 'check' });
+  const next = { command: null, text: nextOfErrors(errors, 'check', hide) };
+  const rest = reportText(report, countsOf(report), next, shown).replace(/^lawcheck: (PASS|FAIL) {2}/, 'the other rules: ');
+  return [...errorHead(errors, shown), '', rest].join('\n');
+}
+
 export function renderReport(report: Report, { json, hide }: Printing): string {
   const [first] = blocking(report);
+  if (report.crashes !== undefined) return renderCrashed(report, report.crashes.map(({ error }) => error), { json, hide });
   const next = report.next !== undefined ? report.next : first === undefined ? null : { command: null, text: fixNext(first, hide) };
   const counts = countsOf(report);
   return json ? reportDocument(report, counts, next) : reportText(report, counts, next, shownWith(hide));

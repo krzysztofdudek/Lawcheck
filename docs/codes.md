@@ -713,7 +713,16 @@ next: reinstall Lawcheck, then run lawcheck check
 
 **Meaning**
 
-A script rule failed to give its findings, or the companion of a reviewer rule failed to give its paths. Lawcheck stops the run. The error names the file of the rule or of the companion, the judged file and the cause. For a throw, the cause is the first line of what the rule threw, cut at 4,096 characters with the count of the rest, as in `… (cut: 96,178 more characters)`, or "an error with no message". A finding whose message is no string names the value, as in "returns a finding whose message is the number 42, not a string".
+A script rule failed to give its findings, or the companion of a reviewer rule failed to give its paths. When a companion fails, Lawcheck stops the run. When a script rule fails in `check`, the other rules still run: Lawcheck prints what they found, names each crashed rule and exits with code 2. It prints nothing that the crashed rule found, and calls no reviewer. With `--json`, the findings of the other rules are in `other_findings` of the [error document](json.md#lawcheck-error-1). Any other error that ends the run, such as `rules-too-slow`, leaves no findings. The error names the file of the rule or of the companion, the judged file and the cause. For a throw, the cause is the first line of what the rule threw, cut at 4,096 characters with the count of the rest, as in `… (cut: 96,178 more characters)`, or "an error with no message". A finding whose message is no string names the value, as in "returns a finding whose message is the number 42, not a string".
+
+A rule may throw a value that JavaScript cannot turn into text. An object with no prototype is one: it has no method that gives its text. The message of `rule-crashed` then holds the error that JavaScript raises when it tries. A proxy object can answer that try by throwing a value that is not an error, such as a string. In that case the message reads `a value with no string form`.
+
+A call can leave work running, such as a timer. The rule's process can then end, or go 30 seconds without an answer. The message of that crash depends on the last call that answered:
+
+- When that call left work running, the message ends with the words "after a call that left work running" and names no judged file. The work may come from an earlier call, so the file judged at that moment is not the cause.
+- When that call left nothing running, the message names the file judged at that moment. An earlier call may have left work that ended before then.
+
+The same rule crashes with the same message when it judges one file and when it judges many.
 
 **Typical cause**
 

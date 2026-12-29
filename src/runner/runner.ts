@@ -10,14 +10,18 @@ import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBeh
 import { countReadsOfLoaders, countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
 import { oversized, withoutExtras } from './returned.js';
 import { clean, record, watchBuiltins } from './trace.js';
+import { loadYaml, readYaml } from './yaml.js';
+import type { YamlRead } from './yaml-read.js';
 
 type RuleFile = CallFile & ReturnType<typeof readersOf> & { is(typeId: string): boolean };
 
 type Repo = { filesOf(typeId: string): string[] };
 
-type Check = (input: { files: RuleFile[] | ReturnType<typeof projectFiles>; repo: Repo }) => unknown;
+type Given = { repo: Repo; readYaml: (text: unknown) => YamlRead };
 
-type Companion = (input: { file: RuleFile; repo: Repo }) => unknown;
+type Check = (input: Given & { files: RuleFile[] | ReturnType<typeof projectFiles> }) => unknown;
+
+type Companion = (input: Given & { file: RuleFile }) => unknown;
 
 function isCheck(value: unknown): value is Check {
   return typeof value === 'function';
@@ -38,6 +42,7 @@ for (const name of Object.keys(process.env)) delete process.env[name];
 // Node makes a pipe of standard output and standard error blocking on Windows only; elsewhere a print that does not fit in the pipe waits in the runner, so a rule that prints faster than the tool relays piles up gigabytes there, out of the memory guard's sight.
 for (const stream of [process.stdout, process.stderr]) Reflect.get(stream, '_handle')?.setBlocking?.(true);
 
+if (process.argv[2] !== undefined) loadYaml(process.argv[2]);
 closeNetwork();
 keepTimersReferenced();
 countAsyncWaits();
@@ -80,6 +85,11 @@ function hasType(path: string, typeId: string): boolean {
   let paths = pathSets.get(list);
   if (paths === undefined) pathSets.set(list, (paths = new Set(list)));
   return paths.has(path);
+}
+
+// A function of its own for each call, so what a rule sets on it stays with that call.
+function readerOfCall(): Given['readYaml'] {
+  return (text) => readYaml(text);
 }
 
 function turn(): Promise<void> {
@@ -144,11 +154,11 @@ async function call(file: CallFile): Promise<void> {
   let value: unknown;
   let over: ReturnType<typeof oversized>;
   const state: Call = { of: companion === null ? 'check' : 'companion', ended: false, asks: [] };
-  const argument: RuleFile = { ...file, ...readersOf(state, send), is: (typeId: string) => hasType(file.path, typeId) };
+  const argument: RuleFile = { ...file, ...readersOf(state, send, file.text), is: (typeId: string) => hasType(file.path, typeId) };
   try {
     if (repo === null || limits === null) throw new Error('no rule is loaded');
-    if (companion !== null) value = await companion({ file: argument, repo });
-    else if (check !== null) value = await check({ files: [argument], repo });
+    if (companion !== null) value = await companion({ file: argument, repo, readYaml: readerOfCall() });
+    else if (check !== null) value = await check({ files: [argument], repo, readYaml: readerOfCall() });
     else throw new Error('no rule is loaded');
     over = companion === null ? oversized(value, limits) : null;
     if (companion === null && over === null) value = withoutExtras(value);
@@ -171,7 +181,7 @@ async function callProject(): Promise<void> {
   const state: ProjectCall = { ended: false, going: new Map() };
   try {
     if (check === null || repo === null || limits === null || listed === null) throw new Error('no rule is loaded');
-    value = await check({ files: projectFiles({ list: listed, call: state, send, is: hasType }), repo });
+    value = await check({ files: projectFiles({ list: listed, call: state, send, is: hasType }), repo, readYaml: readerOfCall() });
     over = oversized(value, limits);
     if (over === null) value = withoutExtras(value);
     // An answer the rule did not wait for still comes before the result, as in the call for one file.

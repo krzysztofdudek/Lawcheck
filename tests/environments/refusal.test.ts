@@ -293,8 +293,8 @@ test('R-114: test 201, what a runner that did not start printed reaches standard
     const late = join(copy.dir, 'late-runner.mjs');
     writeFileSync(late, LATE_RUNNER);
     const sound = readFileSync(rules, 'utf8');
-    assert.ok(sound.includes('fork(RUNNER, [], {') && sound.includes('execArgv: runnerArgs(run.root),'));
-    writeFileSync(rules, sound.replace('fork(RUNNER, [], {', `fork(${JSON.stringify(late)}, [], {`).replace('execArgv: runnerArgs(run.root),', 'execArgv: [],'));
+    assert.ok(sound.includes('fork(RUNNER, [yamlLibrary().entry], {') && sound.includes('execArgv: runnerArgs(run.root),'));
+    writeFileSync(rules, sound.replace('fork(RUNNER, [yamlLibrary().entry], {', `fork(${JSON.stringify(late)}, [], {`).replace('execArgv: runnerArgs(run.root),', 'execArgv: [],'));
     await inTemp(async (dir) => {
       const run = await lawcheckAt(copy.cli, sampleWithD(dir), ['check', '--base', 'main'], { expect: { stderr: /^(the runner said this late\n)+$/ } });
       runnerFailed(run, /it ended with 9 before it started$/, 'check');

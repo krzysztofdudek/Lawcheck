@@ -8,7 +8,7 @@ export const CRASH = '.lawcheck/rules/no-console.mjs  error[rule-crashed]';
 export function assertCrashes(run: { code: number | null; stdout: string }, name: string): void {
   assert.equal(run.code, 2, `${name}: ${run.stdout}`);
   assert.ok(run.stdout.split('\n').some((line) => line.startsWith(CRASH)), `${name}: ${run.stdout}`);
-  assert.deepEqual(findingLines(run.stdout).filter((line) => !line.includes('error[rule-crashed]')), [], name);
+  assert.deepEqual(findingLines(run.stdout).filter((line) => !line.includes('error[rule-crashed]') && !line.includes('warning[no-todo]')), [], name);
 }
 
 export async function withRule(source: string, body: (s: string) => Promise<void>, rules: Record<string, string> = {}): Promise<void> {

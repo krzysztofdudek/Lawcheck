@@ -24,6 +24,7 @@
         }
       }
     },
+    "other_findings": { "type": "array", "items": { "type": "object" } },
     "calls_made": { "type": "integer", "minimum": 1 },
     "next": {
       "type": "object",

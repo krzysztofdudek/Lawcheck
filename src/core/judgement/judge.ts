@@ -38,6 +38,8 @@ export interface JudgedRun {
   strict: boolean;
   // A run by a law that is not in force records nothing, so a missing review is a warning, as for named files.
   unrecorded?: boolean;
+  // The script rules that crashed, whose waivers cannot be judged.
+  crashed?: Set<string>;
 }
 
 // What the rules about the whole project found, with the waivers and the type of each file they name.
@@ -183,13 +185,13 @@ function unusedMessage(waiver: Waiver, used: Map<string, Waiver>): { message: st
   return { message: `${said}${because}`, said };
 }
 
-function placeWaivers(places: Places, { law, mode, reviewers }: JudgedRun, { file, read, added }: WaiversOfFile): WaiverEntry[] {
+function placeWaivers(places: Places, { law, mode, reviewers, crashed }: JudgedRun, { file, read, added }: WaiversOfFile): WaiverEntry[] {
   for (const { code, line, message } of read.problems) places.place({ code, rule: null, file, line, message, stops: true });
   const used = usedWaivers(read.waivers);
   return read.waivers.map((waiver) => {
     const { line, rule, waived, reason } = waiver;
     // A rule about the whole project does not run for named files, so nothing says there what its waiver drops.
-    const hasRun = !reviewers.has(rule) && (mode !== 'paths' || law.rules.get(rule)?.scope !== 'project');
+    const hasRun = !reviewers.has(rule) && crashed?.has(rule) !== true && (mode !== 'paths' || law.rules.get(rule)?.scope !== 'project');
     if (waived === 0 && hasRun) {
       places.place({ code: 'waiver-unused', rule: null, file, line, ...unusedMessage(waiver, used), stops: false });
     }

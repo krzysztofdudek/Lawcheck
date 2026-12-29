@@ -13,7 +13,10 @@ export function nodesOf({ nodes }: FlatTree): number {
   return nodes.length / NODE_INTS;
 }
 
-export type TreeAnswer = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };
+// The text goes with the tree of a rule about the whole project, whose runner holds no text of the file.
+type Read = { language: string; tree: FlatTree; absent: null } | { language: string | null; tree: null; absent: Absent };
+
+export type TreeAnswer = Read & { text?: string };
 
 export type UsesAnswer<RuleUse> = { uses: RuleUse[]; absent: null } | { uses: null; absent: Absent };
 

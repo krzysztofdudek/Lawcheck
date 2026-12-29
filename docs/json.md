@@ -136,6 +136,7 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 |---|---|
 | `result` | always `error` |
 | `findings` | always an empty list. A program that reads `findings` alone has to read `result` too, or it takes a broken law for a pass |
+| `other_findings` | present only when a script rule crashed and `check` went on ([rule-crashed](codes.md#rule-crashed)): what the other rules found, each item as `findings` of `lawcheck-check/0`. It may be empty |
 | `errors` | every error, sorted by file and line |
 | `errors.code` | the code ([Codes](codes.md)) |
 | `errors.file` | the file, or null where there is no place |
@@ -271,7 +272,7 @@ For a tree, from `explain <path> --tree --json`, these fields follow `schema` an
 | `nodes.column` | the column of `start` in its line, counted from 0 in UTF-16 code units |
 | `nodes.parent` | the index of the node's parent in `nodes`, or null for the root |
 
-A script rule can walk `await file.tree()` from the root, each node before its children. It then meets the nodes of `nodes`, in the same order. Each node has the same keys, with `children` in place of `parent`.
+A script rule can walk `await file.tree()` from the root, each node before its children. It then meets the nodes of `nodes`, in the same order. Each node of a rule has the same keys, with `children` in place of `parent`, and also `text`, `parent` and `child` ([Script rules](script-rules.md#the-syntax-tree)).
 
 For the uses of a file, from `explain <path> --uses --json`, these fields follow `schema` and `subject`:
 

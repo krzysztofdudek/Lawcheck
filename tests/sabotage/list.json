@@ -2038,5 +2038,93 @@
     "find": "return found.kind === 'resolved' ? found : null;",
     "replace": "return found.kind === 'resolved' && found.resolvedFile.startsWith(inFolder(member, '')) ? found : null;",
     "killedBy": "test 2573: under pnpm a member whose main lies outside its folder is judged by the file it names"
+  },
+  {
+    "id": "long-file-own-portion",
+    "promise": "test 2523",
+    "file": "src/steps/running/portion/texts.ts",
+    "find": "(!isLong && size <= HEAVY_BYTES && bytes + size <= PORTION.bytes)",
+    "replace": "(size <= HEAVY_BYTES * PORTION.bytes && bytes + size <= PORTION.bytes)",
+    "killedBy": "test 2523: a file over 1 MiB is a portion of its own, in the order of the files"
+  },
+  {
+    "id": "long-text-shares-runners",
+    "promise": "test 2520",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "isLong ? (chars * TEXT_BYTES_OF_CHAR) / RUNNER_BYTES_OF_CHAR : chars",
+    "replace": "isLong ? chars * TEXT_BYTES_OF_CHAR : chars",
+    "killedBy": "test 2520: rules that read only the text of a file over 1 MiB go through the runners of the files before and after it, and its step has its name"
+  },
+  {
+    "id": "long-tree-alone",
+    "promise": "test 2521",
+    "file": "src/adapters/rule-host/rule-run.ts",
+    "find": "if (file.text.length > HEAVY_BYTES) await this.run.alone?.();",
+    "replace": "if (file.text.length < 0) await this.run.alone?.();",
+    "killedBy": "test 2521: when a rule asks for the tree or the uses of a file over 1 MiB, every runner but its own has ended before the file is parsed, and its own ends after the last rule"
+  },
+  {
+    "id": "long-near-memory-again",
+    "promise": "test 2522",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const stays = isLong && !held.frugal && !isNamed ? 0 : 1;",
+    "replace": "const stays = isLong && held.frugal && !isNamed ? 0 : 1;",
+    "killedBy": "test 2522: a run that comes near its memory at a file over 1 MiB ends every runner, and each rule judges the file again, alone in a new one"
+  },
+  {
+    "id": "long-text-few-copies",
+    "promise": "test 2524",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const most = isLong ? Math.min(fit, copies) : fit;",
+    "replace": "const most = isLong ? Math.max(fit, copies) : fit;",
+    "killedBy": "test 2524: the rules that judge a long text at once are so few that the copies of its lines the command sends them take at most half of what the run may hold"
+  },
+  {
+    "id": "long-near-memory-one-rule",
+    "promise": "test 1923",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const isNamed = this.isAlone && this.working.size === 1;",
+    "replace": "const isNamed = this.isAlone && this.working.size < 1;",
+    "killedBy": "test 1923: a file of many small statements over 8 MiB, which its own thread reads, ends the run with its name"
+  },
+  {
+    "id": "long-near-memory-last-rule",
+    "promise": "test 2525",
+    "file": "src/adapters/rule-host/rule-host.ts",
+    "find": "const isNamed = this.isAlone && this.working.size === 1;",
+    "replace": "const isNamed = this.working.size === 1;",
+    "killedBy": "test 2525: a rule still at work on a file over 1 MiB when the rules beside it have ended runs again as well once the run comes near its memory, so the step has its name"
+  },
+  {
+    "id": "crash-hides-findings",
+    "promise": "test 2528",
+    "file": "src/steps/running/portion/faults.ts",
+    "find": "if (step !== STEP.rules || error.code !== 'rule-crashed') this.stopAfter(step);",
+    "replace": "this.stopAfter(step);",
+    "killedBy": "test 2528: a script rule that crashes hides no finding of the other rules, and the run still ends with exit 2"
+  },
+  {
+    "id": "crashed-findings-kept",
+    "promise": "test 2531",
+    "file": "src/commands/check/check.ts",
+    "find": "dropFindingsOf(crashed, found);",
+    "replace": "dropFindingsOf(new Map(), found);",
+    "killedBy": "test 2531: a waiver of a crashed rule is not called unused, and the findings of the crashed rule from earlier portions are not printed"
+  },
+  {
+    "id": "yaml-copy-left-in-cache",
+    "promise": "test 2537",
+    "file": "src/runner/yaml.ts",
+    "find": "if (path.startsWith(folder)) delete load.cache[path];",
+    "replace": "if (path === '') delete load.cache[path];",
+    "killedBy": "test 2537: what a rule does to the YAML library, to how Node loads it, to process.argv or to what readYaml gave it changes nothing of what the next rule reads"
+  },
+  {
+    "id": "yaml-keys-compared-by-pairs",
+    "promise": "test 2539",
+    "file": "src/runner/yaml-read.ts",
+    "find": "uniqueKeys: false",
+    "replace": "uniqueKeys: true",
+    "killedBy": "test 2539: the keys of a large mapping are each looked at a few times and never compared pair by pair"
   }
 ]

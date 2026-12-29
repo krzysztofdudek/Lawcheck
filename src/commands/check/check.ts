@@ -5,7 +5,7 @@ import { rulesOfScope } from '../../core/law/law.js';
 import type { TypedFile } from '../../core/law/typing.js';
 import { errorItem, Stop, usage } from '../../core/report/errors.js';
 import { andThen } from '../../core/report/next-steps.js';
-import type { Report } from '../../core/report/shapes.js';
+import type { ErrorItem, Report } from '../../core/report/shapes.js';
 import { cleanMessage } from '../../core/review/answer.js';
 import type { AnswerFinding } from '../../core/review/answer.js';
 import { FindingBudget } from '../../core/rule-answers/budget.js';
@@ -95,14 +95,19 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const reviews: ReviewRun = { root, law, config, reviewers };
   const roomOf = () => verdictRoom(tools, { ...front, reviews });
   const passes = once(() => passesWith(tools, reviews, roomOf));
-  const { found, time, reading } = await judgeFiles(tools, front, { options, change, run, untyped, reviews, passes, budget });
-  const reviewed = await review(options, context, { reviews, found, passes, roomOf, budget });
+  const { found, time, reading, crashed } = await judgeFiles(tools, front, { options, change, run, untyped, reviews, passes, budget });
+  // A run that ends with exit 2 calls no reviewer.
+  const asking = crashed.size === 0 ? options : { ...options, review: false };
+  const reviewed = await review(asking, context, { reviews, found, passes, roomOf, budget });
 
   tools.record.step('judging the findings');
   const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
   const { uses, waiversOf, added, project } = found;
   const report = judge(
-    { law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null },
+    {
+      law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null,
+      crashed: new Set(crashed.keys()),
+    },
     { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added, project },
   );
   const settling = { front, change, strict: options.strict, time, reading };
@@ -114,6 +119,7 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const calls = found.asks.filter(({ file }) => options.strict || changed.has(file)).length;
   report.next = nextOf(report, { config, calls, cap: capOf(options, reviews), review: reviewCommand(options, hide), hide });
   addNotes(tools, report, { options, front, change, settled });
+  if (crashed.size > 0) report.crashes = [...crashed].map(([rule, error]) => ({ rule, error }));
   if (options.tap) report.results = resultsOfLaw(front, run);
   return report;
 }
@@ -160,6 +166,8 @@ interface FilesJudged {
   time: RulesTime;
   // The script rules that can read files of their own, whatever they judge.
   reading: Map<string, Reads>;
+  // The script rules that crashed, whose findings are dropped.
+  crashed: Map<string, ErrorItem>;
 }
 
 // Judges the files one portion after another and keeps what was found.
@@ -187,8 +195,16 @@ async function judgeFiles(tools: RunningTools, front: Front, judging: ToJudge): 
     });
     return time;
   });
-  faults.end(ofRules);
-  return { found, time: clock, reading };
+  const crashed = faults.endBesideCrashes(ofRules);
+  dropFindingsOf(crashed, found);
+  return { found, time: clock, reading, crashed };
+}
+
+// What a rule found before it crashed depends on where the portions were cut, so none of it is printed.
+function dropFindingsOf(crashed: Map<string, ErrorItem>, found: Found): void {
+  if (crashed.size === 0) return;
+  found.raw = found.raw.filter(({ rule }) => !crashed.has(rule));
+  found.project = { ...found.project, raw: found.project.raw.filter(({ rule }) => !crashed.has(rule)) };
 }
 
 interface Judging extends Omit<ToJudge, 'run'> {

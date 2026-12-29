@@ -61,6 +61,13 @@ export function renderTap(report: Report, lines: ResultLine[], hide: Hide): stri
   }
   const shown = shownWith(hide);
   const judged = (name: string): Judged => ({ found: byName.get(name) ?? [], unread: name === 'uses-not-read' ? (report.notRead?.files ?? 0) : 0 });
-  const results = lines.flatMap((line, at) => linesOfResult(line, at + 1, judged(line.name), shown));
-  return [TAP_VERSION, `1..${lines.length}`, ...results].join('\n') + '\n';
+  const crashes = new Map((report.crashes ?? []).map(({ rule, error }) => [rule, error]));
+  const results = lines.flatMap((line, at) => {
+    const crash = crashes.get(line.name);
+    if (crash === undefined) return linesOfResult(line, at + 1, judged(line.name), shown);
+    return [`not ok ${at + 1} - ${tapEscaped(line.name)}`, '  ---', `  message: ${yamlString(shown(crash.message))}`, '  ...'];
+  });
+  const [first] = crashes.values();
+  const bail = first === undefined ? [] : [`Bail out! ${tapEscaped(`${first.code}: ${shown(first.message)}`)}`];
+  return [TAP_VERSION, `1..${lines.length}`, ...results, ...bail].join('\n') + '\n';
 }

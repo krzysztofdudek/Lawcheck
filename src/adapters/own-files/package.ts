@@ -18,6 +18,12 @@ export const LOADED_FROM = join(dirname(MANIFEST), sep);
 export const GRAMMARS = join(LOADED_FROM, 'dist', 'grammars');
 export const DOCS_DIR = join(LOADED_FROM, 'docs', sep);
 
+// The YAML library a rule reads with, as the real files a runner may load: a package manager may link it, and hoist it out of Lawcheck's folder.
+export function yamlLibrary(): { entry: string; folder: string } {
+  const at = (name: string) => fileURLToPath(import.meta.resolve(name));
+  return { entry: at('yaml'), folder: dirname(at('yaml/package.json')) };
+}
+
 export function packageDir(): string {
   return realpathSync(LOADED_FROM);
 }

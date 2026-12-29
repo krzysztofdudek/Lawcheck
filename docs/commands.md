@@ -150,7 +150,7 @@ The text ends with what the agent may do unasked. For a law with no reviewer rul
 ```output
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer
-- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language.
+- write a rule the user asked for. Try it before it goes into the law: lawcheck try --rule-file <file> --types <ids>. Before a script rule reads the syntax tree, run lawcheck explain <path> --tree on a real file of that language. What a rule gets: lawcheck docs script-rules.
 
 More: lawcheck docs
 ```
@@ -405,7 +405,7 @@ src/cli/main.ts:1  error[no-console]  writes to the terminal with console.log
 
 ### `<rule>`
 
-`<rule>` is the id of a rule of the law. A code of Lawcheck, such as `forbidden-use`, ends `try` with `usage`, because only `check` judges those codes.
+`<rule>` is the id of a rule of the law. A code of Lawcheck, such as `forbidden-use`, ends `try` with `usage`: only `check` judges those codes.
 
 ### `<path or pattern>...`
 
@@ -417,7 +417,7 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --rule-file `<file>`
 
-`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Script rules](script-rules.md#trying-a-rule)).
+`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Write a script rule](write-a-script-rule.md)).
 
 ### --project
 
@@ -429,7 +429,7 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --times `<n>`
 
-`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. The number n must be at least 1. With n of 2 or more, the first line counts the answers that fail and the answers that pass. Each file gets a line per answer, such as `src/core/refund.ts  answer 2 of 3: fail`.
+`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. The number n must be at least 1. [Trying a reviewer rule](reviewer-rules.md#trying-a-reviewer-rule) says what the output shows.
 
 ### --dry-run
 
