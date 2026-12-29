@@ -1183,3 +1183,17 @@ What it gives up: the code would not run as pnpm installs it, and Lawcheck judge
 
 It is a flag of its own, and plain `explain` is unchanged, because an agent reads `explain` before every change of a file. It reads the uses as `check` does, with every file of the repository typed, so its verdicts are the ones of a check of the file. It runs no rule.
 
+
+## 281. `lawcheck guard` makes a hook or a CI job run the check
+
+A law that nothing runs stays unchecked: a hook or a job is the only way it is checked without somebody thinking of it, and an agent asked to write one copied it from the pages by hand. One command now writes it: `lawcheck guard commit`, `push`, or `ci --law own|base|both`, and `lawcheck guard` alone says what runs the check.
+
+- **It never changes a file that is there.** It writes a file only where none is. husky, lefthook, pre-commit, a hooks folder of the user or the machine, a hook that is there: it writes nothing, exits 2 with `hook-in-the-way` and prints the lines to add.
+- **A hook judges the branch, not the commit**: everything since the base, as the files lie on disk. The base is the one the settings or `origin/HEAD` give when the command runs, else `origin/` and the current branch. Before a commit, a repository without it judges against its last commit, and one with no commit judges every file.
+- **A missing Lawcheck fails the hook.** The hook has no "skip if absent" line, and never passes `--review`, so it never pays for a model.
+- **`--law` has no default.** Which law judges a pull request stays the team's choice ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
+- **Only GitHub gets a file**, since its jobs are files of their own. GitLab and Azure keep every job in one file, so Lawcheck prints the job.
+- **A hook does not come with a clone.** `guard commit` in the clone switches the committed hook on, `doctor` notes when it is off, and a CI job needs no setting.
+- **`doctor` gives a note and never a failure**, since a repository may be guarded by something Lawcheck cannot see.
+
+Why: the owner asked for setup to offer the guard, because it is the only way the law is checked. What it gives up: a repository with a hook tool gets lines to paste, not a change.
