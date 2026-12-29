@@ -258,7 +258,7 @@ ok 7 - waiver-unused
 
 `--law-from` judges the change by the law of another commit, such as the base. Lawcheck reads `.lawcheck/law.yaml`, `.lawcheck/config.yaml` and `.lawcheck/rules/` of that commit from git, and changes nothing in the checkout. The files it judges are those of the work tree. A change that takes a rule off a type and breaks that rule then fails ([A change to the law](ci.md#a-change-to-the-law)). In CI, using this flag is [your team's choice](ci.md#the-law-that-judges-a-change).
 
-A ref that names no commit, or a commit with no law at the place of the root, stops the run with `law-from-unreachable`, and a law that is not valid with `law-invalid`. Named files do not take `--law-from`.
+A ref that names no commit, or a commit with no law at the place of the root, stops the run with `law-from-unreachable`, and a law that is not valid with `law-invalid`. A check of named files does not take `--law-from`.
 
 ### --review
 
