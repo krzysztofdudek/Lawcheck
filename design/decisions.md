@@ -1165,7 +1165,7 @@ This ends the bar of the landing page with "Start", and the link "About Lawcheck
 
 ## 273. A check prints every error, and errors first
 
-The text of a check held 50 findings in the order of their paths and cut the rest. With 60 warnings in early paths and 2 errors in later ones, a run exited with 1, printed no error, and its only trace of one was the `next:` line. Errors now come first in the change and in the debt, and none is ever cut. Warnings fill what is left of 50 lines, and one line counts the warnings left out. The JSON, SARIF and TAP outputs are unchanged, and so is `try`.
+The text of a check held 50 findings in the order of their paths and cut the rest. With 60 warnings in early paths and 2 errors in later ones, a run exited with 1, printed no error, and its only trace of one was the `next:` line. Errors now come first in the change and in the debt, and none is ever cut. Warnings fill what is left of 50 findings, and one line counts the warnings left out. The JSON, SARIF and TAP outputs are unchanged, and so is `try`.
 
 What it gives up: a run with hundreds of errors prints hundreds of lines.
 

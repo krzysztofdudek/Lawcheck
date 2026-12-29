@@ -277,7 +277,7 @@ With `--review`, Lawcheck asks the reviewer about each pair of a file and a revi
 
 ### --json
 
-`--json` prints the document `lawcheck-check/0`, with every finding. The text output prints every error first, then warnings up to 50 lines in all.
+`--json` prints the document `lawcheck-check/0`, with every finding. The text output prints every error first, then warnings up to 50 findings in all.
 
 ### Exit codes of check
 
