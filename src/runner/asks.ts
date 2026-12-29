@@ -1,24 +1,15 @@
 import { readNodes } from '../protocol/flat-tree.js';
 import type { Absent, TreeAnswer } from '../protocol/flat-tree.js';
+import { TreeNode } from './tree-node.js';
 import type { Asked, AskedOfProject, Entry, FromRunner, ProjectList, ToRunner } from '../protocol/runner-messages.js';
 
-interface TreeNode {
-  type: string;
-  named: boolean;
-  field: string | null;
-  start: number;
-  end: number;
-  line: number;
-  column: number;
-  children: TreeNode[];
-}
-
-function treeOf(answer: TreeAnswer): { language: string | null; root: TreeNode | null; absent: Absent | null } {
+function treeOf(answer: TreeAnswer, source: string): { language: string | null; root: TreeNode | null; absent: Absent | null } {
   if (answer.tree === null) return { language: answer.language, root: null, absent: answer.absent };
-  const nodes = readNodes<TreeNode>(answer.tree, ({ type, named, field, start, end, line, column, parent }, made) => {
-    const node: TreeNode = { type, named, field, start, end, line, column, children: [] };
-    if (parent !== null) made[parent]?.children.push(node);
-    return node;
+  const nodes = readNodes<TreeNode>(answer.tree, (node, made) => {
+    const above = node.parent === null ? null : (made[node.parent] ?? null);
+    const built = new TreeNode(node, source, above);
+    above?.children.push(built);
+    return built;
   });
   return { language: answer.language, root: nodes[0] ?? null, absent: null };
 }
@@ -53,9 +44,9 @@ function asking(what: Asked, call: Call, { send, read }: Asking): () => Promise<
   };
 }
 
-export function readersOf(call: Call, send: Asking['send']): { tree(): Promise<unknown>; uses(): Promise<unknown> } {
+export function readersOf(call: Call, send: Asking['send'], source: string): { tree(): Promise<unknown>; uses(): Promise<unknown> } {
   return {
-    tree: asking('tree', call, { send, read: (value) => ('tree' in value ? treeOf(value) : value) }),
+    tree: asking('tree', call, { send, read: (value) => ('tree' in value ? treeOf(value, source) : value) }),
     uses: asking('uses', call, { send, read: (value) => value }),
   };
 }
@@ -68,7 +59,7 @@ function linesIn(text: string): string[] {
 }
 
 function readAnswer(value: Answered): unknown {
-  if (!('text' in value)) return value;
+  if (!('text' in value) || 'tree' in value) return value;
   const { text, absent } = value;
   return { text, absent, get lines() { return text === null ? null : linesIn(text); } };
 }
@@ -95,7 +86,7 @@ function askProject({ call, send }: AskingProject, what: AskedOfProject, at: num
   const answer = new Promise<Answered>((resolve) => answers.set(id, resolve)).then((value) => {
     call.going.delete(key);
     if (what === 'read') return readAnswer(value);
-    return 'tree' in value ? treeOf(value) : value;
+    return 'tree' in value ? treeOf(value, value.text ?? '') : value;
   });
   call.going.set(key, answer);
   send({ kind: 'ask', id, what, at });

@@ -92,7 +92,11 @@ async function answerAbout(view: RuleView, { path, what, rule }: FileAsked, aske
   if (of.chars > HEAVY_BYTES) await alone();
   // The rule may have ended while it waited for the others, and a long parse for nobody would hold up the rest.
   if (isOver()) return;
-  const answer = async () => (what === 'read' ? { text, absent: null } : view.reader.serve([file], askingRule(rule))(what, file));
+  const answer = async () => {
+    if (what === 'read') return { text, absent: null };
+    const served = await view.reader.serve([file], askingRule(rule))(what, file);
+    return what === 'tree' ? { ...served, text } : served;
+  };
   await deliver(await reading(answer), of);
 }
 

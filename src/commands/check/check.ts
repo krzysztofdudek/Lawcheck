@@ -104,7 +104,10 @@ async function judgeFront(options: CheckOptions, context: CommandContext, front:
   const mode = front.chosen !== null ? 'paths' : options.full ? 'full' : 'change';
   const { uses, waiversOf, added, project } = found;
   const report = judge(
-    { law, files: run, reviewers, crashed: new Set(crashed.keys()), changed, base, mode, strict: options.strict, unrecorded: options.law !== null },
+    {
+      law, files: run, reviewers, changed, base, mode, strict: options.strict, unrecorded: options.law !== null,
+      crashed: new Set(crashed.keys()),
+    },
     { raw: [...found.raw, ...reviewed.raw], builtIn: reviewed.builtIn, uses, untyped, waiversOf, added, project },
   );
   const settling = { front, change, strict: options.strict, time, reading };

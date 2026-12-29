@@ -7,6 +7,7 @@ import { present } from '../core/text/present.js';
 const TREE_DEPTH = 12;
 const TREE_LINES = 200;
 const LEAF_CHARS = 40;
+const IN_A_RULE = "In a rule: node.text is the text of a node, node.child('<field>') its child in that field, node.parent the node above it.";
 
 const NO_TREE = {
   'no-reader': () => 'no reader reads the language of this file, or a Vue or Svelte file has no script block',
@@ -42,7 +43,7 @@ export function treeText({ path, text, language, absent, nodes }: TreeOfFile, hi
   if (absent !== null) return `${shown(path)}  ${named}no tree: ${absent}, ${NO_TREE[absent](language)}\n`;
   const all = present(nodes);
   const count = all.filter((node) => node.named).length;
-  return [`${shown(path)}  ${named}${plural(all.length, 'node')}, ${count} named`, ...nodeLines(all, text, count, shown)].join('\n') + '\n';
+  return [`${shown(path)}  ${named}${plural(all.length, 'node')}, ${count} named`, ...nodeLines(all, text, count, shown), IN_A_RULE].join('\n') + '\n';
 }
 
 interface Shape {

@@ -47,6 +47,15 @@ test('test 1397: the rules of a run that leave nothing behind share one runner, 
   });
 });
 
+test('test 2536: a rule that reads YAML leaves its runner able to take the next rule, since the library is the runner\'s own', async () => {
+  const reads = "export function check({ readYaml }) { return [{ message: `${process.pid} ${readYaml('a: 1').data.a}` }]; }\n";
+  await withRules({ 'one.mjs': reads, 'two.mjs': reads, 'three.mjs': reads }, async (_root, task) => {
+    const outcomes = await runRules(['one', 'two', 'three'].map((rule) => task(rule)), 1);
+    const said = outcomes.map((outcome) => messages(outcome));
+    assert.deepEqual(said, [1, 2, 3].map(() => said[0]));
+  });
+});
+
 test('test 1397: two rules that import the same helper each get their own copy of it, and the module of a rule has a URL that ends with its id and still names its file', async () => {
   const rule = "import { fileURLToPath } from 'node:url';\nimport { next } from './lib/count.mjs';\nexport function check() { return [{ message: `${process.pid} ${next()} ${import.meta.url.split('?')[1]} ${fileURLToPath(import.meta.url).endsWith(import.meta.url.split('?')[1].slice(5) + '.mjs')}` }]; }\n";
   await withRules({ 'one.mjs': rule, 'two.mjs': rule, 'lib/count.mjs': 'let count = 0;\nexport function next() { return ++count; }\n' }, async (_root, task) => {

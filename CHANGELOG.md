@@ -4,6 +4,12 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A node of the syntax tree has `text`, `parent` and `child('<field>')` for script rules. Rules written without them work unchanged.
+- A script rule gets `readYaml(text)`, which reads YAML with the library Lawcheck ships and returns `{ data, error }`. A text that cannot be read is no crash of the rule.
+- `lawcheck explain --tree` ends with a line on what a rule reads of a node, and `lawcheck prime` names `lawcheck docs script-rules` for what a rule gets.
+
 ### Changed
 
 - A script rule that crashes no longer hides what the other rules found. `lawcheck check` prints their findings, names the crashed rule and still exits with code 2. It prints nothing that the crashed rule found, calls no reviewer and writes no SARIF file. With `--json`, the findings of the others are in the new field `other_findings` of `lawcheck-error/1`, and `findings` stays empty. With `--tap`, the results of the other rules come before `Bail out!`.

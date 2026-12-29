@@ -16,7 +16,7 @@ export function check({ files }) {
 
 ## The argument of check
 
-`check` gets one object with the keys `files` and `repo`.
+`check` gets one object with the keys `files`, `repo` and `readYaml`.
 
 | Key | Value |
 |---|---|
@@ -29,6 +29,7 @@ export function check({ files }) {
 | `tree()` | a promise of the file's [syntax tree](#the-syntax-tree) |
 | `uses()` | a promise of the file's [uses](#the-uses), the ones that `may_use` judges |
 | `repo.filesOf(typeId)` | the sorted paths of every file of that type and its subtypes, returned directly and not as a promise; an unknown id throws |
+| `readYaml(text)` | the data of a YAML text, or why it cannot be read ([Reading YAML](#reading-yaml)) |
 
 To ask what kind a file is, call `file.is('library')`. A comparison such as `type === 'library'` is false for a file of a subtype of `library`, so a rule written that way stops finding what it looks for once someone adds a subtype.
 
@@ -37,6 +38,28 @@ Lawcheck reads the tree and the uses only when the rule calls `tree()` or `uses(
 In `path`, Lawcheck writes a backslash, a line feed, a carriage return and a byte that is not UTF-8 as `\\`, `\n`, `\r` and `\xHH`. A `path` written that way no longer names the file on disk, so read the file's text from `text`.
 
 A final line end adds no empty line to `lines`. For an empty file, `lines` is an empty list.
+
+## Reading YAML
+
+`readYaml(text)` reads one YAML document, returned directly and not as a promise. It reads with the `yaml` library that Lawcheck ships, so the repository needs none of its own. To pass it to a helper in `.lawcheck/rules/lib/`, hand it over as an argument.
+
+It returns `{ data, error }`:
+
+| Case | `data` | `error` |
+|---|---|---|
+| the text is YAML | its value: mappings as objects, sequences as arrays | null |
+| the text is empty | null | null |
+| the text cannot be read | null | `{ message, line }`: what is wrong, and the line of the first fault, counted from 1, or null |
+
+A text with more than one document cannot be read, and neither can one that repeats aliases past the library's limit. Neither is a crash of the rule. A `text` that is no string throws.
+
+```js
+export function check({ files: [file], readYaml }) {
+  const { data, error } = readYaml(file.text);
+  if (error !== null) return [{ ...(error.line === null ? {} : { line: error.line }), message: error.message }];
+  return typeof data?.name === 'string' ? [] : [{ message: 'the file names no name' }];
+}
+```
 
 ## The syntax tree
 
@@ -50,8 +73,8 @@ export async function check({ files: [file] }) {
   const stack = [root];
   while (stack.length > 0) {
     const node = stack.pop();
-    const callee = node.type === 'call_expression' ? node.children.find((child) => child.field === 'function') : undefined;
-    if (callee && file.text.slice(callee.start, callee.end) === 'eval') findings.push({ line: node.line, message: 'eval runs text as code' });
+    const callee = node.type === 'call_expression' ? node.child('function') : null;
+    if (callee?.text === 'eval') findings.push({ line: node.line, message: 'eval runs text as code' });
     stack.push(...node.children);
   }
   return findings;
@@ -83,11 +106,12 @@ src/run.ts  typescript  20 nodes, 12 named
         function: identifier  line 2  "eval"
         arguments: arguments  line 2
           identifier  line 2  "note"
+In a rule: node.text is the text of a node, node.child('<field>') its child in that field, node.parent the node above it.
 ```
 
 `explain --tree` prints only the named nodes. A named node is any node other than a keyword or a punctuation mark, such as a call or a string. A keyword or a punctuation mark, such as `const` or `;`, is not named. Each line below the first is one named node, under its parent. The line shows the node's field and a colon, then its type and its line. The field is the name that the parent gives the node, such as `function`, and some nodes have none. A node with no named node below it also shows its text, cut at 40 characters.
 
-The rule above follows this tree. It takes the child in the field `function` of a `call_expression`. The `comment` holds `eval(y)` as text, so the rule reports nothing there.
+The rule above follows this tree. It takes `node.child('function')` of a `call_expression` and reads its `text`. The `comment` holds `eval(y)` as text, so the rule reports nothing there.
 
 `explain --tree` stops at 12 levels and at 200 nodes. It says how many named nodes it left out. With `--json`, it gives every node, named or not, with the keys below. In place of `children`, each node in that output has `parent`: the index of its parent in the list, or null for the root. To see the tree of one construct, write it in a small file and explain that file. Git need not track the file. For a file with no tree, `explain --tree` prints the reason that the key `absent` gives below.
 
@@ -110,6 +134,11 @@ Each node has these keys:
 | `line` | the line of `start`, counted from 1, as in `lines` and in a finding |
 | `column` | the column of `start` in its line, counted from 0 in UTF-16 code units, as JavaScript counts a string |
 | `children` | the node's children, in the order of the text |
+| `text` | the text of the node, which is `text.slice(start, end)` of the file |
+| `parent` | the node above it, or null for the root |
+| `child(field)` | the first child whose `field` is `field`, or null |
+
+`text`, `parent` and `child` are not listed among the keys of a node, so `Object.keys`, a copy with `{ ...node }` and `JSON.stringify` give the keys above them alone.
 
 A node of type `ERROR` holds text that the grammar cannot read. Where the text lacks a token, such as a closing bracket, the parser can add an empty node: its `start` equals its `end`.
 

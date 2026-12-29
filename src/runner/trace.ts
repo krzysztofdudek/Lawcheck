@@ -170,6 +170,14 @@ function modules(): number {
   return Object.keys(Reflect.get(builtin('node:module'), '_cache')).length;
 }
 
+// A module the runner itself loads while a rule runs is not one the rule left behind.
+export function absorbLoad<T>(load: () => T): T {
+  const count = modules();
+  const loaded = load();
+  if (before !== null) before.modules += modules() - count;
+  return loaded;
+}
+
 function printed(): number {
   return process.stdout.bytesWritten + process.stderr.bytesWritten;
 }

@@ -1168,3 +1168,15 @@ This ends the bar of the landing page with "Start", and the link "About Lawcheck
 A script rule that ends as `rule-crashed` stops only itself. The run reads the uses, the waivers and the reviews as usual, prints what the other rules found, names each crashed rule as an error and ends with exit 2. It drops everything the crashed rule found, since what it found before the crash depends on where the portions were cut. It reports no `waiver-unused` for it. It calls no reviewer, and with `--sarif` writes no file, because a file without the findings of the crashed rule would close its alerts as fixed. With `--json` the document stays `lawcheck-error/1` with an empty `findings`, and the findings of the others stand in `other_findings`, so a program that reads `findings` alone behaves as before. Any other error, a companion that crashes and `rules-too-slow` included, ends the run as before, without findings.
 
 Why: one broken rule, also an advisory one, left a large project with no finding at all.
+
+## 271. A node of the tree has its text, its parent and its child by field on its class
+
+`text`, `parent` and `child(field)` are getters of one frozen class of nodes, with a setter each that sets a key of the node's own. A rule written before them keeps what it did: `Object.keys`, a spread and `JSON.stringify` of a node give the keys they gave, and a rule that sets `node.parent` itself still may. A rule about the whole project gets the text of a file with its tree. The text is a slice made at each read, so a tree holds no copy of it. Each node holds two references more, about 16 bytes, so `NODE_BYTES`, the estimate of a tree a runner may hold, is 336.
+
+Why: 28 rules of one project searched the children for a field by hand, 18 cut the text by hand, and a plain `parent` property would have made every node a cycle that `JSON.stringify` cannot write.
+
+## 272. A rule reads YAML with the library Lawcheck ships, and a text that is no YAML is an answer
+
+`check` and `companion` get `readYaml(text)`, which returns `{ data, error }` and throws only for a value that is no string. The runner loads the `yaml` of Lawcheck at the first call, from the folder the tool resolved and lets the runner read, since a package manager may hoist or link it out of Lawcheck's folder, and the permission model gives a runner no way to look for a package through a link. The load does not count as a module that the rule left in the runner.
+
+Why: a rule cannot load `yaml` from a project that has none, and projects matched YAML with text patterns instead. A rule reads files it did not write, so a broken one is a finding it can report, not a crash.
