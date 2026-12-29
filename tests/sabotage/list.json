@@ -1691,8 +1691,8 @@
     "id": "new-url-of-a-folder",
     "promise": "test 2333",
     "file": "src/adapters/readers/resolution.ts",
-    "find": "return namesFolder(classified, candidates) ? [] : [",
-    "replace": "return namesFolder(classified, []) ? [] : [",
+    "find": "if (namesFolder(classified, candidates)) return [];",
+    "replace": "if (namesFolder(classified, [])) return [];",
     "killedBy": "test 2333: new URL uses the very file it names, a folder there is no use, a missing file is unresolved, and an import with a scheme lies outside"
   },
   {
