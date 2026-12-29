@@ -1,6 +1,6 @@
 {
   "reviewers": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "result": "green",
     "asked": {
       "claude-code": {
@@ -36,12 +36,12 @@
     }
   },
   "projects": {
-    "version": "0.2.0",
-    "hash": "bccc4d71515a67e2ecdd76e73fcd00fff9ad2fad3e717439c74a7fb84011ffe1",
+    "version": "0.3.0",
+    "hash": "6c4f2f942da65c9d9659dbee58addb721143fd2689dc455d8f4fc16b26345585",
     "result": "green",
     "repositories": 5,
     "differing": 0,
-    "findings": 724
+    "findings": 741
   },
   "texts": {
     "version": "0.2.0",
