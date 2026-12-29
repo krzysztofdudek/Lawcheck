@@ -97,7 +97,7 @@ When all of them are green, the command leaves the mark `macOS set` at the commi
 
 When `node film/check.mjs` failed on a change since the last release, the loop is rendered again with `node film/render.mjs` ([film/README.md](film/README.md)).
 
-The tests with a live model, `npm run stability` and `node tests/live/run.ts`, run too when the prompt, the providers or the plugin changed since their last result ([decision 75](design/decisions.md#75-when-the-tests-with-a-live-model-run)).
+The tests with a live model, `npm run stability` and `node tests/live/run.ts`, run too when the prompt, the providers or the plugin changed since their last result, and I release nothing while a result is older than those files ([decision 75](design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
 ## After the tag
 
