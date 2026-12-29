@@ -29,6 +29,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Lawcheck now reads uses with Runes 1.3.2.
+- Lawcheck's website and documentation are at https://chrisdudek.com/toolbox/lawcheck. The SARIF file and `lawcheck docs changelog` give that address.
 - A script rule that crashes no longer hides what the other rules found. `lawcheck check` prints their findings, names the crashed rule and still exits with code 2. It prints nothing that the crashed rule found, calls no reviewer and writes no SARIF file. With `--json`, the findings of the others are in the new field `other_findings` of `lawcheck-error/1`, and `findings` stays empty. With `--tap`, the results of the other rules come before `Bail out!`.
 - Lawcheck now judges each file over 1 MiB as a portion of its own, and the rules run side by side on it until one of them asks for its syntax tree or its uses. A long file of data no longer makes the rules take turns. A script rule that collects something over several files can miss findings when the files to judge hold a file over 1 MiB beside shorter ones.
 
