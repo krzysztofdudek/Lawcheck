@@ -38,6 +38,15 @@ export const FRONT_CASES: Case[] = [
     setup: (dir) => ({ cwd: makeSample(dir), argv: ['init'], leads: 'doctor' }),
   },
   {
+    id: 'hook-in-the-way',
+    code: 'hook-in-the-way',
+    setup: (dir) => {
+      const s = makeSample(dir);
+      write(s, '.husky/pre-commit', 'npm test\n');
+      return { cwd: s, argv: ['guard', 'commit'] };
+    },
+  },
+  {
     id: 'no-git, check',
     code: 'no-git',
     setup: (dir) => {

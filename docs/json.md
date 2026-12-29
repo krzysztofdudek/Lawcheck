@@ -146,6 +146,7 @@ Every command but `doctor` prints this document when it ends with exit 2. `docto
 | `next` | the next step for the first error |
 | `next.command` | the command alone, where the step is one command, else null |
 | `next.text` | the step in words |
+| `next.lines` | what to paste, one line each; present only where the step has lines to paste, as for `hook-in-the-way` |
 
 ## lawcheck-init/0
 
@@ -350,7 +351,7 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 | Field | Value |
 |---|---|
 | `result` | `pass` when no check failed, else `fail` |
-| `checks` | the nine checks, in their order ([The commands](commands.md)) |
+| `checks` | the ten checks, in their order ([The commands](commands.md)) |
 | `checks.id` | the check, such as `node` |
 | `checks.state` | `ok`, `note`, `fail` or `skip` |
 | `checks.message` | what the check found |
@@ -358,6 +359,21 @@ With a topic, the document holds `id`, `title` and `text`. `text` holds the Mark
 | `checks.next` | the next step for a `note` or `fail`, or null |
 | `checks.next.command` | the command alone, such as `lawcheck init`, where the step is one, else null |
 | `checks.next.text` | the step in words |
+
+## lawcheck-guard/0
+
+`lawcheck guard --json` prints this document. A `hook-in-the-way` is a `lawcheck-error/1` whose `next.lines` holds the lines to add.
+
+| Field | Meaning |
+|---|---|
+| `place` | `commit`, `push` or `ci`, or `null` for `guard` alone |
+| `state` | `off`, `on`, `written` when a file was written or git was set, or `shown` when the job was only printed |
+| `wrote` | the files that were written |
+| `set` | `core.hooksPath=.githooks` when the command set it, else `null` |
+| `places` | with `guard` alone, one entry for each of `commit`, `push` and `ci`: `place`, `on` and `file`, the file that runs the check, else `null` |
+| `places[].place`, `places[].on`, `places[].file` | the fields of one entry |
+| `text` | the text output of the command |
+| `next` | `command` and `text` of the step to take, or `null` |
 
 ## SARIF 2.1.0
 

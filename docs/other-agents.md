@@ -55,6 +55,7 @@ Only on the user's word
 - a waiver comment: lawcheck-waive <rule> -- <reason> (lawcheck docs waivers), or taking a rule off a type
 - deleting a rule, or changing its status, its scope or its why
 - any edit of .lawcheck/verdicts or of .lawcheck/config.yaml
+- lawcheck guard commit, push or ci
 
 You may, unasked, unless this project's instructions keep the law from you
 - add a type for a new kind of file, or make a type finer

@@ -20,6 +20,7 @@ Five terms recur below. The root is the folder that holds `.lawcheck/`. A rule b
 | `usage` | exit 2 | the command line breaks its usage line | the tool does only what its usage line says |
 | `unsupported-environment` | exit 2 | Lawcheck runs where it is not supported; the first line names the cause | Lawcheck answers only where its rules and readers are known to run |
 | `not-initialized` | exit 2 | no `.lawcheck/law.yaml` here or above | without a law there is nothing to check the code against |
+| `hook-in-the-way` | exit 2 | `guard` finds a hook, a job or a hook tool where it would write | Lawcheck changes no hook and no job that is there, since that could switch one off |
 | `already-initialized` | exit 2 | `init` finds a law here, above or below | a second law would split one repository's rules between two files |
 | `no-git` | exit 2 | git cannot give the files and the change here | the files and the change come from git |
 | `law-invalid` | exit 2 | Lawcheck cannot read or parse the law, or the law breaks its rules | a misspelled key changes the law without a word |
@@ -167,6 +168,40 @@ error[not-initialized]  no .lawcheck/law.yaml in this directory or any above it
   why:  without a law there is nothing to check the code against
 
 next: write .lawcheck/law.yaml at the root of the code to check, then run lawcheck check
+```
+
+## hook-in-the-way
+
+**Meaning**
+
+`lawcheck guard` finds a hook, a job or a hook tool where it would write. It writes nothing and sets nothing.
+
+**Typical cause**
+
+The repository uses husky, lefthook or pre-commit, has a hook in `.git/hooks` or in the folder of `core.hooksPath`, or has a `.github/workflows/lawcheck.yml` that runs no check.
+
+**Fix**
+
+Add the lines the `next:` line prints to the file it names, before any line that exits. A tool such as husky gets the lines in its own file.
+
+**Example**
+
+```text
+$ lawcheck guard commit
+lawcheck: ERROR  1 error
+
+error[hook-in-the-way]  husky runs the hooks of this repository, so Lawcheck wrote nothing
+  why:  Lawcheck changes no hook and no job that is there, since that could switch one off
+
+next: add these lines to .husky/pre-commit, after what it holds:
+
+base=origin/main
+git rev-parse --verify --quiet "$base^{commit}" > /dev/null || base=HEAD
+if git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then
+  lawcheck check --base "$base" || exit 1
+else
+  lawcheck check || exit 1
+fi
 ```
 
 ## already-initialized

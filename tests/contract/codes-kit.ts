@@ -13,7 +13,7 @@ export interface Pending {
 
 export const PENDING: Pending[] = JSON.parse(readFileSync(new URL('pending-next.json', import.meta.url), 'utf8'));
 
-export const TOOL_COMMANDS = ['init', 'prime', 'check', 'explain', 'try', 'docs', 'doctor'];
+export const TOOL_COMMANDS = ['init', 'prime', 'check', 'explain', 'try', 'docs', 'doctor', 'guard'];
 
 export const VALUE_FLAGS = new Set(['--base', '--max-calls', '--times', '--type', '--rule']);
 

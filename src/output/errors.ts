@@ -51,7 +51,7 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
       findings: [],
       ...(calls === 0 ? {} : { calls_made: calls }),
-      next: { command: commandIn(next, errors[0]?.command), text: [next, ...(errors[0]?.lines ?? [])].join('\n') },
+      next: { command: commandIn(next, errors[0]?.command), text: next, ...(errors[0]?.lines === undefined ? {} : { lines: errors[0].lines }) },
     });
   }
   const shown = shownWith(hide);

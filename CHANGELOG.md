@@ -7,6 +7,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `lawcheck explain <file> --uses` lists each use of a file: its line, where it leads, the type, whether `may_use` allows it, and the uses Lawcheck did not resolve. `--json` gives the same list.
+- `lawcheck guard` makes a git hook or a CI job run `lawcheck check`: `guard commit`, `guard push`, or `guard ci --law own|base|both`. It writes a file only where none is, and prints the lines to add when husky, lefthook, pre-commit or a hook of yours is there.
+- `lawcheck doctor` has a check `guard`, which notes a repository where nothing runs `lawcheck check` by itself. `lawcheck init` says so too, and `lawcheck prime` lists `lawcheck guard` among what waits for your word.
 
 ### Fixed
 

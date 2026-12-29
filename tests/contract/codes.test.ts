@@ -15,7 +15,7 @@ import { commandsNamed, documented } from './codes-commands.ts';
 import { runCases } from './codes-reproduce.ts';
 
 const GROUPS: Record<string, string[]> = {
-  front: ['usage', 'not-initialized', 'already-initialized', 'no-git', 'unsupported-environment'],
+  front: ['usage', 'not-initialized', 'already-initialized', 'hook-in-the-way', 'no-git', 'unsupported-environment'],
   files: ['law-invalid', 'config-invalid', 'rule-missing-file', 'rule-file-without-entry', 'type-overlap'],
   run: ['base-unreachable', 'rule-crashed', 'parser-failed', 'internal', 'link-outside-root', 'path-unsupported', 'runner-failed'],
   reviewer: ['reviewer-not-configured', 'too-many-reviews', 'reviewer-unreachable', 'reviewer-bad-answer', 'not-a-signer', 'not-reviewed', 'too-large-to-review'],

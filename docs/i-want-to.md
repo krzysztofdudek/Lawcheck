@@ -132,6 +132,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [find the line a law or settings error names](codes.md#law-invalid)
 - [run Lawcheck where it refuses to start](support.md#the-environments-lawcheck-refuses)
 - [see which part of my setup is broken](commands.md#doctor)
+- [run the check by itself before each commit, push or in CI](guard.md)
 - [find a short answer to a common question](questions.md)
 
 ## Upgrade

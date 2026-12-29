@@ -44,7 +44,7 @@ Lawcheck stops a command with exit 2 in the cases below. The error names the nex
 | a number with a character other than a digit | `usage` |
 | a word after `init`, `prime` or `doctor`, which take flags alone | `usage` |
 | no command, or a command Lawcheck does not have; the message names the seven commands | `usage` |
-| a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor`; `doctor` prints the refusal, runs its nine checks and exits 2. With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
+| a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor`; `doctor` prints the refusal, runs its ten checks and exits 2. With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
 | a run stopped by `SIGTERM`, `SIGINT` or `SIGHUP` | `stopped` |
 | an output that Lawcheck cannot write; the error goes to standard error | `file-unwritable` |
 
@@ -81,6 +81,7 @@ $ lawcheck init
 lawcheck: created .lawcheck/law.yaml and .lawcheck/.gitignore
 
 Nothing is checked yet: the law has no types.
+Nothing runs lawcheck check by itself yet: once the law has types, run lawcheck guard.
 next: describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-law shows how)
 ```
 
@@ -499,7 +500,7 @@ usage: lawcheck doctor [--base <ref>] [--reviewer] [--json]
 
 `doctor` says what is wrong with this setup, with one next step for each problem. It writes nothing. It works without a law, and outside git. It opens no connection unless you pass `--reviewer`, with one exception. With the provider `ollama` and a reviewer rule in the law, `doctor` asks the server for its version without the flag.
 
-On an environment that Lawcheck refuses, `doctor` first prints the refusal that every other command prints. Its nine checks follow below that line, and it exits 2. Only `--permission` in `NODE_OPTIONS` stops `doctor` at the refusal, with no check. A check that needs a failed check shows `skip` ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
+On an environment that Lawcheck refuses, `doctor` first prints the refusal that every other command prints. Its ten checks follow below that line, and it exits 2. Only `--permission` in `NODE_OPTIONS` stops `doctor` at the refusal, with no check. A check that needs a failed check shows `skip` ([Supported environments](support.md#the-environments-lawcheck-refuses)). An extra word after `doctor` ends it with `usage`.
 
 Run `doctor` after you install Lawcheck, after you change `.lawcheck/config.yaml`, and before you report a bug.
 
@@ -508,7 +509,7 @@ $ lawcheck doctor --base main
 ```
 
 ```output
-lawcheck: PASS  9 checks
+lawcheck: PASS  10 checks, 1 note
 
 ok  node  Node 24.11.0; Lawcheck needs 24 or later
 ok  git  a git work tree, and the law's root is its top
@@ -517,11 +518,13 @@ ok  config  no .lawcheck/config.yaml; every setting has its default; memory 1536
 ok  types  3 of 4 code files have a type
 ok  base  main, from --base; the change holds 1 file
 ok  law-change  the change does not touch the law
+note  guard  nothing runs lawcheck check by itself, so a breach shows only when somebody runs it
+  next: ask the user, then run lawcheck guard
 ok  readers  no type has may_use, so no use is read; the 18 grammars load
 ok  reviewer  no reviewer rule, so no reviewer is needed
 ```
 
-The `node` line names the version of Node that runs Lawcheck. A code file is one whose uses Lawcheck can read. Here the rule file has no type. The nine checks run in this order:
+The `node` line names the version of Node that runs Lawcheck. A code file is one whose uses Lawcheck can read. Here the rule file has no type. The ten checks run in this order:
 
 | Check | What it looks at |
 |---|---|
@@ -532,6 +535,7 @@ The `node` line names the version of Node that runs Lawcheck. A code file is one
 | `types` | how many code files and how many others have a type, how many are ignored, and a type overlap |
 | `base` | the base, where it came from, and how many files the change holds |
 | `law-change` | whether the change touches the law |
+| `guard` | whether a hook or a CI job runs `lawcheck check` by itself, a note when none does ([Run the check by itself](guard.md)); it shows `skip` for a law with no types |
 | `readers` | the files whose uses are read, by language, the configuration files a reader could not read, and the 18 grammars, which it loads |
 | `reviewer` | the reviewer rules, and whether the reviewer can be called |
 
@@ -564,6 +568,33 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 
 `doctor` never exits 1.
 
+## guard
+
+```text
+usage: lawcheck guard [commit | push | ci --law own|base|both [--on github|gitlab|azure]] [--json]
+```
+
+`guard` makes a git hook or a CI job run `lawcheck check`, and alone says what runs it. It writes a file only where none is. [Run the check by itself](guard.md) says what each form does.
+
+### --law `<which>`
+
+With `ci`, the law that judges a pull request: `own`, `base` or `both`.
+
+### --on `<name>`
+
+With `ci`, the service that runs your jobs: `github`, `gitlab` or `azure`.
+
+### --json
+
+`--json` prints the document `lawcheck-guard/0`.
+
+### Exit codes of guard
+
+| Code | Meaning |
+|---|---|
+| 0 | the hook or the job was written, is there already, or its text was printed |
+| 2 | something is in the way, or the run could not be made |
+
 ## --version
 
 `lawcheck --version` prints the version of the installed package and exits 0. It works only when it is the one argument:
@@ -585,6 +616,7 @@ usage: lawcheck <command> [<arguments>] [--json]
   try  runs one rule on chosen files and records nothing
   docs  prints the reference, one topic at a time
   doctor  says what is wrong with this setup
+  guard  makes a git hook or a CI job run lawcheck check
 ```
 
 Next: [The law file](law.md)

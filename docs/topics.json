@@ -17,6 +17,7 @@
   { "id": "copilot-cli", "title": "Lawcheck in GitHub Copilot CLI", "section": "Guides" },
   { "id": "cursor", "title": "Lawcheck in Cursor", "section": "Guides" },
   { "id": "other-agents", "title": "Other coding agents", "section": "Guides" },
+  { "id": "guard", "title": "Run the check by itself", "section": "Guides" },
   { "id": "ci", "title": "CI and git hooks", "section": "Guides" },
   { "id": "ci-findings", "title": "Findings in the pull request", "section": "Guides" },
   { "id": "team", "title": "A law shared by a team", "section": "Guides" },

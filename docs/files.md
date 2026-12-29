@@ -40,6 +40,10 @@ A type's `paths` can match the law, the config and the rule files. Lawcheck then
 
 After a review passes, Lawcheck removes its file from `failures/`. If you delete the `.local` folder, you lose the cached failures and the reader cache. The next `check --review` asks the reviewer for those reviews again, and the next `check` reads every file of a group again.
 
+## Hooks and workflows
+
+[`lawcheck guard`](guard.md) writes `.githooks/pre-commit`, `.githooks/pre-push`, `.githooks/.gitattributes` or `.github/workflows/lawcheck.yml`, and sets `core.hooksPath` in the git config of the clone. It writes each file only where none is.
+
 ## Outside the repository
 
 | Where | What it holds | Written by |
