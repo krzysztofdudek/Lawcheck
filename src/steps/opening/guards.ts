@@ -158,7 +158,7 @@ function off(spot: Spot, unsure: Unsure | null = null): HookState {
 }
 
 // A hook file that is there and, for all that can be told, does not run the check.
-function other(read: Read, file: string): HookState {
+function offByFile(read: Read, file: string): HookState {
   return off({ kind: 'file', file }, unsureOf(read, file));
 }
 
@@ -168,7 +168,7 @@ function ownFolderState(disk: DiskDoor, asked: Asked): HookState {
   const full = join(repository.top, OWN_FOLDER, hook);
   if (!disk.isThere(full)) return off({ kind: 'write', full, file, configure: true });
   const read = inShell(textAt(disk, full), asked);
-  if (read.state !== 'runs') return other(read, file);
+  if (read.state !== 'runs') return offByFile(read, file);
   return { state: 'idle', file, fix: `lawcheck guard ${hook === 'pre-commit' ? 'commit' : 'push'}`, full, configure: true };
 }
 
@@ -186,10 +186,10 @@ function gitState({ git, disk }: Pick<RunTools, 'git' | 'disk'>, asked: Asked, f
   if (setting !== null && !setting.own) return off({ kind: 'theirs', folder: setting.value, file }, unsureOf(read, file));
   if (setting === null) {
     const active = GIT_HOOKS.filter((name) => disk.isRunnable(join(folder, name)));
-    return active.length > 0 ? other(read, file) : ownFolderState(disk, asked);
+    return active.length > 0 ? offByFile(read, file) : ownFolderState(disk, asked);
   }
   if (!disk.isThere(full)) return off({ kind: 'write', full, file, configure: false });
-  return read.state === 'runs' ? notRunnable(asked, full, file) : other(read, file);
+  return read.state === 'runs' ? notRunnable(asked, full, file) : offByFile(read, file);
 }
 
 export function hookState(tools: Pick<RunTools, 'git' | 'disk'>, repository: Repository, hook: Hook): HookState {
