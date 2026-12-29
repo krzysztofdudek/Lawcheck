@@ -848,6 +848,9 @@
     "tests/acceptance/guard-ids.test.ts",
     "tests/unit/providers-program.test.ts"
   ],
+  "src/adapters/readers/installed.ts": [
+    "tests/acceptance/languages.test.ts"
+  ],
   "src/adapters/readers/choose-reader.ts": [
     "tests/acceptance/language-on-type.test.ts",
     "tests/acceptance/languages-rules.test.ts",

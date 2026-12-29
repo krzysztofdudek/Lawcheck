@@ -1177,7 +1177,9 @@ Such an import now counts as a use of the member's file. It applies to an import
 
 - the name is a member of the pnpm workspace by the globs of `pnpm-workspace.yaml`, and the importing file belongs to a member too. With no `packages` listed, the root is the only member;
 - the name is no built-in module of Node, which Node loads itself;
-- no member installs that name from outside the repository, as one that declares it by a version range may. The name then stands for the installed package too.
+- no member that declares the name takes it from elsewhere: from the registry, as by a version range that pnpm does not link to the member or a `catalog:` entry that is one, or by `link:` or `file:` from another folder. The name then stands for that package too.
+
+The globs name members as pnpm reads them, against the `package.json` of a folder. Which declaration links the member is Runes' answer, asked of a view where the member offers an entry of its own, so a member with only a subpath export, or with no entry at all, is read the same way. A member whose entry lies outside its folder is judged by the file the entry names.
 
 What it gives up: the code would not run as pnpm installs it, and Lawcheck judges it as a use all the same.
 
