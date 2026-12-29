@@ -2,6 +2,7 @@ import { listedFileView } from '@chrisdudek/runes/relations';
 import type { Classification, FileView, TargetHint } from '@chrisdudek/runes/relations';
 import { pnpmMembers } from '../../core/settings/pnpm-workspace.js';
 import { isNodeBuiltin } from '../../core/uses/node-builtins.js';
+import { FIELDS, inFolder, isInstalled } from './installed.js';
 import type { RunNames } from './run-names.js';
 import type { Runes } from './runes.js';
 
@@ -16,12 +17,10 @@ export interface Undeclarable {
 const LOCK = 'pnpm-lock.yaml';
 const MANIFEST = 'package.json';
 const WORKSPACE = 'pnpm-workspace.yaml';
-const FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 const PACKAGE = /^(@[^/]+\/[^/]+|[^./#@][^/:]*)(\/|$)/;
 
 const lastPart = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const manifestFolder = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')));
-const inFolder = (folder: string, name: string): string => (folder === '' ? name : `${folder}/${name}`);
 
 // The folder of a file and each one above it, the nearest first.
 function foldersAbove(path: string): string[] {
@@ -58,6 +57,8 @@ function namesPnpm(manifest: object | null): boolean {
 }
 
 interface Workspace {
+  // The text of its pnpm-workspace.yaml.
+  text: string;
   holds: (folder: string) => boolean;
   // The folders of its members that hold a package.json.
   members: string[];
@@ -79,8 +80,7 @@ export class Undeclared {
     private readonly names: RunNames,
   ) {}
 
-  // first is the resolver that answered outside, asked again from each member that declares the name.
-  find(first: Resolver, candidates: readonly TargetHint[], from: string, language: string): Classification | null {
+  find(candidates: readonly TargetHint[], from: string, language: string): Classification | null {
     const [hint] = candidates;
     if (hint?.kind !== 'path' || isNodeBuiltin(hint.specifier)) return null;
     const name = PACKAGE.exec(hint.specifier)?.[1];
@@ -88,10 +88,10 @@ export class Undeclared {
     const workspace = this.workspaceOf(from);
     const member = workspace?.named.get(name);
     if (workspace === null || member === undefined) return null;
-    if (this.isInstalled(first, workspace, { ...hint, specifier: name }, language)) return null;
+    if (this.installed(workspace, name, member)) return null;
     this.resolver ??= this.newResolver();
     const found = this.resolver.classifyUse(candidates, from, language);
-    return found.kind === 'resolved' && found.resolvedFile.startsWith(inFolder(member, '')) ? found : null;
+    return found.kind === 'resolved' ? found : null;
   }
 
   // The workspace of the nearest pnpm-workspace.yaml above the file, or null when there is none or the file's own project is no member of it.
@@ -102,34 +102,33 @@ export class Undeclared {
     if (root === undefined) return null;
     let workspace = this.workspaces.get(root);
     if (workspace === undefined) {
-      const isMember = pnpmMembers(view.read(inFolder(root, WORKSPACE)) ?? '');
+      const text = view.read(inFolder(root, WORKSPACE)) ?? '';
+      const isMember = pnpmMembers(text);
       const under = (folder: string) => root === '' || folder === root || folder.startsWith(`${root}/`);
       const holds = (folder: string) => under(folder) && isMember(folder.slice(root === '' ? 0 : root.length + 1));
       const manifests = files.filter((path) => lastPart(path) === MANIFEST);
-      this.workspaces.set(root, (workspace = this.listing(holds, manifests.map(manifestFolder).filter(holds))));
+      this.workspaces.set(root, (workspace = this.listing(text, holds, manifests.map(manifestFolder).filter(holds))));
     }
     const own = above.find((folder) => view.isFile(inFolder(folder, MANIFEST))) ?? root;
     return workspace.holds(own) ? workspace : null;
   }
 
-  private listing(holds: Workspace['holds'], members: string[]): Workspace {
+  private listing(text: string, holds: Workspace['holds'], members: string[]): Workspace {
     const named = new Map<string, string>();
     for (const folder of members) {
       const name = nameIn(this.manifestAt(inFolder(folder, MANIFEST)));
       if (name !== null && !named.has(name)) named.set(name, folder);
     }
-    return { holds, members, named };
+    return { text, holds, members, named };
   }
 
-  // Whether a member that declares the name gets it from outside the repository: then the name also stands for an installed package.
-  private isInstalled(first: Resolver, { members }: Workspace, hint: TargetHint, language: string): boolean {
-    const name = hint.kind === 'path' ? hint.specifier : '';
-    return members.some((folder) => {
+  private installed({ text, members }: Workspace, name: string, member: string): boolean {
+    const declaring = members.filter((folder) => {
       const manifest = this.manifestAt(inFolder(folder, MANIFEST));
-      if (manifest === null || !declares(manifest, name)) return false;
-      const found = first.classifyUse([hint], inFolder(folder, MANIFEST), language);
-      return found.kind !== 'resolved';
+      return manifest !== null && declares(manifest, name);
     });
+    const asked = { ...this.project, manifestAt: (path: string) => this.manifestAt(path) };
+    return isInstalled(asked, { name, member, declaring, workspace: text }, this.names);
   }
 
   letGo(): void {
