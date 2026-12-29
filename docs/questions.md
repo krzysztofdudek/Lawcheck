@@ -34,6 +34,7 @@ When you change the provider or the model of the reviewer, Lawcheck keeps every 
 
 - the judged file;
 - the rule's text or its `why`;
+- the name in `reviewer` on the rule, unless the file has a pass under the new name;
 - a context file of the rule;
 - the companion of the rule, or a file that it returns for the judged file.
 
@@ -41,7 +42,7 @@ When you change the provider or the model of the reviewer, Lawcheck keeps every 
 
 ## The cost of a review
 
-`lawcheck try <rule> <file> --dry-run` prints the calls a review would make and the size of each prompt. It makes no call. `reviewer.max_calls` caps the requests of one run. A run that needs more requests sends none and stops with `too-many-reviews`. [Reviewer rules](reviewer-rules.md#asking-the-reviewer) shows the flags.
+`lawcheck try <rule> <file> --dry-run` prints the calls a review would make and the size of each prompt. It makes no call. `reviewer.max_calls` caps the requests of one run, or `max_calls` with [several reviewers](config.md#several-reviewers). A run that needs more requests sends none and stops with `too-many-reviews`. [Reviewer rules](reviewer-rules.md#asking-the-reviewer) shows the flags.
 
 ## Submodules and nested repositories
 
