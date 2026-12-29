@@ -66,6 +66,9 @@ Two runs in one process share nothing when each has its own `Keys` and its own c
 | `src/commands/doctor/environment.ts`, `src/commands/doctor/law.ts`, `src/commands/doctor/change.ts`, `src/commands/doctor/readers.ts`, `src/commands/doctor/reviewer.ts` | the checks of Node and git, of the law and the settings, of the change, of the readers and of the reviewer |
 | `src/commands/init/init.ts`, `src/commands/init/law-text.ts` | the command `init`, and the law it writes |
 | `src/commands/prime/prime.ts`, `src/commands/docs/docs.ts` | the commands `prime` and `docs` |
+| `src/commands/guard/guard.ts`, `src/commands/guard/hooks.ts`, `src/commands/guard/ci.ts` | the command `guard`, the hook it writes or refuses, and the job |
+| `src/commands/guard/texts.ts`, `src/commands/guard/workflow.ts`, `src/commands/guard/repository.ts` | the hook and the lines to paste, the workflow and the jobs, and the base and the start of Lawcheck they use |
+| `src/commands/doctor/guards.ts` | the check of what runs `lawcheck check` by itself |
 
 The first files of `src/core/` hold code that reads no disk, starts no process and looks at no clock:
 
@@ -202,6 +205,7 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/opening/folder-law.ts` | the law and the rules of the folder that `--law` names, in the shape `commit-law.ts` gives for a commit, and the names its errors have |
 | `src/steps/opening/file-rule.ts` | the rule that `--rule-file` names, beside the `lib/` of the law that judges |
 | `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
+| `src/steps/opening/guards.ts` | the hooks and the CI files that run `lawcheck check`, and where one could go |
 | `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
 | `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
 | `src/steps/opening/change.ts`, `src/steps/opening/ci.ts` | the base and the files of the change, and the base a CI service names |
