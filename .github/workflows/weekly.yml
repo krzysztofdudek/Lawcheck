@@ -66,3 +66,25 @@ jobs:
         with:
           name: coverage-list
           path: ${{ runner.temp }}/coverage-list.md
+
+  # The safety gate of the reviewer antigravity-cli: the newest agy against a stand-in model, with an invented key and no account. agy is installed only here, on a machine that is thrown away.
+  antigravity-gate:
+    name: weekly antigravity gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: The newest agy
+        run: |
+          curl -fsSL https://antigravity.google/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: The gate, with no account and no model
+        run: node tests/live/antigravity.ts
