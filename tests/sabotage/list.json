@@ -2083,8 +2083,8 @@
     "id": "guard-stage-unread",
     "promise": "test 2743",
     "file": "src/core/settings/check-files.ts",
-    "find": "!listOf(stages).map(stageOf).includes(hook))",
-    "replace": "listOf(stages).length === 0)",
+    "find": "!yamlList(stages).map(stageOf).includes(hook))",
+    "replace": "yamlList(stages).length === 0)",
     "killedBy": "test 2743: a hook of pre-commit counts for the stages it names, and one of lefthook for its own key"
   }
 ]
