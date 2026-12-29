@@ -87,6 +87,11 @@
     "description": "One line in the instructions file of Gemini CLI or another coding agent tells it to run lawcheck prime, which prints how to work with your law.",
     "related": ["agent-setup", "commands", "other-tools"]
   },
+  "guard": {
+    "title": "Run lawcheck check by itself: hooks and CI",
+    "description": "One command writes the git hook or the CI job that runs lawcheck check, so a breach of the law stops a commit, a push or a pull request on its own.",
+    "related": ["ci", "team", "commands"]
+  },
   "ci": {
     "title": "Run Lawcheck in CI and git hooks",
     "description": "Run lawcheck check on each pull request in a CI job, or on each commit or push in a git hook. The job needs the git history of the branch and no API key.",

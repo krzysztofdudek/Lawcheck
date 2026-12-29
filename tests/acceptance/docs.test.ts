@@ -38,6 +38,7 @@ const LIST = [
   '  copilot-cli  Lawcheck in GitHub Copilot CLI',
   '  cursor  Lawcheck in Cursor',
   '  other-agents  Other coding agents',
+  '  guard  Run the check by itself',
   '  ci  CI and git hooks',
   '  ci-findings  Findings in the pull request',
   '  team  A law shared by a team',
