@@ -327,3 +327,29 @@ test('test 2651: a law that says an older number and names a reviewer is told to
     assert.ok(result.stdout.includes("the key 'reviewer'"), result.stdout);
   }, named(TWO, LAW.replace('lawcheck: 0.3.0', 'lawcheck: 0.2.0')));
 });
+
+test("test 2652: under --law-from the machine's limit for all names holds over a commit with one reviewer", async () => {
+  await withFake(async (fake) => {
+    await withR(async (r) => {
+      write(r, LOCAL, 'max_calls: 1\n');
+      const env = { LAWCHECK_REVIEWER_ENDPOINT: fake.url };
+      const result = await lawcheck(r, [...review, '--law-from', 'main'], env);
+      assert.ok(result.stdout.includes('this run needs 2 reviewer calls and may send 1'), result.stdout);
+      assert.equal(fake.requests.length, 0);
+    });
+  });
+});
+
+test('test 2653: two names of one provider at two addresses are two places, so the plain key goes to neither', async () => {
+  const config = TWO.replace('provider: anthropic', 'provider: openai-compatible');
+  await withFake((quick) => withFake(async (careful) => {
+    await withR(async (r) => {
+      const env = { LAWCHECK_REVIEWER_ENDPOINT_QUICK: quick.url, LAWCHECK_REVIEWER_ENDPOINT_CAREFUL: careful.url, LAWCHECK_REVIEWER_KEY: 'plain-key-0123456789' };
+      const result = await lawcheck(r, review, env, { expect: { stderr: calls(2, 'openai-compatible (quick)') + calls(2, 'openai-compatible (careful)') } });
+      assert.equal(result.code, 0, result.stdout);
+      const sent = [...quick.requests, ...careful.requests];
+      assert.equal(sent.length, 4);
+      assert.deepEqual(sent.map((request) => request.headers.authorization), [undefined, undefined, undefined, undefined]);
+    }, named(config));
+  }));
+});

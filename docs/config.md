@@ -90,6 +90,8 @@ lawcheck: 12 reviewer calls to ollama (quick)
 lawcheck: 3 reviewer calls to claude-code (careful)
 ```
 
+`doctor --reviewer` sends one test request to each name that a reviewer rule uses, and its `reviewer` check names each of them.
+
 A pass is held with the name its rule had, or with none. Changing the model or the provider under a name, or the default, keeps every pass. After you write, change or remove `reviewer` on a rule, `check --review` asks again for each of its files that has no pass under the new name, also when that name is the default's. A rule put back as it was counts its earlier passes again, as long as `.lawcheck/verdicts` holds them.
 
 Lawcheck 0.2.0 does not read `reviewers` and stops with `config-invalid`. Update Lawcheck on every machine and in CI before you write names.

@@ -218,7 +218,7 @@ On a script rule, `companion` is `law-invalid`. On a reviewer rule, `companion` 
 
 ### reviewer
 
-`reviewer` is the name of one of the [reviewers](config.md#several-reviewers) of `.lawcheck/config.yaml`, such as `reviewer: careful`. Only a reviewer rule takes it. Without it, the default reviewer judges the rule. The law holds the name alone, never a provider or a model. On a script rule, `reviewer` is `law-invalid`. A name the config does not hold is `law-invalid` too, in every command that opens the law.
+`reviewer` is the name of one of the [reviewers](config.md#several-reviewers) of `.lawcheck/config.yaml`, such as `reviewer: careful`. Only a reviewer rule takes it. Without it, the default reviewer judges the rule. The law holds the name alone, never a provider or a model. On a script rule, `reviewer` is `law-invalid`. A name the config does not hold is `law-invalid` too: `check`, with or without `--review`, stops on it, as do the other commands that judge by the law or show it. `prime` does not: it prints the law's summary as if the name were there.
 
 ## types
 

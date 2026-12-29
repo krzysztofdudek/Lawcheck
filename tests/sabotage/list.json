@@ -1976,6 +1976,22 @@
     "killedBy": "test 2645: the limit of calls is one for all reviewers, and a call sent again takes none of another"
   },
   {
+    "id": "reviewer-limit-under-law-from",
+    "promise": "test 2652",
+    "file": "src/core/settings/layers.ts",
+    "find": "inForce.set('max_calls', limit);",
+    "replace": "inForce.delete('max_calls');",
+    "killedBy": "test 2652: under --law-from the machine's limit for all names holds over a commit with one reviewer"
+  },
+  {
+    "id": "reviewer-plain-key-any-address",
+    "promise": "test 2653",
+    "file": "src/core/settings/names.ts",
+    "find": "return JSON.stringify([provider, address]);",
+    "replace": "return JSON.stringify([provider]);",
+    "killedBy": "test 2653: two names of one provider at two addresses are two places, so the plain key goes to neither"
+  },
+  {
     "id": "looser-lost-files",
     "promise": "test 2624",
     "file": "src/core/law/looser.ts",

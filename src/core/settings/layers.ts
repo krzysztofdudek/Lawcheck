@@ -68,6 +68,7 @@ function layered(layers: Entries[]): Entries {
 type Read = { file: string; layer: Layer };
 
 // A config with one `reviewer` has no name, so a machine's file can change none, and max_calls at its top has nothing to share.
+// Under --law-from that config is another commit's, and the machine's limit still holds.
 function singleSettings(local: Layer | undefined, layers: Entries[], problems: SettingProblem[], isLenient: boolean): ReviewerSettled {
   if (!isLenient && local !== undefined) {
     for (const [name, { line }] of local.reviewers ?? []) {
@@ -77,7 +78,12 @@ function singleSettings(local: Layer | undefined, layers: Entries[], problems: S
       problems.push({ file: LOCAL_CONFIG, line: local.maxCalls.line, message: `'max_calls' goes with 'reviewers', and ${CONFIG} has none; set reviewer.max_calls` });
     }
   }
-  return reviewerSettings(layered(layers), problems);
+  const inForce = layered(layers);
+  const limit = isLenient ? (local?.maxCalls ?? null) : null;
+  // What this machine says of `reviewer.max_calls`, in its file or a variable, stands over its limit for all names.
+  const isSaid = local?.entries.has('max_calls') === true || layers.at(-1)?.has('max_calls') === true;
+  if (limit !== null && !isSaid) inForce.set('max_calls', limit);
+  return reviewerSettings(inForce, problems);
 }
 
 type InForce = Pick<Settled, 'config' | 'from' | 'named'> | { problems: SettingProblem[] };

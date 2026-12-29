@@ -132,7 +132,7 @@ export class ConfigReader {
 
   private readReviewers(value: YamlNode | null, line: number): void {
     if (!isMap(value) || (value as YAMLMap).items.length === 0) {
-      this.problem(line, `'reviewers' takes a mapping of at least one name to its settings, not ${describe(value)}`);
+      this.problem(line, `'reviewers' takes a mapping of at least one name to its settings, ${isMap(value) ? 'and this mapping is empty' : `not ${describe(value)}`}`);
       return;
     }
     this.reviewers = new Map();
