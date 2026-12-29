@@ -69,7 +69,8 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
   const { from, named, base, memory } = configured;
   tools.record.mayHold(memory);
-  const config = { ...configured.config, from };
+  // A reviewer with a name already holds its places, and stays the very object of `named`, by which the calls are grouped.
+  const config = named === null ? { ...configured.config, from } : configured.config;
   for (const one of named?.values() ?? [config]) if (one.provider !== null) hideKeysOf(one);
   return { config, from, named, baseSetting: base, memory };
 }

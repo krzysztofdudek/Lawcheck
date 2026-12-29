@@ -1950,5 +1950,29 @@
     "find": "'--json', '--disable', 'plugins']",
     "replace": "'--json']",
     "killedBy": "test 2483: codex starts no MCP server of the user: the plugins are off, and a server of the configuration is switched off by name"
+  },
+  {
+    "id": "reviewer-name-not-in-key",
+    "promise": "test 2644",
+    "file": "src/core/review/review-key.ts",
+    "find": "if (input.reviewer != null) parts.push(['reviewer', input.reviewer]);",
+    "replace": ";",
+    "killedBy": "test 2644: another model or default keeps every pass, and another name on a rule asks again"
+  },
+  {
+    "id": "reviewer-plain-address-over-named",
+    "promise": "test 2641",
+    "file": "src/core/settings/names.ts",
+    "find": "const usesPlain = setValue(env, own) === null && hasPlainAddress;",
+    "replace": "const usesPlain = hasPlainAddress;",
+    "killedBy": "test 2641: each rule reaches the reviewer it names, with its own address, key and model, and the default takes the rest"
+  },
+  {
+    "id": "reviewer-limit-by-name",
+    "promise": "test 2645",
+    "file": "src/steps/running/review-calls.ts",
+    "find": "      this.asked = group;\n",
+    "replace": "      this.asked = group;\n      this.sent = 0;\n",
+    "killedBy": "test 2645: the limit of calls is one for all reviewers, and a call sent again takes none of another"
   }
 ]
