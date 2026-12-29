@@ -4,7 +4,7 @@ Your coding agent can write the first [law](concepts.md#law) of your repository.
 
 The rest is for the agent. Do the steps in order.
 
-The outputs come from a repository of a `README.md` and five code files:
+The outputs come from a `README.md` and five code files:
 
 - `src/api/orders.ts` imports `src/core/price.ts` and `src/db/orders.ts`;
 - `src/api/refunds.ts` imports `src/core/price.ts`;
@@ -25,7 +25,7 @@ When `prime` prints how to work here, a law already governs this folder. Tell th
 
 Change no file outside `.lawcheck/`, except for what `lawcheck guard` writes after the user's yes in step 10. Commit and push nothing unless the user asks.
 
-The commands of this page are for a POSIX shell, such as bash. On Windows, run them in Git Bash or WSL, not in PowerShell: PowerShell has no `mktemp`, and its `cp` is another command.
+The commands here are for a POSIX shell. On Windows, run them in Git Bash or WSL, not in PowerShell: PowerShell has no `mktemp`, and its `cp` is another command.
 
 Each `lawcheck check --full` here audits the whole code once. It is no step of CI.
 
@@ -211,7 +211,7 @@ Do what [Prove each restriction bites](#prove-each-restriction-bites) says, for 
 
 Write one message, as [The words for the user](#the-words-for-the-user) says. Give the parts **The law** and **Debt** of the final message of step 11. Then give the open decisions of steps 7 and 8, numbered. Each question gives its options, what each option changes, and the one you recommend. A boundary question offers the three ways of [A boundary the code already breaks](#a-boundary-the-code-already-breaks), never only yes or no.
 
-The last part is **Who runs the check**, in every setup, worded as [the question of a setup](guard.md#the-question-of-a-setup) says (`lawcheck docs guard`). In it, ask the user which law judges a change in CI: the change's own law, the law of the base, or both, and recommend both ([why](ci.md#the-law-that-judges-a-change)). The choice is the user's, so take none by default.
+The last part is **Who runs the check**, in every setup, worded as [the question of a setup](guard.md#the-question-of-a-setup) says (`lawcheck docs guard`). There, ask the user which law judges a change in CI: the change's own law, the law of the base, or both, and recommend both ([why](ci.md#the-law-that-judges-a-change)). The choice is the user's, so take none by default.
 
 Put no next step and no offer after the questions. End your turn, and wait for the answers.
 
@@ -260,7 +260,7 @@ Never write "probe", "candidate" or `lawcheck doctor` to the user. Write "a test
 
 A candidate is a law whose findings you count without keeping it. It lies in a folder of its own, outside the repository, and `--law` judges the code by it ([A law from a folder](change.md#a-law-from-a-folder)). The law in force stays as it is, so never copy a candidate over `.lawcheck/law.yaml`.
 
-1. Make a folder in the system's temporary directory with `mktemp -d`, and note the path it prints. Each shell command may start a new shell, so write that path into each command that needs it, as `KEEP=<path>`. Do the same with `ROOT`, the full path of the folder that holds `.lawcheck/`.
+1. Make a folder in the system's temporary directory with `mktemp -d`, and note the path it prints. Each shell command may start a new shell, so write it into each command that needs it, as `KEEP=<path>`. Do the same with `ROOT`, the full path of the folder that holds `.lawcheck/`.
 2. Save the script below in that folder as `uses.mjs`, once.
 3. Write the candidate into that folder as `candidate/law.yaml`. When it has rules, put their files into `candidate/rules/`.
 4. Run the command below. It counts the uses that the candidate forbids.
@@ -342,6 +342,6 @@ A probe proves its restriction when the finding you expect appears. For a list a
 ## If it goes wrong
 
 - The measurement prints `type-overlap`: two types of one level take the same file. Narrow one of them with a `!` pattern ([Types for an existing project](types-for-a-project.md)).
-- A row is missing: see the `not read:` and `unresolved uses:` lines of the table.
+- A row is missing: see the lines `not read:` and `unresolved uses:`.
 
 Next: [Lawcheck in Claude Code](claude-code.md)
