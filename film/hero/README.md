@@ -1,10 +1,10 @@
 # Where the strings of the hero come from
 
-`hero.mjs` draws the hero, and `film/render.mjs` renders it to the GIF at the top of the README. The hero shows real output of Lawcheck 0.2.0 on a sample repository. The agent's code in it is an example.
+`hero.mjs` draws the hero, and `film/render.mjs` renders it to the GIF at the top of the README. The hero shows real output of Lawcheck 0.3.0 on a sample repository. The agent's code in it is an example.
 
 ## Output of Lawcheck
 
-I ran Lawcheck 0.2.0 on the shop repository of `film/fixture/shop`, with the law and the script rule `no-clock.mjs` below, and with two Python files that keep the law, `src/api/money.py` and `src/core/pricing.py`. On a branch I added `src/core/loyalty.ts`, whose line 1 imports `../api/format.ts` and whose line 9 calls `new Date()`. `lawcheck check --base main` printed these two findings:
+I ran Lawcheck 0.3.0 on the shop repository of `film/fixture/shop`, with the law and the script rule `no-clock.mjs` below, and with two Python files that keep the law, `src/api/money.py` and `src/core/pricing.py`. On a branch I added `src/core/loyalty.ts`, whose line 1 imports `../api/format.ts` and whose line 9 calls `new Date()`. `lawcheck check --base main` printed these two findings:
 
 ```text
 src/core/loyalty.ts:1  error[forbidden-use]  core may not use api (src/api/format.ts); its may_use is [core]
@@ -62,7 +62,7 @@ export function check({ files: [file] }) {
 
 ## Versions
 
-Lawcheck 0.2.0 printed the lines above, and this page names it by hand. A new release changes the number only after it has printed the lines again.
+Lawcheck 0.3.0 printed the lines above, and this page names it by hand. A new release changes the number only after it has printed the lines again.
 
 ## Examples
 

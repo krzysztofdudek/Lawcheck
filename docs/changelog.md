@@ -4,6 +4,10 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+0.3.0 reads the law, the settings and the recorded passes of 0.2.0, so the upgrade needs no new review. It adds `lawcheck guard` for a git hook or a CI job, several reviewer models under names, Antigravity CLI as a reviewer and a plugin, and a setup for a project with no code yet. In a repository with pnpm, a check that passed with 0.2.0 can now fail. `lawcheck docs upgrade` leads you through the upgrade.
+
 ### Before you upgrade
 
 - Lawcheck 0.2.0 stops on the keys this version adds: `data` at the top of the law, `reviewer` on a rule and `reviewers` in `.lawcheck/config.yaml`. Update Lawcheck on each machine and in CI before you write one of them.
