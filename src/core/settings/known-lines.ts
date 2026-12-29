@@ -43,7 +43,7 @@ interface Kept {
 }
 
 function shape(lines: string[], places: Place[], { moves = false, needsErrexit = false }: Kept = {}): Shape {
-  return { lines: codeLines(lines.join('\n')).filter((line) => line !== 'set -e').map(patternOf), places, moves, needsErrexit };
+  return { lines: codeLines(lines.join('\n')).map(patternOf), places, moves, needsErrexit };
 }
 
 // The push hook of docs/ci.md, which checks each pushed ref against one base.

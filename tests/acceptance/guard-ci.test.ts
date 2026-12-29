@@ -131,7 +131,7 @@ test('test 2740: the doctor row is a note with nothing, ok with a hook and a job
     assert.equal(await row(empty), 'skip  guard  the law has no types yet');
   }));
 
-// The block a job runs, with the lines of its one list of steps joined, as a shell without -e gets it.
+// The block a job runs, with the lines of its one list of steps joined. GitHub starts a step with no shell of its own as bash -e.
 function blockOf(text: string, start: RegExp): string {
   const lines = text.split('\n');
   const from = lines.findIndex((line) => start.test(line));
@@ -143,7 +143,7 @@ function blockOf(text: string, start: RegExp): string {
 
 const BLOCKS: [service: string, start: RegExp][] = [['github', /run: \|$/], ['gitlab', /- \|$/], ['azure', /- script: \|$/]];
 
-test('test 2744: the block of each job for both laws stops by itself when the first check fails, in a shell without -e', () =>
+test('test 2744: the block of each job for both laws stops by itself when the first check fails, that of GitHub in bash -e and the others in a shell without -e', () =>
   inTemp(async (dir) => {
     const repo = repository(dir, {});
     // The first check fails and the one by the law of the base passes.
@@ -157,7 +157,8 @@ test('test 2744: the block of each job for both laws stops by itself when the fi
       write(dir, `${service}.sh`, `${blockOf(text, start)}\n`);
       const env = { ...GIT_ENV, PATH: `${join(dir, 'bin')}${delimiter}${GIT_ENV.PATH ?? ''}`, EVENT: 'pull_request', BASE_REF: 'main', SYSTEM_PULLREQUEST_TARGETBRANCH: 'refs/heads/main', CI_MERGE_REQUEST_TARGET_BRANCH_NAME: 'main' };
       if (service === 'github') rmSync(join(repo, '.github'), { recursive: true });
-      const ran = spawnSync('sh', [join(dir, `${service}.sh`)], { cwd: repo, env, encoding: 'utf8' });
+      const [shell, ...flags] = service === 'github' ? ['bash', '-e'] : ['sh'];
+      const ran = spawnSync(shell!, [...flags, join(dir, `${service}.sh`)], { cwd: repo, env, encoding: 'utf8' });
       assert.equal(ran.status, 1, `${service}: ${ran.stdout}${ran.stderr}`);
     }
   }));

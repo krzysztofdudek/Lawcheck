@@ -63,7 +63,6 @@ export function githubWorkflow(job: Job): string {
     '          MERGE_BASE: ${{ github.event.merge_group.base_sha }}',
     '          BEFORE: ${{ github.event.before }}',
     '        run: |',
-    '          set -e',
     '          case "$EVENT" in',
     '            pull_request) base="origin/$BASE_REF" ;;',
     '            merge_group) base="$MERGE_BASE" ;;',

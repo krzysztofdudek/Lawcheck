@@ -2069,7 +2069,7 @@
     "file": "src/core/settings/job-texts.ts",
     "find": "'  - script: |',\n    '      set -e',",
     "replace": "'  - script: |',",
-    "killedBy": "test 2744: the block of each job for both laws stops by itself when the first check fails, in a shell without -e"
+    "killedBy": "test 2744: the block of each job for both laws stops by itself when the first check fails, that of GitHub in bash -e and the others in a shell without -e"
   },
   {
     "id": "guard-folder-by-part",
