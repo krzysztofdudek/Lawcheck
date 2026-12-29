@@ -206,7 +206,7 @@ $ lawcheck try clear-errors src/core/refund.ts --times 3
 ```
 
 - `--dry-run` makes no call. It prints the calls that the run would make, with the size of each prompt. Each file costs one call. Start with `--dry-run` to see how many calls a real run makes.
-- `--times <n>` sends each file to the reviewer n times. The answers show whether the reviewer judges the file the same way each time.
+- `--times <n>` sends each file to the reviewer n times. The answers show whether the reviewer judges the file the same way each time. With n of 2 or more, the first line counts the answers that fail and the answers that pass. Each file gets a line per answer, such as `src/core/refund.ts  answer 2 of 3: fail`.
 - `--max-calls <n>` sets the limit of requests for the run, as it does for `check`.
 
 For a reviewer rule, `lawcheck try` takes the files one by one, by name. It stops with [`usage`](codes.md#usage) on a folder, on a pattern and when you name no file.

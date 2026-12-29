@@ -10,13 +10,14 @@ import { countAsyncWaits, countOwn, countRequests, keepTimersReferenced, leftBeh
 import { countReadsOfLoaders, countReadsOfProcess, endLoad, readsOf, startLoad } from './reads.js';
 import { oversized, withoutExtras } from './returned.js';
 import { clean, record, watchBuiltins } from './trace.js';
-import { readYaml } from './yaml.js';
+import { forgetYaml, readYaml } from './yaml.js';
+import type { YamlRead } from './yaml-read.js';
 
 type RuleFile = CallFile & ReturnType<typeof readersOf> & { is(typeId: string): boolean };
 
 type Repo = { filesOf(typeId: string): string[] };
 
-type Given = { repo: Repo; readYaml: typeof readYaml };
+type Given = { repo: Repo; readYaml: (text: unknown) => YamlRead };
 
 type Check = (input: Given & { files: RuleFile[] | ReturnType<typeof projectFiles> }) => unknown;
 
@@ -85,6 +86,11 @@ function hasType(path: string, typeId: string): boolean {
   return paths.has(path);
 }
 
+// A function of its own for each call, so what a rule sets on it stays with that call.
+function readerOfCall(): Given['readYaml'] {
+  return (text) => readYaml(text);
+}
+
 function turn(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
@@ -113,6 +119,7 @@ async function load({ file, rule, limits: given }: ToRunner & { kind: 'load' }, 
   loaded = false;
   reported = false;
   forgetAsks();
+  forgetYaml();
   record();
   startLoad(rule);
   limits = given;
@@ -150,8 +157,8 @@ async function call(file: CallFile): Promise<void> {
   const argument: RuleFile = { ...file, ...readersOf(state, send, file.text), is: (typeId: string) => hasType(file.path, typeId) };
   try {
     if (repo === null || limits === null) throw new Error('no rule is loaded');
-    if (companion !== null) value = await companion({ file: argument, repo, readYaml });
-    else if (check !== null) value = await check({ files: [argument], repo, readYaml });
+    if (companion !== null) value = await companion({ file: argument, repo, readYaml: readerOfCall() });
+    else if (check !== null) value = await check({ files: [argument], repo, readYaml: readerOfCall() });
     else throw new Error('no rule is loaded');
     over = companion === null ? oversized(value, limits) : null;
     if (companion === null && over === null) value = withoutExtras(value);
@@ -174,7 +181,7 @@ async function callProject(): Promise<void> {
   const state: ProjectCall = { ended: false, going: new Map() };
   try {
     if (check === null || repo === null || limits === null || listed === null) throw new Error('no rule is loaded');
-    value = await check({ files: projectFiles({ list: listed, call: state, send, is: hasType }), repo, readYaml });
+    value = await check({ files: projectFiles({ list: listed, call: state, send, is: hasType }), repo, readYaml: readerOfCall() });
     over = oversized(value, limits);
     if (over === null) value = withoutExtras(value);
     // An answer the rule did not wait for still comes before the result, as in the call for one file.

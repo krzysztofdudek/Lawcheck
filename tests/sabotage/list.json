@@ -2022,5 +2022,21 @@
     "find": "dropFindingsOf(crashed, found);",
     "replace": "dropFindingsOf(new Map(), found);",
     "killedBy": "test 2531: a waiver of a crashed rule is not called unused, and the findings of the crashed rule from earlier portions are not printed"
+  },
+  {
+    "id": "yaml-copy-kept-between-rules",
+    "promise": "test 2537",
+    "file": "src/runner/yaml.ts",
+    "find": "  library = null;\n}",
+    "replace": "}",
+    "killedBy": "test 2537: what a rule does to the YAML library, to how Node loads it, to process.argv or to what readYaml gave it changes nothing of what the next rule reads"
+  },
+  {
+    "id": "yaml-keys-compared-by-pairs",
+    "promise": "test 2539",
+    "file": "src/runner/yaml-read.ts",
+    "find": "uniqueKeys: false",
+    "replace": "uniqueKeys: true",
+    "killedBy": "test 2539: the keys of a large mapping are each looked at a few times and never compared pair by pair"
   }
 ]

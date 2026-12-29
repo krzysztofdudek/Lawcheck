@@ -409,7 +409,7 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --types `<ids>`
 
-`--types` runs a script rule on the files of these types and of the types below them.
+`--types` runs a script rule on the files of these types and of the types below them, such as `--types api,worker`.
 
 ### --rule-file `<file>`
 
@@ -425,7 +425,7 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --times `<n>`
 
-`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. n is at least 1. With n of 2 or more, the first line counts the failing and passing answers. Each file gets a line per answer, such as `src/core/refund.ts  answer 2 of 3: fail`.
+`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. The number n must be at least 1. [Trying a reviewer rule](reviewer-rules.md#trying-a-reviewer-rule) says what the output shows.
 
 ### --dry-run
 

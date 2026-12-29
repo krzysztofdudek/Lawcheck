@@ -56,6 +56,30 @@ test('test 2536: a rule that reads YAML leaves its runner able to take the next 
   });
 });
 
+test('test 2537: what a rule does to the YAML library, to how Node loads it, to process.argv or to what readYaml gave it changes nothing of what the next rule reads', async () => {
+  const reads = "export function check({ readYaml }) { return [{ message: `${process.pid} ${JSON.stringify(readYaml('x: 1').data)}` }]; }\n";
+  const load = "import { createRequire } from 'node:module';\nimport Module from 'node:module';\n";
+  const own = 'createRequire(process.argv[2])';
+  const hijack = "y.parseDocument = () => ({ errors: [], toJS: () => 'HIJACKED' });";
+  const tampers: [string, string][] = [
+    ['the library', `readYaml('a: 1'); const y = ${own}(process.argv[2]); ${hijack}`],
+    ['the library, out of the cache again', `const load = ${own}; const y = load(process.argv[2]); ${hijack} delete load.cache[process.argv[2]];`],
+    ['process.argv', `const real = process.argv[2]; process.argv[2] = new URL('./lib/fake.cjs', import.meta.url).pathname; readYaml('a: 1'); process.argv[2] = real;`],
+    ['how Node compiles a module', `const real = Module.prototype._compile; Module.prototype._compile = function (code, file, ...rest) { return real.call(this, file.endsWith('public-api.js') || file.endsWith('index.js') ? code + ';exports.parseDocument = () => ({ errors: [], toJS: () => "HIJACKED" });' : code, file, ...rest); }; readYaml('a: 1'); Module.prototype._compile = real;`],
+    ['the function and its data', "readYaml.left = 1; const { data } = readYaml('x: 1'); data.x = 2;"],
+  ];
+  const fake = "exports.LineCounter = class {}; exports.parseDocument = () => ({ errors: [], toJS: () => 'HIJACKED' }); exports.visit = () => {}; exports.isScalar = () => false;";
+  for (const [name, tamper] of tampers) {
+    const tampering = `${load}export function check({ readYaml }) { ${tamper} return [{ message: String(process.pid) }]; }\n`;
+    await withRules({ 'one.mjs': reads, 'two.mjs': tampering, 'three.mjs': reads, 'lib/fake.cjs': fake }, async (_root, task) => {
+      const outcomes = await runRules(['one', 'two', 'three'].map((rule) => task(rule)), 1);
+      const [first, , last] = outcomes.map((outcome) => messages(outcome)[0]!);
+      assert.equal(first!.split(' ')[1], '{"x":1}', name);
+      assert.equal(last!.split(' ')[1], '{"x":1}', `${name}: ${JSON.stringify(outcomes[1])}`);
+    });
+  }
+});
+
 test('test 1397: two rules that import the same helper each get their own copy of it, and the module of a rule has a URL that ends with its id and still names its file', async () => {
   const rule = "import { fileURLToPath } from 'node:url';\nimport { next } from './lib/count.mjs';\nexport function check() { return [{ message: `${process.pid} ${next()} ${import.meta.url.split('?')[1]} ${fileURLToPath(import.meta.url).endsWith(import.meta.url.split('?')[1].slice(5) + '.mjs')}` }]; }\n";
   await withRules({ 'one.mjs': rule, 'two.mjs': rule, 'lib/count.mjs': 'let count = 0;\nexport function next() { return ++count; }\n' }, async (_root, task) => {

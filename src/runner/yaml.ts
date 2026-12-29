@@ -1,46 +1,49 @@
 import { createRequire } from 'node:module';
-import { absorbLoad } from './trace.js';
+import { readWith } from './yaml-read.js';
+import type { Yaml, YamlRead } from './yaml-read.js';
 
-export interface YamlRead {
-  data: unknown;
-  error: { message: string; line: number | null } | null;
-}
-
-// What is used of the library, which the runner does not import: the tool names its file.
-interface Yaml {
-  LineCounter: new () => { linePos(offset: number): { line: number } };
-  parseDocument(text: string, options: object): { errors: { message: string; pos: [number, number] }[]; toJS(): unknown };
-}
-
-function isYaml(loaded: unknown): loaded is Yaml {
-  return typeof loaded === 'object' && loaded !== null && 'LineCounter' in loaded && 'parseDocument' in loaded;
-}
+// Taken before any rule runs, since a rule can write to process.argv. The tool names the file, because under the permission model a runner cannot look for a package.
+const FILE = process.argv[2] ?? '/';
+const load = createRequire(FILE);
+const CACHE = load.cache;
+const FOLDER = FILE.slice(0, Math.max(FILE.lastIndexOf('/'), FILE.lastIndexOf('\\')) + 1);
 
 let library: Yaml | null = null;
 
-// Loaded at the first read, because most rules read none. The tool names the file, since under the permission model a runner cannot look for a package.
-function yaml(): Yaml {
-  if (library === null) {
-    const file = process.argv[2] ?? '';
-    const loaded: unknown = absorbLoad(() => createRequire(file)(file));
-    if (!isYaml(loaded)) throw new Error('the YAML library of Lawcheck does not load');
-    library = loaded;
-  }
-  return library;
+function isYaml(loaded: unknown): loaded is Yaml {
+  if (typeof loaded !== 'object' || loaded === null) return false;
+  return ['LineCounter', 'parseDocument', 'visit', 'isScalar'].every((name) => name in loaded);
 }
 
-// A text that is no YAML is an answer the rule can handle, so nothing here throws for it.
+// The modules of the library that the cache of Node holds, taken out of it.
+function takeOut(): [string, (typeof CACHE)[string]][] {
+  const own = Object.keys(CACHE).filter((path) => path.startsWith(FOLDER));
+  const taken = own.map((path): [string, (typeof CACHE)[string]] => [path, CACHE[path]]);
+  for (const [path] of taken) delete CACHE[path];
+  return taken;
+}
+
+// A copy that no rule can reach: the cache holds it neither before the load, where a rule may have put one, nor after, and what a rule loaded stays as it was.
+function loadApart(): Yaml {
+  const theirs = takeOut();
+  try {
+    const loaded: unknown = load(FILE);
+    if (!isYaml(loaded)) throw new Error('the YAML library of Lawcheck does not load');
+    return loaded;
+  } finally {
+    takeOut();
+    for (const [path, module] of theirs) CACHE[path] = module;
+  }
+}
+
+// Each rule reads with a copy of its own, as it has its own copies of its modules: one that changed how Node loads a module changed only its own.
+export function forgetYaml(): void {
+  library = null;
+}
+
+// Loaded at the first read, because most rules read none.
 export function readYaml(text: unknown): YamlRead {
   if (typeof text !== 'string') throw new TypeError('readYaml takes a text');
-  const { LineCounter, parseDocument } = yaml();
-  try {
-    const lineCounter = new LineCounter();
-    const document = parseDocument(text, { lineCounter, prettyErrors: false, logLevel: 'error' });
-    const [problem] = document.errors;
-    if (problem !== undefined) return { data: null, error: { message: problem.message, line: lineCounter.linePos(problem.pos[0]).line } };
-    return { data: document.toJS(), error: null };
-  } catch (error) {
-    // Too many aliases, or nesting past the stack.
-    return { data: null, error: { message: error instanceof Error ? error.message : String(error), line: null } };
-  }
+  library ??= loadApart();
+  return readWith(library, text);
 }
