@@ -6,6 +6,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `reviewers` in `.lawcheck/config.yaml` gives several models under names, and `reviewer: <name>` on a reviewer rule sends it to one of them. All names share one limit, `max_calls`, and each can have its own address and key in `LAWCHECK_REVIEWER_ENDPOINT_<NAME>` and `LAWCHECK_REVIEWER_KEY_<NAME>` (`lawcheck docs config`). A config with one `reviewer:` works as before, and recorded passes stay valid. Lawcheck 0.2.0 stops on `reviewers`, so update it everywhere before you write names.
 - `data` at the top of the law adds your own endings to the list of data files, such as `data: [".avsc"]`, so `lawcheck check` no longer warns with `uses-not-read` for them (`lawcheck docs law`). `.prisma` is now on the built-in list.
 - A law that names a newer version in `lawcheck:` and holds a key or a value that your Lawcheck does not know now tells you to update, in `check`, `explain` and `doctor`.
 - `lawcheck check` prints a note when a law uses something newer than the number it names, and says which number to write. A law that says 0.1.0 and uses `scope` or `language` gets the note.

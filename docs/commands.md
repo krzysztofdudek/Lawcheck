@@ -261,7 +261,7 @@ A ref that names no commit, or a commit with no `.lawcheck/law.yaml` at the plac
 
 ### --review
 
-With `--review`, Lawcheck asks the reviewer about each pair of a file and a reviewer rule that has no verdict and no cached failure. Lawcheck records each pass in `.lawcheck/verdicts` ([Reviewer rules](reviewer-rules.md)). Before the first call, it prints `lawcheck: N reviewer calls to <provider>` on standard error.
+With `--review`, Lawcheck asks the reviewer about each pair of a file and a reviewer rule that has no verdict and no cached failure. Lawcheck records each pass in `.lawcheck/verdicts` ([Reviewer rules](reviewer-rules.md)). Before the first call, it prints `lawcheck: N reviewer calls to <provider>` on standard error. With [several reviewers](config.md#several-reviewers) it prints one such line for each, with its name, as in `lawcheck: 3 reviewer calls to claude-code (careful)`.
 
 ### --again
 
@@ -541,7 +541,7 @@ Each check ends as `ok`, `note`, `fail` or `skip`. A check shows `skip`, with `n
 
 ### --reviewer
 
-`--reviewer` sends the reviewer one small test request, whose prompt asks for a pass. The `reviewer` check then fails in three cases:
+`--reviewer` sends the reviewer one small test request, whose prompt asks for a pass. With [several reviewers](config.md#several-reviewers) it sends one to each name that a reviewer rule uses, and the `reviewer` check names each of them. The `reviewer` check then fails in three cases:
 
 - `.lawcheck/config.yaml` sets no reviewer;
 - Lawcheck cannot reach the reviewer;
