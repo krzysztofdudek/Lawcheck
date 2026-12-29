@@ -63,10 +63,17 @@ test('test 2613: a law that uses something newer than its number is told to rais
     edit(s, '    status: advisory\n', '    status: advisory\n    scope: files\n');
     const run = await check(s);
     assert.ok(
-      run.stdout.includes("note: the law uses the key 'data' and the key 'scope', new in 0.3.0, and says 0.1.0; raise the number after lawcheck: in .lawcheck/law.yaml to 0.3.0, so that an older Lawcheck says to update\n"),
+      run.stdout.includes("note: the law uses the key 'data', new in 0.3.0, and the key 'scope', new in 0.2.0, and says 0.1.0; raise the number after lawcheck: in .lawcheck/law.yaml to 0.3.0, so that an older Lawcheck says to update\n"),
       run.stdout,
     );
     edit(s, 'lawcheck: 0.1.0\n', 'lawcheck: 0.3.0\n');
     assert.ok(!(await check(s)).stdout.includes('raise the number'));
+  });
+});
+
+test('test 2614: a brace that holds ** is told as new in 0.2.0', async () => {
+  await withSample(async (s) => {
+    edit(s, 'paths: ["tools/**/*.{mjs,js}"]', 'paths: ["tools/{**,none}/*.{mjs,js}"]');
+    assert.match((await check(s)).stdout, /^note: the law uses a '\/' or a '\*\*' inside a brace of a pattern, new in 0\.2\.0, and says 0\.1\.0;/m);
   });
 });

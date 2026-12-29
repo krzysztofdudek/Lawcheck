@@ -109,16 +109,28 @@ export function olderLine(rules: string[]): string | null {
 }
 
 export function raiseLine({ to, uses }: Raise, written: string): string {
-  return `note: the law uses ${uses.join(' and ')}, new in ${to}, and says ${written}; raise the number after lawcheck: in .lawcheck/law.yaml to ${to}, so that an older Lawcheck says to update`;
+  const things = uses.map(({ what, since }) => `${what}, new in ${since}`).join(', and ');
+  return `note: the law uses ${things}, and says ${written}; raise the number after lawcheck: in .lawcheck/law.yaml to ${to}, so that an older Lawcheck says to update`;
+}
+
+function lostLine({ from, files, lacks, more }: Looser, shown: Shown): string {
+  const rules = lacks.length === 0 ? [] : [`the ${lacks.length === 1 ? 'rule' : 'rules'} ${lacks.join(', ')}`];
+  const lost = [...rules, ...(more === 'any' ? ['the may_use list'] : [])];
+  const holds = lost.length === 1 && lacks.length < 2 ? 'holds' : 'hold';
+  return `note: no type takes ${filesText(files, shown)} now, which the law of the base gave to ${from}: ${lost.join(' and ')} no longer ${holds} there`;
+}
+
+function looserLine(move: Looser, shown: Shown): string {
+  const { to, from, files, lacks, more } = move;
+  if (to === null) return lostLine(move, shown);
+  const rules = lacks.length === 0 ? [] : [`lacks the ${lacks.length === 1 ? 'rule' : 'rules'} ${lacks.join(', ')}`];
+  const uses = more === 'any' ? ['may use any file'] : more.length === 0 ? [] : [`may also use ${more.join(', ')}`];
+  const taken = `${filesText(files, shown)}, which the law of the base gave to ${from}`;
+  return `note: the type ${to} takes ${taken}: it ${[...rules, ...uses].join(' and ')}`;
 }
 
 export function looserLines(moves: Looser[] | 'unreadable', shown: Shown): string[] {
   if (moves === 'unreadable') return ['note: Lawcheck cannot read the law of the base, so it cannot say whether this change gives files a looser type'];
-  const lines = moves.map(({ to, from, files, lacks, more }) => {
-    const rules = lacks.length === 0 ? [] : [`lacks the ${lacks.length === 1 ? 'rule' : 'rules'} ${lacks.join(', ')}`];
-    const uses = more === 'any' ? ['may use any file'] : more.length === 0 ? [] : [`may also use ${more.join(', ')}`];
-    const taken = `${filesText(files, shown)}, which the law of the base gave to ${from}`;
-    return `note: the type ${to} takes ${taken}: it ${[...rules, ...uses].join(' and ')}`;
-  });
+  const lines = moves.map((move) => looserLine(move, shown));
   return firstRules(lines, (count) => `note: ${plural(count, 'more type change')} ${count === 1 ? 'gives' : 'give'} files a looser type`);
 }

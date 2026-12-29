@@ -4,7 +4,8 @@ import { allows, listInForce } from './may-use.js';
 import type { TypedFile } from './typing.js';
 
 export interface Looser {
-  to: string;
+  // Null for files that no type takes now.
+  to: string | null;
   from: string;
   files: string[];
   // The rules the type of the base held and this one does not.
@@ -16,6 +17,8 @@ export interface Looser {
 export interface Typings {
   before: { law: Law; typed: TypedFile[] };
   after: { law: Law; typed: TypedFile[] };
+  // The files that have no type now and about which the run already says so.
+  told: (path: string) => boolean;
 }
 
 // The types the law of the base gave the files that a type or one below it holds now. Kept for each id, since many types share the ids of a list.
@@ -46,6 +49,22 @@ function wider(old: TypeDef, now: TypeDef, { before, after }: Typings, heldOf: R
   });
 }
 
+// The files of one type of the base that no type takes now, and so keep none of its rules and no list.
+function lostMoves({ before, after, told }: Typings): Looser[] {
+  const typed = new Set(after.typed.map(({ path }) => path));
+  const moves = new Map<string, Looser>();
+  for (const { path, type, rules } of before.typed) {
+    if (typed.has(path) || told(path)) continue;
+    const lacks = rules.filter((rule) => after.law.rules.has(rule));
+    const more = listInForce(type) === null ? [] : 'any';
+    if (lacks.length === 0 && more.length === 0) continue;
+    const move = moves.get(type.id) ?? { to: null, from: type.id, files: [], lacks, more };
+    moves.set(type.id, move);
+    move.files.push(path);
+  }
+  return [...moves.values()];
+}
+
 // The files that the law of the base gave one type and the law of the change gives another that keeps less of them.
 export function looserMoves(typings: Typings): Looser[] {
   const { before, after } = typings;
@@ -67,6 +86,7 @@ export function looserMoves(typings: Typings): Looser[] {
     moves.set(key, move);
     move.files.push(path);
   }
-  const sorted = [...moves.values()].map((move) => ({ ...move, files: move.files.sort(comparePaths) }));
-  return sorted.sort((a, b) => comparePaths(a.to, b.to) || comparePaths(a.from, b.from));
+  const all = [...moves.values(), ...lostMoves(typings)];
+  const sorted = all.map((move) => ({ ...move, files: move.files.sort(comparePaths) }));
+  return sorted.sort((a, b) => comparePaths(a.to ?? '', b.to ?? '') || comparePaths(a.from, b.from));
 }

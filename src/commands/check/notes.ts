@@ -69,7 +69,9 @@ function lawNotes(tools: RunTools, report: Report, { options, front, change: { b
     report.lawChanges = told;
     notes.push(lawEditedLine(told, lawFrom));
   }
-  const looser = fork === null || !changed.has(LAW) ? null : looserThanBase(tools, { root, fork, files, read: front.read });
+  // Under --law-from the law of the base judges, and its required folders say nothing of the new ones.
+  const reports = (path: string) => lawFrom === null && (full || changed.has(path));
+  const looser = fork === null || !changed.has(LAW) ? null : looserThanBase(tools, { root, fork, files, read: front.read, reports });
   return looser === null ? notes : [...notes, ...looserLines(looser, shownWith(tools.hide))];
 }
 

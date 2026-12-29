@@ -15,14 +15,15 @@ export function newerThings(unknowns: Unknown[], written: string | null, running
   return written !== null && isNewer(written, running) ? unknowns : [];
 }
 
-const SLASH_IN_BRACE = /\{[^{}]*\/[^{}]*\}/;
+// 0.1.0 matched a brace inside one segment, and refused these two in it.
+const ACROSS_SEGMENTS = /\{[^{}]*(\/|\*\*)[^{}]*\}/;
 
 function anyType(types: TypeDef[], holds: (type: TypeDef) => boolean): boolean {
   return types.some((type) => holds(type) || anyType(type.types, holds));
 }
 
-function slashInBrace({ required, ignored, types }: Law): boolean {
-  const holds = (patterns: string[]) => patterns.some((pattern) => SLASH_IN_BRACE.test(pattern));
+function acrossSegments({ required, ignored, types }: Law): boolean {
+  const holds = (patterns: string[]) => patterns.some((pattern) => ACROSS_SEGMENTS.test(pattern));
   return holds(required.patterns) || holds(ignored.patterns) || anyType(types, (type) => holds(type.paths));
 }
 
@@ -31,16 +32,16 @@ const ADDED: { since: string; what: string; used: (law: Law) => boolean }[] = [
   { since: '0.3.0', what: "the key 'data'", used: (law) => law.data !== null },
   { since: '0.2.0', what: "the key 'scope'", used: (law) => [...law.rules.values()].some((rule) => rule.scopeLine !== null) },
   { since: '0.2.0', what: "the key 'language'", used: (law) => anyType(law.types, (type) => type.language !== null) },
-  { since: '0.2.0', what: "a '/' inside a brace of a pattern", used: slashInBrace },
+  { since: '0.2.0', what: "a '/' or a '**' inside a brace of a pattern", used: acrossSegments },
 ];
 
 export interface Raise {
   to: string;
-  uses: string[];
+  uses: { what: string; since: string }[];
 }
 
 export function raiseOf(law: Law): Raise | null {
   const newer = ADDED.filter(({ since, used }) => isNewer(since, law.version) && used(law));
   const [first] = newer;
-  return first === undefined ? null : { to: first.since, uses: newer.map(({ what }) => what) };
+  return first === undefined ? null : { to: first.since, uses: newer.map(({ what, since }) => ({ what, since })) };
 }

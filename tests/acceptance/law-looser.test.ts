@@ -60,3 +60,24 @@ test('test 2623: a law of the base that cannot be read is said, and only when th
     assert.match((await check(s)).stdout, /^note: Lawcheck cannot read the law of the base, so it cannot say whether this change gives files a looser type$/m);
   });
 });
+
+test('test 2624: files that no type takes any more are told with the type they had and what no longer holds, unless required or ignored says it', async () => {
+  const lose = (s: string) => edit(s, 'paths: ["src/**/*.ts", "!src/**/*.d.ts"]', 'paths: ["src/cli/**"]');
+  await withSample(async (s) => {
+    lose(s);
+    const run = await check(s);
+    assert.ok(run.stdout.includes('note: no type takes '), run.stdout);
+    assert.match(run.stdout, /, which the law of the base gave to library: the rules [^\n]*no-console[^\n]* no longer hold there$/m);
+    assert.equal(run.code, 0, run.stdout);
+  });
+  await withSample(async (s) => {
+    edit(s, 'lawcheck: 0.1.0\n', 'lawcheck: 0.1.0\nignored: ["src/core/**"]\n');
+    assert.ok(!(await check(s)).stdout.includes('no type takes'));
+  });
+  await withSample(async (s) => {
+    edit(s, 'lawcheck: 0.1.0\n', 'lawcheck: 0.1.0\nrequired: ["src/core/**"]\n');
+    lose(s);
+    assert.ok((await check(s)).stdout.includes('no type takes'), 'an unchanged file is not reported by required in a plain check');
+    assert.ok(!(await check(s, '--base', 'main', '--full')).stdout.includes('no type takes'));
+  });
+});

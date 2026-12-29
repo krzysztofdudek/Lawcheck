@@ -82,7 +82,7 @@ types:
 
 A law with a higher number than the Lawcheck that runs it works as any other when that Lawcheck can read all of it. When the law holds a key or a value that the Lawcheck does not know, `check`, `explain` and `doctor` stop with `law-invalid` and say to update: `this Lawcheck, 0.3.0, does not know 'scope'; the law is written for 0.4.0`.
 
-That message needs a true number. When a law uses something newer than its number, `lawcheck check` says so in a note and names the version to write. These came after 0.1.0: `scope`, `language` and a `/` inside a brace of a pattern in 0.2.0, and `data` in 0.3.0.
+That message needs a true number. When a law uses something newer than its number, `lawcheck check` says so in a note and names the version to write. These came after 0.1.0: `scope`, `language` and a `/` or a `**` inside a brace of a pattern in 0.2.0, and `data` in 0.3.0.
 
 ## data
 
