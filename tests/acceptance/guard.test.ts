@@ -49,7 +49,11 @@ const commit = (repo: string, bin: string): { status: number | null; output: str
 };
 
 const guard = (cwd: string, args: string[] = [], writes: (string | RegExp)[] = []): Promise<Run> => lawcheck(cwd, ['guard', ...args], {}, { expect: { writes } });
-const switchOn = (cwd: string, place = 'commit'): Promise<Run> => guard(cwd, [place], place === 'commit' ? HOOK_FILES : ['.githooks/pre-push', ATTRIBUTES, '.githooks/', CONFIG]);
+async function switchOn(cwd: string, place = 'commit'): Promise<Run> {
+  const run = await guard(cwd, [place], place === 'commit' ? HOOK_FILES : ['.githooks/pre-push', ATTRIBUTES, '.githooks/', CONFIG]);
+  assert.equal(run.code, 0, run.stdout);
+  return run;
+}
 
 const head = (text: string): string => text.split('\n')[0]!;
 const hooksPath = (repo: string): string => spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], { cwd: repo, env: GIT_ENV, encoding: 'utf8' }).stdout.trim();
@@ -118,12 +122,11 @@ test('test 2712: a second run writes nothing and says the hook runs already, and
     await switchOn(repo);
     const again = await guard(repo, ['commit']);
     assert.equal(again.stdout, `lawcheck: each commit runs lawcheck check already, by ${PRE_COMMIT}\n`);
-    const run = gitIn(repo, join(dir, 'empty'), 'commit', '-q', '--allow-empty', '-m', 'x');
-    const found = spawnSync('sh', ['-c', 'command -v lawcheck'], { env: GIT_ENV });
-    if (found.status !== 0) {
-      assert.notEqual(run.status, 0, run.output);
-      assert.match(run.output, /lawcheck/);
-    }
+    // A PATH with no lawcheck on it, as on a machine that never installed it.
+    const path = (GIT_ENV.PATH ?? '').split(delimiter).filter((folder) => !['lawcheck', 'lawcheck.cmd'].some((name) => existsSync(join(folder, name))));
+    const run = spawnSync('git', ['commit', '-q', '--allow-empty', '-m', 'x'], { cwd: repo, env: { ...GIT_ENV, PATH: path.join(delimiter) }, encoding: 'utf8' });
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /lawcheck/);
   }));
 
 test('test 2713: the push hook checks a pushed branch and skips a tag and a deletion', () =>
@@ -137,7 +140,7 @@ test('test 2713: the push hook checks a pushed branch and skips a tag and a dele
     await switchOn(repo, 'push');
     git(repo, 'tag', 'v1');
     append(repo, 'src/core/a.ts', BREACH);
-    git(repo, 'commit', '-q', '-am', 'breach');
+    git(repo, 'commit', '-q', '--no-verify', '-am', 'breach');
     assert.equal(gitIn(repo, bin, 'push', '-q', 'origin', 'v1').status, 0);
     assert.equal(gitIn(repo, bin, 'push', '-q', 'origin', ':gone').status, 0);
     const pushed = gitIn(repo, bin, 'push', '-q', 'origin', 'main');
@@ -152,7 +155,7 @@ test('test 2714: in a second clone doctor notes the hook git does not read, and 
     await switchOn(repo);
     git(repo, 'add', ATTRIBUTES);
     git(repo, 'add', '--chmod=+x', PRE_COMMIT);
-    git(repo, 'commit', '-q', '-m', 'guard');
+    git(repo, 'commit', '-q', '--no-verify', '-m', 'guard');
     const clone = join(dir, 'clone');
     git(dir, 'clone', '-q', repo, clone);
     const doctor = await lawcheck(clone, ['doctor']);
@@ -238,7 +241,7 @@ test('test 2718: a law below the top, in a folder with a space, guards a commit 
     const bin = shim(dir);
     const repo = newRepository(dir, Object.fromEntries(Object.entries(RULES).map(([path, text]) => [`my app/${path}`, text])));
     const law = join(repo, 'my app');
-    await guard(law, ['commit'], HOOK_FILES);
+    assert.equal((await guard(law, ['commit'], HOOK_FILES)).code, 0);
     assert.match(read(repo, PRE_COMMIT), /^unset GIT_DIR GIT_WORK_TREE\ncd 'my app' \|\| exit 1$/m);
     git(repo, 'add', ATTRIBUTES);
     git(repo, 'add', '--chmod=+x', PRE_COMMIT);
@@ -261,7 +264,7 @@ test('test 2719: the lines a second law gets, pasted after the hook of the first
     await switchOn(repo);
     git(repo, 'add', ATTRIBUTES);
     git(repo, 'add', '--chmod=+x', PRE_COMMIT);
-    git(repo, 'commit', '-q', '-m', 'guard');
+    git(repo, 'commit', '-q', '--no-verify', '-m', 'guard');
     const web = join(repo, 'web');
     const shown = await guard(web, ['commit']);
     assert.equal(shown.code, 2);
