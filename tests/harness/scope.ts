@@ -157,7 +157,8 @@ function repositoryProblems(top: string, git: GitState, writes: (string | RegExp
   const folders = changes.paths
     .filter((path) => path.endsWith('/'))
     .filter((dir) => !allowed(dir, writes) && !files.some((file) => file.startsWith(dir) && allowed(file, writes)));
-  const parts = [...changes.parts, ...unexpected, ...folders];
+  // A command that sets a setting of git writes .git/config, which only a test that names it lets through.
+  const parts = [...changes.parts.filter((path) => !allowed(path, writes)), ...unexpected, ...folders];
   return parts.length > 0 ? [['harness-7', `the run changed ${parts.slice(0, 10).join(', ')} in ${top}`]] : [];
 }
 

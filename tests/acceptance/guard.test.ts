@@ -381,7 +381,8 @@ test('test 2731: the step of the written workflow, run as GitHub runs it for a p
     const bin = shim(dir, 'npx');
     write(dir, 'bin/npx', `#!/bin/sh\nshift 2\nexec "${process.execPath}" "${CLI}" "$@"\n`);
     const repo = repository(join(dir, 'r'), NPM);
-    await guard(repo, ['ci', '--law', 'both', '--on', 'github'], [WORKFLOW, '.github/']);
+    const wrote = await guard(repo, ['ci', '--law', 'both', '--on', 'github'], [WORKFLOW, '.github/']);
+    assert.equal(head(wrote.stdout), 'lawcheck: each pull request now runs lawcheck check, by its own law and by the law of its base');
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'ci');
     const clone = join(dir, 'clone');
