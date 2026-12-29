@@ -20,10 +20,13 @@ export const SIGN_IN_VARIABLES: Record<string, string[]> = {
     'COPILOT_PROVIDER_API_KEY_COMMAND',
     'COPILOT_PROVIDER_BEARER_TOKEN',
   ],
+  agy: ['GEMINI_API_KEY'],
 };
 
 function hiddenFrom(program: string): string[] {
-  return [...LAWCHECK_VARIABLES, ...Object.entries(SIGN_IN_VARIABLES).flatMap(([name, variables]) => (name === program ? [] : variables))];
+  const own = SIGN_IN_VARIABLES[program] ?? [];
+  const others = Object.values(SIGN_IN_VARIABLES).flat().filter((name) => !own.includes(name));
+  return [...LAWCHECK_VARIABLES, ...others];
 }
 
 export function programEnv(env: Env, program: string, platform: NodeJS.Platform = process.platform): Env {

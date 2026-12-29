@@ -103,7 +103,7 @@ Lawcheck can check before the pull request exists, when the agent runs `lawcheck
 
 A reviewer rule needs a model. `lawcheck check --review` asks the model once for each file and each rule that binds it. You commit `.lawcheck/verdicts`, where Lawcheck records each pass as a [verdict](concepts.md#verdict). A later check reads the pass in place of a call. Lawcheck sends the file again only after the file, the rule, its `why` or its `context` changes. CI reads the committed verdicts, with no model and no key. When a changed file has no recorded pass of an enforced reviewer rule, CI fails the job with the error `not-reviewed`. You run `lawcheck check --review` before the push ([CI and git hooks](ci.md)).
 
-Lawcheck sends code only to a model you ask to judge a reviewer rule, with `--review` or `lawcheck try`. The code goes to the one of nine providers you name. With the provider `ollama`, Lawcheck sends it to a server on your own machine by default ([Reviewers and keys](providers.md)).
+Lawcheck sends code only to a model you ask to judge a reviewer rule, with `--review` or `lawcheck try`. The code goes to the one of ten providers you name. With the provider `ollama`, Lawcheck sends it to a server on your own machine by default ([Reviewers and keys](providers.md)).
 
 A script rule is code of your own repository. When Lawcheck runs one, the rule can read any file under the [root](concepts.md#law) of the law ([Script rules](script-rules.md)). A script rule cannot open a network connection.
 

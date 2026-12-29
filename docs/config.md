@@ -23,16 +23,16 @@ Write it as one line, such as `base: origin/develop`, in a repository whose chan
 
 ## reviewer
 
-The five providers that call a model over HTTP are `anthropic`, `openai`, `google`, `openai-compatible` and `ollama`. The other four are programs that Lawcheck starts: `claude-code`, `codex`, `gemini-cli` and `copilot-cli`.
+The five providers that call a model over HTTP are `anthropic`, `openai`, `google`, `openai-compatible` and `ollama`. The other five are programs that Lawcheck starts: `claude-code`, `codex`, `gemini-cli`, `copilot-cli` and `antigravity-cli`.
 
 | Key | Value | Default |
 |---|---|---|
-| `provider` | `anthropic`, `openai`, `google`, `openai-compatible`, `ollama`, `claude-code`, `codex`, `gemini-cli` or `copilot-cli` (`lawcheck docs providers`) | none: no reviewer |
-| `model` | a non-empty string of at most 256 characters with no control character | required for the five HTTP providers; without it the four programs run their own default |
-| `timeout` | an integer of seconds, from 1 to 86400, for one call | 60; 300 for `ollama` and the four programs |
-| `temperature` | a number, at least 0 | none is sent, so the model runs at its own; 0 for `ollama`; the four programs take none |
+| `provider` | `anthropic`, `openai`, `google`, `openai-compatible`, `ollama`, `claude-code`, `codex`, `gemini-cli`, `copilot-cli` or `antigravity-cli` (`lawcheck docs providers`) | none: no reviewer |
+| `model` | a non-empty string of at most 256 characters with no control character | required for the five HTTP providers; without it the five programs run their own default |
+| `timeout` | an integer of seconds, from 1 to 86400, for one call | 60; 300 for `ollama` and the five programs |
+| `temperature` | a number, at least 0 | none is sent, so the model runs at its own; 0 for `ollama`; the five programs take none |
 | `max_chars` | an integer, at least 1: the largest prompt sent, in characters | 50000 |
-| `parallel` | an integer, at least 1: requests in flight at once | 4; 1 for the four programs |
+| `parallel` | an integer, at least 1: requests in flight at once | 4; 1 for the five programs |
 | `max_calls` | an integer, at least 0: the most requests one run sends, a request sent again included | 100 |
 
 This file sets every key:
@@ -104,7 +104,7 @@ reviewer:
   endpoint: https://example.com/v1
 ```
 
-The third case is a temperature for one of the four programs. Each program runs at its own temperature:
+The third case is a temperature for one of the five programs. Each program runs at its own temperature:
 
 ```text
 reviewer:
@@ -211,7 +211,7 @@ Under `--law-from`, Lawcheck takes `.lawcheck/config.yaml` from the commit. The 
 | `ANTHROPIC_AUTH_TOKEN` | passes it to `claude` |
 | `CLAUDE_CODE_OAUTH_TOKEN` | passes it to `claude` |
 | `CODEX_API_KEY` | passes it to `codex` |
-| `GEMINI_API_KEY` | passes it to `gemini` |
+| `GEMINI_API_KEY` | passes it to `gemini` and to `agy` |
 | `COPILOT_GITHUB_TOKEN` | passes it to `copilot` |
 | `GH_TOKEN` | passes it to `copilot` |
 | `GITHUB_TOKEN` | passes it to `copilot` |

@@ -176,7 +176,8 @@
     "tests/acceptance/plugin-codex.test.ts",
     "tests/acceptance/plugin-copilot.test.ts",
     "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts"
+    "tests/environments/hook-shapes.test.ts",
+    "tests/acceptance/plugin-antigravity.test.ts"
   ],
   "plugin/hooks/lib/lawcheck.mjs": [
     "tests/acceptance/plugin.test.ts",
@@ -232,7 +233,8 @@
     "tests/acceptance/plugin-codex.test.ts",
     "tests/acceptance/plugin-copilot.test.ts",
     "tests/acceptance/plugin-cursor.test.ts",
-    "tests/environments/hook-shapes.test.ts"
+    "tests/environments/hook-shapes.test.ts",
+    "tests/acceptance/plugin-antigravity.test.ts"
   ],
   "plugin/hooks/lib/text.mjs": [
     "tests/acceptance/plugin.test.ts",
@@ -792,7 +794,8 @@
     "tests/acceptance/claude-code.test.ts",
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
-    "tests/unit/providers-index.test.ts"
+    "tests/unit/providers-index.test.ts",
+    "tests/acceptance/antigravity.test.ts"
   ],
   "src/adapters/providers/ollama.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -840,7 +843,8 @@
     "tests/acceptance/claude-code.test.ts",
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
-    "tests/unit/providers-program.test.ts"
+    "tests/unit/providers-program.test.ts",
+    "tests/acceptance/antigravity.test.ts"
   ],
   "src/adapters/providers/program-environment.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -852,7 +856,8 @@
     "tests/acceptance/claude-code.test.ts",
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
-    "tests/unit/providers-program.test.ts"
+    "tests/unit/providers-program.test.ts",
+    "tests/acceptance/antigravity.test.ts"
   ],
   "src/adapters/providers/program.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -864,7 +869,8 @@
     "tests/acceptance/claude-code.test.ts",
     "tests/acceptance/guard-killed.test.ts",
     "tests/acceptance/guard-ids.test.ts",
-    "tests/unit/providers-program.test.ts"
+    "tests/unit/providers-program.test.ts",
+    "tests/acceptance/antigravity.test.ts"
   ],
   "src/adapters/readers/installed.ts": [
     "tests/acceptance/languages.test.ts"
@@ -2397,7 +2403,8 @@
     "tests/limits/sizes.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/config.test.ts",
-    "tests/unit/limit-and-counts.test.ts"
+    "tests/unit/limit-and-counts.test.ts",
+    "tests/acceptance/antigravity.test.ts"
   ],
   "src/core/settings/values.ts": [
     "tests/acceptance/http-providers.test.ts",
@@ -3383,5 +3390,9 @@
   ],
   "src/work.ts": [
     "tests/limits/signals.test.ts"
+  ],
+  "src/adapters/providers/antigravity-cli.ts": [
+    "tests/acceptance/antigravity.test.ts",
+    "tests/unit/antigravity-cli.test.ts"
   ]
 }

@@ -2,7 +2,7 @@
 
 Gemini CLI and other coding agents work with Lawcheck through one line in their instructions file. That line tells the agent to run `lawcheck prime` at the start of every session. The text that `lawcheck prime` prints is the primer. The primer says how to work with the [law](concepts.md#law) and names no type and no rule of it. It tells the agent to run `lawcheck explain <path>` before it changes a file, and `lawcheck check` after each change.
 
-Lawcheck has a plugin for Claude Code, Codex and GitHub Copilot CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With every agent, Lawcheck checks an edit only when the agent runs `lawcheck check`.
+Lawcheck has a plugin for Claude Code, Codex, GitHub Copilot CLI and Antigravity CLI ([Lawcheck in Claude Code](claude-code.md), [Lawcheck in Codex](codex-cli.md), [Lawcheck in GitHub Copilot CLI](copilot-cli.md), [Lawcheck in Antigravity CLI](antigravity.md)). Cursor loads the one of Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). With every agent, Lawcheck checks an edit only when the agent runs `lawcheck check`.
 
 The outputs below come from a repository with this law. Its [script rule](concepts.md#script-rule) `no-console` is the rule of [The first type and the first rule](first-law.md):
 

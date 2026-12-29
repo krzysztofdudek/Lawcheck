@@ -1,4 +1,4 @@
-export const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama', 'claude-code', 'codex', 'gemini-cli', 'copilot-cli'] as const;
+export const PROVIDERS = ['anthropic', 'openai', 'google', 'openai-compatible', 'ollama', 'claude-code', 'codex', 'gemini-cli', 'copilot-cli', 'antigravity-cli'] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
 
 export const PROGRAM_PROVIDERS: Partial<Record<ProviderName, string>> = {
@@ -6,6 +6,7 @@ export const PROGRAM_PROVIDERS: Partial<Record<ProviderName, string>> = {
   codex: 'codex',
   'gemini-cli': 'gemini',
   'copilot-cli': 'copilot',
+  'antigravity-cli': 'agy',
 };
 
 export const TOP_KEYS = ['reviewer', 'runner', 'base', 'memory'];

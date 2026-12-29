@@ -536,6 +536,38 @@
     "killedBy": "test 406: the arguments: codex exec with its tools off, the model only when set, and the prompt on standard input"
   },
   {
+    "id": "agy-agent-no-tools",
+    "promise": "test 2680",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "tools: []\n",
+    "replace": "tools: [run_command]\n",
+    "killedBy": "test 2680: the arguments, the agent file and the settings file, byte for byte, and the prompt as one line of JSON"
+  },
+  {
+    "id": "agy-tool-step-passes",
+    "promise": "test 2681",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "return did === null ? null : tripped(did, from);",
+    "replace": "return null;",
+    "killedBy": "test 2681: the answer is the response of a successful result, and a tool step anywhere refuses it"
+  },
+  {
+    "id": "agy-unknown-step-passes",
+    "promise": "test 2690",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "['user_input', 'agent_response', 'error_message'];",
+    "replace": "['user_input', 'agent_response', 'error_message', 'finish', 'unknown'];",
+    "killedBy": "test 2690: a step of any type but the three of a review without a tool refuses the answer: finish, unknown and a type agy does not have"
+  },
+  {
+    "id": "agy-unreadable-line-passes",
+    "promise": "test 2691",
+    "file": "src/adapters/providers/antigravity-cli.ts",
+    "find": "if (event === null) return 'printed a line that cannot be read';",
+    "replace": "if (event === null) return null;",
+    "killedBy": "test 2691: an event of a type agy does not have, or a line that is no event, refuses the answer"
+  },
+  {
     "id": "gemini-policy-denies",
     "promise": "test 407",
     "file": "src/adapters/providers/gemini-cli.ts",

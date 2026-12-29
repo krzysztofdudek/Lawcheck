@@ -17,7 +17,7 @@ The plugin runs on Linux, macOS and Windows. It needs `node` on the `PATH`.
 
 A hook is a command that Claude Code runs at an event. The plugin has one, at the start of a session ([SessionStart](#sessionstart)). It runs Lawcheck on your machine. With a `runner` setting other than `global`, the package manager starts Lawcheck from the repository's own files. These files can name a program of the repository, such as `yarnPath` in `.yarnrc.yml` or a committed `node_modules/.bin/lawcheck`. The hook then runs the program that those files name. Use the plugin only in a repository whose code you would run yourself.
 
-The same plugin works in Codex ([Lawcheck in Codex](codex-cli.md)) and in GitHub Copilot CLI ([Lawcheck in GitHub Copilot CLI](copilot-cli.md)). The output of a hook in Copilot CLI has no field for a message to you. The plugin therefore asks the agent to pass its message on to you.
+The same plugin works in Codex ([Lawcheck in Codex](codex-cli.md)), in GitHub Copilot CLI ([Lawcheck in GitHub Copilot CLI](copilot-cli.md)) and in Antigravity CLI ([Lawcheck in Antigravity CLI](antigravity.md)). The output of a hook in Copilot CLI has no field for a message to you. The plugin therefore asks the agent to pass its message on to you.
 
 Cursor loads the plugin for Claude Code through its support for Claude Code plugins. No session of Cursor has run it ([Lawcheck in Cursor](cursor.md)).
 

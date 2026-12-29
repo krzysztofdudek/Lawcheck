@@ -2,6 +2,7 @@ import type { Provider } from '../../core/review/provider.js';
 import type { ReviewerConfig } from '../../core/settings/settings.js';
 import type { Env } from '../processes/find-program.js';
 import { anthropic } from './anthropic.js';
+import { antigravityCli } from './antigravity-cli.js';
 import { claudeCode } from './claude-code.js';
 import { codex } from './codex.js';
 import { copilotCli } from './copilot-cli.js';
@@ -32,6 +33,8 @@ export function createProvider(config: ReviewerConfig, env: Env, run: OfRun): Pr
       return geminiCli(config, env, run);
     case 'copilot-cli':
       return copilotCli(config, env, run);
+    case 'antigravity-cli':
+      return antigravityCli(config, env, run);
     default:
       return null;
   }

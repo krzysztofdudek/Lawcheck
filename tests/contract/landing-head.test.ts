@@ -290,7 +290,7 @@ test('test 1512: llms.txt of the landing page says what Lawcheck is, how to inst
   assert.equal(plain(/<p class="is">([\s\S]*?)<\/p>/.exec(page)![1]!), shown.head.definition, 'the page shows the sentence');
   assert.equal(page.split(JSON.stringify(shown.head.definition)).length - 1, 2, 'the data gives the sentence for the site and for the tool');
   assert.ok(text.includes('\n```\nnpm install --global lawcheck\n```\n'), text);
-  for (const agent of ['Claude Code', 'Codex', 'Copilot CLI', 'Another agent']) assert.ok(text.includes(`\n### ${agent}\n`), agent);
+  for (const agent of ['Claude Code', 'Codex', 'Copilot CLI', 'Antigravity CLI', 'Another agent']) assert.ok(text.includes(`\n### ${agent}\n`), agent);
   for (const link of ['https://chrisdudek.com/toolbox/lawcheck/docs', 'https://github.com/krzysztofdudek/Lawcheck', 'https://www.npmjs.com/package/lawcheck', 'https://github.com/krzysztofdudek/Lawcheck/issues']) assert.ok(text.includes(`](${link})\n`), link);
   assert.deepEqual(llmsProblems(text.replace(/\n- \[Report a problem\][^\n]*/, ''), shown), ['llms.txt does not link Report a problem at https://github.com/krzysztofdudek/Lawcheck/issues']);
   assert.deepEqual(llmsProblems(text.replace('## Documentation: rules', '## Rules'), shown), ['llms.txt lists the documentation in 3 groups with pages, not in at least 4']);

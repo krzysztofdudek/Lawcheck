@@ -19,7 +19,7 @@ const ENDINGS: Record<string, RegExp> = {
 const LAW = '.lawcheck/law.yaml';
 const CONFIG = '.lawcheck/config.yaml';
 
-const TYPED = /^(\$|npm|claude|codex|copilot) /;
+const TYPED = /^(\$|npm|claude|codex|copilot|agy) /;
 // The name of a skill, which a reader types to the agent and not to a shell.
 const ASKED = /^[/$]\w+:/;
 const PRINTED = /^(usage|note|ok|lawcheck|Lawcheck)(: | {2})|^\S+:\d+ {2}(error|warning)\[/;

@@ -52,7 +52,7 @@ types:
 | an API key of Anthropic, OpenAI or Google | `anthropic`, `openai` or `google` | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GOOGLE_API_KEY` in the environment |
 | a model on your own machine, served by Ollama | `ollama` | none |
 | another server that answers chat completions as OpenAI does | `openai-compatible`, with its address in `LAWCHECK_REVIEWER_ENDPOINT` | `LAWCHECK_REVIEWER_KEY` in the environment, when the server needs a key |
-| Claude Code, Codex, Gemini CLI or Copilot CLI, signed in | `claude-code`, `codex`, `gemini-cli` or `copilot-cli` | the program's own sign-in |
+| Claude Code, Codex, Gemini CLI, Copilot CLI or Antigravity CLI, signed in | `claude-code`, `codex`, `gemini-cli`, `copilot-cli` or `antigravity-cli` | the program's own sign-in |
 
 These steps use Ollama. Lawcheck calls it on `localhost:11434`, or at the address in `LAWCHECK_REVIEWER_ENDPOINT`. Create `.lawcheck/config.yaml`, with the name of a model that the Ollama server has downloaded (`ollama pull`):
 

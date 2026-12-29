@@ -72,6 +72,11 @@
     "description": "The Lawcheck plugin for Codex CLI tells the agent at the start of every session how to work with your law. Install it, and let a git hook or CI check.",
     "related": ["ci", "agent-setup", "commands"]
   },
+  "antigravity": {
+    "title": "Architecture rules in Antigravity CLI",
+    "description": "The Lawcheck plugin for Antigravity CLI tells the agent at the start of a session how to work with your law. Install it in a terminal, then add a gate.",
+    "related": ["ci", "agent-setup", "commands"]
+  },
   "copilot-cli": {
     "title": "Architecture rules in GitHub Copilot CLI",
     "description": "The Lawcheck plugin for GitHub Copilot CLI tells the agent at the start of a session how to work with your law. Install it in a terminal, then add a gate.",
@@ -143,8 +148,8 @@
     "related": ["write-a-reviewer-rule", "files", "team"]
   },
   "providers": {
-    "title": "Reviewers and keys: the nine providers",
-    "description": "The nine providers that can run the model of a reviewer rule, from Anthropic and OpenAI to Ollama on your own machine, and where the key of each goes.",
+    "title": "Reviewers and keys: the ten providers",
+    "description": "The ten providers that can run the model of a reviewer rule, from Anthropic and OpenAI to Ollama on your own machine, and where the key of each goes.",
     "related": ["config", "write-a-reviewer-rule", "questions"]
   },
   "languages": {

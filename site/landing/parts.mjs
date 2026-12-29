@@ -68,7 +68,7 @@ const AHEAD = (version) =>
   `<p class="ahead">This page already describes the next release. The <a href="${GITHUB}/blob/main/CHANGELOG.md">changelog</a> lists under Unreleased what ${version} does not have.</p>`;
 
 export function factParts(shown) {
-  const { 'Claude Code': claude, Codex: codex, 'Copilot CLI': copilot, 'Another agent': other } = shown.agents;
+  const { 'Claude Code': claude, Codex: codex, 'Copilot CLI': copilot, 'Antigravity CLI': antigravity, 'Another agent': other } = shown.agents;
   return {
     ...exampleParts(shown.example),
     install: copied(shown.install, 'the install command'),
@@ -98,9 +98,11 @@ export function factParts(shown) {
     'llms:claude': claude.join('\n'),
     'llms:codex': codex.join('\n'),
     'llms:copilot': copilot.join('\n'),
+    'llms:antigravity': antigravity.join('\n'),
     'llms:other': other.join('\n'),
     'llms:codex-note': shown.notes.Codex,
     'llms:copilot-note': shown.notes['Copilot CLI'],
+    'llms:antigravity-note': shown.notes['Antigravity CLI'],
     'llms:setup': shown.setup,
     'llms:hook': shown.hook.join('\n'),
     definition: shown.head.definition,
