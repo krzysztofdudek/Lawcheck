@@ -29,7 +29,20 @@ export function judgedBy(context: CommandContext, repository: Repository): Judge
 }
 
 // The lock of the package manager picks the install line, as docs/ci.md gives them.
-export function installLines({ tools: { disk } }: CommandContext, { top, root }: Repository, { runner }: Launcher, version: string): { install: string[]; inLaw: boolean } {
+interface Installing {
+  repository: Repository;
+  launcher: Launcher;
+  version: string;
+}
+
+export interface Install {
+  install: string[];
+  // Whether it runs in the folder of the law, where the package.json that names lawcheck is.
+  inLaw: boolean;
+}
+
+export function installLines({ tools: { disk } }: CommandContext, asked: Installing): Install {
+  const { repository: { top, root }, launcher: { runner }, version } = asked;
   if (runner === 'global') return { install: [`npm install --global lawcheck@${version}`], inLaw: false };
   const atRoot = packageOf(disk, root);
   const inLaw = root !== top && atRoot !== null && namesLawcheck(atRoot);

@@ -64,13 +64,14 @@ function undoOf({ wrote, set }: Extract<Said, { kind: 'hooked' }>): string {
 
 function hookedLines(said: Extract<Said, { kind: 'hooked' }>): string[] {
   const { place, wrote, set, there, executable } = said;
-  const done = wrote.length === 0 ? `set git's ${HOOKS_PATH} to .githooks in this clone; ${there} was there` : `wrote ${listed(wrote)}${set ? `, and set git's ${HOOKS_PATH} to .githooks in this clone` : ''}`;
+  const told = `set git's ${HOOKS_PATH} to .githooks in this clone`;
+  const done = wrote.length === 0 ? `${told}; ${there} was there` : `wrote ${listed(wrote)}${set ? `, and ${told}` : ''}`;
   const clone = set && wrote.length > 0 ? ['', `Each other clone runs lawcheck guard ${place} once, because git copies no hook setting.`] : [];
   const mode = executable === null ? [] : [`note: git starts only a hook that can be executed: chmod +x ${executable}, and git update-index --chmod=+x ${executable}`];
   return [`lawcheck: ${EACH[place]} now runs lawcheck check`, done, ...clone, ...mode, `undo: ${undoOf(said)}`];
 }
 
-function nextOf(said: Said): string | null {
+function nextSaid(said: Said): string | null {
   if (said.kind === 'rows') return nextOfRows(said.rows);
   if (said.kind === 'idle') return said.fix;
   if (said.kind === 'hooked') return added(said.add, said.wrote);
@@ -93,11 +94,11 @@ function bodyOf(said: Said): string[] {
 }
 
 export function guardText(said: Said): string {
-  const next = nextOf(said);
+  const next = nextSaid(said);
   return [...bodyOf(said), ...(next === null ? [] : [...(said.kind === 'rows' ? [''] : []), `next: ${next}`])].join('\n') + '\n';
 }
 
-function placeOf(said: Said): Place | null {
+function placeSaid(said: Said): Place | null {
   if (said.kind === 'already' || said.kind === 'hooked') return said.place;
   return said.kind === 'job' || said.kind === 'shown' ? 'ci' : null;
 }
@@ -110,11 +111,11 @@ function stateOf(said: Said): 'off' | 'on' | 'written' | 'shown' {
 }
 
 export function guardJson(said: Said): string {
-  const next = nextOf(said);
+  const next = nextSaid(said);
   const command = next?.startsWith('lawcheck ') ? (next.split('  (')[0]?.split(', and ')[0] ?? null) : null;
   return documentOf({
     schema: 'lawcheck-guard/0',
-    place: placeOf(said),
+    place: placeSaid(said),
     state: stateOf(said),
     wrote: said.kind === 'hooked' ? said.wrote : said.kind === 'job' ? [said.file] : [],
     set: said.kind === 'hooked' && said.set ? `${HOOKS_PATH}=.githooks` : null,

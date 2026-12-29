@@ -103,7 +103,7 @@ const CODE_TABLE = {
   'uses-not-read': { kind: 'finding', why: 'a restriction that cannot be checked is not shown as kept', next: fixPlace },
   'untyped-file': { kind: 'finding', why: 'a file that no type takes is judged by no rule, so a folder under required may hold none', next: ({ file }) => `give ${file} a type: move it where a type's paths take it, or add a type for it to .lawcheck/law.yaml` },
   'parser-failed': { kind: 'exit 2', why: 'a file whose uses were not read is not taken to use nothing', next: report },
-  'hook-in-the-way': { kind: 'exit 2', why: 'Lawcheck changes no hook and no job that is there, since that could switch one off', next: () => 'move what is in the way, then run lawcheck guard again' },
+  'hook-in-the-way': { kind: 'exit 2', why: 'Lawcheck changes no hook and no job that is there, since that could switch one off', next: () => thenAgain('move what is in the way', 'guard') },
   'already-initialized': { kind: 'exit 2', why: 'a second law would split one repository\'s rules between two files', next: report },
   'file-too-large': { kind: 'exit 2', why: 'a file is read as one text, and one text may hold only so much', next: ({ file }) => thenCheck(`make ${file} hold at most ${count(FILE_TEXT_BYTES)} bytes, or ask the user to leave it out of the types with a pattern that starts with ! in .lawcheck/law.yaml`) },
   'too-many-findings': { kind: 'exit 2', why: 'a run holds every finding in memory, so it may hold only so many', next: () => thenCheck(`make the rules return fewer findings, or ask the user to narrow the types that list them`) },

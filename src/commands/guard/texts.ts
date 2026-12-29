@@ -22,7 +22,7 @@ export function namesLawcheck(manifest: Record<string, unknown>): boolean {
   });
 }
 
-export function quoted(word: string): string {
+export function shWord(word: string): string {
   return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 }
 
@@ -57,12 +57,12 @@ function pushLines(run: string): string[] {
 
 // git sets GIT_DIR for a hook of a linked worktree, and with it set, git takes the folder a command runs in for the top of the work tree.
 function intoLaw(prefix: string): string[] {
-  return prefix === '' ? [] : ['unset GIT_DIR GIT_WORK_TREE', `cd ${quoted(prefix)} || exit 1`];
+  return prefix === '' ? [] : ['unset GIT_DIR GIT_WORK_TREE', `cd ${shWord(prefix)} || exit 1`];
 }
 
 export function hookScript(hook: Hook, { launcher, base, prefix }: Judged): string {
   const lines = hook === 'pre-commit' ? commitLines(launcher.command, 'exit $?') : pushLines(launcher.command);
-  return ['#!/bin/sh', ...intoLaw(prefix), `base=${quoted(base)}`, ...lines, ''].join('\n');
+  return ['#!/bin/sh', ...intoLaw(prefix), `base=${shWord(base)}`, ...lines, ''].join('\n');
 }
 
 export const ATTRIBUTES_TEXT = '* text eol=lf\n';
@@ -71,23 +71,23 @@ export const ATTRIBUTES_TEXT = '* text eol=lf\n';
 export function pastedLines(hook: Hook, { launcher, base, prefix }: Judged): string[] {
   const run = launcher.command;
   const check = hook === 'pre-commit' ? commitLines(run, 'exit 1') : checkOfBase(run, 'exit 1');
-  const lines = [`base=${quoted(base)}`, ...check];
+  const lines = [`base=${shWord(base)}`, ...check];
   if (prefix === '') return lines;
-  const enter = ['top=$(git rev-parse --show-toplevel)', 'unset GIT_DIR GIT_WORK_TREE', `cd "$top"/${quoted(prefix)} || exit 1`];
+  const enter = ['top=$(git rev-parse --show-toplevel)', 'unset GIT_DIR GIT_WORK_TREE', `cd "$top"/${shWord(prefix)} || exit 1`];
   return ['(', ...[...enter, ...lines].map((line) => `  ${line}`), ') || exit 1'];
 }
 
 // One command for a tool that wants one, run by a shell that the tool starts.
 function toolCommand({ launcher, base, prefix }: Judged): string {
-  const check = `${launcher.command} check --base ${quoted(base)}`;
-  return prefix === '' ? check : `cd ${quoted(prefix)} && ${check}`;
+  const check = `${launcher.command} check --base ${shWord(base)}`;
+  return prefix === '' ? check : `cd ${shWord(prefix)} && ${check}`;
 }
 
 export function toolLines(tool: HookTool, hook: Hook, judged: Judged): string[] {
   if (tool === 'husky') return pastedLines(hook, judged);
   const command = toolCommand(judged);
   if (tool === 'lefthook') return [`${hook}:`, '  commands:', '    lawcheck:', `      run: ${command}`];
-  const entry = judged.prefix === '' ? command : `sh -c ${quoted(command)}`;
+  const entry = judged.prefix === '' ? command : `sh -c ${shWord(command)}`;
   return [
     '  - repo: local',
     '    hooks:',
