@@ -22,6 +22,7 @@ The law file holds at most 1 MiB, 10,000 rules and 1,000 types, subtypes include
 | `scope` | rule | `files` or `project` |
 | `context` | rule | paths |
 | `companion` | rule | a path |
+| `reviewer` | rule | a name under `reviewers` of the config |
 | `about` | type | one line |
 | `paths` | type | patterns, required |
 | `content` | type | a regular expression |
@@ -44,7 +45,7 @@ In YAML, an anchor such as `&base` marks a value. An alias such as `*base` stand
 
 Lawcheck stops with `law-invalid` when a type holds itself through an alias. For example, a subtype `again: *source` under `source: &source` makes `source` hold itself.
 
-The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `may_use`, `waivers` and `language`:
+The law below uses every key of the table except `required`, `ignored`, `signers`, `scope`, `context`, `companion`, `reviewer`, `may_use`, `waivers` and `language`:
 
 ```yaml
 lawcheck: 0.1.0
@@ -214,6 +215,10 @@ On a script rule, `companion` is `law-invalid`. On a reviewer rule, `companion` 
 - a path outside `.lawcheck/rules/lib/`;
 - a path that git does not list;
 - the path of a binary file.
+
+### reviewer
+
+`reviewer` is the name of one of the [reviewers](config.md#several-reviewers) of `.lawcheck/config.yaml`, such as `reviewer: careful`. Only a reviewer rule takes it. Without it, the default reviewer judges the rule. The law holds the name alone, never a provider or a model. On a script rule, `reviewer` is `law-invalid`. A name the config does not hold is `law-invalid` too, in every command that opens the law.
 
 ## types
 

@@ -2,7 +2,9 @@ import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
 import { ConfigTooLarge } from '../../core/doors/disk.js';
 import type { DiskDoor } from '../../core/doors/disk.js';
-import { errorItem, Stop } from '../../core/report/errors.js';
+import type { Law } from '../../core/law/law.js';
+import { errorItem, lawInvalid, Stop } from '../../core/report/errors.js';
+import { nearPart } from '../../core/text/near.js';
 import { CONFIG_BYTES } from '../../core/report/limits.js';
 import { CONFIG, LOCAL_CONFIG } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
@@ -16,6 +18,7 @@ import { throughLink } from './work-law.js';
 export interface Configured {
   config: ReviewerConfig;
   from: Sources;
+  named: Map<string, ReviewerConfig> | null;
   // base of config.yaml, which stands after --base, LAWCHECK_BASE and the CI service.
   baseSetting: string | null;
   memory: number | null;
@@ -64,11 +67,23 @@ export function configErrors(tools: RunTools, root: string, committed?: Committe
     return { errors: [configTooLarge(error)] };
   }
   if ('problems' in configured) return { errors: problemErrors(disk, root, configured.problems, committed) };
-  const { from, base, memory } = configured;
+  const { from, named, base, memory } = configured;
   tools.record.mayHold(memory);
   const config = { ...configured.config, from };
-  if (config.provider !== null) hideKeysOf(config);
-  return { config, from, baseSetting: base, memory };
+  for (const one of named?.values() ?? [config]) if (one.provider !== null) hideKeysOf(one);
+  return { config, from, named, baseSetting: base, memory };
+}
+
+// A rule names a reviewer that the config of the same law holds. said names that law where it is not the one of the work tree.
+export function reviewerNameErrors(law: Law, { named }: Pick<Configured, 'named'>, scripts: Set<string>, said = ''): ErrorItem[] {
+  const names = [...(named?.keys() ?? [])];
+  return [...law.rules.values()].flatMap(({ id, reviewer }) => {
+    if (reviewer === null || scripts.has(id) || names.includes(reviewer.name)) return [];
+    const has = named === null ? `${CONFIG} names no reviewers` : `${CONFIG} has no such name${nearPart(reviewer.name, names)}`;
+    const message = `the rule '${id}' names the reviewer '${reviewer.name}', and ${has}${said}`;
+    const next = thenCheck(`ask the user to name the reviewer under reviewers in ${CONFIG}, or to correct the rule`);
+    return [{ ...lawInvalid(reviewer.line, message), next }];
+  });
 }
 
 export function configText(disk: DiskDoor, root: string): string | null {

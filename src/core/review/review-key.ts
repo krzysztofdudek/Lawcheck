@@ -14,6 +14,8 @@ export interface KeyInput {
   fileText: string;
   waived: number[];
   companion?: { path: string; text: string } | null;
+  // The name the rule writes under `reviewer`; a rule that writes none keeps the key it had before names existed.
+  reviewer?: string | null;
 }
 
 const lf = (text: string) => text.replace(/\r\n/g, '\n');
@@ -35,6 +37,7 @@ export function reviewKey(input: KeyInput): string {
     lf(input.fileText),
   ];
   if (input.companion != null) parts.push(['companion', input.companion.path, lf(input.companion.text)]);
+  if (input.reviewer != null) parts.push(['reviewer', input.reviewer]);
   const own = waivedLines(parseWaivers(splitLines(input.fileText), new Set([input.ruleId])).waivers, input.ruleId);
   if (!sameLines(own, input.waived)) parts.push(input.waived);
   return createHash('sha256').update(JSON.stringify(parts), 'utf8').digest('hex').slice(0, 32);

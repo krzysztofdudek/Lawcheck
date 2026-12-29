@@ -29,6 +29,7 @@ function slashInBrace({ required, ignored, types }: Law): boolean {
 // Each thing a law may hold that a Lawcheck after 0.1.0 brought, with the first version that reads it.
 const ADDED: { since: string; what: string; used: (law: Law) => boolean }[] = [
   { since: '0.3.0', what: "the key 'data'", used: (law) => law.data !== null },
+  { since: '0.3.0', what: "the key 'reviewer'", used: (law) => [...law.rules.values()].some((rule) => rule.reviewer !== null) },
   { since: '0.2.0', what: "the key 'scope'", used: (law) => [...law.rules.values()].some((rule) => rule.scopeLine !== null) },
   { since: '0.2.0', what: "the key 'language'", used: (law) => anyType(law.types, (type) => type.language !== null) },
   { since: '0.2.0', what: "a '/' inside a brace of a pattern", used: slashInBrace },

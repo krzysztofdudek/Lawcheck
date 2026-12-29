@@ -58,7 +58,7 @@ export interface Review {
   state(passes: Passes, again?: boolean): ReviewState;
 }
 
-type Named = Omit<PromptInput, 'context' | 'fileText'> & Pick<KeyInput, 'ruleId' | 'companion'>;
+type Named = Omit<PromptInput, 'context' | 'fileText'> & Pick<KeyInput, 'ruleId' | 'companion' | 'reviewer'>;
 
 interface PromptSources {
   // What the run holds anyway.
@@ -95,9 +95,9 @@ function promptLater(read: Read, { named, own, companions, key }: PromptSources)
 export function reviewOf(run: PortionReviews, file: ReviewedFile, rule: string): Review {
   const reviewer = present(run.reviewers.get(rule));
   const { config } = run;
-  const { why } = present(run.law.rules.get(rule));
+  const { why, reviewer: name } = present(run.law.rules.get(rule));
   const waived = waivedLines(file.waivers, rule);
-  const named = { why, ruleId: rule, ruleText: reviewer.text, companion: reviewer.companion, filePath: file.path, waived };
+  const named = { why, reviewer: name?.name ?? null, ruleId: rule, ruleText: reviewer.text, companion: reviewer.companion, filePath: file.path, waived };
   const context = contextOf(reviewer, run.companions, rule, file.path);
   const parts = { ...named, context, fileText: file.text };
   const key = keyOf(parts);

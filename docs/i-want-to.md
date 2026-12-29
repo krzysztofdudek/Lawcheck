@@ -65,6 +65,7 @@ Each line ends the sentence of the title. Its link opens the step where that pat
 - [handle a file too large to review, or a rule the model cannot judge](write-a-reviewer-rule.md#if-it-goes-wrong)
 - [give the reviewer another file with each file it judges](law.md#context)
 - [know whether the recorded passes hold after I change the model](reviewer-rules.md#verdicts)
+- [send one rule to a stronger model](reviewer-rules.md#a-rule-with-its-own-reviewer)
 - [fix a reviewer that cannot be reached](codes.md#reviewer-unreachable)
 
 ## A law for existing code

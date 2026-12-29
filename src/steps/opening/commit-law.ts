@@ -29,7 +29,7 @@ const FILE_MODES = ['100644', '100755'];
 const LINK_MODE = '120000';
 const MANIFESTS = ['package.json', '.lawcheck/package.json'];
 
-function saidOf(ref: string): string {
+export function saidOf(ref: string): string {
   return `, in the law of '${ref}' that --law-from names`;
 }
 
