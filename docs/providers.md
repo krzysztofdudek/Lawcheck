@@ -123,7 +123,7 @@ reviewer:
   provider: antigravity-cli
 ```
 
-The reviewer needs `agy` 1.6.5 or later. Nobody has run it on macOS or Windows yet.
+The reviewer needs `agy` 1.6.5 or later. It has not been run on macOS or Windows yet.
 
 ## Over HTTP
 
