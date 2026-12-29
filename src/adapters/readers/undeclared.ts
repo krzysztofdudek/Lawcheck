@@ -64,6 +64,8 @@ interface Workspace {
   members: string[];
   // The folder of each member by its name, the first of two with one name.
   named: Map<string, string>;
+  // Whether a name is installed, once asked: each asking reads every manifest anew.
+  taken: Map<string, boolean>;
 }
 
 type Resolver = ReturnType<Runes['makeResolver']>;
@@ -88,7 +90,9 @@ export class Undeclared {
     const workspace = this.workspaceOf(from);
     const member = workspace?.named.get(name);
     if (workspace === null || member === undefined) return null;
-    if (this.installed(workspace, name, member)) return null;
+    let taken = workspace.taken.get(name);
+    if (taken === undefined) workspace.taken.set(name, (taken = this.installed(workspace, name, member)));
+    if (taken) return null;
     this.resolver ??= this.newResolver();
     const found = this.resolver.classifyUse(candidates, from, language);
     return found.kind === 'resolved' ? found : null;
@@ -119,7 +123,7 @@ export class Undeclared {
       const name = nameIn(this.manifestAt(inFolder(folder, MANIFEST)));
       if (name !== null && !named.has(name)) named.set(name, folder);
     }
-    return { text, holds, members, named };
+    return { text, holds, members, named, taken: new Map() };
   }
 
   private installed({ text, members }: Workspace, name: string, member: string): boolean {
