@@ -35,8 +35,15 @@ export function readerFailure(language: string, path: string, error: unknown): R
   return new ReadStopped(errorItem('parser-failed', `the ${language} reader fails on this file: ${firstLine(error)}`, { file: path, next }));
 }
 
-// A rule may pass over a file whose parse failed, and a parser that ran out of memory says nothing about the file, so it ends the run.
-export function requireParser<T extends { parserFull?: true }>(parsed: T, what: string, file: string): T {
+// The file the run was reading is not always the one that broke the parser, since a file read before it can leave it close to broken.
+function parserBroke(what: string, file: string): ErrorItem {
+  const next = `report it at ${ISSUES} with ${file}, though a file read before it can be the cause; leaving a file out of the types whose may_use is in force or whose rules read its tree or uses is the user's decision`;
+  return errorItem('parser-failed', `the parser broke while ${what}, and can read no file after that`, { file, next });
+}
+
+// A rule may pass over a file whose parse failed, and a parser that ran out of memory or broke says nothing about the file, so it ends the run.
+export function requireParser<T extends { parserFull?: true; parserBroke?: true }>(parsed: T, what: string, file: string): T {
   if (parsed.parserFull === true) throw new Stop([parserFull(what, file)]);
+  if (parsed.parserBroke === true) throw new Stop([parserBroke(what, file)]);
   return parsed;
 }

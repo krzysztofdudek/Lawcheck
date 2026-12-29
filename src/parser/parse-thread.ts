@@ -12,7 +12,7 @@ const port = threadPort(parentPort);
 const host = parserHost(readParseStart(workerData).grammarDir, () => '');
 const by = { extractorForLanguage, extractCsharpRefs };
 
-function answer({ id }: ParseJob, { tree, names, uses, failed, parserFull }: Parts): void {
+function answer({ id }: ParseJob, { tree, names, uses, failed, parserFull, parserBroke }: Parts): void {
   const transfer: ArrayBuffer[] = [];
   const message: ParseAnswer = { id, tree };
   if (tree !== null) transfer.push(tree.nodes.buffer);
@@ -24,6 +24,7 @@ function answer({ id }: ParseJob, { tree, names, uses, failed, parserFull }: Par
   }
   if (failed !== undefined) message.failed = failed;
   if (parserFull === true) message.parserFull = true;
+  if (parserBroke === true) message.parserBroke = true;
   port.postMessage(message, transfer);
 }
 

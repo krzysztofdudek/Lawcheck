@@ -143,6 +143,22 @@ test('test 2146: a parser that ran out of its own memory ends the run with the n
   assert.equal(next, `ask the user to leave ${SRC} out of the types whose may_use is in force, then run lawcheck check again`);
 });
 
+test('test 2763: a parser that broke without running out of memory is parser-failed, in a thread and in the command, and never memory-too-large', async () => {
+  const told = (errors: unknown) => (errors as { code: string; message: string }[]).map(({ code, message }) => [code, message]);
+  const broke = (what: string) => [['parser-failed', `the parser broke while ${what}, and can read no file after that`]];
+  const { tree, uses } = await endedBy((worker) => worker.emit('message', { id: 0, tree: null, failed: 'trapped', parserBroke: true }));
+  assert.deepEqual([told(tree), told(uses)], [broke(`reading the tree of ${SRC} for ${ASKER}`), broke(`reading the uses of ${SRC}`)]);
+  const small = { path: SRC, text: 'export const a = 1;\n' };
+  const trapped = async () => {
+    throw Object.assign(new Error('the tree-sitter runtime aborted'), { code: 'ERUNTIMEABORTED', cause: new Error('memory access out of bounds') });
+  };
+  const runes = { ...RUNES, createHost: (dir: string) => ({ ...RUNES.createHost(dir), withParsedFile: trapped }) };
+  const bytes = Object.assign(() => Buffer.from(small.text), { startsBinary: () => false });
+  const reader = openReader({ root: '/nowhere', files: [SRC], bytes, ownerOf: () => 'app', typeOf: () => 'app', record }, runes as never);
+  const error = await reader.serve([small], ASKER)('tree', small).then(() => null, (stop: unknown) => (stop instanceof Stop ? stop.errors : stop));
+  assert.deepEqual(told(error), broke(`reading the tree of ${SRC} for ${ASKER}`));
+});
+
 test('test 1937: the step that resolves the uses of a large file has its name', async () => {
   const steps: string[] = [];
   const told = new StepRecord();

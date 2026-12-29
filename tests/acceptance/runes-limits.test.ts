@@ -203,3 +203,29 @@ test('test 883: a C# use of a type of another project is judged when the project
   });
   assert.deepEqual(through, { result: 'fail', findings: ['ui/View.cs:3'], unresolved: [] });
 });
+
+test('test 2760: a Swift constant written in capitals is no unresolved use in the file that declares it', async () => {
+  const found = await judged({
+    '.lawcheck/law.yaml': law(['app', ['app/**'], ['app']]),
+    'app/a.swift': 'let MAX_SIZE = 4096\nlet a = UInt32(MAX_SIZE)\n',
+  });
+  assert.deepEqual(found, { result: 'pass', findings: [], unresolved: [] });
+});
+
+test('test 2761: a comment of a shell script with a parse error is read as no command', async () => {
+  const found = await judged({
+    '.lawcheck/law.yaml': law(['run', ['run/**'], ['run']]),
+    'run/broken.sh': 'if ! (( $+REPLY )); then\n    # <(cat ./x.sh)\nfi\n',
+  });
+  assert.deepEqual(found, { result: 'pass', findings: [], unresolved: [] });
+});
+
+test('test 2762: a file that breaks the parser ends the run with parser-failed, which names it and says that a file read before it can be the cause', async () => {
+  await inTemp(async (dir) => {
+    const repo = newRepository(dir, { '.lawcheck/law.yaml': law(['web', ['web/**'], ['web']]), 'web/broken.php': `<?php\n$a\n${'# a\n'.repeat(3000)}` });
+    const run = await lawcheck(repo, ['check']);
+    assert.equal(run.code, 2, run.stdout);
+    assert.ok(run.stdout.includes('web/broken.php  error[parser-failed]  the parser broke while reading the uses of web/broken.php, and can read no file after that\n'), run.stdout);
+    assert.ok(run.stdout.includes('though a file read before it can be the cause'), run.stdout);
+  });
+});

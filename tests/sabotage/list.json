@@ -2126,5 +2126,13 @@
     "find": "uniqueKeys: false",
     "replace": "uniqueKeys: true",
     "killedBy": "test 2539: the keys of a large mapping are each looked at a few times and never compared pair by pair"
+  },
+  {
+    "id": "broken-parser-called-full",
+    "promise": "test 2762",
+    "file": "src/parser/found-in.ts",
+    "find": "? { parserBroke: true } : { parserFull: true }",
+    "replace": "? { parserFull: true } : { parserFull: true }",
+    "killedBy": "test 2762: a file that breaks the parser ends the run with parser-failed, which names it and says that a file read before it can be the cause"
   }
 ]

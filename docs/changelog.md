@@ -13,6 +13,7 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Lawcheck now reads uses with Runes 1.3.2.
 - A script rule that crashes no longer hides what the other rules found. `lawcheck check` prints their findings, names the crashed rule and still exits with code 2. It prints nothing that the crashed rule found, calls no reviewer and writes no SARIF file. With `--json`, the findings of the others are in the new field `other_findings` of `lawcheck-error/1`, and `findings` stays empty. With `--tap`, the results of the other rules come before `Bail out!`.
 - Lawcheck now judges each file over 1 MiB as a portion of its own, and the rules run side by side on it until one of them asks for its syntax tree or its uses. A long file of data no longer makes the rules take turns. A script rule that collects something over several files can miss findings when the files to judge hold a file over 1 MiB beside shorter ones.
 
@@ -21,6 +22,9 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 - `lawcheck check` prints errors first and never leaves one out. Before, it printed 50 findings in the order of their paths, so a run could fail and show only warnings. Warnings still stop when 50 findings are printed, with a count of the rest.
 - `lawcheck prime` no longer tells the agent to run a paid review when every reviewer rule is advisory.
 - An import of a package of the same repository that `package.json` does not declare is judged by `may_use` in a repository with pnpm too. Before, it was read as a package from outside, so a forbidden use passed.
+- A Swift constant, function or member written with a capital letter is no longer counted as an unresolved use in the file that declares it.
+- A comment in a shell script with a syntax error is no longer read as a command.
+- When a file breaks the parser, `lawcheck check` stops with `parser-failed` and says that a file read before can be the cause.
 
 ## [0.2.0] - 2026-12-23
 

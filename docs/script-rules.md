@@ -139,7 +139,7 @@ An absent tree stops nothing. The rule decides what to report for that file.
 
 ### The grammars
 
-The node types and fields come from the language's grammar. Lawcheck ships the grammars of Runes 1.3.1:
+The node types and fields come from the language's grammar. Lawcheck ships the grammars of Runes 1.3.2:
 
 | `language` | Version of the grammar |
 |---|---|
