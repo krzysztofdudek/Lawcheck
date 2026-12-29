@@ -2245,6 +2245,9 @@
     "tests/unit/runner-errors.test.ts",
     "tests/unit/runner-shared.test.ts"
   ],
+  "src/core/settings/pnpm-workspace.ts": [
+    "tests/acceptance/languages.test.ts"
+  ],
   "src/core/settings/layers.ts": [
     "tests/acceptance/misleading-errors.test.ts",
     "tests/acceptance/base.test.ts",
@@ -2375,6 +2378,9 @@
     "tests/acceptance/paths.test.ts",
     "tests/properties/names.test.ts",
     "tests/unit/files.test.ts"
+  ],
+  "src/core/uses/node-builtins.ts": [
+    "tests/acceptance/languages.test.ts"
   ],
   "src/core/uses/judge-uses.ts": [
     "tests/acceptance/explain.test.ts",

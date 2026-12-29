@@ -217,3 +217,39 @@ test('test 2563: a package that package.json declares by a version range stays o
     assert.deepEqual([run.code, findingLines(run.stdout)], [0, []]);
   });
 });
+
+async function pnpmFindings(repo: string): Promise<string[]> {
+  write(repo, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+  return findingLines((await lawcheck(repo, ['check', '--full'])).stdout);
+}
+
+test('test 2568: a builtin of Node stays one under pnpm, also when a member of the workspace has its name', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/db/package.json', '{"name":"events","main":"src/index.ts"}\n');
+    write(repo, 'packages/app/src/a.ts', "import { db } from 'events';\nexport const a = db;\n");
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});
+
+test('test 2569: under pnpm a package.json that is no member of the workspace by its globs takes no undeclared import', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/db/fixtures/debug/package.json', '{"name":"debug","main":"index.ts"}\n');
+    write(repo, 'packages/db/fixtures/debug/index.ts', 'export const db = 1;\n');
+    write(repo, 'packages/app/src/a.ts', "import { db } from 'debug';\nexport const a = db;\n");
+    git(repo, 'add', '-A');
+    assert.deepEqual(await pnpmFindings(repo), []);
+    write(repo, 'pnpm-workspace.yaml', 'onlyBuiltDependencies: []\n');
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});
+
+test('test 2570: under pnpm a name a member installs from outside is not the member of that name', async () => {
+  await inTemp(async (dir) => {
+    const repo = makePnpm(dir, '{"name":"root","private":true}\n', '{"name":"@x/app"}\n');
+    write(repo, 'packages/web/package.json', '{"name":"@x/web","dependencies":{"@x/db":"^7.0.0"}}\n');
+    git(repo, 'add', '-A');
+    assert.deepEqual(await pnpmFindings(repo), []);
+  });
+});

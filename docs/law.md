@@ -210,6 +210,8 @@ On a script rule, `companion` is `law-invalid`. On a reviewer rule, `companion` 
 
 `types` maps each type id to its type.
 
+To find why a file you have has its type, run `lawcheck explain <path>` on it.
+
 ### about
 
 `about` is one line that describes the type. `lawcheck explain` and `lawcheck prime` print it.

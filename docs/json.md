@@ -290,7 +290,9 @@ For the uses of a file, from `explain <path> --uses --json`, these fields follow
 | `uses.type` | the type of that file, or null |
 | `uses.verdict` | `allowed`, `forbidden` or `unresolved` |
 | `uses.reason` | `unfollowed`, `unowned` or null, for a use with no file |
-| `uses.candidates` | the files a use may name, each with `file` and `type`, or an empty list |
+| `uses.candidates` | the files a use may name, or an empty list |
+| `uses.candidates.file` | one such file |
+| `uses.candidates.type` | its type, or null |
 
 ## lawcheck-try/0
 

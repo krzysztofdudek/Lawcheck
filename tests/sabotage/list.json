@@ -1963,7 +1963,7 @@
     "id": "pnpm-undeclared-unseen",
     "promise": "test 2562",
     "file": "src/adapters/readers/resolution.ts",
-    "find": "(outside ? this.undeclared.find(candidates, path, view.language) : null) ?? first",
+    "find": "(outside ? this.undeclared.find(resolver, candidates, path, view.language) : null) ?? first",
     "replace": "first",
     "killedBy": "test 2562: an import of a package of the repository that no package.json declares is a use under pnpm too, told by its lockfile or by packageManager"
   },
@@ -1971,8 +1971,8 @@
     "id": "pnpm-declared-range",
     "promise": "test 2563",
     "file": "src/adapters/readers/undeclared.ts",
-    "find": "|| this.isDeclared(name, from)",
-    "replace": "|| false",
+    "find": "if (manifest === null || !declares(manifest, name)) return false;",
+    "replace": "return false;",
     "killedBy": "test 2563: a package that package.json declares by a version range stays one from the registry under pnpm"
   },
   {
@@ -1990,5 +1990,29 @@
     "find": "const advisoryReviewers = reviewed.every(",
     "replace": "const advisoryReviewers = reviewed.some(() => false) && reviewed.every(",
     "killedBy": "test 2567: with only advisory reviewer rules prime asks for no paid review of its own, and says a missing review blocks nothing"
+  },
+  {
+    "id": "pnpm-builtin-bound",
+    "promise": "test 2568",
+    "file": "src/adapters/readers/undeclared.ts",
+    "find": "|| isNodeBuiltin(hint.specifier)",
+    "replace": "|| isNodeBuiltin('')",
+    "killedBy": "test 2568: a builtin of Node stays one under pnpm, also when a member of the workspace has its name"
+  },
+  {
+    "id": "pnpm-any-folder-member",
+    "promise": "test 2569",
+    "file": "src/core/settings/pnpm-workspace.ts",
+    "find": "folder === '' || listed(folder)",
+    "replace": "folder !== null || listed(folder)",
+    "killedBy": "test 2569: under pnpm a package.json that is no member of the workspace by its globs takes no undeclared import"
+  },
+  {
+    "id": "pnpm-installed-name",
+    "promise": "test 2570",
+    "file": "src/adapters/readers/undeclared.ts",
+    "find": "return found.kind !== 'resolved';",
+    "replace": "return found.kind === 'ambiguous';",
+    "killedBy": "test 2570: under pnpm a name a member installs from outside is not the member of that name"
   }
 ]
