@@ -1,4 +1,5 @@
 import { lawChangeLine } from '../core/law/difference.js';
+import type { Raise } from '../core/law/versions.js';
 import type { Settled, Uncompared, Why } from '../core/judgement/settle.js';
 import { OLD_TEXT_BYTES } from '../core/report/limits.js';
 import type { WaiverEntry } from '../core/report/shapes.js';
@@ -104,4 +105,8 @@ export function olderLine(rules: string[]): string | null {
   const named = more > 0 ? `${rules.slice(0, RULES_SHOWN).join(', ')} and ${plural(more, 'more rule')}` : rules.join(', ');
   const [judges, it] = rules.length === 1 ? ['judges', 'it'] : ['judge', 'them'];
   return `note: ${named} ${judges} the whole project, so what breaks ${it} may be older than this change`;
+}
+
+export function raiseLine({ to, uses }: Raise, written: string): string {
+  return `note: the law uses ${uses.join(' and ')}, new in ${to}, and says ${written}; raise the number after lawcheck: in .lawcheck/law.yaml to ${to}, so that an older Lawcheck says to update`;
 }

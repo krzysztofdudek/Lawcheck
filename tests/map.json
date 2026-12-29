@@ -2040,7 +2040,8 @@
     "tests/acceptance/waiver-key.test.ts",
     "tests/properties/law.test.ts",
     "tests/unit/law.test.ts",
-    "tests/acceptance/law-data.test.ts"
+    "tests/acceptance/law-data.test.ts",
+    "tests/acceptance/law-newer.test.ts"
   ],
   "src/core/law/read-rules.ts": [
     "tests/acceptance/doctor.test.ts",
@@ -2091,6 +2092,9 @@
     "tests/properties/contents.test.ts",
     "tests/unit/types.test.ts",
     "tests/unit/run-reads.test.ts"
+  ],
+  "src/core/law/versions.ts": [
+    "tests/acceptance/law-newer.test.ts"
   ],
   "src/core/report/codes.ts": [
     "tests/unit/codes.test.ts",

@@ -1168,3 +1168,9 @@ This ends the bar of the landing page with "Start", and the link "About Lawcheck
 `data`, a key at the top of the law, adds endings to the built-in list of documents and data files, and `.prisma` joins that list. An ending of a language that Lawcheck reads is an error of the law, with its line. The key only adds. It stands in the law and not in the settings, because it decides what Lawcheck stays silent about, and a change of it is told with the other changes of the law.
 
 Why: a built-in list cannot know every data format, and a warning that can never be fixed in the code teaches its reader to skip warnings. Krzysztof said of the list on 2026-12-27 that it should be a list in the law and not fixed in the code.
+
+## 277. A law written for a newer Lawcheck says so
+
+When the number in `lawcheck:` is higher than the version that runs and the law holds a key, or a value of `status`, `scope` or `language`, that this version does not know, the errors are those unknown things alone, each saying that the law is written for that number, with the next step to update. The other problems of such a law are left out, since they can follow from the unknown ones. A newer law that can be read whole works as any other. A law that uses something newer than its number gets a note from `check` to raise it, because the message above is only true of a number that someone keeps.
+
+Why: an older Lawcheck called a key of a newer one a misspelling, and the fix it asked for was to take out what the law meant.

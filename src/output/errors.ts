@@ -29,12 +29,12 @@ function errorLines(errors: ErrorItem[], limit: number, shown: Shown): string[] 
   const lines: string[] = [];
   const seen = new Set<string>();
   const listed = errors.slice(0, limit);
-  for (const { code, file, line, message } of listed) {
+  for (const { code, file, line, message, why } of listed) {
     const place = placeOf(file, line);
     lines.push(`${place === null || file === null ? '' : shownPlace(file, line, shown) + '  '}error[${code}]  ${shown(message)}`);
     if (seen.has(code)) continue;
     seen.add(code);
-    lines.push(`  why:  ${WHY[code]}`);
+    lines.push(`  why:  ${why ?? WHY[code]}`);
   }
   if (errors.length > listed.length) lines.push(`... and ${plural(errors.length - listed.length, 'more error')} (lawcheck check lists all)`);
   return lines;
@@ -48,7 +48,7 @@ export function renderErrors(input: ErrorItem[], { json, hide, command, limit = 
       schema: 'lawcheck-error/1',
       // Beside an empty list, so a program that reads findings alone does not take a broken law for a pass.
       result: 'error',
-      errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: WHY[e.code] })),
+      errors: errors.map((e) => ({ code: e.code, file: e.file, line: e.line, message: e.message, why: e.why ?? WHY[e.code] })),
       findings: [],
       ...(calls === 0 ? {} : { calls_made: calls }),
       next: { command: commandIn(next, errors[0]?.command), text: next },

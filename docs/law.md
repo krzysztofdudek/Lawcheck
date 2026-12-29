@@ -78,7 +78,11 @@ types:
 
 ## lawcheck
 
-`lawcheck` holds the version of the law's format, such as `0.1.0`. Lawcheck checks only that the value has the form `MAJOR.MINOR.PATCH`. It does not compare the value with its own version. `lawcheck init` writes the number of the Lawcheck that runs it, without the part after `-` of an alpha version. A law with an older number needs no edit.
+`lawcheck` holds the version of the law's format, such as `0.1.0`. The value has the form `MAJOR.MINOR.PATCH`, and it names the first Lawcheck that can read the whole law. `lawcheck init` writes the number of the Lawcheck that runs it, without the part after `-` of an alpha version. A law with an older number needs no edit.
+
+A law with a higher number than the Lawcheck that runs it works as any other when that Lawcheck can read all of it. When the law holds a key or a value that the Lawcheck does not know, `check`, `explain` and `doctor` stop with `law-invalid` and say to update: `this Lawcheck, 0.3.0, does not know 'scope'; the law is written for 0.4.0`.
+
+That message needs a true number. When a law uses something newer than its number, `lawcheck check` says so in a note and names the version to write. These came after 0.1.0: `scope`, `language` and a `/` inside a brace of a pattern in 0.2.0, and `data` in 0.3.0.
 
 ## data
 

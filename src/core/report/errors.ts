@@ -52,6 +52,18 @@ export function lawInvalid(line: number | null, message: string): ErrorItem {
   return item('law-invalid', message, { file: LAW, line });
 }
 
+interface Versions {
+  written: string;
+  running: string;
+  said?: string;
+}
+
+export function lawNewer(line: number, unknown: string, { written, running, said = '' }: Versions): ErrorItem {
+  const message = `this Lawcheck, ${running}, does not know '${unknown}'; the law is written for ${written}${said}`;
+  const next = thenCheck(`update Lawcheck to ${written} or later`);
+  return { ...item('law-invalid', message, { file: LAW, line, next }), why: 'an older Lawcheck cannot judge by a newer law' };
+}
+
 export function ruleMissingFile(line: number, message: string, next?: string): ErrorItem {
   return item('rule-missing-file', message, { file: LAW, line, next });
 }

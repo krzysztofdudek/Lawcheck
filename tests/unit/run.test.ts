@@ -35,7 +35,7 @@ test('test 1585: the composition takes its doors from its caller and answers for
       [false, true, true],
       [true, false, false],
     ]);
-    const page = await inside(first, ['docs', 'law'], GIT_ENV, { ownFiles: { docText: (file) => (file === 'topics.json' ? '[{ "id": "law", "title": "The law", "section": "Start" }]' : `# ${file} of the caller\n`) } });
+    const page = await inside(first, ['docs', 'law'], GIT_ENV, { ownFiles: { version: () => '0.0.0', docText: (file) => (file === 'topics.json' ? '[{ "id": "law", "title": "The law", "section": "Start" }]' : `# ${file} of the caller\n`) } });
     assert.deepEqual(page, { code: 0, stdout: '# law.md of the caller\n', printed: [] });
     assert.equal(git(first, 'status', '--porcelain'), ' M src/a.ts\n');
   });

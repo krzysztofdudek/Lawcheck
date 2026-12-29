@@ -7,7 +7,7 @@ import { ID, KEY_TEXT, TOP_KEYS } from './keys.js';
 import { READ_ENDINGS } from './languages.js';
 import { LawNodes } from './law-nodes.js';
 import type { Field } from './law-nodes.js';
-import type { Folders, Law, LawProblem, Rule, TypeDef } from './law.js';
+import type { Folders, Law, LawProblem, Rule, TypeDef, Unknown } from './law.js';
 import { parseUnique, YamlNodes } from './nodes.js';
 import { readRules } from './read-rules.js';
 import { TypeReader } from './read-types.js';
@@ -18,6 +18,9 @@ const NO_FOLDERS: Folders = { patterns: [], matches: () => false };
 export interface ParsedLaw {
   law: Law | null;
   problems: LawProblem[];
+  // The number of 'lawcheck', or null where the law gives none that can be read.
+  version: string | null;
+  unknowns: Unknown[];
 }
 
 export function parseLaw(text: string): ParsedLaw {
@@ -26,7 +29,7 @@ export function parseLaw(text: string): ParsedLaw {
   if (errors.length === 0) return new LawReader(new LawNodes(new YamlNodes(doc, counter))).read();
   const said = ({ message, whole }: (typeof errors)[number]) => (whole === true ? message : `the law does not parse: ${message.split('\n')[0]}`);
   const problems = errors.map((error) => ({ line: counter.linePos(error.pos).line, message: said(error) }));
-  return { law: null, problems };
+  return { law: null, problems, version: null, unknowns: [] };
 }
 
 function typeCount(types: YAMLMap): number {
@@ -47,6 +50,7 @@ class LawReader {
   private ignored = NO_FOLDERS;
   private signers: Map<string, string> | null = null;
   private data: string[] | null = null;
+  private version: string | null = null;
 
   constructor(private readonly nodes: LawNodes) {
     this.typeReader = new TypeReader(nodes);
@@ -55,19 +59,25 @@ class LawReader {
   read(): ParsedLaw {
     const { problems } = this.nodes;
     const top = this.nodes.top();
-    if (top === null) return { law: null, problems };
+    if (top === null) return this.failed();
     let sawVersion = false;
     for (const pair of top.items) {
       const field = this.nodes.field(pair);
       if (field.key === 'lawcheck') sawVersion = true;
       this.readField(field);
-      if (problems.at(-1)?.tooLarge) return { law: null, problems };
+      if (problems.at(-1)?.tooLarge) return this.failed();
     }
     if (!sawVersion) this.nodes.problem(1, "the law has no key 'lawcheck'");
     this.unknownNames();
-    if (problems.length > 0) return { law: null, problems };
-    const { data, rules, types, required, ignored, signers } = this;
-    return { law: { data, rules, types, byId: this.typeReader.byId, required, ignored, signers }, problems: [] };
+    const { version, data, rules, types, required, ignored, signers } = this;
+    if (problems.length > 0 || version === null) return this.failed();
+    const law = { version, data, rules, types, byId: this.typeReader.byId, required, ignored, signers };
+    return { law, problems: [], version, unknowns: [] };
+  }
+
+  private failed(): ParsedLaw {
+    const { problems, unknowns } = this.nodes;
+    return { law: null, problems, version: this.version, unknowns };
   }
 
   private readField(field: Field): void {
@@ -91,7 +101,9 @@ class LawReader {
 
   private readVersion({ line, value }: Field): void {
     const version = this.nodes.string(value, line, "'lawcheck'");
-    if (version !== null && !VERSION.test(version)) this.nodes.problem(line, `'lawcheck' is '${version}'; it takes MAJOR.MINOR.PATCH`);
+    if (version === null) return;
+    if (VERSION.test(version)) this.version = version;
+    else this.nodes.problem(line, `'lawcheck' is '${version}'; it takes MAJOR.MINOR.PATCH`);
   }
 
   private readData({ line, value }: Field): string[] | null {

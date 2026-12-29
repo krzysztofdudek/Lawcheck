@@ -7,6 +7,8 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `data` at the top of the law adds your own endings to the list of data files, such as `data: [".avsc"]`, so `lawcheck check` no longer warns with `uses-not-read` for them (`lawcheck docs law`). `.prisma` is now on the built-in list.
+- A law that names a newer version in `lawcheck:` and holds a key or a value that your Lawcheck does not know now tells you to update, in `check`, `explain` and `doctor`.
+- `lawcheck check` prints a note when a law uses something newer than the number it names, and says which number to write. A law that says 0.1.0 and uses `scope` or `language` gets the note.
 
 ## [0.2.0] - 2026-12-23
 

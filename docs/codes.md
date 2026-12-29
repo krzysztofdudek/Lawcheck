@@ -248,6 +248,8 @@ The law holds one of these:
 
 Edit the law at the line the error names. `lawcheck docs law` lists every key. When `.lawcheck/law.yaml` is not a file, move that folder or link away. Then put the law in a file of that name.
 
+When the law has a higher number in `lawcheck:` than the Lawcheck that runs and holds a key or a value that it does not know, the message says so, and the `next:` line says to update Lawcheck ([The law file](law.md#lawcheck)).
+
 **Example**
 
 ```text

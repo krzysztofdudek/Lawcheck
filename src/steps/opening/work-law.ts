@@ -2,7 +2,9 @@ import { thenCheck } from '../../core/report/next-steps.js';
 import { join } from 'node:path';
 import type { Law } from '../../core/law/law.js';
 import { parseLaw } from '../../core/law/parse-law.js';
-import { errorItem, lawInvalid, readFailure, Stop } from '../../core/report/errors.js';
+import type { ParsedLaw } from '../../core/law/parse-law.js';
+import { newerThings } from '../../core/law/versions.js';
+import { errorItem, lawInvalid, lawNewer, readFailure, Stop } from '../../core/report/errors.js';
 import { LAW_BYTES } from '../../core/report/limits.js';
 import { LAW } from '../../core/report/paths.js';
 import type { ErrorItem } from '../../core/report/shapes.js';
@@ -19,7 +21,26 @@ export function throughLink(file: string): string {
   return `${file} is read through a symbolic link and is not valid; the message of a linked file shows none of its text`;
 }
 
-export function lawErrors({ disk, record }: Pick<RunTools, 'disk' | 'record'>, root: string): { law: Law } | { errors: ErrorItem[] } {
+// What stands against a law that does not parse. said names the law where it is not the one of the work tree.
+interface Named {
+  file?: string;
+  said?: string;
+}
+
+export function problemItems(parsed: ParsedLaw, running: string, { file = LAW, said = '' }: Named = {}): ErrorItem[] {
+  const { problems, version, unknowns } = parsed;
+  const newer = newerThings(unknowns, version, running);
+  if (version !== null && newer.length > 0) {
+    const versions = { written: version, running, said };
+    return newer.map(({ line, name }) => lawNewer(line, name, versions));
+  }
+  return problems.map(({ line, message, tooLarge }) => {
+    const full = `${message}${said}`;
+    return tooLarge ? lawTooLarge(line, full, file) : lawInvalid(line, full);
+  });
+}
+
+export function lawErrors({ disk, record, ownFiles }: Pick<RunTools, 'disk' | 'record' | 'ownFiles'>, root: string): { law: Law } | { errors: ErrorItem[] } {
   let source: Uint8Array;
   try {
     source = disk.readWhole(join(root, LAW), LAW);
@@ -30,15 +51,13 @@ export function lawErrors({ disk, record }: Pick<RunTools, 'disk' | 'record'>, r
     return { errors: [lawTooLarge(1, `the law holds ${count(source.length)} bytes, more than the ${mib(LAW_BYTES)} a law may hold`)] };
   }
   record.step('reading the law');
-  const { law, problems } = parseLaw(decode(source));
-  if (law !== null) return { law };
+  const parsed = parseLaw(decode(source));
+  if (parsed.law !== null) return { law: parsed.law };
   if (disk.isReadThroughLink(root, LAW)) return { errors: [lawInvalid(null, throughLink(LAW))] };
-  return {
-    errors: problems.map(({ line, message, tooLarge }) => (tooLarge ? lawTooLarge(line, message) : lawInvalid(line, message))),
-  };
+  return { errors: problemItems(parsed, ownFiles.version()) };
 }
 
-export function loadLaw(tools: Pick<RunTools, 'disk' | 'record'>, root: string): Law {
+export function loadLaw(tools: Pick<RunTools, 'disk' | 'record' | 'ownFiles'>, root: string): Law {
   const read = lawErrors(tools, root);
   if ('errors' in read) throw new Stop(read.errors);
   return read.law;
