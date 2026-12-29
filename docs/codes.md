@@ -195,7 +195,7 @@ error[hook-in-the-way]  husky runs the hooks of this repository, so Lawcheck wro
 
 next: add these lines to .husky/pre-commit, after what it holds:
 
-base=origin/main
+base=origin/work
 git rev-parse --verify --quiet "$base^{commit}" > /dev/null || base=HEAD
 if git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then
   lawcheck check --base "$base" || exit 1
