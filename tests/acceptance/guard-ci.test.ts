@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { append, CLI, git, inTemp, lawcheck, newRepository, NO_CONSOLE, read, ROOT, write } from './helpers.ts';
-import { LAW, BREACH, PRE_COMMIT, shim, repository, commit, guard, switchOn, head } from './guard-shared.ts';
+import { withPath, LAW, BREACH, PRE_COMMIT, shim, repository, commit, guard, switchOn, head } from './guard-shared.ts';
 
 const CI_PAGE = readFileSync(join(ROOT, 'docs', 'ci.md'), 'utf8');
 

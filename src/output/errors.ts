@@ -12,7 +12,9 @@ import type { Printing, Shown } from './safe.js';
 export const TAP_VERSION = 'TAP version 14';
 
 // TAP 14 reads # as the start of a directive and \ as its escape.
-const pasteOf = (errors: readonly ErrorItem[]): { lines?: readonly string[] } => (errors[0]?.lines === undefined ? {} : { lines: errors[0].lines });
+type Pasted = { lines?: readonly string[] };
+
+const pasteOf = (errors: readonly ErrorItem[]): Pasted => (errors[0]?.lines === undefined ? {} : { lines: errors[0].lines });
 
 export function tapEscaped(text: string): string {
   return text.replace(/[\\#]/g, '\\$&');
