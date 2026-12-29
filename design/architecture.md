@@ -206,6 +206,9 @@ The runner, the guard and the thread that parses are programs of their own, and 
 | `src/steps/opening/file-rule.ts` | the rule that `--rule-file` names, beside the `lib/` of the law that judges |
 | `src/steps/opening/root.ts` | the folder that holds the law, and the errors of a place with no law or no git |
 | `src/steps/opening/guards.ts` | the hooks and the CI files that run `lawcheck check`, and where one could go |
+| `src/core/settings/shell-check.ts`, `src/core/settings/shell-commands.ts`, `src/core/settings/shell-words.ts` | whether a shell text runs `lawcheck check` for a law, and whether its failure counts |
+| `src/core/settings/check-files.ts` | the same for the files of CI services, lefthook and pre-commit |
+| `src/core/text/folders.ts` | a folder below the top, from a folder and a path written in it |
 | `src/steps/opening/work-law.ts`, `src/steps/opening/configured.ts`, `src/steps/opening/work-files.ts` | the law, the settings, and the files of the work tree with their types |
 | `src/steps/opening/commit-law.ts`, `src/steps/opening/commit-rules.ts` | the law of a commit, what the change may not bring under it, and the copy its rules load from |
 | `src/steps/opening/change.ts`, `src/steps/opening/ci.ts` | the base and the files of the change, and the base a CI service names |

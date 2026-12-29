@@ -1196,6 +1196,8 @@ A law that nothing runs stays unchecked: a hook or a job is the only way it is c
 
 - **It never changes a file that is there.** It writes a file only where none is. husky, lefthook, pre-commit, a hooks folder of the user or the machine, a hook that is there: it writes nothing, exits 2 with `hook-in-the-way` and prints the lines to add.
 - **A hook judges the branch, not the commit**: everything since the base, as the files lie on disk. The base is the one the settings or `origin/HEAD` give when the command runs, else `origin/` and the current branch. Before a commit, a repository without it judges against its last commit, and one with no commit judges every file.
+- **Guarded is said only of a line that runs the check.** A line of a hook or a job counts when it runs `lawcheck check` for this law where it stands and a failure of it fails the hook or the job. A mention in an `echo`, a comment or a name does not count, nor a check followed by `|| true`. Where this cannot be told, `guard` and `doctor` say that it is not known and show the line. Searching lines for words said guarded where a breach passed.
+- **Each job stops by itself** at the first check that fails, since some runners go on to the next line.
 - **A missing Lawcheck fails the hook.** The hook has no "skip if absent" line, and never passes `--review`, so it never pays for a model.
 - **`--law` has no default.** Which law judges a pull request stays the team's choice ([decision 226](#226-the-law-that-judges-a-change-in-ci-is-the-teams-choice)).
 - **Only GitHub gets a file**, since its jobs are files of their own. GitLab and Azure keep every job in one file, so Lawcheck prints the job.

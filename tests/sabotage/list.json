@@ -2075,8 +2075,8 @@
     "id": "guard-folder-by-part",
     "promise": "test 2741",
     "file": "src/core/settings/shell-check.ts",
-    "find": "if (walk.folder !== prefix) return",
-    "replace": "if (!walk.folder.includes(prefix)) return",
+    "find": "if (folder === prefix) return",
+    "replace": "if (folder.includes(prefix)) return",
     "killedBy": "test 2741: a shell text runs the check for a law only when a line really runs it there and its failure counts, and a doubt is said as one"
   },
   {

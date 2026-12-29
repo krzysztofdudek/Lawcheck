@@ -36,7 +36,7 @@ function word(reading: Reading): string {
   const { text } = reading;
   let out = '';
   while (reading.at < text.length) {
-    const c = text[reading.at]!;
+    const c = text.charAt(reading.at);
     if (' \t\n;&|()'.includes(c)) break;
     if (c === "'" || c === '"') {
       const end = closing(text, reading.at + 1, c);
@@ -57,7 +57,7 @@ function word(reading: Reading): string {
   return out;
 }
 
-export function tokensOf(source: string): Token[] {
+export function shellTokens(source: string): Token[] {
   const reading: Reading = { text: source.replace(/\r\n/g, '\n'), at: 0 };
   const out: Token[] = [];
   let line = 0;
@@ -82,7 +82,7 @@ export function tokensOf(source: string): Token[] {
       reading.at += operator.length;
       if (operator === '\n') line++;
     } else if (redirect) {
-      reading.at += /^[<>]+&?\|?[ \t]*/.exec(reading.text.slice(reading.at))![0].length;
+      reading.at += /^[<>]*&?\|?[ \t]*/.exec(reading.text.slice(reading.at))?.[0].length ?? 1;
       word(reading);
     } else {
       const start = reading.at;

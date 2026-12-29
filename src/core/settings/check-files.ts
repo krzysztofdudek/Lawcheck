@@ -1,5 +1,5 @@
-import { posix } from 'node:path';
 import { parse } from 'yaml';
+import { folderBelow } from '../text/folders.js';
 import { best, doubted, NONE, readScript } from './shell-check.js';
 import type { Law, Read } from './shell-check.js';
 
@@ -7,22 +7,22 @@ import type { Law, Read } from './shell-check.js';
 type Node = Record<string, unknown>;
 
 const nodeOf = (value: unknown): Node => (typeof value === 'object' && value !== null && !Array.isArray(value) ? { ...value } : {});
-const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const yamlList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const textOf = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 // The folder a file names, from the top; null for one that a variable makes.
-function folderOf(value: unknown): string | null {
+function statedFolder(value: unknown): string | null {
   if (value === undefined) return '';
   const text = textOf(value);
   if (text === null || text.includes('$') || text.startsWith('/')) return null;
-  const joined = posix.normalize(text === '' ? '.' : text).replace(/\/$/, '');
-  return joined === '.' ? '' : joined;
+  return folderBelow('', text);
 }
 
-function parsed(text: string): Node | null {
+function yamlFile(text: string): Node | null {
   try {
     return nodeOf(parse(text, { merge: true }));
   } catch {
+    // What is no YAML is looked through line by line.
     return null;
   }
 }
@@ -41,12 +41,12 @@ interface Stated {
   maybe: string | null;
 }
 
-function judge({ text, folder, errexit, maybe }: Stated, law: Law): Read {
+function statedRead({ text, folder, errexit, maybe }: Stated, law: Law): Read {
   const read = readScript({ text, folder, errexit }, law);
   return maybe === null ? read : doubted(read, maybe);
 }
 
-const keyed = (node: Node, keys: string[]): string | null => {
+const statedKey = (node: Node, keys: string[]): string | null => {
   const key = keys.find((one) => node[one] !== undefined);
   return key === undefined ? null : `${key}: ${JSON.stringify(node[key])}`;
 };
@@ -61,13 +61,13 @@ function workflowSteps(file: Node, law: Law): Read[] {
   return Object.values(nodeOf(file.jobs)).flatMap((value) => {
     const job = nodeOf(value);
     if (job['continue-on-error'] === true) return [];
-    return listOf(job.steps).map(nodeOf).flatMap((step) => {
+    return yamlList(job.steps).map(nodeOf).flatMap((step) => {
       const text = textOf(step.run);
       if (text === null || step['continue-on-error'] === true) return [];
       const shell = textOf(step.shell);
-      const maybe = never ?? keyed(job, ['if']) ?? keyed(step, ['if']) ?? (shell === null || /^(ba)?sh$/.test(shell) ? null : `shell: ${shell}`);
-      const stated = { text, folder: folderOf(step['working-directory'] ?? folder(job) ?? folder(file)), errexit: true, maybe };
-      return [judge(stated, law)];
+      const maybe = never ?? statedKey(job, ['if']) ?? statedKey(step, ['if']) ?? (shell === null || /^(ba)?sh$/.test(shell) ? null : `shell: ${shell}`);
+      const stated = { text, folder: statedFolder(step['working-directory'] ?? folder(job) ?? folder(file)), errexit: true, maybe };
+      return [statedRead(stated, law)];
     });
   });
 }
@@ -75,11 +75,11 @@ function workflowSteps(file: Node, law: Law): Read[] {
 function gitlabJobs(file: Node, law: Law): Read[] {
   return Object.entries(file).flatMap(([name, value]) => {
     const job = nodeOf(value);
-    const script = typeof job.script === 'string' ? [job.script] : listOf(job.script).flat().filter((line) => typeof line === 'string');
+    const script = typeof job.script === 'string' ? [job.script] : yamlList(job.script).flat().filter((line) => typeof line === 'string');
     if (script.length === 0 || job.allow_failure === true) return [];
     const maybe = name.startsWith('.') ? `${name}:` : job.when === 'manual' || job.when === 'never' ? `when: ${job.when}` : null;
-    const before = listOf(job.before_script).filter((line) => typeof line === 'string');
-    return [judge({ text: [...before, ...script].join('\n'), folder: '', errexit: true, maybe }, law)];
+    const before = yamlList(job.before_script).filter((line) => typeof line === 'string');
+    return [statedRead({ text: [...before, ...script].join('\n'), folder: '', errexit: true, maybe }, law)];
   });
 }
 
@@ -88,31 +88,31 @@ function azureSteps(value: unknown, law: Law, maybe: string | null): Read[] {
   if (Array.isArray(value)) return value.flatMap((one) => azureSteps(one, law, maybe));
   const node = nodeOf(value);
   if (node.continueOnError === true || node.enabled === false) return [];
-  const doubt = maybe ?? keyed(node, ['condition']);
+  const doubt = maybe ?? statedKey(node, ['condition']);
   const text = textOf(node.script) ?? textOf(node.bash);
   if (text === null) return Object.values(node).flatMap((one) => (typeof one === 'object' ? azureSteps(one, law, doubt) : []));
-  return [judge({ text, folder: folderOf(node.workingDirectory), errexit: false, maybe: doubt }, law)];
+  return [statedRead({ text, folder: statedFolder(node.workingDirectory), errexit: false, maybe: doubt }, law)];
 }
 
 export type CiKind = 'github' | 'gitlab' | 'azure';
 
 export function ciRead(kind: CiKind, text: string, law: Law): Read {
-  const file = parsed(text);
+  const file = yamlFile(text);
   if (file === null) return unread(text);
   if (kind === 'github') return best(workflowSteps(file, law));
   return best(kind === 'gitlab' ? gitlabJobs(file, law) : azureSteps(file, law, null));
 }
 
 export function lefthookRead(name: string, text: string, hook: string, law: Law): Read {
-  const file = name.endsWith('.toml') ? null : parsed(text);
+  const file = name.endsWith('.toml') ? null : yamlFile(text);
   if (file === null) return unread(text);
   const stated = nodeOf(file[hook]);
-  const jobs = [...Object.values(nodeOf(stated.commands)), ...listOf(stated.jobs)].map(nodeOf);
+  const jobs = [...Object.values(nodeOf(stated.commands)), ...yamlList(stated.jobs)].map(nodeOf);
   return best(jobs.flatMap((job) => {
     const run = textOf(job.run);
     if (run === null || job.skip === true || stated.skip === true) return [];
-    const maybe = keyed(stated, ['skip', 'only']) ?? keyed(job, ['skip', 'only', 'glob', 'files']);
-    return [judge({ text: run, folder: folderOf(job.root), errexit: false, maybe }, law)];
+    const maybe = statedKey(stated, ['skip', 'only']) ?? statedKey(job, ['skip', 'only', 'glob', 'files']);
+    return [statedRead({ text: run, folder: statedFolder(job.root), errexit: false, maybe }, law)];
   }));
 }
 
@@ -120,16 +120,16 @@ export function lefthookRead(name: string, text: string, hook: string, law: Law)
 const stageOf = (stage: unknown): string => (String(stage).startsWith('pre-') ? String(stage) : `pre-${String(stage)}`);
 
 export function preCommitRead(text: string, hook: string, law: Law): Read {
-  const file = parsed(text);
+  const file = yamlFile(text);
   if (file === null) return unread(text);
-  const hooks = listOf(file.repos).flatMap((repo) => listOf(nodeOf(repo).hooks)).map(nodeOf);
+  const hooks = yamlList(file.repos).flatMap((repo) => yamlList(nodeOf(repo).hooks)).map(nodeOf);
   return best(hooks.flatMap((one) => {
     const entry = textOf(one.entry);
     const stages = one.stages ?? file.default_stages;
-    if (entry === null || (stages !== undefined && !listOf(stages).map(stageOf).includes(hook))) return [];
-    const args = listOf(one.args).map(String);
-    const filtered = keyed(one, ['files', 'exclude', 'types', 'types_or']);
+    if (entry === null || (stages !== undefined && !yamlList(stages).map(stageOf).includes(hook))) return [];
+    const args = yamlList(one.args).map(String);
+    const filtered = statedKey(one, ['files', 'exclude', 'types', 'types_or']);
     const names = one.pass_filenames === false ? null : 'pass_filenames: true';
-    return [judge({ text: [entry, ...args].join(' '), folder: '', errexit: false, maybe: filtered ?? names }, law)];
+    return [statedRead({ text: [entry, ...args].join(' '), folder: '', errexit: false, maybe: filtered ?? names }, law)];
   }));
 }

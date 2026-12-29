@@ -3392,5 +3392,13 @@
   "src/core/settings/check-files.ts": [
     "tests/acceptance/guard-ci.test.ts",
     "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/settings/shell-commands.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
+  ],
+  "src/core/text/folders.ts": [
+    "tests/acceptance/guard-ci.test.ts",
+    "tests/unit/check-shapes.test.ts"
   ]
 }

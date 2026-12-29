@@ -150,7 +150,8 @@ function toolState({ git, disk }: Pick<RunTools, 'git' | 'disk'>, asked: Asked, 
   if (read.state !== 'runs') return { state: 'off', spot: { kind: tool, file }, unsure: unsureOf(read, file) };
   const folder = resolve(top, git.hooksFolder(top));
   const full = join(folder, hook);
-  const installed = tool === 'husky' ? shownIn(top, folder).startsWith('.husky') : disk.isRunnable(full) && STARTS[tool].test(textAt(disk, full) ?? '');
+  const started = (starts: RegExp): boolean => disk.isRunnable(full) && starts.test(textAt(disk, full) ?? '');
+  const installed = tool === 'husky' ? shownIn(top, folder).startsWith('.husky') : started(STARTS[tool]);
   return installed ? { state: 'on', file } : { state: 'idle', file, fix: installOf(tool, hook), full: join(top, file), configure: false };
 }
 
