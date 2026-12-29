@@ -234,7 +234,7 @@ Lawcheck does not load a rule that has no file to judge in the run. A rule [abou
 
 Lawcheck runs script rules in Node processes. This page calls such a process the rule runner. Lawcheck's own folder is the folder where the `lawcheck` package is installed. The rule runner starts in this state:
 
-- Node's flag `--permission` limits its reads to the root and to Lawcheck's own folder;
+- Node's flag `--permission` limits its reads to the root, to Lawcheck's own folder and to the folder of its `yaml` library;
 - `process.env` is empty, because the rule runner gets none of the caller's variables;
 - its working directory is the root.
 
@@ -319,6 +319,11 @@ When the rule throws, rejects or fails in the background, the message of `rule-c
 When Node cannot start the rule runner at all, Lawcheck stops with `runner-failed` and names no rule. The message holds Node's own error line. To fix it, reinstall Lawcheck.
 
 ## Trying a rule
+
+```text
+$ lawcheck try no-todo src/core/tax.ts
+$ lawcheck try no-todo
+```
 
 `lawcheck try <rule> <file>` runs a rule on one file, and without a file on every file it binds. `lawcheck try --rule-file <file> --types <ids>` runs a script rule that no law holds. [Write a script rule](write-a-script-rule.md) and [The commands](commands.md) say more.
 

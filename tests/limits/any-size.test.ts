@@ -114,7 +114,7 @@ test('test 1924: explain --tree prints a leaf as large as its file by its start'
     const repo = newRepository(dir, { '.lawcheck/law.yaml': 'lawcheck: 0.1.0\n' });
     large(repo, 'leaf.ts', ['// ', 'é'.repeat(10e6), '\n']);
     const leaf = await run(repo, ['explain', 'leaf.ts', '--tree'], { budget: 'LIMITS_RUN_MS' });
-    assert.equal(leaf.stdout, `leaf.ts  typescript  2 nodes, 2 named\n  program  line 1\n    comment  line 1  "// ${'é'.repeat(37)}..."\n`);
+    assert.equal(leaf.stdout, `leaf.ts  typescript  2 nodes, 2 named\n  program  line 1\n    comment  line 1  "// ${'é'.repeat(37)}..."\nIn a rule: node.text is the text of a node, node.child('<field>') its child in that field, node.parent the node above it.\n`);
   });
 });
 

@@ -1171,7 +1171,7 @@ Why: one broken rule, also an advisory one, left a large project with no finding
 
 ## 271. A node of the tree has its text, its parent and its child by field on its class
 
-`text`, `parent` and `child(field)` are getters of one frozen class of nodes, with a setter each that sets a key of the node's own. A rule written before them keeps what it did: `Object.keys`, a spread and `JSON.stringify` of a node give the keys they gave, and a rule that sets `node.parent` itself still may. A rule about the whole project gets the text of a file with its tree. The text is a slice made at each read, so a tree holds no copy of it. Each node holds two references more, about 16 bytes, so `NODE_BYTES`, the estimate of a tree a runner may hold, is 336.
+`text`, `parent` and `child(field)` are getters of one frozen class of nodes, with a setter each that sets a key of the node's own. A rule written before them keeps what it did: `Object.keys`, a spread and `JSON.stringify` of a node give the keys they gave, and a rule that sets `node.parent` itself still may. A rule about the whole project gets the text of a file with its tree. The text is a slice made at each read, so a tree holds no copy of it. Each node holds two references more, about 16 bytes. `NODE_BYTES`, the estimate of a tree a runner may hold, stays 320.
 
 Why: 28 rules of one project searched the children for a field by hand, 18 cut the text by hand, and a plain `parent` property would have made every node a cycle that `JSON.stringify` cannot write.
 

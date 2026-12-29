@@ -401,7 +401,7 @@ src/cli/main.ts:1  error[no-console]  writes to the terminal with console.log
 
 ### `<rule>`
 
-`<rule>` is the id of a rule of the law. A code of Lawcheck, such as `forbidden-use`, ends `try` with `usage`, because only `check` judges those codes.
+`<rule>` is the id of a rule of the law. A code of Lawcheck, such as `forbidden-use`, ends `try` with `usage`: only `check` judges those codes.
 
 ### `<path or pattern>...`
 
@@ -409,13 +409,11 @@ The paths name the files to run the rule on, from the current folder: files, fol
 
 ### --types `<ids>`
 
-`--types` runs a script rule on the files of these types and of the types below them, such as `--types api,worker`.
+`--types` runs a script rule on the files of these types and of the types below them.
 
 ### --rule-file `<file>`
 
-`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Script rules](script-rules.md#trying-a-rule)).
-
-The id of the rule is the name of the file without `.mjs`. It loads as if it lay in `.lawcheck/rules/`, so an import of `./lib/tree.mjs` finds that helper, and no other rule file is read. When the law has an entry of that id, its `why` and `status` come from there. When it has none, a finding is an error and no `why:` line is printed. With `--law <folder>`, the law and `lib/` are those of the folder. A rule file that is a symbolic link is refused.
+`--rule-file` runs a script rule that no law has to hold, on paths, on `--types` or with `--project` ([Write a script rule](write-a-script-rule.md)).
 
 ### --project
 
@@ -427,7 +425,7 @@ The id of the rule is the name of the file without `.mjs`. It loads as if it lay
 
 ### --times `<n>`
 
-`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. The number n must be at least 1. With n of 2 or more, the first line counts the answers that fail and the answers that pass. Each file gets a line per answer, such as `src/core/refund.ts  answer 2 of 3: fail`.
+`--times` works with a reviewer rule alone. It asks the reviewer about each file n times. n is at least 1. With n of 2 or more, the first line counts the failing and passing answers. Each file gets a line per answer, such as `src/core/refund.ts  answer 2 of 3: fail`.
 
 ### --dry-run
 
