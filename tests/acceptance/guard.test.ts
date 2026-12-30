@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { append, git, GIT_ENV, inTemp, lawcheck, newRepository, read, write } from './helpers.ts';
 import { RULES, BREACH, PRE_COMMIT, ATTRIBUTES, CONFIG, HOOK_FILES, shim, repository, gitIn, commit, guard, switchOn, head, hooksPath } from './guard-shared.ts';
 
@@ -171,6 +172,20 @@ test('test 2716: a hooks folder the user set is left in force, and the lines it 
     assert.deepEqual([existsSync(join(hooks, 'pre-commit')), hooksPath(repo)], [false, '']);
   }));
 
+test('test 2766: a hook that is there in the folder the user set, named from the root of the disk, gets lines to add to it and is left as it is', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    const hooks = join(dir, 'hooks').split('\\').join('/');
+    write(dir, 'hooks/pre-commit', '#!/bin/sh\necho hi\n');
+    chmodSync(join(dir, 'hooks/pre-commit'), 0o755);
+    write(dir, 'gitconfig', `[core]\n\thooksPath = ${hooks}\n`);
+    const run = await lawcheck(repo, ['guard', 'commit'], { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig') }, { expect: { writes: [] } });
+    assert.equal(run.code, 2);
+    assert.ok(run.stdout.includes(`next: add these lines to ${hooks}/pre-commit, after what it holds and before any line that exits:`), run.stdout);
+    assert.doesNotMatch(run.stdout, /^#!\/bin\/sh$/m);
+    assert.equal(read(dir, 'hooks/pre-commit'), '#!/bin/sh\necho hi\n');
+  }));
+
 test('test 2717: an empty hooks folder of the repository gets the hook, and git keeps the setting', () =>
   inTemp(async (dir) => {
     const bin = shim(dir);
@@ -296,4 +311,54 @@ test('test 2724: an unknown word, a flag without ci, a law that is none and a la
     assert.equal(run.code, 2);
     assert.match(run.stdout, /lawcheck guard ci takes --law own, base or both/);
     assert.match(run.stdout, /\n {2}both: catches both, and runs twice/);
+  }));
+
+test('test 2764: in a linked worktree core.hooksPath = .git/hooks names no folder, git runs no hook there, and doctor and guard say so and write nothing', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    git(repo, 'config', '--local', 'core.hooksPath', '.git/hooks');
+    write(repo, '.git/hooks/pre-commit', '#!/bin/sh\nlawcheck check || exit 1\n');
+    chmodSync(join(repo, '.git/hooks/pre-commit'), 0o755);
+    const tree = join(dir, 'tree');
+    git(repo, 'worktree', 'add', '-q', tree);
+    const said = 'core.hooksPath names .git/hooks, a folder this worktree does not have, so git runs no hook here';
+    for (const place of ['commit', 'push']) {
+      const run = await guard(tree, [place]);
+      assert.equal(run.code, 2, run.stdout);
+      assert.ok(run.stdout.includes(`error[hook-in-the-way]  ${said}, and Lawcheck wrote nothing`), run.stdout);
+    }
+    assert.match((await guard(tree)).stdout, /^commit  off$/m);
+    const doctor = await lawcheck(tree, ['doctor']);
+    assert.ok(doctor.stdout.includes(said), doctor.stdout);
+    assert.doesNotMatch(doctor.stdout, /before each commit \(/);
+  }));
+
+// Windows and root ignore a folder's mode, so the refusal of the system is made up inside the tool.
+const SHUT = `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const stat = fs.statSync;
+fs.statSync = (path, ...rest) => {
+  if (String(path).endsWith('shut')) throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+  return stat(path, ...rest);
+};
+syncBuiltinESMExports();
+`;
+
+test('test 2765: a hooks folder behind a link to nothing, or one that may not be opened, gets a named error and no write', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    write(dir, 'shut.mjs', SHUT);
+    const refused = async (folder: string, why: string, env: Record<string, string> = {}): Promise<void> => {
+      git(repo, 'config', '--local', 'core.hooksPath', folder);
+      for (const place of ['commit', 'push']) {
+        const run = await lawcheck(repo, ['guard', place], env, { expect: { writes: [] } });
+        assert.equal(run.code, 2, run.stdout);
+        assert.ok(run.stdout.includes(`error[hook-in-the-way]  core.hooksPath names ${folder}, ${why}, so git runs no hook here`), run.stdout);
+      }
+    };
+    symlinkSync(join(dir, 'gone'), join(repo, 'dead'), 'junction');
+    await refused('dead', 'a folder behind a link to nothing');
+    await refused('dead/hooks', 'a folder behind a link to nothing');
+    mkdirSync(join(repo, 'shut'));
+    await refused('shut', 'a folder you may not open', { NODE_OPTIONS: `--import=${pathToFileURL(join(dir, 'shut.mjs')).href}` });
   }));

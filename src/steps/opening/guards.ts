@@ -1,7 +1,8 @@
 import { isAbsolute, join, posix, relative, resolve } from 'node:path';
-import type { DiskDoor } from '../../core/doors/disk.js';
+import type { Barrier, DiskDoor } from '../../core/doors/disk.js';
 import { ciRead, lefthookRead, NONE, preCommitRead, readShell } from '../../core/settings/guard-shapes.js';
 import type { CiKind, Read } from '../../core/settings/guard-shapes.js';
+import { named } from '../../core/text/escapes.js';
 import { shWord } from '../../core/settings/hook-texts.js';
 import type { Hook, HookTool } from '../../core/settings/hook-texts.js';
 import type { RunTools } from './run-tools.js';
@@ -27,6 +28,8 @@ export type Spot =
   | { kind: 'theirs'; folder: string; file: string }
   // A file that is there, which only the person changes.
   | { kind: 'file'; file: string }
+  // A folder of hooks that core.hooksPath names and git cannot read, so it runs no hook and none can be written.
+  | { kind: 'blocked'; folder: string; barrier: Barrier; own: boolean }
   // No file yet: full is where to write it, and configure says whether git has to be told its folder.
   | { kind: 'write'; full: string; file: string; configure: boolean };
 
@@ -108,9 +111,9 @@ interface Tooled {
 
 function toolOf(disk: DiskDoor, top: string, hook: Hook): Tooled | null {
   if (disk.isFolder(join(top, '.husky'))) return { tool: 'husky', file: `.husky/${hook}` };
-  const lefthook = LEFTHOOK.find((name) => disk.isThere(join(top, name)));
+  const lefthook = LEFTHOOK.find((name) => disk.isSeen(join(top, name)));
   if (lefthook !== undefined) return { tool: 'lefthook', file: lefthook };
-  return disk.isThere(join(top, PRE_COMMIT)) ? { tool: 'pre-commit', file: PRE_COMMIT } : null;
+  return disk.isSeen(join(top, PRE_COMMIT)) ? { tool: 'pre-commit', file: PRE_COMMIT } : null;
 }
 
 const INSTALL: Record<HookTool, string> = { husky: 'npm install', lefthook: 'lefthook install', 'pre-commit': 'pre-commit install' };
@@ -166,7 +169,7 @@ function ownFolderState(disk: DiskDoor, asked: Asked): HookState {
   const { repository, hook } = asked;
   const file = `${OWN_FOLDER}/${hook}`;
   const full = join(repository.top, OWN_FOLDER, hook);
-  if (!disk.isThere(full)) return off({ kind: 'write', full, file, configure: true });
+  if (!disk.isSeen(full)) return off({ kind: 'write', full, file, configure: true });
   const read = inShell(textAt(disk, full), asked);
   if (read.state !== 'runs') return offByFile(read, file);
   return { state: 'idle', file, fix: `lawcheck guard ${hook === 'pre-commit' ? 'commit' : 'push'}`, full, configure: true };
@@ -182,6 +185,8 @@ function gitState({ git, disk }: Pick<RunTools, 'git' | 'disk'>, asked: Asked, f
   const setting = git.hooksSetting(top);
   const full = join(folder, hook);
   const file = shownIn(top, full);
+  const barrier = setting === null ? null : disk.barrierTo(folder);
+  if (setting !== null && barrier !== null) return off({ kind: 'blocked', folder: setting.value, barrier, own: setting.own });
   const read = inShell(textAt(disk, full), asked);
   if (setting !== null && !setting.own) return off({ kind: 'theirs', folder: setting.value, file }, unsureOf(read, file));
   if (setting === null) {
@@ -190,6 +195,17 @@ function gitState({ git, disk }: Pick<RunTools, 'git' | 'disk'>, asked: Asked, f
   }
   if (!disk.isThere(full)) return off({ kind: 'write', full, file, configure: false });
   return read.state === 'runs' ? notRunnable(asked, full, file) : offByFile(read, file);
+}
+
+const BARRIERS: Record<Barrier, string> = {
+  'no-folder': 'a folder this worktree does not have',
+  dangling: 'a folder behind a link to nothing',
+  denied: 'a folder you may not open',
+};
+
+export function blockedSaid({ folder, barrier, own }: Extract<Spot, { kind: 'blocked' }>): string {
+  const by = own ? '' : ', set for you or this machine,';
+  return `core.hooksPath${by} names ${named(folder)}, ${BARRIERS[barrier]}, so git runs no hook here`;
 }
 
 export function hookState(tools: Pick<RunTools, 'git' | 'disk'>, repository: Repository, hook: Hook): HookState {

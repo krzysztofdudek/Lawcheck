@@ -1,8 +1,8 @@
 import { accessSync, constants, lstatSync, realpathSync, statSync } from 'node:fs';
 import type { Stats } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { onDisk } from '../../core/text/names.js';
-import type { Kind, Standing } from '../../core/doors/disk.js';
+import type { Barrier, Kind, Standing } from '../../core/doors/disk.js';
 
 export function realPath(path: string): string {
   return realpathSync(path);
@@ -41,6 +41,30 @@ export function isRunnable(path: string): boolean {
   } catch {
     // access throws for a missing file and for one git may not start, and git runs neither.
     return false;
+  }
+}
+
+// A missing folder behind a link to nothing cannot be made, unlike one that is only missing.
+function behindDeadLink(path: string): boolean {
+  for (let at = path; dirname(at) !== at; at = dirname(at)) {
+    const standing = standingAt(at);
+    if (standing !== null) return standing.link && standing.leadsTo === null;
+  }
+  return false;
+}
+
+export function barrierTo(folder: string): Barrier | null {
+  try {
+    if (!statSync(folder).isDirectory()) return 'no-folder';
+    accessSync(folder, constants.X_OK);
+    return null;
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOTDIR') return 'no-folder';
+    if (code === 'EACCES' || code === 'EPERM') return 'denied';
+    if (code === 'ELOOP') return 'dangling';
+    if (code === 'ENOENT') return behindDeadLink(folder) ? 'dangling' : null;
+    throw error;
   }
 }
 

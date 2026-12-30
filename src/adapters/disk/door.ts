@@ -30,6 +30,7 @@ export function diskDoor(folders: Folders): DiskDoor {
     createFile,
     isRunnable: place.isRunnable,
     writeOver,
+    barrierTo: place.barrierTo,
     writeCopy: (root, files) => writeCopy(root, folders, files),
   };
 }

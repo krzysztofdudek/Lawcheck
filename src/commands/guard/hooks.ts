@@ -1,9 +1,9 @@
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { errorItem, fileUnwritable, codeOf, Stop } from '../../core/report/errors.js';
 import { thenAgain } from '../../core/report/next-steps.js';
 import { named } from '../../core/text/escapes.js';
 import type { Said } from '../../output/guard.js';
-import { hookState, OWN_FOLDER, shownIn, textAt, typed } from '../../steps/opening/guards.js';
+import { blockedSaid, hookState, OWN_FOLDER, shownIn, textAt, typed } from '../../steps/opening/guards.js';
 import type { Hook, HookState, HookTool, Repository, Spot } from '../../steps/opening/guards.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { judgedBy } from './repository.js';
@@ -59,7 +59,7 @@ const UNDER: Record<Held, (file: string, hook: Hook) => string> = {
 
 interface There {
   hook: Hook;
-  spot: Exclude<Spot, { kind: 'write' }>;
+  spot: Exclude<Spot, { kind: 'write' | 'blocked' }>;
   // The line from which nobody can tell whether the file runs the check.
   unsure: string | null;
 }
@@ -78,7 +78,8 @@ function hookThere(context: CommandContext, repository: Repository, { hook, spot
     const said = `${spot.kind} runs the hooks of this repository, so Lawcheck wrote nothing${doubt}`;
     return standsInTheWay(said, toolNext(spot.kind, { hook, file, part }), toolLines(spot.kind, hook, judged, part));
   }
-  const exists = context.tools.disk.isThere(join(repository.top, spot.file));
+  // The folder of a user or a machine may be named from the root of the disk.
+  const exists = context.tools.disk.isThere(resolve(repository.top, spot.file));
   const script = pastedLines(hook, judged);
   const lines = spot.kind === 'theirs' ? onlyWithLaw(repository.prefix, script) : script;
   const put = `add these lines to ${file}, after what it holds and before any line that exits:`;
@@ -133,6 +134,10 @@ export function guardHook(context: CommandContext, repository: Repository, hook:
   if (state.state === 'on') return { kind: 'already', place: PLACE_OF[hook], file: state.file };
   if (state.state === 'idle' && state.configure) return switchOn(context, repository, hook, state);
   if (state.state === 'idle') return { kind: 'idle', file: state.file, fix: state.fix };
+  if (state.spot.kind === 'blocked') {
+    const next = thenAgain('ask the user to set core.hooksPath to a folder git can read here, or to unset it', `guard ${PLACE_OF[hook]}`);
+    throw standsInTheWay(`${blockedSaid(state.spot)}, and Lawcheck wrote nothing`, next, []);
+  }
   if (state.spot.kind !== 'write') throw hookThere(context, repository, { hook, spot: state.spot, unsure: state.unsure?.line ?? null });
   return writeHook(context, repository, hook, state.spot);
 }

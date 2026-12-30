@@ -4,6 +4,11 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `lawcheck guard commit` and `guard push` no longer say to write a hook file that is already there, when `core.hooksPath` of your own or of the machine is an absolute path. They say to add the lines after what the file holds.
+- `lawcheck doctor` and `lawcheck guard` no longer stop with an internal error when `core.hooksPath` names a folder git cannot read, such as `.git/hooks` in a linked worktree, where `.git` is a file. They say that git runs no hook there, and `guard commit` and `guard push` write nothing. The same holds for a folder behind a link to nothing and for one you may not open.
+
 ## [0.3.0] - 2026-12-30
 
 0.3.0 reads the law, the settings and the recorded passes of 0.2.0, so the upgrade needs no new review. It adds `lawcheck guard` for a git hook or a CI job, several reviewer models under names, Antigravity CLI as a reviewer and a plugin, and a setup for a project with no code yet. In a repository with pnpm, a check that passed with 0.2.0 can now fail. `lawcheck docs upgrade` leads you through the upgrade.
