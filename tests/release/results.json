@@ -1,6 +1,6 @@
 {
   "reviewers": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "result": "green",
     "asked": {
       "claude-code": {
@@ -36,23 +36,24 @@
     }
   },
   "projects": {
-    "version": "0.2.0",
-    "hash": "bccc4d71515a67e2ecdd76e73fcd00fff9ad2fad3e717439c74a7fb84011ffe1",
+    "version": "0.3.0",
+    "hash": "214ed6ad0c132fc862d16b0d87768e44c3f99ae338fa27f08ddd6a006e9520b8",
     "result": "green",
     "repositories": 5,
     "differing": 0,
-    "findings": 724
+    "findings": 741
   },
   "texts": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "result": "green",
-    "hash": "b4335458caf10cae48ecac5221aefd0afea3b3719a381de3a6ad2ee4889bd6dc",
+    "hash": "26a2264203b2e869cc17c216173eb41e83d74224fa2f1330e9e2fe0320f6ac25",
     "pages": [
       "CHANGELOG.md",
       "README.md",
       "SECURITY.md",
       "docs/adopt-in-an-existing-repository.md",
       "docs/agent-setup.md",
+      "docs/antigravity.md",
       "docs/change.md",
       "docs/changelog.md",
       "docs/ci-findings.md",
@@ -69,6 +70,7 @@
       "docs/files.md",
       "docs/first-law.md",
       "docs/forbid-a-use.md",
+      "docs/guard.md",
       "docs/i-want-to.md",
       "docs/index.md",
       "docs/install.md",
@@ -76,6 +78,7 @@
       "docs/languages.md",
       "docs/law.md",
       "docs/monorepo.md",
+      "docs/new-project.md",
       "docs/other-agents.md",
       "docs/other-tools.md",
       "docs/plugin.md",
@@ -86,16 +89,26 @@
       "docs/script-rules.md",
       "docs/slow-check.md",
       "docs/support.md",
+      "docs/team.md",
+      "docs/types-for-a-project.md",
       "docs/upgrade.md",
       "docs/waivers.md",
+      "docs/write-a-reviewer-rule.md",
       "docs/write-a-script-rule.md",
+      "plugin/.antigravity-plugin/plugin.json",
+      "plugin/.claude-plugin/plugin.json",
+      "plugin/.codex-plugin/plugin.json",
+      "plugin/.plugin/plugin.json",
       "plugin/skills/setup/SKILL.md",
-      "site/landing/index.md"
+      "site/.vitepress/pages.json",
+      "site/landing/404.html",
+      "site/landing/index.html",
+      "site/landing/llms.txt"
     ]
   },
   "setup": {
-    "version": "0.2.0",
+    "version": "0.3.0",
     "result": "green",
-    "hash": "ac90b5e976f983579c89180d39a72c9a3c5eadaf5c73910e0cf6c646fb1ed4d6"
+    "hash": "5b4ee38955bbc3fbbc12433ff62b845e44739080e7ac312f4e2dde4e6083ac24"
   }
 }

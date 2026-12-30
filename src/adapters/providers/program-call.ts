@@ -88,6 +88,7 @@ class RunningCall {
   private closed = false;
   private cleaned = false;
   private settled = false;
+  private stopped: Asked | null = null;
   private unread = Buffer.alloc(0);
 
   constructor(
@@ -120,7 +121,7 @@ class RunningCall {
     child.on('exit', (code, signal) => {
       this.exited = { code, signal };
       if (child.pid !== undefined) this.lifetime.programEnded(child.pid, this.started);
-      if (this.settled) return this.cleanUp();
+      if (this.settled) return;
       if (this.closed) return this.finish();
       this.graceTimer ??= setTimeout(() => this.finish(), CLOSE_GRACE_MS);
     });
@@ -149,28 +150,32 @@ class RunningCall {
 
   private watch(chunk: Buffer): void {
     const { watch } = this.call;
-    if (watch === undefined || this.settled) return;
+    if (watch === undefined || this.stopped !== null) return;
     // A line is cut only at its newline, which no character of several bytes holds, so each is decoded whole.
     this.unread = Buffer.concat([this.unread, chunk]);
     for (let at = this.unread.indexOf('\n'); at >= 0; at = this.unread.indexOf('\n')) {
       const stop = watch(this.unread.toString('utf8', 0, at));
       this.unread = this.unread.subarray(at + 1);
       if (stop === null) continue;
-      this.settle(stop);
-      this.kill('SIGKILL');
+      this.stop(stop, 'SIGKILL');
       return;
     }
   }
 
   private outOfTime(): void {
     if (!this.running()) return this.finish();
-    this.settle(noAnswerInTime(this.call.name, this.call.timeoutSeconds, this.call.from));
-    this.kill('SIGTERM');
+    this.stop(noAnswerInTime(this.call.name, this.call.timeoutSeconds, this.call.from), 'SIGTERM');
+  }
+
+  // The call is answered only once the program has ended: the run may end with its answer, and Windows keeps the folders of a program that still runs.
+  private stop(asked: Asked, signal: NodeJS.Signals): void {
+    this.stopped = asked;
+    clearTimeout(this.timer);
+    this.kill(signal);
     this.killTimer = setTimeout(() => {
       this.kill('SIGKILL');
-      this.cleanUp();
+      this.finish();
     }, KILL_AFTER_MS);
-    this.killTimer.unref();
   }
 
   private kill(signal: NodeJS.Signals): void {
@@ -179,7 +184,7 @@ class RunningCall {
 
   private finish(): void {
     this.cleanUp();
-    this.settle(this.outcome());
+    this.settle(this.stopped ?? this.outcome());
   }
 
   private settle(asked: Asked): void {

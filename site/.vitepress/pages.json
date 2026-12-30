@@ -133,8 +133,8 @@
     "related": ["change", "providers", "languages"]
   },
   "commands": {
-    "title": "The seven commands of lawcheck",
-    "description": "The usage, the flags, the exit codes and one run of each command of lawcheck: init, prime, check, explain, try, docs and doctor.",
+    "title": "The eight commands of lawcheck",
+    "description": "The usage, the flags, the exit codes and one run of each command of lawcheck: init, prime, check, explain, try, docs, doctor and guard.",
     "related": ["codes", "json", "ci"]
   },
   "law": {

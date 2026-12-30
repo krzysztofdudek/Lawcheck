@@ -6,7 +6,7 @@ import { version } from './parts.ts';
 import { stale } from './results.ts';
 import type { StartTool } from './start.ts';
 
-const MANIFESTS = ['package-lock.json', 'plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json'];
+const MANIFESTS = ['package-lock.json', 'plugin/.claude-plugin/plugin.json', 'plugin/.codex-plugin/plugin.json', 'plugin/.plugin/plugin.json', 'plugin/.antigravity-plugin/plugin.json'];
 
 // What the lead runs before the gate, as tests/release/results.json names it: { "<point>": { "version": "0.2.0", "result": "green" } }.
 export const POINTS = { projects: "the owner's projects", reviewers: 'the real reviewers', setup: 'the setup helper', texts: 'the texts' };

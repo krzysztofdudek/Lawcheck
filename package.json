@@ -1,6 +1,6 @@
 {
   "name": "lawcheck",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Your AI agent must follow your rules. Lawcheck checks its code against them in a git hook and in CI. 17 languages, free and open source.",
   "license": "MIT",
   "author": "Krzysztof Dudek",

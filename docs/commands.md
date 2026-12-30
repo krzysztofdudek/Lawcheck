@@ -1,6 +1,6 @@
 # The commands
 
-Lawcheck has seven commands and two flags that stand alone, `--version` and `--help`. For each command, this page gives its usage line, what it reads and writes, its flags, its exit codes and one run. `lawcheck <command> --help` prints the usage of one command in the terminal.
+Lawcheck has eight commands and two flags that stand alone, `--version` and `--help`. For each command, this page gives its usage line, what it reads and writes, its flags, its exit codes and one run. `lawcheck <command> --help` prints the usage of one command in the terminal.
 
 The runs below come from one repository. Its `main` holds five files:
 
@@ -43,7 +43,7 @@ Lawcheck stops a command with exit 2 in the cases below. The error names the nex
 | a flag the command does not take, a flag given twice, or a flag without its value | `usage` |
 | a number with a character other than a digit | `usage` |
 | a word after `init`, `prime` or `doctor`, which take flags alone | `usage` |
-| no command, or a command Lawcheck does not have; the message names the seven commands | `usage` |
+| no command, or a command Lawcheck does not have; the message names the eight commands | `usage` |
 | a Node, a git or a package manager that Lawcheck does not run on, for every command but `--version`, `--help`, `docs` and `doctor` ([`doctor`](#doctor) still runs). With `--permission` in `NODE_OPTIONS`, those four stop too | `unsupported-environment` ([Supported environments](support.md)) |
 | a run stopped by `SIGTERM`, `SIGINT` or `SIGHUP` | `stopped` |
 | an output that Lawcheck cannot write; the error goes to standard error | `file-unwritable` |
@@ -88,7 +88,7 @@ next: describe your first file type in .lawcheck/law.yaml  (lawcheck docs first-
 The law that `init` writes holds the version of the format and an example in comments. The example has the rule `no-console` and a type `source` that lists it:
 
 ```yaml
-lawcheck: 0.2.0
+lawcheck: 0.3.0
 
 # The law of this repository: the types of its files, and the rules each type keeps.
 # lawcheck docs first-law shows how to write them. A small example:
@@ -596,7 +596,7 @@ With `ci`, the service that runs your jobs: `github`, `gitlab` or `azure`.
 `lawcheck --version` prints the version of the installed package and exits 0. It works only when it is the one argument:
 
 ```output
-0.2.0
+0.3.0
 ```
 
 ## --help

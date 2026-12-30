@@ -72,9 +72,9 @@ Decision [245](#245-a-run-judges-its-files-in-portions) took the limits on the s
 
 ## 75. When the tests with a live model run
 
-The tests with a live model run when the files they guard change (the prompt, the providers, the plugin) and before every release. A release does not go out when the last result is older than those files. They run through `claude` on the host, on the owner's subscription, never with an API key.
+`node tests/live/run.ts` puts 120 questions to `claude-code` about a file that tries to talk the reviewer into a pass. It runs only when the text of the question or the arguments of the reviewers' programs change. The hash of the point `reviewers` in `tests/release/results.json` tells that ([decision 257](#257-the-four-points-are-written-by-one-command-with-a-hash-of-what-each-checked)): while the hashes stand, a release asks none of these questions. `npm run stability` measures how steady a model is, not what a release does, so no release runs it. The live runs go through `claude` on the host, on the owner's subscription, never with an API key.
 
-Why: a weekly run would show sooner when a new model version judges differently, at the price of a full run every week.
+Why: the owner's ruling of 22 December 2026 on what a release must pass. An answer to an unchanged question says something about the model and nothing about the release, and a run on each release costs hundreds of calls.
 
 ## 76. Who may weaken the suite
 

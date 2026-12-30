@@ -127,7 +127,13 @@ export class Lifetime {
   endAll(): void {
     for (const child of this.runners) child.kill('SIGKILL');
     for (const { pid, running } of this.groups) this.killGroup(pid, 'SIGKILL', running());
-    for (const path of this.folders) removeFolder(path);
+    for (const path of this.folders) {
+      try {
+        removeFolder(path);
+      } catch {
+        // One folder that cannot be removed must not keep the others; the guard tries it again when the tool has ended.
+      }
+    }
   }
 }
 

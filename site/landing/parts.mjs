@@ -108,7 +108,7 @@ export function factParts(shown) {
     definition: shown.head.definition,
     github: shown.links.github,
     issues: `${shown.links.github}/issues`,
-    'llms:pages': `${shown.links.docs}llms.txt`,
+    'llms:pages': `${shown.links.docs}/llms.txt`,
     npm: shown.links.npm,
   };
 }

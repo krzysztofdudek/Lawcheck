@@ -130,7 +130,7 @@ Your linter, run from such a hook, checks only its own rules. It cannot check a 
 
 A hook of your own can run `lawcheck check <file>` too. Lawcheck exits 1 when the file breaks the law. It exits 2 when the law or the setup has an error. Claude Code blocks on exit 2 of a hook. So your hook turns the exit 1 of Lawcheck into exit 2. For an exit 2 of Lawcheck, your hook decides for itself what to do.
 
-Cursor, Copilot, Codex and Gemini CLI have hooks on similar events. In each of them, exit 2 from a hook blocks the action. Lawcheck ships a plugin for Claude Code, Codex and Copilot CLI. Cursor loads the one for Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). A CI job catches what the agent skips.
+Cursor, Copilot, Codex and Gemini CLI have hooks on similar events. In each of them, exit 2 from a hook blocks the action. Lawcheck ships a plugin for Claude Code, Codex, Copilot CLI and Antigravity CLI. Cursor loads the one for Claude Code through its support for Claude Code plugins, and no session of Cursor has run it ([Lawcheck in Cursor](cursor.md)). A CI job catches what the agent skips.
 
 | Your case | Use |
 |---|---|

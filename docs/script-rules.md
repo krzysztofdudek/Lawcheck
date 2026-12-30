@@ -262,7 +262,7 @@ A rule has 30 seconds to load and 30 seconds for each call. A rule that takes lo
 The rule runner refuses these actions:
 
 - writing, renaming or deleting a file, or making a directory, through `node:fs`;
-- reading through `node:fs` outside the root and Lawcheck's folder;
+- reading through `node:fs` outside the root, Lawcheck's folder and the folder of its `yaml` library;
 - starting a child process or a worker thread;
 - loading a native add-on or WASI;
 - using the network: opening a connection, listening on a port, sending over UDP or looking up a name in DNS. The rule runner closes `node:net`, `node:dgram`, `node:dns` and the globals `fetch` and `WebSocket` before the rule loads. `node:http`, `node:https` and `node:tls` open their connections through `node:net`, and fail the same way;
