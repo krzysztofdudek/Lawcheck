@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { append, git, GIT_ENV, inTemp, lawcheck, newRepository, read, write } from './helpers.ts';
 import { RULES, BREACH, PRE_COMMIT, ATTRIBUTES, CONFIG, HOOK_FILES, shim, repository, gitIn, commit, guard, switchOn, head, hooksPath } from './guard-shared.ts';
 
@@ -318,24 +319,32 @@ test('test 2764: in a linked worktree core.hooksPath = .git/hooks names no folde
     assert.doesNotMatch(doctor.stdout, /before each commit \(/);
   }));
 
-test('test 2765: a hooks folder behind a link to nothing, or one that may not be opened, gets a named error and no write', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () =>
+// Windows and root ignore a folder's mode, so the refusal of the system is made up inside the tool.
+const SHUT = `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const stat = fs.statSync;
+fs.statSync = (path, ...rest) => {
+  if (String(path).endsWith('shut')) throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+  return stat(path, ...rest);
+};
+syncBuiltinESMExports();
+`;
+
+test('test 2765: a hooks folder behind a link to nothing, or one that may not be opened, gets a named error and no write', () =>
   inTemp(async (dir) => {
     const repo = repository(dir);
-    const refused = async (folder: string, why: string): Promise<void> => {
+    write(dir, 'shut.mjs', SHUT);
+    const refused = async (folder: string, why: string, env: Record<string, string> = {}): Promise<void> => {
       git(repo, 'config', '--local', 'core.hooksPath', folder);
       for (const place of ['commit', 'push']) {
-        const run = await guard(repo, [place]);
+        const run = await lawcheck(repo, ['guard', place], env, { expect: { writes: [] } });
         assert.equal(run.code, 2, run.stdout);
         assert.ok(run.stdout.includes(`error[hook-in-the-way]  core.hooksPath names ${folder}, ${why}, so git runs no hook here`), run.stdout);
       }
     };
-    symlinkSync('gone', join(repo, 'dead'));
+    symlinkSync(join(dir, 'gone'), join(repo, 'dead'), 'junction');
     await refused('dead', 'a folder behind a link to nothing');
     await refused('dead/hooks', 'a folder behind a link to nothing');
-    mkdirSync(join(repo, 'shut'), { mode: 0o000 });
-    try {
-      await refused('shut', 'a folder you may not open');
-    } finally {
-      chmodSync(join(repo, 'shut'), 0o755);
-    }
+    mkdirSync(join(repo, 'shut'));
+    await refused('shut', 'a folder you may not open', { NODE_OPTIONS: `--import=${pathToFileURL(join(dir, 'shut.mjs')).href}` });
   }));
