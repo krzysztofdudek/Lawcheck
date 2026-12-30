@@ -1,11 +1,34 @@
 {
   "form": 1,
+  "history": ["main"],
   "jobs": [
     {
       "command": "node tests/run.ts loop *",
       "name": "the tests a change touches",
       "system": "linux",
-      "programs": ["node>=24"],
+      "programs": ["node>=24", "git"],
+      "rent": true,
+      "prepare": "npm ci && npm run build",
+      "prepareAgainFor": ["package.json", "package-lock.json"],
+      "keep": ["node_modules", "dist", ".grammars"]
+    },
+    {
+      "command": "node tests/sabotage/run.ts *",
+      "name": "planted faults",
+      "system": "linux",
+      "programs": ["node>=24", "git"],
+      "rent": true,
+      "prepare": "npm ci && npm run build",
+      "prepareAgainFor": ["package.json", "package-lock.json"],
+      "keep": ["node_modules", "dist", ".grammars"],
+      "minutes": 90
+    },
+    {
+      "command": "npm exec -c *",
+      "name": "another check of the built checkout",
+      "system": "linux",
+      "programs": ["node>=24", "git"],
+      "rent": true,
       "prepare": "npm ci && npm run build",
       "prepareAgainFor": ["package.json", "package-lock.json"],
       "keep": ["node_modules", "dist", ".grammars"]
