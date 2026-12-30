@@ -1,6 +1,6 @@
 # Where the strings of the hero come from
 
-`hero.mjs` draws the hero, and `film/render.mjs` renders it to the GIF at the top of the README. The hero shows real output of Lawcheck 0.3.0 on a sample repository. The agent's code in it is an example.
+`hero.mjs` draws the hero, and `film/render.mjs` renders it to a GIF. No page shows that GIF now. The hero shows real output of Lawcheck 0.3.0 on a sample repository. The agent's code in it is an example.
 
 ## Output of Lawcheck
 

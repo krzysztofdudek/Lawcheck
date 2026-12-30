@@ -61,7 +61,6 @@ The release goes out in this order. The marketplace names the plugin by the tag 
    - the text of the marketplace. The block `marketplace-manifest-next` of `tests/expected/examples.md` is copied over the block `marketplace-manifest` there, and its two descriptions into `.claude-plugin/marketplace.json`, since until then both describe the plugin of the release before;
    - the version that the pages name: the first line of `docs/support.md`, which the landing page takes, "This page describes" in `docs/install.md`, and in `docs/commands.md` the output of `--version` and the law that `init` writes ([decision 161](design/decisions.md#161-a-release-moves-the-version-its-pages-show));
    - `docs/upgrade.md`, which leads from the release before to this one;
-   - `film/hero/README.md`, once the new build has printed the lines of the hero again;
    - the version in the block `plugin-manifest` of `tests/expected/examples.md` and in the tests that hold the output of `--version`;
    - the results of the four points below in `tests/release/results.json`.
 
@@ -95,12 +94,10 @@ GitHub sometimes has no Mac for a run. Then I cancel the run once its other part
 
 When all of them are green, the command leaves the mark `macOS set` at the commit, and I run the job `release gate` again. It takes the mark in place of the parts that got no machine. A macOS part that got a machine in its last attempt and was red stays red.
 
-When `node film/check.mjs` failed on a change since the last release, the loop is rendered again with `node film/render.mjs` ([film/README.md](film/README.md)).
-
 The 120 questions of `node tests/live/run.ts` run only when the text of the question or the arguments of the reviewers' programs changed, which the hash of the point `reviewers` tells. While the hashes stand, a release asks none. `npm run stability` measures the model, not the release, and is no part of one ([decision 75](design/decisions.md#75-when-the-tests-with-a-live-model-run)).
 
 ## After the tag
 
 The release workflow installs the new version from npm on Linux, macOS and Windows and takes the first steps of the quick start with it, as the gate did with the file before the tag. That job runs after the publish, so a red one stops nothing: the release then needs a fix in a new version.
 
-Once the release workflow has made the GitHub release, I attach the hero to it: `hero.gif` and the `chapters.json` that `node film/render.mjs --out <folder> --only hero` writes. Then I run `node film/publish.mjs --release <tag>`, which lists it in `film/published.json` and puts the hero of that release at the top of the README, and I deploy the landing page and the docs again ([film/README.md](film/README.md#where-the-chapters-live)). Readers get the landing page at `chrisdudek.com/toolbox/lawcheck`, from what this deploy puts on the host of the landing page ([site/landing/README.md](site/landing/README.md#where-the-page-is-served)).
+The release has no step for a film. No page shows one ([decision 284](design/decisions.md#284-a-release-renders-and-attaches-no-film)), and after a green run of the release workflow both sites deploy by themselves.

@@ -1292,3 +1292,11 @@ Runes now gives the code of an abort, `ERUNTIMEABORTED`, also to a parser that t
 Why: Lawcheck would have said that the parser reached its 2048 MiB, which is false, and would have asked the user to leave out a file that may not be at fault.
 
 What it gives up: nothing, since the run ended on such a file before too.
+
+## 284. A release renders and attaches no film
+
+A release has no step for the hero, the loop or the chapters: nothing is rendered or attached to the GitHub release, and `film/publish.mjs` is not run. This ends what decision 237 says of the hero's GIF at the top of the README, and what decision 261 says of where that GIF comes from. The tools of `film/`, their tests and `film/published.json`, which lists nothing, stay.
+
+Why: README.md opens with the picture of the three fields, and test 1426 holds it there, so `publish.mjs` would put an image where the test refuses one. The landing page and the documentation show no film. The written steps asked for work that nobody would see.
+
+What it gives up: the hero and the edit of the films keep the words of before the picture, so a film that comes back is rewritten first.

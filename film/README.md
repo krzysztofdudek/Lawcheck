@@ -2,7 +2,9 @@
 
 The five chapters of the tutorial on the docs site, and the loop that the README showed before the hero, show real Claude Code sessions in a small shop repository. Every string in the recording area comes from a file of a session, from a run of Lawcheck on that session's files, or from a page of this repository. Captions and subtitles have no such source, so the check does not hold them to one. The loop is silent. Each chapter is narrated in the voice Lektor, and every narrated sentence cites what its frame or a docs page shows.
 
-The hero, at the top of the README once a release holds its GIF, is not a recording. `film/hero/hero.mjs` draws it, `film/hero/README.md` says which of its strings are output of Lawcheck and which are examples, and the check below does not hold it to a take.
+No page shows a film now, so a release renders and attaches none ([decision 284](../design/decisions.md#284-a-release-renders-and-attaches-no-film)). What follows is how the films are made, for the day they come back.
+
+The hero is not a recording. `film/hero/hero.mjs` draws it, `film/hero/README.md` says which of its strings are output of Lawcheck and which are examples, and the check below does not hold it to a take.
 
 ## What is here
 
@@ -67,7 +69,7 @@ The voice is not committed: it is a recording. When the chapters are recorded ag
 
 The rendered hero, loop and chapters are attachments of a GitHub release, never files of this repository. `published.json` lists them with the release that holds them, the hash of each file and the subtitles as text. The build of the landing page downloads each file of a chapter, checks its hash and serves it under `/film/`. The landing page shows a still of each chapter and links to its page. The docs site shows a chapter above the page it teaches and plays it from the landing page's host. The README shows `hero.gif` from the release that `published.json` names, `loop.gif` while that release holds no hero, and no image while it names none.
 
-A release that brings a new film, once the release workflow has made its GitHub release:
+A release that brings a film back starts with test 1426: it holds the picture of the three fields under the heading of README.md, and `publish.mjs` puts the film's image there. The words of the hero and of `edit.json` are older than that picture too. Then, once the release workflow has made its GitHub release:
 
 1. renders the hero, the loop and the chapters with `node film/render.mjs --out <folder>`, which writes the files and `chapters.json`, and lists the hero and the loop in it;
 2. attaches every file of that folder to the release, `chapters.json` with them: `gh release upload <tag> <folder>/*`;

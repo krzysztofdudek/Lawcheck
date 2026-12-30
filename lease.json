@@ -1,0 +1,14 @@
+{
+  "form": 1,
+  "jobs": [
+    {
+      "command": "node tests/run.ts loop *",
+      "name": "the tests a change touches",
+      "system": "linux",
+      "programs": ["node>=24"],
+      "prepare": "npm ci && npm run build",
+      "prepareAgainFor": ["package.json", "package-lock.json"],
+      "keep": ["node_modules", "dist", ".grammars"]
+    }
+  ]
+}
