@@ -29,6 +29,9 @@ export interface Standing {
   leadsTo: Kind | null;
 }
 
+// Why git can start no file of a folder that a setting names. A folder that is only missing has no barrier, since it can be made.
+export type Barrier = 'no-folder' | 'dangling' | 'denied';
+
 export interface FolderCopy {
   folder: string;
   release(): void;
@@ -63,5 +66,6 @@ export interface DiskDoor {
   // Whether git would start the file as a hook.
   isRunnable(path: string): boolean;
   writeOver(path: string, content: string): string | null;
+  barrierTo(folder: string): Barrier | null;
   writeCopy(root: string, files: [string, Uint8Array | string][]): FolderCopy;
 }

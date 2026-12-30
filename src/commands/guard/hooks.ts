@@ -3,7 +3,7 @@ import { errorItem, fileUnwritable, codeOf, Stop } from '../../core/report/error
 import { thenAgain } from '../../core/report/next-steps.js';
 import { named } from '../../core/text/escapes.js';
 import type { Said } from '../../output/guard.js';
-import { hookState, OWN_FOLDER, shownIn, textAt, typed } from '../../steps/opening/guards.js';
+import { blockedSaid, hookState, OWN_FOLDER, shownIn, textAt, typed } from '../../steps/opening/guards.js';
 import type { Hook, HookState, HookTool, Repository, Spot } from '../../steps/opening/guards.js';
 import type { CommandContext } from '../../steps/running/command.js';
 import { judgedBy } from './repository.js';
@@ -59,7 +59,7 @@ const UNDER: Record<Held, (file: string, hook: Hook) => string> = {
 
 interface There {
   hook: Hook;
-  spot: Exclude<Spot, { kind: 'write' }>;
+  spot: Exclude<Spot, { kind: 'write' | 'blocked' }>;
   // The line from which nobody can tell whether the file runs the check.
   unsure: string | null;
 }
@@ -133,6 +133,10 @@ export function guardHook(context: CommandContext, repository: Repository, hook:
   if (state.state === 'on') return { kind: 'already', place: PLACE_OF[hook], file: state.file };
   if (state.state === 'idle' && state.configure) return switchOn(context, repository, hook, state);
   if (state.state === 'idle') return { kind: 'idle', file: state.file, fix: state.fix };
+  if (state.spot.kind === 'blocked') {
+    const next = thenAgain('ask the user to set core.hooksPath to a folder git can read here, or to unset it', `guard ${PLACE_OF[hook]}`);
+    throw standsInTheWay(`${blockedSaid(state.spot)}, and Lawcheck wrote nothing`, next, []);
+  }
   if (state.spot.kind !== 'write') throw hookThere(context, repository, { hook, spot: state.spot, unsure: state.unsure?.line ?? null });
   return writeHook(context, repository, hook, state.spot);
 }

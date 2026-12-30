@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { append, git, GIT_ENV, inTemp, lawcheck, newRepository, read, write } from './helpers.ts';
 import { RULES, BREACH, PRE_COMMIT, ATTRIBUTES, CONFIG, HOOK_FILES, shim, repository, gitIn, commit, guard, switchOn, head, hooksPath } from './guard-shared.ts';
@@ -296,4 +296,46 @@ test('test 2724: an unknown word, a flag without ci, a law that is none and a la
     assert.equal(run.code, 2);
     assert.match(run.stdout, /lawcheck guard ci takes --law own, base or both/);
     assert.match(run.stdout, /\n {2}both: catches both, and runs twice/);
+  }));
+
+test('test 2764: in a linked worktree core.hooksPath = .git/hooks names no folder, git runs no hook there, and doctor and guard say so and write nothing', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    git(repo, 'config', '--local', 'core.hooksPath', '.git/hooks');
+    write(repo, '.git/hooks/pre-commit', '#!/bin/sh\nlawcheck check || exit 1\n');
+    chmodSync(join(repo, '.git/hooks/pre-commit'), 0o755);
+    const tree = join(dir, 'tree');
+    git(repo, 'worktree', 'add', '-q', tree);
+    const said = 'core.hooksPath names .git/hooks, a folder this worktree does not have, so git runs no hook here';
+    for (const place of ['commit', 'push']) {
+      const run = await guard(tree, [place]);
+      assert.equal(run.code, 2, run.stdout);
+      assert.ok(run.stdout.includes(`error[hook-in-the-way]  ${said}, and Lawcheck wrote nothing`), run.stdout);
+    }
+    assert.match((await guard(tree)).stdout, /^commit  off$/m);
+    const doctor = await lawcheck(tree, ['doctor']);
+    assert.ok(doctor.stdout.includes(said), doctor.stdout);
+    assert.doesNotMatch(doctor.stdout, /before each commit \(/);
+  }));
+
+test('test 2765: a hooks folder behind a link to nothing, or one that may not be opened, gets a named error and no write', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    const refused = async (folder: string, why: string): Promise<void> => {
+      git(repo, 'config', '--local', 'core.hooksPath', folder);
+      for (const place of ['commit', 'push']) {
+        const run = await guard(repo, [place]);
+        assert.equal(run.code, 2, run.stdout);
+        assert.ok(run.stdout.includes(`error[hook-in-the-way]  core.hooksPath names ${folder}, ${why}, so git runs no hook here`), run.stdout);
+      }
+    };
+    symlinkSync('gone', join(repo, 'dead'));
+    await refused('dead', 'a folder behind a link to nothing');
+    await refused('dead/hooks', 'a folder behind a link to nothing');
+    mkdirSync(join(repo, 'shut'), { mode: 0o000 });
+    try {
+      await refused('shut', 'a folder you may not open');
+    } finally {
+      chmodSync(join(repo, 'shut'), 0o755);
+    }
   }));
