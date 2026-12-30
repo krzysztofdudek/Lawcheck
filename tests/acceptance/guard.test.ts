@@ -172,6 +172,20 @@ test('test 2716: a hooks folder the user set is left in force, and the lines it 
     assert.deepEqual([existsSync(join(hooks, 'pre-commit')), hooksPath(repo)], [false, '']);
   }));
 
+test('test 2766: a hook that is there in the folder the user set, named from the root of the disk, gets lines to add to it and is left as it is', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    const hooks = join(dir, 'hooks').split('\\').join('/');
+    write(dir, 'hooks/pre-commit', '#!/bin/sh\necho hi\n');
+    chmodSync(join(dir, 'hooks/pre-commit'), 0o755);
+    write(dir, 'gitconfig', `[core]\n\thooksPath = ${hooks}\n`);
+    const run = await lawcheck(repo, ['guard', 'commit'], { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig') }, { expect: { writes: [] } });
+    assert.equal(run.code, 2);
+    assert.ok(run.stdout.includes(`next: add these lines to ${hooks}/pre-commit, after what it holds and before any line that exits:`), run.stdout);
+    assert.doesNotMatch(run.stdout, /^#!\/bin\/sh$/m);
+    assert.equal(read(dir, 'hooks/pre-commit'), '#!/bin/sh\necho hi\n');
+  }));
+
 test('test 2717: an empty hooks folder of the repository gets the hook, and git keeps the setting', () =>
   inTemp(async (dir) => {
     const bin = shim(dir);

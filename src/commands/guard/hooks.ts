@@ -1,4 +1,4 @@
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { errorItem, fileUnwritable, codeOf, Stop } from '../../core/report/errors.js';
 import { thenAgain } from '../../core/report/next-steps.js';
 import { named } from '../../core/text/escapes.js';
@@ -78,7 +78,8 @@ function hookThere(context: CommandContext, repository: Repository, { hook, spot
     const said = `${spot.kind} runs the hooks of this repository, so Lawcheck wrote nothing${doubt}`;
     return standsInTheWay(said, toolNext(spot.kind, { hook, file, part }), toolLines(spot.kind, hook, judged, part));
   }
-  const exists = context.tools.disk.isThere(join(repository.top, spot.file));
+  // The folder of a user or a machine may be named from the root of the disk.
+  const exists = context.tools.disk.isThere(resolve(repository.top, spot.file));
   const script = pastedLines(hook, judged);
   const lines = spot.kind === 'theirs' ? onlyWithLaw(repository.prefix, script) : script;
   const put = `add these lines to ${file}, after what it holds and before any line that exits:`;
