@@ -22,7 +22,8 @@ export const GIT_ENV: NodeJS.ProcessEnv = {
   GIT_COMMITTER_NAME: 'Test',
   GIT_COMMITTER_EMAIL: 'test@example.com',
   GIT_CONFIG_NOSYSTEM: '1',
-  GIT_CONFIG_GLOBAL: '/dev/null',
+  // A push to a local origin starts git-receive-pack, which drops GIT_CONFIG_COUNT, and its maintenance locks a file of the bare repository while the next run is compared; a config file reaches it.
+  GIT_CONFIG_GLOBAL: join(ROOT, 'tests', 'harness', 'gitconfig'),
   // A commit, a merge or a rebase starts git's automatic maintenance in the background, and its repack writes .git/info/refs and packed-refs while the next run is compared (harness-7); a clone of a checkout with two packs or many loose objects starts it on every commit.
   GIT_CONFIG_COUNT: '2',
   GIT_CONFIG_KEY_0: 'maintenance.auto',

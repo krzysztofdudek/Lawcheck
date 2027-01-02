@@ -334,6 +334,23 @@ test('harness-7: a commit a test makes through GIT_ENV starts no automatic maint
   });
 });
 
+test('harness-7: a push through GIT_ENV to a bare origin starts no automatic maintenance of git there, so no lock appears in the origin while the next run is compared', async () => {
+  await inTemp(async (dir) => {
+    const repo = join(dir, 'repo');
+    mkdirSync(repo);
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, env: GIT_ENV, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main');
+    git('commit', '-q', '--allow-empty', '-m', 'a');
+    git('init', '-q', '--bare', '../origin.git');
+    const trace = join(dir, 'trace.json');
+    execFileSync('git', ['push', '-q', '../origin.git', 'main'], { cwd: repo, env: { ...GIT_ENV, GIT_TRACE2_EVENT: trace }, stdio: 'ignore' });
+    const started = readFileSync(trace, 'utf8').split('\n').filter((line) => line !== '').map((line) => JSON.parse(line) as { event: string; argv?: string[] });
+    assert.ok(started.some((e) => e.event === 'child_start' && (e.argv ?? []).some((word) => word.startsWith('git-receive-pack'))), 'the push started no receive-pack');
+    const upkeep = started.filter((e) => e.event === 'child_start' && (e.argv ?? []).some((word) => word === 'maintenance' || word === 'gc'));
+    assert.deepEqual(upkeep.map((e) => e.argv!.join(' ')), []);
+  });
+});
+
 test('question 95: harness: the type stripping warning of Node 24.0 is taken out of the output of the suite\'s own programs, and nothing else', () => {
   const warning = '(node:42) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n';
   assert.equal(withoutTypeStrippingWarning(`${warning}agent-trial: claude is not on the PATH\n`), 'agent-trial: claude is not on the PATH\n');
