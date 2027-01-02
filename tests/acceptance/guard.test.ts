@@ -362,3 +362,19 @@ test('test 2765: a hooks folder behind a link to nothing, or one that may not be
     mkdirSync(join(repo, 'shut'));
     await refused('shut', 'a folder you may not open', { NODE_OPTIONS: `--import=${pathToFileURL(join(dir, 'shut.mjs')).href}` });
   }));
+
+test('test 2767: a hooks folder that is only missing gets the hook, and a file on the way to it gets a named error and no write', () =>
+  inTemp(async (dir) => {
+    const repo = repository(dir);
+    write(repo, 'plain', 'x\n');
+    for (const folder of ['plain', 'plain/hooks', 'plain/deeper/hooks']) {
+      git(repo, 'config', '--local', 'core.hooksPath', folder);
+      const run = await lawcheck(repo, ['guard', 'commit'], {}, { expect: { writes: [] } });
+      assert.equal(run.code, 2, run.stdout);
+      assert.ok(run.stdout.includes(`error[hook-in-the-way]  core.hooksPath names ${folder}, a folder this worktree does not have, so git runs no hook here`), run.stdout);
+    }
+    git(repo, 'config', '--local', 'core.hooksPath', 'tools/hooks');
+    const made = await guard(repo, ['commit'], [CONFIG, 'tools/hooks/pre-commit', ATTRIBUTES]);
+    assert.equal(made.code, 0, made.stdout);
+    assert.ok(existsSync(join(repo, 'tools', 'hooks', 'pre-commit')), made.stdout);
+  }));
