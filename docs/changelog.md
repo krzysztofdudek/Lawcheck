@@ -4,10 +4,14 @@ Lawcheck follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-02
+
+0.3.1 mends `lawcheck guard` and `lawcheck doctor` in a repository or on a machine that sets `core.hooksPath`. There is nothing to do before the upgrade, and a check gives the same result as with 0.3.0.
+
 ### Fixed
 
-- `lawcheck guard commit` and `guard push` no longer say to write a hook file that is already there, when `core.hooksPath` of your own or of the machine is an absolute path. They say to add the lines after what the file holds.
 - `lawcheck doctor` and `lawcheck guard` no longer stop with an internal error when `core.hooksPath` names a folder git cannot read, such as `.git/hooks` in a linked worktree, where `.git` is a file. They say that git runs no hook there, and `guard commit` and `guard push` write nothing. The same holds for a folder behind a link to nothing and for one you may not open.
+- `lawcheck guard commit` and `guard push` no longer say to write a hook file that is already there, when `core.hooksPath` of your own or of the machine is an absolute path. They say to add the lines after what the file holds.
 
 ## [0.3.0] - 2026-12-30
 

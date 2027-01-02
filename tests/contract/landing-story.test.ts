@@ -120,7 +120,7 @@ test('test 2498: the landing page gives a search engine the day its words last c
   assert.deepEqual(dateProblems(html.replace('Made', 'Built'), at), stale);
   assert.deepEqual(dateProblems(html, { ...at, date: 'today' }), stale);
   assert.deepEqual(dayProblems(texts['index.html']!), []);
-  assert.deepEqual(dayProblems(texts['index.html']!.replace(`"dateModified":"${date}"`, '"dateModified":"2026-01-01"')), [`the JSON-LD does not say that the page changed on ${date}`]);
+  assert.deepEqual(dayProblems(texts['index.html']!.replaceAll(`"dateModified":"${date}"`, '"dateModified":"2026-01-01"')), [`the JSON-LD does not say that the page changed on ${date}`]);
 });
 
 test('test 2499: the build sets the text of the landing page with curly apostrophes, short commands, options and names with a hyphen that stay on one line, and no lone short word in a last line, leaves code and tags as they are, and gives its questions to a search engine as plain text', () => {

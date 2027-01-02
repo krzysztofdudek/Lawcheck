@@ -44,13 +44,16 @@ export function isRunnable(path: string): boolean {
   }
 }
 
-// A missing folder behind a link to nothing cannot be made, unlike one that is only missing.
-function behindDeadLink(path: string): boolean {
+// Windows answers ENOENT for a path through a file where the others answer ENOTDIR, so the code does not say whether the folder can be made.
+// The nearest thing that stands on the path does.
+function barrierAbove(path: string): Barrier | null {
   for (let at = path; dirname(at) !== at; at = dirname(at)) {
     const standing = standingAt(at);
-    if (standing !== null) return standing.link && standing.leadsTo === null;
+    if (standing === null) continue;
+    if (standing.leadsTo === 'folder') return null;
+    return standing.link && standing.leadsTo === null ? 'dangling' : 'no-folder';
   }
-  return false;
+  return null;
 }
 
 export function barrierTo(folder: string): Barrier | null {
@@ -60,10 +63,9 @@ export function barrierTo(folder: string): Barrier | null {
     return null;
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
-    if (code === 'ENOTDIR') return 'no-folder';
     if (code === 'EACCES' || code === 'EPERM') return 'denied';
     if (code === 'ELOOP') return 'dangling';
-    if (code === 'ENOENT') return behindDeadLink(folder) ? 'dangling' : null;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return barrierAbove(folder);
     throw error;
   }
 }
