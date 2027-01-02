@@ -5,7 +5,7 @@ import { blocksOf, SCENARIO } from '../contract/docs-blocks.ts';
 import type { Claims, Page } from '../contract/docs-blocks.ts';
 
 const PNPM = '1. See what can stop a change that passed';
-const PLUGIN = '2. Install 0.3.0 everywhere';
+const PLUGIN = '2. Install 0.3.1 everywhere';
 
 export const claims: Claims = Object.fromEntries([`block 1 under "${PNPM}"`, `block 2 under "${PNPM}"`, `block 1 under "${PLUGIN}"`].map((key) => [key, SCENARIO]));
 

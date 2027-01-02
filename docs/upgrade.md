@@ -1,6 +1,6 @@
 # Upgrade Lawcheck
 
-This page takes a repository from 0.2.0 to 0.3.0. Lawcheck 0.3.0 reads the law, the settings and the recorded passes of 0.2.0 as they are, so the upgrade needs no new review. From 0.1.0, start with [From 0.1.0](#from-010).
+This page takes a repository from 0.2.0 to 0.3.1. Lawcheck 0.3.1 reads the law, the settings and the recorded passes of 0.2.0 as they are, so the upgrade needs no new review. From 0.3.0, there is nothing to change: install 0.3.1, as in [step 2](#2-install-031-everywhere). From 0.1.0, start with [From 0.1.0](#from-010).
 
 ## 1. See what can stop a change that passed
 
@@ -28,7 +28,7 @@ A script that reads Lawcheck's output can also need a change:
 - `lawcheck doctor` has a tenth check, `guard`.
 - `lawcheck check` prints each error, also past 50 findings.
 
-## 2. Install 0.3.0 everywhere
+## 2. Install 0.3.1 everywhere
 
 Run the install line with `@latest` on each machine and in CI:
 
@@ -40,7 +40,7 @@ Run the install line with `@latest` on each machine and in CI:
 | with Yarn | `yarn add --dev lawcheck@latest` |
 | with Bun | `bun add --dev lawcheck@latest` |
 
-Without `@latest`, npm and pnpm keep to the range in `package.json`. The range `^0.2.0` leaves out 0.3.0, so 0.2.0 stays.
+Without `@latest`, npm and pnpm keep to the range in `package.json`. The range `^0.2.0` leaves out 0.3.1, so 0.2.0 stays.
 
 In a project, commit `package.json` and the lockfile. The CI job, the hooks and each machine then run the same version.
 

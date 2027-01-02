@@ -21,7 +21,7 @@ $ npm install --global lawcheck
 Run this command in a terminal:
 
 ```text
-agy plugin install https://github.com/krzysztofdudek/Lawcheck/tree/v0.3.0/plugin
+agy plugin install https://github.com/krzysztofdudek/Lawcheck/tree/v0.3.1/plugin
 ```
 
 `agy plugin list` then shows `lawcheck` as enabled. A hook is a command that Antigravity CLI runs at a set moment of a session, here its start. The plugin's hook runs in every session you start after that. For a newer release, run the command again with the tag of that release.
